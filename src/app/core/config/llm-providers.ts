@@ -8,7 +8,7 @@
  * and counted without a second edit, and the compiler asks for its entry in
  * every record keyed by LLMProvider.
  */
-export const LLM_PROVIDERS = ['gemini', 'openai', 'claude'] as const;
+export const LLM_PROVIDERS = ['gemini', 'openai', 'claude', 'openrouter'] as const;
 
 export type LLMProvider = (typeof LLM_PROVIDERS)[number];
 
@@ -20,4 +20,5 @@ export const LLM_PROVIDER_NAMES: Record<LLMProvider, string> = {
   gemini: 'Gemini',
   openai: 'OpenAI',
   claude: 'Claude',
+  openrouter: 'OpenRouter',
 };

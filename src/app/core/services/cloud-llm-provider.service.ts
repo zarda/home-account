@@ -2,6 +2,7 @@ import { Injectable, inject, computed } from '@angular/core';
 import { GeminiService, ParsedReceipt, RawTransaction, CategorizedTransaction, PreviousPeriodData, MultiImageExtractedTransaction, ExtractedTransaction, CSVColumnMapping } from './gemini.service';
 import { OpenAIService } from './openai.service';
 import { ClaudeService } from './claude.service';
+import { OpenRouterService } from './openrouter.service';
 import { AuthService } from './auth.service';
 import { ProviderKeyService } from './provider-key.service';
 import { LLMProvider, LLMProviderPreferences, DEFAULT_LLM_PROVIDER_PREFERENCES, Category, Transaction, Budget, Goal, MonthlyTotal, SearchIntent, SearchQueryContext } from '../../models';
@@ -27,6 +28,7 @@ export class CloudLLMProviderService {
   private geminiService = inject(GeminiService);
   private openaiService = inject(OpenAIService);
   private claudeService = inject(ClaudeService);
+  private openrouterService = inject(OpenRouterService);
   private authService = inject(AuthService);
   private providerKeys = inject(ProviderKeyService);
 
@@ -46,6 +48,7 @@ export class CloudLLMProviderService {
     gemini: this.geminiService.isAvailableSignal(),
     openai: this.openaiService.isAvailableSignal(),
     claude: this.claudeService.isAvailableSignal(),
+    openrouter: this.openrouterService.isAvailableSignal(),
   }));
 
   hasAnyCloudProvider = computed(() => {
@@ -152,6 +155,7 @@ export class CloudLLMProviderService {
     return {
       openai: this.openaiService,
       claude: this.claudeService,
+      openrouter: this.openrouterService,
     };
   }
 
@@ -197,12 +201,17 @@ export class CloudLLMProviderService {
     this.claudeService.setModel(modelId);
   }
 
+  /** Switch the OpenRouter model used for all requests. */
+  setOpenRouterModel(modelId: string): void {
+    this.openrouterService.setModel(modelId);
+  }
+
   /**
    * Reinitialize Gemini with new models.
    *
    * Reads the generation but never takes one: a model switch is not a
-   * bring-up, and bumping it would stop the bring-up in flight before OpenAI
-   * and Claude came up.
+   * bring-up, and bumping it would stop the bring-up in flight before the
+   * providers after Gemini came up.
    *
    * With no stored key Gemini is cleared, as initializeProviders does, rather
    * than handed to reinitialize(undefined), which would arm it from the
@@ -352,6 +361,7 @@ export class CloudLLMProviderService {
       gemini: this.geminiService,
       openai: this.openaiService,
       claude: this.claudeService,
+      openrouter: this.openrouterService,
     };
   }
 
@@ -549,6 +559,8 @@ export class CloudLLMProviderService {
         return 'OpenAI (ChatGPT)';
       case 'claude':
         return 'Anthropic Claude';
+      case 'openrouter':
+        return 'OpenRouter';
     }
   }
 
@@ -563,6 +575,8 @@ export class CloudLLMProviderService {
         return 'https://platform.openai.com/api-keys';
       case 'claude':
         return 'https://console.anthropic.com/settings/keys';
+      case 'openrouter':
+        return 'https://openrouter.ai/keys';
     }
   }
 }

@@ -92,10 +92,16 @@ export class AiSettingsPageComponent implements OnInit {
   geminiApiKey = signal('');
   openaiApiKey = signal('');
   claudeApiKey = signal('');
+  openrouterApiKey = signal('');
 
   /** Each provider's key field, so one save path can put a refused clear back. */
   private keyFields(): Record<LLMProvider, WritableSignal<string>> {
-    return { gemini: this.geminiApiKey, openai: this.openaiApiKey, claude: this.claudeApiKey };
+    return {
+      gemini: this.geminiApiKey,
+      openai: this.openaiApiKey,
+      claude: this.claudeApiKey,
+      openrouter: this.openrouterApiKey,
+    };
   }
 
   /**

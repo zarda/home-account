@@ -141,7 +141,7 @@ each whole number from 0 to 5, and the rest of the cell is prose.
 | `outcome` | `ok`, `failed`, `queued_offline` |
 | `path` | `camera`, `wizard`, `form` — which surface ran the receipt, or, on `receipt_confirm`, whose review was confirmed (the camera's hand-off, the wizard's own photos, the form's multi-receipt review) or, as `form`, the transaction form's save of a transaction its scan filled. The queue drain never reports. |
 | `engine` | `cloud`, `native`, `cloud_after_native` (native ran first and lost), `native_after_cloud`, `none` (nothing ran — no provider, queued, queue save failed; on `receipt_confirm`, nothing was timed) |
-| `provider` | `gemini`, `openai`, `claude`, `none` — the cloud provider the attempt routed to; the key itself is never sent |
+| `provider` | `gemini`, `openai`, `claude`, `openrouter`, `none` — the cloud provider the attempt routed to; the key itself is never sent |
 | `failure` | `none` on success; otherwise `rate_limit`, `auth`, `network`, `quota`, `server`, `timeout`, `incomplete` (parseAIError's classes — `incomplete` is an answer that was cut short or was never the list the prompt asked for), `no_provider`, `nothing_extracted`, `queue_write`, `unknown`. Never the provider's wording. |
 | `duration` | `under_5s`, `5s_to_15s`, `15s_to_60s`, `over_60s`, `none` (nothing was timed) |
 | `type_flagged` | `none`, `one`, `several` — how many of the rows a confirm landed had their type flagged by the reader, whichever side each stands on now; on the form's save, whether its scan flagged the type (`none` or `one`); the count itself is never sent |

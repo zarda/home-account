@@ -320,6 +320,7 @@ export class AIStrategyService {
     const prefs = this._preferences();
     this.cloudLLMProvider.setOpenAIModel(prefs.openaiModel ?? DEFAULT_OPENAI_MODEL);
     this.cloudLLMProvider.setClaudeModel(prefs.claudeModel ?? DEFAULT_CLAUDE_MODEL);
+    this.cloudLLMProvider.setOpenRouterModel(prefs.openrouterModel ?? DEFAULT_OPENROUTER_MODEL);
     return this.cloudLLMProvider.initializeProviders(prefs.textModel, prefs.visionModel);
   }
 
@@ -337,6 +338,9 @@ export class AIStrategyService {
     }
     if (updates.claudeModel) {
       this.cloudLLMProvider.setClaudeModel(updates.claudeModel);
+    }
+    if (updates.openrouterModel) {
+      this.cloudLLMProvider.setOpenRouterModel(updates.openrouterModel);
     }
 
     if (updates.textModel || updates.visionModel) {
