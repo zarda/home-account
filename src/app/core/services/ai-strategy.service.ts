@@ -706,7 +706,7 @@ export class AIStrategyService {
     isOnline: boolean;
     platform: string;
     availableProviders: LLMProvider[];
-    providerStatus: { gemini: boolean; openai: boolean; claude: boolean };
+    providerStatus: Record<LLMProvider, boolean>;
   } {
     return {
       cloudAvailable: this.cloudLLMProvider.hasAnyCloudProvider(),

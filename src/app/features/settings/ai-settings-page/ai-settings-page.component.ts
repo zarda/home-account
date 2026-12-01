@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, WritableSignal, computed, inject, signal } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
@@ -24,6 +24,7 @@ import {
 } from '../../../models';
 import { TEXT_MODELS, VISION_MODELS, OPENAI_MODELS, CLAUDE_MODELS, DEFAULT_TEXT_MODEL, DEFAULT_VISION_MODEL, DEFAULT_OPENAI_MODEL, DEFAULT_CLAUDE_MODEL } from '../../../core/config/ai-models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { LLM_PROVIDERS } from '../../../core/config/llm-providers';
 import { NotificationService } from '../../../core/services/notification.service';
 import { CategoryMemoryService } from '../../../core/services/category-memory.service';
 import { TagMemoryService } from '../../../core/services/tag-memory.service';
@@ -92,6 +93,11 @@ export class AiSettingsPageComponent implements OnInit {
   openaiApiKey = signal('');
   claudeApiKey = signal('');
 
+  /** Each provider's key field, so one save path can put a refused clear back. */
+  private keyFields(): Record<LLMProvider, WritableSignal<string>> {
+    return { gemini: this.geminiApiKey, openai: this.openaiApiKey, claude: this.claudeApiKey };
+  }
+
   /**
    * Whether the stored keys were actually read. The fields are blank before
    * that, and saving a blank field deletes the stored key — so no key write is
@@ -157,11 +163,7 @@ export class AiSettingsPageComponent implements OnInit {
    */
   queueSyncing = computed(() => this.offlineQueue.isSyncing());
   configuredProviderCount = computed(() => {
-    let count = 0;
-    if (this.cloudLLMProvider.isProviderAvailable('gemini')) count++;
-    if (this.cloudLLMProvider.isProviderAvailable('openai')) count++;
-    if (this.cloudLLMProvider.isProviderAvailable('claude')) count++;
-    return count;
+    return LLM_PROVIDERS.filter(provider => this.cloudLLMProvider.isProviderAvailable(provider)).length;
   });
 
   /** AI status text (on Macs cloud AI is preferred over native OCR when configured) */
@@ -357,7 +359,7 @@ export class AiSettingsPageComponent implements OnInit {
     } catch (error) {
       console.error('[AI Settings] API key not saved:', error);
       this.notifications.error(this.translationService.t('aiPage.keySaveFailed'));
-      const field = { gemini: this.geminiApiKey, openai: this.openaiApiKey, claude: this.claudeApiKey }[provider];
+      const field = this.keyFields()[provider];
       if (!value && !field()) field.set(this.providerKeys.keys()?.[provider] ?? '');
     }
   }

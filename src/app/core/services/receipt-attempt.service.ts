@@ -7,6 +7,7 @@ import { PwaService } from './pwa.service';
 import { ProviderKeyService } from './provider-key.service';
 import { ReceiptAttemptDiagnostics } from './ai-types';
 import { AnalyticsEventParams } from '../config/analytics-events';
+import { LLM_PROVIDERS } from '../config/llm-providers';
 import {
   AI_CLOUD_UNAVAILABLE,
   AI_NO_PROVIDER,
@@ -258,7 +259,7 @@ export class ReceiptAttemptService {
     return this.pwa.isOnline()
       && keys !== null
       && !this.providerKeys.loadFailed()
-      && !keys.gemini && !keys.openai && !keys.claude;
+      && LLM_PROVIDERS.every(provider => !keys[provider]);
   }
 
   private async recordFailure(

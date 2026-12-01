@@ -1,4 +1,5 @@
 import { Timestamp } from '@angular/fire/firestore';
+import type { LLMProvider } from '../core/config/llm-providers';
 
 export interface User {
   id: string;
@@ -30,19 +31,15 @@ export interface UserSubscription {
  */
 export const FREE_TIER_RECEIPT_IMAGE_LIMIT = 200;
 
-export type LLMProvider = 'gemini' | 'openai' | 'claude';
+export type { LLMProvider };
 
 /**
  * Per-provider API keys. Stored at users/{uid}/secrets/providers rather than
  * on UserPreferences, so they no longer ride along in every snapshot of the
- * broadly-subscribed user document. Field names match LLMProvider so
- * secrets[provider] type-checks.
+ * broadly-subscribed user document. Keyed by LLMProvider, so a provider added
+ * to the list has a field here without a second edit.
  */
-export interface ProviderSecrets {
-  gemini?: string;
-  openai?: string;
-  claude?: string;
-}
+export type ProviderSecrets = Partial<Record<LLMProvider, string>>;
 
 /**
  * How older builds stored the keys on the preferences map. Read only by the

@@ -5,6 +5,7 @@ import { ClaudeService } from './claude.service';
 import { AuthService } from './auth.service';
 import { ProviderKeyService } from './provider-key.service';
 import { LLMProvider, LLMProviderPreferences, DEFAULT_LLM_PROVIDER_PREFERENCES, Category, Transaction, Budget, Goal, MonthlyTotal, SearchIntent, SearchQueryContext } from '../../models';
+import { LLM_PROVIDERS } from '../config/llm-providers';
 import { AIRequestOptions, CloudLLMProviderAdapter, NoteTranslation, TagSuggestionRow } from './llm-provider.interface';
 
 export type AIFeatureType =
@@ -14,11 +15,7 @@ export type AIFeatureType =
   | 'search'
   | 'translation';
 
-interface ProviderStatus {
-  gemini: boolean;
-  openai: boolean;
-  claude: boolean;
-}
+type ProviderStatus = Record<LLMProvider, boolean>;
 
 /** What one bring-up learned about its own key read. */
 export interface BringUpOutcome {
@@ -53,7 +50,7 @@ export class CloudLLMProviderService {
 
   hasAnyCloudProvider = computed(() => {
     const status = this.providerStatus();
-    return status.gemini || status.openai || status.claude;
+    return LLM_PROVIDERS.some(provider => status[provider]);
   });
 
   /**
@@ -65,20 +62,12 @@ export class CloudLLMProviderService {
   hasVisionProvider = computed(() => {
     const status = this.providerStatus();
     const adapters = this.adapters();
-    return (
-      (status.gemini && adapters.gemini.capabilities.vision) ||
-      (status.openai && adapters.openai.capabilities.vision) ||
-      (status.claude && adapters.claude.capabilities.vision)
-    );
+    return LLM_PROVIDERS.some(provider => status[provider] && adapters[provider].capabilities.vision);
   });
 
   availableProviders = computed(() => {
     const status = this.providerStatus();
-    const providers: LLMProvider[] = [];
-    if (status.gemini) providers.push('gemini');
-    if (status.openai) providers.push('openai');
-    if (status.claude) providers.push('claude');
-    return providers;
+    return LLM_PROVIDERS.filter(provider => status[provider]);
   });
 
   /**
@@ -109,21 +98,61 @@ export class CloudLLMProviderService {
    */
   async initializeProviders(textModelId?: string, visionModelId?: string): Promise<BringUpOutcome> {
     const generation = ++this.generation;
-    const { gemini, openai, claude } = await this.providerKeys.resolve();
+    const keys = await this.providerKeys.resolve();
     const outcome: BringUpOutcome = { keyReadFailed: this.providerKeys.loadFailed() };
-    if (generation !== this.generation) return outcome;
 
-    if (gemini) {
-      await this.geminiService.reinitialize(gemini, textModelId, visionModelId);
+    for (const provider of LLM_PROVIDERS) {
       if (generation !== this.generation) return outcome;
-    } else {
-      this.geminiService.clear();
+      await this.arm(provider, keys[provider], [textModelId, visionModelId]);
     }
-
-    await this.openaiService.reinitialize(openai);
-    if (generation !== this.generation) return outcome;
-    await this.claudeService.reinitialize(claude);
     return outcome;
+  }
+
+  /**
+   * Bring one provider up on a key, or tear it down when there is none.
+   *
+   * Gemini is the one that differs. A bring-up hands it its two model ids,
+   * and with no key it is cleared rather than handed to
+   * reinitialize(undefined), which falls back to the build's environment key
+   * and would leave it armed.
+   */
+  private async arm(
+    provider: LLMProvider,
+    apiKey: string | undefined,
+    geminiModels?: [textModelId: string | undefined, visionModelId: string | undefined]
+  ): Promise<void> {
+    if (provider === 'gemini') {
+      if (!apiKey) {
+        this.geminiService.clear();
+      } else if (geminiModels) {
+        await this.geminiService.reinitialize(apiKey, ...geminiModels);
+      } else {
+        await this.geminiService.reinitialize(apiKey);
+      }
+      return;
+    }
+    await this.rearmable()[provider].reinitialize(apiKey);
+  }
+
+  /**
+   * Tear one provider's client down. Each provider drops its client before
+   * its first await, so calling this for every provider in a row leaves none
+   * armed by the time the loop ends.
+   */
+  private disarm(provider: LLMProvider): Promise<void> {
+    if (provider === 'gemini') {
+      this.geminiService.clear();
+      return Promise.resolve();
+    }
+    return this.rearmable()[provider].reinitialize();
+  }
+
+  /** The providers armed by one key and nothing else: every one but Gemini. */
+  private rearmable(): Record<Exclude<LLMProvider, 'gemini'>, { reinitialize(apiKey?: string): Promise<void> }> {
+    return {
+      openai: this.openaiService,
+      claude: this.claudeService,
+    };
   }
 
   /**
@@ -140,11 +169,7 @@ export class CloudLLMProviderService {
   async resetProviders(): Promise<void> {
     this.generation++;
     this.providerKeys.clearCache();
-    this.geminiService.clear();
-    await Promise.all([
-      this.openaiService.reinitialize(),
-      this.claudeService.reinitialize(),
-    ]);
+    await Promise.all(LLM_PROVIDERS.map(provider => this.disarm(provider)));
   }
 
   /**
@@ -159,21 +184,7 @@ export class CloudLLMProviderService {
    * it reads the new state rather than a stale false.
    */
   async updateProviderApiKey(provider: LLMProvider, apiKey: string | undefined): Promise<void> {
-    switch (provider) {
-      case 'gemini':
-        if (apiKey) {
-          await this.geminiService.reinitialize(apiKey);
-        } else {
-          this.geminiService.clear();
-        }
-        break;
-      case 'openai':
-        await this.openaiService.reinitialize(apiKey);
-        break;
-      case 'claude':
-        await this.claudeService.reinitialize(apiKey);
-        break;
-    }
+    await this.arm(provider, apiKey);
   }
 
   /** Switch the OpenAI model used for all requests. */
@@ -261,7 +272,7 @@ export class CloudLLMProviderService {
   }
 
   /** Preference first, then this order — every fallback in this class shares it. */
-  private static readonly PROVIDER_FALLBACK_ORDER: LLMProvider[] = ['gemini', 'openai', 'claude'];
+  private static readonly PROVIDER_FALLBACK_ORDER: readonly LLMProvider[] = LLM_PROVIDERS;
 
   /**
    * The preferred provider for `feature` when `isEligible` accepts it, else
@@ -309,16 +320,7 @@ export class CloudLLMProviderService {
    * Test a provider's API key.
    */
   async testProviderApiKey(provider: LLMProvider): Promise<boolean> {
-    switch (provider) {
-      case 'gemini':
-        return this.geminiService.isAvailable();
-      case 'openai':
-        return this.openaiService.isAvailable();
-      case 'claude':
-        return this.claudeService.isAvailable();
-      default:
-        return false;
-    }
+    return this.adapters()[provider]?.isAvailable() ?? false;
   }
 
   /**
@@ -520,22 +522,20 @@ export class CloudLLMProviderService {
    * Get processing status across all providers.
    */
   isProcessing(): boolean {
-    return (
-      this.geminiService.isProcessing() ||
-      this.openaiService.isProcessing() ||
-      this.claudeService.isProcessing()
-    );
+    const adapters = this.adapters();
+    return LLM_PROVIDERS.some(provider => adapters[provider].isProcessing());
   }
 
   /**
    * Get the last error from any provider.
    */
   getLastError(): string | null {
-    return (
-      this.geminiService.lastError() ||
-      this.openaiService.lastError() ||
-      this.claudeService.lastError()
-    );
+    const adapters = this.adapters();
+    for (const provider of LLM_PROVIDERS) {
+      const error = adapters[provider].lastError();
+      if (error) return error;
+    }
+    return null;
   }
 
   /**

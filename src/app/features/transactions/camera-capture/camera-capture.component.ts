@@ -31,6 +31,7 @@ import { DialogHeaderComponent } from '../../../shared/components/dialog-header/
 import { compressImage as compressImageUtil } from '../../../shared/utils/image-compression';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { NotificationService } from '../../../core/services/notification.service';
+import { LLM_PROVIDER_NAMES } from '../../../core/config/llm-providers';
 import { ReceiptAttempt, ReceiptAttemptService } from '../../../core/services/receipt-attempt.service';
 import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 
@@ -155,12 +156,8 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
    * where their receipt was going. Brand names are not translated.
    */
   cloudProviderLabel = computed(() => {
-    const labels: Record<string, string> = {
-      gemini: 'Gemini',
-      openai: 'OpenAI',
-      claude: 'Claude',
-    };
-    return labels[this.strategyService.receiptProvider() ?? ''] ?? '';
+    const provider = this.strategyService.receiptProvider();
+    return provider ? LLM_PROVIDER_NAMES[provider] : '';
   });
 
   /** Show if native OCR is available (iOS) */
