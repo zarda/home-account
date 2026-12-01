@@ -776,12 +776,12 @@
     "apiKeyInvalid": "API 金鑰無效",
     "getApiKey": "取得 API 金鑰",
     "getApiKeyFor": "前往 {{provider}} 取得 API 金鑰",
-    "cloudAiProviders": "雲端 AI 服務商",
-    "cloudAiProvidersHint": "設定雲端 AI 服務商的 API 金鑰。您可以使用多個服務商，並選擇不同功能使用哪個服務商。",
+    "cloudAiProviders": "雲端 AI 供應商",
+    "cloudAiProvidersHint": "設定雲端 AI 供應商的 API 金鑰。您可以使用多個供應商，並選擇不同功能使用哪個供應商。",
     "configured": "已設定",
     "notConfigured": "未設定",
-    "providerPreferences": "服務商偏好設定",
-    "providerPreferencesHint": "選擇每個功能要使用的 AI 服務商。如果選擇的服務商不可用，系統會自動切換到其他已設定的服務商。",
+    "providerPreferences": "供應商偏好設定",
+    "providerPreferencesHint": "選擇每個功能要使用的 AI 供應商。如果選擇的供應商不可用，系統會自動切換到其他已設定的供應商。",
     "receiptScanningProvider": "收據掃描",
     "receiptScanningHint": "用於掃描收據並從圖片中提取交易",
     "categorizationProvider": "分類建議",
@@ -886,7 +886,7 @@
       },
       "secrets": {
         "label": "API 金鑰",
-        "description": "已設定 AI 服務供應商的加密金鑰"
+        "description": "已設定 AI 供應商的加密金鑰"
       },
       "securityEvents": {
         "label": "安全活動",
