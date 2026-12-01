@@ -121,6 +121,10 @@
   font-weight: 500;
 }
 
+.success-card .action-button {
+  margin-inline: auto;
+}
+
 .action-button mat-icon {
   font-size: var(--text-xl);
   width: 1em;
