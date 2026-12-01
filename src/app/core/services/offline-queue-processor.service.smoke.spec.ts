@@ -136,6 +136,7 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
       'resetProviders',
       'setOpenAIModel',
       'setClaudeModel',
+      'setOpenRouterModel',
       'availableProviders',
       'providerStatus',
       'resolveProvider',
@@ -147,7 +148,7 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     cloud.initializeProviders.and.resolveTo({ keyReadFailed: false });
     cloud.resetProviders.and.resolveTo(undefined);
     cloud.availableProviders.and.returnValue([]);
-    cloud.providerStatus.and.returnValue({ gemini: false, openai: false, claude: false });
+    cloud.providerStatus.and.returnValue({ gemini: false, openai: false, claude: false, openrouter: false });
     cloud.resolveProvider.and.returnValue(null);
     return cloud;
   }

@@ -257,6 +257,7 @@ describe('ReceiptAttemptService', () => {
         ['a Gemini key', () => providerKeys.keys.set({ gemini: 'gemini-key' })],
         ['an OpenAI key', () => providerKeys.keys.set({ openai: 'openai-key' })],
         ['a Claude key', () => providerKeys.keys.set({ claude: 'claude-key' })],
+        ['an OpenRouter key', () => providerKeys.keys.set({ openrouter: 'openrouter-key' })],
       ];
       for (const [state, arrange] of unknowns) {
         pwa.isOnline.set(true);
@@ -295,6 +296,14 @@ describe('ReceiptAttemptService', () => {
         failure: 'none', duration: 'under_5s',
       });
       expect(history.saveImportHistory).not.toHaveBeenCalled();
+    });
+
+    it('names OpenRouter on the event when the attempt routed to it', () => {
+      service.begin('wizard', 'receipt_image', files).succeeded({ diagnostics: { ...cloud, provider: 'openrouter' } });
+
+      expect(analytics.trackReceiptImport).toHaveBeenCalledWith(
+        jasmine.objectContaining({ outcome: 'ok', engine: 'cloud', provider: 'openrouter' })
+      );
     });
 
     it('writes a failed record named after the first file and sized by all of them', async () => {

@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 
 import { ProviderKeyService, pickProviderSecrets } from './provider-key.service';
 import { FirestoreService } from './firestore.service';
+import { LLM_PROVIDERS } from '../config/llm-providers';
 import { AuthService } from './auth.service';
 import { User, UserPreferences, LegacyProviderApiKeys } from '../../models';
 import { createMockUser } from './testing/mock-auth.service';
@@ -73,6 +74,13 @@ describe('ProviderKeyService', () => {
 
     it('returns an empty object for a missing document', () => {
       expect(pickProviderSecrets(null)).toEqual({});
+    });
+
+    it('keeps a key for every provider in the list, OpenRouter\'s included', () => {
+      const stored = Object.fromEntries(LLM_PROVIDERS.map(provider => [provider, `${provider}-key`]));
+
+      expect(pickProviderSecrets({ ...stored, id: 'providers' })).toEqual(stored);
+      expect(pickProviderSecrets({ openrouter: 'made-up-key' })).toEqual({ openrouter: 'made-up-key' });
     });
   });
 
@@ -172,6 +180,16 @@ describe('ProviderKeyService', () => {
         { openai: 'o-key' },
         true
       );
+    });
+
+    it('writes an OpenRouter key under its own field, and clears it by deleting that field', async () => {
+      await service.setKey('openrouter', 'made-up-key');
+      expect(firestore.setDocument).toHaveBeenCalledWith(SECRETS_PATH, { openrouter: 'made-up-key' }, true);
+
+      await service.setKey('openrouter', undefined);
+      const cleared = firestore.setDocument.calls.mostRecent().args[1] as Record<string, unknown>;
+      expect(Object.keys(cleared)).toEqual(['openrouter']);
+      expect(typeof cleared['openrouter']).toBe('object');
     });
 
     it('trims the stored value', async () => {
