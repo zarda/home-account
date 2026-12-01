@@ -8,8 +8,29 @@ The reasoning behind the one-time migration is in
 pages said when the OpenAI and Claude lists were last read, and why their
 defaults have not moved, is in
 [ADR/0177](ADR/0177-the-catalog-dates-its-vendors-and-adds-only-what-is-no-worse-than-the-default.md).
+How OpenRouter became the fourth provider, and the one list every provider is
+named in, is in
+[ADR/0208](ADR/0208-a-fourth-provider-reaches-the-app-through-openrouter-and-every-provider-is-named-in-one-list.md).
 
-## The four lists
+## The providers
+
+`src/app/core/config/llm-providers.ts` names the providers once:
+`LLM_PROVIDERS` is `gemini`, `openai`, `claude`, `openrouter`, in the order a
+feature falls back through them, and the `LLMProvider` type is derived from
+it. The stored keys, the bring-up, the reset on sign-out, the availability
+counts, the fallback and the no-provider check all read the list, so a
+provider added to it is armed, torn down and counted without a second edit,
+and the compiler asks for its entry in every record keyed by the type: the
+façade's adapters, the display names, the AI page's key fields.
+`LLM_PROVIDER_NAMES` holds each provider's short brand name, which the
+Import History chip and the camera's chip show.
+
+Three things a new provider still needs by hand, because they are not code
+the type reaches: its field in the secrets rule and its value in the import
+record's provider list (`firestore.rules`), its card on the AI page, and its
+file in `scripts/check-prompts.mjs` and in the SDK rule of `eslint.config.js`.
+
+## The five lists
 
 Everything lives in `src/app/core/config/ai-models.ts`. Each list is an
 `AIModelOption[]` of `{ id, name }`, where `id` is the string sent to the
@@ -22,6 +43,7 @@ provider and `name` is what the settings dropdown shows. An entry may also carry
 | `VISION_MODELS` | Gemini's **vision model** dropdown | `GeminiService` — images, including rasterized PDF pages |
 | `OPENAI_MODELS` | OpenAI's single dropdown | `OpenAIService` — multimodal, one model does both |
 | `CLAUDE_MODELS` | Anthropic's single dropdown | `ClaudeService` — multimodal, one model does both |
+| `OPENROUTER_MODELS` | OpenRouter's single dropdown | `OpenRouterService` — every listed model takes images, one model does both |
 
 Gemini is the only provider with two handles, so it is the only one that can be
 available for text while unable to read an image. That is why it has two lists
@@ -34,13 +56,31 @@ The two Gemini lists feed `getGenerativeModel()` and end at
 `generateContent`. An embedding model answers `embedContent` instead, so it
 cannot be added to them — it would fail at the first call rather than behave
 differently. The OpenAI and Claude lists end at their own SDK calls,
-`responses.create` and `messages.create`.
+`responses.create` and `messages.create`, and the OpenRouter list at
+`chat.completions.create` on the `openai` package, pointed at
+`https://openrouter.ai/api/v1`.
+
+**What gets a model into the OpenRouter list.** OpenRouter serves several
+hundred models, and its public model list
+(<https://openrouter.ai/api/v1/models>) carries a record for each. An id is
+listed here only when its record says all of this: `image` among its input
+modalities, text as its only output, `temperature` among its supported
+parameters, no `reasoning` object, no expiration date, and it is a model, not
+an alias or a router. The reasoning rule is the one that matters most. The app
+sends no reasoning setting, and its smallest answer budgets are 50 to 800
+tokens, which a model that reasons by default would spend before it wrote a
+word; a record with no `reasoning` object is a model that does not reason at
+all. One listed id ends in `:free` and costs nothing; it is never the default.
+Ids are spelt as OpenRouter spells them, vendor then model
+(`google/gemini-2.5-flash-lite`), and no id is shared with another provider's
+list.
 
 ## Whether a model accepts sampling
 
 Every prompt in the registry declares a `temperature`, and `acceptsSampling` on
 the catalog entry records whether the model will take it. `acceptsSampling(id)`
-is what the Claude transport consults before putting the value on the wire.
+is what the Claude and OpenRouter transports consult before putting the value
+on the wire.
 
 Today:
 
@@ -58,6 +98,9 @@ Today:
   `claude-haiku-4-5` is flagged. An id is flagged only once the vendor's page
   or a keyed probe run with `--sampling force` shows it takes one, so one added
   since, like `claude-sonnet-5-5`, stays unflagged.
+- **OpenRouter:** every listed model, yes, because listing `temperature` is a
+  condition of being in the list. An id the list does not carry, which only a
+  stored preference from an older list can be, goes out without one.
 
 That run is made by hand, with your own key, and never in CI. `--sampling
 force` sends an OpenAI or Claude id the prompt's declared temperature whatever
@@ -95,6 +138,9 @@ refresh of one catalog says nothing about the others:
 - **Anthropic:** <https://platform.claude.com/docs/en/models/overview> and
   <https://platform.claude.com/docs/en/about-claude/model-deprecations>, last
   checked 2026-10-14.
+- **OpenRouter:** the model list at <https://openrouter.ai/api/v1/models>,
+  which needs no key, last checked 2026-12-01. A record's `expiration_date`
+  is where a model on its way out shows first.
 
 Nothing in CI can check them. An id is a string until a request carries it,
 and only the provider's servers know whether it still answers — a retired id
@@ -121,13 +167,14 @@ no screen will report.
 
 ## How a default reaches a request
 
-1. `DEFAULT_PREFERENCES` in `AIStrategyService` seeds all four fields from the
+1. `DEFAULT_PREFERENCES` in `AIStrategyService` seeds all five fields from the
    `DEFAULT_*` constants.
 2. `loadPreferences` reads `homeaccount_ai_preferences` from `localStorage` and
    spreads it **over** those defaults, so a stored id wins. That is deliberate:
    it is what makes a model choice persist.
 3. `updatePreferences` writes the whole blob back and calls
-   `reinitializeGemini` / `setOpenAIModel` / `setClaudeModel`.
+   `reinitializeGemini` / `setOpenAIModel` / `setClaudeModel` /
+   `setOpenRouterModel`.
 4. `GeminiService.initializeGemini` builds a handle per id and falls back to the
    *current* ids rather than the catalog defaults when called without them, so
    a key armed without ids, as a **Test** press arms one, does not silently
@@ -136,12 +183,14 @@ no screen will report.
 
 The consequence worth remembering: **moving a `DEFAULT_*` constant changes
 nothing for anyone who has ever changed auto sync or a model choice.** Opening
-Settings → AI writes nothing. Changing any one of the five settings the blob
-holds — auto sync, the two Gemini models, the OpenAI model or the Claude model —
-writes the whole blob: all four model ids and the schema stamp. The provider
-order, the RAG level and the API keys are saved elsewhere and never write it. A
-moved default therefore reaches only an install that has never changed one of
-those five, and every other install's stored blob outranks it.
+Settings → AI writes nothing. Changing any one of the six settings the blob
+holds — auto sync, the two Gemini models, the OpenAI model, the Claude model or
+the OpenRouter model — writes the whole blob: all five model ids and the schema
+stamp. The provider order, the RAG level and the API keys are saved elsewhere
+and never write it. A moved default therefore reaches only an install that has
+never changed one of those six, and every other install's stored blob outranks
+it. A blob stored before OpenRouter existed has no `openrouterModel`, and the
+merge over the defaults gives it the default one.
 `ai-strategy.service.spec.ts` pins the write.
 
 ## How a saved key reaches the providers
@@ -152,7 +201,9 @@ writes the key to the account's secrets document through
 `ProviderKeyService.setKey`, and once that write is acknowledged and the
 bring-up already in flight is up, it runs a full bring-up: the key read, the
 stored model ids handed to `initializeProviders`, and Gemini cleared rather
-than armed from the build's key when no Gemini key is stored. A cleared field
+than armed from the build's key when no Gemini key is stored. Every provider
+in `LLM_PROVIDERS` is armed from its own field of that document, in the list's
+order, OpenRouter's like the rest. A cleared field
 is saved the same way, as a missing key. So a saved key reaches the providers
 by the path the account's own bring-up takes, with the model choice already
 stored, and saves come up one after another. A queued scan's drain waits for
@@ -174,6 +225,8 @@ They arm it through `CloudLLMProviderService.updateProviderApiKey`, with no
 model ids and no write, and report whether the provider came up, never
 whether the vendor accepts the key
 ([ADR 0179](ADR/0179-a-provider-arm-applies-only-if-nothing-superseded-it.md)).
+That holds for OpenRouter too, although it has an endpoint that would say
+whether a key is good; [ADR 0208](ADR/0208-a-fourth-provider-reaches-the-app-through-openrouter-and-every-provider-is-named-in-one-list.md) lists it under Known gaps.
 
 ## The one-time migration
 
@@ -187,7 +240,7 @@ forward. It is a pure function over a plain object — no Angular, no
 - `migrateModelPreferences(stored)` → `{ prefs, changed }`.
 
 A blob already stamped at the current version comes back untouched. An
-unstamped blob has its four model fields moved forward and gains the stamp,
+unstamped blob has its five model fields moved forward and gains the stamp,
 and `changed` is true even when no id actually moved — without persisting the
 stamp the pass would run on every load.
 
@@ -263,16 +316,18 @@ default.
 
 | File | Covers |
 |---|---|
-| `config/ai-models.spec.ts` | catalog invariants — defaults present in their own list, no duplicates, one recommendation each, the two map invariants, no Gemma default, and which models `acceptsSampling` answers for: Claude Sonnet 5.5 offered with no flag, only `claude-haiku-4-5` flagged among the Claude ids, and every unflagged OpenAI and Claude id answering false, looped over the catalog |
-| `services/provider-prompt-parity.spec.ts` | that the flag reaches the wire: the declared temperature present on Gemini and on a sampling-capable Claude model, absent on OpenAI and on every Claude id not flagged, looped over the catalog |
+| `config/llm-providers.spec.ts` | the provider list: each provider once, Gemini first, and a short brand name for every member and nothing else |
+| `config/ai-models.spec.ts` | catalog invariants — defaults present in their own list, no duplicates, one recommendation each, the two map invariants, no Gemma default, and which models `acceptsSampling` answers for: Claude Sonnet 5.5 offered with no flag, only `claude-haiku-4-5` flagged among the Claude ids, and every unflagged OpenAI and Claude id answering false, looped over the catalog. For the OpenRouter list: ids spelt vendor then model, every model flagged, one free model that is not the default, and no id shared with another list |
+| `services/provider-prompt-parity.spec.ts` | that the flag reaches the wire: the declared temperature present on Gemini and on a sampling-capable Claude model, absent on OpenAI and on every Claude id not flagged, looped over the catalog, and present for every OpenRouter id. *OpenRouter, beside the provider every other is compared with*: nine operations send the text Gemini sends, under the same token ceiling |
+| `services/openrouter.service.spec.ts` | the OpenRouter transport: the client built at OpenRouter's address, the arm rules the other providers follow, one user message with a system message ahead of it when the prompt has one, text before images, `max_tokens`, the temperature for a listed id and none for an unlisted one, no reasoning key, `finish_reason: 'length'` as a cut answer, and an error object in place of choices thrown code first. Two cases run the real SDK with an injected `fetch`: the request goes to `/api/v1/chat/completions` with the key as a bearer and no header naming the app, and a 401 is sorted as a key problem |
 | `config/ai-model-migrations.spec.ts` | the pure function — legacy blobs, the stamp-only write, the deliberate-pick case, non-Gemini fields untouched |
 | `services/ai-strategy.service.spec.ts` | the storage round trip, including the merge-order trap, and that the first change of any one setting writes every model id and the stamp |
 | `services/claude.service.spec.ts` | *reads past a reasoning block*, through `translateText` and `translateReceiptImage`: the text after an empty or a redacted thinking block is read, a thinking block cut off at `max_tokens` is incomplete, and a whole answer stopped for a refusal is read |
 | `services/openai.service.spec.ts` | *incomplete answers*, through the same two methods: an answer cut off at `max_output_tokens` is incomplete even when it parses, an empty one is incomplete rather than unparseable, and one stopped by the content filter is read. One case runs the real SDK, with an injected `fetch`, over a reasoning-only answer |
-| `services/cloud-llm-provider.smoke.spec.ts` | the real provider graph arming Gemini on the catalog's own defaults, and a sweep of every OpenAI and Claude id through the façade, one provider at a time: each envelope's model, `temperature` exactly where `acceptsSampling` says, and no `reasoning`, `thinking` or `output_config` key. Under the emulators (`npm run smoke`) |
+| `services/cloud-llm-provider.smoke.spec.ts` | the real provider graph arming Gemini on the catalog's own defaults, and a sweep of every OpenAI, Claude and OpenRouter id through the façade, one provider at a time: each envelope's model, `temperature` exactly where `acceptsSampling` says, and no `reasoning`, `thinking` or `output_config` key. Under the emulators (`npm run smoke`) |
 | `services/openai.service.spec.ts`, `claude.service.spec.ts`, `gemini.service.spec.ts`, `cloud-llm-provider.base.spec.ts` | *an arm superseded while its SDK loads*, per provider, over fake SDK modules: a clear during the SDK import leaves the provider down, the later of two keys wins when the earlier import lands last, and a superseded import that fails touches nothing and logs nothing; for Gemini, a clear while the constructor's environment arm loads leaves it down. The base's *arm generations*: a later arm makes an earlier one stale ([ADR 0179](ADR/0179-a-provider-arm-applies-only-if-nothing-superseded-it.md)) |
-| `services/cloud-llm-provider.service.spec.ts` | *a bring-up superseded by a reset or a newer bring-up*, over spied providers: no further arm once a reset overtakes the key read, Gemini's arm or OpenAI's; only the next account's key when the previous read lands after it; only the newer of two bring-ups over one read arming; no Gemini model switch arming once a reset overtakes its read; and a model switch or a typed key leaving a bring-up running. *over the real providers*, with fake SDK modules behind one gate: a reset while Gemini or OpenAI imports leaves every provider down and builds no client, and the next account comes up on its own key alone; with a build that ships its own Gemini key, a cleared key, a model switch with no stored key and a keyless bring-up each leave Gemini down |
-| `services/cloud-llm-provider.smoke.spec.ts`, *across an account switch* | two anonymous accounts on the emulators: A's bring-up held in OpenAI's real import, or in Gemini's with an OpenAI key still to arm; A signs out and B, with no key, signs in. B's readiness wait answers, and once the import lands nothing comes up, and in the Gemini case OpenAI's SDK is never asked for. Under the emulators |
+| `services/cloud-llm-provider.service.spec.ts` | *the provider list*: every member armed on its own key in the list's order, torn down before a reset yields, counted, key-tested and read for work in progress; *with OpenRouter*: it serves every feature that prefers it or when it alone is up, and is the last to fall back to. *a bring-up superseded by a reset or a newer bring-up*, over spied providers: no further arm once a reset overtakes the key read, Gemini's arm or OpenAI's; only the next account's key when the previous read lands after it; only the newer of two bring-ups over one read arming; no Gemini model switch arming once a reset overtakes its read; and a model switch or a typed key leaving a bring-up running. *over the real providers*, with fake SDK modules behind one gate: a reset while Gemini or OpenAI imports leaves every provider down and builds no client, and the next account comes up on its own key alone; with a build that ships its own Gemini key, a cleared key, a model switch with no stored key and a keyless bring-up each leave Gemini down |
+| `services/cloud-llm-provider.smoke.spec.ts`, *across an account switch* | two anonymous accounts on the emulators: A's bring-up held in OpenAI's real import, in OpenRouter's, or in Gemini's with an OpenAI key still to arm; A signs out and B, with no key, signs in. B's readiness wait answers, and once the import lands nothing comes up, and in the Gemini case OpenAI's SDK is never asked for. Under the emulators |
 | `services/ai-strategy.service.spec.ts`, `offline-queue-processor.service.spec.ts`, `cloud-llm-provider.service.spec.ts`, `cloud-llm-provider.smoke.spec.ts` | *a key saved in settings*: the save becomes the bring-up a wait joins before its first await, comes up after the bring-up in flight, never holds up another account's bring-up, rejects a refused write only once that bring-up is up and answers with that bring-up's outcome, and brings nothing up for an account that left or a session that ended, nor for a reconnect queued behind such a save, with a wait on the sign-back-in bring-up answered only once it is up, and a wait on a save whose write is still out answered at a sign-out or another account's sign-in; *a bring-up whose key read failed*: one fresh read per wait, shared by every wait on it, none offline, keyed on the bring-up's own outcome rather than the flag the settings page clears; the façade's outcome for a failed read; the processor's *a key saved while Sync Now drains*, the real strategy holding the photo until the saved key is up, and until the providers are up when the account signs back in during a save it left behind, and handing it back pending when the account signs out during a save whose write is still out; and, under the emulators, a key saved through the strategy waited for, and a refused first secrets read read once more ([ADR 0180](ADR/0180-a-saved-key-joins-the-wait-and-a-reader-sees-their-own-language.md)) |
 | `docs/model-probe/probe.mjs --self-test` | the probe itself, in 222 checks, offline and with no key: its arguments, `--model` among them and `--repeat` up to its bound of 10, its redactor and printed headers, each small prompt's budget, marker and parse check, its envelopes with and without `--sampling force`, the run loops through the wiring `--dry-run` uses, and one request per provider onto a recorder, plus a forced one through each SDK. With a canary on every variable either SDK package reads but four system ones, a request still goes to the vendor's host, carries nothing from the environment, and neither SDK prints or looks up anything but the two variables no option overrides. A 500 or a 429 is one request, a sender with no transport is refused, the Gemini sender encodes its model into the URL's path and sends its key in the `x-goog-api-key` header, so no request URL carries a query or a key, a drift is reported on whichever run of a repeated case it falls, `--update` writes no baseline after a failed call, Chromium's launch gets no key variable, and nothing printed carries a key or a canary ([ADR 0177](ADR/0177-the-catalog-dates-its-vendors-and-adds-only-what-is-no-worse-than-the-default.md), [ADR 0180](ADR/0180-a-saved-key-joins-the-wait-and-a-reader-sees-their-own-language.md)). Run by hand, never in CI |
 

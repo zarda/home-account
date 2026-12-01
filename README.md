@@ -166,7 +166,7 @@ Without this file, the Xcode build will fail with a missing resource error. The 
 1. Get a Gemini API key from [Google AI Studio](https://aistudio.google.com/)
 2. Go to **Settings > AI Processing**
 3. Expand "Google Gemini" and enter your API key
-4. Optionally configure OpenAI or Claude as alternative providers
+4. Optionally configure OpenAI, Claude or OpenRouter as alternative providers
 
 Each AI feature — receipt scanning, categorization, insights, and smart
 search — can be pinned to a specific provider in the same settings page;

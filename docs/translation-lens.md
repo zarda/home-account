@@ -78,7 +78,7 @@ Only on a press, and only ever the note itself.
 - **The whole note**, as stored, in one request to the `translateNote` prompt.
 - **To the `translation` provider** — Settings → AI Processing → Provider
   Preferences → **Note Translation**. If that provider has no key the façade
-  falls back gemini → openai → claude, like every other feature.
+  falls back gemini → openai → claude → openrouter, like every other feature.
 - **Nothing else.** No description, amount, date, category, tag or id. The
   prompt takes the note text and the language instruction and nothing more.
 
@@ -287,7 +287,7 @@ for text with no vision model — so three seams sit in front of the call:
   error branch for it. Both stay in the tab order, described by the hint
   (`receipt-translation-hint-N`), and `translateReceipt()` returns early.
 - `resolveVisionProvider('translation')` — the `translation` preference when
-  it can see, else the first of `gemini → openai → claude` that can, else
+  it can see, else the first of `gemini → openai → claude → openrouter` that can, else
   null. The same fallback order every resolver in the façade uses, from one
   shared helper.
 - `translateReceiptImage` throws *Translating a receipt image needs a
@@ -351,7 +351,7 @@ download is usually a storage bucket without CORS configuration
 - **Both prompts live in
   `src/app/core/prompts/translation.prompts.ts`** — `renderTranslateNote` and
   `renderTranslateReceiptImage` — and both are rendered once in
-  `CloudLLMProviderBase`, so all three providers are covered by construction.
+  `CloudLLMProviderBase`, so all four providers are covered by construction.
   `npm run prompts:check` fails on a language list written as quoted tags;
   spelled out as prose it would pass the check, and review is the other guard.
 - **The answer is mapped in one place.** `mapTranslationResponse` in the base

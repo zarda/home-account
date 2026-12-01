@@ -923,7 +923,7 @@ what stands directly under it sits one level down
   page's five sections and the AI summary's title are `h2`. No template
   holds a bare `mat-card-title`: twenty-one card titles in eleven templates
   are `<hN mat-card-title>`, one level under what heads them. On `/ai` the
-  three provider cards are `h3`s under the section's `h2`, *Cloud AI
+  four provider cards are `h3`s under the section's `h2`, *Cloud AI
   Providers*, and the other cards `h2`s under the page; each import record,
   each insight card, the narrative and the two cards each of spending
   analysis and monthly comparison are `h2`. A reader who moves by headings
