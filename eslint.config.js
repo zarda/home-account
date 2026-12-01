@@ -7,8 +7,8 @@ const angular = require("angular-eslint");
 /**
  * Two SDK families are confined to the files that own them: the analytics
  * SDKs to AnalyticsService and its wiring (ADR 0003), the model SDKs to the
- * three provider services (ADR 0005). A third ban has no owner at all: the
- * Material date modules, which no file may import (below). Flat config
+ * four provider services (ADRs 0005 and 0208). A third ban has no owner at
+ * all: the Material date modules, which no file may import (below). Flat config
  * resolves a rule key to the LAST matching config object's options, replaced
  * wholesale — two blocks that overlap on `files` and both set
  * no-restricted-imports silently disable each other, which is how the
@@ -279,13 +279,15 @@ module.exports = defineConfig([
   },
   {
     /**
-     * The three provider services with their own specs: the OpenAI and Claude specs import their
-     * SDK's types for the fake client's answers.
+     * The four provider services with their own specs: the OpenAI, Claude and OpenRouter specs
+     * import their SDK's types for the fake client's answers. OpenRouter speaks the OpenAI request
+     * shape, so its service is the second owner of the openai package (ADR 0208).
      */
     files: [
       "src/app/core/services/gemini.service*.ts",
       "src/app/core/services/openai.service*.ts",
       "src/app/core/services/claude.service*.ts",
+      "src/app/core/services/openrouter.service*.ts",
     ],
     rules: {
       "@typescript-eslint/no-restricted-imports": [

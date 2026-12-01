@@ -1194,6 +1194,8 @@ async function selfTest() {
       "import OpenAI from 'openai';", 1],
     ['a provider service importing its model SDK', 'src/app/core/services/openai.service.ts',
       "import OpenAI from 'openai';", 0],
+    ['the OpenRouter service importing the SDK whose request shape it speaks', 'src/app/core/services/openrouter.service.ts',
+      "import OpenAI from 'openai';", 0],
   ];
   for (const [shape, filePath, source, expected] of importCases) {
     const linted = await fixtureEslint.lintText(`${source}\n`, { filePath });
