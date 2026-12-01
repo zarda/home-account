@@ -18,10 +18,12 @@ import { TranslationService } from '../../../core/services/translation.service';
 import {
   accessibleName,
   catalogTranslator,
+  channels,
   computedAs,
   headingOutline,
   holdsShownWords,
   provideNoMotion,
+  ratio,
   runAxe,
   settleAnimations,
   shownRuns,
@@ -1470,6 +1472,72 @@ describe('AiSettingsPageComponent', () => {
         expect(getComputedStyle(card).boxShadow)
           .withContext('dark')
           .toBe(computedAs('0 0 0 1px var(--mat-sys-primary), var(--shadow-md)', 'box-shadow'));
+      });
+    });
+
+    describe("each provider's mark", () => {
+      const MARKS = ['gemini', 'openai', 'claude', 'openrouter'] as const;
+      /** WCAG's floor for a graphic, which the marks held in light before the dark theme lightened them. */
+      const FLOOR = 3;
+
+      /** The colours of a mark's gradient, as computed, each stop's position dropped. */
+      function gradientStops(avatar: HTMLElement): string[] {
+        const image = getComputedStyle(avatar).backgroundImage;
+        const body = /^linear-gradient\((.*)\)$/.exec(image)?.[1] ?? '';
+        const parts: string[] = [];
+        let depth = 0;
+        let start = 0;
+        for (let i = 0; i < body.length; i++) {
+          if (body[i] === '(') depth++;
+          else if (body[i] === ')') depth--;
+          else if (body[i] === ',' && depth === 0) {
+            parts.push(body.slice(start, i).trim());
+            start = i + 1;
+          }
+        }
+        parts.push(body.slice(start).trim());
+        return parts
+          .map(part => part.replace(/\s+-?[\d.]+(?:%|px)$/, ''))
+          .filter(part => CSS.supports('color', part));
+      }
+
+      function avatarOf(mark: (typeof MARKS)[number]): HTMLElement {
+        const avatar = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`.provider-avatar.${mark}`);
+        expect(avatar).withContext(`the ${mark} mark`).not.toBeNull();
+        return avatar!;
+      }
+
+      it('is on the page for every provider in the list', () => {
+        expect([...MARKS]).toEqual([...LLM_PROVIDERS]);
+        for (const mark of MARKS) avatarOf(mark);
+      });
+
+      for (const theme of ['light', 'dark'] as const) {
+        for (const mark of MARKS) {
+          it(`holds its glyph at ${FLOOR}:1 or better over both stops of the ${mark} gradient, in ${theme}`, () => {
+            withTheme(theme, () => {
+              settleAnimations(document);
+              const avatar = avatarOf(mark);
+              const glyph = channels(getComputedStyle(avatar.querySelector('mat-icon')!).color).rgb;
+              const stops = gradientStops(avatar);
+
+              expect(stops.length).withContext(`${mark} stops in ${theme}`).toBe(2);
+              for (const stop of stops) {
+                expect(ratio(glyph, channels(stop).rgb))
+                  .withContext(`${mark} in ${theme}: the glyph over ${stop}`)
+                  .toBeGreaterThanOrEqual(FLOOR);
+              }
+            });
+          });
+        }
+      }
+
+      it('paints the same gradient in dark as in light, the light stops being the ones that hold the glyph', () => {
+        for (const mark of MARKS) {
+          const light = withTheme('light', () => gradientStops(avatarOf(mark)));
+          const dark = withTheme('dark', () => gradientStops(avatarOf(mark)));
+          expect(dark).withContext(mark).toEqual(light);
+        }
       });
     });
   });
