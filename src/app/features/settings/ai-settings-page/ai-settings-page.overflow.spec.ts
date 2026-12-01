@@ -346,18 +346,18 @@ describe('overflow guard: the AI settings provider field labels at 320 px', () =
   const FACE = "Verdana, 'DejaVu Sans', sans-serif";
   /** A 320 px screen less the main container's 8 px scrollbar and the layout's 16 px gutter a side. */
   const PAGE_WIDTH_PX = 320 - 8 - 2 * 16;
-  const PROVIDERS = ['Gemini', 'OpenAI', 'Claude'];
+  const PROVIDERS = ['Gemini', 'OpenAI', 'Claude', 'OpenRouter'];
   const LABELS = {
-    en: ['Gemini API key', 'OpenAI API key', 'Claude API key'],
-    ja: ['Gemini APIキー', 'OpenAI APIキー', 'Claude APIキー'],
-    tc: ['Gemini API 金鑰', 'OpenAI API 金鑰', 'Claude API 金鑰'],
+    en: ['Gemini API key', 'OpenAI API key', 'Claude API key', 'OpenRouter API key'],
+    ja: ['Gemini APIキー', 'OpenAI APIキー', 'Claude APIキー', 'OpenRouter APIキー'],
+    tc: ['Gemini API 金鑰', 'OpenAI API 金鑰', 'Claude API 金鑰', 'OpenRouter API 金鑰'],
   } as const;
   /** The providers whose card holds one model select. */
-  const MODEL_PROVIDERS = ['OpenAI', 'Claude'];
+  const MODEL_PROVIDERS = ['OpenAI', 'Claude', 'OpenRouter'];
   const MODEL_LABELS = {
-    en: ['OpenAI model', 'Claude model'],
-    ja: ['OpenAI モデル', 'Claude モデル'],
-    tc: ['OpenAI 模型', 'Claude 模型'],
+    en: ['OpenAI model', 'Claude model', 'OpenRouter model'],
+    ja: ['OpenAI モデル', 'Claude モデル', 'OpenRouter モデル'],
+    tc: ['OpenAI 模型', 'Claude 模型', 'OpenRouter 模型'],
   } as const;
   let fixture: ComponentFixture<PageProbeComponent>;
   let host: HTMLElement;
@@ -427,13 +427,14 @@ describe('overflow guard: the AI settings provider field labels at 320 px', () =
       page.geminiApiKey.set('g-key');
       page.openaiApiKey.set('o-key');
       page.claudeApiKey.set('c-key');
+      page.openrouterApiKey.set('or-key');
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
       expectKeyLabelsFit(locale, true);
     });
 
-    it(`fits the OpenAI and Claude model selects' labels whole, floated over the model each holds, in ${locale}`, async () => {
+    it(`fits the OpenAI, Claude and OpenRouter model selects' labels whole, floated over the model each holds, in ${locale}`, async () => {
       await render(locale);
       const words = expectLabelsFit('mat-card-content > .model-field', MODEL_LABELS[locale], true, `${locale} model selects`);
       const t = catalogTranslator(locale, { strict: true });
@@ -544,7 +545,7 @@ describe("overflow guard: the AI settings Recommended chip beside the provider's
       .toBeCloseTo(edges.right - parseFloat(getComputedStyle(header).paddingRight), 0);
   });
 
-  const PROVIDERS = ['gemini', 'openai', 'claude'] as const;
+  const PROVIDERS = ['gemini', 'openai', 'claude', 'openrouter'] as const;
 
   function expectTitleBesideAvatar(provider: (typeof PROVIDERS)[number], where: string): void {
     const header = host.querySelector(`.provider-avatar.${provider}`)!.closest('mat-card-header') as HTMLElement;
