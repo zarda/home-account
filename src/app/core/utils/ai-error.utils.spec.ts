@@ -41,9 +41,16 @@ describe('parseAIError', () => {
 
   it('hands the no-provider throw to the screen as a key, not as English', () => {
     const parsed = parseAIError(new Error(AI_NO_PROVIDER));
-    expect(parsed.type).toBe('auth');
     expect(parsed.retryable).toBeFalse();
     expect(parsed.messageKey).toBe('import.errorNoProvider');
+  });
+
+  it('gives a missing provider a type of its own, apart from a key the provider refused', () => {
+    expect(parseAIError(new Error(AI_NO_PROVIDER)).type).toBe('no_provider');
+
+    for (const refused of ['401 Unauthorized', '403 Forbidden', 'API_KEY_INVALID', 'Invalid API key provided']) {
+      expect(parseAIError(new Error(refused)).type).withContext(refused).toBe('auth');
+    }
   });
 
   it('classifies the cloud-unreachable throw as a retryable network condition', () => {

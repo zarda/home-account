@@ -3916,7 +3916,7 @@ describe('AIImportService', () => {
 
     it('hands our own throws to the screen as a key, not as English', () => {
       const parsed = service.parseAIError(new Error(AI_NO_PROVIDER));
-      expect(parsed.type).toBe('auth');
+      expect(parsed.type).toBe('no_provider');
       expect(parsed.retryable).toBeFalse();
       expect(parsed.messageKey).toBe('import.errorNoProvider');
     });

@@ -147,6 +147,19 @@ describe('ReceiptAttemptService', () => {
       expect(classifyReceiptFailure(new Error(AI_NO_PROVIDER)).failure).toBe('no_provider');
     });
 
+    it('files the no-provider sentinel under no_provider whatever diagnostics it arrives wrapped in', () => {
+      const wrapped = new ReceiptProcessingError(
+        { engine: 'cloud', provider: null, durationMs: 1, errorType: 'auth', retryable: false },
+        new Error(AI_NO_PROVIDER)
+      );
+
+      expect(classifyReceiptFailure(wrapped).failure).toBe('no_provider');
+    });
+
+    it('still files a refused key under auth', () => {
+      expect(classifyReceiptFailure(new Error('401 Unauthorized')).failure).toBe('auth');
+    });
+
     it('files the cloud sentinel under no_provider, with no diagnostics, when no provider is known to be set', () => {
       for (const error of [new Error(AI_CLOUD_UNAVAILABLE), cloudUnavailable()]) {
         expect(classifyReceiptFailure(error, { providerAbsent: true }))
