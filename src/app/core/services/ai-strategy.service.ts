@@ -12,7 +12,9 @@ import { ProcessedTransaction, ProcessingResult, ReceiptAttemptDiagnostics } fro
 import { fileToBase64 } from '../utils/file.utils';
 import { consolidateReceiptItems, formatReceiptItemLines } from '../utils/receipt-consolidation';
 import { extractedFieldConfidence, fieldDoubtSlot, printedLocationSlot } from '../utils/receipt-extraction.utils';
-import { DEFAULT_TEXT_MODEL, DEFAULT_VISION_MODEL, DEFAULT_OPENAI_MODEL, DEFAULT_CLAUDE_MODEL } from '../config/ai-models';
+import {
+  DEFAULT_TEXT_MODEL, DEFAULT_VISION_MODEL, DEFAULT_OPENAI_MODEL, DEFAULT_CLAUDE_MODEL, DEFAULT_OPENROUTER_MODEL,
+} from '../config/ai-models';
 import { AI_PREFERENCES_SCHEMA_VERSION, migrateModelPreferences } from '../config/ai-model-migrations';
 import { Category, LLMProvider, baseCurrencyOf} from '../../models';
 import { parseDateInput } from '../utils/transaction-date.utils';
@@ -26,6 +28,7 @@ export interface AIPreferences {
   visionModel?: string;
   openaiModel?: string;
   claudeModel?: string;
+  openrouterModel?: string;
   schemaVersion?: number;
 }
 
@@ -39,6 +42,7 @@ const DEFAULT_PREFERENCES: AIPreferences = {
   visionModel: DEFAULT_VISION_MODEL,
   openaiModel: DEFAULT_OPENAI_MODEL,
   claudeModel: DEFAULT_CLAUDE_MODEL,
+  openrouterModel: DEFAULT_OPENROUTER_MODEL,
   schemaVersion: AI_PREFERENCES_SCHEMA_VERSION,
 };
 

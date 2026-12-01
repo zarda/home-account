@@ -11,6 +11,8 @@
  * - Anthropic: https://platform.claude.com/docs/en/models/overview and
  *   https://platform.claude.com/docs/en/about-claude/model-deprecations,
  *   last checked 2026-10-14.
+ * - OpenRouter: the model list at https://openrouter.ai/api/v1/models, last
+ *   checked 2026-12-01.
  *
  * A model retired upstream keeps working for nobody, so the check is not
  * optional maintenance — see docs/ai-models.md for the retirement procedure
@@ -89,6 +91,26 @@ export const CLAUDE_MODELS: AIModelOption[] = [
 export const DEFAULT_CLAUDE_MODEL = 'claude-sonnet-5';
 
 /**
+ * Models reached through OpenRouter, which serves many vendors behind one key.
+ * An id is listed only when its record in OpenRouter's model list says all of
+ * this: it takes images, it answers in text alone, it lists `temperature`
+ * among its supported parameters, it carries no `reasoning` object and no
+ * expiration date. The reasoning rule is what keeps the small answer budgets
+ * safe: the app sends no reasoning setting, and a model that reasons by
+ * default would spend a 50-token budget before it wrote a word. One id is
+ * free of charge. ADR 0208.
+ */
+export const OPENROUTER_MODELS: AIModelOption[] = [
+  { id: 'google/gemini-2.5-flash-lite', name: 'Gemini 2.5 Flash-Lite (Recommended)', acceptsSampling: true },
+  { id: 'google/gemma-4-31b-it:free', name: 'Gemma 4 31B (free)', acceptsSampling: true },
+  { id: 'anthropic/claude-haiku-4.5', name: 'Claude Haiku 4.5', acceptsSampling: true },
+  { id: 'mistralai/mistral-small-3.2-24b-instruct', name: 'Mistral Small 3.2', acceptsSampling: true },
+  { id: 'meta-llama/llama-4-scout', name: 'Llama 4 Scout', acceptsSampling: true },
+  { id: 'qwen/qwen3.8-flash', name: 'Qwen3.8 Flash', acceptsSampling: true },
+];
+export const DEFAULT_OPENROUTER_MODEL = 'google/gemini-2.5-flash-lite';
+
+/**
  * Whether a model accepts the prompt's declared sampling parameters.
  *
  * Unknown ids answer false. A model the catalog has not been told about is
@@ -97,7 +119,7 @@ export const DEFAULT_CLAUDE_MODEL = 'claude-sonnet-5';
  * provider default rather than failing the request outright.
  */
 export function acceptsSampling(modelId: string): boolean {
-  const known = [...TEXT_MODELS, ...VISION_MODELS, ...OPENAI_MODELS, ...CLAUDE_MODELS]
+  const known = [...TEXT_MODELS, ...VISION_MODELS, ...OPENAI_MODELS, ...CLAUDE_MODELS, ...OPENROUTER_MODELS]
     .find(model => model.id === modelId);
   return known?.acceptsSampling === true;
 }
