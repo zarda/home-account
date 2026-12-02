@@ -3313,7 +3313,7 @@ here. Both are gitignored.
 | 130 | Reads that stop, receipts that go (emulators; its second half with the functions emulator) | A real Firestore shutdown under the dashboard, the transaction list and Budgets' and Reports' tabs, each keeping what it showed with no notice and no handler line; and the receipt triggers deleting an emptied slot's object and every object of a deleted row, a later append and a raced upload kept | `130-dashboard.png`, `130-transactions.png`, `130-monthly.png`, `130-patterns.png` |
 | 131 | What #554 changed (emulators) | A categorizer's two answers in their new sentences in three languages through a provider answering from the page, a doubt leaving with a retyped amount, a sort that turns over with the language, a refused date's reason gone with a switch at two widths, a tab link followed on an open Reports page, and the single-key shortcuts off and on | `131-dots-en.png`, `131-dots-ja.png`, `131-dots-tc.png`, `131-amount-flag.png`, `131-amount-retyped.png`, `131-sort-tc.png`, `131-from-refused.png`, `131-from-cleared-375.png`, `131-tab-link.png`, `131-palette-off.png`, `131-add-by-n.png` |
 | 132 | The whole app, walked again (emulators) | Every route, state, width, palette, language, text size and motion the audit's matrix names read again by its probes, each fixed row confirmed and nothing new at five widths, two themes and three languages | `132-<tier>-<route>.png` |
-| 133 | The OpenRouter card (emulators) | A made-up key typed into the fourth provider card and saved on blur, the provider up through a client the page supplies, its model select changed and stored, Test, a reload that finds the key, the card whole in tc at 375px and at 320px and text size 1.3, and Remove leaving no field in the account's secrets document, with no request to a vendor | in-pane only |
+| 133 | The OpenRouter card (emulators) | The first provider card with no key field: a stale return dropped, Connect leaving for OpenRouter's sign-in with a PKCE challenge and a state, the return exchanged only after the code has left the address, the key stored and never shown, the model select, and Disconnect leaving no field in the account's secrets document, with no request to a vendor | in-pane only |
 | 134 | An import answered through OpenRouter (emulators) | A photo through the wizard with OpenRouter the only provider: the chat request's model, keys and roles, the row on the review card, and Import History's chip reading *OpenRouter* on a record the rules accepted | in-pane only |
 | 135 | Every feature falls to OpenRouter when it alone is up (emulators) | Each feature still preferring Gemini and resolving to OpenRouter, and a note translated through it, shown and stored nowhere | in-pane only |
 | 136 | No provider is not a bad key (emulators) | The wizard's error card for a missing provider in en, ja and tc, at 1024px and at 320px and text size 1.3, and a refused key still reading *API Key Issue* | in-pane only |
@@ -14849,11 +14849,11 @@ const read = (selector, root = document) => [...root.querySelectorAll(selector)]
        read('.api-key-field button, mat-card-actions a, mat-card-actions button', card)]);
    ```
 
-   **Pass:** four cards, their fields labelled *Gemini API key*, *OpenAI
-   API key*, *Claude API key* and *OpenRouter API key*; on each *Remove the
-   Gemini API key*, *Get API Key for Gemini* showing *Get API Key*, and
-   *Test Key for Gemini* showing *Test Key*, and the same for OpenAI, Claude
-   and OpenRouter; every `holds`
+   **Pass:** three cards that take a typed key, after OpenRouter's, which
+   takes none (journey 133), their fields labelled *Gemini API key*, *OpenAI
+   API key* and *Claude API key*; on each *Remove the Gemini API key*, *Get
+   API Key for Gemini* showing *Get API Key*, and *Test Key for Gemini*
+   showing *Test Key*, and the same for OpenAI and Claude; every `holds`
    `true`, in Japanese and Traditional Chinese too. The page's switch,
    `read('app-ai-settings-page button[role=switch]')`, reads *Auto-sync when
    online*. Then the memory clears,
@@ -17273,7 +17273,7 @@ functions emulator, on the household seed alone, as Alex. All five passed.
 The run found two defects and fixed both, each with a spec that failed
 first, and read each fix again in the pane: a key test's result strip stood
 on the model select so that the select's floated label overlapped it by
-7px, on every provider card (now 5px clear, journey 133's step 4); and
+7px, on every provider card with a key to test (now 5px clear); and
 **Continue** stood at the start edge of the import's success card, 99px
 left of the count it follows (now centred, journey 134's step 2). It read
 three things it did not fix, each kept for filing: saving or removing a
@@ -17285,80 +17285,92 @@ inside a word at text size 1.3 (#580). No request went to a vendor: every
 vendor read was `[]`. The teardown cleared the origin, and the session file
 was deleted. Screenshots were read in the pane and kept nowhere.
 
+**Journey 133 was rewritten on 2026-12-02,** when the card's typed key gave
+way to OpenRouter's sign-in, and driven again that day in the same pane and
+venue. It passed. The run found one defect in the new card and fixed it,
+with a spec that failed first: **Disconnect** left focus on the document,
+the pressed button having been swapped for **Connect**. The fix, focus
+handed to the replacement, was not read again in the pane; its spec holds
+it. Journeys 134 to 137 arm OpenRouter through the patched key read and do
+not touch the card, and were not driven again.
+
+
 ### 133. The OpenRouter card
 
 **Emulators**, as Alex, on the household seed alone, at the pane's own width
 of 1024px, in English, on a clean origin. OpenRouter is the fourth provider
+and the first card, and its key is never typed: the reader signs in at
+OpenRouter
 ([ADR 0208](ADR/0208-a-fourth-provider-reaches-the-app-through-openrouter-and-every-provider-is-named-in-one-list.md),
-[ai-models.md](ai-models.md)). This is the one journey that types a key on
-`/ai`: a made-up one, `e2e-not-a-key`, which the emulator account stores and
-the journey removes. So that no client able to reach a vendor is ever built
-around it, OpenRouter's SDK import is replaced first, and the journey stays
-on `/ai` from the first keystroke to **Remove**. State only where it says
-so; the typing, the keys and the presses are real.
+[ai-models.md](ai-models.md)). The venue has no OpenRouter account, so the
+journey never leaves for OpenRouter and never asks it anything: the page's
+way out is captured, and the exchange and the SDK are answered from the
+page. State only where it says so; the presses are real.
 
-1. **The card, and the page's own client.** Load `/ai` and skip the welcome.
-   **Pass:** four cards, *Google Gemini*, *OpenAI (ChatGPT)*, *Anthropic
-   Claude* and *OpenRouter*, the fourth *Not Configured*. Then:
+1. **A stale return.** With nothing started, load
+   `/ai?code=stale-code&state=stale&keep=1`, a full load. **Pass:** the
+   address reads `/ai?keep=1`, the card *Not connected*, and no notice: the
+   query survives the sign-in guard, the page takes the code out, and a code
+   no request stands behind is exchanged with no one.
+2. **The card.** **Pass:** four cards, *OpenRouter* first, then *Google
+   Gemini*, *OpenAI (ChatGPT)* and *Anthropic Claude*; on the first, no
+   input, no link, one button, **Connect OpenRouter**, under *Sign in at
+   OpenRouter and approve…*; the status card reads *Set up an AI provider*.
+3. **Connect.** Capture the way out, then press the button:
 
    ```js
    const page = ng.getComponent(document.querySelector('app-ai-settings-page'));
-   window.e2eOpenRouter = { built: [], requests: [] };
+   window.e2eLeft = []; page.leaveFor = url => { window.e2eLeft.push(url); };
+   ```
+
+   **Pass:** one address, `https://openrouter.ai/auth`, with `callback_url`
+   `http://localhost:4300/ai`, `code_challenge_method` `S256`, `key_label`
+   `Home Account`, and a `code_challenge` and a `state` of 43 characters
+   each; the `state` is the one `sessionStorage`'s
+   `homeaccount_openrouter_connect` holds, and the verifier beside it is not
+   in the address.
+4. **The return.** Answer the exchange and the SDK from the page, then come
+   back through the header's router as OpenRouter's redirect would land:
+
+   ```js
+   const page = ng.getComponent(document.querySelector('app-ai-settings-page'));
+   window.e2eExchange = [];
+   page.openrouterConnect.complete = async function (code, state) {
+     window.e2eExchange.push({ code, state, address: location.search });
+     this.cancel(); return 'e2e-not-a-key';
+   };
    page.cloudLLMProvider.openrouterService.loadSdk = () => Promise.resolve({ default: class {
-     constructor(options) {
-       window.e2eOpenRouter.built.push({ baseURL: options.baseURL, browser: options.dangerouslyAllowBrowser });
-       this.chat = { completions: { create: async body => { window.e2eOpenRouter.requests.push(body); return { choices: [] }; } } };
-     }
+     constructor() { this.chat = { completions: { create: async () => ({ choices: [] }) } }; }
    } });
-   [page.cloudLLMProvider.providerStatus(), page.keysLoaded()];
+   const state = JSON.parse(sessionStorage.getItem('homeaccount_openrouter_connect')).state;
+   const router = ng.getComponent(document.querySelector('app-header')).router;
+   await router.navigateByUrl('/transactions');
+   await router.navigateByUrl('/ai?code=e2e-code&state=' + state);
    ```
 
-   **Pass:** every provider `false`, and `true`.
-2. **The key.** Click the *OpenRouter API key* field, type `e2e-not-a-key`,
-   press Tab. **Pass:** the card ringed and *Configured*; `built` holds one
-   client at `https://openrouter.ai/api/v1` for a browser; the status reads
-   `openrouter: true` and the others `false`; an *OpenRouter model* select
-   reading *Gemini 2.5 Flash-Lite (Recommended)*; no Provider Preferences
-   card, one provider being up. Tab from the field again goes to *Remove
-   the OpenRouter API key*, then to the model select.
-3. **The model.** Open the select with Enter. **Pass:** six options, the
-   catalog's names, one *(Recommended)*, one *(free)*. End, Enter. **Pass:**
-   the select reads *Qwen3.8 Flash*, the notice and the live region read
-   *OpenRouter model updated to Qwen3.8 Flash*, focus stays on the select,
-   and `homeaccount_ai_preferences` holds every model id with
-   `openrouterModel: 'qwen/qwen3.8-flash'`.
-4. **Test.** Focus *Test Key for OpenRouter*, Enter. **Pass:** *API key is
-   valid* above the model select, the select's floated label clear of the
-   strip (5px), `built` still one client and `requests` empty.
-5. **A reload finds it.** Load `/ai` again. **Pass:** the field holds 13
-   characters, the card is *Configured* with *Qwen3.8 Flash*, the status
-   card reads *Cloud AI Ready*, and the vendor read is `[]`. The client
-   this load built is the real SDK's, around the made-up key; `/ai` asks it
-   nothing, and the journey leaves the page only after step 7.
-6. **Narrow, dark, tc.** Set the language and the theme through the page's
-   own write path, `authService.updateUserPreferences({ language: 'tc',
-   theme: 'dark' })`, and reload at 375px, then at 320px with
-   `--app-font-scale` 1.3. **Pass:** *雲端 AI 供應商*; the card's labels
-   *OpenRouter API 金鑰* and *OpenRouter 模型*, its controls named *移除
-   OpenRouter API 金鑰*, *前往 OpenRouter 取得 API 金鑰* and *測試金鑰：
-   OpenRouter*; nothing cut, no sideways scroll, every target 40px tall.
-   Put the language, the theme and the size back, and reload.
-7. **Remove.** Focus *Remove the OpenRouter API key*, Enter. **Pass:** the
-   field empty with focus in it, the card *Not Configured* with no model
-   select, the status all `false`. From a shell:
+   **Pass:** one exchange, with the code and the state sent, made when the
+   address already read `/ai` with no query; the card ringed and
+   *Connected*, an *OpenRouter model* select reading *Gemini 2.5 Flash-Lite
+   (Recommended)*, **Disconnect OpenRouter**; the notice and the live region
+   *OpenRouter connected*; the status card *Cloud AI Ready*; the page's text
+   holding the made-up key nowhere; and the session entry gone.
+5. **The model.** Open the select with Enter; End, Enter. **Pass:** six
+   options, and *OpenRouter model updated to Qwen3.8 Flash* said and stored
+   in `homeaccount_ai_preferences`.
+6. **Narrow.** In ja at 320px with `--app-font-scale` 1.3, on a reload.
+   **Pass:** *接続済み*, the connected hint, nothing cut, no sideways
+   scroll; the button's label takes two lines inside its own box.
+7. **Disconnect.** Press **Disconnect OpenRouter**. **Pass:** *Not
+   connected*, **Connect OpenRouter** back with focus on it, *OpenRouter
+   disconnected* said, the status all `false`, and the account's secrets
+   document holding `updatedAt` alone (journey 133's shell read, as before).
+   Then the vendor read, `[]`.
 
-   ```bash
-   curl -s -H "Authorization: Bearer owner" \
-     "http://127.0.0.1:8080/v1/projects/demo-home-account/databases/(default)/documents/users/<alex's uid>/secrets/providers"
-   ```
-
-   **Pass:** its `fields` hold `updatedAt` alone. Then the vendor read,
-   `[]`, and `localStorage.removeItem('homeaccount_ai_preferences')`.
-
-**What stays in the specs.** The Provider Preferences card offering four
-providers once two are up (`ai-settings-page.component.spec.ts`); a refused
-save putting the key back; the rules refusing a sixth field
-(`firestore-rules.smoke.spec.ts`).
+**What stays in the specs.** The exchange itself, against a `fetch` the
+spec answers (`openrouter-connect.service.spec.ts`); a return whose state
+is another's; the native shell's pasted code; a refused disconnect
+(`ai-settings-page.component.spec.ts`). **What nothing here reads:** a
+sign-in approved at OpenRouter, which needs an account.
 
 ### 134. An import answered through OpenRouter
 

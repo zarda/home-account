@@ -132,13 +132,48 @@ three, read by the same one read and saved through the same chain (0180). The
 secrets rule and the import record's provider list each gain `openrouter`.
 The `receipt_import` event's provider parameter lists the new value.
 
+### No key is typed: the reader signs in at OpenRouter
+
+OpenRouter can hand an app a key on the reader's own account through a
+sign-in redirect, OAuth with PKCE. The app sends the reader to
+`https://openrouter.ai/auth` with the SHA-256 of a secret it keeps and the
+address to return to; OpenRouter returns them with a one-time code; and the
+code and the secret together, posted to `/api/v1/auth/keys`, buy the key.
+The exchange allows any origin, so the page makes it itself and there is no
+server of the app's in the flow. What the reader uses is billed to their own
+OpenRouter credits.
+
+`OpenRouterConnectService` holds the one request in flight and nothing else:
+
+- A new verifier and a new `state` for every request, kept in the tab's
+  session storage and never in an address. The request lapses after ten
+  minutes, which is how long OpenRouter's code lasts.
+- The return's `state` must be the one this tab sent, or the return is
+  refused before anything is asked of OpenRouter. The request is spent
+  whatever happens, the code being single-use.
+- The page takes `code` and `state` out of the address before it exchanges
+  them, so neither stays in history or reaches a reload, and a code no
+  request of this tab stands behind is dropped without a word.
+- The key is stored through `applyProviderKey`, the path a typed key takes,
+  into the same field of the secrets document. It is never shown.
+
+**A native shell cannot be returned to.** OpenRouter's return goes to a web
+address, and the iOS app is not one. There the card opens OpenRouter beside
+the app with no way back, which makes OpenRouter show the code, and asks the
+reader to paste it. A code is not a key: it is single-use, lasts ten minutes
+and buys nothing without the verifier the app kept.
+
 ### The page
 
-A fourth card on the AI page, in the page's per-provider pattern: a key field
-saved on blur, Test, Remove, a model select once a key has armed the
-provider, and a link to OpenRouter's keys page. It is last in the fallback
-order and offered by each of the five per-feature selects. Every feature's
-default stays Gemini.
+The OpenRouter card stands first among the provider cards, ahead of the
+three that need a key copied from a vendor's console, because it is the one
+a reader can set up without leaving for a console. It holds no key field, no
+keys link and no Test: **Connect OpenRouter**, then *Connected*, the model
+select and **Disconnect OpenRouter**. The page's status card, its section
+line and the import's missing-provider hint name connecting first. The
+fallback order is unchanged, OpenRouter last, and every feature's default
+stays Gemini: where the card stands says what is easiest to set up, not
+which provider answers when several are.
 
 ## What was rejected
 
@@ -147,6 +182,11 @@ default stays Gemini.
   inclined to reason through a 50-token budget, and it would make the page
   depend on a third party being reachable. A filter over the live list by the
   rule above is possible and is not built.
+- **A key field on the OpenRouter card beside the sign-in.** Two ways in on
+  one card, of which one is the thing the card exists to spare the reader.
+- **A custom URL scheme to return to the iOS app.** OpenRouter's own
+  documentation warns that another app registered for the same scheme can
+  take the code, and a scheme needs native work no venue here could prove.
 - **A free-text model id.** An id the list does not carry has no record the
   app has read, so nothing says whether it takes images or a temperature.
 - **Pointing the OpenAI service at OpenRouter by a setting.** One service
@@ -203,7 +243,13 @@ default stays Gemini.
   now starts 12px lower. And the import's success card centred its count
   and left **Continue** at its start edge, the button being a block-level
   flex box that text alignment does not move; it takes automatic inline
-  margins there. Journeys 133 and 134 in [../e2e.md](../e2e.md) read both.
+  margins there. Both were read again in the browser.
+- The card's one button is swapped when it connects or disconnects, so the
+  pressed button leaves the page with focus on it. The browser read found
+  focus on the document after Disconnect; it now goes to the replacement.
+- The page's own words argued against the new card: its status card and its
+  section line told the reader to add an API key. They now name connecting
+  first.
 - A select's label floats only once the select holds its value, which in a
   spec is one stable turn after the first render. The overlap case passed
   until it waited for that and asserted the float before measuring.
@@ -214,9 +260,21 @@ default stays Gemini.
   venue this work ran in. The request shape is held by the real SDK over an
   injected `fetch`, and the model rule by OpenRouter's own records, but no
   request has reached a model.
-- **Test does not ask the vendor.** It reports that the client was built, as
-  it does for the other three (0179). OpenRouter has an endpoint that would
-  say whether a key is good, and none of the four cards uses one.
+- **The sign-in has never been walked to its end.** It needs an OpenRouter
+  account to approve. The request's shape is held by specs and was read in
+  the browser up to the address the page leaves for; the return was driven
+  with the exchange answered from the page. No code has been exchanged with
+  OpenRouter.
+- **The native path is unproven.** That a native shell's `window.open`
+  reaches the system browser, and that the reader finds their way back to
+  paste the code, has not been read on a device.
+- **Disconnect forgets the key and does not revoke it.** The key stays on
+  the reader's OpenRouter account until they remove it there, which the card
+  says. A reader who connects again gets a second key.
+- **A reader with a key of their own cannot paste it.** The card takes the
+  sign-in only.
+- **Test does not ask the vendor**, on the three cards that have one. It
+  reports that the client was built (0179).
 - **A refusal that is not about the key reads as a key problem.** OpenRouter
   answers 403 when a prompt is refused by moderation, and `parseAIError`
   sorts every 403 as `auth`.
@@ -225,9 +283,10 @@ default stays Gemini.
   the list.
 - **A photo read through OpenRouter is read as a statement.** `receiptSummary`
   and `receiptItems` stay Gemini's alone, as they are for OpenAI and Claude.
-- **Saving or removing a key says nothing.** A model change raises a notice
-  and is read aloud; a key that was saved or removed changes the card and
-  says no word, on any of the four cards. Kept for filing with #574.
+- **Saving or removing a typed key says nothing.** A model change raises a
+  notice and is read aloud, and so do OpenRouter's connect and disconnect; a
+  key typed or removed on the other three cards changes the card and says no
+  word. Kept for filing with #574.
 - **The legacy key fields stay three.** No install ever held an OpenRouter key
   on the preferences map, so the migration that moves keys off it names the
   first three providers only, on purpose.

@@ -225,8 +225,19 @@ They arm it through `CloudLLMProviderService.updateProviderApiKey`, with no
 model ids and no write, and report whether the provider came up, never
 whether the vendor accepts the key
 ([ADR 0179](ADR/0179-a-provider-arm-applies-only-if-nothing-superseded-it.md)).
-That holds for OpenRouter too, although it has an endpoint that would say
-whether a key is good; [ADR 0208](ADR/0208-a-fourth-provider-reaches-the-app-through-openrouter-and-every-provider-is-named-in-one-list.md) lists it under Known gaps.
+
+**OpenRouter's key is never typed.** Its card, the first on the page, has
+no key field and no Test. **Connect OpenRouter** sends the reader to
+OpenRouter to sign in and approve, and the page exchanges the code they come
+back with for a key on their own account
+(`OpenRouterConnectService`: a fresh PKCE verifier and `state` per request,
+kept in the tab's session storage; the code and the state taken out of the
+address before the exchange). The key then goes through `applyProviderKey`
+like any other and lands in the same secrets document, and the card never
+shows it. A native shell, which OpenRouter cannot return to, opens
+OpenRouter beside the app and asks for the code it displays. **Disconnect
+OpenRouter** clears the stored key; revoking it is done at OpenRouter
+([ADR 0208](ADR/0208-a-fourth-provider-reaches-the-app-through-openrouter-and-every-provider-is-named-in-one-list.md)).
 
 ## The one-time migration
 
