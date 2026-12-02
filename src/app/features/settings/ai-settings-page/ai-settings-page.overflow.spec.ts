@@ -484,11 +484,12 @@ describe("overflow guard: the AI settings Recommended chip beside the provider's
     host?.remove();
   });
 
-  /** The Gemini card's header and the parts the chip must stay clear of. */
-  function geminiHeader(locale: 'en' | 'ja' | 'tc'): { header: HTMLElement; chip: HTMLElement; parts: [string, HTMLElement][] } {
-    const header = host.querySelector('.provider-avatar.gemini')!.closest('mat-card-header') as HTMLElement;
+  /** The OpenRouter card's header, which carries the chip, and the parts the chip must stay clear of. */
+  function chipHeader(locale: 'en' | 'ja' | 'tc'): { header: HTMLElement; chip: HTMLElement; parts: [string, HTMLElement][] } {
+    const header = host.querySelector('.provider-avatar.openrouter')!.closest('mat-card-header') as HTMLElement;
     const chip = header.querySelector('.recommended-chip') as HTMLElement;
-    expect(chip).withContext(`${locale}: the chip, shown with no Gemini key`).not.toBeNull();
+    expect(chip).withContext(`${locale}: the chip, shown while OpenRouter is not connected`).not.toBeNull();
+    expect(host.querySelectorAll('.recommended-chip').length).withContext(`${locale}: one chip on the page`).toBe(1);
     expect(chip.textContent?.trim())
       .withContext(`${locale}: the chip's words`)
       .toBe(catalogTranslator(locale, { strict: true })('aiPage.recommended'));
@@ -525,14 +526,14 @@ describe("overflow guard: the AI settings Recommended chip beside the provider's
   for (const locale of ['en', 'ja', 'tc'] as const) {
     it(`keeps the chip off the avatar, the title and the status at 320 px, in ${locale}`, async () => {
       await render(locale, PHONE_PAGE_PX);
-      const { header, chip, parts } = geminiHeader(locale);
+      const { header, chip, parts } = chipHeader(locale);
       expectChipClear(header, chip, parts, `${locale} at 320 px`);
     });
   }
 
   it('stands the chip at the end of the title row, inside the padding, where the two fit, in English', async () => {
     await render('en', WIDE_PAGE_PX);
-    const { header, chip, parts } = geminiHeader('en');
+    const { header, chip, parts } = chipHeader('en');
     expectChipClear(header, chip, parts, 'en, wide');
     const box = chip.getBoundingClientRect();
     const avatar = parts[0][1].getBoundingClientRect();
@@ -561,11 +562,11 @@ describe("overflow guard: the AI settings Recommended chip beside the provider's
     });
   }
 
-  it("keeps the gemini card's title beside its avatar at 320 px and the largest text size, in English", async () => {
+  it("keeps the openrouter card's title beside its avatar at 320 px and the largest text size, in English", async () => {
     document.documentElement.style.setProperty('--app-font-scale', '1.3');
     await render('en', PHONE_PAGE_PX);
-    expectTitleBesideAvatar('gemini', 'gemini at 320 px, scale 1.3');
-    const { header, chip, parts } = geminiHeader('en');
+    expectTitleBesideAvatar('openrouter', 'openrouter at 320 px, scale 1.3');
+    const { header, chip, parts } = chipHeader('en');
     expectChipClear(header, chip, parts, 'en at 320 px, scale 1.3');
   });
 

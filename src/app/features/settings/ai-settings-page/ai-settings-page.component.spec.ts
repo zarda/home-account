@@ -685,6 +685,22 @@ describe('AiSettingsPageComponent', () => {
           .toEqual(['OpenRouter', 'Google Gemini', 'OpenAI (ChatGPT)', 'Anthropic Claude']);
       });
 
+      it('carries the page\'s one Recommended chip while it is not connected, and Gemini\'s card none', () => {
+        const chips = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.recommended-chip'));
+
+        expect(chips.length).toBe(1);
+        expect(card().querySelector('mat-card-header .recommended-chip')).toBe(chips[0]);
+        expect(chips[0].textContent).toContain('aiPage.recommended');
+
+        component.openrouterApiKey.set('made-up-key');
+        cloudLLMProviderMock.isProviderAvailable.and.callFake(provider => provider === 'openrouter');
+        const connected = TestBed.createComponent(AiSettingsPageComponent);
+        connected.detectChanges();
+        expect((connected.nativeElement as HTMLElement).querySelector('.recommended-chip'))
+          .withContext('once OpenRouter is up, its status stands where the chip stood')
+          .toBeNull();
+      });
+
       it('offers Connect and no key field, no key link and no Test', () => {
         expect(card().querySelector('.mat-mdc-card-title')!.textContent!.trim()).toBe('OpenRouter');
         expect(card().querySelector('.provider-avatar.openrouter mat-icon')!.textContent!.trim()).toBe('hub');
