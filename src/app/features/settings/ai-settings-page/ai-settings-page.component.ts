@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, OnInit, WritableSignal, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, WritableSignal, computed, inject, signal,
+} from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
@@ -20,6 +22,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { ProviderKeyService } from '../../../core/services/provider-key.service';
 import { OpenRouterConnectService } from '../../../core/services/openrouter-connect.service';
 import { ActivatedRoute, Router } from '@angular/router';
+import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 import {
   LLMProvider, LLMProviderPreferences, DEFAULT_LLM_PROVIDER_PREFERENCES,
   RagInsightsLevel, RAG_INSIGHTS_LEVELS, effectiveRagLevel,
@@ -74,6 +77,11 @@ export class AiSettingsPageComponent implements OnInit {
   private openrouterConnect = inject(OpenRouterConnectService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
 
   /** The Auto sync switch's position, read from and written to this device's AI preferences. */
   autoSync = signal<boolean>(true);
@@ -540,6 +548,7 @@ export class AiSettingsPageComponent implements OnInit {
       this.openrouterApiKey.set(key);
       this.openrouterAwaitingCode.set(false);
       this.openrouterCode.set('');
+      this.focusOpenrouterAction();
       this.notifications.success(this.translationService.t('aiPage.openrouterConnected'));
     } catch (error) {
       console.error('[AI Settings] OpenRouter not connected:', error instanceof Error ? error.message : 'unknown');
@@ -560,6 +569,7 @@ export class AiSettingsPageComponent implements OnInit {
     try {
       await this.strategyService.applyProviderKey('openrouter', undefined);
       this.openrouterApiKey.set('');
+      this.focusOpenrouterAction();
       this.notifications.success(this.translationService.t('aiPage.openrouterDisconnected'));
     } catch (error) {
       console.error('[AI Settings] OpenRouter not disconnected:', error);
@@ -588,6 +598,15 @@ export class AiSettingsPageComponent implements OnInit {
       replaceUrl: true,
     });
     if (pending) await this.finishOpenrouterConnect(code, state);
+  }
+
+  /**
+   * The card's one button is swapped for another when it connects or
+   * disconnects, and the pressed one leaves the page with focus on it. Focus
+   * goes to its replacement, unless the reader has moved it elsewhere.
+   */
+  private focusOpenrouterAction(): void {
+    focusWhenRendered(this.focus, '.openrouter-card mat-card-actions button', { onlyIfDropped: true });
   }
 
   /** Seam: the page's own origin, which OpenRouter returns the reader to. */

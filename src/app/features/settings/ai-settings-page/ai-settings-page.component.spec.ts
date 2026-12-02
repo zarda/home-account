@@ -772,6 +772,10 @@ describe('AiSettingsPageComponent', () => {
         expect(component.openrouterConnected()).toBeTrue();
         expect(component.isConnectingOpenrouter()).toBeFalse();
         expect(action().textContent).toContain('aiPage.openrouterDisconnect');
+        expect(card().querySelector('.connect-hint')!.textContent)
+          .withContext('a connected card says whose account pays and how the key is revoked')
+          .toContain('aiPage.openrouterConnectedHint');
+        expect(card().querySelector('#openrouter-connect-hint')).toBeNull();
         expect((fixture.nativeElement as HTMLElement).textContent).withContext('the key is never shown').not.toContain('made-up-key');
       });
 
@@ -819,6 +823,29 @@ describe('AiSettingsPageComponent', () => {
         expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledOnceWith('openrouter', undefined);
         expect(component.openrouterConnected()).toBeFalse();
         expect(notifications.success).toHaveBeenCalledWith('aiPage.openrouterDisconnected');
+      });
+
+      it('hands focus to the button that takes the pressed one\'s place, on a disconnect and on a pasted code', async () => {
+        component.openrouterApiKey.set('made-up-key');
+        fixture.detectChanges();
+        action().focus();
+
+        await component.disconnectOpenrouter();
+        fixture.detectChanges();
+        TestBed.tick();
+
+        expect(action().textContent).toContain('aiPage.openrouterConnect');
+        expect(document.activeElement).withContext('after Disconnect').toBe(action());
+
+        component.openrouterAwaitingCode.set(true);
+        fixture.detectChanges();
+        action().focus();
+        await component.finishOpenrouterConnect('pasted-code');
+        fixture.detectChanges();
+        TestBed.tick();
+
+        expect(action().textContent).toContain('aiPage.openrouterDisconnect');
+        expect(document.activeElement).withContext('after Finish connecting').toBe(action());
       });
 
       it('stays connected, and says the key was not saved, when the disconnect is refused', async () => {

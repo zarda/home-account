@@ -69,7 +69,11 @@
           </mat-card-header>
 
           <mat-card-content>
-            <p class="connect-hint" id="openrouter-connect-hint">{{ 'aiPage.openrouterConnectHint' | translate }}</p>
+            @if (openrouterConnected()) {
+              <p class="connect-hint">{{ 'aiPage.openrouterConnectedHint' | translate }}</p>
+            } @else {
+              <p class="connect-hint" id="openrouter-connect-hint">{{ 'aiPage.openrouterConnectHint' | translate }}</p>
+            }
 
             @if (openrouterAwaitingCode() && !openrouterConnected()) {
               <p class="connect-hint">{{ 'aiPage.openrouterCodeHint' | translate }}</p>
