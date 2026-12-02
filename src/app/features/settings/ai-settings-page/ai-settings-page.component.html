@@ -66,6 +66,9 @@
                 {{ 'aiPage.openrouterNotConnected' | translate }}
               }
             </mat-card-subtitle>
+            @if (!isProviderAvailable('openrouter')) {
+              <span class="recommended-chip">{{ 'aiPage.recommended' | translate }}</span>
+            }
           </mat-card-header>
 
           <mat-card-content>
@@ -149,9 +152,6 @@
                 {{ 'settings.notConfigured' | translate }}
               }
             </mat-card-subtitle>
-            @if (!isProviderAvailable('gemini')) {
-              <span class="recommended-chip">{{ 'aiPage.recommended' | translate }}</span>
-            }
           </mat-card-header>
 
           <mat-card-content>

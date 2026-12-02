@@ -169,7 +169,9 @@ The OpenRouter card stands first among the provider cards, ahead of the
 three that need a key copied from a vendor's console, because it is the one
 a reader can set up without leaving for a console. It holds no key field, no
 keys link and no Test: **Connect OpenRouter**, then *Connected*, the model
-select and **Disconnect OpenRouter**. The page's status card, its section
+select and **Disconnect OpenRouter**. It carries the page's one
+*Recommended* chip, which Gemini's card carried, while it is not connected.
+The page's status card, its section
 line and the import's missing-provider hint name connecting first. The
 fallback order is unchanged, OpenRouter last, and every feature's default
 stays Gemini: where the card stands says what is easiest to set up, not
