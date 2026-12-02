@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, WritableSignal, computed, inject, signal,
+} from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
@@ -18,12 +20,19 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { CloudLLMProviderService } from '../../../core/services/cloud-llm-provider.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ProviderKeyService } from '../../../core/services/provider-key.service';
+import { OpenRouterConnectService } from '../../../core/services/openrouter-connect.service';
+import { ActivatedRoute, Router } from '@angular/router';
+import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 import {
   LLMProvider, LLMProviderPreferences, DEFAULT_LLM_PROVIDER_PREFERENCES,
   RagInsightsLevel, RAG_INSIGHTS_LEVELS, effectiveRagLevel,
 } from '../../../models';
-import { TEXT_MODELS, VISION_MODELS, OPENAI_MODELS, CLAUDE_MODELS, DEFAULT_TEXT_MODEL, DEFAULT_VISION_MODEL, DEFAULT_OPENAI_MODEL, DEFAULT_CLAUDE_MODEL } from '../../../core/config/ai-models';
+import {
+  TEXT_MODELS, VISION_MODELS, OPENAI_MODELS, CLAUDE_MODELS, OPENROUTER_MODELS,
+  DEFAULT_TEXT_MODEL, DEFAULT_VISION_MODEL, DEFAULT_OPENAI_MODEL, DEFAULT_CLAUDE_MODEL, DEFAULT_OPENROUTER_MODEL,
+} from '../../../core/config/ai-models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { LLM_PROVIDERS } from '../../../core/config/llm-providers';
 import { NotificationService } from '../../../core/services/notification.service';
 import { CategoryMemoryService } from '../../../core/services/category-memory.service';
 import { TagMemoryService } from '../../../core/services/tag-memory.service';
@@ -65,6 +74,14 @@ export class AiSettingsPageComponent implements OnInit {
   private location = inject(Location);
   private categoryMemory = inject(CategoryMemoryService);
   private tagMemory = inject(TagMemoryService);
+  private openrouterConnect = inject(OpenRouterConnectService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
 
   /** The Auto sync switch's position, read from and written to this device's AI preferences. */
   autoSync = signal<boolean>(true);
@@ -80,17 +97,36 @@ export class AiSettingsPageComponent implements OnInit {
   selectedVisionModel = signal<string>(DEFAULT_VISION_MODEL);
   selectedOpenaiModel = signal<string>(DEFAULT_OPENAI_MODEL);
   selectedClaudeModel = signal<string>(DEFAULT_CLAUDE_MODEL);
+  selectedOpenrouterModel = signal<string>(DEFAULT_OPENROUTER_MODEL);
 
   /** Available models (single source of truth in core/config/ai-models.ts) */
   textModels = TEXT_MODELS;
   visionModels = VISION_MODELS;
   openaiModels = OPENAI_MODELS;
   claudeModels = CLAUDE_MODELS;
+  openrouterModels = OPENROUTER_MODELS;
 
   /** API Keys for all providers */
   geminiApiKey = signal('');
   openaiApiKey = signal('');
   claudeApiKey = signal('');
+  openrouterApiKey = signal('');
+  /** The stored OpenRouter key is never shown: the card says only whether one is held. */
+  openrouterConnected = computed(() => this.openrouterApiKey() !== '');
+  isConnectingOpenrouter = signal(false);
+  /** A native shell asks for the code OpenRouter shows, having no way to be returned to. */
+  openrouterAwaitingCode = signal(false);
+  openrouterCode = signal('');
+
+  /** Each provider's key field, so one save path can put a refused clear back. */
+  private keyFields(): Record<LLMProvider, WritableSignal<string>> {
+    return {
+      gemini: this.geminiApiKey,
+      openai: this.openaiApiKey,
+      claude: this.claudeApiKey,
+      openrouter: this.openrouterApiKey,
+    };
+  }
 
   /**
    * Whether the stored keys were actually read. The fields are blank before
@@ -126,6 +162,7 @@ export class AiSettingsPageComponent implements OnInit {
     { value: 'gemini', label: 'Google Gemini', name: 'Gemini' },
     { value: 'openai', label: 'OpenAI (ChatGPT)', name: 'OpenAI' },
     { value: 'claude', label: 'Anthropic Claude', name: 'Claude' },
+    { value: 'openrouter', label: 'OpenRouter', name: 'OpenRouter' },
   ];
 
   /** The short name the controls on `provider`'s card are named by. */
@@ -157,11 +194,7 @@ export class AiSettingsPageComponent implements OnInit {
    */
   queueSyncing = computed(() => this.offlineQueue.isSyncing());
   configuredProviderCount = computed(() => {
-    let count = 0;
-    if (this.cloudLLMProvider.isProviderAvailable('gemini')) count++;
-    if (this.cloudLLMProvider.isProviderAvailable('openai')) count++;
-    if (this.cloudLLMProvider.isProviderAvailable('claude')) count++;
-    return count;
+    return LLM_PROVIDERS.filter(provider => this.cloudLLMProvider.isProviderAvailable(provider)).length;
   });
 
   /** AI status text (on Macs cloud AI is preferred over native OCR when configured) */
@@ -182,7 +215,7 @@ export class AiSettingsPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadPreferences();
-    void this.loadApiKeys();
+    void this.loadApiKeys().then(() => this.completeOpenrouterReturn());
     this.loadModelSelection();
   }
 
@@ -201,6 +234,7 @@ export class AiSettingsPageComponent implements OnInit {
     this.selectedVisionModel.set(prefs.visionModel || DEFAULT_VISION_MODEL);
     this.selectedOpenaiModel.set(prefs.openaiModel || DEFAULT_OPENAI_MODEL);
     this.selectedClaudeModel.set(prefs.claudeModel || DEFAULT_CLAUDE_MODEL);
+    this.selectedOpenrouterModel.set(prefs.openrouterModel || DEFAULT_OPENROUTER_MODEL);
   }
 
   onOpenaiModelChange(modelId: string): void {
@@ -222,6 +256,17 @@ export class AiSettingsPageComponent implements OnInit {
     this.strategyService.updatePreferences({ claudeModel: modelId });
     const modelName = this.claudeModels.find(m => m.id === modelId)?.name || modelId;
     const message = this.translationService.t('aiPage.claudeModelUpdated', { model: modelName });
+    this.notifications.success(message);
+  }
+
+  onOpenrouterModelChange(modelId: string): void {
+    if (!this.openrouterModels.some(m => m.id === modelId)) {
+      return;
+    }
+    this.selectedOpenrouterModel.set(modelId);
+    this.strategyService.updatePreferences({ openrouterModel: modelId });
+    const modelName = this.openrouterModels.find(m => m.id === modelId)?.name || modelId;
+    const message = this.translationService.t('aiPage.openrouterModelUpdated', { model: modelName });
     this.notifications.success(message);
   }
 
@@ -278,6 +323,7 @@ export class AiSettingsPageComponent implements OnInit {
     this.geminiApiKey.set(secrets.gemini ?? '');
     this.openaiApiKey.set(secrets.openai ?? '');
     this.claudeApiKey.set(secrets.claude ?? '');
+    this.openrouterApiKey.set(secrets.openrouter ?? '');
     this.keysLoaded.set(true);
   }
 
@@ -357,7 +403,7 @@ export class AiSettingsPageComponent implements OnInit {
     } catch (error) {
       console.error('[AI Settings] API key not saved:', error);
       this.notifications.error(this.translationService.t('aiPage.keySaveFailed'));
-      const field = { gemini: this.geminiApiKey, openai: this.openaiApiKey, claude: this.claudeApiKey }[provider];
+      const field = this.keyFields()[provider];
       if (!value && !field()) field.set(this.providerKeys.keys()?.[provider] ?? '');
     }
   }
@@ -463,6 +509,119 @@ export class AiSettingsPageComponent implements OnInit {
     this.claudeApiKey.set('');
     this.claudeTestResult.set(null);
     void this.onClaudeApiKeyChange();
+  }
+
+  /**
+   * Send the reader to OpenRouter to sign in and approve, so that no key is
+   * typed here. On the web OpenRouter returns them to this page with a code.
+   * A native shell cannot be returned to, so OpenRouter opens beside the app
+   * and shows the code, and the card asks for it.
+   */
+  async connectOpenrouter(): Promise<void> {
+    if (this.isConnectingOpenrouter()) return;
+    this.isConnectingOpenrouter.set(true);
+    try {
+      if (this.platform() === 'web') {
+        this.leaveFor(await this.openrouterConnect.begin(`${this.pageOrigin()}/ai`));
+        return;
+      }
+      this.openOutside(await this.openrouterConnect.begin());
+      this.openrouterCode.set('');
+      this.openrouterAwaitingCode.set(true);
+      this.isConnectingOpenrouter.set(false);
+    } catch (error) {
+      console.error('[AI Settings] OpenRouter sign-in not started:', error);
+      this.isConnectingOpenrouter.set(false);
+      this.notifications.error(this.translationService.t('aiPage.openrouterConnectFailed'));
+    }
+  }
+
+  /**
+   * Exchange the code OpenRouter handed back for the reader's key, and store
+   * it through the one path every provider key takes.
+   */
+  async finishOpenrouterConnect(code: string, state = ''): Promise<void> {
+    this.isConnectingOpenrouter.set(true);
+    try {
+      const key = await this.openrouterConnect.complete(code, state);
+      await this.strategyService.applyProviderKey('openrouter', key);
+      this.openrouterApiKey.set(key);
+      this.openrouterAwaitingCode.set(false);
+      this.openrouterCode.set('');
+      this.focusOpenrouterAction();
+      this.notifications.success(this.translationService.t('aiPage.openrouterConnected'));
+    } catch (error) {
+      console.error('[AI Settings] OpenRouter not connected:', error instanceof Error ? error.message : 'unknown');
+      this.openrouterAwaitingCode.set(false);
+      this.notifications.error(this.translationService.t('aiPage.openrouterConnectFailed'));
+    } finally {
+      this.isConnectingOpenrouter.set(false);
+    }
+  }
+
+  /**
+   * Forget the reader's OpenRouter key here. The key itself stays on their
+   * OpenRouter account until they remove it there.
+   */
+  async disconnectOpenrouter(): Promise<void> {
+    const held = this.openrouterApiKey();
+    this.isConnectingOpenrouter.set(true);
+    try {
+      await this.strategyService.applyProviderKey('openrouter', undefined);
+      this.openrouterApiKey.set('');
+      this.focusOpenrouterAction();
+      this.notifications.success(this.translationService.t('aiPage.openrouterDisconnected'));
+    } catch (error) {
+      console.error('[AI Settings] OpenRouter not disconnected:', error);
+      this.openrouterApiKey.set(held);
+      this.notifications.error(this.translationService.t('aiPage.keySaveFailed'));
+    } finally {
+      this.isConnectingOpenrouter.set(false);
+    }
+  }
+
+  /**
+   * Finish a sign-in this tab started, when the page opens on OpenRouter's
+   * return. The code and the state leave the address first, so neither stays
+   * in history or reaches a reload.
+   */
+  private async completeOpenrouterReturn(): Promise<void> {
+    const params = this.route.snapshot.queryParamMap;
+    const code = params.get('code');
+    if (!code) return;
+    const state = params.get('state') ?? '';
+    const pending = this.openrouterConnect.pending();
+    await this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { code: null, state: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    if (pending) await this.finishOpenrouterConnect(code, state);
+  }
+
+  /**
+   * The card's one button is swapped for another when it connects or
+   * disconnects, and the pressed one leaves the page with focus on it. Focus
+   * goes to its replacement, unless the reader has moved it elsewhere.
+   */
+  private focusOpenrouterAction(): void {
+    focusWhenRendered(this.focus, '.openrouter-card mat-card-actions button', { onlyIfDropped: true });
+  }
+
+  /** Seam: the page's own origin, which OpenRouter returns the reader to. */
+  protected pageOrigin(): string {
+    return window.location.origin;
+  }
+
+  /** Seam: leave this page for OpenRouter's. */
+  protected leaveFor(url: string): void {
+    window.location.assign(url);
+  }
+
+  /** Seam: open OpenRouter beside a shell that cannot be returned to. */
+  protected openOutside(url: string): void {
+    window.open(url, '_blank', 'noopener');
   }
 
   /**

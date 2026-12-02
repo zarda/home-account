@@ -30,11 +30,12 @@ export interface VersionedModelPreferences {
   visionModel?: string;
   openaiModel?: string;
   claudeModel?: string;
+  openrouterModel?: string;
 }
 
-/** The four fields that hold a model id, named once so adding a fifth provider
- * cannot half-migrate. */
-const MODEL_FIELDS = ['textModel', 'visionModel', 'openaiModel', 'claudeModel'] as const;
+/** The five fields that hold a model id, named once so adding a sixth cannot
+ * half-migrate. */
+const MODEL_FIELDS = ['textModel', 'visionModel', 'openaiModel', 'claudeModel', 'openrouterModel'] as const;
 
 /**
  * Move a stored preferences blob onto the current model catalog, once.

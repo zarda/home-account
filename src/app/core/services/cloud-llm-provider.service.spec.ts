@@ -4,6 +4,7 @@ import { CloudLLMProviderService, AIFeatureType } from './cloud-llm-provider.ser
 import { GeminiService, ParsedReceipt, CategorizedTransaction, MultiImageExtractedTransaction, CSVColumnMapping } from './gemini.service';
 import { OpenAIService } from './openai.service';
 import { ClaudeService } from './claude.service';
+import { OpenRouterService } from './openrouter.service';
 import { AuthService } from './auth.service';
 import { ProviderKeyService } from './provider-key.service';
 import { CategoryService } from './category.service';
@@ -14,6 +15,7 @@ import {
   currencyDecimalPlaces,
 } from '../../models';
 import { ProviderCapabilities } from './llm-provider.interface';
+import { LLM_PROVIDERS } from '../config/llm-providers';
 import { createMockUser } from './testing/mock-auth.service';
 import { environment } from '../../../environments/environment';
 
@@ -75,6 +77,7 @@ describe('CloudLLMProviderService', () => {
   let gemini: jasmine.SpyObj<GeminiService>;
   let openai: jasmine.SpyObj<OpenAIService>;
   let claude: jasmine.SpyObj<ClaudeService>;
+  let openrouter: jasmine.SpyObj<OpenRouterService>;
   let auth: jasmine.SpyObj<AuthService>;
   let providerKeys: jasmine.SpyObj<ProviderKeyService>;
   let keyReadFailed: WritableSignal<boolean>;
@@ -91,6 +94,7 @@ describe('CloudLLMProviderService', () => {
         { provide: GeminiService, useValue: gemini },
         { provide: OpenAIService, useValue: openai as unknown as OpenAIService },
         { provide: ClaudeService, useValue: claude as unknown as ClaudeService },
+        { provide: OpenRouterService, useValue: openrouter as unknown as OpenRouterService },
         { provide: AuthService, useValue: auth },
         { provide: ProviderKeyService, useValue: providerKeys },
       ],
@@ -102,9 +106,11 @@ describe('CloudLLMProviderService', () => {
     gemini = makeProviderSpy('GeminiService');
     openai = makeProviderSpy('OpenAIService') as unknown as jasmine.SpyObj<OpenAIService>;
     claude = makeProviderSpy('ClaudeService') as unknown as jasmine.SpyObj<ClaudeService>;
+    openrouter = makeProviderSpy('OpenRouterService') as unknown as jasmine.SpyObj<OpenRouterService>;
     (gemini as unknown as { clear: jasmine.Spy }).clear = jasmine.createSpy('geminiClear');
     (openai as unknown as { setModel: jasmine.Spy }).setModel = jasmine.createSpy('openaiSetModel');
     (claude as unknown as { setModel: jasmine.Spy }).setModel = jasmine.createSpy('claudeSetModel');
+    (openrouter as unknown as { setModel: jasmine.Spy }).setModel = jasmine.createSpy('openrouterSetModel');
 
     auth = jasmine.createSpyObj<AuthService>('AuthService', ['currentUser']);
     auth.currentUser.and.returnValue(null);
@@ -129,7 +135,7 @@ describe('CloudLLMProviderService', () => {
   describe('provider status', () => {
     it('reflects the availability signals of each provider', () => {
       gemini.isAvailableSignal.and.returnValue(true);
-      expect(service.providerStatus()).toEqual({ gemini: true, openai: false, claude: false });
+      expect(service.providerStatus()).toEqual({ gemini: true, openai: false, claude: false, openrouter: false });
       expect(service.hasAnyCloudProvider()).toBeTrue();
       expect(service.availableProviders()).toEqual(['gemini']);
     });
@@ -247,6 +253,90 @@ describe('CloudLLMProviderService', () => {
       expect((claude as unknown as jasmine.SpyObj<GeminiService>).reinitialize)
         .toHaveBeenCalledWith();
       expect(providerKeys.clearCache).toHaveBeenCalled();
+    });
+  });
+
+  describe('the provider list', () => {
+    function spies(): Record<LLMProvider, jasmine.SpyObj<GeminiService>> {
+      return {
+        gemini,
+        openai: openai as unknown as jasmine.SpyObj<GeminiService>,
+        claude: claude as unknown as jasmine.SpyObj<GeminiService>,
+        openrouter: openrouter as unknown as jasmine.SpyObj<GeminiService>,
+      };
+    }
+
+    function keysFor(each: (provider: LLMProvider) => string): ProviderSecrets {
+      return Object.fromEntries(LLM_PROVIDERS.map(provider => [provider, each(provider)]));
+    }
+
+    it('has a spy for every provider, so a provider added to the list fails here until it is wired', () => {
+      expect(Object.keys(spies()).sort()).toEqual([...LLM_PROVIDERS].sort());
+    });
+
+    it('arms every provider on its own key, in the list\'s order', async () => {
+      const armed: LLMProvider[] = [];
+      for (const provider of LLM_PROVIDERS) {
+        spies()[provider].reinitialize.and.callFake(async () => { armed.push(provider); });
+      }
+      providerKeys.resolve.and.resolveTo(keysFor(provider => `${provider}-key`));
+
+      await service.initializeProviders();
+
+      expect(armed).toEqual([...LLM_PROVIDERS]);
+      for (const provider of LLM_PROVIDERS) {
+        expect(spies()[provider].reinitialize.calls.mostRecent().args[0])
+          .withContext(provider).toBe(`${provider}-key`);
+      }
+    });
+
+    it('has torn every provider down by the time resetProviders returns its promise', () => {
+      void service.resetProviders();
+
+      expect((gemini as unknown as { clear: jasmine.Spy }).clear).toHaveBeenCalledTimes(1);
+      for (const provider of LLM_PROVIDERS.filter(each => each !== 'gemini')) {
+        expect(spies()[provider].reinitialize).withContext(provider).toHaveBeenCalledOnceWith();
+      }
+    });
+
+    it('reports every provider in the status object and counts each one that is up', () => {
+      expect(Object.keys(service.providerStatus()).sort()).toEqual([...LLM_PROVIDERS].sort());
+
+      for (const provider of LLM_PROVIDERS) {
+        for (const each of LLM_PROVIDERS) {
+          spies()[each].isAvailableSignal.and.returnValue(each === provider);
+        }
+        TestBed.resetTestingModule();
+        build();
+
+        expect(service.availableProviders()).withContext(provider).toEqual([provider]);
+        expect(service.hasAnyCloudProvider()).withContext(provider).toBeTrue();
+        expect(service.hasVisionProvider()).withContext(provider).toBeTrue();
+        expect(service.isProviderAvailable(provider)).withContext(provider).toBeTrue();
+      }
+    });
+
+    it('answers a key test for every provider from that provider alone', async () => {
+      for (const provider of LLM_PROVIDERS) {
+        for (const each of LLM_PROVIDERS) {
+          spies()[each].isAvailable.and.returnValue(each === provider);
+        }
+        for (const each of LLM_PROVIDERS) {
+          expect(await service.testProviderApiKey(each))
+            .withContext(`${each} while only ${provider} is up`).toBe(each === provider);
+        }
+      }
+    });
+
+    it('reads work in progress and the last error from every provider', () => {
+      for (const provider of LLM_PROVIDERS) {
+        for (const each of LLM_PROVIDERS) {
+          spies()[each].isProcessing.and.returnValue(each === provider);
+          spies()[each].lastError.and.returnValue(each === provider ? `${provider} failed` : null);
+        }
+        expect(service.isProcessing()).withContext(provider).toBeTrue();
+        expect(service.getLastError()).withContext(provider).toBe(`${provider} failed`);
+      }
     });
   });
 
@@ -491,6 +581,12 @@ describe('CloudLLMProviderService', () => {
       expect((claude as unknown as { setModel: jasmine.Spy }).setModel).toHaveBeenCalledWith('claude-x');
     });
 
+    it('setOpenRouterModel delegates to the OpenRouter service', () => {
+      service.setOpenRouterModel('qwen/qwen3.8-flash');
+      expect((openrouter as unknown as { setModel: jasmine.Spy }).setModel)
+        .toHaveBeenCalledWith('qwen/qwen3.8-flash');
+    });
+
     it('reinitializeGemini uses the stored gemini API key', async () => {
       providerKeys.getKey.and.resolveTo('stored-key');
       await service.reinitializeGemini('t', 'v');
@@ -665,6 +761,58 @@ describe('CloudLLMProviderService', () => {
 
       await service.parseReceipt('img');
       expect((claude as unknown as jasmine.SpyObj<GeminiService>).parseReceipt).toHaveBeenCalled();
+    });
+
+    describe('with OpenRouter', () => {
+      const openrouterSpy = () => openrouter as unknown as jasmine.SpyObj<GeminiService>;
+      const features: AIFeatureType[] = ['receiptScanning', 'categorization', 'insights', 'search', 'translation'];
+
+      it('serves every feature that prefers it', () => {
+        setAvailability(true, true, true);
+        openrouterSpy().isAvailableSignal.and.returnValue(true);
+
+        for (const feature of features) {
+          setPreference(feature, 'openrouter');
+          expect(service.resolveProvider(feature)).withContext(feature).toBe('openrouter');
+          expect(service.resolveVisionProvider(feature)).withContext(feature).toBe('openrouter');
+        }
+      });
+
+      it('serves every feature when it is the only provider up, whatever the feature prefers', async () => {
+        setAvailability(false, false, false);
+        openrouterSpy().isAvailableSignal.and.returnValue(true);
+        openrouterSpy().parseReceipt.and.resolveTo(sampleReceipt);
+
+        for (const feature of features) {
+          expect(service.resolveProvider(feature)).withContext(feature).toBe('openrouter');
+        }
+        expect(await service.parseReceipt('img')).toBe(sampleReceipt);
+        expect(service.hasAnyCloudProvider()).toBeTrue();
+        expect(service.hasVisionProvider()).toBeTrue();
+        expect(service.availableProviders()).toEqual(['openrouter']);
+      });
+
+      const behindOthers: { also: string; up: [boolean, boolean, boolean]; serves: LLMProvider }[] = [
+        { also: 'Claude', up: [false, false, true], serves: 'claude' },
+        { also: 'OpenAI', up: [false, true, false], serves: 'openai' },
+        { also: 'OpenAI and Claude', up: [false, true, true], serves: 'openai' },
+      ];
+      for (const { also, up, serves } of behindOthers) {
+        it(`falls back to ${serves}, not to OpenRouter, while ${also} is up too`, () => {
+          openrouterSpy().isAvailableSignal.and.returnValue(true);
+          setAvailability(...up);
+          setPreference('insights', 'gemini');
+
+          expect(service.resolveProvider('insights')).toBe(serves);
+        });
+      }
+
+      it('gives way to the next provider in order when it is preferred but down', () => {
+        setAvailability(false, true, true);
+        setPreference('search', 'openrouter');
+
+        expect(service.resolveProvider('search')).toBe('openai');
+      });
     });
 
     it('throws when no provider is available for receipt scanning', async () => {
@@ -951,12 +1099,14 @@ describe('CloudLLMProviderService', () => {
       expect(service.getProviderDisplayName('gemini')).toBe('Google Gemini');
       expect(service.getProviderDisplayName('openai')).toBe('OpenAI (ChatGPT)');
       expect(service.getProviderDisplayName('claude')).toBe('Anthropic Claude');
+      expect(service.getProviderDisplayName('openrouter')).toBe('OpenRouter');
     });
 
     it('getProviderApiKeyUrl returns a URL per provider', () => {
       expect(service.getProviderApiKeyUrl('gemini')).toContain('aistudio.google.com');
       expect(service.getProviderApiKeyUrl('openai')).toContain('platform.openai.com');
       expect(service.getProviderApiKeyUrl('claude')).toContain('console.anthropic.com');
+      expect(service.getProviderApiKeyUrl('openrouter')).toBe('https://openrouter.ai/keys');
     });
   });
 });

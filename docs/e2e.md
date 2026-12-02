@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 132.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 137.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -702,7 +702,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 132 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 137 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
@@ -2469,7 +2469,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129, 131 and 132 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 137 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -3060,7 +3060,7 @@ sessionStorage.setItem('e2e.arm', `(async () => {
 await eval(sessionStorage.getItem('e2e.arm'));
 ```
 
-**Pass:** `[{ gemini: true, openai: false, claude: false }, 'gemini', true]`:
+**Pass:** `[{ gemini: true, openai: false, claude: false, openrouter: false }, 'gemini', true]`:
 Gemini up alone, the receipt reader resolved to it, with vision.
 `importService`, `cloudLLMProvider`, `providerKeys` and `geminiService` are
 private and `loadSdk` protected, TypeScript's words, which the running page
@@ -3132,7 +3132,7 @@ was armed, since a load empties the resource list:
 
 ```js
 performance.getEntriesByType('resource').map(e => e.name)
-  .filter(name => /anthropic|openai\.com|generativelanguage/.test(name));
+  .filter(name => /anthropic|openai\.com|openrouter\.ai|generativelanguage/.test(name));
 ```
 
 **Pass:** `[]`, as journey 96's step 3 reads it. The fake has no transport,
@@ -3313,6 +3313,11 @@ here. Both are gitignored.
 | 130 | Reads that stop, receipts that go (emulators; its second half with the functions emulator) | A real Firestore shutdown under the dashboard, the transaction list and Budgets' and Reports' tabs, each keeping what it showed with no notice and no handler line; and the receipt triggers deleting an emptied slot's object and every object of a deleted row, a later append and a raced upload kept | `130-dashboard.png`, `130-transactions.png`, `130-monthly.png`, `130-patterns.png` |
 | 131 | What #554 changed (emulators) | A categorizer's two answers in their new sentences in three languages through a provider answering from the page, a doubt leaving with a retyped amount, a sort that turns over with the language, a refused date's reason gone with a switch at two widths, a tab link followed on an open Reports page, and the single-key shortcuts off and on | `131-dots-en.png`, `131-dots-ja.png`, `131-dots-tc.png`, `131-amount-flag.png`, `131-amount-retyped.png`, `131-sort-tc.png`, `131-from-refused.png`, `131-from-cleared-375.png`, `131-tab-link.png`, `131-palette-off.png`, `131-add-by-n.png` |
 | 132 | The whole app, walked again (emulators) | Every route, state, width, palette, language, text size and motion the audit's matrix names read again by its probes, each fixed row confirmed and nothing new at five widths, two themes and three languages | `132-<tier>-<route>.png` |
+| 133 | The OpenRouter card (emulators) | The first provider card with no key field: a stale return dropped, Connect leaving for OpenRouter's sign-in with a PKCE challenge and a state, the return exchanged only after the code has left the address, the key stored and never shown, the model select, and Disconnect leaving no field in the account's secrets document, with no request to a vendor | in-pane only |
+| 134 | An import answered through OpenRouter (emulators) | A photo through the wizard with OpenRouter the only provider: the chat request's model, keys and roles, the row on the review card, and Import History's chip reading *OpenRouter* on a record the rules accepted | in-pane only |
+| 135 | Every feature falls to OpenRouter when it alone is up (emulators) | Each feature still preferring Gemini and resolving to OpenRouter, and a note translated through it, shown and stored nowhere | in-pane only |
+| 136 | No provider is not a bad key (emulators) | The wizard's error card for a missing provider in en, ja and tc, at 1024px and at 320px and text size 1.3, and a refused key still reading *API Key Issue* | in-pane only |
+| 137 | The marks in dark, and tc's one word (emulators) | Each provider's glyph at 3:1 or better over both stops of its gradient in dark at 375px, and 供應商 on `/ai`, `/data` and `/import/history` | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -9788,7 +9793,8 @@ and recorded as such.
 
    **Pass:** `{ autoSync: false, textModel: 'gemini-3.5-flash-lite',
    visionModel: 'gemini-3.5-flash-lite', openaiModel: 'gpt-5.4-mini',
-   claudeModel: 'claude-sonnet-5', schemaVersion: 1 }`. One change of one
+   claudeModel: 'claude-sonnet-5', openrouterModel:
+   'google/gemini-2.5-flash-lite', schemaVersion: 1 }`. One change of one
    setting stored the whole blob, every model id and the stamp, so from
    then on the stored ids outrank any default a later build moves
    ([How a default reaches a request](ai-models.md#how-a-default-reaches-a-request)).
@@ -9799,7 +9805,7 @@ and recorded as such.
 
    ```js
    performance.getEntriesByType('resource').map(e => e.name)
-     .filter(name => /anthropic|openai\.com|generativelanguage/.test(name));
+     .filter(name => /anthropic|openai\.com|openrouter\.ai|generativelanguage/.test(name));
    ```
 
    **Pass:** `[]`. The page's own resource list keeps cross-origin
@@ -9923,7 +9929,7 @@ real click.
    [__f.providerStatus(), __f.openaiService.client, window.__armed97 === undefined];
    ```
 
-   **Pass:** `[{ gemini: false, openai: false, claude: false }, null,
+   **Pass:** `[{ gemini: false, openai: false, claude: false, openrouter: false }, null,
    true]`. Every provider is down, OpenAI's client is null, and the fake
    module's constructor never ran: the superseded arm built nothing, not
    even a client for the reset to clear. The flag is compared in the page,
@@ -9935,7 +9941,7 @@ real click.
 
    ```js
    performance.getEntriesByType('resource').map(e => e.name)
-     .filter(name => /anthropic|openai\.com|generativelanguage/.test(name));
+     .filter(name => /anthropic|openai\.com|openrouter\.ai|generativelanguage/.test(name));
    ```
 
    **Pass:** `[]`, as journey 96's step 3 reads it. The fake module has no
@@ -13933,7 +13939,7 @@ never two stops together, and no stop after a question's own mark.
 2. **Arm.** Once the wizard holds its catalogue, arm the provider as
    [Arming](#a-provider-that-answers-from-the-page) says, its source kept
    in the tab's `sessionStorage` under `e2e.arm`. **Pass:** the section's
-   own, `[{ gemini: true, openai: false, claude: false }, 'gemini', true]`.
+   own, `[{ gemini: true, openai: false, claude: false, openrouter: false }, 'gemini', true]`.
 3. **A receipt dated another day, on the card.** Push the itemizer's answer,
    one row dated six days back, read with confidence, and drop a photo on
    the zone as journey 111's step 3 drops its file:
@@ -14648,8 +14654,9 @@ a goal's *View Transactions* and *Contribute*, the review card's *Add
 location*, *Add tag* and *Notes*, an import record's buttons, an insight
 card's, the dashboard's two *View All* and every receipt thumbnail's alt.
 Sibling controls that can show together shared one bare name: the form's two
-*Close* dismissals, and the AI page's three key removals, three links and
-three test buttons. The review card's *Split* and merge triggers were not
+*Close* dismissals, and the AI page's key removals, links and test buttons,
+one of each on every provider card (four cards since
+[ADR 0208](ADR/0208-a-fourth-provider-reaches-the-app-through-openrouter-and-every-provider-is-named-in-one-list.md)). The review card's *Split* and merge triggers were not
 named by the words they show, and the filter panel's two text boxes were
 named by their placeholders alone. Each is now named by its item or by what
 it acts on, and each name holds the words the control shows
@@ -14842,7 +14849,8 @@ const read = (selector, root = document) => [...root.querySelectorAll(selector)]
        read('.api-key-field button, mat-card-actions a, mat-card-actions button', card)]);
    ```
 
-   **Pass:** three cards, their fields labelled *Gemini API key*, *OpenAI
+   **Pass:** three cards that take a typed key, after OpenRouter's, which
+   takes none (journey 133), their fields labelled *Gemini API key*, *OpenAI
    API key* and *Claude API key*; on each *Remove the Gemini API key*, *Get
    API Key for Gemini* showing *Get API Key*, and *Test Key for Gemini*
    showing *Test Key*, and the same for OpenAI and Claude; every `holds`
@@ -17044,7 +17052,7 @@ device's: D4.
    with `textAnswers: []` added to `window.e2eProvider` and a request with
    no image answered `window.e2eProvider.textAnswers.shift() ?? '[]'` where
    its prompt holds *Categorize these transactions*, and `'[]'` elsewhere.
-   **Pass:** the arm's `[{ gemini: true, openai: false, claude: false },
+   **Pass:** the arm's `[{ gemini: true, openai: false, claude: false, openrouter: false },
    'gemini', true]`. Queue one answer,
    `[{"index": 0, "categoryId": "food", "confidence": 0.72}, {"index": 1, "categoryId": "transport"}]`,
    and drop a two-row CSV of merchants no memory holds, as journey 121's
@@ -17258,6 +17266,225 @@ opens. The session goes on to journey 125.
 
 One shot a route and tier where a row is read, named
 `132-<tier>-<route>.png`, kept out of the repository with every run's.
+
+**The first run of journeys 133 to 137, on 2026-12-01,** drove them in the
+desktop browser pane, displayed, against the emulators without the
+functions emulator, on the household seed alone, as Alex. All five passed.
+The run found two defects and fixed both, each with a spec that failed
+first, and read each fix again in the pane: a key test's result strip stood
+on the model select so that the select's floated label overlapped it by
+7px, on every provider card with a key to test (now 5px clear); and
+**Continue** stood at the start edge of the import's success card, 99px
+left of the count it follows (now centred, journey 134's step 2). It read
+three things it did not fix, each kept for filing: saving or removing a
+provider key says nothing, aloud or on screen, where a model change says
+so; the refused-key card says nearly the same sentence twice, as its
+message and as its hint; and the two it met that are already filed, a
+signed zero on the import's summary (#614) and a Japanese title breaking
+inside a word at text size 1.3 (#580). No request went to a vendor: every
+vendor read was `[]`. The teardown cleared the origin, and the session file
+was deleted. Screenshots were read in the pane and kept nowhere.
+
+**Journey 133 was rewritten on 2026-12-02,** when the card's typed key gave
+way to OpenRouter's sign-in, and driven again that day in the same pane and
+venue. It passed. The run found one defect in the new card and fixed it,
+with a spec that failed first: **Disconnect** left focus on the document,
+the pressed button having been swapped for **Connect**. The fix, focus
+handed to the replacement, was read again in the pane later that day, with
+the *Recommended* chip, which moved from Gemini's card to OpenRouter's: one
+chip on the page, on the first card while it is not connected, and focus
+on **Connect OpenRouter** after a disconnect. Journeys 134 to 137 arm
+OpenRouter through the patched key read and do not touch the card, and
+were not driven again.
+
+
+### 133. The OpenRouter card
+
+**Emulators**, as Alex, on the household seed alone, at the pane's own width
+of 1024px, in English, on a clean origin. OpenRouter is the fourth provider
+and the first card, and its key is never typed: the reader signs in at
+OpenRouter
+([ADR 0208](ADR/0208-a-fourth-provider-reaches-the-app-through-openrouter-and-every-provider-is-named-in-one-list.md),
+[ai-models.md](ai-models.md)). The venue has no OpenRouter account, so the
+journey never leaves for OpenRouter and never asks it anything: the page's
+way out is captured, and the exchange and the SDK are answered from the
+page. State only where it says so; the presses are real.
+
+1. **A stale return.** With nothing started, load
+   `/ai?code=stale-code&state=stale&keep=1`, a full load. **Pass:** the
+   address reads `/ai?keep=1`, the card *Not connected*, and no notice: the
+   query survives the sign-in guard, the page takes the code out, and a code
+   no request stands behind is exchanged with no one.
+2. **The card.** **Pass:** four cards, *OpenRouter* first, then *Google
+   Gemini*, *OpenAI (ChatGPT)* and *Anthropic Claude*; on the first, no
+   input, no link, one button, **Connect OpenRouter**, under *Sign in at
+   OpenRouter and approve…*; the status card reads *Set up an AI provider*.
+3. **Connect.** Capture the way out, then press the button:
+
+   ```js
+   const page = ng.getComponent(document.querySelector('app-ai-settings-page'));
+   window.e2eLeft = []; page.leaveFor = url => { window.e2eLeft.push(url); };
+   ```
+
+   **Pass:** one address, `https://openrouter.ai/auth`, with `callback_url`
+   `http://localhost:4300/ai`, `code_challenge_method` `S256`, `key_label`
+   `Home Account`, and a `code_challenge` and a `state` of 43 characters
+   each; the `state` is the one `sessionStorage`'s
+   `homeaccount_openrouter_connect` holds, and the verifier beside it is not
+   in the address.
+4. **The return.** Answer the exchange and the SDK from the page, then come
+   back through the header's router as OpenRouter's redirect would land:
+
+   ```js
+   const page = ng.getComponent(document.querySelector('app-ai-settings-page'));
+   window.e2eExchange = [];
+   page.openrouterConnect.complete = async function (code, state) {
+     window.e2eExchange.push({ code, state, address: location.search });
+     this.cancel(); return 'e2e-not-a-key';
+   };
+   page.cloudLLMProvider.openrouterService.loadSdk = () => Promise.resolve({ default: class {
+     constructor() { this.chat = { completions: { create: async () => ({ choices: [] }) } }; }
+   } });
+   const state = JSON.parse(sessionStorage.getItem('homeaccount_openrouter_connect')).state;
+   const router = ng.getComponent(document.querySelector('app-header')).router;
+   await router.navigateByUrl('/transactions');
+   await router.navigateByUrl('/ai?code=e2e-code&state=' + state);
+   ```
+
+   **Pass:** one exchange, with the code and the state sent, made when the
+   address already read `/ai` with no query; the card ringed and
+   *Connected*, an *OpenRouter model* select reading *Gemini 2.5 Flash-Lite
+   (Recommended)*, **Disconnect OpenRouter**; the notice and the live region
+   *OpenRouter connected*; the status card *Cloud AI Ready*; the page's text
+   holding the made-up key nowhere; and the session entry gone.
+5. **The model.** Open the select with Enter; End, Enter. **Pass:** six
+   options, and *OpenRouter model updated to Qwen3.8 Flash* said and stored
+   in `homeaccount_ai_preferences`.
+6. **Narrow.** In ja at 320px with `--app-font-scale` 1.3, on a reload.
+   **Pass:** *接続済み*, the connected hint, nothing cut, no sideways
+   scroll; the button's label takes two lines inside its own box.
+7. **Disconnect.** Press **Disconnect OpenRouter**. **Pass:** *Not
+   connected*, **Connect OpenRouter** back with focus on it, *OpenRouter
+   disconnected* said, the status all `false`, and the account's secrets
+   document holding `updatedAt` alone (journey 133's shell read, as before).
+   Then the vendor read, `[]`.
+
+**What stays in the specs.** The exchange itself, against a `fetch` the
+spec answers (`openrouter-connect.service.spec.ts`); a return whose state
+is another's; the native shell's pasted code; a refused disconnect
+(`ai-settings-page.component.spec.ts`). **What nothing here reads:** a
+sign-in approved at OpenRouter, which needs an account.
+
+### 134. An import answered through OpenRouter
+
+**Emulators**, as Alex, at 1024px, in English, after journey 133, with a
+provider that answers from the page, as
+[A provider that answers from the page](#a-provider-that-answers-from-the-page)
+arms Gemini, on OpenRouter instead. State only, diagnostic-grade.
+
+1. **Arm.** On a full load of `/import/file`, once the wizard holds its
+   catalogue:
+
+   ```js
+   const llm = ng.getComponent(document.querySelector('app-import-wizard')).importService.cloudLLMProvider;
+   window.e2eProvider = { requests: [], answers: [], textAnswers: [], fail: null };
+   llm.providerKeys.resolve = () => Promise.resolve({ openrouter: 'e2e-not-a-key' });
+   llm.openrouterService.loadSdk = () => Promise.resolve({ default: class {
+     constructor() {
+       this.chat = { completions: { create: async body => {
+         const content = body.messages.at(-1).content;
+         const images = Array.isArray(content) ? content.filter(part => part.type === 'image_url').length : 0;
+         const text = Array.isArray(content) ? content.find(part => part.type === 'text').text : content;
+         window.e2eProvider.requests.push({ model: body.model, keys: Object.keys(body).sort(), roles: body.messages.map(m => m.role), images, text });
+         if (window.e2eProvider.fail) throw new Error(window.e2eProvider.fail);
+         const answer = images > 0 ? (window.e2eProvider.answers.shift() ?? '[]') : (window.e2eProvider.textAnswers.shift() ?? '[]');
+         return { choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: answer } }] };
+       } } };
+     }
+   } });
+   await llm.initializeProviders();
+   [llm.providerStatus(), llm.resolveProvider('receiptScanning'), llm.resolveVisionProvider('translation')];
+   ```
+
+   **Pass:** `[{ gemini: false, openai: false, claude: false, openrouter:
+   true }, 'openrouter', 'openrouter']`. The pages an armed run must not
+   reach are the ones that section names.
+2. **The photo.** Push one row as a JSON array onto `answers` (a date of
+   today, a description, an amount, `type: 'expense'`, `currency: 'USD'`),
+   feed a canvas PNG to the dropzone ([Fixtures](#fixtures)), leave
+   **Receipts** chosen, and press **Process with AI**. **Pass:** *Found 1
+   transaction*, **Continue** centred under it; two requests, the first with
+   one image and the second the categoriser's, each `{ keys: ['max_tokens',
+   'messages', 'model', 'temperature'], roles: ['user'] }` on the model the
+   account's device stores.
+3. **Review and import.** **Continue**, **Continue 1**, **Import 1
+   Transaction**. **Pass:** the row on the review card as answered, and the
+   import landing on `/transactions`.
+4. **The record.** Through the header's router to `/import/history`.
+   **Pass:** the newest record's chips read *Completed*, *Receipt*, the
+   size, *Cloud AI*, *OpenRouter* and a duration. Then the vendor read,
+   `[]`.
+
+### 135. Every feature falls to OpenRouter when it alone is up
+
+**Emulators**, still armed from journey 134.
+
+1. **The resolver.** On `/import/file`, armed, for each of
+   `receiptScanning`, `categorization`, `insights`, `search` and
+   `translation`: **Pass:** `getPreferredProvider` answers `'gemini'` and
+   `resolveProvider` `'openrouter'`.
+2. **A note.** Push `{ translation, sourceLanguage: 'Japanese' }` as a JSON
+   string onto `textAnswers`, move to `/transactions` through the header's
+   router, open *View note for Hardware store* and press **Translate**.
+   **Pass:** *Translated from Japanese* over the pushed text, focus on
+   **Show original**; one request, no image, opening *You are translating a
+   note*, `temperature: 0`. Nothing is stored. Then the vendor read, `[]`.
+
+**What stays in the specs.** A feature that prefers OpenRouter while it is
+down and another provider is up, and OpenRouter behind the other three in
+the fallback order (`cloud-llm-provider.service.spec.ts`, *with
+OpenRouter*): the venue arms one provider. Smart Search and the insight
+cards, which store or cache what a provider answers.
+
+### 136. No provider is not a bad key
+
+**Emulators**, as Alex, at 1024px, in English, on a fresh load, so nothing
+is armed ([ADR 0209](ADR/0209-a-missing-provider-has-its-own-failure-type-the-provider-marks-hold-3-to-1-in-dark-and-tc-names-the-provider-once.md)).
+
+1. **Nothing set up.** Load `/import/file`, feed a canvas PNG, press
+   **Process with AI**. **Pass:** the card carries `error-no_provider`, a
+   `key_off` icon in the warning text colour, *No AI Provider Set Up*, *No
+   AI provider is configured. Add an API key in Settings → AI Processing.*,
+   the hint *A key from any one provider is enough: Gemini, OpenAI, Claude
+   or OpenRouter.*, and **Go to Settings** and **Back** with no **Try
+   Again**.
+2. **In three languages.** Switch through
+   `authService.updateUserPreferences({ language })`. **Pass:** ja
+   *AIプロバイダーが未設定です* and tc *尚未設定 AI 供應商*, each with its
+   hint naming the four providers, nothing cut. At 320px and text size 1.3
+   in ja: no sideways scroll, both buttons 40px tall; the title breaks
+   inside a word, which is #580's.
+3. **A refused key.** Arm as journey 134 does, set `window.e2eProvider.fail
+   = '401 User not found.'`, **Back**, **Process with AI**. **Pass:**
+   `error-auth`, `vpn_key_off`, *API Key Issue* and the key hint, with **Go
+   to Settings**.
+4. **The records.** `/import/history`. **Pass:** the refused attempt names
+   *OpenRouter* and reads *API Key Issue*; the attempt with nothing set up
+   names no engine and reads *No AI provider configured*.
+
+### 137. The marks in dark, and tc's one word
+
+**Emulators**, as Alex, at 375px, dark, in Traditional Chinese
+([ADR 0209](ADR/0209-a-missing-provider-has-its-own-failure-type-the-provider-marks-hold-3-to-1-in-dark-and-tc-names-the-provider-once.md)).
+
+1. **The marks.** On `/ai`, for each `.provider-avatar`, the glyph's colour
+   against every stop of the computed gradient, by
+   [Reading a painted colour](#reading-a-painted-colour). **Pass:** Gemini
+   3.56 and 3.06, OpenAI 3.20 and 4.93, Claude 3.19 and 5.02, OpenRouter
+   4.47 and 7.90, the figures the light theme gives.
+2. **The word.** **Pass:** `/ai` reads *雲端 AI 供應商*; `/data`'s line for
+   stored keys *已設定 AI 供應商的加密金鑰*; `/import/history`'s
+   no-provider record *尚未設定 AI 供應商*; and no page's text holds 服務商.
 
 ## Device journeys
 

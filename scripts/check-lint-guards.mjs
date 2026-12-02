@@ -256,7 +256,9 @@ const POPULATIONS = [
       'src/app/core/services/gemini.service.ts',
       'src/app/core/services/openai.service.ts',
       'src/app/core/services/claude.service.ts',
+      'src/app/core/services/openrouter.service.ts',
       'src/app/core/services/openai.service.spec.ts',
+      'src/app/core/services/openrouter.service.spec.ts',
     ],
     expected: { paths: [...ANALYTICS_PATHS, ...DATE_MODULE_PATHS], patterns: ANALYTICS_PATTERNS },
   },
@@ -1193,6 +1195,8 @@ async function selfTest() {
     ['an analytics owner importing a model SDK', 'src/app/core/services/analytics.service.ts',
       "import OpenAI from 'openai';", 1],
     ['a provider service importing its model SDK', 'src/app/core/services/openai.service.ts',
+      "import OpenAI from 'openai';", 0],
+    ['the OpenRouter service importing the SDK whose request shape it speaks', 'src/app/core/services/openrouter.service.ts',
       "import OpenAI from 'openai';", 0],
   ];
   for (const [shape, filePath, source, expected] of importCases) {

@@ -22,6 +22,7 @@ export interface AIErrorInfo {
     | 'server'
     | 'timeout'
     | 'incomplete'
+    | 'no_provider'
     | 'unknown';
   retryable: boolean;
 }
@@ -175,7 +176,7 @@ export function parseAIError(error: unknown): AIErrorInfo {
     return {
       message: 'No AI provider is configured.',
       messageKey: 'import.errorNoProvider',
-      type: 'auth',
+      type: 'no_provider',
       retryable: false
     };
   }

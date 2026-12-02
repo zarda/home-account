@@ -1025,6 +1025,7 @@ describe('OfflineQueueProcessorService: a key saved while Sync Now drains', () =
       'resetProviders',
       'setOpenAIModel',
       'setClaudeModel',
+      'setOpenRouterModel',
     ]);
     facade.initializeProviders.and.callFake(async () => {
       armed = keyStored;

@@ -40,7 +40,7 @@ export const ANALYTICS_EVENTS = {
       outcome: ['ok', 'failed', 'queued_offline'],
       path: ['camera', 'wizard', 'form'],
       engine: ['cloud', 'native', 'cloud_after_native', 'native_after_cloud', 'none'],
-      provider: ['gemini', 'openai', 'claude', 'none'],
+      provider: ['gemini', 'openai', 'claude', 'openrouter', 'none'],
       failure: [
         'none',
         'rate_limit',

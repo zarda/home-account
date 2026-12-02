@@ -42,6 +42,7 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { LoadingSpinnerComponent } from '../../../../shared/components/loading-spinner/loading-spinner.component';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { LLM_PROVIDER_NAMES } from '../../../../core/config/llm-providers';
 import { FocusContext, focusWhenRendered } from '../../../../shared/utils/focus-when-rendered';
 
 /**
@@ -325,8 +326,7 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
 
   /** Brand names are not translated. */
   getProviderLabel(provider: LLMProvider): string {
-    const labels: Record<LLMProvider, string> = { gemini: 'Gemini', openai: 'OpenAI', claude: 'Claude' };
-    return labels[provider];
+    return LLM_PROVIDER_NAMES[provider];
   }
 
   formatDuration(durationMs: number): string {

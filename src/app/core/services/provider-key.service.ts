@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { deleteField } from '@angular/fire/firestore';
+import { LLM_PROVIDERS } from '../config/llm-providers';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
 import {
@@ -17,7 +18,7 @@ export function pickProviderSecrets(data: Record<string, unknown> | null): Provi
   const secrets: ProviderSecrets = {};
   if (!data) return secrets;
 
-  for (const provider of ['gemini', 'openai', 'claude'] as const) {
+  for (const provider of LLM_PROVIDERS) {
     const value = data[provider];
     if (typeof value === 'string' && value.trim() !== '') {
       secrets[provider] = value;

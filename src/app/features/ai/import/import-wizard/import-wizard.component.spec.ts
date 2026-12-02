@@ -63,7 +63,7 @@ import {
 } from '../../../../core/services/testing';
 import { ThemeService } from '../../../../core/services/theme.service';
 import { blankImportRow, joinSentences, splitImportRow } from '../../../../core/utils/import-review.utils';
-import { AI_QUEUE_WRITE_FAILED, AI_QUEUE_WRITE_PARTIAL } from '../../../../core/utils/ai-error.utils';
+import { AIErrorInfo, AI_QUEUE_WRITE_FAILED, AI_QUEUE_WRITE_PARTIAL } from '../../../../core/utils/ai-error.utils';
 
 function attemptStub() {
   const handle = jasmine.createSpyObj<ReceiptAttempt>('ReceiptAttempt', ['succeeded', 'failed', 'queued']);
@@ -1169,6 +1169,35 @@ describe('ImportWizardComponent', () => {
         history.replaceState({}, '');
       }
     }));
+  });
+
+  describe('the error card for a missing provider', () => {
+    it('titles and marks it as nothing set up, not as a key that was refused', () => {
+      component.processingErrorType.set('no_provider');
+
+      expect(component.getErrorIcon()).toBe('key_off');
+      expect(component.getErrorTitle()).toBe('import.errorTitleNoProvider');
+    });
+
+    it('keeps the key title and mark for a key the provider refused', () => {
+      component.processingErrorType.set('auth');
+
+      expect(component.getErrorIcon()).toBe('vpn_key_off');
+      expect(component.getErrorTitle()).toBe('import.errorTitleAuth');
+    });
+
+    it('says it in every catalog: a title, and a hint that names no key as invalid', () => {
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        const t = catalogTranslator(locale, { strict: true });
+        const title = t('import.errorTitleNoProvider');
+        const hint = t('import.errorHintNoProvider');
+
+        expect(title).withContext(`${locale} title`).not.toBe(t('import.errorTitleAuth'));
+        expect(hint).withContext(`${locale} hint`).not.toBe(t('import.errorHintAuth'));
+        expect(hint).withContext(`${locale} hint names the newest provider`).toContain('OpenRouter');
+      }
+      expect(catalogTranslator('en', { strict: true })('import.errorTitleNoProvider')).toBe('No AI Provider Set Up');
+    });
   });
 
   describe('the cut-off answer notice', () => {
@@ -4862,13 +4891,14 @@ describe('ImportWizardComponent', () => {
 
       it('paints each kind of failure in its own token, the icon at 3:1 or better on the page, in both themes', () => {
         showStep(STEP.processing);
-        const kinds: readonly (readonly [string, string])[] = [
+        const kinds: readonly (readonly [AIErrorInfo['type'], string])[] = [
           ['quota', '--color-warning-text'],
           ['server', '--color-error-text'],
           ['rate_limit', '--color-warning-text'],
           ['timeout', '--color-warning-text'],
           ['incomplete', '--color-warning-text'],
           ['auth', '--color-error'],
+          ['no_provider', '--color-warning-text'],
           ['network', '--color-info'],
           ['unknown', '--color-error'],
         ];
@@ -4917,6 +4947,63 @@ describe('ImportWizardComponent', () => {
               .toBeGreaterThanOrEqual(1.3);
           });
         }
+      });
+
+      it('centres Continue under the count it follows, as the title and the line above it are', () => {
+        const real = realFixture.componentInstance;
+        real.extractedTransactions.set([{ ...mockTransactions[0], id: 'found' }]);
+        showStep(STEP.processing);
+        settleAnimations(document);
+
+        const card = part('.success-card')!;
+        const middle = (target: Element) => {
+          const box = target.getBoundingClientRect();
+          return (box.left + box.right) / 2;
+        };
+
+        expect(card).withContext('the success card').toBeTruthy();
+        expect(middle(card.querySelector('.action-button')!))
+          .withContext("Continue's middle against the card's, px")
+          .toBeCloseTo(middle(card), 0);
+        expect(middle(card.querySelector('.success-title')!))
+          .withContext("the title's middle against the card's, px")
+          .toBeCloseTo(middle(card), 0);
+      });
+
+      it('shows a missing provider its own title and hint, with the way to Settings and no Try Again', () => {
+        showStep(STEP.processing);
+        const real = realFixture.componentInstance;
+        real.processingError.set('No AI provider is configured.');
+        real.processingErrorKey.set('import.errorNoProvider');
+        real.processingErrorType.set('no_provider');
+        real.processingErrorRetryable.set(false);
+        realFixture.detectChanges();
+
+        const card = part('.error-card.error-no_provider')!;
+        const buttons = Array.from(card.querySelectorAll('.error-actions button'), button => button.textContent!);
+
+        expect(card.querySelector('.error-icon')!.textContent!.trim()).toBe('key_off');
+        expect(card.querySelector('.error-title')!.textContent).toContain('import.errorTitleNoProvider');
+        expect(card.querySelector('.error-message')!.textContent).toContain('import.errorNoProvider');
+        expect(card.querySelector('.error-hint')!.textContent).toContain('import.errorHintNoProvider');
+        expect(buttons.some(text => text.includes('import.goToSettings'))).withContext('Go to Settings').toBeTrue();
+        expect(buttons.some(text => text.includes('common.tryAgain'))).withContext('Try Again').toBeFalse();
+      });
+
+      it('still shows a refused key the key title, the key hint and the way to Settings', () => {
+        showStep(STEP.processing);
+        const real = realFixture.componentInstance;
+        real.processingError.set('401 Unauthorized');
+        real.processingErrorKey.set(null);
+        real.processingErrorType.set('auth');
+        realFixture.detectChanges();
+
+        const card = part('.error-card.error-auth')!;
+
+        expect(card.querySelector('.error-title')!.textContent).toContain('import.errorTitleAuth');
+        expect(card.querySelector('.error-hint')!.textContent).toContain('import.errorHintAuth');
+        expect(Array.from(card.querySelectorAll('.error-actions button'), button => button.textContent!)
+          .some(text => text.includes('import.goToSettings'))).toBeTrue();
       });
 
       it('reads the hint under a failure in --text-secondary at AA, in both themes', () => {

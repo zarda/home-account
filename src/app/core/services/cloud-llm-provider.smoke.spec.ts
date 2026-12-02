@@ -12,6 +12,7 @@ import { CloudLLMProviderService } from './cloud-llm-provider.service';
 import { GeminiService } from './gemini.service';
 import { OpenAIService } from './openai.service';
 import { ClaudeService } from './claude.service';
+import { OpenRouterService } from './openrouter.service';
 import { FirestoreService } from './firestore.service';
 import { NoteTranslationService } from './note-translation.service';
 import { ProviderKeyService } from './provider-key.service';
@@ -22,8 +23,10 @@ import {
   DEFAULT_TEXT_MODEL,
   DEFAULT_VISION_MODEL,
   OPENAI_MODELS,
+  OPENROUTER_MODELS,
   acceptsSampling,
 } from '../config/ai-models';
+import { LLM_PROVIDERS } from '../config/llm-providers';
 import { languageInstruction, renderPrompt } from '../prompts';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { stripProviderKeys } from './testing/provider-keys';
@@ -45,6 +48,7 @@ describe('cloud LLM providers (emulator smoke test)', () => {
   let gemini: GeminiService;
   let openai: OpenAIService;
   let claude: ClaudeService;
+  let openrouter: OpenRouterService;
 
   beforeAll(async () => {
     localStorage.setItem(
@@ -90,6 +94,7 @@ describe('cloud LLM providers (emulator smoke test)', () => {
     gemini = TestBed.inject(GeminiService);
     openai = TestBed.inject(OpenAIService);
     claude = TestBed.inject(ClaudeService);
+    openrouter = TestBed.inject(OpenRouterService);
 
     await facade.resetProviders();
   });
@@ -97,7 +102,7 @@ describe('cloud LLM providers (emulator smoke test)', () => {
   it('constructs every provider on the shared base', () => {
     expect(facade).toBeTruthy();
 
-    for (const provider of [gemini, openai, claude]) {
+    for (const provider of [gemini, openai, claude, openrouter]) {
       expect(provider instanceof CloudLLMProviderBase).toBeTrue();
       expect(provider.isProcessing()).toBeFalse();
       expect(provider.lastError()).toBeNull();
@@ -105,7 +110,7 @@ describe('cloud LLM providers (emulator smoke test)', () => {
   });
 
   it('reports every provider unconfigured until a key is supplied', () => {
-    for (const provider of [gemini, openai, claude]) {
+    for (const provider of [gemini, openai, claude, openrouter]) {
       expect(provider.isAvailable()).toBeFalse();
       expect(provider.isAvailableSignal()).toBeFalse();
     }
@@ -115,29 +120,29 @@ describe('cloud LLM providers (emulator smoke test)', () => {
   });
 
   it('flips availability when a key arrives, and records no error doing it', async () => {
-    for (const name of ['gemini', 'openai', 'claude'] as const) {
+    for (const name of LLM_PROVIDERS) {
       await facade.updateProviderApiKey(name, 'fake-key-for-the-smoke');
     }
 
-    for (const provider of [gemini, openai, claude]) {
+    for (const provider of [gemini, openai, claude, openrouter]) {
       expect(provider.isAvailable()).toBeTrue();
       expect(provider.isAvailableSignal()).toBeTrue();
       expect(provider.lastError()).toBeNull();
     }
 
-    expect(facade.availableProviders()).toEqual(['gemini', 'openai', 'claude']);
+    expect(facade.availableProviders()).toEqual([...LLM_PROVIDERS]);
     expect(facade.hasAnyCloudProvider()).toBeTrue();
   });
 
   it('tears every provider down on reset, through the paths the façade uses', async () => {
-    for (const name of ['gemini', 'openai', 'claude'] as const) {
+    for (const name of LLM_PROVIDERS) {
       await facade.updateProviderApiKey(name, 'fake-key-for-the-smoke');
     }
-    expect(facade.availableProviders().length).toBe(3);
+    expect(facade.availableProviders().length).toBe(LLM_PROVIDERS.length);
 
     await facade.resetProviders();
 
-    for (const provider of [gemini, openai, claude]) {
+    for (const provider of [gemini, openai, claude, openrouter]) {
       expect(provider.isAvailable()).toBeFalse();
       expect(provider.isAvailableSignal()).toBeFalse();
     }
@@ -145,7 +150,7 @@ describe('cloud LLM providers (emulator smoke test)', () => {
   });
 
   it('offers the note translation on every real adapter', async () => {
-    for (const provider of [gemini, openai, claude]) {
+    for (const provider of [gemini, openai, claude, openrouter]) {
       expect(typeof provider.translateText).toBe('function');
     }
 
@@ -159,6 +164,7 @@ describe('cloud LLM providers (emulator smoke test)', () => {
   it('keeps the model switches reachable through the façade, which the adapter interface does not name', () => {
     expect(() => facade.setOpenAIModel('gpt-smoke-test')).not.toThrow();
     expect(() => facade.setClaudeModel('claude-smoke-test')).not.toThrow();
+    expect(() => facade.setOpenRouterModel('vendor/smoke-test')).not.toThrow();
   });
 
   describe('model catalog sweep', () => {
@@ -172,7 +178,7 @@ describe('cloud LLM providers (emulator smoke test)', () => {
      * which would build the vendor's real SDK client around the fake key, one
      * request away from a vendor host.
      */
-    const internals = (provider: OpenAIService | ClaudeService): Armable =>
+    const internals = (provider: OpenAIService | ClaudeService | OpenRouterService): Armable =>
       provider as unknown as Armable;
 
     const NOTE = 'おにぎり 150';
@@ -187,9 +193,9 @@ describe('cloud LLM providers (emulator smoke test)', () => {
       }).temperature;
 
     interface Sweep {
-      provider: 'openai' | 'claude';
-      swept: OpenAIService | ClaudeService;
-      other: OpenAIService | ClaudeService;
+      provider: 'openai' | 'claude' | 'openrouter';
+      swept: OpenAIService | ClaudeService | OpenRouterService;
+      other: OpenAIService | ClaudeService | OpenRouterService;
       models: AIModelOption[];
       select: (modelId: string) => void;
       /** The swept fake's request method, and the client around it. */
@@ -276,6 +282,31 @@ describe('cloud LLM providers (emulator smoke test)', () => {
         tripwire,
         otherClient: { responses: { create: tripwire } },
       });
+    });
+
+    it('sends every OpenRouter id as its own model on chat completions, with its temperature and no reasoning key', async () => {
+      const request = jasmine.createSpy('chat.completions.create').and.resolveTo({
+        choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: ANSWER } }],
+      });
+      const tripwire = jasmine
+        .createSpy('responses.create')
+        .and.rejectWith(new Error('routed to OpenAI'));
+
+      await sweepCatalog({
+        provider: 'openrouter',
+        swept: openrouter,
+        other: openai,
+        models: OPENROUTER_MODELS,
+        select: id => facade.setOpenRouterModel(id),
+        request,
+        sweptClient: { chat: { completions: { create: request } } },
+        tripwire,
+        otherClient: { responses: { create: tripwire } },
+      });
+
+      expect(OPENROUTER_MODELS.every(model => acceptsSampling(model.id))).toBeTrue();
+      const envelope = request.calls.mostRecent().args[0] as Record<string, unknown>;
+      expect(Object.keys(envelope).sort()).toEqual(['max_tokens', 'messages', 'model', 'temperature']);
     });
   });
 
@@ -459,56 +490,63 @@ describe('cloud LLM providers across an account switch', () => {
     }
   }
 
-  it("arms nothing on the departing account's key once the next account is signed in", async () => {
-    const a = await freshUser();
-    signedInAs.set(a);
-    const keys = TestBed.inject(ProviderKeyService);
-    await keys.setKey('openai', 'fake-key-for-the-smoke');
-    let keysDeleted = false;
+  const keyedProviders = [
+    { name: 'openai', label: 'OpenAI', service: OpenAIService },
+    { name: 'openrouter', label: 'OpenRouter', service: OpenRouterService },
+  ] as const;
 
-    const facade = TestBed.inject(CloudLLMProviderService);
-    const openai = TestBed.inject(OpenAIService);
+  for (const { name, label, service } of keyedProviders) {
+    it(`arms nothing on the departing account's ${label} key once the next account is signed in`, async () => {
+      const a = await freshUser();
+      signedInAs.set(a);
+      const keys = TestBed.inject(ProviderKeyService);
+      await keys.setKey(name, 'fake-key-for-the-smoke');
+      let keysDeleted = false;
 
-    const svc = openai as unknown as { loadSdk(): Promise<unknown> };
-    const real = svc.loadSdk.bind(svc);
-    let release!: () => void;
-    const gate = new Promise<void>(resolve => { release = resolve; });
-    const loadSdk = spyOn(svc, 'loadSdk').and.callFake(() => gate.then(real));
-    /** Spied before the strategy is built, since its constructor starts the first bring-up. */
-    const bringUps = spyOn(facade, 'initializeProviders').and.callThrough();
+      const facade = TestBed.inject(CloudLLMProviderService);
+      const provider = TestBed.inject<OpenAIService | OpenRouterService>(service);
 
-    try {
-      const strategy = TestBed.inject(AIStrategyService);
-      TestBed.tick();
-      await waitFor(() => loadSdk.calls.count() > 0, "OpenAI's import for A's key");
+      const svc = provider as unknown as { loadSdk(): Promise<unknown> };
+      const real = svc.loadSdk.bind(svc);
+      let release!: () => void;
+      const gate = new Promise<void>(resolve => { release = resolve; });
+      const loadSdk = spyOn(svc, 'loadSdk').and.callFake(() => gate.then(real));
+      /** Spied before the strategy is built, since its constructor starts the first bring-up. */
+      const bringUps = spyOn(facade, 'initializeProviders').and.callThrough();
 
-      await keys.deleteAll();
-      keysDeleted = true;
+      try {
+        const strategy = TestBed.inject(AIStrategyService);
+        TestBed.tick();
+        await waitFor(() => loadSdk.calls.count() > 0, `${label}'s import for A's key`);
 
-      await auth.signOut();
-      signedInAs.set(null);
-      TestBed.tick();
+        await keys.deleteAll();
+        keysDeleted = true;
 
-      const b = await freshUser();
-      signedInAs.set(b);
-      TestBed.tick();
+        await auth.signOut();
+        signedInAs.set(null);
+        TestBed.tick();
 
-      expect(await strategy.cloudProvidersReady()).toBeTrue();
-      expect(facade.hasAnyCloudProvider()).toBeFalse();
-    } finally {
-      release();
-      if (!keysDeleted && auth.currentUser?.uid === a && signedInAs() === a) {
-        await keys.deleteAll().catch(() => undefined);
+        const b = await freshUser();
+        signedInAs.set(b);
+        TestBed.tick();
+
+        expect(await strategy.cloudProvidersReady()).toBeTrue();
+        expect(facade.hasAnyCloudProvider()).toBeFalse();
+      } finally {
+        release();
+        if (!keysDeleted && auth.currentUser?.uid === a && signedInAs() === a) {
+          await keys.deleteAll().catch(() => undefined);
+        }
       }
-    }
 
-    await Promise.all(loadSdk.calls.all().map(call => call.returnValue));
-    await Promise.all(bringUps.calls.all().map(call => call.returnValue));
+      await Promise.all(loadSdk.calls.all().map(call => call.returnValue));
+      await Promise.all(bringUps.calls.all().map(call => call.returnValue));
 
-    expect(openai.isAvailable()).toBeFalse();
-    expect(facade.availableProviders()).toEqual([]);
-    expect(keys.keys()).toEqual({});
-  });
+      expect(provider.isAvailable()).toBeFalse();
+      expect(facade.availableProviders()).toEqual([]);
+      expect(keys.keys()).toEqual({});
+    });
+  }
 
   it("starts no further arm on the departing account's keys once its Gemini import lands", async () => {
     const a = await freshUser();
@@ -566,6 +604,7 @@ describe('cloud LLM providers across an account switch', () => {
     expect(gemini.isAvailable()).withContext('Gemini').toBeFalse();
     expect(openai.isAvailable()).withContext('OpenAI').toBeFalse();
     expect(claude.isAvailable()).withContext('Claude').toBeFalse();
+    expect(TestBed.inject(OpenRouterService).isAvailable()).withContext('OpenRouter').toBeFalse();
     expect(facade.availableProviders()).toEqual([]);
     expect(openaiLoadSdk.calls.count()).withContext("OpenAI's imports").toBe(0);
     expect(keys.keys()).toEqual({});

@@ -60,9 +60,10 @@ const PROVIDERS = {
   gemini: 'src/app/core/services/gemini.service.ts',
   openai: 'src/app/core/services/openai.service.ts',
   claude: 'src/app/core/services/claude.service.ts',
+  openrouter: 'src/app/core/services/openrouter.service.ts',
 };
 
-/** The base every provider extends. What it renders, all three send. */
+/** The base every provider extends. What it renders, every provider sends. */
 const SHARED_KEY = 'shared';
 const SHARED = 'src/app/core/services/cloud-llm-provider.base.ts';
 
@@ -618,7 +619,7 @@ export const PROMPTS = {
   check(
     'counts one shared call site as every provider',
     classifySites([SHARED_KEY]).senders,
-    ['claude', 'gemini', 'openai']
+    ['claude', 'gemini', 'openai', 'openrouter']
   );
   check(
     'flags a prompt rendered in the base and in a provider as drift',

@@ -47,7 +47,7 @@ import {
 import { AnalyticsService } from '../../../../core/services/analytics.service';
 import { ReceiptAttemptDiagnostics } from '../../../../core/services/ai-types';
 import { RefusedShare, ShareIntakeService } from '../../../../core/services/share-intake.service';
-import { AI_QUEUE_WRITE_PARTIAL } from '../../../../core/utils/ai-error.utils';
+import { AIErrorInfo, AI_QUEUE_WRITE_PARTIAL } from '../../../../core/utils/ai-error.utils';
 import { looksLikeImageFile } from '../../../../core/utils/file.utils';
 import { errorCode } from '../../../../core/utils/firebase-error.utils';
 import {
@@ -239,7 +239,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   processingError = signal<string | null>(null);
   /** Set when the app raised the error itself and can say it in the user's language. */
   processingErrorKey = signal<string | null>(null);
-  processingErrorType = signal<string>('unknown');
+  processingErrorType = signal<AIErrorInfo['type']>('unknown');
   processingErrorRetryable = signal<boolean>(true);
   /**
    * Set when the reader's answer was cut short and only the rows it had
@@ -1344,6 +1344,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     switch (this.processingErrorType()) {
       case 'rate_limit': return 'schedule';
       case 'auth': return 'vpn_key_off';
+      case 'no_provider': return 'key_off';
       case 'network': return 'wifi_off';
       case 'quota': return 'account_balance_wallet';
       case 'server': return 'cloud_off';
@@ -1367,6 +1368,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     switch (this.processingErrorType()) {
       case 'rate_limit': return this.t('import.errorTitleRateLimit');
       case 'auth': return this.t('import.errorTitleAuth');
+      case 'no_provider': return this.t('import.errorTitleNoProvider');
       case 'network': return this.t('import.errorTitleNetwork');
       case 'quota': return this.t('import.errorTitleQuota');
       case 'server': return this.t('import.errorTitleServer');
@@ -1388,7 +1390,8 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /**
    * Opens the AI screen, the one that holds the provider keys: the error card
-   * offers it for a key that was refused or has run out of quota.
+   * offers it when no provider is set up, and for a key that was refused or
+   * has run out of quota.
    */
   goToSettings(): void {
     this.router.navigate(['/ai']);

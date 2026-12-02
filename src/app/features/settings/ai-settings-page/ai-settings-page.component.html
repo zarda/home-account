@@ -50,6 +50,92 @@
       </div>
 
       <div class="provider-cards">
+        <mat-card class="provider-card openrouter-card" [class.configured]="isProviderAvailable('openrouter')" appearance="outlined">
+          <mat-card-header>
+            <div mat-card-avatar class="provider-avatar openrouter">
+              <mat-icon>hub</mat-icon>
+            </div>
+            <h3 mat-card-title>OpenRouter</h3>
+            <mat-card-subtitle>
+              @if (isProviderAvailable('openrouter')) {
+                <span class="status-configured">
+                  <mat-icon>check_circle</mat-icon>
+                  {{ 'aiPage.openrouterConnectedStatus' | translate }}
+                </span>
+              } @else {
+                {{ 'aiPage.openrouterNotConnected' | translate }}
+              }
+            </mat-card-subtitle>
+            @if (!isProviderAvailable('openrouter')) {
+              <span class="recommended-chip">{{ 'aiPage.recommended' | translate }}</span>
+            }
+          </mat-card-header>
+
+          <mat-card-content>
+            @if (openrouterConnected()) {
+              <p class="connect-hint">{{ 'aiPage.openrouterConnectedHint' | translate }}</p>
+            } @else {
+              <p class="connect-hint" id="openrouter-connect-hint">{{ 'aiPage.openrouterConnectHint' | translate }}</p>
+            }
+
+            @if (openrouterAwaitingCode() && !openrouterConnected()) {
+              <p class="connect-hint">{{ 'aiPage.openrouterCodeHint' | translate }}</p>
+              <mat-form-field appearance="outline" class="api-key-field">
+                <mat-label>{{ 'aiPage.openrouterCodeLabel' | translate }}</mat-label>
+                <input matInput
+                       type="text"
+                       autocomplete="off"
+                       autocapitalize="off"
+                       spellcheck="false"
+                       [(ngModel)]="openrouterCode">
+              </mat-form-field>
+            }
+
+            @if (isProviderAvailable('openrouter')) {
+              <mat-form-field appearance="outline" class="model-field">
+                <mat-label>{{ 'settings.modelFor' | translate: { provider: providerName('openrouter') } }}</mat-label>
+                <mat-select [value]="selectedOpenrouterModel()" (selectionChange)="onOpenrouterModelChange($event.value)">
+                  @for (model of openrouterModels; track model.id) {
+                    <mat-option [value]="model.id">{{ model.name }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            }
+          </mat-card-content>
+
+          <mat-card-actions align="end">
+            @if (openrouterConnected()) {
+              <button mat-button
+                      [disabled]="isConnectingOpenrouter()"
+                      (click)="disconnectOpenrouter()"
+                      type="button">
+                <mat-icon>link_off</mat-icon>
+                {{ 'aiPage.openrouterDisconnect' | translate }}
+              </button>
+            } @else if (openrouterAwaitingCode()) {
+              <button mat-flat-button
+                      color="primary"
+                      [disabled]="!openrouterCode().trim() || isConnectingOpenrouter()"
+                      [attr.aria-busy]="isConnectingOpenrouter()"
+                      (click)="finishOpenrouterConnect(openrouterCode())"
+                      type="button">
+                {{ 'aiPage.openrouterFinish' | translate }}
+              </button>
+            } @else {
+              <button mat-flat-button
+                      color="primary"
+                      aria-describedby="openrouter-connect-hint"
+                      [disabled]="!keysLoaded() || isConnectingOpenrouter()"
+                      [attr.aria-busy]="isConnectingOpenrouter()"
+                      (click)="connectOpenrouter()"
+                      type="button">
+                <mat-icon>link</mat-icon>
+                {{ 'aiPage.openrouterConnect' | translate }}
+              </button>
+            }
+          </mat-card-actions>
+        </mat-card>
+
         <mat-card class="provider-card" [class.configured]="isProviderAvailable('gemini')" appearance="outlined">
           <mat-card-header>
             <div mat-card-avatar class="provider-avatar gemini">
@@ -66,9 +152,6 @@
                 {{ 'settings.notConfigured' | translate }}
               }
             </mat-card-subtitle>
-            @if (!isProviderAvailable('gemini')) {
-              <span class="recommended-chip">{{ 'aiPage.recommended' | translate }}</span>
-            }
           </mat-card-header>
 
           <mat-card-content>

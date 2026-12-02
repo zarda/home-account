@@ -723,7 +723,9 @@ retired it.
 pays for its corner; the AI page's *Recommended* chip paid for nothing. It
 stood at `position: absolute; right: 0` over the Gemini card's header, and
 at 320px it sat on the provider's title, which read *Google
-[RECOMMENDED]*. It stands in the header's own row now, which wraps: at the
+[RECOMMENDED]*. It stands in the header's own row now, on the OpenRouter card since
+[ADR 0208](ADR/0208-a-fourth-provider-reaches-the-app-through-openrouter-and-every-provider-is-named-in-one-list.md),
+and that row wraps: at the
 row's end, level with the avatar, where the title and the chip fit, and on
 a line of its own where they do not. The title block is capped at the room
 beside Material's 40px avatar, so the row breaks before the chip and never

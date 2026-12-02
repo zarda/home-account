@@ -7,9 +7,9 @@ import { PwaService } from './pwa.service';
 import { ProviderKeyService } from './provider-key.service';
 import { ReceiptAttemptDiagnostics } from './ai-types';
 import { AnalyticsEventParams } from '../config/analytics-events';
+import { LLM_PROVIDERS } from '../config/llm-providers';
 import {
   AI_CLOUD_UNAVAILABLE,
-  AI_NO_PROVIDER,
   AI_QUEUED_OFFLINE,
   ReceiptProcessingError,
   parseAIError,
@@ -128,10 +128,10 @@ function durationBucket(durationMs: number | undefined): ReceiptImportPayload['d
 /**
  * What a failure was, from whichever shape the door caught.
  *
- * The no-provider sentinel is filed as `no_provider` here even though
- * parseAIError calls it `auth` — that classification exists so the wizard
- * can offer the key hint; for the record and the report the honest class is
- * that nothing was configured.
+ * The no-provider sentinel is filed as `no_provider`, the type parseAIError
+ * gives it, ahead of whatever diagnostics it arrives wrapped in: a pass that
+ * found nothing configured never reached a provider, so a class its
+ * diagnostics carry describes nothing that happened.
  *
  * The cloud sentinel is filed the same way when the caller knows no provider
  * is set (`context.providerAbsent`): a drain that ran online with no key
@@ -155,7 +155,7 @@ export function classifyReceiptFailure(errorOrReason: unknown, context?: { provi
   }
   const diagnostics = errorOrReason instanceof ReceiptProcessingError ? errorOrReason.diagnostics : null;
   const parsed = parseAIError(errorOrReason);
-  const failure: ReceiptFailureClass = raw === AI_NO_PROVIDER
+  const failure: ReceiptFailureClass = parsed.type === 'no_provider'
     ? 'no_provider'
     : (diagnostics?.errorType ?? parsed.type);
   return { failure, diagnostics, message: parsed.message };
@@ -258,7 +258,7 @@ export class ReceiptAttemptService {
     return this.pwa.isOnline()
       && keys !== null
       && !this.providerKeys.loadFailed()
-      && !keys.gemini && !keys.openai && !keys.claude;
+      && LLM_PROVIDERS.every(provider => !keys[provider]);
   }
 
   private async recordFailure(

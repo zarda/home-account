@@ -579,7 +579,7 @@ service cloud.firestore {
         && (!('door' in d) || d.door in ['camera', 'wizard', 'form', 'queue'])
         && (!('engine' in d) || d.engine in ['cloud', 'native'])
         && (!('fellBackFrom' in d) || d.fellBackFrom in ['cloud', 'native'])
-        && (!('provider' in d) || d.provider in ['gemini', 'openai', 'claude'])
+        && (!('provider' in d) || d.provider in ['gemini', 'openai', 'claude', 'openrouter'])
         && (!('errorType' in d) || d.errorType in [
              'rate_limit', 'auth', 'network', 'quota', 'server', 'timeout',
              'incomplete', 'no_provider', 'nothing_extracted', 'queue_write',
@@ -1345,10 +1345,11 @@ service cloud.firestore {
         // request.resource checks and silently deny every delete — account
         // deletion purges this document, so delete gets its own grant.
         allow create, update: if isOwner(userId)
-          && request.resource.data.keys().hasOnly(['gemini', 'openai', 'claude', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['gemini', 'openai', 'claude', 'openrouter', 'updatedAt'])
           && (!('gemini' in request.resource.data) || request.resource.data.gemini is string)
           && (!('openai' in request.resource.data) || request.resource.data.openai is string)
-          && (!('claude' in request.resource.data) || request.resource.data.claude is string);
+          && (!('claude' in request.resource.data) || request.resource.data.claude is string)
+          && (!('openrouter' in request.resource.data) || request.resource.data.openrouter is string);
         allow delete: if isOwner(userId);
       }
 

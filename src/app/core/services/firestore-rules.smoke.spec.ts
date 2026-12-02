@@ -42,6 +42,7 @@ import {
 } from './testing';
 import { opaqueRowId } from '../utils/opaque-id.utils';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
+import { LLM_PROVIDERS } from '../config/llm-providers';
 silenceFirebaseWarnings();
 
 const FIRESTORE_HOST = '127.0.0.1';
@@ -1745,6 +1746,20 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
+    it('accepts an attempt that routed to OpenRouter, and refuses a provider the list does not name', async () => {
+      await expectAllowed(
+        setDoc(doc(firestore, path('imports')), validImport({
+          source: 'image', fileType: 'receipt_image', fileName: 'r.jpg',
+          door: 'wizard', engine: 'cloud', provider: 'openrouter', durationMs: 2100,
+        })),
+        'attempt through OpenRouter'
+      );
+      await expectDenied(
+        setDoc(doc(firestore, path('imports')), validImport({ engine: 'cloud', provider: 'mistral' })),
+        'unknown provider'
+      );
+    });
+
     it('rejects a failure class the enumeration does not list', async () => {
       await expectDenied(
         setDoc(doc(firestore, path('imports')), validImport({ errorType: 'truncated' })),
@@ -1967,6 +1982,31 @@ describe('firestore.rules (emulator smoke test)', () => {
           claude: 'c-key'
         }),
         'all providers'
+      );
+    });
+
+    it('accepts a key for every provider in the app\'s list, OpenRouter\'s included', async () => {
+      await expectAllowed(
+        setDoc(
+          doc(firestore, `users/${uid}/secrets/providers`),
+          Object.fromEntries(LLM_PROVIDERS.map(provider => [provider, `${provider}-key`]))
+        ),
+        'every listed provider'
+      );
+      await expectAllowed(
+        setDoc(doc(firestore, `users/${uid}/secrets/providers`), { openrouter: 'made-up-key' }, { merge: true }),
+        'the merge write the settings page makes'
+      );
+    });
+
+    it('rejects an OpenRouter key that is not a string, and a provider the list does not name', async () => {
+      await expectDenied(
+        setDoc(doc(firestore, `users/${uid}/secrets/providers`), { openrouter: 42 }),
+        'number as the OpenRouter key'
+      );
+      await expectDenied(
+        setDoc(doc(firestore, `users/${uid}/secrets/providers`), { openrouter: 'made-up-key', mistral: 'm-key' }),
+        'a sixth field'
       );
     });
 

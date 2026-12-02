@@ -31,7 +31,7 @@ about its door. Adding a step to the cascade and nothing else breaks the suite.
 | Tag memory | `tagMemory` | the AI page |
 | Import history | `imports` | `/import/history` |
 | Monthly snapshots | `insightSnapshots` | Reports → Insights |
-| API keys | `secrets/providers` (a document) | the AI page |
+| API keys | `secrets/providers` (a document, one field per provider: `gemini`, `openai`, `claude`, `openrouter`) | the AI page |
 | Security activity | `securityEvents` | Settings → Preferences |
 | Feedback | `feedback` | the About page |
 

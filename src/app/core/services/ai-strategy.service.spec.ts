@@ -15,6 +15,7 @@ import { ProcessingResult } from './ai-types';
 import { ParsedReceipt, MultiImageExtractedTransaction } from './gemini.service';
 import {
   DEFAULT_CLAUDE_MODEL,
+  DEFAULT_OPENROUTER_MODEL,
   DEFAULT_OPENAI_MODEL,
   DEFAULT_TEXT_MODEL,
   DEFAULT_VISION_MODEL,
@@ -80,12 +81,13 @@ describe('AIStrategyService', () => {
       'updateProviderApiKey',
       'setOpenAIModel',
       'setClaudeModel',
+      'setOpenRouterModel',
     ]);
     cloudMock.initializeProviders.and.resolveTo({ keyReadFailed: false });
     cloudMock.resetProviders.and.resolveTo();
     cloudMock.hasAnyCloudProvider.and.returnValue(true);
     cloudMock.availableProviders.and.returnValue(['gemini']);
-    cloudMock.providerStatus.and.returnValue({ gemini: true, openai: false, claude: false });
+    cloudMock.providerStatus.and.returnValue({ gemini: true, openai: false, claude: false, openrouter: false });
     cloudMock.resolveProvider.and.returnValue('gemini');
     cloudMock.parseReceipt.and.resolveTo(parsedReceipt);
 
@@ -1120,12 +1122,14 @@ describe('AIStrategyService', () => {
         const service = await signedInAndUp();
         cloudMock.setOpenAIModel.calls.reset();
         cloudMock.setClaudeModel.calls.reset();
+        cloudMock.setOpenRouterModel.calls.reset();
 
         await service.applyProviderKey('gemini', undefined);
 
         expect(providerKeysMock.setKey).toHaveBeenCalledOnceWith('gemini', undefined);
         expect(cloudMock.setOpenAIModel).toHaveBeenCalledOnceWith(DEFAULT_OPENAI_MODEL);
         expect(cloudMock.setClaudeModel).toHaveBeenCalledOnceWith(DEFAULT_CLAUDE_MODEL);
+        expect(cloudMock.setOpenRouterModel).toHaveBeenCalledOnceWith(DEFAULT_OPENROUTER_MODEL);
         expect(cloudMock.initializeProviders).toHaveBeenCalledOnceWith(DEFAULT_TEXT_MODEL, DEFAULT_VISION_MODEL);
         expect(cloudMock.updateProviderApiKey).not.toHaveBeenCalled();
         expect(cloudMock.reinitializeGemini).not.toHaveBeenCalled();
@@ -1912,7 +1916,34 @@ describe('AIStrategyService', () => {
       expect(stored.visionModel).toBe(DEFAULT_VISION_MODEL);
       expect(stored.openaiModel).toBe(DEFAULT_OPENAI_MODEL);
       expect(stored.claudeModel).toBe(DEFAULT_CLAUDE_MODEL);
+      expect(stored.openrouterModel).toBe(DEFAULT_OPENROUTER_MODEL);
       expect(stored.schemaVersion).toBe(AI_PREFERENCES_SCHEMA_VERSION);
+    });
+
+    it('hands a chosen OpenRouter model to the provider and stores it, leaving Gemini alone', () => {
+      const service = createService('web');
+
+      service.updatePreferences({ openrouterModel: 'qwen/qwen3.8-flash' });
+
+      expect(cloudMock.setOpenRouterModel).toHaveBeenCalledWith('qwen/qwen3.8-flash');
+      expect(cloudMock.reinitializeGemini).not.toHaveBeenCalled();
+      expect(service.preferences().openrouterModel).toBe('qwen/qwen3.8-flash');
+      expect(JSON.parse(localStorage.getItem(PREFERENCES_STORAGE_KEY)!).openrouterModel).toBe('qwen/qwen3.8-flash');
+    });
+
+    it('gives a blob stored before OpenRouter existed the default OpenRouter model', () => {
+      localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify({
+        autoSync: true,
+        textModel: DEFAULT_TEXT_MODEL,
+        visionModel: DEFAULT_VISION_MODEL,
+        openaiModel: DEFAULT_OPENAI_MODEL,
+        claudeModel: DEFAULT_CLAUDE_MODEL,
+        schemaVersion: AI_PREFERENCES_SCHEMA_VERSION,
+      }));
+
+      const service = createService('web');
+
+      expect(service.preferences().openrouterModel).toBe(DEFAULT_OPENROUTER_MODEL);
     });
 
     it('switches models without narrating the switch', () => {

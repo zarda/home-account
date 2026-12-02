@@ -213,6 +213,10 @@
     &.claude {
       background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
     }
+
+    &.openrouter {
+      background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%);
+    }
   }
   // colors:allow-end
 
@@ -290,6 +294,13 @@
   }
 }
 
+.connect-hint {
+  margin: 0 0 12px;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--mat-sys-on-surface-variant);
+}
+
 .test-result {
   display: flex;
   align-items: center;
@@ -308,6 +319,11 @@
   &.error {
     background-color: var(--mat-sys-error-container);
     color: var(--mat-sys-on-error-container);
+  }
+
+  + .model-field,
+  + .model-selection {
+    margin-top: 12px;
   }
 
   mat-icon {
@@ -487,22 +503,6 @@
 }
 
 :host-context(.dark-theme) {
-  // colors:allow-start(brand) the providers' colours, a step lighter for the dark card
-  .provider-avatar {
-    &.gemini {
-      background: linear-gradient(135deg, #669df6 0%, #5bb974 100%);
-    }
-
-    &.openai {
-      background: linear-gradient(135deg, #19c99d 0%, #2ba882 100%);
-    }
-
-    &.claude {
-      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-    }
-  }
-  // colors:allow-end
-
   .provider-card.configured {
     box-shadow: 0 0 0 1px var(--mat-sys-primary), var(--shadow-md);
   }

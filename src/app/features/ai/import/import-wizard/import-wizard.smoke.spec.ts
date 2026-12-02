@@ -164,6 +164,7 @@ function stubReceiptSeams(parsed?: ParsedReceipt, items?: MultiImageExtractedTra
       'resetProviders',
       'setOpenAIModel',
       'setClaudeModel',
+      'setOpenRouterModel',
       'availableProviders',
       'providerStatus',
       'resolveProvider'
@@ -190,7 +191,8 @@ function stubReceiptSeams(parsed?: ParsedReceipt, items?: MultiImageExtractedTra
   cloudLLMProvider.providerStatus.and.returnValue({
     gemini: false,
     openai: false,
-    claude: false
+    claude: false,
+    openrouter: false
   });
   cloudLLMProvider.resolveProvider.and.returnValue(null);
 
@@ -668,6 +670,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           'resetProviders',
           'setOpenAIModel',
           'setClaudeModel',
+          'setOpenRouterModel',
           'availableProviders',
           'providerStatus',
           'resolveProvider'
@@ -685,7 +688,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       cloudLLMProvider.providerStatus.and.returnValue({
         gemini: false,
         openai: false,
-        claude: false
+        claude: false,
+        openrouter: false
       });
       cloudLLMProvider.resolveProvider.and.returnValue(null);
 
@@ -976,6 +980,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           'resetProviders',
           'setOpenAIModel',
           'setClaudeModel',
+          'setOpenRouterModel',
           'availableProviders',
           'providerStatus',
           'resolveProvider'
@@ -993,7 +998,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       cloudLLMProvider.providerStatus.and.returnValue({
         gemini: false,
         openai: false,
-        claude: false
+        claude: false,
+        openrouter: false
       });
       cloudLLMProvider.resolveProvider.and.returnValue(null);
 
@@ -1141,6 +1147,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           'resetProviders',
           'setOpenAIModel',
           'setClaudeModel',
+          'setOpenRouterModel',
           'availableProviders',
           'providerStatus',
           'resolveProvider'
@@ -1159,7 +1166,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       cloudLLMProvider.providerStatus.and.returnValue({
         gemini: false,
         openai: false,
-        claude: false
+        claude: false,
+        openrouter: false
       });
       cloudLLMProvider.resolveProvider.and.returnValue(null);
 
@@ -1261,6 +1269,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           'resetProviders',
           'setOpenAIModel',
           'setClaudeModel',
+          'setOpenRouterModel',
           'availableProviders',
           'providerStatus',
           'resolveProvider'
@@ -1274,7 +1283,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       cloudLLMProvider.providerStatus.and.returnValue({
         gemini: false,
         openai: false,
-        claude: false
+        claude: false,
+        openrouter: false
       });
       cloudLLMProvider.resolveProvider.and.returnValue(null);
 
@@ -1356,6 +1366,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           'resetProviders',
           'setOpenAIModel',
           'setClaudeModel',
+          'setOpenRouterModel',
           'availableProviders',
           'providerStatus',
           'resolveProvider'
@@ -1369,7 +1380,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       cloudLLMProvider.providerStatus.and.returnValue({
         gemini: false,
         openai: false,
-        claude: false
+        claude: false,
+        openrouter: false
       });
       cloudLLMProvider.resolveProvider.and.returnValue(null);
 
@@ -1454,6 +1466,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           'resetProviders',
           'setOpenAIModel',
           'setClaudeModel',
+          'setOpenRouterModel',
           'availableProviders',
           'providerStatus',
           'resolveProvider'
@@ -1471,7 +1484,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       cloudLLMProvider.providerStatus.and.returnValue({
         gemini: false,
         openai: false,
-        claude: false
+        claude: false,
+        openrouter: false
       });
       cloudLLMProvider.resolveProvider.and.returnValue(null);
 

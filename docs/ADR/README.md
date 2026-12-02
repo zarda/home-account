@@ -9,7 +9,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0002](0002-insights-and-monthly-snapshots.md) | Spending-pattern insights and monthly snapshots | Accepted; snapshot-deletion gap closed by 0018, #48 conversion gap by 0020 | 2026-07-26 |
 | [0003](0003-analytics-consent-and-taxonomy.md) | Opt-in analytics: consent gate and event taxonomy | Accepted; consent model superseded by 0004; taxonomy format superseded by 0206 | 2026-07-27 |
 | [0004](0004-tier-gated-analytics.md) | Usage statistics are part of the free tier | Accepted | 2026-07-27 |
-| [0005](0005-prompt-registry-and-provider-parity.md) | One prompt registry, and a contract the providers must satisfy | Accepted | 2026-07-27 |
+| [0005](0005-prompt-registry-and-provider-parity.md) | One prompt registry, and a contract the providers must satisfy | Accepted; amended by 0208 | 2026-07-27 |
 | [0006](0006-multi-image-receipt-storage.md) | Receipt images are addressed by slot; removal tombstones, never renames | Accepted; concurrent-edit gap closed by 0007; quota gap narrowed by 0094; id shape superseded by 0173 | 2026-07-29 |
 | [0007](0007-transactional-receipt-edits.md) | Receipt slot edits commit through Firestore transactions; storage deletes stay first | Accepted; closes a gap of 0006; failed-sweep gap narrowed by 0204 | 2026-07-30 |
 | [0008](0008-universal-receipt-language-support.md) | The app never narrows what the model can read | Accepted; diagnostic-channel gap closed by 0065 | 2026-07-31 |
@@ -29,7 +29,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0022](0022-the-forecast-baselines-at-zero-today.md) | The forecast baselines at zero today | Accepted | 2026-08-07 |
 | [0023](0023-the-initial-bundle-carries-only-the-entry-route.md) | The initial bundle carries only the entry route | Accepted; prefetch gap corrected by 0170 | 2026-08-08 |
 | [0024](0024-every-component-checks-with-onpush.md) | Every component checks with OnPush | Accepted | 2026-08-08 |
-| [0025](0025-provider-variation-lives-in-the-transport-seam.md) | Provider variation lives in the transport seam | Accepted; amended by 0043; request-options and prose-switch gaps closed by 0171 | 2026-08-08 |
+| [0025](0025-provider-variation-lives-in-the-transport-seam.md) | Provider variation lives in the transport seam | Accepted; amended by 0043 and 0208; request-options and prose-switch gaps closed by 0171 | 2026-08-08 |
 | [0026](0026-every-period-window-comes-from-one-helper.md) | Every period window comes from one helper | Accepted | 2026-08-08 |
 | [0027](0027-a-linked-transaction-carries-its-converted-amount.md) | A linked transaction carries its converted amount, and the goal keeps the sum | Accepted | 2026-08-08 |
 | [0028](0028-a-search-scope-only-names-what-a-transaction-carries.md) | A search scope only names what a transaction carries | Accepted | 2026-08-08 |
@@ -212,6 +212,8 @@ reverse — why a thing is the way it is, not how to use it.
 | [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md) | A page guard puts the page back between specs, Tailwind's layer is held to a record, the date run fails on a warning, the stylesheet gates step over an unquoted url, and an axe pass that skipped a rule is refused | Accepted; closes eight gaps of 0194 and narrows one; closes seven gaps of 0195 and narrows one; amends 0194 and 0195; applies 0123, 0145 and 0171 | 2026-11-27 |
 | [0206](0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md) | A categorizer's answer names the AI, an edit takes its doubt with it, a reminder pending this morning follows the language, the taxonomy is typed, and the single-key shortcuts can be turned off | Accepted; closes six gaps of 0190, eight of 0191, one of 0182 and one of 0167; narrows a gap of 0190, five of 0191, one of 0182, three of 0167, one of 0168 and one of 0073; supersedes 0003's JSON taxonomy and reverses an option 0191 rejected; amends 0167, 0168, 0190 and 0191; applies 0045, 0070, 0082 and 0145 | 2026-11-27 |
 | [0207](0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md) | The whole app is walked in tiers, what the size rule allows is fixed and read again, the rest is drafted to file, and the device runs read WebKit against the emulators | Accepted; corrects the iOS 15 premise of 0196 and of 0186, and 0155's secrets-file premise | 2026-11-27 |
+| [0208](0208-a-fourth-provider-reaches-the-app-through-openrouter-and-every-provider-is-named-in-one-list.md) | A fourth provider reaches the app through OpenRouter, and every provider is named in one list | Accepted; amends 0005 and 0025; follows 0177, 0179 and 0180 | 2026-12-01 |
+| [0209](0209-a-missing-provider-has-its-own-failure-type-the-provider-marks-hold-3-to-1-in-dark-and-tc-names-the-provider-once.md) | A missing provider has its own failure type, the provider marks hold 3:1 in dark, and tc names the provider once | Accepted | 2026-12-01 |
 
 ## What belongs here
 

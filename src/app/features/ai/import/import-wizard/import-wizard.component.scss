@@ -121,6 +121,10 @@
   font-weight: 500;
 }
 
+.success-card .action-button {
+  margin-inline: auto;
+}
+
 .action-button mat-icon {
   font-size: var(--text-xl);
   width: 1em;
@@ -405,6 +409,7 @@
 
 .error-rate_limit .error-icon { color: var(--color-warning-text); }
 .error-auth .error-icon { color: var(--color-error); }
+.error-no_provider .error-icon { color: var(--color-warning-text); }
 .error-network .error-icon { color: var(--color-info); }
 .error-quota .error-icon { color: var(--color-warning-text); }
 .error-server .error-icon { color: var(--color-error-text); }

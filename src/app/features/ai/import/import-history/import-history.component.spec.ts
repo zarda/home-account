@@ -407,6 +407,7 @@ describe('ImportHistoryComponent', () => {
       expect(component.getProviderLabel('gemini')).toBe('Gemini');
       expect(component.getProviderLabel('openai')).toBe('OpenAI');
       expect(component.getProviderLabel('claude')).toBe('Claude');
+      expect(component.getProviderLabel('openrouter')).toBe('OpenRouter');
     });
 
     it('shows the duration in whole seconds', () => {

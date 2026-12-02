@@ -964,7 +964,7 @@ photo 0 whatever it was read from
 
 ## Failure surfacing
 
-A provider failure is thrown, never flattened into an empty result: all three
+A provider failure is thrown, never flattened into an empty result: all four
 cloud providers rethrow after recording the error, so an expired key or a
 billing cap renders as the wizard's typed error card (with its retry or
 go-to-settings action) instead of "no transactions found", and the strategy
@@ -1398,14 +1398,17 @@ wizard, whose record, door `form`, does. See
 [ADR 0075](ADR/0075-a-successful-import-remembers-the-transactions-it-created.md).
 
 The classes a failure is filed under: `parseAIError`'s
-`rate_limit | auth | network | quota | server | timeout | unknown`, plus
-three the pipeline decides itself — `no_provider` (nothing configured),
+`rate_limit | auth | network | quota | server | timeout | incomplete |
+no_provider | unknown`, plus two the pipeline decides itself —
 `nothing_extracted` (an engine answered with no row) and `queue_write` (the
-offline queue could not store the image) — which the camera dialog files as
-reasons of its own; a wizard refusal is filed as `unknown`. `no_provider` has
-two more ways in. The no-provider sentinel is filed under it even though
-`parseAIError` calls that sentinel `auth` so the wizard can offer the key
-hint. And the cloud sentinel, which `parseAIError` calls `network` because it
+offline queue could not store the image) — which the camera dialog files, with
+`no_provider`, as reasons of its own; a wizard refusal is filed as `unknown`.
+`no_provider` (nothing configured) is the type `parseAIError` gives the
+no-provider sentinel, and the wizard's error card reads it: *No AI Provider
+Set Up* over the sentinel's own sentence, a hint that a key from any one
+provider is enough, and *Go to Settings*, where a key the provider refused
+(`auth`) keeps *API Key Issue* and its hint
+([ADR 0209](ADR/0209-a-missing-provider-has-its-own-failure-type-the-provider-marks-hold-3-to-1-in-dark-and-tc-names-the-provider-once.md)). It has one more way in. The cloud sentinel, which `parseAIError` calls `network` because it
 stands for no connection and no provider alike, is filed under it when the
 attempt knows no provider is set, which in practice is a drain that ran
 online with no key. That failure carries no engine, provider or duration

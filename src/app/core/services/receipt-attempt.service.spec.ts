@@ -147,6 +147,19 @@ describe('ReceiptAttemptService', () => {
       expect(classifyReceiptFailure(new Error(AI_NO_PROVIDER)).failure).toBe('no_provider');
     });
 
+    it('files the no-provider sentinel under no_provider whatever diagnostics it arrives wrapped in', () => {
+      const wrapped = new ReceiptProcessingError(
+        { engine: 'cloud', provider: null, durationMs: 1, errorType: 'auth', retryable: false },
+        new Error(AI_NO_PROVIDER)
+      );
+
+      expect(classifyReceiptFailure(wrapped).failure).toBe('no_provider');
+    });
+
+    it('still files a refused key under auth', () => {
+      expect(classifyReceiptFailure(new Error('401 Unauthorized')).failure).toBe('auth');
+    });
+
     it('files the cloud sentinel under no_provider, with no diagnostics, when no provider is known to be set', () => {
       for (const error of [new Error(AI_CLOUD_UNAVAILABLE), cloudUnavailable()]) {
         expect(classifyReceiptFailure(error, { providerAbsent: true }))
@@ -257,6 +270,7 @@ describe('ReceiptAttemptService', () => {
         ['a Gemini key', () => providerKeys.keys.set({ gemini: 'gemini-key' })],
         ['an OpenAI key', () => providerKeys.keys.set({ openai: 'openai-key' })],
         ['a Claude key', () => providerKeys.keys.set({ claude: 'claude-key' })],
+        ['an OpenRouter key', () => providerKeys.keys.set({ openrouter: 'openrouter-key' })],
       ];
       for (const [state, arrange] of unknowns) {
         pwa.isOnline.set(true);
@@ -295,6 +309,14 @@ describe('ReceiptAttemptService', () => {
         failure: 'none', duration: 'under_5s',
       });
       expect(history.saveImportHistory).not.toHaveBeenCalled();
+    });
+
+    it('names OpenRouter on the event when the attempt routed to it', () => {
+      service.begin('wizard', 'receipt_image', files).succeeded({ diagnostics: { ...cloud, provider: 'openrouter' } });
+
+      expect(analytics.trackReceiptImport).toHaveBeenCalledWith(
+        jasmine.objectContaining({ outcome: 'ok', engine: 'cloud', provider: 'openrouter' })
+      );
     });
 
     it('writes a failed record named after the first file and sized by all of them', async () => {
