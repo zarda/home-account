@@ -294,6 +294,13 @@
   }
 }
 
+.connect-hint {
+  margin: 0 0 12px;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--mat-sys-on-surface-variant);
+}
+
 .test-result {
   display: flex;
   align-items: center;

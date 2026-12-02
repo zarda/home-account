@@ -18,6 +18,8 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { CloudLLMProviderService } from '../../../core/services/cloud-llm-provider.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ProviderKeyService } from '../../../core/services/provider-key.service';
+import { OpenRouterConnectService } from '../../../core/services/openrouter-connect.service';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   LLMProvider, LLMProviderPreferences, DEFAULT_LLM_PROVIDER_PREFERENCES,
   RagInsightsLevel, RAG_INSIGHTS_LEVELS, effectiveRagLevel,
@@ -69,6 +71,9 @@ export class AiSettingsPageComponent implements OnInit {
   private location = inject(Location);
   private categoryMemory = inject(CategoryMemoryService);
   private tagMemory = inject(TagMemoryService);
+  private openrouterConnect = inject(OpenRouterConnectService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
   /** The Auto sync switch's position, read from and written to this device's AI preferences. */
   autoSync = signal<boolean>(true);
@@ -98,6 +103,12 @@ export class AiSettingsPageComponent implements OnInit {
   openaiApiKey = signal('');
   claudeApiKey = signal('');
   openrouterApiKey = signal('');
+  /** The stored OpenRouter key is never shown: the card says only whether one is held. */
+  openrouterConnected = computed(() => this.openrouterApiKey() !== '');
+  isConnectingOpenrouter = signal(false);
+  /** A native shell asks for the code OpenRouter shows, having no way to be returned to. */
+  openrouterAwaitingCode = signal(false);
+  openrouterCode = signal('');
 
   /** Each provider's key field, so one save path can put a refused clear back. */
   private keyFields(): Record<LLMProvider, WritableSignal<string>> {
@@ -127,11 +138,9 @@ export class AiSettingsPageComponent implements OnInit {
   isTestingGemini = signal(false);
   isTestingOpenai = signal(false);
   isTestingClaude = signal(false);
-  isTestingOpenrouter = signal(false);
   geminiTestResult = signal<'success' | 'error' | null>(null);
   openaiTestResult = signal<'success' | 'error' | null>(null);
   claudeTestResult = signal<'success' | 'error' | null>(null);
-  openrouterTestResult = signal<'success' | 'error' | null>(null);
 
   /**
    * Available providers for selection, each with the full name its card's
@@ -198,7 +207,7 @@ export class AiSettingsPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadPreferences();
-    void this.loadApiKeys();
+    void this.loadApiKeys().then(() => this.completeOpenrouterReturn());
     this.loadModelSelection();
   }
 
@@ -494,37 +503,106 @@ export class AiSettingsPageComponent implements OnInit {
     void this.onClaudeApiKeyChange();
   }
 
-  /** Saves what the OpenRouter key field holds, as onGeminiApiKeyChange does for Gemini's. */
-  async onOpenrouterApiKeyChange(): Promise<void> {
-    this.openrouterTestResult.set(null);
-    if (!this.keysLoaded()) return;
-    await this.saveKey('openrouter', this.openrouterApiKey());
-  }
-
-  async testOpenrouterApiKey(): Promise<void> {
-    if (!this.openrouterApiKey()) return;
-
-    this.isTestingOpenrouter.set(true);
-    this.openrouterTestResult.set(null);
-
+  /**
+   * Send the reader to OpenRouter to sign in and approve, so that no key is
+   * typed here. On the web OpenRouter returns them to this page with a code.
+   * A native shell cannot be returned to, so OpenRouter opens beside the app
+   * and shows the code, and the card asks for it.
+   */
+  async connectOpenrouter(): Promise<void> {
+    if (this.isConnectingOpenrouter()) return;
+    this.isConnectingOpenrouter.set(true);
     try {
-      await this.cloudLLMProvider.updateProviderApiKey('openrouter', this.openrouterApiKey());
-      if (this.cloudLLMProvider.isProviderAvailable('openrouter')) {
-        this.openrouterTestResult.set('success');
-      } else {
-        this.openrouterTestResult.set('error');
+      if (this.platform() === 'web') {
+        this.leaveFor(await this.openrouterConnect.begin(`${this.pageOrigin()}/ai`));
+        return;
       }
-    } catch {
-      this.openrouterTestResult.set('error');
-    } finally {
-      this.isTestingOpenrouter.set(false);
+      this.openOutside(await this.openrouterConnect.begin());
+      this.openrouterCode.set('');
+      this.openrouterAwaitingCode.set(true);
+      this.isConnectingOpenrouter.set(false);
+    } catch (error) {
+      console.error('[AI Settings] OpenRouter sign-in not started:', error);
+      this.isConnectingOpenrouter.set(false);
+      this.notifications.error(this.translationService.t('aiPage.openrouterConnectFailed'));
     }
   }
 
-  clearOpenrouterApiKey(): void {
-    this.openrouterApiKey.set('');
-    this.openrouterTestResult.set(null);
-    void this.onOpenrouterApiKeyChange();
+  /**
+   * Exchange the code OpenRouter handed back for the reader's key, and store
+   * it through the one path every provider key takes.
+   */
+  async finishOpenrouterConnect(code: string, state = ''): Promise<void> {
+    this.isConnectingOpenrouter.set(true);
+    try {
+      const key = await this.openrouterConnect.complete(code, state);
+      await this.strategyService.applyProviderKey('openrouter', key);
+      this.openrouterApiKey.set(key);
+      this.openrouterAwaitingCode.set(false);
+      this.openrouterCode.set('');
+      this.notifications.success(this.translationService.t('aiPage.openrouterConnected'));
+    } catch (error) {
+      console.error('[AI Settings] OpenRouter not connected:', error instanceof Error ? error.message : 'unknown');
+      this.openrouterAwaitingCode.set(false);
+      this.notifications.error(this.translationService.t('aiPage.openrouterConnectFailed'));
+    } finally {
+      this.isConnectingOpenrouter.set(false);
+    }
+  }
+
+  /**
+   * Forget the reader's OpenRouter key here. The key itself stays on their
+   * OpenRouter account until they remove it there.
+   */
+  async disconnectOpenrouter(): Promise<void> {
+    const held = this.openrouterApiKey();
+    this.isConnectingOpenrouter.set(true);
+    try {
+      await this.strategyService.applyProviderKey('openrouter', undefined);
+      this.openrouterApiKey.set('');
+      this.notifications.success(this.translationService.t('aiPage.openrouterDisconnected'));
+    } catch (error) {
+      console.error('[AI Settings] OpenRouter not disconnected:', error);
+      this.openrouterApiKey.set(held);
+      this.notifications.error(this.translationService.t('aiPage.keySaveFailed'));
+    } finally {
+      this.isConnectingOpenrouter.set(false);
+    }
+  }
+
+  /**
+   * Finish a sign-in this tab started, when the page opens on OpenRouter's
+   * return. The code and the state leave the address first, so neither stays
+   * in history or reaches a reload.
+   */
+  private async completeOpenrouterReturn(): Promise<void> {
+    const params = this.route.snapshot.queryParamMap;
+    const code = params.get('code');
+    if (!code) return;
+    const state = params.get('state') ?? '';
+    const pending = this.openrouterConnect.pending();
+    await this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { code: null, state: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    if (pending) await this.finishOpenrouterConnect(code, state);
+  }
+
+  /** Seam: the page's own origin, which OpenRouter returns the reader to. */
+  protected pageOrigin(): string {
+    return window.location.origin;
+  }
+
+  /** Seam: leave this page for OpenRouter's. */
+  protected leaveFor(url: string): void {
+    window.location.assign(url);
+  }
+
+  /** Seam: open OpenRouter beside a shell that cannot be returned to. */
+  protected openOutside(url: string): void {
+    window.open(url, '_blank', 'noopener');
   }
 
   /**
