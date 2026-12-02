@@ -32,6 +32,8 @@ import {
 } from '../../../core/services/testing';
 import { DEFAULT_LLM_PROVIDER_PREFERENCES, ProviderSecrets } from '../../../models';
 import { LLM_PROVIDERS } from '../../../core/config/llm-providers';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { OpenRouterConnectService } from '../../../core/services/openrouter-connect.service';
 
 describe('AiSettingsPageComponent', () => {
   let component: AiSettingsPageComponent;
@@ -295,10 +297,10 @@ describe('AiSettingsPageComponent', () => {
       expect(headingOutline(page)).toEqual([
         'h1 aiPage.title',
         'h2 settings.cloudAiProviders',
+        'h3 OpenRouter',
         'h3 Google Gemini',
         'h3 OpenAI (ChatGPT)',
         'h3 Anthropic Claude',
-        'h3 OpenRouter',
         'h2 settings.providerPreferences',
         'h2 aiPage.insightsSettings',
         'h2 aiPage.offlineQueue',
@@ -499,18 +501,17 @@ describe('AiSettingsPageComponent', () => {
       spyOn(translation, 't').and.callFake(catalogTranslator('en'));
       translation.translationsVersion.update(version => version + 1);
       const providers: {
-        flag: 'isTestingGemini' | 'isTestingOpenai' | 'isTestingClaude' | 'isTestingOpenrouter';
+        flag: 'isTestingGemini' | 'isTestingOpenai' | 'isTestingClaude';
         cardIndex: number;
         name: string;
       }[] = [
         { flag: 'isTestingGemini', cardIndex: 0, name: 'Test Key for Gemini' },
         { flag: 'isTestingOpenai', cardIndex: 1, name: 'Test Key for OpenAI' },
         { flag: 'isTestingClaude', cardIndex: 2, name: 'Test Key for Claude' },
-        { flag: 'isTestingOpenrouter', cardIndex: 3, name: 'Test Key for OpenRouter' },
       ];
 
       for (const { flag, cardIndex, name } of providers) {
-        const card = fixture.nativeElement.querySelectorAll('.provider-card')[cardIndex] as HTMLElement;
+        const card = fixture.nativeElement.querySelectorAll('.provider-card:not(.openrouter-card)')[cardIndex] as HTMLElement;
         const button = card.querySelector('mat-card-actions button') as HTMLButtonElement;
 
         component[flag].set(true);
@@ -526,30 +527,30 @@ describe('AiSettingsPageComponent', () => {
     });
 
     describe('each card names its provider (real template)', () => {
-      const PROVIDERS = ['Gemini', 'OpenAI', 'Claude', 'OpenRouter'];
+      const PROVIDERS = ['Gemini', 'OpenAI', 'Claude'];
       /** The providers whose card holds one model select. */
-      const MODEL_PROVIDERS = ['OpenAI', 'Claude', 'OpenRouter'];
+      const MODEL_PROVIDERS = ['OpenRouter', 'OpenAI', 'Claude'];
       const pinned = {
         en: {
-          remove: ['Remove the Gemini API key', 'Remove the OpenAI API key', 'Remove the Claude API key', 'Remove the OpenRouter API key'],
-          field: ['Gemini API key', 'OpenAI API key', 'Claude API key', 'OpenRouter API key'],
-          link: ['Get API Key for Gemini', 'Get API Key for OpenAI', 'Get API Key for Claude', 'Get API Key for OpenRouter'],
-          test: ['Test Key for Gemini', 'Test Key for OpenAI', 'Test Key for Claude', 'Test Key for OpenRouter'],
-          model: ['OpenAI model', 'Claude model', 'OpenRouter model'],
+          remove: ['Remove the Gemini API key', 'Remove the OpenAI API key', 'Remove the Claude API key'],
+          field: ['Gemini API key', 'OpenAI API key', 'Claude API key'],
+          link: ['Get API Key for Gemini', 'Get API Key for OpenAI', 'Get API Key for Claude'],
+          test: ['Test Key for Gemini', 'Test Key for OpenAI', 'Test Key for Claude'],
+          model: ['OpenRouter model', 'OpenAI model', 'Claude model'],
         },
         ja: {
-          remove: ['GeminiのAPIキーを削除', 'OpenAIのAPIキーを削除', 'ClaudeのAPIキーを削除', 'OpenRouterのAPIキーを削除'],
-          field: ['Gemini APIキー', 'OpenAI APIキー', 'Claude APIキー', 'OpenRouter APIキー'],
-          link: ['GeminiのAPIキーを取得', 'OpenAIのAPIキーを取得', 'ClaudeのAPIキーを取得', 'OpenRouterのAPIキーを取得'],
-          test: ['Geminiのキーをテスト', 'OpenAIのキーをテスト', 'Claudeのキーをテスト', 'OpenRouterのキーをテスト'],
-          model: ['OpenAI モデル', 'Claude モデル', 'OpenRouter モデル'],
+          remove: ['GeminiのAPIキーを削除', 'OpenAIのAPIキーを削除', 'ClaudeのAPIキーを削除'],
+          field: ['Gemini APIキー', 'OpenAI APIキー', 'Claude APIキー'],
+          link: ['GeminiのAPIキーを取得', 'OpenAIのAPIキーを取得', 'ClaudeのAPIキーを取得'],
+          test: ['Geminiのキーをテスト', 'OpenAIのキーをテスト', 'Claudeのキーをテスト'],
+          model: ['OpenRouter モデル', 'OpenAI モデル', 'Claude モデル'],
         },
         tc: {
-          remove: ['移除 Gemini API 金鑰', '移除 OpenAI API 金鑰', '移除 Claude API 金鑰', '移除 OpenRouter API 金鑰'],
-          field: ['Gemini API 金鑰', 'OpenAI API 金鑰', 'Claude API 金鑰', 'OpenRouter API 金鑰'],
-          link: ['前往 Gemini 取得 API 金鑰', '前往 OpenAI 取得 API 金鑰', '前往 Claude 取得 API 金鑰', '前往 OpenRouter 取得 API 金鑰'],
-          test: ['測試金鑰：Gemini', '測試金鑰：OpenAI', '測試金鑰：Claude', '測試金鑰：OpenRouter'],
-          model: ['OpenAI 模型', 'Claude 模型', 'OpenRouter 模型'],
+          remove: ['移除 Gemini API 金鑰', '移除 OpenAI API 金鑰', '移除 Claude API 金鑰'],
+          field: ['Gemini API 金鑰', 'OpenAI API 金鑰', 'Claude API 金鑰'],
+          link: ['前往 Gemini 取得 API 金鑰', '前往 OpenAI 取得 API 金鑰', '前往 Claude 取得 API 金鑰'],
+          test: ['測試金鑰：Gemini', '測試金鑰：OpenAI', '測試金鑰：Claude'],
+          model: ['OpenRouter 模型', 'OpenAI 模型', 'Claude 模型'],
         },
       } as const;
 
@@ -562,10 +563,9 @@ describe('AiSettingsPageComponent', () => {
         component.geminiApiKey.set('g-key');
         component.openaiApiKey.set('o-key');
         component.claudeApiKey.set('c-key');
-        component.openrouterApiKey.set('or-key');
         fixture.detectChanges();
-        const cards = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.provider-card'));
-        expect(cards.length).withContext('the provider cards').toBe(PROVIDERS.length);
+        const cards = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.provider-card:not(.openrouter-card)'));
+        expect(cards.length).withContext('the cards that take a typed key').toBe(PROVIDERS.length);
         return cards;
       }
 
@@ -617,7 +617,6 @@ describe('AiSettingsPageComponent', () => {
           component.isTestingGemini.set(true);
           component.isTestingOpenai.set(true);
           component.isTestingClaude.set(true);
-          component.isTestingOpenrouter.set(true);
           fixture.detectChanges();
           expect(cards.map(card => accessibleName(card.querySelector('mat-card-actions button')!)))
             .withContext('busy')
@@ -628,10 +627,11 @@ describe('AiSettingsPageComponent', () => {
           expect(tests).toEqual(PROVIDERS.map(provider => t('settings.testApiKeyFor', { provider })));
         });
 
-        it(`names the OpenAI, Claude and OpenRouter model selects by their provider, in ${locale}`, () => {
+        it(`names the OpenRouter, OpenAI and Claude model selects by their provider, in ${locale}`, () => {
           cloudLLMProviderMock.isProviderAvailable.and.returnValue(true);
-          const cards = speak(locale);
-          const selects = cards.slice(1).map(card => card.querySelector('.model-field mat-select'));
+          const cards = [fixture.nativeElement.querySelector('.openrouter-card') as HTMLElement, ...speak(locale).slice(1)];
+          fixture.detectChanges();
+          const selects = cards.map(card => card.querySelector('.model-field mat-select'));
           expect(selects.every(select => select !== null)).withContext('a model select on every card but Gemini\'s').toBeTrue();
           const names = selects.map(select => accessibleName(select!));
           names.forEach((name, i) => {
@@ -657,65 +657,232 @@ describe('AiSettingsPageComponent', () => {
       expect(component.openaiApiKey()).toBe('');
     });
 
-    it('loads a stored OpenRouter key into its field', async () => {
-      providerKeysMock.resolve.and.resolveTo({ openrouter: 'made-up-key' });
+    describe('the OpenRouter card, which takes no typed key', () => {
+      let connect: jasmine.SpyObj<OpenRouterConnectService>;
+      const card = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.openrouter-card')!;
+      const action = () => card().querySelector<HTMLButtonElement>('mat-card-actions button')!;
+      const seams = () => component as unknown as {
+        leaveFor: (url: string) => void; openOutside: (url: string) => void; pageOrigin: () => string;
+      };
 
-      await component['loadApiKeys']();
+      beforeEach(() => {
+        connect = TestBed.inject(OpenRouterConnectService) as jasmine.SpyObj<OpenRouterConnectService>;
+        spyOn(connect, 'begin').and.resolveTo('https://openrouter.ai/auth?made-up');
+        spyOn(connect, 'complete').and.resolveTo('made-up-key');
+        spyOn(connect, 'pending').and.returnValue(true);
+        spyOn(seams(), 'leaveFor');
+        spyOn(seams(), 'openOutside');
+        spyOn(seams(), 'pageOrigin').and.returnValue('https://app.example.test');
+        component.keysLoaded.set(true);
+        fixture.detectChanges();
+      });
 
-      expect(component.openrouterApiKey()).toBe('made-up-key');
-      expect(component.geminiApiKey()).toBe('');
-    });
+      it('stands first among the provider cards, ahead of the three that ask for a key', () => {
+        const cards = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.provider-card'));
 
-    it('saves the OpenRouter key through the strategy when focus leaves its field', async () => {
-      component.keysLoaded.set(true);
-      fixture.detectChanges();
-      const card = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.provider-card')[3];
-      const input = card.querySelector<HTMLInputElement>('.api-key-field input')!;
-      component.openrouterApiKey.set('made-up-key');
-      component.openrouterTestResult.set('error');
+        expect(cards[0]).toBe(card());
+        expect(cards.map(each => each.querySelector('.mat-mdc-card-title')!.textContent!.trim()))
+          .toEqual(['OpenRouter', 'Google Gemini', 'OpenAI (ChatGPT)', 'Anthropic Claude']);
+      });
 
-      input.dispatchEvent(new Event('blur'));
-      await Promise.resolve();
+      it('offers Connect and no key field, no key link and no Test', () => {
+        expect(card().querySelector('.mat-mdc-card-title')!.textContent!.trim()).toBe('OpenRouter');
+        expect(card().querySelector('.provider-avatar.openrouter mat-icon')!.textContent!.trim()).toBe('hub');
+        expect(card().querySelector('input')).withContext('a field to type into').toBeNull();
+        expect(card().querySelector('a')).withContext('a link to a keys page').toBeNull();
+        expect(card().querySelectorAll('mat-card-actions button').length).toBe(1);
+        expect(action().textContent).toContain('aiPage.openrouterConnect');
+        expect(card().querySelector('#openrouter-connect-hint')!.textContent).toContain('aiPage.openrouterConnectHint');
+        expect(action().getAttribute('aria-describedby')).toBe('openrouter-connect-hint');
+        expect(card().querySelector('mat-card-subtitle')!.textContent).toContain('aiPage.openrouterNotConnected');
+      });
 
-      expect(input.type).toBe('password');
-      expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledOnceWith('openrouter', 'made-up-key');
-      expect(providerKeysMock.setKey).not.toHaveBeenCalled();
-      expect(component.openrouterTestResult()).toBeNull();
-    });
+      it('keeps Connect disabled until the stored keys have been read', () => {
+        component.keysLoaded.set(false);
+        fixture.detectChanges();
 
-    it('saves nothing from the OpenRouter field before the stored keys have loaded', async () => {
-      component.keysLoaded.set(false);
-      component.openrouterApiKey.set('made-up-key');
+        expect(action().disabled).toBeTrue();
+      });
 
-      await component.onOpenrouterApiKeyChange();
+      it('sends a web reader to OpenRouter with this page as the way back', async () => {
+        action().click();
+        await fixture.whenStable();
 
-      expect(strategyServiceMock.applyProviderKey).not.toHaveBeenCalled();
-    });
+        expect(connect.begin).toHaveBeenCalledOnceWith('https://app.example.test/ai');
+        expect(seams().leaveFor).toHaveBeenCalledOnceWith('https://openrouter.ai/auth?made-up');
+        expect(seams().openOutside).not.toHaveBeenCalled();
+        expect(component.isConnectingOpenrouter()).withContext('busy until the page is left').toBeTrue();
+      });
 
-    it('puts a stored OpenRouter key back when its clear is refused', async () => {
-      component.keysLoaded.set(true);
-      providerKeysStored.set({ openrouter: 'made-up-key' });
-      strategyServiceMock.applyProviderKey.and.rejectWith(new Error('refused'));
-      spyOn(console, 'error');
+      it('says so, and frees the button, when the request cannot be started', async () => {
+        spyOn(console, 'error');
+        connect.begin.and.rejectWith(new Error('no crypto'));
 
-      component.clearOpenrouterApiKey();
-      await Promise.resolve();
-      await Promise.resolve();
+        await component.connectOpenrouter();
 
-      expect(component.openrouterApiKey()).toBe('made-up-key');
-      expect(notifications.error).toHaveBeenCalledWith('aiPage.keySaveFailed');
-    });
+        expect(notifications.error).toHaveBeenCalledWith('aiPage.openrouterConnectFailed');
+        expect(component.isConnectingOpenrouter()).toBeFalse();
+        expect(seams().leaveFor).not.toHaveBeenCalled();
+      });
 
-    it('titles the fourth card OpenRouter, marks it with its own avatar, and links to its keys page in a new tab', () => {
-      const card = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.provider-card')[3];
-      const link = card.querySelector<HTMLAnchorElement>('mat-card-actions a')!;
+      it('opens OpenRouter beside a native shell and asks for the code it shows', async () => {
+        strategyServiceMock.platform.and.returnValue('ios');
+        const native = TestBed.createComponent(AiSettingsPageComponent);
+        const page = native.componentInstance;
+        const nativeSeams = page as unknown as { leaveFor: (url: string) => void; openOutside: (url: string) => void };
+        spyOn(nativeSeams, 'leaveFor');
+        spyOn(nativeSeams, 'openOutside');
+        native.detectChanges();
+        await native.whenStable();
+        page.keysLoaded.set(true);
 
-      expect(card.querySelector('.mat-mdc-card-title')!.textContent!.trim()).toBe('OpenRouter');
-      expect(card.querySelector('.provider-avatar.openrouter mat-icon')!.textContent!.trim()).toBe('hub');
-      expect(link.href).toBe('https://openrouter.ai/keys');
-      expect(link.target).toBe('_blank');
-      expect(link.rel).toBe('noopener');
-      expect(card.querySelector('.model-field')).withContext('no model select before a key arms it').toBeNull();
+        await page.connectOpenrouter();
+        native.detectChanges();
+
+        expect(connect.begin).toHaveBeenCalledOnceWith();
+        expect(nativeSeams.openOutside).toHaveBeenCalledOnceWith('https://openrouter.ai/auth?made-up');
+        expect(nativeSeams.leaveFor).not.toHaveBeenCalled();
+        const nativeCard = (native.nativeElement as HTMLElement).querySelector<HTMLElement>('.openrouter-card')!;
+        const finish = nativeCard.querySelector<HTMLButtonElement>('mat-card-actions button')!;
+        expect(accessibleName(nativeCard.querySelector('input')!)).toBe('aiPage.openrouterCodeLabel');
+        expect(nativeCard.querySelector<HTMLInputElement>('input')!.type).toBe('text');
+        expect(finish.textContent).toContain('aiPage.openrouterFinish');
+        expect(finish.disabled).withContext('nothing pasted yet').toBeTrue();
+
+        page.openrouterCode.set('  pasted-code ');
+        native.detectChanges();
+        expect(finish.disabled).toBeFalse();
+        finish.click();
+        await native.whenStable();
+
+        expect(connect.complete).toHaveBeenCalledOnceWith('  pasted-code ', '');
+        expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledOnceWith('openrouter', 'made-up-key');
+        expect(page.openrouterAwaitingCode()).toBeFalse();
+        expect(page.openrouterCode()).toBe('');
+      });
+
+      it('stores the key a completed sign-in bought through the strategy, and says it is connected', async () => {
+        await component.finishOpenrouterConnect('the-code', 'the-state');
+        fixture.detectChanges();
+
+        expect(connect.complete).toHaveBeenCalledOnceWith('the-code', 'the-state');
+        expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledOnceWith('openrouter', 'made-up-key');
+        expect(providerKeysMock.setKey).not.toHaveBeenCalled();
+        expect(notifications.success).toHaveBeenCalledWith('aiPage.openrouterConnected');
+        expect(component.openrouterConnected()).toBeTrue();
+        expect(component.isConnectingOpenrouter()).toBeFalse();
+        expect(action().textContent).toContain('aiPage.openrouterDisconnect');
+        expect((fixture.nativeElement as HTMLElement).textContent).withContext('the key is never shown').not.toContain('made-up-key');
+      });
+
+      it('says so and stays disconnected when OpenRouter refuses the code or the key is not stored', async () => {
+        spyOn(console, 'error');
+        for (const fail of [
+          () => connect.complete.and.rejectWith(new Error('OPENROUTER_CONNECT_REFUSED')),
+          () => { connect.complete.and.resolveTo('made-up-key'); strategyServiceMock.applyProviderKey.and.rejectWith(new Error('refused')); },
+        ]) {
+          notifications.error.calls.reset();
+          fail();
+
+          await component.finishOpenrouterConnect('the-code', 'the-state');
+
+          expect(notifications.error).toHaveBeenCalledOnceWith('aiPage.openrouterConnectFailed');
+          expect(component.openrouterConnected()).toBeFalse();
+          expect(component.isConnectingOpenrouter()).toBeFalse();
+        }
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+
+      it('reads a stored key as connected, with Disconnect and the model select once the provider is up', async () => {
+        providerKeysMock.resolve.and.resolveTo({ openrouter: 'made-up-key' });
+        cloudLLMProviderMock.isProviderAvailable.and.callFake(provider => provider === 'openrouter');
+        const connected = TestBed.createComponent(AiSettingsPageComponent);
+        connected.detectChanges();
+        await connected.whenStable();
+        connected.detectChanges();
+        const connectedCard = (connected.nativeElement as HTMLElement).querySelector<HTMLElement>('.openrouter-card')!;
+
+        expect(connected.componentInstance.openrouterConnected()).toBeTrue();
+        expect(connectedCard.classList.contains('configured')).toBeTrue();
+        expect(connectedCard.querySelector('mat-card-subtitle')!.textContent).toContain('aiPage.openrouterConnectedStatus');
+        expect(connectedCard.querySelector('.model-field mat-select')).not.toBeNull();
+        expect(connectedCard.querySelector('mat-card-actions button')!.textContent).toContain('aiPage.openrouterDisconnect');
+        expect(connectedCard.querySelector('input')).toBeNull();
+        expect(connectedCard.textContent).not.toContain('made-up-key');
+      });
+
+      it('disconnects by clearing the stored key through the strategy, and says so', async () => {
+        component.openrouterApiKey.set('made-up-key');
+
+        await component.disconnectOpenrouter();
+
+        expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledOnceWith('openrouter', undefined);
+        expect(component.openrouterConnected()).toBeFalse();
+        expect(notifications.success).toHaveBeenCalledWith('aiPage.openrouterDisconnected');
+      });
+
+      it('stays connected, and says the key was not saved, when the disconnect is refused', async () => {
+        spyOn(console, 'error');
+        component.openrouterApiKey.set('made-up-key');
+        strategyServiceMock.applyProviderKey.and.rejectWith(new Error('refused'));
+
+        await component.disconnectOpenrouter();
+
+        expect(component.openrouterConnected()).toBeTrue();
+        expect(notifications.error).toHaveBeenCalledWith('aiPage.keySaveFailed');
+        expect(component.isConnectingOpenrouter()).toBeFalse();
+      });
+
+      describe('opened on OpenRouter\'s return', () => {
+        const order: string[] = [];
+
+        async function openOn(query: Record<string, string>, pending = true): Promise<ComponentFixture<AiSettingsPageComponent>> {
+          await fixture.whenStable();
+          await Promise.resolve();
+          order.length = 0;
+          connect.pending.and.returnValue(pending);
+          const route = TestBed.inject(ActivatedRoute);
+          route.snapshot = { queryParamMap: convertToParamMap(query) } as ActivatedRoute['snapshot'];
+          const router = TestBed.inject(Router);
+          spyOn(router, 'navigate').and.callFake(async () => { order.push('address'); return true; });
+          const returned = TestBed.createComponent(AiSettingsPageComponent);
+          returned.detectChanges();
+          await returned.whenStable();
+          await Promise.resolve();
+          await returned.whenStable();
+          return returned;
+        }
+
+        it('takes the code and the state out of the address before it exchanges them', async () => {
+          connect.complete.and.callFake(async () => { order.push('exchange'); return 'made-up-key'; });
+          const returned = await openOn({ code: 'the-code', state: 'the-state' });
+          const router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
+
+          expect(router.navigate).toHaveBeenCalledOnceWith([], jasmine.objectContaining({
+            queryParams: { code: null, state: null }, queryParamsHandling: 'merge', replaceUrl: true,
+          }));
+          expect(connect.complete).toHaveBeenCalledOnceWith('the-code', 'the-state');
+          expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledOnceWith('openrouter', 'made-up-key');
+          expect(returned.componentInstance.openrouterConnected()).toBeTrue();
+          expect(order).toEqual(['address', 'exchange']);
+        });
+
+        it('drops a code no request of this tab stands behind, and exchanges nothing', async () => {
+          await openOn({ code: 'someone-elses-code', state: 'x' }, false);
+
+          expect((TestBed.inject(Router) as jasmine.SpyObj<Router>).navigate).toHaveBeenCalledTimes(1);
+          expect(connect.complete).not.toHaveBeenCalled();
+          expect(strategyServiceMock.applyProviderKey).not.toHaveBeenCalled();
+          expect(notifications.error).not.toHaveBeenCalled();
+        });
+
+        it('does nothing at all on an ordinary visit', async () => {
+          await openOn({});
+
+          expect((TestBed.inject(Router) as jasmine.SpyObj<Router>).navigate).not.toHaveBeenCalled();
+          expect(connect.complete).not.toHaveBeenCalled();
+        });
+      });
     });
 
     it('saves a key through the strategy, not the secrets store or user preferences', async () => {
@@ -1225,34 +1392,6 @@ describe('AiSettingsPageComponent', () => {
       expect(component.claudeTestResult()).toBe('error');
       expect(component.isTestingClaude()).toBeFalse();
     });
-
-    it('tests an OpenRouter key the same way', async () => {
-      component.openrouterApiKey.set('made-up-key');
-      cloudLLMProviderMock.isProviderAvailable.and.returnValue(true);
-
-      await component.testOpenrouterApiKey();
-
-      expect(cloudLLMProviderMock.updateProviderApiKey).toHaveBeenCalledOnceWith('openrouter', 'made-up-key');
-      expect(component.openrouterTestResult()).toBe('success');
-      expect(component.isTestingOpenrouter()).toBeFalse();
-    });
-
-    it('reports an OpenRouter failure and lowers the flag', async () => {
-      component.openrouterApiKey.set('made-up-key');
-      cloudLLMProviderMock.updateProviderApiKey.and.rejectWith(new Error('network'));
-
-      await component.testOpenrouterApiKey();
-
-      expect(component.openrouterTestResult()).toBe('error');
-      expect(component.isTestingOpenrouter()).toBeFalse();
-    });
-
-    it('tests nothing without an OpenRouter key', async () => {
-      await component.testOpenrouterApiKey();
-
-      expect(cloudLLMProviderMock.updateProviderApiKey).not.toHaveBeenCalled();
-      expect(component.openrouterTestResult()).toBeNull();
-    });
   });
 
   describe('clearing a provider key', () => {
@@ -1294,19 +1433,6 @@ describe('AiSettingsPageComponent', () => {
       expect(component.claudeApiKey()).toBe('');
       expect(component.claudeTestResult()).toBeNull();
       expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledOnceWith('claude', undefined);
-      expect(providerKeysMock.setKey).not.toHaveBeenCalled();
-    });
-
-    it('clears an OpenRouter key the same way', async () => {
-      component.openrouterApiKey.set('made-up-key');
-      component.openrouterTestResult.set('success');
-
-      component.clearOpenrouterApiKey();
-      await Promise.resolve();
-
-      expect(component.openrouterApiKey()).toBe('');
-      expect(component.openrouterTestResult()).toBeNull();
-      expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledOnceWith('openrouter', undefined);
       expect(providerKeysMock.setKey).not.toHaveBeenCalled();
     });
   });
@@ -1476,7 +1602,7 @@ describe('AiSettingsPageComponent', () => {
     });
 
     describe('a key test\'s result above the model select', () => {
-      const RESULTS = ['geminiTestResult', 'openaiTestResult', 'claudeTestResult', 'openrouterTestResult'] as const;
+      const RESULTS = ['geminiTestResult', 'openaiTestResult', 'claudeTestResult'] as const;
 
       for (const outcome of ['success', 'error'] as const) {
         it(`leaves the floated model label clear of the ${outcome} strip on every card`, async () => {
@@ -1488,7 +1614,7 @@ describe('AiSettingsPageComponent', () => {
           configured.detectChanges();
           settleAnimations(document);
           const cards = Array.from(
-            (configured.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.provider-card'));
+            (configured.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.provider-card:not(.openrouter-card)'));
 
           expect(cards.length).toBe(RESULTS.length);
           for (const [index, card] of cards.entries()) {
