@@ -17290,9 +17290,12 @@ way to OpenRouter's sign-in, and driven again that day in the same pane and
 venue. It passed. The run found one defect in the new card and fixed it,
 with a spec that failed first: **Disconnect** left focus on the document,
 the pressed button having been swapped for **Connect**. The fix, focus
-handed to the replacement, was not read again in the pane; its spec holds
-it. Journeys 134 to 137 arm OpenRouter through the patched key read and do
-not touch the card, and were not driven again.
+handed to the replacement, was read again in the pane later that day, with
+the *Recommended* chip, which moved from Gemini's card to OpenRouter's: one
+chip on the page, on the first card while it is not connected, and focus
+on **Connect OpenRouter** after a disconnect. Journeys 134 to 137 arm
+OpenRouter through the patched key read and do not touch the card, and
+were not driven again.
 
 
 ### 133. The OpenRouter card
