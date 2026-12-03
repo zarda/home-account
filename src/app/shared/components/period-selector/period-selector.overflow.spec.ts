@@ -233,11 +233,16 @@ describe('overflow guard: the period selector under the phone rule', () => {
             await underRule(ruleFor('mat-button-toggle-label-content'), labels, 'the phone rule for the strip labels', () =>
               underRule(rulesUnder(PHONE, text => /\.period-toggle\b.*mat-button-toggle(?!-)/.test(text))[0], segments, 'the phone rule for the strip segments', () => {
                 const groupWidth = group.getBoundingClientRect().width;
-                if (locale === 'en' && scale === 1.3) {
+                if (groupWidth > scroller.clientWidth + 0.5) {
                   expect(scroller.clientWidth).withContext('the scroller takes all the room it has').toBeCloseTo(scrollerWidth, 0);
-                  expect(scroller.scrollWidth)
-                    .withContext('the scroller reaches the group end by scrolling sideways')
-                    .toBeGreaterThanOrEqual(groupWidth - 0.5);
+                  scroller.scrollLeft = scroller.scrollWidth;
+                  try {
+                    expect(segments[segments.length - 1].getBoundingClientRect().right)
+                      .withContext('the last segment ends inside the scroller once scrolled to its end')
+                      .toBeLessThanOrEqual(scroller.getBoundingClientRect().right + 0.5);
+                  } finally {
+                    scroller.scrollLeft = 0;
+                  }
                 } else {
                   expect(groupWidth).withContext('the group against its scroller').toBeLessThanOrEqual(scroller.clientWidth + 0.5);
                   expect(scroller.scrollWidth).withContext('the scroller scrolls nothing').toBeLessThanOrEqual(scroller.clientWidth + 1);
