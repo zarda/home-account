@@ -413,7 +413,7 @@ describe('ForecastComponent, through its own template', () => {
     }
   });
 
-  describe('its horizon group in a 214px row, the 248px tab content less the card\'s 1px border and 16px padding a side, as at a 320px window', () => {
+  describe('its horizon group in a 214px row, the 248px tab content at a 320px window less 16px padding a side and the 1px border the card carries in a spec\'s page, where the app\'s row is 216px', () => {
     const ROW_WIDTH = 214;
 
     for (const locale of ['en', 'ja', 'tc'] as const) {

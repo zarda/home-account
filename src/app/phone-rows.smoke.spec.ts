@@ -83,8 +83,9 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
    */
   const PAGE_WIDTH = 280;
   /**
-   * The Forecast's header row in that page: the tab's 248px content less the
-   * card's 1px border and 16px padding a side, the row its unit spec holds.
+   * The Forecast's header row in that page: the tab's 248px content less 16px
+   * of padding a side and the 1px border the card carries in a spec's page,
+   * where the app's own row is 216px; the row its unit spec holds.
    */
   const FORECAST_ROW_WIDTH = 214;
   /** A dialog's pane in a 320px window, which a phone gives its whole width. */
