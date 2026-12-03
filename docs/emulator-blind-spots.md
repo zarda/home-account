@@ -714,8 +714,9 @@ what that can honestly mean:
   section's high contrast, reduced motion and single-key shortcuts, each
   named by its own label and not by its hint. With the reminders switch's
   words taken away, the pass fails with `button-name (1)` on `/settings` in
-  both schemes. The AI page's Auto sync switch is on a route the walkthrough
-  never opens: the AI page's spec runs the pass over its real row, with
+  both schemes. The AI page's Auto sync switch is on a page the walkthrough
+  opens and reads no switch's name on: its pass runs `button-name` there as
+  on every page, the AI page's spec runs the pass over its real row, with
   Material's empty label in place, and journey 121 in [e2e.md](e2e.md)
   reads its name in a browser
   ([ADR 0192](ADR/0192-a-control-repeated-per-item-names-its-item-in-its-own-text-too-a-button-is-named-in-every-branch-and-an-unlabelled-switch-fails-the-axe-pass.md));
@@ -836,7 +837,8 @@ one, in the walkthrough's orange category, the rules grid in view, then its
 Goals tab with the goal card's parts in view), `/reports` (its first tab,
 then its Forecast tab's header and summary in view once a rule exists),
 `/settings`, `/data`, `/import/file` (its empty upload step, with the upload
-area's contents in view), `/household`
+area's contents in view), `/import/history` and `/search-history` (each in
+its empty state), `/ai` (with no provider set up), `/household`
 (its setup state, then its member view: the walkthrough's account forms two
 households through the service, shares one seeded row into the one shown
 and is shown one pending invite, so the shared row, the plans section's
@@ -867,16 +869,23 @@ stops under the card as a flat fill and reads the words over each; and it
 holds the page's one `h1` with the page's heading run
 ([ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md)).
 
-**The walkthrough never visits `/lock`, `/ai`, `/search-history` or
-`/import/history`**, so no pass and no heading run reaches them. Three are
-rendered on the emulators by smoke specs of their own, none of which runs
-axe: `app-lock.smoke.spec.ts` and `degraded-profile-lock.smoke.spec.ts`
-route through `/lock`; `import-history.component.smoke.spec.ts` renders the
-history page's component and reads its outline (*reads each stored
+**The walkthrough never visits `/lock`**, so no pass and no heading run
+reaches it; `app-lock.smoke.spec.ts` and
+`degraded-profile-lock.smoke.spec.ts` route through it and run no axe.
+**It opens `/import/history` and `/search-history` each in its empty state,
+and `/ai` with no provider set up**, since the page frame was held on every
+shell route
+([ADR 0212](ADR/0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md)):
+the pass in both schemes, the heading run and the frame's check reach each
+of the three, and no more of the page than that state draws. Each history,
+with records in it, is rendered on the emulators by a smoke spec of its
+own, and neither runs axe: `import-history.component.smoke.spec.ts` renders
+the history page's component and reads its outline (*reads each stored
 record's file name as an h2 under the page's h1*); and
 `search-answer-history.component.smoke.spec.ts` renders the saved answers'
 component and, through `echoTranslation`, reads Refresh's name as its key
-with the answer's question and date slotted in. No smoke spec opens `/ai`.
+with the answer's question and date slotted in. No smoke spec opens `/ai`
+with a provider set up.
 No spec audits `/lock` at all: its component spec runs no pass, computes
 no name with `accessibleName`, reads no outline and makes no heading run.
 Nor does any journey read its outline; journey 85 in [e2e.md](e2e.md)
@@ -1457,7 +1466,7 @@ close:
 | An accessibility defect nobody wrote a spec for | an axe-core pass over every route the walkthrough opens through `expectPage`, and over `/login` in the redirect case, in both schemes forced through `ThemeService`, at 756px with unserved i18n; above the frame's fold, plus fourteen nodes scrolled into view; then one heading run per page and per Reports tab, which also fails a page that opens below `h1`; every pass refusing a rule axe skipped | `app.smoke.spec.ts`, `core/services/testing/axe.ts`, above |
 | A row a dialog's own scroller clips in part, scored all the same | the palette's content area scrolled to its section's end before the pass in both schemes, the section's top held inside it | `shortcuts.smoke.spec.ts`, above |
 | A switch named by nothing but Material's hidden, empty label | `button-name` without its `explicit-label` check in every pass; seven Settings switches read by name against the words they show; the AI page's switch in its own spec | `core/services/testing/axe.ts`, `app.smoke.spec.ts`, `ai-settings-page.component.spec.ts`, above |
-| A heading on a page or state the walkthrough does not reach: `/lock`, `/ai`, `/search-history`, `/import/history`, the insights tab with a card or a narrative | the outline cases of each component spec; the import history's outline on the emulators, in its own smoke spec; journeys 124 and 128 in a browser; for `/lock`, nothing: no spec runs a pass, a heading run or `accessibleName` on it | the component specs, `import-history.component.smoke.spec.ts`, [e2e.md](e2e.md) journeys 124 and 128, above |
+| A heading on a page or state the walkthrough does not reach: `/lock`, `/import/history` and `/search-history` with records in them, `/ai` with a provider set up, the insights tab with a card or a narrative | the outline cases of each component spec; the import history's outline on the emulators, in its own smoke spec; journeys 124 and 128 in a browser; for `/lock`, nothing: no spec runs a pass, a heading run or `accessibleName` on it | the component specs, `import-history.component.smoke.spec.ts`, [e2e.md](e2e.md) journeys 124 and 128, above |
 | Words on `/login` over a decorative gradient | the lead line's colour against its token in both schemes in the smoke, beside a pass that scores the sign-in button's words alone; the words over each gradient stop in the unit spec | `app.smoke.spec.ts`, `login.component.spec.ts`, above |
 | A tightened rule meeting data that already exists | a live owner-scoped read before the rule ships, and the clause written inside the `touched()` guard so a legacy row stays editable | above, [ADR 0146](ADR/0146-an-icon-that-carries-a-label-is-not-hidden-and-a-category-id-is-never-empty.md) |
 | A commit refused after the emulator's 2 s lock wait | the smoke lanes run through a ticker that keeps the emulator's lock waiters awake; a case that holds a goal with a refused commit fails with the ticker off | `scripts/emulator-ticker.mjs`, `household-plans.service.smoke.spec.ts`, above |

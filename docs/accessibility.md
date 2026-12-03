@@ -59,6 +59,20 @@ survives the mode — an outline or border, not a heavier font:
 These are the first `forced-colors` blocks in `src/`. Nothing checks that a new
 one appears when a new colour-only active treatment does.
 
+A toggle group's checked segment carries a tick beside its words, which says
+which segment is checked without colour. In a narrow row the shared rule
+(`src/theme/_toggle-row.scss`, [layout.md](layout.md#a-toggle-group-in-a-narrow-row))
+drops the tick to give the words room, so it sets the checked segment's
+words at weight 600 instead, where Material sets every segment's at 500;
+colour alone would otherwise be left. In forced colours Material still draws
+its own band on the checked segment, the bottom border of its focus overlay,
+and the tick's absence does not take it away
+([ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)). Each of the four groups that take the
+rule holds the weight in its spec; `focus-indicator.forced-colors.spec.ts`,
+*a toggle group in a narrow row, in forced colours*, holds the band in a
+local run. Weight is the only cue added: a reader who cannot tell 600 from
+500 still has only colour, which #569 keeps open.
+
 ## Accessible names come from the catalog
 
 An `aria-label` is a user-facing string, so it lives in the translation catalog
@@ -872,7 +886,9 @@ them, and the app's options named only the sizing and the two focus
 settings, so no dialog carried a role or `aria-modal`.
 `provideAppDialogs()` (`core/config/dialog.config.ts`) starts from
 `new MatDialogConfig()` and changes three keys: the width, the max width,
-and the focus trap's timing. Focus moves into a dialog as it renders rather
+and the focus trap's timing. The width is a named size, the window's whole
+width on a phone, and the max width is always the config's
+([layout.md](layout.md#dialogs), [ADR 0211](ADR/0211-a-dialog-is-the-phones-width-and-above-it-takes-a-named-size-from-one-config.md)). Focus moves into a dialog as it renders rather
 than after its 150ms entrance, so keys typed straight after the press that
 opened it reach the dialog, not the page behind. The old options gave the
 app that trap by leaving the key out; it is kept now on purpose.
@@ -2405,6 +2421,7 @@ component's class or tie with it and win on stylesheet order. Set the token:
 | To colour | Set |
 |---|---|
 | A destructive menu item | the global `.menu-item-destructive` class, which sets `--mat-menu-item-label-text-color` and `--mat-menu-item-icon-color` to `--color-error-text` |
+| A destructive button | `color="warn"` on the button, or `confirmColor: 'warn'` on a confirm dialog; one rule in `src/styles.scss` maps it to the error role (below) |
 | A chip | `--mat-chip-label-text-color` and `--mat-chip-elevated-container-color` |
 | An outlined button's edge | `--mat-button-outlined-outline-color` |
 | A text button's label | `--mat-button-text-label-text-color` |
@@ -2412,6 +2429,35 @@ component's class or tie with it and win on stylesheet order. Set the token:
 
 A colour rule nested under a component's own class never reaches a menu
 item at all, because the menu renders in the overlay.
+
+**A destructive button paints the error role.** The theme is built with
+`mat.theme`, which gives a component's `color` input no rule of its own; the
+rules that paint one come only from Material's
+`color-variants-backwards-compatibility` mixin, which the app does not
+include. So a `color="warn"` button kept the primary colour, and a delete
+confirm looked like the page's main action. One rule,
+`.mat-mdc-button-base.mat-warn` in `src/styles.scss`, now sets the buttons'
+own tokens: a filled button's container to `--mat-sys-error` and its words,
+state layer and ripple to `--mat-sys-on-error`; a stroked or text button's
+words, state layer and ripple, and an icon button's glyph, to
+`--mat-sys-error`. Mark a button warn only when it deletes, clears, leaves or
+dissolves something; Insights' *Regenerate* replaces a snapshot and is not
+warn ([ADR 0210](ADR/0210-a-destructive-button-takes-the-error-role-mapped-once-in-the-theme.md)).
+
+`contrast:check` scores the app's `--color-*` tokens and cannot read
+Material's `--mat-sys-*` ones, so the pairs are held by a spec instead.
+`theme-aliases.spec.ts`, *a warn Material button*, paints each kind in the
+four palettes, plain, high contrast, dark and dark high contrast, and holds a
+filled one's words at 4.5:1 on its error fill, a stroked or text one's words
+at 4.5:1 on the surface under them, and an icon button's glyph at 3:1, each
+in its token, with a primary filled button beside them still primary.
+`confirm-dialog.component.spec.ts` holds the confirm button to the error role
+for `warn` and the primary role for the default, in both themes. In forced
+colours the system colours replace both roles, so
+`focus-indicator.forced-colors.spec.ts`, *a warn button in forced colours*,
+holds a warn button to its primary twin's border, words and face, and a
+stroked one to a solid border. A filled button, warn or primary, has no
+border there.
 
 **A literal that has to stay is marked where it stands**, with
 `colors:allow(<kind>) <reason>` on its line, or
@@ -2949,9 +2995,10 @@ below.
   view (the next gap). On `/login` axe scores only the sign-in button's
   words; the title, subtitle, lead line and footer stand on a gradient and
   are left `incomplete`, held by the sign-in spec's reads at each stop of
-  the gradient. The walkthrough never visits `/lock`, `/ai`,
-  `/search-history` or `/import/history`; the app lock's smoke specs route
-  through `/lock` and run no pass, and no spec audits `/lock` at all.
+  the gradient. The walkthrough never visits `/lock`; the app lock's smoke
+  specs route through it and run no pass, and no spec audits `/lock` at
+  all. It opens `/import/history` and `/search-history` only in their empty
+  states, and `/ai` only with no provider set up.
   `/import/file` is opened with nothing picked; the import wizard's upload
   step with photos picked and a refusal standing, its review step, its step
   headers under the phone rule and the review card with every kind of row
@@ -3424,6 +3471,14 @@ below.
   for how selection is announced.
 
 ### Colour, motion and layout
+
+- **The destructive colour is held by a spec, not a gate.** `contrast:check`
+  cannot read Material's tokens, so an error role that fell under 4.5:1
+  fails in the unit run only, and its forced-colours case runs locally only
+  ([ADR 0210](ADR/0210-a-destructive-button-takes-the-error-role-mapped-once-in-the-theme.md)).
+- **Selected shown by colour alone** stays open on #569, beyond the weight a
+  narrow row's checked segment now takes. Material's surfaces in high
+  contrast are #572.
 
 - **Nothing sweeps for the next animation CSS cannot reach.** Chart.js and the
   Material tab strips were found by reading the code; a new WAAPI duration or
