@@ -827,8 +827,8 @@ describe('CategoryManagerComponent, through its own template', () => {
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
     /** A 320px window leaves the shell 280px while the page scrolls, its scrollbar being 8px, and a Settings panel's body pads 12px a side on a phone. */
     const MANAGER_WIDTH = 256;
-    /** The row's 12px padding and gaps left the name's column 96px of this manager, and 90px at the largest text. */
-    const NAME_COLUMN_FLOOR = 104;
+    /** The row's 12px padding and gaps left the name's column 96px of this manager and 90px at the largest text; 8px gaps leave 116 and 110px, which splits Accommodation in the app's own face. */
+    const NAME_COLUMN_FLOOR = 112;
     const keys = Object.keys(CATALOGS.en.categoryNames);
     const defaults: Category[] = keys.map((key, index) => ({
       ...mockCategoryList[0],
@@ -914,7 +914,7 @@ describe('CategoryManagerComponent, through its own template', () => {
             });
           });
 
-          it("gives the name's column at least 104px of the row", () => {
+          it("gives the name's column at least 112px of the row", () => {
             expect(columnWidth).withContext("the name's column, px").toBeGreaterThanOrEqual(NAME_COLUMN_FLOOR);
           });
 
