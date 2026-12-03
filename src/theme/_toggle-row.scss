@@ -1,0 +1,35 @@
+@mixin narrow($padding: 8px) {
+  mat-button-toggle {
+    flex: 1 1 auto;
+    min-width: 40px;
+
+    mat-icon:not(.verify-flag) {
+      display: none;
+    }
+  }
+
+  ::ng-deep .mat-button-toggle-checkbox-wrapper {
+    display: none;
+  }
+
+  ::ng-deep .mat-button-toggle-label-content {
+    padding-block: 6px;
+    padding-inline: $padding;
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  ::ng-deep .mat-button-toggle-button {
+    min-height: var(--mat-button-toggle-height, 40px);
+    height: 100%;
+  }
+
+  ::ng-deep .mat-button-toggle-checked.mat-button-toggle-appearance-standard .mat-button-toggle-button {
+    padding-inline-start: 0;
+  }
+
+  ::ng-deep .mat-button-toggle-checked .mat-button-toggle-label-content {
+    font-weight: 600;
+  }
+}

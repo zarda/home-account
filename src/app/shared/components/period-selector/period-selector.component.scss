@@ -112,3 +112,16 @@
     display: inline;
   }
 }
+
+@include bp.mobile {
+  .period-toggle {
+    mat-button-toggle {
+      min-width: 40px;
+    }
+
+    ::ng-deep .mat-button-toggle-label-content {
+      padding-inline: 8px;
+      white-space: nowrap;
+    }
+  }
+}

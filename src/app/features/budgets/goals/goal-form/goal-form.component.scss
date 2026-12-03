@@ -1,5 +1,11 @@
+@use 'toggle-row' as tr;
+
 .goal-form-dialog {
   min-width: 0;
+}
+
+.kind-row {
+  container: goal-kind / inline-size;
 }
 
 .kind-toggle {
@@ -32,5 +38,11 @@
 
   .use-total {
     width: 100%;
+  }
+}
+
+@container goal-kind (max-width: 420px) {
+  .kind-toggle {
+    @include tr.narrow;
   }
 }

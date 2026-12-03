@@ -1,3 +1,5 @@
+@use 'toggle-row' as tr;
+
 .category-breakdown {
   display: flex;
   flex-direction: column;
@@ -9,6 +11,8 @@
   flex-direction: column;
   gap: 16px;
   align-items: flex-start;
+
+  container: breakdown-type / inline-size;
 
   mat-button-toggle-group {
     mat-icon {
@@ -315,5 +319,11 @@
 
   .stats-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container breakdown-type (max-width: 420px) {
+  .type-toggle mat-button-toggle-group {
+    @include tr.narrow;
   }
 }

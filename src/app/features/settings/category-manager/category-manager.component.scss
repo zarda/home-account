@@ -1,4 +1,5 @@
 @use 'breakpoints' as bp;
+@use 'toggle-row' as tr;
 
 .category-manager {
   display: flex;
@@ -11,6 +12,8 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+
+  container: category-type / inline-size;
 
   mat-button-toggle-group {
     mat-icon {
@@ -117,5 +120,11 @@
   .category-item {
     padding: 8px;
     gap: 8px;
+  }
+}
+
+@container category-type (max-width: 420px) {
+  .manager-header mat-button-toggle-group {
+    @include tr.narrow;
   }
 }
