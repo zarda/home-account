@@ -181,6 +181,9 @@ describe('FinancialSummaryComponent', () => {
   });
 
   describe('the three totals at the strip\'s own width (real stat cards)', () => {
+    /** The strip a 1024px window leaves beside the docked sidebar, the shell's padding and its 8px scrollbar: 1024 - 256 - 48 - 8. */
+    const THREE_UP_FROM_PX = 712;
+
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
 
     afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
@@ -209,7 +212,7 @@ describe('FinancialSummaryComponent', () => {
       return { host, cards: Array.from(host.querySelectorAll<HTMLElement>('.stat-card')) };
     }
 
-    for (const widthPx of [280, 552, 719, 720, 1000]) {
+    for (const widthPx of [280, 552, 711, 712, 1000]) {
       it(`lays the three cards in one row or one column, never two and one, in a ${widthPx} px strip`, () => {
         const { cards } = renderAt(widthPx);
         expect(cards.length).toBe(3);
@@ -218,12 +221,12 @@ describe('FinancialSummaryComponent', () => {
         const oneRow = new Set(tops).size === 1;
         const oneColumn = new Set(lefts).size === 1;
         expect(oneRow || oneColumn).withContext(`tops ${tops}, lefts ${lefts}`).toBeTrue();
-        expect(oneRow).withContext(`a row at ${widthPx} px`).toBe(widthPx >= 720);
+        expect(oneRow).withContext(`a row at ${widthPx} px`).toBe(widthPx >= THREE_UP_FROM_PX);
       });
     }
 
-    it('keeps each figure, label and comparison line inside its card in a 720 px strip at text size 1.3', () => {
-      const { cards } = renderAt(720, 1.3);
+    it('keeps each figure, label and comparison line inside its card in the narrowest three-up strip at text size 1.3', () => {
+      const { cards } = renderAt(THREE_UP_FROM_PX, 1.3);
       for (const card of cards) {
         const right = card.getBoundingClientRect().right + 1;
         for (const selector of ['.stat-value', '.stat-label', '.delta-caption']) {
