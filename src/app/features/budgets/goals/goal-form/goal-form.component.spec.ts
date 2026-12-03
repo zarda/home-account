@@ -488,8 +488,12 @@ describe('GoalFormComponent, through its own template', () => {
     expect(dialogRef.close).toHaveBeenCalledWith();
   });
 
-  describe('its kind group in a 272px row, the 320px dialog less its 24px padding a side, as at a 320px window', () => {
-    const ROW_WIDTH = 272;
+  describe('its kind group in the row a 320px dialog leaves it: 272px at text size 1, the dialog less 24px a side, and 249.6px at 1.3, less 31.2px a side and the 8px scrollbar of a form that scrolls', () => {
+    /** The 320px dialog less 24px of padding a side. */
+    const ROW_WIDTH_AT_1 = 272;
+    /** The 320px dialog less 31.2px of padding a side (1.5rem of a 20.8px root) and the 8px scrollbar of the taller form: 320 - 62.4 - 8. */
+    const ROW_WIDTH_AT_1_3 = 249.6;
+    const rowWidth = (scale: 1 | 1.3): number => (scale === 1 ? ROW_WIDTH_AT_1 : ROW_WIDTH_AT_1_3);
 
     for (const locale of ['en', 'ja', 'tc'] as const) {
       for (const scale of [1, 1.3] as const) {
@@ -502,7 +506,7 @@ describe('GoalFormComponent, through its own template', () => {
             expectGroupHeldToRow({
               fixture,
               row: group.parentElement as HTMLElement,
-              width: ROW_WIDTH,
+              width: rowWidth(scale),
               scale,
               group,
             });
