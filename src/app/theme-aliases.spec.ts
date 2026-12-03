@@ -12,6 +12,7 @@ import {
   paintedBackground,
   paintedColor,
   ratio,
+  rulesUnder,
   styleRules,
   tokenValue,
   withTheme,
@@ -203,6 +204,50 @@ describe('the stylesheet', () => {
           'asks for either'
       )
       .toEqual([]);
+  });
+});
+
+describe('the dialog size variables', () => {
+  const SIZES: readonly (readonly [string, number])[] = [
+    ['compact', 400],
+    ['standard', 480],
+    ['form', 500],
+    ['roomy', 520],
+    ['wide', 560],
+    ['viewer', 720],
+  ];
+
+  /** What `rules` declare for `name`, the last declaration winning as the cascade has it. */
+  function declared(rules: readonly CSSStyleRule[], name: string): string {
+    return rules.map(rule => rule.style.getPropertyValue(name).trim()).filter(value => value !== '').at(-1) ?? '';
+  }
+
+  const rootRules = (): CSSStyleRule[] =>
+    styleRules()
+      .filter(({ media, rule }) => media === null && rule.selectorText === ':root')
+      .map(({ rule }) => rule);
+  const phoneRootRules = (): CSSStyleRule[] => rulesUnder('max-width: 599.98px', selector => selector === ':root');
+
+  for (const [name, px] of SIZES) {
+    it(`declares --dialog-width-${name} as ${px}px, never past a 16px gutter on either side`, () => {
+      expect(declared(rootRules(), `--dialog-width-${name}`)).toBe(`min(${px}px, calc(100vw - 32px))`);
+    });
+
+    it(`declares --dialog-width-${name} as the window's width under the phone breakpoint`, () => {
+      expect(declared(phoneRootRules(), `--dialog-width-${name}`)).toBe('100vw');
+    });
+  }
+
+  it('declares the max width as a 16px gutter on either side, and the window under the phone breakpoint', () => {
+    expect(declared(rootRules(), '--dialog-max-width')).toBe('calc(100vw - 32px)');
+    expect(declared(phoneRootRules(), '--dialog-max-width')).toBe('100vw');
+  });
+
+  it('declares none of the seven important, so a dialog that styles its own pane is not overruled', () => {
+    const names = [...SIZES.map(([name]) => `--dialog-width-${name}`), '--dialog-max-width'];
+    for (const rule of [...rootRules(), ...phoneRootRules()]) {
+      for (const name of names) expect(rule.style.getPropertyPriority(name)).withContext(name).toBe('');
+    }
   });
 });
 
