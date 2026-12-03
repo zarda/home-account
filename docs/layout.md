@@ -166,6 +166,10 @@ alone and is always in force. Pick the size whose cap the content needs at
 The options go in the literal at the call. A config held in a constant hides
 a width from the guard below, which is why none is kept in one.
 
+**A dialog's content sets no `max-width` of its own.** On a phone the dialog
+is the window's width, so a cap inside it leaves the fields short of the
+dialog's edge with a blank band beside them. The named size is the only cap.
+
 ### Adding a size
 
 Add the name to `DIALOG_SIZES` in `dialog.config.ts`; declare
@@ -228,6 +232,8 @@ margin, since CI lays text in another face.
   opened from their real pages, each with its named width and the default
   max width, and, with the phone rule laid on the overlay container, each
   pane the window's width.
+- `recurring-form-dialog.component.spec.ts`: the form as wide as its
+  dialog's content at 560px, with no cap of its own.
 - What no spec proves: the variables cascading onto a real pane at a phone
   width. Karma's window is 756px, so the specs read the stylesheet; the
   browser run reads the pane
@@ -311,8 +317,8 @@ row's width in a 320px window, in en, ja and tc, at text sizes 1 and 1.3
 ([testing.md](testing.md#one-helper-per-job)).
 
 **Enforced by** a describe in each of the four components' specs, which
-lays the row out at its 320px width (248, 214, 272 and 256px) in the
-pinned face and, with each segment checked in turn, holds the group inside
+lays the row out at its 320px width (248, 214, 272 and 256px; the kind's
+row at 249.6px at text size 1.3) in the pinned face and, with each segment checked in turn, holds the group inside
 its row, every segment's words whole, and the checked label at weight 600;
 and by `focus-indicator.forced-colors.spec.ts`, *a toggle group in a narrow
 row, in forced colours*, which holds the band Material draws on a checked
@@ -338,8 +344,10 @@ sideways, as the strip is meant to.
 **Enforced by** `period-selector.overflow.spec.ts`, *the period selector
 under the phone rule*: in a 216 and a 224px scroller, in en, ja and tc at 1
 and 1.3, the group on one line, each segment at least 40px, and the group
-inside its scroller except en at 1.3, where the scroller takes all its room
-and scrolls to the group's end.
+inside its scroller, or, where the face lays the group wider than its
+scroller, the scroller taking all its room and the group's end reached by
+scrolling. The case chooses between the two by what it measures, not by the
+language: English at 1.3 scrolls in the pinned face and fits in the app's.
 
 ## The bottom bar
 
@@ -380,12 +388,20 @@ the scrollbar less two 16px gutters); a phone with overlay scrollbars gets
 | the shell's content | 280px |
 | a Settings panel's body, and the category manager in it | 256px |
 | Reports' tab body, and its *Expense* / *Income* pair | 248px |
-| the Forecast tab's header | 214px |
+| the Forecast tab's header | 216px in the app, 214px in a spec's page |
 | the period strip's scroller | 216px (224px beside an overlay scrollbar) |
 | a dialog | 320px, the window, with no scrollbar of the page's |
 | the goal form's kind row, in a dialog padded 24px a side | 272px |
 | a form's row in a dialog whose content scrolls | 264px |
 | the same rows at text size 1.3, the padding being in rem | about 250px |
+
+The Forecast's header is 2px narrower in a spec than in the app.
+`.elevation-card` gives a card a 1px border, which ties in specificity with
+Material's own `border-width: 0` on a card: the build links the global sheet
+first, so in the app Material's rule wins and the card draws no border;
+Karma links it last, so a spec's page draws one
+([testing.md](testing.md#a-320px-window-is-280px-of-content)). The spec
+holds the narrower row and says so in its describe's title.
 
 A new case states its row's arithmetic in its describe's title, as the
 existing ones do, and hosts the row at that width: Karma's window is 756px,

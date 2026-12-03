@@ -116,7 +116,10 @@ not a media query, so the spec can lay the bar out at the width it promises.
 
 - **The four groups.** A describe in each component's spec lays the row out
   at the width a 320px window gives it, 248px for Reports' pair, 214 for the
-  horizon, 272 for the kind and 256 for the manager's pair, in the pinned
+  horizon (the app's row is 216px; a spec's page draws the card's 1px
+  border, which the built app does not), 272 for the kind (249.6 at text
+  size 1.3, where its dialog's padding grows with the text and the form
+  scrolls) and 256 for the manager's pair, in the pinned
   face, in en, ja and tc at text sizes 1 and 1.3, and with each segment
   checked in turn holds the group inside its row, every segment's words
   whole and the checked label at weight 600, through the shared
@@ -127,8 +130,10 @@ not a media query, so the spec can lay the bar out at the width it promises.
 - **The period strip.** `period-selector.overflow.spec.ts`, *the period
   selector under the phone rule*, in a 216 and a 224px scroller (280 and
   288px hosts), in en, ja and tc at 1 and 1.3: one line, every segment at
-  least 40px, and the group inside its scroller except en at 1.3, where the
-  scroller takes all its room and reaches the group's end.
+  least 40px, and the group inside its scroller or, where the face lays it
+  wider than its scroller, the scroller taking all its room and the group's
+  end reached by scrolling. The case chooses by what it measures: English at
+  1.3 scrolls in the pinned face.
 - **The bar.** `bottom-nav.overflow.spec.ts`, *at the narrowest bar the
   decision promises to hold*: in en, ja and tc at text size 1.3, at the
   narrowest bar the labels allow, worked out from their width in the pinned

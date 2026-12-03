@@ -150,6 +150,16 @@ side at the row a 375px window gives and at the dialog's desktop width; the
 item row on one line at 320px and text size 1, stacked at 1.3 with the
 delete button on the amount's line, inside the row and at least 40 by 40.
 
+### A dialog's content keeps no cap of its own
+
+The recurring form capped its fields at 450px inside a dialog that was
+itself capped at 500px, so the cap never showed. With a dialog the window's
+width under 600px, a window between about 500 and 599px drew the fields
+stopping at 450px with up to 101px empty beside them, under actions that
+spanned the dialog. The cap is gone: a dialog's named size is its only cap.
+`recurring-form-dialog.component.spec.ts` holds the form to the width of its
+dialog's content at 560px.
+
 ## Departures from the issue
 
 - **The issue left the gutter to the owner.** Edge to edge was chosen, so the
@@ -172,11 +182,11 @@ delete button on the amount's line, inside the row and at least 40 by 40.
   label a phone and the largest text would cut.
 - **The item row fits one line at 320px by 4px.** A wider face or a text
   size a little over 1 wraps it sooner, which keeps the labels whole.
+- **Nothing finds a cap inside a dialog.** The recurring form's was read
+  in review. The receipt limit dialog still caps its message at 420px, as it
+  did before this record.
 - **The guard reads a literal.** A config built in a constant and spread into
   `.open` passes it, and so does a width set by a stylesheet on a dialog's
   own pane.
-- **The note dialog's default size is not pinned.**
-  `transaction-list.component.spec.ts` no longer asserts that the note dialog
-  opens with no width of its own.
 - **Still open on the tracker:** #568, one kind of action looking different
   from dialog to dialog.

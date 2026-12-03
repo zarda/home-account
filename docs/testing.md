@@ -902,8 +902,13 @@ account's text size on the root, and reads the live layout
 scrollbar less the shell's two 16px gutters. A phone with overlay scrollbars
 gets 288px. **A spec that claims "a 320px window" holds at 280px**, the
 narrower, and states its row's arithmetic in its describe's title: *its
-horizon group in a 214px row, the 248px tab content less the card's 1px
-border and 16px padding a side, as at a 320px window*. The rows the toggle
+horizon group in a 214px row, the 248px tab content at a 320px window less
+16px padding a side and the 1px border the card carries in a spec's page,
+where the app's row is 216px*.
+That border is a spec's alone: `.elevation-card`'s 1px border ties with
+Material's `border-width: 0` on a card, the build links the global sheet
+first and Karma last, so the app's card draws none and its row is 216px.
+The rows the toggle
 groups, the category manager and the period strip are measured in are
 tabled in [layout.md](layout.md#a-320px-window-in-a-spec). A dialog is the
 exception: on a phone it is the window's width with no page scrollbar beside

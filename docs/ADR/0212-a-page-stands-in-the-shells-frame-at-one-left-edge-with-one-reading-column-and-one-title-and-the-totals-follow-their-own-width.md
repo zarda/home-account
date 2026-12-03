@@ -232,6 +232,12 @@ against the emulators, fixed with a failing case first and read again
   its own fails only if its spec calls `expectStandsAtShellEdge`, or once
   the emulator walk opens it, and the walk reads an edge at 756px, not a
   cap.
+- **The totals' 712px is the strip beside the app's own 8px scrollbar.**
+  `::-webkit-scrollbar` sets that width, and a browser that draws a classic
+  scrollbar of 15 to 17px instead leaves the strip about 703px in a 768px
+  window and from 1024px to about 1033px. The three stand in one column
+  there: never two and one, but not the row this record names at those
+  widths. An overlay scrollbar takes no width and is not affected.
 - **The import history's time-of-day sweep starts at 256px**, 32px under a
   320px phone's card.
 - **19 hand-written 640 and 768px media queries** remain elsewhere in
