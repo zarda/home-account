@@ -39,6 +39,8 @@
     display: flex;
     align-items: baseline;
     gap: 8px;
+
+    @include ar.stacking(3.75rem);
   }
 
   .use-total {
