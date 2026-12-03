@@ -1022,7 +1022,7 @@ describe('App routes (emulator smoke test)', () => {
         );
         await expectPage('/import/file', 'import.title', undefined, 'app-import-wizard');
         await expectNoAxeViolationsInView('/import/file', 'app-file-dropzone .dropzone-content');
-        const importBack = harness.routeNativeElement?.querySelector('.wizard-header .back-button');
+        const importBack = harness.routeNativeElement?.querySelector('app-page-header button[header-leading]');
         expect(importBack ? accessibleName(importBack) : null)
           .withContext("the import header's Back, named by the key that says where it goes, as no catalog is served there")
           .toBe('import.backToTransactions');

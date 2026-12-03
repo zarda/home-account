@@ -31,6 +31,7 @@ import {
   TEXT_MODELS, VISION_MODELS, OPENAI_MODELS, CLAUDE_MODELS, OPENROUTER_MODELS,
   DEFAULT_TEXT_MODEL, DEFAULT_VISION_MODEL, DEFAULT_OPENAI_MODEL, DEFAULT_CLAUDE_MODEL, DEFAULT_OPENROUTER_MODEL,
 } from '../../../core/config/ai-models';
+import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { LLM_PROVIDERS } from '../../../core/config/llm-providers';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -56,6 +57,7 @@ import { TagMemoryService } from '../../../core/services/tag-memory.service';
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    PageHeaderComponent,
     TranslatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

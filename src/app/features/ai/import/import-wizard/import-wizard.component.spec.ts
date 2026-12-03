@@ -3242,7 +3242,7 @@ describe('ImportWizardComponent', () => {
 
     it('seals the header back arrow while the import is written', () => {
       const back = () =>
-        (realFixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.wizard-header .back-button');
+        (realFixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('app-page-header button[header-leading]');
       expect(back()).withContext('the header back arrow').not.toBeNull();
       expect(back()!.disabled).withContext('nothing being written').toBeFalse();
 
@@ -3272,7 +3272,7 @@ describe('ImportWizardComponent', () => {
       for (const locale of ['en', 'ja', 'tc'] as const) {
         it(`names the header Back by where it goes and a step's Back by the words it shows, the two apart, in ${locale}`, () => {
           reviewIn(locale);
-          const header = host().querySelector<HTMLButtonElement>('.wizard-header .back-button');
+          const header = host().querySelector<HTMLButtonElement>('app-page-header button[header-leading]');
           const step = host().querySelector<HTMLButtonElement>('.review-step .step-actions button:not(.action-button)');
           expect(header && step).withContext("the header Back and the review step's Back").toBeTruthy();
           if (!header || !step) return;

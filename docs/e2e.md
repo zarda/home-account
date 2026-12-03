@@ -12736,7 +12736,7 @@ the absent `cdk-drag-disabled` alone read a CSV's row as draggable.
        [Math.round(z.left + z.width / 2), Math.round((z.top + c.top) / 2)],
        [Math.round((c.right + z.right) / 2), Math.round(z.top + z.height / 2)]],
      browse: mid(zone.querySelector('.browse-btn .mdc-button__label')),
-     outside: mid(document.querySelector('.wizard-header .subtitle')),
+     outside: mid(document.querySelector('app-import-wizard .page-subtitle')),
    };
    [points, Object.values(points).flat(Infinity).every((v, i) => i % 2 === 0 || (v > 0 && v < innerHeight))];
    ```

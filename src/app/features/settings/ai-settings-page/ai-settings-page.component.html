@@ -1,15 +1,11 @@
 <div class="ai-settings-page">
-  <div class="page-header">
-    <button mat-icon-button (click)="goBack()" class="back-button" [attr.aria-label]="'common.back' | translate">
+  <app-page-header titleKey="aiPage.title" subtitleKey="aiPage.subtitle" class="block mb-6">
+    <button header-leading mat-icon-button (click)="goBack()" [attr.aria-label]="'common.back' | translate">
       <mat-icon>arrow_back</mat-icon>
     </button>
-    <div class="header-content">
-      <h1>{{ 'aiPage.title' | translate }}</h1>
-      <p class="subtitle">{{ 'aiPage.subtitle' | translate }}</p>
-    </div>
-  </div>
+  </app-page-header>
 
-  <div class="main-content">
+  <div>
     <mat-card class="status-card" [class.ready]="canUseCloud() || canUseNative()" [class.not-ready]="!canUseCloud() && !canUseNative()" appearance="outlined">
       <mat-card-content>
         <div class="status-content">
