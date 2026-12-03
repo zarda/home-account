@@ -1084,4 +1084,99 @@ describe('BudgetFormComponent', () => {
       expectStacked('en', `en in a ${WIDE_HOST_PX} px host at ${EXTRA_LARGE}`);
     });
   });
+
+  describe('the amount and the currency (real template)', () => {
+    /** The dialog in a 320 px window, 8 px of scrollbar in its content: its row is 264 px at the default text size. */
+    const PHONE_320_SCROLLED_PX = 312;
+    /** The dialog in a 320 px window: its row is 272 px at the default text size. */
+    const PHONE_320_PX = 320;
+    /** The dialog in a 375 px window, with and without the content's scrollbar. */
+    const PHONE_375_PX = [367, 375] as const;
+    /** The dialog's own width at its call site, the default size. */
+    const DESKTOP_DIALOG_PX = 480;
+    const EXTRA_LARGE = 1.3;
+    const LOCALES: readonly SupportedLocale[] = ['en', 'ja', 'tc'];
+
+    const el = () => fixture.nativeElement as HTMLElement;
+    const fieldOf = (control: string) =>
+      el().querySelector(`[formcontrolname="${control}"]`)?.closest<HTMLElement>('mat-form-field') ?? null;
+    const rootFontPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
+
+    afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
+
+    async function renderAt(widthPx: number, locale: SupportedLocale, scale?: number): Promise<void> {
+      if (scale !== undefined) document.documentElement.style.setProperty('--app-font-scale', String(scale));
+      await renderOnDialogSurface(catalogTranslator(locale));
+      const host = el();
+      host.style.width = `${widthPx}px`;
+      host.querySelector<HTMLElement>('mat-dialog-content')?.style.setProperty('display', 'block');
+      pinFace(host);
+      fixture.detectChanges();
+      settleAnimations(document);
+    }
+
+    function expectLabelWhole(control: string, key: string, locale: SupportedLocale, context: string): void {
+      const label = fieldOf(control)?.querySelector<HTMLElement>('.mdc-floating-label') ?? null;
+      expect(label).withContext(`${context}: the ${control} label`).not.toBeNull();
+      if (!label) return;
+      expect(label.textContent?.trim())
+        .withContext(`${context}: the ${control} label's words`)
+        .toBe(catalogTranslator(locale, { strict: true })(key));
+      expect(label.clientWidth).withContext(`${context}: the ${control} label's box, px`).toBeGreaterThan(0);
+      expect(label.scrollWidth)
+        .withContext(`${context}: the ${control} label's words, px, against its box`)
+        .toBeLessThanOrEqual(label.clientWidth);
+    }
+
+    function expectBothLabelsWhole(locale: SupportedLocale, context: string): void {
+      expectLabelWhole('amount', 'budget.budgetAmount', locale, context);
+      expectLabelWhole('currency', 'settings.currency', locale, context);
+    }
+
+    function expectStacked(locale: SupportedLocale, context: string): void {
+      const amount = fieldOf('amount')?.getBoundingClientRect();
+      const currency = fieldOf('currency')?.getBoundingClientRect();
+      const row = fieldOf('amount')?.parentElement?.getBoundingClientRect();
+      expect(amount && currency && row).withContext(`${context}: the row and its two fields`).toBeTruthy();
+      if (!amount || !currency || !row) return;
+      expect(currency.top)
+        .withContext(`${context}: the currency's top, px, against the amount's bottom`)
+        .toBeGreaterThanOrEqual(amount.bottom - 0.5);
+      expect(amount.width).withContext(`${context}: the amount's width, px, against the row's`).toBeCloseTo(row.width, 1);
+      expectBothLabelsWhole(locale, context);
+    }
+
+    function expectSideBySide(locale: SupportedLocale, context: string): void {
+      const amount = fieldOf('amount')?.getBoundingClientRect();
+      const currency = fieldOf('currency')?.getBoundingClientRect();
+      expect(amount && currency).withContext(`${context}: the two fields`).toBeTruthy();
+      if (!amount || !currency) return;
+      expect(Math.abs(currency.top - amount.top)).withContext(`${context}: the currency's top, px, from the amount's`).toBeLessThanOrEqual(0.5);
+      expectBothLabelsWhole(locale, context);
+    }
+
+    for (const locale of LOCALES) {
+      for (const widthPx of [PHONE_320_SCROLLED_PX, PHONE_320_PX]) {
+        for (const scale of [1, EXTRA_LARGE]) {
+          it(`stacks the currency under the amount in a ${widthPx} px dialog at text size ${scale}, each label whole, in ${locale}`, async () => {
+            await renderAt(widthPx, locale, scale === 1 ? undefined : scale);
+            expect(rootFontPx()).withContext('the root font, px').toBeCloseTo(16 * scale, 1);
+            expectStacked(locale, `${locale} at ${widthPx} px, size ${scale}`);
+          });
+        }
+      }
+
+      for (const widthPx of PHONE_375_PX) {
+        it(`keeps the amount and the currency side by side in a ${widthPx} px dialog, each label whole, in ${locale}`, async () => {
+          await renderAt(widthPx, locale);
+          expectSideBySide(locale, `${locale} at ${widthPx} px`);
+        });
+      }
+
+      it(`keeps the amount and the currency side by side in a desktop's ${DESKTOP_DIALOG_PX} px dialog, in ${locale} (pin)`, async () => {
+        await renderAt(DESKTOP_DIALOG_PX, locale);
+        expectSideBySide(locale, `${locale} at ${DESKTOP_DIALOG_PX} px`);
+      });
+    }
+  });
 });
