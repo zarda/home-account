@@ -214,6 +214,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0207](0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md) | The whole app is walked in tiers, what the size rule allows is fixed and read again, the rest is drafted to file, and the device runs read WebKit against the emulators | Accepted; corrects the iOS 15 premise of 0196 and of 0186, and 0155's secrets-file premise | 2026-11-27 |
 | [0208](0208-a-fourth-provider-reaches-the-app-through-openrouter-and-every-provider-is-named-in-one-list.md) | A fourth provider reaches the app through OpenRouter, and every provider is named in one list | Accepted; amends 0005 and 0025; follows 0177, 0179 and 0180 | 2026-12-01 |
 | [0209](0209-a-missing-provider-has-its-own-failure-type-the-provider-marks-hold-3-to-1-in-dark-and-tc-names-the-provider-once.md) | A missing provider has its own failure type, the provider marks hold 3:1 in dark, and tc names the provider once | Accepted | 2026-12-01 |
+| [0210](0210-a-destructive-button-takes-the-error-role-mapped-once-in-the-theme.md) | A destructive button takes the error role, mapped once in the theme | Accepted | 2026-12-03 |
 
 ## What belongs here
 
