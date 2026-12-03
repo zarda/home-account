@@ -561,7 +561,9 @@ describe('ReportsComponent, through its own template, its seven feature children
     expect(wrapper?.getBoundingClientRect().left).toBe(host.getBoundingClientRect().left);
     expect(getComputedStyle(wrapper as HTMLElement).paddingInlineStart).toBe('0px');
     expect(getComputedStyle(wrapper as HTMLElement).maxWidth).toBe('none');
-    const phone = rulesUnder('max-width: 599.98px', /\.tab-content/);
+    const scope = wrapper?.getAttributeNames().find(name => name.startsWith('_ngcontent-'));
+    expect(scope).withContext("the page's own style scope").toBeDefined();
+    const phone = rulesUnder('max-width: 599.98px', new RegExp(`^\\.tab-content\\[${scope}\\]$`));
     expectOneRule(phone);
     expect(phone[0].style.padding).toBe('16px');
   });
