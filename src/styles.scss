@@ -19,6 +19,26 @@ html {
   font-size: calc(100% * var(--app-font-scale, 1));
 }
 
+.mat-mdc-button-base.mat-warn {
+  @include mat.button-overrides((
+    filled-container-color: var(--mat-sys-error),
+    filled-label-text-color: var(--mat-sys-on-error),
+    filled-state-layer-color: var(--mat-sys-on-error),
+    filled-ripple-color: color-mix(in srgb, var(--mat-sys-on-error) 12%, transparent),
+    outlined-label-text-color: var(--mat-sys-error),
+    outlined-state-layer-color: var(--mat-sys-error),
+    outlined-ripple-color: color-mix(in srgb, var(--mat-sys-error) 12%, transparent),
+    text-label-text-color: var(--mat-sys-error),
+    text-state-layer-color: var(--mat-sys-error),
+    text-ripple-color: color-mix(in srgb, var(--mat-sys-error) 12%, transparent),
+  ));
+  @include mat.icon-button-overrides((
+    icon-color: var(--mat-sys-error),
+    state-layer-color: var(--mat-sys-error),
+    ripple-color: color-mix(in srgb, var(--mat-sys-error) 12%, transparent),
+  ));
+}
+
 html.light-theme {
   color-scheme: light;
 }
