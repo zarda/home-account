@@ -42,6 +42,45 @@ import { createTranslationStub, provideNoMotion } from './core/services/testing'
 })
 class ForcedColoursHostComponent {}
 
+@Component({
+  selector: 'app-forced-colours-warn-host',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatButtonModule],
+  template: `
+    <button mat-flat-button color="warn" type="button" data-case="flat">Delete</button>
+    <button mat-stroked-button color="warn" type="button" data-case="stroked">Delete</button>
+    <button mat-flat-button color="primary" type="button" data-case="flat-primary">Save</button>
+    <button mat-stroked-button color="primary" type="button" data-case="stroked-primary">Save</button>
+  `,
+})
+class ForcedColoursWarnHostComponent {}
+
+describe('a warn button in forced colours', () => {
+  it('keeps the boundary and the readable words its primary twin has: a drawn border on a stroked one, the system face under the words of both', () => {
+    TestBed.configureTestingModule({ imports: [ForcedColoursWarnHostComponent], providers: [provideNoMotion()] });
+    const fixture = TestBed.createComponent(ForcedColoursWarnHostComponent);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const read = (selector: string) => getComputedStyle(host.querySelector<HTMLElement>(selector) as HTMLElement);
+
+    const stroked = read('[data-case="stroked"]');
+    expect(stroked.borderTopStyle).withContext("the stroked button's border").toBe('solid');
+    expect(parseFloat(stroked.borderTopWidth)).withContext("the stroked button's border width").toBeGreaterThanOrEqual(1);
+    expect(stroked.borderTopColor).withContext("the stroked button's border against its face").not.toBe(stroked.backgroundColor);
+
+    for (const [warn, primary] of [['flat', 'flat-primary'], ['stroked', 'stroked-primary']]) {
+      const own = read(`[data-case="${warn}"]`);
+      const twin = read(`[data-case="${primary}"]`);
+      expect(own.borderTopStyle).withContext(`the ${warn} button's border style, as its primary twin's`).toBe(twin.borderTopStyle);
+      expect(own.borderTopWidth).withContext(`the ${warn} button's border width, as its primary twin's`).toBe(twin.borderTopWidth);
+      expect(own.color).withContext(`the ${warn} button's words, as its primary twin's`).toBe(twin.color);
+      expect(own.backgroundColor).withContext(`the ${warn} button's face, as its primary twin's`).toBe(twin.backgroundColor);
+      expect(own.color).withContext(`the ${warn} button's words against its face`).not.toBe(own.backgroundColor);
+    }
+    fixture.destroy();
+  });
+});
+
 describe('the focus look in forced colours', () => {
   let fixture: ComponentFixture<ForcedColoursHostComponent>;
 

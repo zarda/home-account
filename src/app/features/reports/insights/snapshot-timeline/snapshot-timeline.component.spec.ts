@@ -335,6 +335,13 @@ describe('SnapshotTimelineComponent, through its own template', () => {
     expect((el().querySelector('.stale-strip button') as HTMLButtonElement).disabled).toBeTrue();
   });
 
+  it('gives the stale strip a Regenerate button that is not painted as a destructive one', () => {
+    render([snap('2026-06')], '2026-06', stale(['transactionsChanged'], true));
+    const regenerate = el().querySelector('.stale-strip button') as HTMLElement;
+    expect(regenerate).toBeTruthy();
+    expect(regenerate.classList.contains('mat-warn')).toBeFalse();
+  });
+
   describe('colours', () => {
     const THEMES = ['light', 'dark'] as const;
 

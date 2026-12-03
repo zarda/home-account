@@ -217,6 +217,29 @@ describe('ConfirmDialogComponent', () => {
       }
     });
 
+    it('paints the confirm button in the error role for warn and in the primary role for the default, in both themes', async () => {
+      for (const variant of VARIANTS) {
+        const host = await render({ confirmColor: variant.confirmColor });
+        const confirm = host.querySelector('button[mat-flat-button], button.mat-mdc-unelevated-button') as HTMLElement;
+        expect(confirm).withContext(`${variant.name} confirm button`).toBeTruthy();
+        const [fill, words] = variant.name === 'warn' ? ['--mat-sys-error', '--mat-sys-on-error'] : ['--mat-sys-primary', '--mat-sys-on-primary'];
+        for (const theme of THEMES) {
+          withTheme(theme, () => {
+            const probe = document.createElement('div');
+            probe.style.backgroundColor = `var(${fill})`;
+            host.appendChild(probe);
+            const expected = getComputedStyle(probe).backgroundColor;
+            probe.style.backgroundColor = '';
+            probe.style.color = `var(${words})`;
+            const expectedWords = getComputedStyle(probe).color;
+            probe.remove();
+            expect(getComputedStyle(confirm).backgroundColor).withContext(`${theme} ${variant.name} fill`).toBe(expected);
+            expect(getComputedStyle(confirm).color).withContext(`${theme} ${variant.name} words`).toBe(expectedWords);
+          });
+        }
+      }
+    });
+
     it('labels the type-to-confirm field and draws its outline at 3:1 or better, in both themes', async () => {
       const host = await render({ requireText: 'DELETE' });
       const input = host.querySelector('input') as HTMLInputElement;
