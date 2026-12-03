@@ -17,6 +17,7 @@ import {
   catalogTranslationStub,
   closeEveryDialog,
   createTranslationStub,
+  expectGroupHeldToRow,
   expectPainted,
   headingOutline,
   hoverValue,
@@ -1098,4 +1099,50 @@ describe("CategoryManagerComponent, focus after a category's Delete, confirmed i
 
     expect(document.activeElement).withContext('Add category, where the reader put focus').toBe(add);
   });
+});
+
+describe('CategoryManagerComponent, its Expense / Income pair in a 256px row, as at a 320px window', () => {
+  const ROW_WIDTH = 256;
+  let translation: ReturnType<typeof createTranslationStub>;
+
+  beforeEach(async () => {
+    const categories = jasmine.createSpyObj('CategoryService', ['loadCategories']);
+    categories.loadCategories.and.returnValue(of(mockCategoryList));
+    translation = createTranslationStub();
+    await TestBed.configureTestingModule({
+      imports: [CategoryManagerComponent],
+      providers: [
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: CategoryService, useValue: categories },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: MatSnackBar, useValue: jasmine.createSpyObj('MatSnackBar', ['open']) },
+        { provide: TranslationService, useValue: translation },
+        { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+  });
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    for (const scale of [1, 1.3] as const) {
+      it(`holds the pair to its row, the Settings panel's 280 - 24 = 256px, with every word whole and the checked one at weight 600, in ${locale} at text size ${scale}`, () => {
+        Object.assign(translation, catalogTranslationStub(locale));
+        const rendered = TestBed.createComponent(CategoryManagerComponent);
+        const host = rendered.nativeElement as HTMLElement;
+        document.body.appendChild(host);
+        try {
+          rendered.detectChanges();
+          expectGroupHeldToRow({
+            fixture: rendered,
+            row: host.querySelector('.manager-header') as HTMLElement,
+            width: ROW_WIDTH,
+            scale,
+            group: host.querySelector('.manager-header mat-button-toggle-group') as HTMLElement,
+          });
+        } finally {
+          host.remove();
+        }
+      });
+    }
+  }
 });

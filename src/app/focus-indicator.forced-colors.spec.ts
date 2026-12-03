@@ -23,6 +23,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslationService } from './core/services/translation.service';
 import { SidebarComponent } from './shared/layout/sidebar/sidebar.component';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { of } from 'rxjs';
+import { CategoryManagerComponent } from './features/settings/category-manager/category-manager.component';
+import { CategoryService } from './core/services/category.service';
+import { NotificationService } from './core/services/notification.service';
+import { AnnouncerService } from './core/services/announcer.service';
 import { createTranslationStub, provideNoMotion } from './core/services/testing';
 
 /** A Material button of each kind the app holds, by its `data-case`. */
@@ -180,6 +187,51 @@ describe("the sidebar's links in forced colours", () => {
         .withContext(`${state}: the indicator's outer edge, px inside the link, against the mark's inner edge ${markInner}px in`)
         .toBeGreaterThanOrEqual(markInner + 2);
       link.blur();
+    }
+  });
+});
+
+describe('a toggle group in a narrow row, in forced colours', () => {
+  it("keeps the mark Material draws on a checked segment, the band its focus overlay fills, though the row drops the selection tick", async () => {
+    await TestBed.configureTestingModule({
+      imports: [CategoryManagerComponent],
+      providers: [
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: CategoryService, useValue: { loadCategories: () => of([]) } },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: MatSnackBar, useValue: jasmine.createSpyObj('MatSnackBar', ['open']) },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(CategoryManagerComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    try {
+      fixture.detectChanges();
+      (host.querySelector('.manager-header') as HTMLElement).style.width = '256px';
+      fixture.detectChanges();
+
+      const segments = Array.from(host.querySelectorAll<HTMLElement>('.manager-header mat-button-toggle'));
+      (segments[0].querySelector('.mat-button-toggle-button') as HTMLElement).click();
+      fixture.detectChanges();
+      const checked = segments[0];
+      const other = segments[1];
+      expect(checked.classList.contains('mat-button-toggle-checked')).withContext('a checked segment').toBeTrue();
+
+      const tick = checked.querySelector('.mat-button-toggle-checkbox-wrapper') as HTMLElement;
+      expect(getComputedStyle(tick).display).withContext("the row's rule drops the selection tick").toBe('none');
+
+      const band = getComputedStyle(checked.querySelector('.mat-button-toggle-focus-overlay') as HTMLElement);
+      expect(band.borderBottomStyle).withContext("the checked segment's band, drawn").toBe('solid');
+      expect(parseFloat(band.borderBottomWidth)).withContext("the checked segment's band, its width").toBeGreaterThanOrEqual(1);
+      expect(band.opacity).withContext("the checked segment's band, its opacity").not.toBe('0');
+      expect(getComputedStyle(other.querySelector('.mat-button-toggle-focus-overlay') as HTMLElement).borderBottomWidth)
+        .withContext('an unchecked segment draws no band')
+        .toBe('0px');
+    } finally {
+      host.remove();
     }
   });
 });

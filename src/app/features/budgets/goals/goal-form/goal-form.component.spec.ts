@@ -12,6 +12,7 @@ import { CreateGoalDTO, Goal } from '../../../../models';
 import {
   accessibleName,
   catalogTranslationStub,
+  expectGroupHeldToRow,
   catalogTranslator,
   createTranslationStub,
   paintedBackground,
@@ -484,5 +485,31 @@ describe('GoalFormComponent, through its own template', () => {
     action('common.cancel')?.click();
 
     expect(dialogRef.close).toHaveBeenCalledWith();
+  });
+
+  describe('its kind group in a 272px row, the 320px dialog less its 24px padding a side, as at a 320px window', () => {
+    const ROW_WIDTH = 272;
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      for (const scale of [1, 1.3] as const) {
+        it(`holds the group to its row with every word whole and the checked one at weight 600, in ${locale} at text size ${scale}`, async () => {
+          await render({ mode: 'add' }, catalogTranslationStub(locale));
+          const host = el();
+          document.body.appendChild(host);
+          try {
+            const group = host.querySelector('.kind-toggle') as HTMLElement;
+            expectGroupHeldToRow({
+              fixture,
+              row: group.parentElement as HTMLElement,
+              width: ROW_WIDTH,
+              scale,
+              group,
+            });
+          } finally {
+            host.remove();
+          }
+        });
+      }
+    }
   });
 });

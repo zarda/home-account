@@ -5,7 +5,15 @@ import { provideNativeDateAdapter } from '@angular/material/core';
 
 import { PeriodSelectorComponent } from './period-selector.component';
 import { TranslationService } from '../../../core/services/translation.service';
-import { provideNoMotion } from '../../../core/services/testing';
+import {
+  atExtraLarge,
+  catalogTranslationStub,
+  pinToggleFace,
+  provideNoMotion,
+  rulesUnder,
+  textLines,
+  underRule,
+} from '../../../core/services/testing';
 
 /** Real en.json dashboard.* strings — the short labels below the tablet breakpoint. */
 const LABELS: Record<string, string> = {
@@ -177,4 +185,78 @@ describe('overflow guard: the period selector', () => {
       .withContext('pill content height vs a segment\'s own height — no blank band left under the fill')
       .toBeLessThanOrEqual(1);
   });
+});
+
+/**
+ * The scroller widths, and the hosts that give them, the strip is held to
+ * with its short labels shown: the shell's content in a 320px window is
+ * 320 - 8 (the page's scrollbar) - 32 = 280px, or 288px where a phone's
+ * scrollbar overlays the page, and the calendar button's column takes 64px
+ * of it, so the scroller is 280 - 64 = 216px or 288 - 64 = 224px.
+ */
+const SCROLLERS_AND_HOSTS = [[216, 280], [224, 288]] as const;
+
+describe('overflow guard: the period selector under the phone rule', () => {
+  const PHONE = 'max-width: 599.98px';
+  const MIN_SEGMENT_PX = 40;
+
+  for (const [scrollerWidth, hostWidth] of SCROLLERS_AND_HOSTS) {
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      for (const scale of [1, 1.3] as const) {
+        it(`keeps the group inside its scroller (en at 1.3 scrolls sideways) on one line with every segment at least 40px wide, in a ${scrollerWidth}px scroller (a ${hostWidth}px host), in ${locale} at text size ${scale}`, async () => {
+          await TestBed.configureTestingModule({
+            imports: [PeriodSelectorOverflowProbeComponent],
+            providers: [
+              provideNoMotion(),
+              provideNativeDateAdapter(),
+              { provide: TranslationService, useValue: catalogTranslationStub(locale) },
+            ],
+          }).compileComponents();
+          const fixture = TestBed.createComponent(PeriodSelectorOverflowProbeComponent);
+          const host = fixture.nativeElement as HTMLElement;
+          document.body.appendChild(host);
+          try {
+            fixture.componentInstance.width = hostWidth;
+            pinToggleFace(host);
+            if (scale === 1.3) atExtraLarge(fixture);
+            fixture.detectChanges();
+
+            host.querySelectorAll<HTMLElement>('.desktop-label').forEach(label => (label.style.display = 'none'));
+            host.querySelectorAll<HTMLElement>('.mobile-label').forEach(label => (label.style.display = 'inline'));
+            const group = host.querySelector('.period-toggle') as HTMLElement;
+            const scroller = host.querySelector('.period-toggle-scroller') as HTMLElement;
+            const segments = Array.from(group.querySelectorAll<HTMLElement>('mat-button-toggle'));
+            const labels = Array.from(group.querySelectorAll<HTMLElement>('.mat-button-toggle-label-content'));
+            const ruleFor = (part: string) =>
+              rulesUnder(PHONE, text => text.includes('.period-toggle') && text.includes(part))[0];
+
+            await underRule(ruleFor('mat-button-toggle-label-content'), labels, 'the phone rule for the strip labels', () =>
+              underRule(rulesUnder(PHONE, text => /\.period-toggle\b.*mat-button-toggle(?!-)/.test(text))[0], segments, 'the phone rule for the strip segments', () => {
+                const groupWidth = group.getBoundingClientRect().width;
+                if (locale === 'en' && scale === 1.3) {
+                  expect(scroller.clientWidth).withContext('the scroller takes all the room it has').toBeCloseTo(scrollerWidth, 0);
+                  expect(scroller.scrollWidth)
+                    .withContext('the scroller reaches the group end by scrolling sideways')
+                    .toBeGreaterThanOrEqual(groupWidth - 0.5);
+                } else {
+                  expect(groupWidth).withContext('the group against its scroller').toBeLessThanOrEqual(scroller.clientWidth + 0.5);
+                  expect(scroller.scrollWidth).withContext('the scroller scrolls nothing').toBeLessThanOrEqual(scroller.clientWidth + 1);
+                }
+                for (const label of labels) {
+                  expect(textLines(label)).withContext(`"${label.textContent?.trim()}" lines`).toBe(1);
+                }
+                for (const segment of segments) {
+                  expect(segment.getBoundingClientRect().width)
+                    .withContext(`"${segment.textContent?.trim()}" width`)
+                    .toBeGreaterThanOrEqual(MIN_SEGMENT_PX);
+                }
+              })
+            );
+          } finally {
+            host.remove();
+          }
+        });
+      }
+    }
+  }
 });
