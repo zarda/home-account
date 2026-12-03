@@ -2,7 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FinancialSummaryComponent } from './financial-summary.component';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { provideNoMotion } from '../../../core/services/testing';
+import { FitTextRegistry } from '../../../shared/directives/fit-text.registry';
+import { catalogTranslator, provideNoMotion } from '../../../core/services/testing';
 
 describe('FinancialSummaryComponent', () => {
   let component: FinancialSummaryComponent;
@@ -176,6 +177,66 @@ describe('FinancialSummaryComponent', () => {
         fixture.nativeElement.querySelectorAll('.delta-caption');
       expect(captions.length).toBe(3);
       expect(captions[0].textContent).toContain('dashboard.vsPreviousPeriod');
+    });
+  });
+
+  describe('the three totals at the strip\'s own width (real stat cards)', () => {
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+
+    afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
+
+    function renderAt(widthPx: number, scale = 1): { host: HTMLElement; cards: HTMLElement[] } {
+      document.documentElement.style.setProperty('--app-font-scale', String(scale));
+      mockCurrencyService.formatCurrency.and.callFake(
+        (amount: number, currency: string) =>
+          `${currency} ${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      );
+      (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(catalogTranslator('en'));
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${widthPx}px`;
+      host.style.fontFamily = FACE;
+      for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
+        host.style.setProperty(token, FACE);
+      }
+      fixture.componentRef.setInput('income', 6777218.5);
+      fixture.componentRef.setInput('expenses', 6777218.5);
+      fixture.componentRef.setInput('balance', 6777218.5);
+      fixture.componentRef.setInput('previousIncome', 6800);
+      fixture.componentRef.setInput('previousExpenses', 3400);
+      fixture.detectChanges();
+      TestBed.inject(FitTextRegistry).flush();
+      return { host, cards: Array.from(host.querySelectorAll<HTMLElement>('.stat-card')) };
+    }
+
+    for (const widthPx of [280, 552, 719, 720, 1000]) {
+      it(`lays the three cards in one row or one column, never two and one, in a ${widthPx} px strip`, () => {
+        const { cards } = renderAt(widthPx);
+        expect(cards.length).toBe(3);
+        const tops = cards.map((card) => Math.round(card.getBoundingClientRect().top));
+        const lefts = cards.map((card) => Math.round(card.getBoundingClientRect().left));
+        const oneRow = new Set(tops).size === 1;
+        const oneColumn = new Set(lefts).size === 1;
+        expect(oneRow || oneColumn).withContext(`tops ${tops}, lefts ${lefts}`).toBeTrue();
+        expect(oneRow).withContext(`a row at ${widthPx} px`).toBe(widthPx >= 720);
+      });
+    }
+
+    it('keeps each figure, label and comparison line inside its card in a 720 px strip at text size 1.3', () => {
+      const { cards } = renderAt(720, 1.3);
+      for (const card of cards) {
+        const right = card.getBoundingClientRect().right + 1;
+        for (const selector of ['.stat-value', '.stat-label', '.delta-caption']) {
+          const part = card.querySelector<HTMLElement>(selector);
+          expect(part).withContext(selector).toBeTruthy();
+          if (!part) continue;
+          const range = document.createRange();
+          range.selectNodeContents(part);
+          expect(range.getBoundingClientRect().right)
+            .withContext(`${selector} "${part.textContent?.trim()}" right edge, px, against its card's right plus 1`)
+            .toBeLessThanOrEqual(right);
+        }
+      }
     });
   });
 });
