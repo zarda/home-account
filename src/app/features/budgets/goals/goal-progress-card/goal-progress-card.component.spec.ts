@@ -537,7 +537,7 @@ describe('GoalProgressCardComponent, through its own template', () => {
     }
   });
 
-  describe("at the width the Goals tab gives a card on a 320px phone", () => {
+  describe("at 248px, 32px under the card the Goals tab gives in a 320px window", () => {
     const face = "Verdana, 'DejaVu Sans', sans-serif";
 
     beforeEach(() => {
