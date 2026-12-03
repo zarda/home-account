@@ -7,6 +7,10 @@ import { QuickAddService } from '../../../core/services/quick-add.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { FitTextRegistry } from '../../directives/fit-text.registry';
 import { provideNoMotion } from '../../../core/services/testing';
+import { catalogTranslationStub } from '../../../core/services/testing/catalog-translator';
+import { pinToggleFace, atExtraLarge } from '../../../core/services/testing/toggle-row';
+import { textLines } from '../../../core/services/testing/text-lines';
+import type { SupportedLocale } from '../../../core/services/translation.service';
 
 /** Real en.json nav.* strings — the four destinations the bar actually renders. */
 const LABELS: Record<string, string> = {
@@ -39,7 +43,7 @@ describe('overflow guard: the bottom nav', () => {
   let host: HTMLElement;
   let registry: FitTextRegistry;
 
-  async function setUp(): Promise<void> {
+  async function setUp(locale?: SupportedLocale): Promise<void> {
     const mockQuickAdd = jasmine.createSpyObj('QuickAddService', [
       'openAddTransaction',
       'openScanReceipt',
@@ -58,7 +62,10 @@ describe('overflow guard: the bottom nav', () => {
           { path: 'reports', component: StubPage },
         ]),
         { provide: QuickAddService, useValue: mockQuickAdd },
-        { provide: TranslationService, useValue: mockTranslationService },
+        {
+          provide: TranslationService,
+          useValue: locale ? catalogTranslationStub(locale) : mockTranslationService,
+        },
         provideNoMotion(),
       ],
     }).compileComponents();
@@ -130,6 +137,129 @@ describe('overflow guard: the bottom nav', () => {
       expect(parseFloat(label.style.fontSize))
         .withContext(`"${label.textContent}" inline font-size`)
         .toBeGreaterThanOrEqual(12);
+    }
+  });
+
+  describe('at the narrowest bar the decision promises to hold', () => {
+    const LOCALES: SupportedLocale[] = ['en', 'ja', 'tc'];
+
+    /** The floor `FitTextDirective` stops at, with the 0.98 it fits under, so a label measured at this size still fits at 12px or more. */
+    const LABEL_FLOOR_PX = 12 / 0.98;
+    const ADD_PX = 48;
+    const BAR_PADDING_PX = 16;
+    const LINK_PADDING_PX = 4;
+    const PILL_PX = 48;
+    const WINDOW_FLOOR_PX = 320;
+
+    function bar(): HTMLElement {
+      return host.querySelector('nav') as HTMLElement;
+    }
+
+    function addButton(): HTMLElement {
+      return host.querySelector('.action-button') as HTMLElement;
+    }
+
+    function setBarWidth(px: number): void {
+      (host.firstElementChild as HTMLElement).style.width = `${px}px`;
+    }
+
+    async function setUpPinned(locale: SupportedLocale, scale: 1 | 1.3): Promise<void> {
+      await setUp(locale);
+      pinToggleFace(host);
+      if (scale === 1.3) atExtraLarge(fixture);
+      fixture.detectChanges();
+    }
+
+    /**
+     * The narrowest bar that keeps the decision: Add 48 by 48, each link as
+     * wide as its words at the smallest size they are fitted to or its
+     * 48px pill, whichever is wider, plus the bar's 8px and the links' 2px a
+     * side. The words are measured in the pinned face on one line, so the
+     * width follows the face the runner lays them in. A 320px window is the
+     * floor: a bar narrower than the words need is held at the words' width.
+     */
+    function derivedBarWidth(): number {
+      const probe = document.createElement('span');
+      probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font-size:${LABEL_FLOOR_PX}px`;
+      host.appendChild(probe);
+      let links = 0;
+      for (const label of labels()) {
+        probe.textContent = label.textContent;
+        links += Math.max(PILL_PX, probe.getBoundingClientRect().width) + LINK_PADDING_PX;
+      }
+      probe.remove();
+      return Math.max(WINDOW_FLOOR_PX, Math.ceil(BAR_PADDING_PX + ADD_PX + links));
+    }
+
+    function sizes(): number[] {
+      return [...labels(), ...items()].flatMap((el) => {
+        const rect = el.getBoundingClientRect();
+        return [rect.width, rect.height, parseFloat(getComputedStyle(el).fontSize)];
+      });
+    }
+
+    function expectAddRound(withContext: string): void {
+      const rect = addButton().getBoundingClientRect();
+      expect(rect.width).withContext(`${withContext}: Add width`).toBeCloseTo(48, 1);
+      expect(rect.height).withContext(`${withContext}: Add height`).toBeCloseTo(48, 1);
+      expect(getComputedStyle(addButton()).borderRadius).withContext(`${withContext}: Add radius`).toBe('50%');
+    }
+
+    for (const locale of LOCALES) {
+      it(`holds ${locale} at text size 1.3 in the narrowest bar: Add round, every label whole on one line at 12px or more, and a second fit changing nothing`, async () => {
+        await setUpPinned(locale, 1.3);
+        const width = derivedBarWidth();
+        expect(width).withContext('the derived width is a phone window under 380px').toBeLessThan(380);
+        setBarWidth(width);
+        fixture.detectChanges();
+        registry.flush();
+
+        expectAddRound(`${locale} at ${width}px`);
+        expect(bar().scrollWidth).withContext('the bar scrolls sideways').toBeLessThanOrEqual(bar().clientWidth);
+        const itemRects = items().map((item) => item.getBoundingClientRect());
+        labels().forEach((label, i) => {
+          const name = `${locale} "${label.textContent}" at ${width}px`;
+          expect(textLines(label)).withContext(`${name}: lines`).toBe(1);
+          expect(parseFloat(getComputedStyle(label).fontSize)).withContext(`${name}: size`).toBeGreaterThanOrEqual(12);
+          const rect = label.getBoundingClientRect();
+          expect(rect.left).withContext(`${name}: left in its link`).toBeGreaterThanOrEqual(itemRects[i].left - 0.5);
+          expect(rect.right).withContext(`${name}: right in its link`).toBeLessThanOrEqual(itemRects[i].right + 0.5);
+        });
+
+        const settled = sizes();
+        for (const label of labels()) label.replaceChildren(document.createTextNode(label.textContent ?? ''));
+        await Promise.resolve();
+        registry.flush();
+        expect(sizes()).withContext('sizes after a second fit').toEqual(settled);
+      });
+    }
+
+    for (const [locale, width] of [
+      ['en', 280],
+      ['en', 300],
+      ['en', 320],
+      ['ja', 320],
+      ['tc', 320],
+    ] as const) {
+      it(`keeps Add at 48 by 48 and round at ${width}px at text size 1.3 in ${locale}`, async () => {
+        await setUpPinned(locale, 1.3);
+        setBarWidth(width);
+        fixture.detectChanges();
+        registry.flush();
+        expectAddRound(`${locale} at ${width}px`);
+      });
+    }
+
+    for (const locale of ['ja', 'tc'] as const) {
+      it(`shares ${locale} equally among the four links at 390px`, async () => {
+        await setUpPinned(locale, 1);
+        setBarWidth(390);
+        fixture.detectChanges();
+        registry.flush();
+        const widths = items().map((item) => item.getBoundingClientRect().width);
+        expect(widths.length).toBe(4);
+        for (const width of widths) expect(width).withContext(`link widths ${widths.join(', ')}`).toBeCloseTo(widths[0], 1);
+      });
     }
   });
 });
