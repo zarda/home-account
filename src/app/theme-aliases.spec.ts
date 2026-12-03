@@ -17,6 +17,7 @@ import {
   tokenValue,
   withTheme,
 } from './core/services/testing';
+import type { DialogSize } from './core/config/dialog.config';
 
 /**
  * The colour utilities in tailwind.config.js that follow the theme, the
@@ -208,14 +209,14 @@ describe('the stylesheet', () => {
 });
 
 describe('the dialog size variables', () => {
-  const SIZES: readonly (readonly [string, number])[] = [
-    ['compact', 400],
-    ['standard', 480],
-    ['form', 500],
-    ['roomy', 520],
-    ['wide', 560],
-    ['viewer', 720],
-  ];
+  const SIZES: Record<DialogSize, number> = {
+    compact: 400,
+    standard: 480,
+    form: 500,
+    roomy: 520,
+    wide: 560,
+    viewer: 720,
+  };
 
   /** What `rules` declare for `name`, the last declaration winning as the cascade has it. */
   function declared(rules: readonly CSSStyleRule[], name: string): string {
@@ -228,7 +229,7 @@ describe('the dialog size variables', () => {
       .map(({ rule }) => rule);
   const phoneRootRules = (): CSSStyleRule[] => rulesUnder('max-width: 599.98px', selector => selector === ':root');
 
-  for (const [name, px] of SIZES) {
+  for (const [name, px] of Object.entries(SIZES)) {
     it(`declares --dialog-width-${name} as ${px}px, never past a 16px gutter on either side`, () => {
       expect(declared(rootRules(), `--dialog-width-${name}`)).toBe(`min(${px}px, calc(100vw - 32px))`);
     });
@@ -244,7 +245,7 @@ describe('the dialog size variables', () => {
   });
 
   it('declares none of the seven important, so a dialog that styles its own pane is not overruled', () => {
-    const names = [...SIZES.map(([name]) => `--dialog-width-${name}`), '--dialog-max-width'];
+    const names = [...Object.keys(SIZES).map(name => `--dialog-width-${name}`), '--dialog-max-width'];
     for (const rule of [...rootRules(), ...phoneRootRules()]) {
       for (const name of names) expect(rule.style.getPropertyPriority(name)).withContext(name).toBe('');
     }

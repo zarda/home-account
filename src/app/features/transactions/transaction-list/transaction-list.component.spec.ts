@@ -814,6 +814,12 @@ describe('TransactionListComponent desktop note doors', () => {
         data: { note: 'Ripe by Friday\nfrom the corner stall', description: 'Banana' },
       })
     );
+    const options = dialog.open.calls.mostRecent().args[1] as Record<string, unknown>;
+    for (const key of ['width', 'maxWidth', 'minWidth']) {
+      expect(Object.keys(options))
+        .withContext(`the note dialog opens at the default size, so its options carry no ${key}`)
+        .not.toContain(key);
+    }
   });
 
   it('does not open the editor behind the note dialog', () => {
