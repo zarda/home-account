@@ -930,12 +930,12 @@ describe('CategoryManagerComponent, through its own template', () => {
       }
     }
 
-    it('pads a row 8px with an 8px gap under the phone query', () => {
+    it('pads a row 8px with a 6px gap under the phone query', () => {
       setUp(defaults.slice(0, 1));
       const rule = rowRule();
       expect(rule).withContext('the phone rule for a category row').toBeDefined();
       expect(rule?.style.padding).toBe('8px');
-      expect(rule?.style.gap).toBe('8px');
+      expect(rule?.style.gap).toBe('6px');
     });
   });
 
