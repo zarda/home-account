@@ -1,6 +1,7 @@
 @use '@angular/material' as mat;
 @use './theme/theme-colors' as brand;
 @use './theme/fonts';
+@use './theme/breakpoints' as bp;
 
 html {
   color-scheme: light dark;
@@ -84,6 +85,26 @@ button.mdc-button {
   min-height: fit-content;
   padding-block: 4px;
   line-height: 1.5;
+}
+
+:root {
+  --dialog-width-compact: min(400px, calc(100vw - 32px));
+  --dialog-width-standard: min(480px, calc(100vw - 32px));
+  --dialog-width-form: min(500px, calc(100vw - 32px));
+  --dialog-width-roomy: min(520px, calc(100vw - 32px));
+  --dialog-width-wide: min(560px, calc(100vw - 32px));
+  --dialog-width-viewer: min(720px, calc(100vw - 32px));
+  --dialog-max-width: calc(100vw - 32px);
+
+  @include bp.mobile {
+    --dialog-width-compact: 100vw;
+    --dialog-width-standard: 100vw;
+    --dialog-width-form: 100vw;
+    --dialog-width-roomy: 100vw;
+    --dialog-width-wide: 100vw;
+    --dialog-width-viewer: 100vw;
+    --dialog-max-width: 100vw;
+  }
 }
 
 :root {

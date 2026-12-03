@@ -10,6 +10,7 @@ import { QuickAddService } from './quick-add.service';
 import { provideNoMotion } from './testing';
 import { User, UserPreferences } from '../../models';
 import { CommandPaletteComponent } from '../../shared/components/command-palette/command-palette.component';
+import { dialogSize } from '../config/dialog.config';
 
 interface FakeDialogRef {
   close: jasmine.Spy;
@@ -238,8 +239,7 @@ describe('KeyboardShortcutService', () => {
 
       expect(event.preventDefault).toHaveBeenCalled();
       expect(dialog.open).toHaveBeenCalledWith(CommandPaletteComponent, {
-        width: '520px',
-        maxWidth: '95vw',
+        ...dialogSize('roomy'),
       });
     });
 
@@ -324,8 +324,7 @@ describe('KeyboardShortcutService', () => {
 
       expect(event.defaultPrevented).toBeTrue();
       expect(dialog.open).toHaveBeenCalledOnceWith(CommandPaletteComponent, {
-        width: '520px',
-        maxWidth: '95vw',
+        ...dialogSize('roomy'),
         data: { section: 'shortcuts' },
       });
     });
@@ -395,7 +394,7 @@ describe('KeyboardShortcutService', () => {
 
       expect(dialog.open.calls.mostRecent().args).toEqual([
         CommandPaletteComponent,
-        { width: '520px', maxWidth: '95vw' },
+        { ...dialogSize('roomy') },
       ]);
     });
   });
@@ -405,8 +404,7 @@ describe('KeyboardShortcutService', () => {
       service.openPalette();
 
       expect(dialog.open).toHaveBeenCalledOnceWith(CommandPaletteComponent, {
-        width: '520px',
-        maxWidth: '95vw',
+        ...dialogSize('roomy'),
       });
     });
 
@@ -706,7 +704,7 @@ describe('KeyboardShortcutService', () => {
       const chord = keydownK(document.body);
       service.handlePaletteHotkey(chord);
       expect(chord.defaultPrevented).withContext('Ctrl+K, a chord, still claimed').toBeTrue();
-      expect(dialog.open).toHaveBeenCalledOnceWith(CommandPaletteComponent, { width: '520px', maxWidth: '95vw' });
+      expect(dialog.open).toHaveBeenCalledOnceWith(CommandPaletteComponent, { ...dialogSize('roomy') });
 
       settleClose(openedRefs[0]);
       service.openPalette();

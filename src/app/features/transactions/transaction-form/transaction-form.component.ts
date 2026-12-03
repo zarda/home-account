@@ -94,6 +94,7 @@ import { splitRemainder } from '../../../core/utils/split-purchase.utils';
 import { SplitPartsComponent } from './split-parts/split-parts.component';
 import type { RowSharingService } from '../../../core/services/row-sharing.service';
 import { ShareChange, ShareTarget, applyShareChange, landedKinds, shareChange } from '../../../core/utils/share-change.utils';
+import { dialogSize } from '../../../core/config/dialog.config';
 
 interface DialogData {
   mode: 'add' | 'edit';
@@ -1070,7 +1071,6 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
 
   private openLimitDialog(): void {
     this.dialog.open(ReceiptLimitDialogComponent, {
-      maxWidth: '95vw',
       autoFocus: false,
     });
   }
@@ -1087,8 +1087,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
   openLongReceiptCapture(): void {
     this.dialogRef.afterClosed().subscribe(() => {
       this.dialog.open(CameraCaptureComponent, {
-        width: '500px',
-        maxWidth: '95vw',
+        ...dialogSize('form'),
       });
     });
     this.dialogRef.close(false);
@@ -1438,7 +1437,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     if (!event.source.panelOpen) return;
     this.dialog
       .open<CurrencyCodeDialogComponent, void, string>(CurrencyCodeDialogComponent, {
-        width: '400px',
+        ...dialogSize('compact'),
         restoreFocus: this.currencySelect?.nativeElement ?? true,
       })
       .afterClosed()

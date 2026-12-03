@@ -3635,7 +3635,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
 
     const columns = [
       { where: 'in the 500px dialog', hostWidth: 500, padding: '24px', important: false },
-      { where: 'at a 375px phone', hostWidth: 356, padding: '16px', important: true },
+      { where: 'at a 375px phone', hostWidth: 375, padding: '16px', important: true },
     ] as const;
 
     for (const { where, hostWidth, padding, important } of columns) {

@@ -60,6 +60,3 @@ export async function savePlanDialog(
     dialogRef.disableClose = closable;
   }
 }
-
-/** The dialog width every plan dialog opens at; the phone's own width below it. */
-export const PLAN_DIALOG_CONFIG = { width: '100%', maxWidth: '520px' } as const;

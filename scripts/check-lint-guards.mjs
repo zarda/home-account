@@ -79,6 +79,14 @@
  *     resolves none of it. Each passing fixture in the self-test holds a raw
  *     call beside the shape it spares, so its pass is the rule in force
  *     sparing that shape and not a rule that never ran.
+ *   - A `width`, `maxWidth` or `minWidth` in the object a `.open(...)` call is
+ *     given (#567). Every dialog takes its width from a named size, `...dialogSize(name)`
+ *     (core/config/dialog.config.ts), whose variables hold the phone's full width, so a
+ *     literal at a call site brings back a dialog that is edge to edge on a phone beside
+ *     one with a gutter. Only a property written in the literal passed to the call is
+ *     read: a config held in a constant or spread in is not, which is why no constant
+ *     holds one. It sits in the app block's array and is restated in the analytics
+ *     transport's block, so both rows below list it.
  *   - The built-in `date`, `number` and `currency` pipes in a template (ADR
  *     0058). All three are at zero sites, so nothing in the app would notice
  *     the ban dying — which is the exact condition under which the analytics
@@ -361,6 +369,18 @@ const RENDER_HOOK_FOCUS_SELECTOR =
   "CallExpression[callee.property.name='focus']";
 
 /**
+ * A width, max width or min width in the object a `.open(...)` call is given.
+ * A plain string, not imported, so a drift from eslint.config.js shows up as a
+ * resolved-selector mismatch below. It rides the app block's array with the
+ * listener pair, the dynamic analytics import, the loose type default and the
+ * render-hook focus, and is restated in the analytics transport's exemption
+ * block.
+ */
+const DIALOG_OPEN_SIZE_SELECTOR =
+  "CallExpression[callee.property.name='open'] > ObjectExpression.arguments > " +
+  "Property:matches([key.name=/^(width|maxWidth|minWidth)$/], [key.value=/^(width|maxWidth|minWidth)$/])";
+
+/**
  * The spec-only half: listening for a rejection nobody caught on window. Kept
  * as plain strings, not imported, so a drift from eslint.config.js shows up
  * as a resolved-selector mismatch below.
@@ -387,7 +407,7 @@ const CONTROL_FLOW_FILES = [
 
 const SYNTAX_POPULATIONS = [
   {
-    label: 'app code under the firstValueFrom-listener, dynamic-analytics, loose-type-default and render-hook-focus bans',
+    label: 'app code under the firstValueFrom-listener, dynamic-analytics, loose-type-default, render-hook-focus and dialog-open-size bans',
     files: [
       'src/app/core/services/insight-snapshot.service.ts',
       'src/app/features/transactions/transactions.component.ts',
@@ -398,16 +418,18 @@ const SYNTAX_POPULATIONS = [
       DYNAMIC_ANALYTICS_IMPORT_SELECTOR,
       LOOSE_TYPE_DEFAULT_SELECTOR,
       RENDER_HOOK_FOCUS_SELECTOR,
+      DIALOG_OPEN_SIZE_SELECTOR,
     ],
   },
   {
-    label: 'the analytics transport — the listener, loose-type-default and render-hook-focus bans only',
+    label: 'the analytics transport — the listener, loose-type-default, render-hook-focus and dialog-open-size bans only',
     files: ['src/app/core/services/analytics-transport.ts'],
     expectedSelectors: [
       DIRECT_LISTENER_SELECTOR,
       PIPED_LISTENER_SELECTOR,
       LOOSE_TYPE_DEFAULT_SELECTOR,
       RENDER_HOOK_FOCUS_SELECTOR,
+      DIALOG_OPEN_SIZE_SELECTOR,
     ],
   },
   {
@@ -1161,6 +1183,42 @@ async function selfTest() {
       ], [12]],
   ];
   for (const [shape, filePath, lines, expected] of focusCases) {
+    const linted = await fixtureEslint.lintText(`${lines.join('\n')}\n`, { filePath });
+    check(shape, syntaxLines(linted), expected);
+  }
+
+  const dialogSizeAppPath = 'src/app/features/about/dialog-size-fixture.component.ts';
+  const dialogOpen = (...body) => [
+    "import { MatDialog } from '@angular/material/dialog';",
+    'export function openIt(dialog: MatDialog, component: never): void {',
+    ...body.map(line => `  ${line}`),
+    '}',
+  ];
+  const dialogSizeCases = [
+    ['a width in the options of a dialog open is refused once', dialogSizeAppPath,
+      dialogOpen("dialog.open(component, { width: '400px' });"), [3]],
+    ['a maxWidth in the options of a dialog open is refused once', dialogSizeAppPath,
+      dialogOpen("dialog.open(component, { maxWidth: '95vw', data: 1 });"), [3]],
+    ['a minWidth in the options of a dialog open is refused once', dialogSizeAppPath,
+      dialogOpen("dialog.open(component, { minWidth: 200 });"), [3]],
+    ['a quoted width key is refused once', dialogSizeAppPath,
+      dialogOpen("dialog.open(component, { 'width': '400px' });"), [3]],
+    ['a width in a dialog open in the analytics transport is refused once',
+      'src/app/core/services/analytics-transport.ts',
+      dialogOpen("dialog.open(component, { width: '400px' });"), [3]],
+    ['a named size spread into a dialog open passes', dialogSizeAppPath,
+      dialogOpen("dialog.open(component, { ...dialogSize('form'), data: 1 });"), []],
+    ['a width in a spec passes', 'src/app/features/about/dialog-size-fixture.component.spec.ts',
+      dialogOpen("dialog.open(component, { width: '400px' });"), []],
+    ['window.open with a features string passes', dialogSizeAppPath,
+      ["export const w = (): unknown => window.open('/x', '_blank', 'width=400');"], []],
+    ['a snack bar open with no width passes', dialogSizeAppPath,
+      ["declare const bar: { open(m: string, a: string, o: object): void };",
+        "export const s = (): void => bar.open('m', 'a', { duration: 3000 });"], []],
+    ['a width in an object that is not an open call argument passes', dialogSizeAppPath,
+      ["export const size = { width: '400px' };"], []],
+  ];
+  for (const [shape, filePath, lines, expected] of dialogSizeCases) {
     const linted = await fixtureEslint.lintText(`${lines.join('\n')}\n`, { filePath });
     check(shape, syntaxLines(linted), expected);
   }

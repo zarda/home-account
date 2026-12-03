@@ -70,6 +70,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { LocationLabelPipe } from '../../../shared/pipes/location-label.pipe';
 import { AmountDisplayComponent } from '../../../shared/components/amount-display/amount-display.component';
 import { FitTextDirective } from '../../../shared/directives/fit-text.directive';
+import { dialogSize } from '../../../core/config/dialog.config';
 
 /**
  * How far outside the scroll container an edge may be and still trigger a
@@ -510,8 +511,6 @@ export class TransactionListComponent {
    */
   openNote(transaction: Transaction): void {
     this.dialog.open(NoteDialogComponent, {
-      width: '480px',
-      maxWidth: '95vw',
       data: {
         note: transaction.note ?? '',
         description: transaction.description,
@@ -552,8 +551,7 @@ export class TransactionListComponent {
     const shared = normalizeShares(transaction.sharedWith);
     this.dialog
       .open<ShareDialogComponent, ShareDialogData, string[]>(ShareDialogComponent, {
-        width: '400px',
-        maxWidth: '95vw',
+        ...dialogSize('compact'),
         data: { description: transaction.description, targets, shared },
       })
       .afterClosed()
@@ -578,8 +576,7 @@ export class TransactionListComponent {
     if (!names || change.unshare.length === 0) return;
     this.dialog
       .open<ConfirmDialogComponent, ConfirmDialogData, boolean>(ConfirmDialogComponent, {
-        width: '400px',
-        maxWidth: '95vw',
+        ...dialogSize('compact'),
         data: {
           title: this.translationService.t('transactions.share.stopTitle', {
             names: names.join(this.translationService.t('transactions.share.separator')),
@@ -750,8 +747,7 @@ export class TransactionListComponent {
     const session = this.selectSession;
     this.dialog
       .open<ShareDialogComponent, ShareDialogData, string[]>(ShareDialogComponent, {
-        width: '400px',
-        maxWidth: '95vw',
+        ...dialogSize('compact'),
         data: {
           description: this.translationService.t('transactions.select.dialogRows', { count: ids.length }),
           targets,
@@ -863,7 +859,7 @@ export class TransactionListComponent {
           description: this.transactionName(transaction),
         });
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
-      width: '400px',
+      ...dialogSize('compact'),
       ...(from === 'drawer' ? { restoreFocus: this.menuButtonsOf(transaction.id).join(', ') } : {}),
       data: {
         title: this.translationService.t('transactions.deleteTransaction'),

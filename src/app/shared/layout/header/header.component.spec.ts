@@ -24,6 +24,7 @@ import {
   summarizeViolations,
   withTheme,
 } from '../../../core/services/testing';
+import { dialogSize } from '../../../core/config/dialog.config';
 
 describe('HeaderComponent', () => {
   let component: HeaderComponent;
@@ -92,8 +93,7 @@ describe('HeaderComponent', () => {
   it('opens the smart-search dialog', () => {
     component.openSearchDialog();
     expect(mockDialog.open).toHaveBeenCalledWith(AiSearchDialogComponent, {
-      width: '520px',
-      maxWidth: '95vw',
+      ...dialogSize('roomy'),
     });
   });
 
@@ -664,8 +664,7 @@ describe('HeaderComponent, the palette button and the ? hint (#446)', () => {
 
     expect(open).toHaveBeenCalledTimes(1);
     expect(dialog.open).toHaveBeenCalledOnceWith(CommandPaletteComponent, {
-      width: '520px',
-      maxWidth: '95vw',
+      ...dialogSize('roomy'),
     });
     shortcuts.handlePaletteHotkey(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
     expect(paletteRef.close).toHaveBeenCalledTimes(1);

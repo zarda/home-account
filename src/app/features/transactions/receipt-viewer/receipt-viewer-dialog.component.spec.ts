@@ -13,6 +13,7 @@ import { NoteTranslation } from '../../../core/services/llm-provider.interface';
 import { createTransaction } from '../../../core/services/testing/test-data';
 import { catalogTranslator, provideNoMotion } from '../../../core/services/testing';
 import { Transaction } from '../../../models';
+import { dialogSize } from '../../../core/config/dialog.config';
 
 describe('ReceiptViewerDialogComponent', () => {
   let fixture: ComponentFixture<ReceiptViewerDialogComponent>;
@@ -517,7 +518,7 @@ describe('ReceiptViewerDialogComponent', () => {
       openReceiptViewer(dialog, data);
 
       expect(dialog.open).toHaveBeenCalledOnceWith(ReceiptViewerDialogComponent, {
-        width: 'min(720px, calc(100vw - 32px))',
+        ...dialogSize('viewer'),
         data,
       });
     });

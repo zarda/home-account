@@ -811,8 +811,6 @@ describe('TransactionListComponent desktop note doors', () => {
     expect(dialog.open).toHaveBeenCalledWith(
       NoteDialogComponent,
       jasmine.objectContaining({
-        width: '480px',
-        maxWidth: '95vw',
         data: { note: 'Ripe by Friday\nfrom the corner stall', description: 'Banana' },
       })
     );

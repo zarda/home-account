@@ -9,6 +9,7 @@ import { QuickAddService } from './quick-add.service';
 import { OnboardingDialogComponent } from '../../shared/components/onboarding-dialog/onboarding-dialog.component';
 import { DEFAULT_USER_PREFERENCES, User, UserPreferences } from '../../models';
 import { createMockUser } from './testing/mock-auth.service';
+import { dialogSize } from '../config/dialog.config';
 
 describe('OnboardingService', () => {
   let service: OnboardingService;
@@ -107,8 +108,7 @@ describe('OnboardingService', () => {
     it('opens the welcome at the house dialog size', () => {
       service.show();
       expect(dialog.open).toHaveBeenCalledWith(OnboardingDialogComponent, {
-        width: '520px',
-        maxWidth: '95vw',
+        ...dialogSize('roomy'),
       });
     });
 

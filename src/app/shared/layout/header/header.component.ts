@@ -19,6 +19,7 @@ import { AiSearchDialogComponent } from '../../components/ai-search-dialog/ai-se
 import { TranslatePipe } from '../../pipes/translate.pipe';
 import { FitTextDirective } from '../../directives/fit-text.directive';
 import { filter, map, Subscription } from 'rxjs';
+import { dialogSize } from '../../../core/config/dialog.config';
 
 /** localStorage key: the '?' hint was retired on this device. */
 const SHORTCUTS_HINT_KEY = 'homeaccount.shortcuts-hint-dismissed';
@@ -243,8 +244,7 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
 
   openSearchDialog(): void {
     this.dialog.open(AiSearchDialogComponent, {
-      width: '520px',
-      maxWidth: '95vw',
+      ...dialogSize('roomy'),
     });
   }
 

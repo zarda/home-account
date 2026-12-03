@@ -35,6 +35,7 @@ import { CategoryChipComponent } from '../../../shared/components/category-chip/
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { NotificationService } from '../../../core/services/notification.service';
 import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
+import { dialogSize } from '../../../core/config/dialog.config';
 
 @Component({
   selector: 'app-recurring-transactions',
@@ -210,8 +211,7 @@ export class RecurringTransactionsComponent implements OnInit {
 
   openAddDialog(): void {
     const dialogRef = this.dialog.open(RecurringFormDialogComponent, {
-      width: '100%',
-      maxWidth: '500px',
+      ...dialogSize('form'),
       data: {}
     });
 
@@ -230,8 +230,7 @@ export class RecurringTransactionsComponent implements OnInit {
 
   openEditDialog(recurring: RecurringTransaction): void {
     const dialogRef = this.dialog.open(RecurringFormDialogComponent, {
-      width: '100%',
-      maxWidth: '500px',
+      ...dialogSize('form'),
       data: { recurring }
     });
 

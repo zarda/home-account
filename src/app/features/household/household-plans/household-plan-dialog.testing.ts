@@ -4,9 +4,9 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import type { AxeResults } from 'axe-core';
 import { firstValueFrom } from 'rxjs';
 
+import { dialogSize } from '../../../core/config/dialog.config';
 import { runAxe, summarizeViolations, withScheme } from '../../../core/services/testing';
 import { ThemeService } from '../../../core/services/theme.service';
-import { PLAN_DIALOG_CONFIG } from './household-plan-form';
 
 /**
  * The three font scales an account can choose (AccessibilityService), which
@@ -15,9 +15,9 @@ import { PLAN_DIALOG_CONFIG } from './household-plan-form';
 export const PLAN_FONT_SCALES = ['1', '1.15', '1.3'] as const;
 
 /**
- * The dialog's width on a 320px phone. PLAN_DIALOG_CONFIG's own max-width
- * replaces the side margins Material keeps below 600px, so the dialog takes
- * the phone's whole width.
+ * The dialog's width on a 320px phone, held by a max width on the pane: the
+ * window is wider than a phone, so the phone rule that makes the size the
+ * window's width is not in force.
  */
 export const PLAN_PHONE_WIDTH = '320px';
 
@@ -54,7 +54,7 @@ export async function openPlanDialog<T>(
   overlay.style.fontFamily = RUNNER_FACE;
   for (const token of tokens) overlay.style.setProperty(token, RUNNER_FACE);
   if (options.scale) root.style.setProperty('--app-font-scale', options.scale);
-  const ref = TestBed.inject(MatDialog).open(component, { ...PLAN_DIALOG_CONFIG, ...bounds, data });
+  const ref = TestBed.inject(MatDialog).open(component, { ...dialogSize('roomy'), ...bounds, data });
   const close = (): void => {
     ref.close();
     TestBed.tick();
@@ -392,7 +392,7 @@ export function auditPlanDialog<T>(
   const themeService = TestBed.inject(ThemeService);
   return fromThePageTop(() =>
     withScheme(themeService, theme === 'dark-theme' ? 'dark' : 'light', async () => {
-      const ref = TestBed.inject(MatDialog).open(component, { ...PLAN_DIALOG_CONFIG, data });
+      const ref = TestBed.inject(MatDialog).open(component, { ...dialogSize('roomy'), data });
       try {
         prepare?.(ref.componentInstance);
         TestBed.tick();

@@ -7,6 +7,7 @@ import { ReceiptQuotaService } from '../../../core/services/receipt-quota.servic
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { DialogHeaderComponent } from '../../../shared/components/dialog-header/dialog-header.component';
 import { FREE_TIER_RECEIPT_IMAGE_LIMIT } from '../../../models';
+import { dialogSize } from '../../../core/config/dialog.config';
 
 /**
  * Shown when storing another receipt image would exceed the free-tier
@@ -84,8 +85,7 @@ export class ReceiptLimitDialogComponent {
     this.dialogRef.close();
     const { ReceiptImageManagerComponent } = await import('./receipt-image-manager.component');
     this.dialog.open(ReceiptImageManagerComponent, {
-      width: '560px',
-      maxWidth: '95vw',
+      ...dialogSize('wide'),
       autoFocus: false,
     });
   }

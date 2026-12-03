@@ -76,6 +76,7 @@ import { FitTextDirective } from '../../../../shared/directives/fit-text.directi
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { CurrencyCodeDialogComponent } from '../../../../shared/components/currency-code-dialog/currency-code-dialog.component';
+import { dialogSize } from '../../../../core/config/dialog.config';
 
 /**
  * The fields a row edits in place, each with the input its editor focuses
@@ -701,7 +702,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
     );
     this.dialog
       .open<CurrencyCodeDialogComponent, void, string>(CurrencyCodeDialogComponent, {
-        width: '400px',
+        ...dialogSize('compact'),
         restoreFocus: trigger ?? true,
       })
       .afterClosed()
@@ -1714,7 +1715,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
       confirmColor: 'warn',
       icon: 'delete',
     };
-    this.dialog.open(ConfirmDialogComponent, { width: '400px', data }).afterClosed().subscribe(confirmed => {
+    this.dialog.open(ConfirmDialogComponent, { ...dialogSize('compact'), data }).afterClosed().subscribe(confirmed => {
       const current = confirmed ? this.transactions.find(t => t.id === row.id) : undefined;
       if (current) this.takeRowOff(current);
     });

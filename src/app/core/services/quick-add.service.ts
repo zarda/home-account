@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { TransactionFormComponent } from '../../features/transactions/transaction-form/transaction-form.component';
 import { CameraCaptureComponent } from '../../features/transactions/camera-capture/camera-capture.component';
+import { dialogSize } from '../config/dialog.config';
 
 /**
  * The app's one quick-add seam. Every entry point that starts an add-transaction
@@ -18,8 +19,7 @@ export class QuickAddService {
 
   openAddTransaction(): void {
     this.dialog.open(TransactionFormComponent, {
-      width: '500px',
-      maxWidth: '95vw',
+      ...dialogSize('form'),
       disableClose: true,
       data: { mode: 'add' },
     });
@@ -27,8 +27,7 @@ export class QuickAddService {
 
   openScanReceipt(): void {
     this.dialog.open(CameraCaptureComponent, {
-      width: '500px',
-      maxWidth: '95vw',
+      ...dialogSize('form'),
     });
   }
 

@@ -33,6 +33,7 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { NotificationService } from '../../../core/services/notification.service';
 import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
+import { dialogSize } from '../../../core/config/dialog.config';
 
 @Component({
   selector: 'app-category-manager',
@@ -172,7 +173,7 @@ export class CategoryManagerComponent implements OnInit {
 
   openAddDialog(): void {
     const dialogRef = this.dialog.open(CategoryFormDialogComponent, {
-      width: 'min(400px, calc(100vw - 32px))',
+      ...dialogSize('compact'),
       data: { type: this.selectedType }
     });
 
@@ -201,7 +202,7 @@ export class CategoryManagerComponent implements OnInit {
   openEditDialog(category: Category): void {
     const prefill = { ...category, name: this.translationService.t(category.name) };
     const dialogRef = this.dialog.open(CategoryFormDialogComponent, {
-      width: 'min(400px, calc(100vw - 32px))',
+      ...dialogSize('compact'),
       data: { category: prefill, type: this.selectedType }
     });
 

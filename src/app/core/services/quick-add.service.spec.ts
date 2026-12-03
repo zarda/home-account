@@ -5,6 +5,7 @@ import { EMPTY } from 'rxjs';
 import { QuickAddService } from './quick-add.service';
 import { TransactionFormComponent } from '../../features/transactions/transaction-form/transaction-form.component';
 import { CameraCaptureComponent } from '../../features/transactions/camera-capture/camera-capture.component';
+import { dialogSize } from '../config/dialog.config';
 
 describe('QuickAddService', () => {
   let service: QuickAddService;
@@ -33,8 +34,7 @@ describe('QuickAddService', () => {
   it('openAddTransaction opens the transaction form in add mode', () => {
     service.openAddTransaction();
     expect(dialog.open).toHaveBeenCalledWith(TransactionFormComponent, {
-      width: '500px',
-      maxWidth: '95vw',
+      ...dialogSize('form'),
       disableClose: true,
       data: { mode: 'add' },
     });
@@ -43,8 +43,7 @@ describe('QuickAddService', () => {
   it('openScanReceipt opens the camera capture dialog with the same sizing', () => {
     service.openScanReceipt();
     expect(dialog.open).toHaveBeenCalledWith(CameraCaptureComponent, {
-      width: '500px',
-      maxWidth: '95vw',
+      ...dialogSize('form'),
     });
   });
 

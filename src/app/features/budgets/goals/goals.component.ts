@@ -21,6 +21,7 @@ import {
   GoalContributeDialogData
 } from './goal-contribute-dialog/goal-contribute-dialog.component';
 import { GoalProgressCardComponent } from './goal-progress-card/goal-progress-card.component';
+import { dialogSize } from '../../../core/config/dialog.config';
 
 /**
  * The Goals tab on the Budgets page: savings goals and projects, each a
@@ -79,7 +80,7 @@ export class GoalsComponent implements OnInit {
 
   openAddDialog(): void {
     const data: GoalFormDialogData = { mode: 'add' };
-    this.dialog.open(GoalFormComponent, { width: '100%', maxWidth: '520px', data })
+    this.dialog.open(GoalFormComponent, { ...dialogSize('roomy'), data })
       .afterClosed()
       .subscribe((result: CreateGoalDTO | undefined) => {
         if (!result) return;
@@ -91,7 +92,7 @@ export class GoalsComponent implements OnInit {
 
   openEditDialog(goal: Goal): void {
     const data: GoalFormDialogData = { mode: 'edit', goal };
-    this.dialog.open(GoalFormComponent, { width: '100%', maxWidth: '520px', data })
+    this.dialog.open(GoalFormComponent, { ...dialogSize('roomy'), data })
       .afterClosed()
       .subscribe((result: CreateGoalDTO | undefined) => {
         if (!result) return;
@@ -103,7 +104,7 @@ export class GoalsComponent implements OnInit {
 
   openContributeDialog(goal: Goal): void {
     const data: GoalContributeDialogData = { goal };
-    this.dialog.open(GoalContributeDialogComponent, { width: '100%', maxWidth: '400px', data })
+    this.dialog.open(GoalContributeDialogComponent, { ...dialogSize('compact'), data })
       .afterClosed()
       .subscribe((amount: number | undefined) => {
         if (!amount) return;

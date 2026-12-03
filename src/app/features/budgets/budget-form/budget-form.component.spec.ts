@@ -894,9 +894,9 @@ describe('BudgetFormComponent', () => {
   });
 
   describe('the period and the start date (real template)', () => {
-    /** The dialog in a 375 px window: its 95vw maxWidth. */
-    const PHONE_DIALOG_PX = 356;
-    /** The dialog's own width, which it keeps wherever 95vw is wider. */
+    /** The dialog in a 375 px window: the window's whole width. */
+    const PHONE_DIALOG_PX = 375;
+    /** The dialog's own width, which it keeps wherever the window leaves a 16 px gutter. */
     const DESKTOP_DIALOG_PX = 480;
     /**
      * No window opens the dialog this wide. At Extra large its row, 497.6 px,

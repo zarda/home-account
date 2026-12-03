@@ -40,6 +40,7 @@ import {
 import { addMonths, clampToEndOfToday, yearWindow } from '../../core/utils/transaction-date.utils';
 import { tabIndexFromParam } from '../../core/utils/tab-query-param.utils';
 import { errorCode, isRefused } from '../../core/utils/firebase-error.utils';
+import { dialogSize } from '../../core/config/dialog.config';
 
 /** The tab strip's sections, in the order the template lays them out. */
 export const REPORT_TABS = ['analysis', 'categories', 'monthly', 'insights', 'forecast'] as const;
@@ -322,8 +323,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
 
   openExportDialog(): void {
     this.dialog.open(ExportDialogComponent, {
-      width: '100%',
-      maxWidth: '500px',
+      ...dialogSize('form'),
       data: {
         transactions: this.transactions(),
         categories: this.categories(),
