@@ -53,6 +53,8 @@ import {
   provideNoMotion,
   catalogTranslator,
   accessibleName,
+  computedAs,
+  headingOutline,
   holdsShownWords,
   createTranslationStub,
   echoKey,
@@ -3239,6 +3241,44 @@ describe('ImportWizardComponent', () => {
         }
       });
     }
+
+    describe('its title', () => {
+      const host = () => realFixture.nativeElement as HTMLElement;
+      const said = (key: string): string => mockTranslationService.t(key);
+
+      it("is the page header's h1, in the size, weight and colour every page's title has", () => {
+        const title = host().querySelector<HTMLElement>('app-page-header h1.page-title');
+        expect(title).withContext('the page header title').not.toBeNull();
+        expect(host().querySelectorAll('h1').length).withContext('one h1 on the page').toBe(1);
+        if (!title) return;
+        const style = getComputedStyle(title);
+        expect(style.fontSize).withContext('size').toBe(computedAs('var(--text-2xl)', 'font-size'));
+        expect(style.fontWeight).withContext('weight').toBe('700');
+        expect(style.color).withContext('colour').toBe(computedAs('var(--text-primary)'));
+        expect(title.textContent?.trim()).toBe(said('import.title'));
+        expect(headingOutline(host())[0]).withContext('the first heading').toBe(`h1 ${said('import.title')}`);
+      });
+
+      it('puts the back button in the header ahead of the title, at the wizard\'s start edge, named as before', () => {
+        const back = host().querySelector<HTMLButtonElement>('app-page-header button[header-leading]');
+        const title = host().querySelector<HTMLElement>('app-page-header h1');
+        const wizard = host().querySelector<HTMLElement>('.import-wizard');
+        expect(back && title && wizard).withContext('the back button, the title and the wizard').toBeTruthy();
+        if (!back || !title || !wizard) return;
+        expect(accessibleName(back)).toBe(said('import.backToTransactions'));
+        expect(back.getBoundingClientRect().left).toBeCloseTo(wizard.getBoundingClientRect().left, 0);
+        expect(back.getBoundingClientRect().right).toBeLessThanOrEqual(title.getBoundingClientRect().left);
+      });
+
+      it("sets the subtitle under the title, at the title's start edge", () => {
+        const title = host().querySelector<HTMLElement>('app-page-header h1');
+        const subtitle = host().querySelector<HTMLElement>('app-page-header .page-subtitle');
+        expect(subtitle?.textContent?.trim()).toBe(said('import.smartImportDescription'));
+        if (!title || !subtitle) return;
+        expect(subtitle.getBoundingClientRect().top).toBeGreaterThanOrEqual(title.getBoundingClientRect().bottom - 0.5);
+        expect(subtitle.getBoundingClientRect().left).toBeCloseTo(title.getBoundingClientRect().left, 0);
+      });
+    });
 
     it('seals the header back arrow while the import is written', () => {
       const back = () =>
