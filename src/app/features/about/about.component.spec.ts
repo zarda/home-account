@@ -33,6 +33,7 @@ import {
   tokenValue,
   withScheme,
   withTheme,
+  expectStandsAtShellEdge,
 } from '../../core/services/testing';
 import packageJson from '../../../../package.json';
 
@@ -90,6 +91,10 @@ describe('AboutComponent', () => {
 
     fixture = TestBed.createComponent(AboutComponent);
     component = fixture.componentInstance;
+  });
+
+  it('stands at the shell\'s left edge, pads nothing inline and caps its width at 800px', () => {
+    expectStandsAtShellEdge(fixture, '.about-container', '800px');
   });
 
   it('should create with version metadata', () => {

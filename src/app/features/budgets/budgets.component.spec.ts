@@ -40,6 +40,7 @@ import {
   settleAnimations,
   tokenValue,
   withTheme,
+  expectStandsAtShellEdge,
 } from '../../core/services/testing';
 
 /** Query params the sibling rendering describe re-points between cases. */
@@ -283,6 +284,11 @@ describe('BudgetsComponent, through its own template, its three feature children
         },
       })
       .compileComponents();
+  });
+
+  it('stands at the shell\'s left edge, pads nothing inline and caps its width at none', () => {
+    render();
+    expectStandsAtShellEdge(fixture, '.budgets-page', 'none');
   });
 
   describe('a ?tab= link followed while the page is open', () => {

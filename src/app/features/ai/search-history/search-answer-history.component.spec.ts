@@ -34,6 +34,7 @@ import {
   ratio,
   tokenValue,
   withTheme,
+  expectStandsAtShellEdge,
 } from '../../../core/services/testing';
 
 describe('SearchAnswerHistoryComponent', () => {
@@ -133,6 +134,10 @@ describe('SearchAnswerHistoryComponent', () => {
 
     fixture = TestBed.createComponent(SearchAnswerHistoryComponent);
     fixture.detectChanges();
+  });
+
+  it('stands at the shell\'s left edge, pads nothing inline and caps its width at 800px', () => {
+    expectStandsAtShellEdge(fixture, '.page-container', '800px');
   });
 
   it('lists every stored answer with its question and figure', () => {

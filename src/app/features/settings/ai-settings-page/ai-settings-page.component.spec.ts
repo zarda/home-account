@@ -29,6 +29,7 @@ import {
   shownRuns,
   summarizeViolations,
   withTheme,
+  expectStandsAtShellEdge,
 } from '../../../core/services/testing';
 import { DEFAULT_LLM_PROVIDER_PREFERENCES, ProviderSecrets } from '../../../models';
 import { LLM_PROVIDERS } from '../../../core/config/llm-providers';
@@ -165,6 +166,10 @@ describe('AiSettingsPageComponent', () => {
     fixture = TestBed.createComponent(AiSettingsPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('stands at the shell\'s left edge, pads nothing inline and caps its width at 800px', () => {
+    expectStandsAtShellEdge(fixture, '.ai-settings-page', '800px');
   });
 
   it('should create', () => {

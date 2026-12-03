@@ -37,6 +37,7 @@ import {
   textLines,
   tokenValue,
   withTheme,
+  expectStandsAtShellEdge,
 } from '../../../../core/services/testing';
 
 /**
@@ -1571,6 +1572,11 @@ describe("ImportHistoryComponent, a record's time of day in its header at a phon
 
   afterEach(() => {
     host?.remove();
+  });
+
+  it('stands at the shell\'s left edge, pads nothing inline and caps its width at 800px', () => {
+    const fixture = TestBed.createComponent(ImportHistoryComponent);
+    expectStandsAtShellEdge(fixture, '.import-history', '800px');
   });
 
   it('keeps the time of day and its AM or PM on one line at every card width from a 320px phone to a 430px one, in en', () => {

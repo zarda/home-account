@@ -44,7 +44,8 @@ import {
   expectPainted,
   inPalette,
   type OptionState,
-  provideNoMotion
+  provideNoMotion,
+  expectStandsAtShellEdge,
 } from '../../core/services/testing';
 import { planWindow } from '../../core/utils/household-plans.utils';
 import { Household, HouseholdBudget, HouseholdMember, HouseholdMembership } from '../../models';
@@ -311,6 +312,10 @@ describe('HouseholdComponent', () => {
     router = TestBed.inject(Router);
     fixture = TestBed.createComponent(HouseholdComponent);
     render();
+  });
+
+  it('stands at the shell\'s left edge, pads nothing inline and caps its width at none', () => {
+    expectStandsAtShellEdge(fixture, '.page-container', 'none');
   });
 
   describe('its connection', () => {

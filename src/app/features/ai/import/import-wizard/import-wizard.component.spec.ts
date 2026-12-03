@@ -59,6 +59,7 @@ import {
   echoTranslation,
   type TranslationStub,
   type Translator,
+  expectStandsAtShellEdge,
 } from '../../../../core/services/testing';
 import { ThemeService } from '../../../../core/services/theme.service';
 import { blankImportRow, joinSentences, splitImportRow } from '../../../../core/utils/import-review.utils';
@@ -3209,6 +3210,10 @@ describe('ImportWizardComponent', () => {
 
       realFixture = TestBed.createComponent(ImportWizardComponent);
       realFixture.detectChanges();
+    });
+
+    it('stands at the shell\'s left edge, pads nothing inline and caps its width at none', () => {
+      expectStandsAtShellEdge(realFixture, '.import-wizard', 'none');
     });
 
     for (const scale of ['1', '1.15', '1.3'] as const) {

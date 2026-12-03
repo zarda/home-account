@@ -35,6 +35,7 @@ import {
   withInlineStyle,
   withScheme,
   withTheme,
+  expectStandsAtShellEdge,
 } from '../../core/services/testing';
 
 describe('SettingsComponent', () => {
@@ -253,6 +254,10 @@ describe('SettingsComponent', () => {
     beforeEach(async () => {
       fixture = await createWithRealTemplate();
       fixture.detectChanges();
+    });
+
+    it('stands at the shell\'s left edge, pads nothing inline and caps its width at 800px', () => {
+      expectStandsAtShellEdge(fixture, '.settings-container', '800px');
     });
 
     const panelTitles = (): string[] =>

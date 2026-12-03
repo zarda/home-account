@@ -27,7 +27,8 @@ import {
   ratio,
   standOnThePage,
   textLines,
-  withTheme
+  withTheme,
+  expectStandsAtShellEdge,
 } from '../../core/services/testing';
 
 describe('DataHubComponent', () => {
@@ -72,6 +73,10 @@ describe('DataHubComponent', () => {
 
     fixture = TestBed.createComponent(DataHubComponent);
     fixture.detectChanges();
+  });
+
+  it('stands at the shell\'s left edge, pads nothing inline and caps its width at none', () => {
+    expectStandsAtShellEdge(fixture, '.page-container', 'none');
   });
 
   it('paints each kind glyph at 3:1 or better at rest and on hover, in both themes', () => {
