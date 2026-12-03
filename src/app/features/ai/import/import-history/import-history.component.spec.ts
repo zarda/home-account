@@ -1498,14 +1498,13 @@ describe("ImportHistoryComponent, a record's time of day in its header at a phon
   const importedAt = new Date(2026, 10, 19, 11, 23);
 
   /**
-   * The card's width on the narrowest phone and on a wide one: 320 and 430
-   * less the shell's 16px gutters and the page's own 16px under 640px. Karma's
-   * window is wider than 640, where the page pads 24px a side, so the host is
-   * the card and 48.
+   * The card's width on a wide phone, 430 less the shell's 16px gutters (the
+   * page pads nothing, so the host is the card), and the narrowest the sweep
+   * goes: 32px under a 320px phone's card, so the header still wraps within
+   * the sweep and the case reads where it would break.
    */
-  const CARD_ON_A_320_PHONE = 256;
+  const NARROWEST_CARD_SWEPT = 256;
   const CARD_ON_A_430_PHONE = 398;
-  const PAGE_PADDING_IN_KARMA = 2 * 24;
 
   const record: ImportHistory = {
     id: 'import1',
@@ -1592,8 +1591,8 @@ describe("ImportHistoryComponent, a record's time of day in its header at a phon
     const wrapped: number[] = [];
     const broken: number[] = [];
     const overflowing: number[] = [];
-    for (let cardWidth = CARD_ON_A_320_PHONE; cardWidth <= CARD_ON_A_430_PHONE; cardWidth += 2) {
-      host.style.width = `${cardWidth + PAGE_PADDING_IN_KARMA}px`;
+    for (let cardWidth = NARROWEST_CARD_SWEPT; cardWidth <= CARD_ON_A_430_PHONE; cardWidth += 2) {
+      host.style.width = `${cardWidth}px`;
       expect(card.getBoundingClientRect().width).withContext('the card takes the width set').toBeCloseTo(cardWidth, 0);
       if (textLines(subtitle) > 1) wrapped.push(cardWidth);
       if (linesOf(subtitle, time) > 1) broken.push(cardWidth);

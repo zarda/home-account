@@ -1,11 +1,11 @@
 @use 'a11y';
+@use 'page';
 
 .settings-container {
   display: flex;
   flex-direction: column;
   gap: 24px;
-  max-width: 800px;
-  margin: 0 auto;
+  @include page.reading-column;
 }
 
 .header-section {

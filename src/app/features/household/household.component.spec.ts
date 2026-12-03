@@ -1835,10 +1835,9 @@ describe('HouseholdComponent', () => {
       await settleRoute();
 
       const page = element().querySelector('.page-container') as HTMLElement;
-      const style = getComputedStyle(page);
-      const left = page.getBoundingClientRect().left + parseFloat(style.paddingInlineStart);
-      const right = page.getBoundingClientRect().right - parseFloat(style.paddingInlineEnd);
-      expect(right - left).withContext('the header is 311px wide').toBeCloseTo(311, 0);
+      const left = page.getBoundingClientRect().left;
+      const right = page.getBoundingClientRect().right;
+      expect(right - left).withContext('the header is 343px wide').toBeCloseTo(343, 0);
 
       const field = element().querySelector('mat-form-field.household-switcher') as HTMLElement;
       const valueBox = switcher()?.querySelector('.mat-mdc-select-value') as HTMLElement;

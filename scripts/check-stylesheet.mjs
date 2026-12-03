@@ -146,7 +146,6 @@ const RECORDED = String.raw`
 .mb-3
 .mb-4
 .mb-6
-.md\:p-6
 .me-2
 .min-w-0
 .mt-1

@@ -43,7 +43,6 @@ import {
   runAxe,
   settleAnimations,
   standOnThePage,
-  styleRules,
   summarizeViolations,
   textLines,
   tokenValue,
@@ -3371,61 +3370,17 @@ describe('ImportWizardComponent', () => {
       }
     });
 
-    it("drops the wizard's own gutter under the phone rule", async () => {
+    it("stands the stepper at the wizard's edges, the page's gutter being the shell's alone", () => {
       const el = realFixture.nativeElement as HTMLElement;
       const wizard = el.querySelector<HTMLElement>('.import-wizard');
       const stepper = el.querySelector<HTMLElement>('.modern-stepper');
       expect(wizard && stepper).withContext('the wizard and its stepper').toBeTruthy();
       if (!wizard || !stepper) return;
 
-      const rules = styleRules();
-      const wizardRulesUnder = (media: string) =>
-        rules.flatMap(({ media: condition, rule }, at) =>
-          condition?.includes(media) && /^\.import-wizard\[[^\]]+\]$/.test(rule.selectorText) ? [{ at, rule }] : []
-        );
-      const phone = wizardRulesUnder('max-width: 599.98px');
-      const padded = wizardRulesUnder('max-width: 768px').filter(({ rule }) => rule.style.paddingLeft !== '');
-      expectOneRule(phone.map(({ rule }) => rule));
-      for (const { at, rule } of phone) {
-        expect(rule.style.paddingInlineStart).withContext("the phone rule's inline padding, start").toBe('0px');
-        expect(rule.style.paddingInlineEnd).withContext("the phone rule's inline padding, end").toBe('0px');
-        expect(rule.style.paddingTop + rule.style.paddingBottom)
-          .withContext("the phone rule's block padding, left to the 768px rule")
-          .toBe('');
-        const before = padded.filter(entry => entry.rule.parentStyleSheet === rule.parentStyleSheet);
-        expect(before.length).withContext("the 768px rule that pads the wizard, in the phone rule's sheet").toBe(1);
-        for (const entry of before) {
-          expect(entry.at)
-            .withContext(
-              "the 768px rule's place in the sheet against the phone rule's: a phone is under both queries and takes " +
-                'the later rule, which the declarations laid inline below cannot show, since they skip the cascade'
-            )
-            .toBeLessThan(at);
-        }
-        const after = rules.filter(
-          ({ media: query, rule: other }, i) =>
-            i > at &&
-            other.parentStyleSheet === rule.parentStyleSheet &&
-            (query === null || query.includes('max-width')) &&
-            /^\.import-wizard\[[^\]]+\]$/.test(other.selectorText)
-        );
-        for (const { media: query, rule: other } of after) {
-          expect(
-            [other.style.paddingLeft, other.style.paddingRight, other.style.paddingInlineStart, other.style.paddingInlineEnd].filter(
-              value => value !== '' && value !== '0px'
-            )
-          )
-            .withContext(`a later rule for the wizard under ${query ?? 'no query'}, which a phone takes after the phone rule`)
-            .toEqual([]);
-        }
-      }
-
-      await underRule(phone[0]?.rule, [wizard], 'the phone rule for the wizard', () => {
-        const outer = wizard.getBoundingClientRect();
-        const inner = stepper.getBoundingClientRect();
-        expect(inner.left).withContext("the stepper's start edge, px, against the wizard's").toBeCloseTo(outer.left, 1);
-        expect(inner.width).withContext("the stepper's width, px, against the wizard's: the page's gutter is the shell's alone").toBeCloseTo(outer.width, 1);
-      });
+      const outer = wizard.getBoundingClientRect();
+      const inner = stepper.getBoundingClientRect();
+      expect(inner.left).withContext("the stepper's start edge, px, against the wizard's").toBeCloseTo(outer.left, 1);
+      expect(inner.width).withContext("the stepper's width, px, against the wizard's").toBeCloseTo(outer.width, 1);
     });
 
     describe('the step header Continue focuses', () => {

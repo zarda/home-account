@@ -1,7 +1,7 @@
+@use 'page';
+
 .page-container {
-  padding: 16px;
-  max-width: 720px;
-  margin: 0 auto;
+  @include page.reading-column;
 }
 
 app-empty-state {

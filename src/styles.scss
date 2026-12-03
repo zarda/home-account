@@ -88,6 +88,7 @@ button.mdc-button {
 }
 
 :root {
+  --page-reading-width: 800px;
   --dialog-width-compact: min(400px, calc(100vw - 32px));
   --dialog-width-standard: min(480px, calc(100vw - 32px));
   --dialog-width-form: min(500px, calc(100vw - 32px));

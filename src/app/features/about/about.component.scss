@@ -1,9 +1,10 @@
+@use 'page';
+
 .about-container {
   display: flex;
   flex-direction: column;
   gap: 24px;
-  max-width: 800px;
-  margin: 0 auto;
+  @include page.reading-column;
   padding-bottom: 24px;
 }
 

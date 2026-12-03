@@ -227,8 +227,6 @@ describe('overflow guard: the AI settings card actions at phone width', () => {
     375: 375 - SCROLLBAR_PX - 2 * LAYOUT_GUTTER_PX,
     320: 320 - SCROLLBAR_PX - 2 * LAYOUT_GUTTER_PX,
   } as const;
-  /** `.main-content`'s padding a side, around each card. */
-  const MAIN_CONTENT_PADDING_PX = 16;
   const GRID_GAP_PX = 16;
   let fixture: ComponentFixture<PageProbeComponent>;
   let host: HTMLElement;
@@ -298,8 +296,8 @@ describe('overflow guard: the AI settings card actions at phone width', () => {
 
   /** A provider card's actions, on the page a `phone` px screen lays out. */
   async function providerActions(phone: keyof typeof PAGE_WIDTH_PX): Promise<HTMLElement> {
-    const card = PAGE_WIDTH_PX[phone] - 2 * MAIN_CONTENT_PADDING_PX;
-    await render(PAGE_WIDTH_PX[phone]);
+    const card = PAGE_WIDTH_PX[phone];
+    await render(card);
     const row = host.querySelector('.provider-card:not(.openrouter-card) mat-card-actions') as HTMLElement;
     expect(row.getBoundingClientRect().width).withContext('the actions row, px').toBeCloseTo(card - 2, 0);
     return row;
@@ -312,8 +310,8 @@ describe('overflow guard: the AI settings card actions at phone width', () => {
    * be the one card a phone shows.
    */
   async function queueActions(phone: keyof typeof PAGE_WIDTH_PX): Promise<HTMLElement> {
-    const card = PAGE_WIDTH_PX[phone] - 2 * MAIN_CONTENT_PADDING_PX;
-    await render(2 * card + GRID_GAP_PX + 2 * MAIN_CONTENT_PADDING_PX);
+    const card = PAGE_WIDTH_PX[phone];
+    await render(2 * card + GRID_GAP_PX);
     const queue = host.querySelector('.queue-icon')!.closest('mat-card') as HTMLElement;
     expect(queue.getBoundingClientRect().width).withContext('the card, px').toBeCloseTo(card, 0);
     return queue.querySelector('mat-card-actions') as HTMLElement;
