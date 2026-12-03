@@ -216,6 +216,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0209](0209-a-missing-provider-has-its-own-failure-type-the-provider-marks-hold-3-to-1-in-dark-and-tc-names-the-provider-once.md) | A missing provider has its own failure type, the provider marks hold 3:1 in dark, and tc names the provider once | Accepted | 2026-12-01 |
 | [0210](0210-a-destructive-button-takes-the-error-role-mapped-once-in-the-theme.md) | A destructive button takes the error role, mapped once in the theme | Accepted | 2026-12-03 |
 | [0211](0211-a-dialog-is-the-phones-width-and-above-it-takes-a-named-size-from-one-config.md) | A dialog is the phone's width, and above it takes a named size from one config | Accepted | 2026-12-03 |
+| [0212](0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md) | A page stands in the shell's frame at one left edge, with one reading column and one title, and the totals follow their own width | Accepted | 2026-12-03 |
 
 ## What belongs here
 
