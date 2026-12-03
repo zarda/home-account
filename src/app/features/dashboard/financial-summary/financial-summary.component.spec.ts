@@ -212,7 +212,10 @@ describe('FinancialSummaryComponent', () => {
       return { host, cards: Array.from(host.querySelectorAll<HTMLElement>('.stat-card')) };
     }
 
-    for (const widthPx of [280, 552, 711, 712, 1000]) {
+    /** 720px is the strip a 768px tablet leaves without a scrollbar's width taken out; 712px is the same tablet, and a 1024px desktop window, with one. */
+    const STRIP_WIDTHS_PX = [280, 552, 711, 712, 720, 1000];
+
+    for (const widthPx of STRIP_WIDTHS_PX) {
       it(`lays the three cards in one row or one column, never two and one, in a ${widthPx} px strip`, () => {
         const { cards } = renderAt(widthPx);
         expect(cards.length).toBe(3);
