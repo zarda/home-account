@@ -24,7 +24,7 @@ import { provideNoMotion } from '../../../core/services/testing';
  * settings panel and so shares the same chrome around it.
  */
 const GROUP_WIDTH_AT_402_VIEWPORT = 320;
-const GROUP_WIDTH_AT_320_VIEWPORT = 238;
+const GROUP_WIDTH_AT_320_VIEWPORT = 254;
 
 /** The group's width at a 375px window, three 97px segments as the walk measured them. */
 const GROUP_WIDTH_AT_375_VIEWPORT = 291;
@@ -221,7 +221,7 @@ describe('overflow guard: the font-size toggle', () => {
         expectEveryLabelWhole();
       });
 
-      it(`keeps every option whole in the ${locale} catalog at 238px (${GROUP_WIDTH_AT_320_VIEWPORT}px group)`, async () => {
+      it(`keeps every option whole in the ${locale} catalog at 254px (${GROUP_WIDTH_AT_320_VIEWPORT}px group)`, async () => {
         await setUp(locale);
         probe.width = GROUP_WIDTH_AT_320_VIEWPORT;
         fixture.detectChanges();

@@ -1,3 +1,5 @@
+@use 'breakpoints' as bp;
+
 .category-manager {
   display: flex;
   flex-direction: column;
@@ -108,5 +110,12 @@
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
+  }
+}
+
+@include bp.mobile {
+  .category-item {
+    padding: 8px;
+    gap: 8px;
   }
 }
