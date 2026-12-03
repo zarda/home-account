@@ -597,4 +597,53 @@ describe('GoalProgressCardComponent, through its own template', () => {
       });
     }
   });
+
+  describe('at the 280px the Goals tab gives a card in a 320px window, at the largest text', () => {
+    const face = "Verdana, 'DejaVu Sans', sans-serif";
+    const root = document.documentElement;
+    let scaleBefore = '';
+
+    /** Figures as the tc locale writes US dollars, the longest prefix the three languages give. */
+    const prefixed = (amount: number) => `US$${amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+
+    beforeEach(() => {
+      const host = el();
+      host.style.display = 'block';
+      host.style.width = '280px';
+      host.style.fontFamily = face;
+      for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-medium-font', '--mat-sys-label-large-font']) {
+        host.style.setProperty(token, face);
+      }
+      scaleBefore = root.style.getPropertyValue('--app-font-scale');
+      root.style.setProperty('--app-font-scale', '1.3');
+      (TestBed.inject(CurrencyService) as jasmine.SpyObj<CurrencyService>).formatCurrency.and.callFake(prefixed);
+    });
+
+    afterEach(() => {
+      if (scaleBefore) root.style.setProperty('--app-font-scale', scaleBefore);
+      else root.style.removeProperty('--app-font-scale');
+    });
+
+    const figures: [number, number][] = [[300, 300], [6250, 10000], [1200, 4800], [1250000, 2000000]];
+
+    for (const [contributed, target] of figures) {
+      it(`keeps ${prefixed(contributed)} of ${prefixed(target)} and its percentage on the card, each figure whole`, () => {
+        card({ contributedAmount: contributed, targetAmount: target });
+
+        const line = el().querySelector<HTMLElement>('.progress-line')!;
+        const edge = line.getBoundingClientRect();
+        expect(line.scrollWidth).withContext('the line holds its figures').toBeLessThanOrEqual(line.clientWidth);
+        for (const part of Array.from(line.children)) {
+          const name = part.textContent?.trim();
+          const box = part.getBoundingClientRect();
+          expect(textLines(part)).withContext(`"${name}" lines`).toBe(1);
+          expect(box.left).withContext(`"${name}" starts on the line`).toBeGreaterThanOrEqual(edge.left - 0.5);
+          expect(box.right).withContext(`"${name}" ends on the line`).toBeLessThanOrEqual(edge.right + 0.5);
+        }
+        expect(line.querySelector('.percentage')!.getBoundingClientRect().right)
+          .withContext("the percentage ends its line at the card's edge")
+          .toBeCloseTo(edge.right, 0);
+      });
+    }
+  });
 });
