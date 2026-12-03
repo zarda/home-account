@@ -13,6 +13,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { provideAppDialogs } from '../../../core/config/dialog.config';
 import {
   accessibleName,
+  CATALOGS,
   catalogTranslationStub,
   closeEveryDialog,
   createTranslationStub,
@@ -21,11 +22,13 @@ import {
   hoverValue,
   pressMenuEntry,
   provideNoMotion,
+  rulesUnder,
   runAxe,
   settleAnimations,
   standOnThePage,
   summarizeViolations,
   tokenValue,
+  underRule,
   withTheme,
 } from '../../../core/services/testing';
 
@@ -815,6 +818,116 @@ describe('CategoryManagerComponent, through its own template', () => {
           });
         }
       }
+    });
+  });
+
+  describe("a row's words whole, the manager 264px wide as at a 320px window under the phone rule", () => {
+    const PHONE = 'max-width: 599.98px';
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+    const MANAGER_WIDTH = 264;
+    const keys = Object.keys(CATALOGS.en.categoryNames);
+    const defaults: Category[] = keys.map((key, index) => ({
+      ...mockCategoryList[0],
+      id: `default-${key}`,
+      name: `categoryNames.${key}`,
+      isDefault: true,
+      order: index,
+    }));
+
+    afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
+
+    const rowRule = () =>
+      rulesUnder(PHONE, (selector) => /\.category-item(?![\w-])/.test(selector) && !/:hover|cdk-drag/.test(selector))[0];
+
+    /** The width of `node`'s text on one line, as a copy of it laid out `nowrap` beside it. */
+    function oneLineWidth(node: HTMLElement, text: string): number {
+      const probe = node.cloneNode(false) as HTMLElement;
+      probe.textContent = text;
+      probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;width:max-content;flex:none';
+      node.parentElement?.appendChild(probe);
+      const width = probe.getBoundingClientRect().width;
+      probe.remove();
+      return width;
+    }
+
+    /** How many lines the characters `start` to `end` of `node`'s text are laid out on. */
+    function linesOf(node: HTMLElement, start: number, end: number): number {
+      const text = node.firstChild as Text;
+      const range = document.createRange();
+      range.setStart(text, start);
+      range.setEnd(text, end);
+      return new Set(Array.from(range.getClientRects()).filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
+    }
+
+    /** Each word of `text` a break inside it would split: a spaced word, or a Latin run among CJK characters. */
+    function wordsOf(text: string): { word: string; start: number }[] {
+      return Array.from(text.matchAll(/[^\s]+/g)).flatMap((match) => {
+        const spaced = { word: match[0], start: match.index ?? 0 };
+        if (!/[\u3000-\u9fff\uff00-\uffef]/.test(spaced.word)) return [spaced];
+        return Array.from(spaced.word.matchAll(/[A-Za-z0-9]+/g)).map((run) => ({
+          word: run[0],
+          start: spaced.start + (run.index ?? 0),
+        }));
+      });
+    }
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      for (const scale of [1, 1.3]) {
+        describe(`in ${locale} at text size ${scale}`, () => {
+          let broken: string[];
+          let badgeBroken: string[];
+          let columnWidth: number;
+
+          beforeEach(async () => {
+            document.documentElement.style.setProperty('--app-font-scale', String(scale));
+            Object.assign(translation, catalogTranslationStub(locale));
+            setUp(defaults);
+            const manager = el().querySelector('.category-manager') as HTMLElement;
+            manager.style.width = `${MANAGER_WIDTH}px`;
+            manager.style.fontFamily = FACE;
+            for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-medium-font', '--mat-sys-label-large-font']) {
+              manager.style.setProperty(token, FACE);
+            }
+            broken = [];
+            badgeBroken = [];
+            await underRule(rowRule(), rows(), 'the phone rule for a category row', () => {
+              columnWidth = (rows()[0].querySelector('.category-info') as HTMLElement).clientWidth;
+              for (const row of rows()) {
+                const info = row.querySelector('.category-info') as HTMLElement;
+                const column = info.clientWidth;
+                const name = row.querySelector('.category-name') as HTMLElement;
+                const text = name.textContent ?? '';
+                for (const { word, start } of wordsOf(text)) {
+                  if (oneLineWidth(name, word) > column) continue;
+                  if (linesOf(name, start, start + word.length) > 1) broken.push(`${text} / ${word}`);
+                }
+                const badge = row.querySelector('.default-badge') as HTMLElement;
+                const badgeText = badge.textContent ?? '';
+                if (oneLineWidth(badge, badgeText) <= column && linesOf(badge, 0, badgeText.length) > 1) {
+                  badgeBroken.push(`${text} / ${badgeText}`);
+                }
+              }
+            });
+          });
+
+          it('keeps every word of every default name on one line unless the word alone is wider than the column', () => {
+            expect(columnWidth).withContext("the name's column, px").toBeGreaterThan(0);
+            expect(broken).withContext(`names with a word split inside it, in a ${columnWidth}px column`).toEqual([]);
+          });
+
+          it("keeps the Default badge's word on one line whenever it fits the column", () => {
+            expect(badgeBroken).withContext(`badges split inside their word, in a ${columnWidth}px column`).toEqual([]);
+          });
+        });
+      }
+    }
+
+    it('pads a row 8px with an 8px gap under the phone query', () => {
+      setUp(defaults.slice(0, 1));
+      const rule = rowRule();
+      expect(rule).withContext('the phone rule for a category row').toBeDefined();
+      expect(rule?.style.padding).toBe('8px');
+      expect(rule?.style.gap).toBe('8px');
     });
   });
 

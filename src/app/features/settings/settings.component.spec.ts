@@ -317,6 +317,18 @@ describe('SettingsComponent', () => {
     });
   });
 
+  describe("a panel's body under the phone rule", () => {
+    it('pads 12px a side and keeps its 20px bottom', () => {
+      const rules = rulesUnder('max-width: 599.98px', /mat-expansion-panel-body/);
+      expect(rules.length).withContext('the phone rule for the panel body').toBeGreaterThan(0);
+      for (const rule of rules) {
+        expect(rule.style.paddingLeft).withContext('padding-left').toBe('12px');
+        expect(rule.style.paddingRight).withContext('padding-right').toBe('12px');
+        expect(rule.style.paddingBottom || '20px').withContext('padding-bottom').toBe('20px');
+      }
+    });
+  });
+
   describe('Sign out under the phone rule', () => {
     const PHONE = 'max-width: 480px';
 
