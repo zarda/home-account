@@ -36,15 +36,16 @@ import {
  * be wrong.
  *
  * The two group widths are the same two device viewports the defect was
- * measured on, translated into the group's own clientWidth: 320 is the
- * group's clientWidth measured directly in the browser at the 402px (iPhone
- * 17) viewport; the settings page's own chrome around the group (the
- * shell's content padding plus the expansion panel body padding) is a fixed
- * px amount that does not change between viewports, so the same 82px
- * (402 - 320) gap, less the 16px the panel body gives back to a phone (12px a side
- * where it was 20px), carries over to the 320px viewport, giving 254.
+ * measured on, translated into the group's own clientWidth: 336 is the
+ * group's clientWidth at the 402px (iPhone 17) viewport, 16px more than the
+ * 320 measured directly in the browser while the panel body padded 20px a
+ * side, now that it pads 12px a side on a phone. The settings page's own
+ * chrome around the group (the shell's content padding plus the expansion
+ * panel body padding) is a fixed px amount that does not change between
+ * viewports, so the same 66px (402 - 336) gap carries over to the 320px
+ * viewport, giving 254.
  */
-const GROUP_WIDTH_AT_402_VIEWPORT = 320;
+const GROUP_WIDTH_AT_402_VIEWPORT = 336;
 const GROUP_WIDTH_AT_320_VIEWPORT = 254;
 /** The floor a group is narrowed to when a case needs a label wrapped and the runner's face is too narrow to wrap it at 320px's width. */
 const NARROWEST_WRAPPING_GROUP = 150;
