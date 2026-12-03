@@ -17490,6 +17490,50 @@ is armed ([ADR 0209](ADR/0209-a-missing-provider-has-its-own-failure-type-the-pr
    stored keys *已設定 AI 供應商的加密金鑰*; `/import/history`'s
    no-provider record *尚未設定 AI 供應商*; and no page's text holds 服務商.
 
+**The first run of journeys 138 to 141, on 2026-12-04,** drove them in the
+desktop browser pane against the emulators without the functions emulator,
+on the household and audit seeds, as Alex. The pane was hidden throughout
+([In a hidden pane](#in-a-hidden-pane)): a screenshot came before every
+reading of a size, every press was a script's click, and the readings are
+diagnostic-grade. All four pass on the final tree. The run found five
+defects and fixed each with a spec that failed first, and read each fix
+again in the pane: the three totals stood in one column in a 768px window
+and a 1024px one, their strip being 712px where the rule asked for 720 (now
+a row from 712px, journey 140's step 3); *Accommodation* broke inside the
+word in the category manager at 320px (the name's column is now 122px and
+its row's gaps 6px, step 4); a goal card's figures ran 24px past the card in
+Traditional Chinese at text size 1.3, and the tab scrolled sideways (now
+they wrap, step 5); the amount's label was cut beside the currency in the
+budget form and the goal form at 320px (now the amount takes its row,
+journey 139's step 5); and a checklist item's name label was cut in the goal
+form at 320px and 1.3 (now the name takes its row, journey 141's step 7).
+It read three things it did not fix: in Traditional Chinese at 1.3 a goal
+card's date wraps between 月 and 日, a wrap and not a cut; in the goal form
+at 1.3 *Purchase list* stands against *Add item* with no gap and nothing
+cut; and at 390px in English at 1.3 the bar's *Transactions* link is about
+6px wider than the other three, as it was before. A probe that pressed
+every button on `/data` pressed its two export buttons, on the seeds' data;
+nothing was saved. No request to a vendor was seen: at the end the tab held
+no `https` request, and the last page's 229 went to the app and to the
+Firestore and Auth emulators; the tab had dropped the earlier ones unread.
+
+The final tree was read again the same day, in the same venue, one screen
+or more per journey. For 138, the Danger Zone at 1024px in light, stroked at
+6.46:1 with *Start Smart Import* still primary at 6.48:1, and a row's delete
+confirm at 320px, filled at 6.46:1. For 139, *Edit Transaction* and that
+confirm at left 0 and 320px wide, and the recurring form at 560px, its
+fields as wide as the content's 504px: review had read a 450px cap there,
+and its fix was part of what this reading read. For 140, `/dashboard` at
+320px, its first block at the wrapper's edge and 280px wide; the totals at
+1024px, three in a row, the strip 712px and each card 226.7px; and search
+history's empty state, held in the page with no record deleted, as wide as
+its page at 320, 756 and 1024px with nothing scrolling sideways. For 141,
+at 320px, the period strip 181.9px in its 182px scroller and the bar's
+*Add* 48 by 48 and round. What neither reading reached is under each
+journey. The teardown cleared the origin, its five databases, its local and
+session keys and its service worker, and the session file was deleted. The
+screenshots are kept out of the repository.
+
 ### 138. Destructive buttons in the error role
 
 **Emulators**, as Alex, at a desktop width, in English, in light, dark and
