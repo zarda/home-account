@@ -822,10 +822,13 @@ describe('CategoryManagerComponent, through its own template', () => {
     });
   });
 
-  describe("a row's words whole, the manager 264px wide as at a 320px window under the phone rule", () => {
+  describe("a row's words whole, the manager 256px wide as at a 320px window under the phone rule", () => {
     const PHONE = 'max-width: 599.98px';
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
-    const MANAGER_WIDTH = 264;
+    /** A 320px window leaves the shell 280px while the page scrolls, its scrollbar being 8px, and a Settings panel's body pads 12px a side on a phone. */
+    const MANAGER_WIDTH = 256;
+    /** The row's 12px padding and gaps left the name's column 96px of this manager, and 90px at the largest text. */
+    const NAME_COLUMN_FLOOR = 104;
     const keys = Object.keys(CATALOGS.en.categoryNames);
     const defaults: Category[] = keys.map((key, index) => ({
       ...mockCategoryList[0],
@@ -909,6 +912,10 @@ describe('CategoryManagerComponent, through its own template', () => {
                 }
               }
             });
+          });
+
+          it("gives the name's column at least 104px of the row", () => {
+            expect(columnWidth).withContext("the name's column, px").toBeGreaterThanOrEqual(NAME_COLUMN_FLOOR);
           });
 
           it('keeps every word of every default name on one line unless the word alone is wider than the column', () => {
