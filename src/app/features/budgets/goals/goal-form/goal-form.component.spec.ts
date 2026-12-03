@@ -602,4 +602,98 @@ describe('GoalFormComponent, through its own template', () => {
       });
     }
   });
+
+  describe("a checklist item's row, as the dialog gives it at a phone and at a desktop", () => {
+    /** The dialog in a 320 px window: its row is 272 px at the default text size. */
+    const PHONE_320_PX = 320;
+    /** The dialog's own width at its call site, the roomy size. */
+    const DESKTOP_DIALOG_PX = 520;
+    const EXTRA_LARGE = 1.3;
+    const LOCALES = ['en', 'ja', 'tc'] as const;
+    type Locale = (typeof LOCALES)[number];
+
+    const itemRow = () => el().querySelector<HTMLElement>('.item-row');
+    const nameField = () => itemRow()?.querySelector<HTMLElement>('mat-form-field:first-child') ?? null;
+    const amountField = () => itemRow()?.querySelector<HTMLElement>('mat-form-field:nth-child(2)') ?? null;
+    const removeButton = () => itemRow()?.querySelector<HTMLElement>('button') ?? null;
+    const rootFontPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
+
+    afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
+
+    async function renderAt(widthPx: number, locale: Locale, scale?: number): Promise<void> {
+      if (scale !== undefined) document.documentElement.style.setProperty('--app-font-scale', String(scale));
+      await render({ mode: 'add' }, catalogTranslationStub(locale));
+      const host = el();
+      host.style.display = 'block';
+      host.style.width = `${widthPx}px`;
+      host.querySelector<HTMLElement>('mat-dialog-content')?.style.setProperty('display', 'block');
+      pinToggleFace(host);
+      host.querySelector<HTMLButtonElement>('.items-header button')?.click();
+      fixture.detectChanges();
+      settleAnimations(document);
+    }
+
+    function expectLabelWhole(field: HTMLElement | null, key: string, locale: Locale, context: string): void {
+      const label = field?.querySelector<HTMLElement>('.mdc-floating-label') ?? null;
+      expect(label).withContext(`${context}: the label of ${key}`).not.toBeNull();
+      if (!label) return;
+      expect(label.textContent?.trim())
+        .withContext(`${context}: the label's words`)
+        .toBe(catalogTranslator(locale, { strict: true })(key));
+      expect(label.clientWidth).withContext(`${context}: ${key}'s box, px`).toBeGreaterThan(0);
+      expect(label.scrollWidth)
+        .withContext(`${context}: ${key}'s words, px, against its box`)
+        .toBeLessThanOrEqual(label.clientWidth);
+    }
+
+    function expectLabelsWhole(locale: Locale, context: string): void {
+      expectLabelWhole(nameField(), 'goal.itemName', locale, context);
+      expectLabelWhole(amountField(), 'goal.itemAmount', locale, context);
+    }
+
+    function expectOneLine(locale: Locale, context: string): void {
+      const name = nameField()?.getBoundingClientRect();
+      const amount = amountField()?.getBoundingClientRect();
+      const remove = removeButton()?.getBoundingClientRect();
+      expect(name && amount && remove).withContext(`${context}: the three`).toBeTruthy();
+      if (!name || !amount || !remove) return;
+      expect(Math.abs(amount.top - name.top)).withContext(`${context}: the amount's top, px, from the name's`).toBeLessThanOrEqual(0.5);
+      expect(remove.top).withContext(`${context}: the button's top, px, against the name's bottom`).toBeLessThan(name.bottom);
+      expectLabelsWhole(locale, context);
+    }
+
+    function expectStacked(locale: Locale, context: string): void {
+      const row = itemRow()?.getBoundingClientRect();
+      const name = nameField()?.getBoundingClientRect();
+      const amount = amountField()?.getBoundingClientRect();
+      const remove = removeButton()?.getBoundingClientRect();
+      expect(row && name && amount && remove).withContext(`${context}: the row and its three`).toBeTruthy();
+      if (!row || !name || !amount || !remove) return;
+      expect(amount.top).withContext(`${context}: the amount's top, px, against the name's bottom`).toBeGreaterThanOrEqual(name.bottom - 0.5);
+      expect(name.width).withContext(`${context}: the name's width, px, against the row's`).toBeCloseTo(row.width, 1);
+      expect(remove.top).withContext(`${context}: the button's top, px, against the name's bottom`).toBeGreaterThanOrEqual(name.bottom - 0.5);
+      expect(remove.right).withContext(`${context}: the button's right, px, against the row's`).toBeLessThanOrEqual(row.right + 0.5);
+      expect(remove.width).withContext(`${context}: the button's width, px`).toBeGreaterThanOrEqual(40);
+      expect(remove.height).withContext(`${context}: the button's height, px`).toBeGreaterThanOrEqual(40);
+      expectLabelsWhole(locale, context);
+    }
+
+    for (const locale of LOCALES) {
+      it(`keeps the name, the amount and the delete button on one line in a ${PHONE_320_PX} px dialog, each label whole, in ${locale} (pin)`, async () => {
+        await renderAt(PHONE_320_PX, locale);
+        expectOneLine(locale, `${locale} at ${PHONE_320_PX} px`);
+      });
+
+      it(`stacks the name over the amount and the delete button in a ${PHONE_320_PX} px dialog at text size ${EXTRA_LARGE}, each label whole, in ${locale}`, async () => {
+        await renderAt(PHONE_320_PX, locale, EXTRA_LARGE);
+        expect(rootFontPx()).withContext('the root font, px').toBeCloseTo(16 * EXTRA_LARGE, 1);
+        expectStacked(locale, `${locale} at ${PHONE_320_PX} px, size ${EXTRA_LARGE}`);
+      });
+
+      it(`keeps the name, the amount and the delete button on one line in a desktop's ${DESKTOP_DIALOG_PX} px dialog, in ${locale} (pin)`, async () => {
+        await renderAt(DESKTOP_DIALOG_PX, locale);
+        expectOneLine(locale, `${locale} at ${DESKTOP_DIALOG_PX} px`);
+      });
+    }
+  });
 });
