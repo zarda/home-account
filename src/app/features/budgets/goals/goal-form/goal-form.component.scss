@@ -1,7 +1,12 @@
+@use 'amount-row' as ar;
 @use 'toggle-row' as tr;
 
 .goal-form-dialog {
   min-width: 0;
+}
+
+.amount-row {
+  @include ar.stacking;
 }
 
 .kind-row {
