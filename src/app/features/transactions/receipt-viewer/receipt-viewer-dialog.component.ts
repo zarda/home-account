@@ -21,6 +21,7 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { FocusContext, FocusOptions, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 import { Transaction, receiptImageSlots } from '../../../models';
+import { dialogSize } from '../../../core/config/dialog.config';
 
 /** One hint id per viewer, so a description never resolves to another dialog's hint. */
 let hintSeq = 0;
@@ -51,7 +52,7 @@ export function openReceiptViewer(
   data: ReceiptViewerDialogData
 ): MatDialogRef<ReceiptViewerDialogComponent> {
   return dialog.open(ReceiptViewerDialogComponent, {
-    width: 'min(720px, calc(100vw - 32px))',
+    ...dialogSize('viewer'),
     data,
   });
 }

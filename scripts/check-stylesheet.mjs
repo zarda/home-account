@@ -122,7 +122,6 @@ const RECORDED = String.raw`
 .gap-3
 .gap-4
 .grid
-.grid-cols-1
 .grow
 .h-12
 .h-16
@@ -137,7 +136,6 @@ const RECORDED = String.raw`
 .justify-between
 .justify-center
 .leading-none
-.lg\:grid-cols-3
 .lowercase
 .max-w-sm
 .mb-0
@@ -146,7 +144,6 @@ const RECORDED = String.raw`
 .mb-3
 .mb-4
 .mb-6
-.md\:p-6
 .me-2
 .min-w-0
 .mt-1
@@ -173,7 +170,6 @@ const RECORDED = String.raw`
 .select-all
 .shadow
 .shrink
-.sm\:grid-cols-2
 .space-y-2
 .static
 .table

@@ -42,6 +42,7 @@ import { TabStripScrollDirective } from '../../shared/directives/tab-strip-scrol
 import { AccessibilityService } from '../../core/services/accessibility.service';
 import { tabIndexFromParam } from '../../core/utils/tab-query-param.utils';
 import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-rendered';
+import { dialogSize } from '../../core/config/dialog.config';
 
 /** The tab strip's sections, in the order the template lays them out. */
 export const BUDGET_TABS = ['budgets', 'recurring', 'goals'] as const;
@@ -188,8 +189,6 @@ export class BudgetsComponent implements OnInit, OnDestroy {
 
   openAddDialog(): void {
     const dialogRef = this.dialog.open(BudgetFormComponent, {
-      width: '480px',
-      maxWidth: '95vw',
       disableClose: true,
       data: { mode: 'add' } as BudgetFormDialogData,
     });
@@ -199,8 +198,6 @@ export class BudgetsComponent implements OnInit, OnDestroy {
 
   openEditDialog(budget: Budget): void {
     const dialogRef = this.dialog.open(BudgetFormComponent, {
-      width: '480px',
-      maxWidth: '95vw',
       disableClose: true,
       data: { mode: 'edit', budget } as BudgetFormDialogData,
     });
@@ -210,7 +207,7 @@ export class BudgetsComponent implements OnInit, OnDestroy {
 
   confirmDelete(budget: Budget): void {
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
-      width: '400px',
+      ...dialogSize('compact'),
       data: {
         title: this.translationService.t('budget.deleteBudget'),
         message: this.translationService.t('budget.deleteConfirmMessage', { name: budget.name }),

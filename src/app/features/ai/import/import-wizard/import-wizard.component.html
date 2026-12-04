@@ -1,13 +1,9 @@
 <div class="import-wizard">
-  <header class="wizard-header">
-    <button mat-icon-button (click)="goBack()" class="back-button" [disabled]="isImporting()" [attr.aria-label]="'import.backToTransactions' | translate">
+  <app-page-header titleKey="import.title" subtitleKey="import.smartImportDescription" class="block mb-4">
+    <button header-leading mat-icon-button (click)="goBack()" [disabled]="isImporting()" [attr.aria-label]="'import.backToTransactions' | translate">
       <mat-icon>arrow_back</mat-icon>
     </button>
-    <div class="header-content">
-      <h1>{{ 'import.title' | translate }}</h1>
-      <p class="subtitle">{{ 'import.smartImportDescription' | translate }}</p>
-    </div>
-  </header>
+  </app-page-header>
 
   <ul class="features-list" role="list">
     <li>

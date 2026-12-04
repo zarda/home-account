@@ -16,9 +16,15 @@ import { ReminderService } from '../../../core/services/reminder.service';
 import { WeeklyRecapService } from '../../../core/services/weekly-recap.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { CurrencyService } from '../../../core/services/currency.service';
-import { AccessibilityService } from '../../../core/services/accessibility.service';
-import { FONT_SCALES, RateSource } from '../../../models';
-import { provideNoMotion, settleAnimations, styleRules, textLines } from '../../../core/services/testing';
+import { RateSource } from '../../../models';
+import {
+  atExtraLarge as sharedAtExtraLarge,
+  expectLabelWhole as sharedExpectLabelWhole,
+  provideNoMotion,
+  settleAnimations,
+  styleRules,
+  textLines,
+} from '../../../core/services/testing';
 
 /**
  * The theme toggle at the Extra large font scale on a phone.
@@ -30,15 +36,17 @@ import { provideNoMotion, settleAnimations, styleRules, textLines } from '../../
  * be wrong.
  *
  * The two group widths are the same two device viewports the defect was
- * measured on, translated into the group's own clientWidth: 320 is the
- * group's clientWidth measured directly in the browser at the 402px (iPhone
- * 17) viewport; the settings page's own chrome around the group (the
- * shell's content padding plus the expansion panel body padding) is a fixed
- * px amount that does not change between viewports, so the same 82px
- * (402 - 320) gap carries over to the 320px viewport, giving 238.
+ * measured on, translated into the group's own clientWidth: 336 is the
+ * group's clientWidth at the 402px (iPhone 17) viewport, 16px more than the
+ * 320 measured directly in the browser while the panel body padded 20px a
+ * side, now that it pads 12px a side on a phone. The settings page's own
+ * chrome around the group (the shell's content padding plus the expansion
+ * panel body padding) is a fixed px amount that does not change between
+ * viewports, so the same 66px (402 - 336) gap carries over to the 320px
+ * viewport, giving 254.
  */
-const GROUP_WIDTH_AT_402_VIEWPORT = 320;
-const GROUP_WIDTH_AT_320_VIEWPORT = 238;
+const GROUP_WIDTH_AT_402_VIEWPORT = 336;
+const GROUP_WIDTH_AT_320_VIEWPORT = 254;
 /** The floor a group is narrowed to when a case needs a label wrapped and the runner's face is too narrow to wrap it at 320px's width. */
 const NARROWEST_WRAPPING_GROUP = 150;
 
@@ -192,40 +200,13 @@ describe('overflow guard: the theme toggle', () => {
     return group().querySelectorAll('mat-button-toggle')[index] as HTMLElement;
   }
 
-  /**
-   * The real reason the defect brief cites: the group clips its content
-   * (scrollWidth past clientWidth), or the selected label's own right edge
-   * lands past its segment's right edge — same failure, read two ways.
-   */
   function expectLabelWhole(value: 'light' | 'dark' | 'system'): void {
-    const g = group();
-    expect(g.scrollWidth)
-      .withContext(`${value}: group scrollWidth vs clientWidth`)
-      .toBeLessThanOrEqual(g.clientWidth + 1);
-
-    const segment = segmentFor(value);
-    const label = segment.querySelector('.mat-button-toggle-label-content') as HTMLElement;
-    expect(label.getBoundingClientRect().right)
-      .withContext(`${value}: label right edge vs segment right edge`)
-      .toBeLessThanOrEqual(segment.getBoundingClientRect().right + 1);
+    sharedExpectLabelWhole(group(), segmentFor(value), value);
   }
 
   describe('at the Extra large font scale', () => {
-    /**
-     * Sets the Extra large scale through the AccessibilityService the page
-     * builds and reads the root font-size it gives, once the transitions
-     * the scale started are finished. A scale stamped on `<html>` by hand
-     * before the page is built does not hold: the service's first pass at the
-     * default scale takes it off, and the case measures at 16px. The service
-     * puts back the scale it found once its injector goes.
-     */
     function atExtraLarge(): void {
-      TestBed.inject(AccessibilityService).setFontScale(FONT_SCALES[2]);
-      fixture.detectChanges();
-      settleAnimations(document);
-      expect(getComputedStyle(document.documentElement).fontSize)
-        .withContext('the root font-size at the Extra large scale, 16px × 1.3')
-        .toBe('20.8px');
+      sharedAtExtraLarge(fixture);
     }
 
     for (const locale of ['en', 'ja', 'tc'] as const) {

@@ -12,7 +12,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { firstValueFrom } from 'rxjs';
 
 import { accessibleName, closeEveryDialog, pressMenuEntry, provideNoMotion } from '../services/testing';
-import { provideAppDialogs } from './dialog.config';
+import { DIALOG_SIZES, dialogSize, provideAppDialogs } from './dialog.config';
 
 @Component({
   selector: 'app-dialog-config-body',
@@ -83,11 +83,23 @@ describe('provideAppDialogs', () => {
       delayFocusTrap: material.delayFocusTrap,
     };
 
-    expect(app.width).toBe('min(480px, calc(100vw - 32px))');
-    expect(app.maxWidth).toBe('calc(100vw - 32px)');
+    expect(app.width).toBe('var(--dialog-width-standard)');
+    expect(app.maxWidth).toBe('var(--dialog-max-width)');
     expect(rest).withContext("every other key is Material's own, present").toEqual(material);
     expect(app.delayFocusTrap).withContext('focus enters a dialog as it renders').toBe(false);
   });
+});
+
+describe('dialogSize', () => {
+  it('names the six sizes the stylesheet declares', () => {
+    expect([...DIALOG_SIZES]).toEqual(['compact', 'standard', 'form', 'roomy', 'wide', 'viewer']);
+  });
+
+  for (const name of ['compact', 'standard', 'form', 'roomy', 'wide', 'viewer'] as const) {
+    it(`gives ${name} its variable, and nothing else`, () => {
+      expect(dialogSize(name)).toEqual({ width: `var(--dialog-width-${name})` });
+    });
+  }
 });
 
 describe("a dialog opened under provideAppDialogs (Material's container)", () => {
@@ -115,16 +127,21 @@ describe("a dialog opened under provideAppDialogs (Material's container)", () =>
     expect(accessibleName(container)).toBe('Rename the account');
   });
 
-  it('lets a per-open width replace the default but not the max width (pin)', async () => {
-    const container = await open({ width: '720px' });
+  it('lets a named size replace the default width but not the max width (pin)', async () => {
+    const container = await open({ ...dialogSize('viewer') });
     const pane = container.closest<HTMLElement>('.cdk-overlay-pane');
-    const gutter = document.createElement('div').style;
-    gutter.maxWidth = 'calc(100vw - 32px)';
 
-    expect(gutter.maxWidth).withContext('the browser reads the max width').not.toBe('');
     expect(pane).withContext('the overlay pane').not.toBeNull();
-    expect(pane!.style.width).toBe('720px');
-    expect(pane!.style.maxWidth).toBe(gutter.maxWidth);
+    expect(pane!.style.width).toBe('var(--dialog-width-viewer)');
+    expect(pane!.style.maxWidth).toBe('var(--dialog-max-width)');
+  });
+
+  it('opens at the standard width when it names none', async () => {
+    const container = await open();
+    const pane = container.closest<HTMLElement>('.cdk-overlay-pane');
+
+    expect(pane!.style.width).toBe('var(--dialog-width-standard)');
+    expect(pane!.style.maxWidth).toBe('var(--dialog-max-width)');
   });
 
   it("hands focus back to the menu's trigger once a dialog its entry opened has gone", async () => {

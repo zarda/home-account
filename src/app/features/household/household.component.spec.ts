@@ -44,7 +44,8 @@ import {
   expectPainted,
   inPalette,
   type OptionState,
-  provideNoMotion
+  provideNoMotion,
+  expectStandsAtShellEdge,
 } from '../../core/services/testing';
 import { planWindow } from '../../core/utils/household-plans.utils';
 import { Household, HouseholdBudget, HouseholdMember, HouseholdMembership } from '../../models';
@@ -311,6 +312,10 @@ describe('HouseholdComponent', () => {
     router = TestBed.inject(Router);
     fixture = TestBed.createComponent(HouseholdComponent);
     render();
+  });
+
+  it('stands at the shell\'s left edge, pads nothing inline and caps its width at none', () => {
+    expectStandsAtShellEdge(fixture, '.page-container', 'none');
   });
 
   describe('its connection', () => {
@@ -1835,10 +1840,9 @@ describe('HouseholdComponent', () => {
       await settleRoute();
 
       const page = element().querySelector('.page-container') as HTMLElement;
-      const style = getComputedStyle(page);
-      const left = page.getBoundingClientRect().left + parseFloat(style.paddingInlineStart);
-      const right = page.getBoundingClientRect().right - parseFloat(style.paddingInlineEnd);
-      expect(right - left).withContext('the header is 311px wide').toBeCloseTo(311, 0);
+      const left = page.getBoundingClientRect().left;
+      const right = page.getBoundingClientRect().right;
+      expect(right - left).withContext('the header is 343px wide').toBeCloseTo(343, 0);
 
       const field = element().querySelector('mat-form-field.household-switcher') as HTMLElement;
       const valueBox = switcher()?.querySelector('.mat-mdc-select-value') as HTMLElement;

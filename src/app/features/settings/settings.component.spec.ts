@@ -35,6 +35,7 @@ import {
   withInlineStyle,
   withScheme,
   withTheme,
+  expectStandsAtShellEdge,
 } from '../../core/services/testing';
 
 describe('SettingsComponent', () => {
@@ -255,6 +256,10 @@ describe('SettingsComponent', () => {
       fixture.detectChanges();
     });
 
+    it('stands at the shell\'s left edge, pads nothing inline and caps its width at 800px', () => {
+      expectStandsAtShellEdge(fixture, '.settings-container', '800px');
+    });
+
     const panelTitles = (): string[] =>
       Array.from(fixture.nativeElement.querySelectorAll('mat-panel-title')).map(el =>
         (el as HTMLElement).textContent?.trim() ?? ''
@@ -309,6 +314,26 @@ describe('SettingsComponent', () => {
 
       expect(component.preferencesExpanded).toBe(true);
       expect(component.categoriesExpanded).toBe(false);
+    });
+  });
+
+  describe("a panel's body under the phone rule", () => {
+    it('pads 12px a side and keeps its 20px bottom', async () => {
+      fixture = await createWithRealTemplate();
+      fixture.detectChanges();
+      const accordion = (fixture.nativeElement as HTMLElement).querySelector('.settings-accordion') as HTMLElement;
+      const scope = accordion.getAttributeNames().find(name => name.startsWith('_ngcontent-'));
+      expect(scope).withContext("the page's own style scope").toBeDefined();
+      const rules = rulesUnder(
+        'max-width: 599.98px',
+        new RegExp(`^\\.settings-accordion\\[${scope}\\] \\.mat-expansion-panel-body$`)
+      );
+      expectOneRule(rules);
+      for (const rule of rules) {
+        expect(rule.style.paddingLeft).withContext('padding-left').toBe('12px');
+        expect(rule.style.paddingRight).withContext('padding-right').toBe('12px');
+        expect(rule.style.paddingBottom).withContext('padding-bottom').toBe('20px');
+      }
     });
   });
 

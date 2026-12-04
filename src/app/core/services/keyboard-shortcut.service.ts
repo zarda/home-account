@@ -10,6 +10,7 @@ import {
   CommandPaletteData,
 } from '../../shared/components/command-palette/command-palette.component';
 import { isImeComposition, ownsTypedKey } from '../utils/keyboard.utils';
+import { dialogSize } from '../config/dialog.config';
 
 /** The header's one-time hint, and the palette button beside it (shared/layout/header). */
 const SHORTCUTS_HINT_SELECTOR = '.shortcuts-hint';
@@ -239,8 +240,7 @@ export class KeyboardShortcutService {
   private openPaletteDialog(data?: CommandPaletteData): void {
     const restoreFocus = this.restoreFocusPastTheHint();
     const ref = this.dialog.open(CommandPaletteComponent, {
-      width: '520px',
-      maxWidth: '95vw',
+      ...dialogSize('roomy'),
       ...(data ? { data } : {}),
       ...(restoreFocus ? { restoreFocus } : {}),
     });

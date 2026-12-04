@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { WritableSignal, signal } from '@angular/core';
+import { Component, EnvironmentInjector, WritableSignal, createComponent, signal } from '@angular/core';
+import { MatCardModule } from '@angular/material/card';
 import { RouterTestingModule } from '@angular/router/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 
@@ -29,11 +30,19 @@ import {
   shownRuns,
   summarizeViolations,
   withTheme,
+  expectStandsAtShellEdge,
 } from '../../../core/services/testing';
 import { DEFAULT_LLM_PROVIDER_PREFERENCES, ProviderSecrets } from '../../../models';
 import { LLM_PROVIDERS } from '../../../core/config/llm-providers';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { OpenRouterConnectService } from '../../../core/services/openrouter-connect.service';
+
+@Component({
+  standalone: true,
+  imports: [MatCardModule],
+  template: '<mat-card><mat-card-header><h3 mat-card-title>A plain card</h3></mat-card-header></mat-card>',
+})
+class PlainCardHostComponent {}
 
 describe('AiSettingsPageComponent', () => {
   let component: AiSettingsPageComponent;
@@ -165,6 +174,10 @@ describe('AiSettingsPageComponent', () => {
     fixture = TestBed.createComponent(AiSettingsPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('stands at the shell\'s left edge, pads nothing inline and caps its width at 800px', () => {
+    expectStandsAtShellEdge(fixture, '.ai-settings-page', '800px');
   });
 
   it('should create', () => {
@@ -311,6 +324,71 @@ describe('AiSettingsPageComponent', () => {
       expect(Array.from(page.querySelectorAll('.mat-mdc-card-title'), title => title.tagName))
         .withContext("every card's own title is one of those headings, Provider preferences shown as two providers are set")
         .toEqual(['H3', 'H3', 'H3', 'H3', 'H2', 'H2', 'H2', 'H2', 'H2', 'H2']);
+    });
+  });
+
+  describe('its title (real template)', () => {
+    const host = () => fixture.nativeElement as HTMLElement;
+
+    beforeEach(() => document.body.appendChild(host()));
+
+    afterEach(() => host().remove());
+
+    it("is the page header's h1, in the size, weight and colour every page's title has", () => {
+      const title = host().querySelector<HTMLElement>('app-page-header h1.page-title');
+      expect(title).withContext('the page header title').not.toBeNull();
+      expect(host().querySelectorAll('h1').length).withContext('one h1 on the page').toBe(1);
+      if (!title) return;
+      const style = getComputedStyle(title);
+      expect(style.fontSize).withContext('size').toBe(computedAs('var(--text-2xl)', 'font-size'));
+      expect(style.fontWeight).withContext('weight').toBe('700');
+      expect(style.color).withContext('colour').toBe(computedAs('var(--text-primary)'));
+      expect(title.textContent?.trim()).toBe('aiPage.title');
+    });
+
+    it('puts the back button in the header ahead of the title, named as before, and paints no band behind them', () => {
+      const back = host().querySelector<HTMLButtonElement>('app-page-header button[header-leading]');
+      const title = host().querySelector<HTMLElement>('app-page-header h1');
+      const page = host().querySelector<HTMLElement>('.ai-settings-page');
+      expect(back && title && page).withContext('the back button, the title and the page').toBeTruthy();
+      if (!back || !title || !page) return;
+      expect(accessibleName(back)).toBe('common.back');
+      expect(back.getBoundingClientRect().left).withContext("the back button stands at the page's start edge").toBeCloseTo(page.getBoundingClientRect().left, 0);
+      expect(back.getBoundingClientRect().right).withContext('ahead of the title').toBeLessThanOrEqual(title.getBoundingClientRect().left);
+      const header = host().querySelector<HTMLElement>('app-page-header .page-header');
+      expect(getComputedStyle(header as HTMLElement).backgroundImage).withContext('no gradient band').toBe('none');
+    });
+
+    it('sets the subtitle under the title, at the title\'s start edge', () => {
+      const title = host().querySelector<HTMLElement>('app-page-header h1');
+      const subtitle = host().querySelector<HTMLElement>('app-page-header .page-subtitle');
+      expect(subtitle?.textContent?.trim()).toBe('aiPage.subtitle');
+      if (!title || !subtitle) return;
+      expect(subtitle.getBoundingClientRect().top).toBeGreaterThanOrEqual(title.getBoundingClientRect().bottom - 0.5);
+      expect(subtitle.getBoundingClientRect().left).toBeCloseTo(title.getBoundingClientRect().left, 0);
+    });
+
+    it("computes a card title's line height as a plain card's does", () => {
+      const slot = document.createElement('div');
+      document.body.appendChild(slot);
+      const plain = createComponent(PlainCardHostComponent, {
+        environmentInjector: TestBed.inject(EnvironmentInjector),
+        hostElement: slot,
+      });
+      plain.changeDetectorRef.detectChanges();
+      try {
+        const expected = getComputedStyle(slot.querySelector('.mat-mdc-card-title') as HTMLElement).lineHeight;
+        expect(expected).withContext("a plain card's title").not.toBe('normal');
+        expect(expected).withContext("a plain card's title is Material's").toBe('28px');
+        const titles = Array.from(host().querySelectorAll<HTMLElement>('.mat-mdc-card-title'));
+        expect(titles.length).withContext('the cards titled').toBeGreaterThan(0);
+        for (const title of titles) {
+          expect(getComputedStyle(title).lineHeight).withContext(`"${title.textContent?.trim()}"`).toBe(expected);
+        }
+      } finally {
+        plain.destroy();
+        slot.remove();
+      }
     });
   });
 

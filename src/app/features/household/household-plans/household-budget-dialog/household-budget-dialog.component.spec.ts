@@ -52,7 +52,7 @@ import {
   readSubscripts,
   typeInto
 } from '../household-plan-dialog.testing';
-import { PLAN_DIALOG_CONFIG } from '../household-plan-form';
+import { dialogSize } from '../../../../core/config/dialog.config';
 
 const GEN = Timestamp.fromMillis(1_700_000_000_000);
 
@@ -563,7 +563,7 @@ describe('HouseholdBudgetDialogComponent', () => {
 
   it("keeps every field inside the dialog at a phone's width, the chosen categories wrapping", async () => {
     const ref = TestBed.inject(MatDialog).open(HouseholdBudgetDialogComponent, {
-      ...PLAN_DIALOG_CONFIG,
+      ...dialogSize('roomy'),
       maxWidth: '343px',
       data: { currency: 'USD', save }
     });

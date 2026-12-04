@@ -1,0 +1,409 @@
+# Layout: how a page, a dialog and a row are laid out
+
+The shell decides where a page stands and how wide it may be. A page adds no
+padding and no cap of its own, except the one reading column five pages
+share. A dialog takes one of six named sizes and is the window's width on a
+phone. A toggle group in a narrow row tightens by one shared rule, and the
+bottom bar shares a narrow window by its words.
+
+Why each rule is the rule, and what was turned down, is in four records:
+[ADR 0210](ADR/0210-a-destructive-button-takes-the-error-role-mapped-once-in-the-theme.md)
+(the destructive colour),
+[ADR 0211](ADR/0211-a-dialog-is-the-phones-width-and-above-it-takes-a-named-size-from-one-config.md)
+(dialog sizes),
+[ADR 0212](ADR/0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md)
+(the page frame, the title, the totals and the category manager) and
+[ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)
+(toggle rows, the period strip and the bar). What the app does when content
+does not fit is [ui-overflow.md](ui-overflow.md); how a spec measures a
+width is [testing.md](testing.md); colour and forced colours are
+[accessibility.md](accessibility.md). This document is the part you need
+when adding a page, a dialog or a toggle group.
+
+## Breakpoints
+
+The app's breakpoints are in `src/theme/_breakpoints.scss`: `bp.mobile`
+under 600px (`max-width: 599.98px`), `bp.tablet` from 600 to 1023.98px,
+`bp.desktop` from 1024px. "A phone" in this document is `bp.mobile`.
+Tailwind's own `sm`, `md` and `lg` (640, 768 and 1024px) are not the app's
+breakpoints; do not lay out a page by them.
+
+A rule that depends on how wide a row is, rather than how wide the window
+is, is a container query on that row. A component does not know how wide it
+will be laid out: the same group stands in a page, a card and a dialog, and
+beside a docked sidebar a 1024px window leaves a page 712px. A container
+query also lets a spec measure the rule at a real width, which a phone media
+query never fires at in Karma's 756px window.
+
+## The shell's frame
+
+`main-layout.component.scss` lays every signed-in page in `.content-wrapper`
+inside the scrolling `.main-container`:
+
+- padding 24px a side, 16px under 600px, each the larger of that and the
+  safe-area inset on its side;
+- `max-width: 1280px`, centred in what the window leaves beside the docked
+  sidebar (256px when it is docked).
+
+That padding is the page's only gutter. **A page's outer wrapper pads
+nothing inline and sets no centring margin**, so every page stands at one
+left edge and its title with it. Inside the wrapper a page lays out what it
+likes; around it, nothing.
+
+Every page fills the shell's 1280px except the five reading pages below.
+
+**Enforced by** `expectStandsAtShellEdge` (`core/services/testing/page-frame.ts`)
+in the page's own spec: Settings, About, search history, import history and
+`/ai` at `800px`; budgets, the data hub, the household and Smart Import at
+`none`. Reports' spec holds its tab card at the shell's edge. Removed
+utilities are out of `stylesheet:check`'s record (`.md\:p-6`), so one put
+back fails it. Nothing gates a page that has no such case: **a new page's
+spec calls `expectStandsAtShellEdge`.** On the emulators the walk in
+`app.smoke.spec.ts` holds the first block drawn under the header to the
+content wrapper's inner edge on every page it opens, the import wizard
+exempt at Karma's 756px, where Material's stepper pads its first card.
+
+## The reading column
+
+Settings, About, search history, import history and `/ai` hold text and
+settings a line of which should not run the width of a 1280px column. They
+share one reading column, 800px, left-aligned:
+
+```scss
+@use 'page';
+
+.my-page {
+  @include page.reading-column;
+}
+```
+
+The mixin (`src/theme/_page.scss`) is `max-width: var(--page-reading-width)`,
+and the variable is 800px on `:root` in `src/styles.scss`. It sets no
+margin: a centred column would put its title at a different left edge from
+the full pages beside it. A new page takes the column only if it is that
+kind of page; a page of figures, lists or cards fills the frame.
+
+**Enforced by** the same `expectStandsAtShellEdge(fixture, selector, '800px')`
+case in each reading page's spec.
+
+## The page title
+
+A page's title is `app-page-header` (`shared/components/page-header`):
+`titleKey`, an optional `subtitleKey`, and slots for a leading control
+(`header-leading`, a back button), a suffix to the title
+(`header-title-suffix`), more subtitle (`header-subtitle`) and actions
+(`header-actions`). The title is the page's `h1`, 24px (`--text-2xl`),
+weight 700, in `--text-primary`. Twelve routes use it; a page does not write
+its own `h1`.
+
+```html
+<app-page-header titleKey="import.title" subtitleKey="import.smartImportDescription" class="block mb-4">
+  <button header-leading mat-icon-button (click)="goBack()" [attr.aria-label]="'import.backToTransactions' | translate">
+    <mat-icon>arrow_back</mat-icon>
+  </button>
+</app-page-header>
+```
+
+A Material card with a `mat-card-avatar` has its title's line height set to
+`normal` by Material's own rule
+(`.mat-mdc-card-avatar ~ .mat-mdc-card-header-text .mat-mdc-card-title`).
+`/ai` sets it back to the card title token; import history's avatar cards
+still read `normal`.
+
+**Enforced by** the import wizard's and `/ai`'s specs, which hold the title
+to the page header's `h1` in size, weight and colour, the back button ahead
+of it and the subtitle under it, and `/ai`'s card titles to a plain card's
+28px line height; and, on the emulators, by the walk in `app.smoke.spec.ts`,
+which holds every page it opens to one `h1` whose row starts where the
+dashboard's does, in the dashboard's size, weight and colour.
+
+## Pages that pad inside themselves
+
+Two pages pad inside the frame on purpose, and both are left open
+([ADR 0212](ADR/0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md)):
+
+- **Reports' tab strip is the page's card**, painted and clipped, so each tab
+  body is padded inside it: `.tab-content` pads 16px on a phone, 24px from
+  600px and 32px from 1024px. At 320px a tab body is 248px wide.
+- **The import wizard's stepper** keeps the padding Material gives each
+  step's content from 600px up. Below 600px it has none: it keeps 5px for
+  the focus indicator and takes them back with a `-5px` margin.
+
+## Dialogs
+
+### Sizes
+
+A dialog takes a named size. Each is a CSS variable on `:root` in
+`src/styles.scss`, and `core/config/dialog.config.ts` names them:
+
+| Name | From 600px up | On a phone |
+|---|---|---|
+| `compact` | `min(400px, calc(100vw - 32px))` | `100vw` |
+| `standard`, the default | `min(480px, calc(100vw - 32px))` | `100vw` |
+| `form` | `min(500px, calc(100vw - 32px))` | `100vw` |
+| `roomy` | `min(520px, calc(100vw - 32px))` | `100vw` |
+| `wide` | `min(560px, calc(100vw - 32px))` | `100vw` |
+| `viewer` | `min(720px, calc(100vw - 32px))` | `100vw` |
+| the max width, every dialog | `calc(100vw - 32px)` | `100vw` |
+
+So from 600px up a dialog keeps its cap and at least a 16px gutter each
+side, and on a phone it is the window's width, edge to edge, with its
+corners' radius kept. The widths are variables because a dialog's options
+are strings handed to the overlay pane once, and only a variable can change
+under a breakpoint. None is `!important`.
+
+### Opening a dialog at a size
+
+```ts
+this.dialog.open(GoalFormComponent, { ...dialogSize('roomy'), data });
+```
+
+A dialog of the standard size names none. **A call passes no `width`,
+`maxWidth` or `minWidth`.** The max width comes from `provideAppDialogs()`
+alone and is always in force. Pick the size whose cap the content needs at
+600px and up; on a phone every size is the same.
+
+The options go in the literal at the call. A config held in a constant hides
+a width from the guard below, which is why none is kept in one.
+
+**A dialog's content sets no `max-width` of its own.** On a phone the dialog
+is the window's width, so a cap inside it leaves the fields short of the
+dialog's edge with a blank band beside them. The named size is the only cap.
+
+### Adding a size
+
+Add the name to `DIALOG_SIZES` in `dialog.config.ts`; declare
+`--dialog-width-<name>` twice in `src/styles.scss`, as
+`min(<cap>px, calc(100vw - 32px))` on `:root` and as `100vw` under
+`@include bp.mobile`; and add the name and cap to *the dialog size
+variables* in `theme-aliases.spec.ts` and to `dialog.config.spec.ts`'s list,
+both of which list the six by hand. Add one only for a cap no existing size
+gives.
+
+### Two fields in one row
+
+A dialog's padding, a field sized in rem and a gap in rem all grow with the
+account's text size; a phone's window does not. A field that shares a row
+with another can then be left too narrow for its resting label, which
+Material cuts with an ellipsis. A row of fields in a dialog includes
+`stacking` from `src/theme/_amount-row.scss`:
+
+```scss
+@use 'amount-row' as ar;
+
+.amount-row {
+  @include ar.stacking;
+}
+```
+
+The row wraps with no row gap. Its first child takes
+`flex: 1 1 calc($basis + 32px)`: the basis is in rem, so it grows with the
+text, and 32px is Material's own side padding in an outlined field. Every
+child after the first keeps its width. Where the first field would get less
+than its basis, the row wraps and the field takes the whole line.
+
+`$basis` is the widest resting label in the three languages, in rem at text
+size 1, with a few px to spare: 9.5rem (the default) for the budget form's
+and the goal form's amount beside the currency, 3.75rem for a checklist
+item's name beside its amount and delete button. Measure a new row's label
+in the pinned face ([testing.md](testing.md)) and keep at least 6px of
+margin, since CI lays text in another face.
+
+### Enforced by
+
+- `npm run lint`: a `no-restricted-syntax` selector in `eslint.config.js`
+  refuses a `width`, `maxWidth` or `minWidth` key, bare or quoted, in the
+  object literal a `.open(…)` call is given, in app code and in the
+  analytics transport. It reads only that literal.
+- `npm run lint-guards:check`: `scripts/check-lint-guards.mjs` holds its own
+  copy of the selector, checks both blocks resolve it, and self-tests it on
+  ten cases (*The call-site guard*, [testing.md](testing.md#the-call-site-guard-for-dialog-widths)).
+- `theme-aliases.spec.ts`, *the dialog size variables*: each variable as
+  declared, on `:root` and under the phone query, and none `!important`.
+- `dialog.config.spec.ts`: the six names, `dialogSize` giving its variable and
+  nothing else, a named size replacing the default width but not the max
+  width, and a dialog naming none opening at the standard width.
+- `budget-form.component.spec.ts` and `goal-form.component.spec.ts`: the
+  amount over the currency at the row a 320px window gives, at text sizes 1
+  and 1.3, every label whole in en, ja and tc; the two side by side at the
+  row a 375px window gives and at the dialog's desktop width; and the goal
+  form's item row on one line at 320px and text size 1, stacked at 1.3.
+- `dialog-sizes.smoke.spec.ts`, on the emulators: the doors of the finding
+  opened from their real pages, each with its named width and the default
+  max width, and, with the phone rule laid on the overlay container, each
+  pane the window's width.
+- `recurring-form-dialog.component.spec.ts`: the form as wide as its
+  dialog's content at 560px, with no cap of its own.
+- What no spec proves: the variables cascading onto a real pane at a phone
+  width. Karma's window is 756px, so the specs read the stylesheet; the
+  browser run reads the pane
+  ([ADR 0211](ADR/0211-a-dialog-is-the-phones-width-and-above-it-takes-a-named-size-from-one-config.md#known-gaps)).
+
+## The three totals
+
+`app-financial-summary` (the dashboard and the household overview) is a
+container, `container: totals / inline-size`, and lays its three cards in
+one column, or three in a row once it is 712px wide
+(`@container totals (min-width: 712px)`), never two and one. It answers its
+own width rather than the window's, since the same window leaves the strip
+different widths with the sidebar docked or not. 712px is what a 1024px
+desktop window leaves the strip (1024 less the sidebar's 256px, the shell's
+48px of padding and the 8px scrollbar) and what a 768px tablet leaves it:
+three 226.7px cards beside two 16px gaps, the narrowest three-up the app
+showed before.
+
+**Enforced by** `financial-summary.component.spec.ts`, *the three totals at
+the strip's own width (real stat cards)*, at 280, 552, 711, 712, 720 and
+1000px, and at 712px and text size 1.3 with every figure inside its card.
+`stylesheet:check`'s record no longer holds `grid-cols-1`, `sm:grid-cols-2`
+or `lg:grid-cols-3`.
+
+## A toggle group in a narrow row
+
+A `mat-button-toggle-group` sizes its segments by their words, with
+Material's padding, an icon and a selection tick, and keeps them on one
+line. In a narrow row it outgrows the row and cuts its words. A group that
+can stand in a row under 420px includes the shared rule, `narrow`, from
+`src/theme/_toggle-row.scss`, under a container query on its row:
+
+```scss
+@use 'toggle-row' as tr;
+
+.forecast-header {
+  container: forecast-horizon / inline-size;
+}
+
+@container forecast-horizon (max-width: 420px) {
+  .forecast-header .horizon-toggle {
+    @include tr.narrow;
+  }
+}
+```
+
+Inside the query, in this order of giving up width:
+
+1. each segment pads 8px a side (`narrow($padding: 8px)`) and 6px top and
+   bottom, sizes by its words (`flex: 1 1 auto`) and keeps a 40px floor; its
+   button is at least Material's toggle height (`--mat-button-toggle-height`,
+   40px at the app's density) and grows with wrapped words;
+2. the icons go, all but the transaction form's doubt flag (`.verify-flag`),
+   and so does the selection tick, with the inline space Material keeps for
+   it on the checked segment;
+3. the words wrap, at spaces first and, for a word with none,
+   anywhere (`overflow-wrap: anywhere`), at a line height of 1.2.
+
+The checked segment's words go to weight 600, because with the tick gone
+colour alone would say which is checked
+([accessibility.md](accessibility.md#active-state-is-never-conveyed-by-colour-alone)).
+
+The mixin is included in the component's own stylesheet, never globally:
+its `::ng-deep` rules carry the component's scope, which is what lets them
+beat Material's own stylesheet, and a global rule loses that cascade. It
+works wherever the row is narrow, a dialog on a wide window included.
+
+It is on four groups: Reports' *Expense* / *Income* pair (`breakdown-type`),
+the Forecast horizon (`forecast-horizon`), the goal form's kind
+(`goal-kind`) and the category manager's pair (`category-type`). The theme
+and text-size toggles in Settings keep a copy of their own: their segments
+are `flex: 1`, equal, where the mixin's size by their words, and the text
+size pads on the block axis only. The transaction form's, the recurring
+form's and the contribute dialog's groups have no narrow rule; nothing was
+read failing there.
+
+**To adopt it:** name the row a container, include `tr.narrow` under
+`@container <name> (max-width: 420px)` on the group, and add a describe that
+calls `expectGroupHeldToRow` (`core/services/testing/toggle-row.ts`) at the
+row's width in a 320px window, in en, ja and tc, at text sizes 1 and 1.3
+([testing.md](testing.md#one-helper-per-job)).
+
+**Enforced by** a describe in each of the four components' specs, which
+lays the row out at its 320px width (248, 214, 272 and 256px; the kind's
+row at 249.6px at text size 1.3) in the pinned face and, with each segment checked in turn, holds the group inside
+its row, every segment's words whole, and the checked label at weight 600;
+and by `focus-indicator.forced-colors.spec.ts`, *a toggle group in a narrow
+row, in forced colours*, which holds the band Material draws on a checked
+segment once the tick is gone (`npm run test:forced-colors`, local only).
+On the emulators `phone-rows.smoke.spec.ts` lays Reports' pair and the
+Forecast horizon in a 280px page and the goal form's kind in a 320px pane,
+each label inside its segment whichever segment is checked.
+
+## The period strip
+
+The period selector's group sits in its own sideways scroller
+(`.period-toggle-scroller`) and keeps one line: it is a strip, and a strip
+scrolls ([ui-overflow.md](ui-overflow.md#g7--a-strip-of-discrete-chips-scrolls-prose-wraps)).
+It does not take the mixin. Its own phone rule, under `bp.mobile` in
+`period-selector.component.scss`, pads each segment's words 8px a side,
+gives each segment a 40px floor and keeps the words on one line.
+
+At 320px the scroller is 216 to 224px wide. Every language and text size
+fits it on one line with every segment at least 40px, except English at the
+largest text size, whose group is 231.6px in the pinned face and scrolls
+sideways, as the strip is meant to.
+
+**Enforced by** `period-selector.overflow.spec.ts`, *the period selector
+under the phone rule*: in a 216 and a 224px scroller, in en, ja and tc at 1
+and 1.3, the group on one line, each segment at least 40px, and the group
+inside its scroller, or, where the face lays the group wider than its
+scroller, the scroller taking all its room and the group's end reached by
+scrolling. The case chooses between the two by what it measures, not by the
+language: English at 1.3 scrolls in the pinned face and fits in the app's.
+
+## The bottom bar
+
+The bar (`bottom-nav.component.scss`) holds four links and *Add*. *Add* is a
+48px circle that never shrinks (`flex: none`). The bar is a container,
+`container: bottom-bar / inline-size`:
+
+- **From a 380px window up** each link is an equal column (`flex: 1`), at
+  most 88px, padded 4px a side.
+- **Under a 380px window**, a bar whose content box is under 364px
+  (`@container bottom-bar (max-width: 363.98px)`; the bar pads 8px a side),
+  each link takes its width from its words (`flex: 0 1 auto`), may shrink
+  below them, has no cap, and pads 2px a side. The links share the width by
+  their words and shrink together, and `appFitText` fits each label, down
+  to its 12px floor.
+
+A label too long for the bar even then takes a shorter word, not a wrap
+([ui-overflow.md](ui-overflow.md#using-appfittext)).
+
+**Enforced by** `bottom-nav.overflow.spec.ts`, *at the narrowest bar the
+decision promises to hold*: in en, ja and tc at text size 1.3, in the
+narrowest bar the labels allow (worked out from the labels in the pinned
+face, never under 320px), *Add* 48 by 48 and round, every label on one line
+at 12px or more inside its link, no sideways scroll, and a second fit
+changing nothing; *Add* 48 by 48 at 280, 300 and 320px; and four equal links
+at 390px in ja and tc. The bar at a true 320px in PT Sans is the browser
+run's to read.
+
+## "A 320px window" in a spec
+
+`.main-container` scrolls, and the app styles its scrollbar 8px wide. So in
+a 320px window whose page scrolls, the shell's content is 280px (320 less
+the scrollbar less two 16px gutters); a phone with overlay scrollbars gets
+288px. **A spec holds at the narrower, 280px.** From there:
+
+| Row | Width at 320px |
+|---|---|
+| the shell's content | 280px |
+| a Settings panel's body, and the category manager in it | 256px |
+| Reports' tab body, and its *Expense* / *Income* pair | 248px |
+| the Forecast tab's header | 216px in the app, 214px in a spec's page |
+| the period strip's scroller | 216px (224px beside an overlay scrollbar) |
+| a dialog | 320px, the window, with no scrollbar of the page's |
+| the goal form's kind row, in a dialog padded 24px a side | 272px |
+| a form's row in a dialog whose content scrolls | 264px |
+| the same rows at text size 1.3, the padding being in rem | about 250px |
+
+The Forecast's header is 2px narrower in a spec than in the app.
+`.elevation-card` gives a card a 1px border, which ties in specificity with
+Material's own `border-width: 0` on a card: the build links the global sheet
+first, so in the app Material's rule wins and the card draws no border;
+Karma links it last, so a spec's page draws one
+([testing.md](testing.md#a-320px-window-is-280px-of-content)). The spec
+holds the narrower row and says so in its describe's title.
+
+A new case states its row's arithmetic in its describe's title, as the
+existing ones do, and hosts the row at that width: Karma's window is 756px,
+so a phone media query never fires and a width is set on a host
+([testing.md](testing.md#karmas-window-is-756-px)).

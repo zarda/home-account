@@ -23,11 +23,11 @@ import { provideNoMotion } from '../../../core/services/testing';
  * profile-settings.overflow.spec.ts, whose theme toggle sits in the same
  * settings panel and so shares the same chrome around it.
  */
-const GROUP_WIDTH_AT_402_VIEWPORT = 320;
-const GROUP_WIDTH_AT_320_VIEWPORT = 238;
+const GROUP_WIDTH_AT_402_VIEWPORT = 336;
+const GROUP_WIDTH_AT_320_VIEWPORT = 254;
 
-/** The group's width at a 375px window, three 97px segments as the walk measured them. */
-const GROUP_WIDTH_AT_375_VIEWPORT = 291;
+/** The group's width at a 375px window: the 291px the walk measured with the panel body padded 20px a side, plus the 16px it gives back to a phone (12px a side). */
+const GROUP_WIDTH_AT_375_VIEWPORT = 307;
 
 /**
  * Material's `--mat-button-toggle-height` default: the floor the Theme group
@@ -152,7 +152,7 @@ describe('overflow guard: the font-size toggle', () => {
   }
 
   describe('at the default font scale', () => {
-    it('shares the row evenly among the three segments at 320px (402px viewport)', async () => {
+    it('shares the row evenly among the three segments at 336px (402px viewport)', async () => {
       await setUp('en');
       probe.width = GROUP_WIDTH_AT_402_VIEWPORT;
       fixture.detectChanges();
@@ -213,7 +213,7 @@ describe('overflow guard: the font-size toggle', () => {
     });
 
     for (const locale of ['en', 'ja', 'tc'] as const) {
-      it(`keeps every option whole in the ${locale} catalog at 320px (${GROUP_WIDTH_AT_402_VIEWPORT}px group)`, async () => {
+      it(`keeps every option whole in the ${locale} catalog at 402px (${GROUP_WIDTH_AT_402_VIEWPORT}px group)`, async () => {
         await setUp(locale);
         probe.width = GROUP_WIDTH_AT_402_VIEWPORT;
         fixture.detectChanges();
@@ -221,7 +221,7 @@ describe('overflow guard: the font-size toggle', () => {
         expectEveryLabelWhole();
       });
 
-      it(`keeps every option whole in the ${locale} catalog at 238px (${GROUP_WIDTH_AT_320_VIEWPORT}px group)`, async () => {
+      it(`keeps every option whole in the ${locale} catalog at 254px (${GROUP_WIDTH_AT_320_VIEWPORT}px group)`, async () => {
         await setUp(locale);
         probe.width = GROUP_WIDTH_AT_320_VIEWPORT;
         fixture.detectChanges();

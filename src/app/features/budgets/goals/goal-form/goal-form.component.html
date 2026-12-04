@@ -6,18 +6,20 @@
 
   <form [formGroup]="form" (ngSubmit)="onSubmit()">
     <mat-dialog-content class="!px-6 !py-4">
-      <mat-button-toggle-group
-        formControlName="kind"
-        class="kind-toggle w-full mb-4"
-        [attr.aria-label]="'goal.kindLabel' | translate"
-      >
-        @for (kind of kinds; track kind.value) {
-          <mat-button-toggle [value]="kind.value" class="flex-1">
-            <mat-icon>{{ kind.value === 'saving' ? 'savings' : 'flag' }}</mat-icon>
-            {{ kind.label }}
-          </mat-button-toggle>
-        }
-      </mat-button-toggle-group>
+      <div class="kind-row w-full mb-4">
+        <mat-button-toggle-group
+          formControlName="kind"
+          class="kind-toggle w-full"
+          [attr.aria-label]="'goal.kindLabel' | translate"
+        >
+          @for (kind of kinds; track kind.value) {
+            <mat-button-toggle [value]="kind.value" class="flex-1">
+              <mat-icon>{{ kind.value === 'saving' ? 'savings' : 'flag' }}</mat-icon>
+              {{ kind.label }}
+            </mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+      </div>
 
       <mat-form-field appearance="outline" class="w-full">
         <mat-label>{{ 'goal.goalName' | translate }}</mat-label>
@@ -27,7 +29,7 @@
         }
       </mat-form-field>
 
-      <div class="flex gap-4">
+      <div class="amount-row flex gap-4">
         <mat-form-field appearance="outline" class="flex-1 min-w-0">
           <mat-label>{{ 'goal.targetAmount' | translate }}</mat-label>
           <input matInput type="number" formControlName="targetAmount" step="0.01" min="0.01">

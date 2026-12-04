@@ -69,7 +69,9 @@ import {
   expectPageHeadingsInOrder,
   expectPainted,
   headingOutline,
+  inPalette,
   keepTheThemeWhereFound,
+  PALETTES,
   runAxe,
   styleRules,
   tokenValue,
@@ -86,6 +88,21 @@ import { stripProviderKeys } from './core/services/testing/provider-keys';
 jasmine.getEnv().configure({ random: false });
 silenceFirebaseWarnings();
 stripProviderKeys();
+
+/** Where a page's title row starts, and how its h1 is set: what every page is held to the dashboard's. */
+interface TitleFrame {
+  start: number;
+  fontSize: string;
+  fontWeight: string;
+  color: string;
+}
+
+/**
+ * The routes whose first block under the header is not held to the content
+ * wrapper's edge: the import wizard, whose first card Material's stepper pads
+ * 24px a side at Karma's 756px, by design. Its title is held all the same.
+ */
+const FIRST_BLOCK_EXEMPT: ReadonlySet<string> = new Set(['/import/file']);
 
 describe('App routes (emulator smoke test)', () => {
   keepTheThemeWhereFound();
@@ -122,6 +139,8 @@ describe('App routes (emulator smoke test)', () => {
    * CI), so between its passes it renders the same scheme on every host.
    */
   let themeService: ThemeService | undefined;
+  /** The dashboard's title, read on the walk's first page, which every later page is held to. */
+  let dashboardTitle: TitleFrame | undefined;
 
   async function waitForDom(label: string, predicate: () => boolean, timeoutMs = 15000): Promise<void> {
     const deadline = Date.now() + timeoutMs;
@@ -163,7 +182,88 @@ describe('App routes (emulator smoke test)', () => {
     );
     expectScreenName(url, screenClass);
     expectCurrentRouteMarked(url);
+    expectPageFrame(url);
     await expectNoAxeViolations(url);
+  }
+
+  /**
+   * The page just opened stands in the shell's frame (#566), as the dashboard
+   * does: its title row starts where the dashboard's does, its one h1 has the
+   * dashboard's size, weight and colour, and the first block drawn under its
+   * header starts at the content wrapper's inner edge, so the page pads
+   * nothing of its own. A page whose header leads with a Back button starts
+   * its row with that button, so the row's first drawn item is what is held
+   * to the dashboard's edge, not the h1 behind it. The dashboard's own title
+   * is read on its first visit, the walk's first page; the walk renders one
+   * scheme between its passes, so a colour read on one page is comparable
+   * with the next.
+   */
+  function expectPageFrame(url: string): void {
+    const wrapper = harness.routeNativeElement?.querySelector<HTMLElement>('.content-wrapper');
+    const header = wrapper?.querySelector<HTMLElement>('app-page-header');
+    const title = header?.querySelector<HTMLElement>('h1.page-title');
+    const row = header?.querySelector<HTMLElement>('.page-header-main');
+    if (!wrapper || !header || !title || !row) {
+      throw new Error(`No content wrapper, page header, title row or h1 on ${url}`);
+    }
+    const drawn = (el: Element): boolean => el.getBoundingClientRect().width > 0;
+    const rowStart = Array.from(row.children).find(drawn)?.getBoundingClientRect().left ?? Number.NaN;
+    const style = getComputedStyle(title);
+    const frame: TitleFrame = { start: rowStart, fontSize: style.fontSize, fontWeight: style.fontWeight, color: style.color };
+    if (url === '/dashboard') {
+      dashboardTitle ??= frame;
+    }
+    if (!dashboardTitle) {
+      throw new Error(`No dashboard title to hold ${url}'s to: the walk opens /dashboard first`);
+    }
+
+    expect(wrapper.querySelectorAll('h1').length).withContext(`${url}: the page's h1s`).toBe(1);
+    expect(frame.start).withContext(`${url}: where the title row starts, px, against the dashboard's`).toBeCloseTo(dashboardTitle.start, 1);
+    expect(frame.fontSize).withContext(`${url}: the h1's size, against the dashboard's`).toBe(dashboardTitle.fontSize);
+    expect(frame.fontWeight).withContext(`${url}: the h1's weight, against the dashboard's`).toBe(dashboardTitle.fontWeight);
+    expect(frame.color).withContext(`${url}: the h1's colour, against the dashboard's`).toBe(dashboardTitle.color);
+
+    if (FIRST_BLOCK_EXEMPT.has(url)) return;
+    const edge = wrapper.getBoundingClientRect().left + parseFloat(getComputedStyle(wrapper).paddingLeft);
+    let block = header.nextElementSibling;
+    while (block && !drawn(block)) block = block.nextElementSibling;
+    expect(block).withContext(`${url}: a block drawn under the page header`).not.toBeNull();
+    if (!block) return;
+    expect(block.getBoundingClientRect().left)
+      .withContext(`${url}: where ${block.tagName.toLowerCase()}, the first block under the header, starts, px, against the content wrapper's inner edge`)
+      .toBeCloseTo(edge, 1);
+  }
+
+  /**
+   * The Danger Zone on /data, in each of the four palettes (#571): its two
+   * stroked warn buttons, Delete all transactions and Delete account, paint
+   * their words in the error role at 4.5:1 or better on what they sit on,
+   * and the page's filled primary action, Start smart import, still paints
+   * its container in the primary role and its words in on-primary. The
+   * palette classes are stamped through `inPalette`, never left to the
+   * machine's scheme.
+   */
+  function expectDangerZonePainted(): void {
+    const page = harness.routeNativeElement;
+    const danger = Array.from(page?.querySelectorAll<HTMLElement>('.danger-zone .danger-item button') ?? []);
+    const primary = page?.querySelector<HTMLElement>('.smart-import-actions button[color="primary"]') ?? null;
+    expect(danger.length).withContext("the Danger Zone's two buttons").toBe(2);
+    expect(primary).withContext('the smart import action').not.toBeNull();
+    for (const palette of PALETTES) {
+      inPalette(palette.classes, () => {
+        for (const button of danger) {
+          expect(button.classList.contains('mat-mdc-outlined-button'))
+            .withContext(`${palette.name}: ${button.textContent?.trim()} is a stroked button`)
+            .toBeTrue();
+          expectPainted(button, '--mat-sys-error', `${palette.name}: the Danger Zone's ${button.textContent?.trim()}`);
+        }
+        if (!primary) return;
+        expect(getComputedStyle(primary).backgroundColor)
+          .withContext(`${palette.name}: the smart import action's container`)
+          .toBe(tokenValue('--mat-sys-primary', 'background-color'));
+        expectPainted(primary, '--mat-sys-on-primary', `${palette.name}: the smart import action's words`);
+      });
+    }
   }
 
   /**
@@ -209,12 +309,13 @@ describe('App routes (emulator smoke test)', () => {
    * progress, items, note and actions scrolled into view), /reports (its
    * first tab, then its Forecast tab's header and summary once a rule exists),
    * /settings, /data, /import/file (its empty upload step, with the upload
-   * area's contents scrolled into view), /household (its setup state, then
-   * its member view before and after the household's own budget and goal
-   * are made, and the switcher's open panel over two memberships, once the
-   * walkthrough's account forms its households) and /about. Every other
-   * route is **unswept**: /lock, /ai, /search-history and /import/history
-   * are never visited — see docs/emulator-blind-spots.md.
+   * area's contents scrolled into view), /import/history and /search-history
+   * (each in its empty state), /ai (with no provider set up), /household (its
+   * setup state, then its member view before and after the household's own
+   * budget and goal are made, and the switcher's open panel over two
+   * memberships, once the walkthrough's account forms its households) and
+   * /about. Every other route is **unswept**: /lock is never visited — see
+   * docs/emulator-blind-spots.md.
    */
   async function expectNoAxeViolations(url: string): Promise<void> {
     const element = harness.routeNativeElement;
@@ -1020,12 +1121,16 @@ describe('App routes (emulator smoke test)', () => {
               ) ?? []
             ).some(cell => /^\d+$/.test(cell.textContent?.trim() ?? ''))
         );
+        expectDangerZonePainted();
         await expectPage('/import/file', 'import.title', undefined, 'app-import-wizard');
         await expectNoAxeViolationsInView('/import/file', 'app-file-dropzone .dropzone-content');
-        const importBack = harness.routeNativeElement?.querySelector('.wizard-header .back-button');
+        const importBack = harness.routeNativeElement?.querySelector('app-page-header button[header-leading]');
         expect(importBack ? accessibleName(importBack) : null)
           .withContext("the import header's Back, named by the key that says where it goes, as no catalog is served there")
           .toBe('import.backToTransactions');
+        await expectPage('/import/history', 'import.history', 'import.noHistory', 'app-import-history');
+        await expectPage('/search-history', 'aiSearch.historyPageTitle', 'aiSearch.historyEmpty', 'app-search-answer-history');
+        await expectPage('/ai', 'aiPage.title', undefined, 'app-ai-settings-page');
         await expectPage('/household', 'household.title', 'household.setup.createTitle', 'app-household');
 
         await setDoc(doc(firestore, `users/${uid}`), {

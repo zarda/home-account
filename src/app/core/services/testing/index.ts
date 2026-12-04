@@ -26,3 +26,5 @@ export * from './no-pending-delete';
 export * from './console-quiet';
 export * from './hit-target';
 export * from './fake-media-matcher';
+export * from './page-frame';
+export * from './toggle-row';

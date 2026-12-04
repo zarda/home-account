@@ -7,6 +7,7 @@ import {
   OnboardingDialogComponent,
   OnboardingResult,
 } from '../../shared/components/onboarding-dialog/onboarding-dialog.component';
+import { dialogSize } from '../config/dialog.config';
 
 /**
  * Decides whether this launch is a first run, and runs the welcome once.
@@ -53,8 +54,7 @@ export class OnboardingService {
     this.attemptedFor.set(user.id);
 
     const ref = this.dialog.open(OnboardingDialogComponent, {
-      width: '520px',
-      maxWidth: '95vw',
+      ...dialogSize('roomy'),
     });
 
     ref.afterClosed().subscribe((result?: OnboardingResult) => {

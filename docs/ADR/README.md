@@ -214,6 +214,10 @@ reverse — why a thing is the way it is, not how to use it.
 | [0207](0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md) | The whole app is walked in tiers, what the size rule allows is fixed and read again, the rest is drafted to file, and the device runs read WebKit against the emulators | Accepted; corrects the iOS 15 premise of 0196 and of 0186, and 0155's secrets-file premise | 2026-11-27 |
 | [0208](0208-a-fourth-provider-reaches-the-app-through-openrouter-and-every-provider-is-named-in-one-list.md) | A fourth provider reaches the app through OpenRouter, and every provider is named in one list | Accepted; amends 0005 and 0025; follows 0177, 0179 and 0180 | 2026-12-01 |
 | [0209](0209-a-missing-provider-has-its-own-failure-type-the-provider-marks-hold-3-to-1-in-dark-and-tc-names-the-provider-once.md) | A missing provider has its own failure type, the provider marks hold 3:1 in dark, and tc names the provider once | Accepted | 2026-12-01 |
+| [0210](0210-a-destructive-button-takes-the-error-role-mapped-once-in-the-theme.md) | A destructive button takes the error role, mapped once in the theme | Accepted | 2026-12-03 |
+| [0211](0211-a-dialog-is-the-phones-width-and-above-it-takes-a-named-size-from-one-config.md) | A dialog is the phone's width, and above it takes a named size from one config | Accepted | 2026-12-03 |
+| [0212](0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md) | A page stands in the shell's frame at one left edge, with one reading column and one title, and the totals follow their own width | Accepted | 2026-12-03 |
+| [0213](0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md) | A toggle group in a narrow row tightens, drops its icon and wraps last, and a narrow bar's links share by their words | Accepted; applies 0010 and 0012 | 2026-12-03 |
 
 ## What belongs here
 

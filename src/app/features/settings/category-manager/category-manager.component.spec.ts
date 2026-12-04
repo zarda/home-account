@@ -13,19 +13,23 @@ import { NotificationService } from '../../../core/services/notification.service
 import { provideAppDialogs } from '../../../core/config/dialog.config';
 import {
   accessibleName,
+  CATALOGS,
   catalogTranslationStub,
   closeEveryDialog,
   createTranslationStub,
+  expectGroupHeldToRow,
   expectPainted,
   headingOutline,
   hoverValue,
   pressMenuEntry,
   provideNoMotion,
+  rulesUnder,
   runAxe,
   settleAnimations,
   standOnThePage,
   summarizeViolations,
   tokenValue,
+  underRule,
   withTheme,
 } from '../../../core/services/testing';
 
@@ -818,6 +822,123 @@ describe('CategoryManagerComponent, through its own template', () => {
     });
   });
 
+  describe("a row's words whole, the manager 256px wide as at a 320px window under the phone rule", () => {
+    const PHONE = 'max-width: 599.98px';
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+    /** A 320px window leaves the shell 280px while the page scrolls, its scrollbar being 8px, and a Settings panel's body pads 12px a side on a phone. */
+    const MANAGER_WIDTH = 256;
+    /** The row's 12px padding and gaps left the name's column 96px of this manager and 90px at the largest text; 8px gaps leave 116 and 110px, which splits Accommodation in the app's own face. */
+    const NAME_COLUMN_FLOOR = 112;
+    const keys = Object.keys(CATALOGS.en.categoryNames);
+    const defaults: Category[] = keys.map((key, index) => ({
+      ...mockCategoryList[0],
+      id: `default-${key}`,
+      name: `categoryNames.${key}`,
+      isDefault: true,
+      order: index,
+    }));
+
+    afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
+
+    const rowRule = () =>
+      rulesUnder(PHONE, (selector) => /\.category-item(?![\w-])/.test(selector) && !/:hover|cdk-drag/.test(selector))[0];
+
+    /** The width of `node`'s text on one line, as a copy of it laid out `nowrap` beside it. */
+    function oneLineWidth(node: HTMLElement, text: string): number {
+      const probe = node.cloneNode(false) as HTMLElement;
+      probe.textContent = text;
+      probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;width:max-content;flex:none';
+      node.parentElement?.appendChild(probe);
+      const width = probe.getBoundingClientRect().width;
+      probe.remove();
+      return width;
+    }
+
+    /** How many lines the characters `start` to `end` of `node`'s text are laid out on. */
+    function linesOf(node: HTMLElement, start: number, end: number): number {
+      const text = node.firstChild as Text;
+      const range = document.createRange();
+      range.setStart(text, start);
+      range.setEnd(text, end);
+      return new Set(Array.from(range.getClientRects()).filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
+    }
+
+    /** Each word of `text` a break inside it would split: a spaced word, or a Latin run among CJK characters. */
+    function wordsOf(text: string): { word: string; start: number }[] {
+      return Array.from(text.matchAll(/[^\s]+/g)).flatMap((match) => {
+        const spaced = { word: match[0], start: match.index ?? 0 };
+        if (!/[\u3000-\u9fff\uff00-\uffef]/.test(spaced.word)) return [spaced];
+        return Array.from(spaced.word.matchAll(/[A-Za-z0-9]+/g)).map((run) => ({
+          word: run[0],
+          start: spaced.start + (run.index ?? 0),
+        }));
+      });
+    }
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      for (const scale of [1, 1.3]) {
+        describe(`in ${locale} at text size ${scale}`, () => {
+          let broken: string[];
+          let badgeBroken: string[];
+          let columnWidth: number;
+
+          beforeEach(async () => {
+            document.documentElement.style.setProperty('--app-font-scale', String(scale));
+            Object.assign(translation, catalogTranslationStub(locale));
+            setUp(defaults);
+            const manager = el().querySelector('.category-manager') as HTMLElement;
+            manager.style.width = `${MANAGER_WIDTH}px`;
+            manager.style.fontFamily = FACE;
+            for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-medium-font', '--mat-sys-label-large-font']) {
+              manager.style.setProperty(token, FACE);
+            }
+            broken = [];
+            badgeBroken = [];
+            await underRule(rowRule(), rows(), 'the phone rule for a category row', () => {
+              columnWidth = (rows()[0].querySelector('.category-info') as HTMLElement).clientWidth;
+              for (const row of rows()) {
+                const info = row.querySelector('.category-info') as HTMLElement;
+                const column = info.clientWidth;
+                const name = row.querySelector('.category-name') as HTMLElement;
+                const text = name.textContent ?? '';
+                for (const { word, start } of wordsOf(text)) {
+                  if (oneLineWidth(name, word) > column) continue;
+                  if (linesOf(name, start, start + word.length) > 1) broken.push(`${text} / ${word}`);
+                }
+                const badge = row.querySelector('.default-badge') as HTMLElement;
+                const badgeText = badge.textContent ?? '';
+                if (oneLineWidth(badge, badgeText) <= column && linesOf(badge, 0, badgeText.length) > 1) {
+                  badgeBroken.push(`${text} / ${badgeText}`);
+                }
+              }
+            });
+          });
+
+          it("gives the name's column at least 112px of the row", () => {
+            expect(columnWidth).withContext("the name's column, px").toBeGreaterThanOrEqual(NAME_COLUMN_FLOOR);
+          });
+
+          it('keeps every word of every default name on one line unless the word alone is wider than the column', () => {
+            expect(columnWidth).withContext("the name's column, px").toBeGreaterThan(0);
+            expect(broken).withContext(`names with a word split inside it, in a ${columnWidth}px column`).toEqual([]);
+          });
+
+          it("keeps the Default badge's word on one line whenever it fits the column", () => {
+            expect(badgeBroken).withContext(`badges split inside their word, in a ${columnWidth}px column`).toEqual([]);
+          });
+        });
+      }
+    }
+
+    it('pads a row 8px with a 6px gap under the phone query', () => {
+      setUp(defaults.slice(0, 1));
+      const rule = rowRule();
+      expect(rule).withContext('the phone rule for a category row').toBeDefined();
+      expect(rule?.style.padding).toBe('8px');
+      expect(rule?.style.gap).toBe('6px');
+    });
+  });
+
   describe('colours, as painted', () => {
     const THEMES = ['light', 'dark'] as const;
 
@@ -985,4 +1106,50 @@ describe("CategoryManagerComponent, focus after a category's Delete, confirmed i
 
     expect(document.activeElement).withContext('Add category, where the reader put focus').toBe(add);
   });
+});
+
+describe('CategoryManagerComponent, its Expense / Income pair in a 256px row, as at a 320px window', () => {
+  const ROW_WIDTH = 256;
+  let translation: ReturnType<typeof createTranslationStub>;
+
+  beforeEach(async () => {
+    const categories = jasmine.createSpyObj('CategoryService', ['loadCategories']);
+    categories.loadCategories.and.returnValue(of(mockCategoryList));
+    translation = createTranslationStub();
+    await TestBed.configureTestingModule({
+      imports: [CategoryManagerComponent],
+      providers: [
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: CategoryService, useValue: categories },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: MatSnackBar, useValue: jasmine.createSpyObj('MatSnackBar', ['open']) },
+        { provide: TranslationService, useValue: translation },
+        { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+  });
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    for (const scale of [1, 1.3] as const) {
+      it(`holds the pair to its row, the Settings panel's 280 - 24 = 256px, with every word whole and the checked one at weight 600, in ${locale} at text size ${scale}`, () => {
+        Object.assign(translation, catalogTranslationStub(locale));
+        const rendered = TestBed.createComponent(CategoryManagerComponent);
+        const host = rendered.nativeElement as HTMLElement;
+        document.body.appendChild(host);
+        try {
+          rendered.detectChanges();
+          expectGroupHeldToRow({
+            fixture: rendered,
+            row: host.querySelector('.manager-header') as HTMLElement,
+            width: ROW_WIDTH,
+            scale,
+            group: host.querySelector('.manager-header mat-button-toggle-group') as HTMLElement,
+          });
+        } finally {
+          host.remove();
+        }
+      });
+    }
+  }
 });

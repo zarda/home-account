@@ -227,9 +227,9 @@ describe('overflow guard: the AI settings card actions at phone width', () => {
     375: 375 - SCROLLBAR_PX - 2 * LAYOUT_GUTTER_PX,
     320: 320 - SCROLLBAR_PX - 2 * LAYOUT_GUTTER_PX,
   } as const;
-  /** `.main-content`'s padding a side, around each card. */
-  const MAIN_CONTENT_PADDING_PX = 16;
   const GRID_GAP_PX = 16;
+  /** The narrowest page `linesOnceWrapped` tries, under any card the app lays out. */
+  const NARROWEST_PAGE_PX = 160;
   let fixture: ComponentFixture<PageProbeComponent>;
   let host: HTMLElement;
 
@@ -256,6 +256,13 @@ describe('overflow guard: the AI settings card actions at phone width', () => {
 
   afterEach(() => host?.remove());
 
+  /** The line each button in `row` stands on, by its top edge. */
+  function actionLines(row: HTMLElement): number[] {
+    return Array.from(row.querySelectorAll<HTMLElement>('.mdc-button')).map(action =>
+      Math.round(action.getBoundingClientRect().top)
+    );
+  }
+
   /**
    * Each button in `row` holds its label on one line, inside the row's
    * padding. Returns the line each button stands on, by its top edge.
@@ -275,7 +282,28 @@ describe('overflow guard: the AI settings card actions at phone width', () => {
       expect(box.left).withContext(`${shown}: start against the row's, px`).toBeGreaterThanOrEqual(start);
       expect(box.right).withContext(`${shown}: end against the row's, px`).toBeLessThanOrEqual(end);
     }
-    return actions.map(action => Math.round(action.getBoundingClientRect().top));
+    return actionLines(row);
+  }
+
+  /**
+   * The lines the two actions in `row` stand on once they no longer share
+   * one, given the lines they stand on now. Whether a 320 px card holds a
+   * pair side by side is the face's to say: Verdana wraps *Get API Key* and
+   * *Test Key* in the card's 278 px row, and DejaVu Sans, which the Linux
+   * runner lays text in, does not. Where the pair shares a line the page is
+   * narrowed 8 px at a time until it parts, so the row gap is held in either
+   * face.
+   */
+  function linesOnceWrapped(row: HTMLElement, lines: number[]): number[] {
+    const page = host.querySelector('.phone') as HTMLElement;
+    let width = page.getBoundingClientRect().width;
+    let wrapped = lines;
+    while (new Set(wrapped).size < 2 && width - 8 >= NARROWEST_PAGE_PX) {
+      width -= 8;
+      page.style.width = `${width}px`;
+      wrapped = actionLines(row);
+    }
+    return wrapped;
   }
 
   /**
@@ -298,8 +326,8 @@ describe('overflow guard: the AI settings card actions at phone width', () => {
 
   /** A provider card's actions, on the page a `phone` px screen lays out. */
   async function providerActions(phone: keyof typeof PAGE_WIDTH_PX): Promise<HTMLElement> {
-    const card = PAGE_WIDTH_PX[phone] - 2 * MAIN_CONTENT_PADDING_PX;
-    await render(PAGE_WIDTH_PX[phone]);
+    const card = PAGE_WIDTH_PX[phone];
+    await render(card);
     const row = host.querySelector('.provider-card:not(.openrouter-card) mat-card-actions') as HTMLElement;
     expect(row.getBoundingClientRect().width).withContext('the actions row, px').toBeCloseTo(card - 2, 0);
     return row;
@@ -312,23 +340,23 @@ describe('overflow guard: the AI settings card actions at phone width', () => {
    * be the one card a phone shows.
    */
   async function queueActions(phone: keyof typeof PAGE_WIDTH_PX): Promise<HTMLElement> {
-    const card = PAGE_WIDTH_PX[phone] - 2 * MAIN_CONTENT_PADDING_PX;
-    await render(2 * card + GRID_GAP_PX + 2 * MAIN_CONTENT_PADDING_PX);
+    const card = PAGE_WIDTH_PX[phone];
+    await render(2 * card + GRID_GAP_PX);
     const queue = host.querySelector('.queue-icon')!.closest('mat-card') as HTMLElement;
     expect(queue.getBoundingClientRect().width).withContext('the card, px').toBeCloseTo(card, 0);
     return queue.querySelector('mat-card-actions') as HTMLElement;
   }
 
-  it('puts each provider action on one line inside the card at 320 px, in English', async () => {
+  it('puts each provider action on one line inside the card at 320 px, and keeps the two apart where they wrap, in English', async () => {
     const row = await providerActions(320);
     const lines = expectOneLineEach(row, ['Get API Key', 'Test Key'], '320 px provider card');
-    expectStackedApart(row, lines, '320 px provider card');
+    expectStackedApart(row, linesOnceWrapped(row, lines), 'the provider card, its actions wrapped');
   });
 
-  it('puts each Offline Queue action on one line inside the card at 320 px, in English', async () => {
+  it('puts each Offline Queue action on one line inside the card at 320 px, and keeps the two apart where they wrap, in English', async () => {
     const row = await queueActions(320);
     const lines = expectOneLineEach(row, ['Sync Now', 'Clear Queue'], '320 px Offline Queue');
-    expectStackedApart(row, lines, '320 px Offline Queue');
+    expectStackedApart(row, linesOnceWrapped(row, lines), 'the Offline Queue card, its actions wrapped');
   });
 
   it('keeps the provider actions side by side on one line each at 375 px, in English (pin)', async () => {

@@ -46,6 +46,7 @@ import {
 import en from '../../../../assets/i18n/en.json';
 import ja from '../../../../assets/i18n/ja.json';
 import tc from '../../../../assets/i18n/tc.json';
+import { dialogSize } from '../../../core/config/dialog.config';
 
 describe('RecurringTransactionsComponent', () => {
   let component: RecurringTransactionsComponent;
@@ -441,8 +442,7 @@ describe('RecurringTransactionsComponent', () => {
       component.openEditDialog(mockRecurring[0]);
 
       expect(mockDialog.open).toHaveBeenCalledWith(RecurringFormDialogComponent, {
-        width: '100%',
-        maxWidth: '500px',
+        ...dialogSize('form'),
         data: { recurring: mockRecurring[0] }
       });
     });
@@ -633,8 +633,7 @@ describe('RecurringTransactionsComponent', () => {
       flush();
 
       expect(mockDialog.open).toHaveBeenCalledWith(RecurringFormDialogComponent, {
-        width: '100%',
-        maxWidth: '500px',
+        ...dialogSize('form'),
         data: { recurring: mockRecurring[0] }
       });
     }));

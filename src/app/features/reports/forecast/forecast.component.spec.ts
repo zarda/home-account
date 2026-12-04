@@ -12,6 +12,8 @@ import { MAX_FORECAST_POINTS } from '../../../core/utils/forecast-series.utils';
 import {
   AUDIT_SCHEMES,
   accessibleName,
+  catalogTranslationStub,
+  expectGroupHeldToRow,
   createTranslationStub,
   expectPainted,
   headingOutline,
@@ -408,6 +410,32 @@ describe('ForecastComponent, through its own template', () => {
     } finally {
       if (before) root.style.setProperty('--app-font-scale', before);
       else root.style.removeProperty('--app-font-scale');
+    }
+  });
+
+  describe('its horizon group in a 214px row, the 248px tab content at a 320px window less 16px padding a side and the 1px border the card carries in a spec\'s page, where the app\'s row is 216px', () => {
+    const ROW_WIDTH = 214;
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      for (const scale of [1, 1.3] as const) {
+        it(`holds the group to its row with every word whole and the checked one at weight 600, in ${locale} at text size ${scale}`, () => {
+          Object.assign(TestBed.inject(TranslationService), catalogTranslationStub(locale));
+          const host = el();
+          document.body.appendChild(host);
+          try {
+            render();
+            expectGroupHeldToRow({
+              fixture,
+              row: host.querySelector('.forecast-header') as HTMLElement,
+              width: ROW_WIDTH,
+              scale,
+              group: host.querySelector('.horizon-toggle') as HTMLElement,
+            });
+          } finally {
+            host.remove();
+          }
+        });
+      }
     }
   });
 });

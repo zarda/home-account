@@ -143,8 +143,11 @@ the key. Only then does it `preventDefault()` and open the palette with
   out from under a user, and the palette's actions would only stack another
   dialog on top. The key is still swallowed.
 
-Its dialog config is exactly `{ width: '520px', maxWidth: '95vw' }`, with no
-data; only `?` passes a section.
+Its dialog opens at `...dialogSize('roomy')` and no other width, with no
+data; only `?` passes a section. `roomy` is 520px from 600px up, with at least a
+16px gutter, and the window's whole width on a phone
+([layout.md](layout.md#dialogs),
+[ADR 0211](ADR/0211-a-dialog-is-the-phones-width-and-above-it-takes-a-named-size-from-one-config.md)).
 
 ### `Ctrl/Cmd+Z` — six guards of its own, then the waiting delete
 

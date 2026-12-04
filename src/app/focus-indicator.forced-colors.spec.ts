@@ -23,6 +23,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslationService } from './core/services/translation.service';
 import { SidebarComponent } from './shared/layout/sidebar/sidebar.component';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { of } from 'rxjs';
+import { CategoryManagerComponent } from './features/settings/category-manager/category-manager.component';
+import { CategoryService } from './core/services/category.service';
+import { NotificationService } from './core/services/notification.service';
+import { AnnouncerService } from './core/services/announcer.service';
 import { createTranslationStub, provideNoMotion } from './core/services/testing';
 
 /** A Material button of each kind the app holds, by its `data-case`. */
@@ -41,6 +48,45 @@ import { createTranslationStub, provideNoMotion } from './core/services/testing'
   `,
 })
 class ForcedColoursHostComponent {}
+
+@Component({
+  selector: 'app-forced-colours-warn-host',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatButtonModule],
+  template: `
+    <button mat-flat-button color="warn" type="button" data-case="flat">Delete</button>
+    <button mat-stroked-button color="warn" type="button" data-case="stroked">Delete</button>
+    <button mat-flat-button color="primary" type="button" data-case="flat-primary">Save</button>
+    <button mat-stroked-button color="primary" type="button" data-case="stroked-primary">Save</button>
+  `,
+})
+class ForcedColoursWarnHostComponent {}
+
+describe('a warn button in forced colours', () => {
+  it('keeps the boundary and the readable words its primary twin has: a drawn border on a stroked one, the system face under the words of both', () => {
+    TestBed.configureTestingModule({ imports: [ForcedColoursWarnHostComponent], providers: [provideNoMotion()] });
+    const fixture = TestBed.createComponent(ForcedColoursWarnHostComponent);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const read = (selector: string) => getComputedStyle(host.querySelector<HTMLElement>(selector) as HTMLElement);
+
+    const stroked = read('[data-case="stroked"]');
+    expect(stroked.borderTopStyle).withContext("the stroked button's border").toBe('solid');
+    expect(parseFloat(stroked.borderTopWidth)).withContext("the stroked button's border width").toBeGreaterThanOrEqual(1);
+    expect(stroked.borderTopColor).withContext("the stroked button's border against its face").not.toBe(stroked.backgroundColor);
+
+    for (const [warn, primary] of [['flat', 'flat-primary'], ['stroked', 'stroked-primary']]) {
+      const own = read(`[data-case="${warn}"]`);
+      const twin = read(`[data-case="${primary}"]`);
+      expect(own.borderTopStyle).withContext(`the ${warn} button's border style, as its primary twin's`).toBe(twin.borderTopStyle);
+      expect(own.borderTopWidth).withContext(`the ${warn} button's border width, as its primary twin's`).toBe(twin.borderTopWidth);
+      expect(own.color).withContext(`the ${warn} button's words, as its primary twin's`).toBe(twin.color);
+      expect(own.backgroundColor).withContext(`the ${warn} button's face, as its primary twin's`).toBe(twin.backgroundColor);
+      expect(own.color).withContext(`the ${warn} button's words against its face`).not.toBe(own.backgroundColor);
+    }
+    fixture.destroy();
+  });
+});
 
 describe('the focus look in forced colours', () => {
   let fixture: ComponentFixture<ForcedColoursHostComponent>;
@@ -141,6 +187,51 @@ describe("the sidebar's links in forced colours", () => {
         .withContext(`${state}: the indicator's outer edge, px inside the link, against the mark's inner edge ${markInner}px in`)
         .toBeGreaterThanOrEqual(markInner + 2);
       link.blur();
+    }
+  });
+});
+
+describe('a toggle group in a narrow row, in forced colours', () => {
+  it("keeps the mark Material draws on a checked segment, the band its focus overlay fills, though the row drops the selection tick", async () => {
+    await TestBed.configureTestingModule({
+      imports: [CategoryManagerComponent],
+      providers: [
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: CategoryService, useValue: { loadCategories: () => of([]) } },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: MatSnackBar, useValue: jasmine.createSpyObj('MatSnackBar', ['open']) },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(CategoryManagerComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    try {
+      fixture.detectChanges();
+      (host.querySelector('.manager-header') as HTMLElement).style.width = '256px';
+      fixture.detectChanges();
+
+      const segments = Array.from(host.querySelectorAll<HTMLElement>('.manager-header mat-button-toggle'));
+      (segments[0].querySelector('.mat-button-toggle-button') as HTMLElement).click();
+      fixture.detectChanges();
+      const checked = segments[0];
+      const other = segments[1];
+      expect(checked.classList.contains('mat-button-toggle-checked')).withContext('a checked segment').toBeTrue();
+
+      const tick = checked.querySelector('.mat-button-toggle-checkbox-wrapper') as HTMLElement;
+      expect(getComputedStyle(tick).display).withContext("the row's rule drops the selection tick").toBe('none');
+
+      const band = getComputedStyle(checked.querySelector('.mat-button-toggle-focus-overlay') as HTMLElement);
+      expect(band.borderBottomStyle).withContext("the checked segment's band, drawn").toBe('solid');
+      expect(parseFloat(band.borderBottomWidth)).withContext("the checked segment's band, its width").toBeGreaterThanOrEqual(1);
+      expect(band.opacity).withContext("the checked segment's band, its opacity").not.toBe('0');
+      expect(getComputedStyle(other.querySelector('.mat-button-toggle-focus-overlay') as HTMLElement).borderBottomWidth)
+        .withContext('an unchecked segment draws no band')
+        .toBe('0px');
+    } finally {
+      host.remove();
     }
   });
 });

@@ -1,33 +1,7 @@
 @use 'a11y';
 
 .import-wizard {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 16px 24px 40px;
-}
-
-.wizard-header {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  margin-bottom: 16px;
-}
-
-.back-button {
-  margin-top: 4px;
-}
-
-.header-content h1 {
-  margin: 0 0 4px;
-  font-size: var(--text-3xl);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.subtitle {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--text-muted);
+  padding-block-end: 40px;
 }
 
 .features-list {
@@ -651,11 +625,7 @@
 
 @media (max-width: 768px) {
   .import-wizard {
-    padding: 12px 16px 32px;
-  }
-
-  .header-content h1 {
-    font-size: var(--text-2xl);
+    padding-block-end: 32px;
   }
 
   .features-list {
@@ -691,10 +661,6 @@
 }
 
 @media (max-width: 599.98px) {
-  .import-wizard {
-    padding-inline: 0;
-  }
-
   ::ng-deep .modern-stepper .mat-step-label {
     @include a11y.visually-hidden;
   }

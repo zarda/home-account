@@ -27,7 +27,7 @@ import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { TranslationService } from '../../core/services/translation.service';
-import { createTranslationStub, pressKey, provideNoMotion } from '../../core/services/testing';
+import { createTranslationStub, expectOneRule, hostWide, pressKey, provideNoMotion, rulesUnder } from '../../core/services/testing';
 
 /** Query params the sibling rendering describe re-points between cases. */
 const queryParamsFor: { value: Record<string, string> } = { value: {} };
@@ -549,6 +549,23 @@ describe('ReportsComponent, through its own template, its seven feature children
 
     fixture = TestBed.createComponent(ReportsComponent);
     component = fixture.componentInstance;
+  });
+
+  it("stands the tabs card at the shell's left edge and pads a phone's tab content by 16px", () => {
+    const host = hostWide(fixture);
+    fixture.detectChanges();
+    const wrapper = host.querySelector<HTMLElement>('.reports-container');
+    const card = host.querySelector<HTMLElement>('.reports-tabs');
+    expect(wrapper).not.toBeNull();
+    expect(card?.getBoundingClientRect().left).toBe(wrapper?.getBoundingClientRect().left);
+    expect(wrapper?.getBoundingClientRect().left).toBe(host.getBoundingClientRect().left);
+    expect(getComputedStyle(wrapper as HTMLElement).paddingInlineStart).toBe('0px');
+    expect(getComputedStyle(wrapper as HTMLElement).maxWidth).toBe('none');
+    const scope = wrapper?.getAttributeNames().find(name => name.startsWith('_ngcontent-'));
+    expect(scope).withContext("the page's own style scope").toBeDefined();
+    const phone = rulesUnder('max-width: 599.98px', new RegExp(`^\\.tab-content\\[${scope}\\]$`));
+    expectOneRule(phone);
+    expect(phone[0].style.padding).toBe('16px');
   });
 
   it('shows the spinner instead of the tabs while the page is loading', () => {

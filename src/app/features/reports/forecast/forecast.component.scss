@@ -1,3 +1,5 @@
+@use 'toggle-row' as tr;
+
 .forecast-card {
   .forecast-header {
     display: flex;
@@ -6,6 +8,8 @@
     flex-wrap: wrap;
     gap: 12px;
     margin-bottom: 16px;
+
+    container: forecast-horizon / inline-size;
 
     .forecast-note {
       margin: 0;
@@ -34,5 +38,11 @@
       font-weight: 400;
       color: var(--text-muted);
     }
+  }
+}
+
+@container forecast-horizon (max-width: 420px) {
+  .forecast-card .forecast-header .horizon-toggle {
+    @include tr.narrow;
   }
 }

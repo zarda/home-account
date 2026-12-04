@@ -18,6 +18,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { firstValueFrom } from 'rxjs';
 
+import { dialogSize } from '../../../core/config/dialog.config';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CurrencyService } from '../../../core/services/currency.service';
@@ -63,7 +64,6 @@ import {
   HouseholdContributionDialogData
 } from './household-contribution-dialog/household-contribution-dialog.component';
 import { HouseholdGoalDialogComponent, HouseholdGoalDialogData } from './household-goal-dialog/household-goal-dialog.component';
-import { PLAN_DIALOG_CONFIG } from './household-plan-form';
 
 /** How far a plan has come, as the card reads it. */
 interface Progress {
@@ -635,7 +635,7 @@ export class HouseholdPlansComponent {
    * is refused.
    */
   private async openDialog<T, D>(component: ComponentType<T>, data: D, opened: Household | null): Promise<boolean> {
-    const ref = this.dialog.open<T, D, boolean>(component, { ...PLAN_DIALOG_CONFIG, data });
+    const ref = this.dialog.open<T, D, boolean>(component, { ...dialogSize('roomy'), data });
     return (await this.closed(ref, opened)) === true;
   }
 

@@ -126,7 +126,7 @@ function inRealDialogs(locale: SupportedLocale): void {
  * Opens HeaderedDialogComponent `width` wide and returns its container.
  * Material's dialog stylesheet and the container's aria-labelledby come only
  * with a real dialog. openPlanDialog does the same for the household plans,
- * but it opens under PLAN_DIALOG_CONFIG and pins the fields' faces; this
+ * but it opens at the roomy size and pins the fields' faces; this
  * pins the title's, which Material takes from its headline token.
  */
 async function openHeadered(titleKey: string, icon: string, width = '480px'): Promise<HTMLElement> {

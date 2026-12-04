@@ -155,6 +155,25 @@ const RENDER_HOOK_FOCUS_MESSAGE =
   "on a control that every repeat of a held Enter then presses; the helper " +
   "cancels those repeats until the key is let go.";
 
+/**
+ * A `width`, `maxWidth` or `minWidth` in the object literal a `.open(...)` call is given (#567).
+ * Every dialog takes its width from a named size, `...dialogSize(name)`
+ * (core/config/dialog.config.ts), whose variables hold the window's whole width on a phone, so
+ * a literal at a call site is a dialog that ignores the rule. Only a property written in the
+ * literal is read, which is why no constant holds one: a config in a constant, or spread in,
+ * is not seen. It is appended to the app block's array and restated in the analytics
+ * transport's block, which replaces that array; specs resolve neither block.
+ * scripts/check-lint-guards.mjs carries its own copy of the string.
+ */
+const DIALOG_OPEN_SIZE_SELECTOR =
+  "CallExpression[callee.property.name='open'] > ObjectExpression.arguments > " +
+  "Property:matches([key.name=/^(width|maxWidth|minWidth)$/], [key.value=/^(width|maxWidth|minWidth)$/])";
+const DIALOG_OPEN_SIZE_MESSAGE =
+  "Name a size with ...dialogSize('compact' | 'form' | 'roomy' | 'wide' | 'viewer') " +
+  "(core/config/dialog.config.ts), or take the default, and pass no width, maxWidth or minWidth. " +
+  "On a phone every dialog is the window's width, and from 600px up it keeps its own cap and a " +
+  "16px gutter, both set by one stylesheet (#567).";
+
 const MODEL_IMPORT_PATHS = [
   {
     name: "@google/generative-ai",
@@ -337,6 +356,10 @@ module.exports = defineConfig([
           selector: RENDER_HOOK_FOCUS_SELECTOR,
           message: RENDER_HOOK_FOCUS_MESSAGE,
         },
+        {
+          selector: DIALOG_OPEN_SIZE_SELECTOR,
+          message: DIALOG_OPEN_SIZE_MESSAGE,
+        },
       ],
     },
   },
@@ -365,6 +388,10 @@ module.exports = defineConfig([
         {
           selector: RENDER_HOOK_FOCUS_SELECTOR,
           message: RENDER_HOOK_FOCUS_MESSAGE,
+        },
+        {
+          selector: DIALOG_OPEN_SIZE_SELECTOR,
+          message: DIALOG_OPEN_SIZE_MESSAGE,
         },
       ],
     },

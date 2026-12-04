@@ -1633,3 +1633,44 @@ describe('RecurringFormDialogComponent, its two calendar buttons', () => {
     });
   }
 });
+
+describe('RecurringFormDialogComponent, its form in a dialog the width of a phone window', () => {
+  const HOST_WIDTH = 560;
+
+  it('fills the content box of its dialog, whatever the width, with no cap of its own', async () => {
+    await TestBed.configureTestingModule({
+      imports: [RecurringFormDialogComponent],
+      providers: [
+        { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', ['close']) },
+        { provide: MAT_DIALOG_DATA, useValue: {} },
+        { provide: CategoryService, useValue: { loadCategories: () => of([]) } },
+        { provide: CurrencyService, useValue: { currencies: signal([]) } },
+        provideAppDatepickerForTests({ locale: signal('en'), t: catalogTranslator('en') }),
+        provideNoMotion(),
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(RecurringFormDialogComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.width = `${HOST_WIDTH}px`;
+    document.body.appendChild(host);
+    try {
+      fixture.detectChanges();
+      const content = host.querySelector('mat-dialog-content') as HTMLElement;
+      content.style.display = 'block';
+      content.style.padding = '0 24px';
+      const form = host.querySelector('.form-content') as HTMLElement;
+      const style = getComputedStyle(content);
+      const contentBox = content.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      expect(contentBox).withContext('the content box, 560px less 24px a side').toBe(HOST_WIDTH - 48);
+      expect(getComputedStyle(form).maxWidth).withContext('the form carries no cap of its own').toBe('none');
+      expect(Math.abs(form.getBoundingClientRect().width - contentBox))
+        .withContext(`the form's width, ${form.getBoundingClientRect().width}px, against the ${contentBox}px content box`)
+        .toBeLessThanOrEqual(0.5);
+    } finally {
+      host.remove();
+      fixture.destroy();
+    }
+  });
+});

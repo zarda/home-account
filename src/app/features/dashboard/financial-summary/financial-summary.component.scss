@@ -1,0 +1,14 @@
+:host {
+  display: block;
+  container: totals / inline-size;
+}
+
+.totals {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+
+  @container totals (min-width: 712px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

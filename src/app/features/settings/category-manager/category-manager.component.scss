@@ -1,3 +1,6 @@
+@use 'breakpoints' as bp;
+@use 'toggle-row' as tr;
+
 .category-manager {
   display: flex;
   flex-direction: column;
@@ -9,6 +12,8 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+
+  container: category-type / inline-size;
 
   mat-button-toggle-group {
     mat-icon {
@@ -108,5 +113,18 @@
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
+  }
+}
+
+@include bp.mobile {
+  .category-item {
+    padding: 8px;
+    gap: 6px;
+  }
+}
+
+@container category-type (max-width: 420px) {
+  .manager-header mat-button-toggle-group {
+    @include tr.narrow;
   }
 }

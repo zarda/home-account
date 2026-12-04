@@ -43,7 +43,6 @@ import {
   runAxe,
   settleAnimations,
   standOnThePage,
-  styleRules,
   summarizeViolations,
   textLines,
   tokenValue,
@@ -54,12 +53,15 @@ import {
   provideNoMotion,
   catalogTranslator,
   accessibleName,
+  computedAs,
+  headingOutline,
   holdsShownWords,
   createTranslationStub,
   echoKey,
   echoTranslation,
   type TranslationStub,
   type Translator,
+  expectStandsAtShellEdge,
 } from '../../../../core/services/testing';
 import { ThemeService } from '../../../../core/services/theme.service';
 import { blankImportRow, joinSentences, splitImportRow } from '../../../../core/utils/import-review.utils';
@@ -3212,6 +3214,10 @@ describe('ImportWizardComponent', () => {
       realFixture.detectChanges();
     });
 
+    it('stands at the shell\'s left edge, pads nothing inline and caps its width at none', () => {
+      expectStandsAtShellEdge(realFixture, '.import-wizard', 'none');
+    });
+
     for (const scale of ['1', '1.15', '1.3'] as const) {
       it(`keeps Import at its 44 px while it imports, at scale ${scale}`, () => {
         const face = "Verdana, 'DejaVu Sans', sans-serif";
@@ -3236,9 +3242,47 @@ describe('ImportWizardComponent', () => {
       });
     }
 
+    describe('its title', () => {
+      const host = () => realFixture.nativeElement as HTMLElement;
+      const said = (key: string): string => mockTranslationService.t(key);
+
+      it("is the page header's h1, in the size, weight and colour every page's title has", () => {
+        const title = host().querySelector<HTMLElement>('app-page-header h1.page-title');
+        expect(title).withContext('the page header title').not.toBeNull();
+        expect(host().querySelectorAll('h1').length).withContext('one h1 on the page').toBe(1);
+        if (!title) return;
+        const style = getComputedStyle(title);
+        expect(style.fontSize).withContext('size').toBe(computedAs('var(--text-2xl)', 'font-size'));
+        expect(style.fontWeight).withContext('weight').toBe('700');
+        expect(style.color).withContext('colour').toBe(computedAs('var(--text-primary)'));
+        expect(title.textContent?.trim()).toBe(said('import.title'));
+        expect(headingOutline(host())[0]).withContext('the first heading').toBe(`h1 ${said('import.title')}`);
+      });
+
+      it('puts the back button in the header ahead of the title, at the wizard\'s start edge, named as before', () => {
+        const back = host().querySelector<HTMLButtonElement>('app-page-header button[header-leading]');
+        const title = host().querySelector<HTMLElement>('app-page-header h1');
+        const wizard = host().querySelector<HTMLElement>('.import-wizard');
+        expect(back && title && wizard).withContext('the back button, the title and the wizard').toBeTruthy();
+        if (!back || !title || !wizard) return;
+        expect(accessibleName(back)).toBe(said('import.backToTransactions'));
+        expect(back.getBoundingClientRect().left).toBeCloseTo(wizard.getBoundingClientRect().left, 0);
+        expect(back.getBoundingClientRect().right).toBeLessThanOrEqual(title.getBoundingClientRect().left);
+      });
+
+      it("sets the subtitle under the title, at the title's start edge", () => {
+        const title = host().querySelector<HTMLElement>('app-page-header h1');
+        const subtitle = host().querySelector<HTMLElement>('app-page-header .page-subtitle');
+        expect(subtitle?.textContent?.trim()).toBe(said('import.smartImportDescription'));
+        if (!title || !subtitle) return;
+        expect(subtitle.getBoundingClientRect().top).toBeGreaterThanOrEqual(title.getBoundingClientRect().bottom - 0.5);
+        expect(subtitle.getBoundingClientRect().left).toBeCloseTo(title.getBoundingClientRect().left, 0);
+      });
+    });
+
     it('seals the header back arrow while the import is written', () => {
       const back = () =>
-        (realFixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.wizard-header .back-button');
+        (realFixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('app-page-header button[header-leading]');
       expect(back()).withContext('the header back arrow').not.toBeNull();
       expect(back()!.disabled).withContext('nothing being written').toBeFalse();
 
@@ -3268,7 +3312,7 @@ describe('ImportWizardComponent', () => {
       for (const locale of ['en', 'ja', 'tc'] as const) {
         it(`names the header Back by where it goes and a step's Back by the words it shows, the two apart, in ${locale}`, () => {
           reviewIn(locale);
-          const header = host().querySelector<HTMLButtonElement>('.wizard-header .back-button');
+          const header = host().querySelector<HTMLButtonElement>('app-page-header button[header-leading]');
           const step = host().querySelector<HTMLButtonElement>('.review-step .step-actions button:not(.action-button)');
           expect(header && step).withContext("the header Back and the review step's Back").toBeTruthy();
           if (!header || !step) return;
@@ -3371,61 +3415,17 @@ describe('ImportWizardComponent', () => {
       }
     });
 
-    it("drops the wizard's own gutter under the phone rule", async () => {
+    it("stands the stepper at the wizard's edges, the page's gutter being the shell's alone", () => {
       const el = realFixture.nativeElement as HTMLElement;
       const wizard = el.querySelector<HTMLElement>('.import-wizard');
       const stepper = el.querySelector<HTMLElement>('.modern-stepper');
       expect(wizard && stepper).withContext('the wizard and its stepper').toBeTruthy();
       if (!wizard || !stepper) return;
 
-      const rules = styleRules();
-      const wizardRulesUnder = (media: string) =>
-        rules.flatMap(({ media: condition, rule }, at) =>
-          condition?.includes(media) && /^\.import-wizard\[[^\]]+\]$/.test(rule.selectorText) ? [{ at, rule }] : []
-        );
-      const phone = wizardRulesUnder('max-width: 599.98px');
-      const padded = wizardRulesUnder('max-width: 768px').filter(({ rule }) => rule.style.paddingLeft !== '');
-      expectOneRule(phone.map(({ rule }) => rule));
-      for (const { at, rule } of phone) {
-        expect(rule.style.paddingInlineStart).withContext("the phone rule's inline padding, start").toBe('0px');
-        expect(rule.style.paddingInlineEnd).withContext("the phone rule's inline padding, end").toBe('0px');
-        expect(rule.style.paddingTop + rule.style.paddingBottom)
-          .withContext("the phone rule's block padding, left to the 768px rule")
-          .toBe('');
-        const before = padded.filter(entry => entry.rule.parentStyleSheet === rule.parentStyleSheet);
-        expect(before.length).withContext("the 768px rule that pads the wizard, in the phone rule's sheet").toBe(1);
-        for (const entry of before) {
-          expect(entry.at)
-            .withContext(
-              "the 768px rule's place in the sheet against the phone rule's: a phone is under both queries and takes " +
-                'the later rule, which the declarations laid inline below cannot show, since they skip the cascade'
-            )
-            .toBeLessThan(at);
-        }
-        const after = rules.filter(
-          ({ media: query, rule: other }, i) =>
-            i > at &&
-            other.parentStyleSheet === rule.parentStyleSheet &&
-            (query === null || query.includes('max-width')) &&
-            /^\.import-wizard\[[^\]]+\]$/.test(other.selectorText)
-        );
-        for (const { media: query, rule: other } of after) {
-          expect(
-            [other.style.paddingLeft, other.style.paddingRight, other.style.paddingInlineStart, other.style.paddingInlineEnd].filter(
-              value => value !== '' && value !== '0px'
-            )
-          )
-            .withContext(`a later rule for the wizard under ${query ?? 'no query'}, which a phone takes after the phone rule`)
-            .toEqual([]);
-        }
-      }
-
-      await underRule(phone[0]?.rule, [wizard], 'the phone rule for the wizard', () => {
-        const outer = wizard.getBoundingClientRect();
-        const inner = stepper.getBoundingClientRect();
-        expect(inner.left).withContext("the stepper's start edge, px, against the wizard's").toBeCloseTo(outer.left, 1);
-        expect(inner.width).withContext("the stepper's width, px, against the wizard's: the page's gutter is the shell's alone").toBeCloseTo(outer.width, 1);
-      });
+      const outer = wizard.getBoundingClientRect();
+      const inner = stepper.getBoundingClientRect();
+      expect(inner.left).withContext("the stepper's start edge, px, against the wizard's").toBeCloseTo(outer.left, 1);
+      expect(inner.width).withContext("the stepper's width, px, against the wizard's").toBeCloseTo(outer.width, 1);
     });
 
     describe('the step header Continue focuses', () => {

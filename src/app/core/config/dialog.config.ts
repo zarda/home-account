@@ -2,6 +2,26 @@ import { EnvironmentProviders, inject, makeEnvironmentProviders, provideEnvironm
 import { MAT_DIALOG_DEFAULT_OPTIONS, MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { focusDropped } from '../utils/focus.utils';
 
+/** The named widths a dialog can take, each a CSS variable `styles.scss` declares. */
+export const DIALOG_SIZES = ['compact', 'standard', 'form', 'roomy', 'wide', 'viewer'] as const;
+
+export type DialogSize = (typeof DIALOG_SIZES)[number];
+
+/**
+ * The width of a named size, to spread into the options of a `MatDialog.open`
+ * call: `{ ...dialogSize('form'), data }`.
+ *
+ * The width is a variable, not a number, so one stylesheet decides it by the
+ * window: from 600px up, the size's own cap (400, 480, 500, 520, 560 or 720px)
+ * with at least a 16px gutter; on a phone, the window's whole width. A call
+ * names a size and nothing else about width: `standard` is the default, so a
+ * dialog of that size names none, and no call passes a `width`, `maxWidth` or
+ * `minWidth` of its own (a lint guard refuses one).
+ */
+export function dialogSize(name: DialogSize): { width: string } {
+  return { width: `var(--dialog-width-${name})` };
+}
+
 /**
  * What every MatDialog opens with, provided once at the root.
  *
@@ -12,15 +32,20 @@ import { focusDropped } from '../utils/focus.utils';
  * max width and the two focus settings left every dialog with no role. Material's defaults therefore come first, and
  * the app changes three of them:
  *
- * - the width, a comfortable one that always leaves a 16px gutter, so a
- *   fixed width like 400 or 500px can never overflow a 360px phone;
- * - the max width, which stays when a dialog opens at its own width, so even
- *   that width keeps the 16px gutter;
+ * - the width, the `standard` size, which a call replaces by naming another
+ *   (dialogSize): from 600px up, 480px with at least a 16px gutter, so a fixed
+ *   width can never overflow a 360px window; on a phone, the window's width;
+ * - the max width, which a call never passes and so is always in force: the
+ *   window less a 16px gutter on each side, and on a phone the window's width,
+ *   which a size's own cap of 100vw then fills;
  * - the focus trap, which moves focus into a dialog as soon as it renders
  *   rather than after its 150ms entrance. That has been the app's behaviour
  *   since 6be36d28, and it is kept on purpose: the keys typed straight after
  *   the press that opened a dialog reach the dialog, not the page behind it.
  *   Material's default, the delayed trap, is the alternative passed over.
+ *
+ * Both sizes are variables that CDK writes to the overlay pane untouched, and
+ * the pane resolves them from the root.
  *
  * Beside the options, one rule for where focus goes when a dialog closes: a
  * dialog a menu's entry opened gives focus back to the menu's trigger
@@ -32,8 +57,8 @@ export function provideAppDialogs(): EnvironmentProviders {
       provide: MAT_DIALOG_DEFAULT_OPTIONS,
       useValue: {
         ...new MatDialogConfig(),
-        width: 'min(480px, calc(100vw - 32px))',
-        maxWidth: 'calc(100vw - 32px)',
+        width: 'var(--dialog-width-standard)',
+        maxWidth: 'var(--dialog-max-width)',
         delayFocusTrap: false,
       } satisfies MatDialogConfig,
     },

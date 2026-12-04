@@ -42,6 +42,7 @@ import { LocaleDatePipe } from '../../../shared/pipes/locale-date.pipe';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { NotificationService } from '../../../core/services/notification.service';
+import { dialogSize } from '../../../core/config/dialog.config';
 
 @Component({
   selector: 'app-data-management',
@@ -110,8 +111,7 @@ export class DataManagementComponent implements OnInit, OnDestroy {
       '../../transactions/receipt-images/receipt-image-manager.component'
     );
     this.dialog.open(ReceiptImageManagerComponent, {
-      width: '560px',
-      maxWidth: '95vw',
+      ...dialogSize('wide'),
       autoFocus: false,
     });
   }

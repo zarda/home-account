@@ -1,3 +1,9 @@
+@use 'amount-row' as ar;
+
+.amount-row {
+  @include ar.stacking;
+}
+
 .period-row {
   flex-wrap: wrap;
   row-gap: 0;

@@ -551,7 +551,7 @@ Each job below had a copy in some spec, and each has one helper now
 [ADR 0187](ADR/0187-repeated-controls-name-their-item-the-upload-area-has-one-button-and-numbers-photos-among-photos-resting-text-is-a-token-sentences-end-in-the-readers-stop-and-a-spec-that-expects-nothing-fails.md),
 [ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md),
 [ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)).
-The first twenty rows reach a spec through the barrel's `index.ts`;
+The first twenty-two rows reach a spec through the barrel's `index.ts`;
 `silenceFirebaseWarnings` is imported from its own file, the page guard by
 the test main alone, `withEveryCardShown` lives beside the card it serves,
 and the last two are app code. A new case uses them; a local copy is a
@@ -575,6 +575,8 @@ exclusion the config holds*).
 | `readIndicator(control, parts?)`, `buttonIndicatorParts`, `chipIndicatorParts`, `chipRemoveIndicatorParts`, `expectIndicatorInEveryPalette(control, label, { colourToken, parts })` | `focus-indicator.ts` | A Material control's focus indicator, read off the CSSOM without focusing the control, and held in each palette to the design (*A focus indicator, from the CSSOM*, below). A button's parts are the default; a chip, a chip's remove, or another control's own parts are handed in. |
 | `rulesUnder(media, selector)`, `expectOneRule`, `withInlineStyle`, `underRule` | `style-rules.ts` | A phone rule Karma's 756px window never applies. `rulesUnder` finds the rules under a media query whose selector matches, by a pattern or a test of the caller's own; `expectOneRule` fails unless there is one, however many copies the CSSOM holds; `withInlineStyle` lays a style on nodes while a callback runs and puts each node's own back after, passed, failed or thrown; `underRule` lays a found rule through it, and fails the case when the rule or its nodes are missing. |
 | `placeholderWidthPx(input)`, `contentWidthPx(input, clip?)` | `placeholder-width.ts` | A placeholder's width, and the room it is drawn in. It sits on its input's one line and the input's `scrollWidth` does not count it, so `placeholderWidthPx` lays it out in a hidden probe beside the input, in the input's font. `contentWidthPx` is the input's content box, inside its borders and padding, ending at `clip`'s right edge where that comes sooner: a chip list's input runs past its field's infix, and the infix is what cuts the hint. The review card's split hint, the Tags hint in the filter panel and in the transaction form, and the budget dialog's start date hint read both. |
+| `hostWide(fixture)`, `expectStandsAtShellEdge(fixture, selector, maxWidth)`, `WIDE_HOST_WIDTH` | `page-frame.ts` | A page held to the shell's frame ([layout.md](layout.md#the-shells-frame)). `hostWide` hosts the page in a block 1400px wide, wider than any cap a page used to carry, since Karma's window is narrower than the shell's own 1280px and a centred wrapper would compute no margin there. `expectStandsAtShellEdge` fails unless the page's outer wrapper stands at the host's left edge, pads nothing inline and caps its width at `800px`, on a reading page, or `none`. The specs of Settings, About, search history, import history and `/ai` call it with `800px`, and those of budgets, the data hub, the household and Smart Import with `none`; Reports' spec reads its tab card with `hostWide`. A stubbed template has no wrapper to read, so in a spec whose first describe stubs the template the case stands in the describe that renders it ([ADR 0212](ADR/0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md)). |
+| `expectGroupHeldToRow({ fixture, row, width, scale, group })`, `expectLabelWhole(group, segment, name)`, `brokenWords(label)`, `pinToggleFace(host)`, `atExtraLarge(fixture)` | `toggle-row.ts` | A toggle group held to its row ([layout.md](layout.md#a-toggle-group-in-a-narrow-row)). `expectGroupHeldToRow` pins the face, sizes the row that names the container to `width`, sets the text size, then checks each segment in turn and fails unless, with it checked, the group is no wider than its row, every segment's words are whole and the checked label is at weight 600. `brokenWords` lists the words of a label laid across two lines, a one-word CJK label counting as one word; `expectLabelWhole` fails on a group that clips its content or a label past its segment's edge. `pinToggleFace` pins `Verdana, 'DejaVu Sans', sans-serif` on the host and on the font tokens the toggles read (*Karma serves no fonts*, below). `atExtraLarge` sets the Extra large scale through the `AccessibilityService` the page builds, since a scale stamped on `<html>` before the page is built is taken off by the service's first pass, and expects a 20.8px root. The specs of the four groups that take the narrow rule, the theme toggle's overflow spec, the period strip's and the bottom bar's read them ([ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)). |
 | `afterTwoFrames()` | `frames.ts` | A wait for work that lands in a frame's rendering steps, after that frame's animation callbacks have run: a `ResizeObserver`'s report, and a render hook's focus fix-up. One `requestAnimationFrame` callback runs ahead of both and finds neither; the second frame's runs after the first frame has finished. The tab strip's spec, `budgets.overflow.spec.ts`, and the household plans section's spec and its budget dialog's read it. |
 | `keepThePageWhereFound()` | `page-scroll.ts` | Called in a describe's body: a `beforeEach` records the page's scroll and an `afterEach` puts it back, both ways, so a case that scrolls the page leaves it where it found it rather than at its top (*The page a spec starts on*, below). `page-scroll.spec.ts` holds it. |
 | `pressKey(target, key, { repeat, legacyKeyCode })` | `key-press.ts` | A key as the browser delivers it to a focused control: a keydown that bubbles and can be cancelled, then the button's own click for the press its keypress or keyup makes, unless the keydown was cancelled, since a synthetic keydown presses nothing. `key` is Enter, Space or End; End only moves, a key manager to its last item, and presses nothing. `repeat` is a held key's auto-repeat: a repeated Enter presses as the first one did, and a repeated Space presses nothing by itself, but arms the button it reaches for the keyup that ends the hold. It stops at the keydown, so it presses nothing for a repeated Space; a case that lets the key go sends its own keyup. `legacyKeyCode` puts on the keydown the `keyCode` Chrome sends with it (Enter 13, Space 32, End 35), which Material and the CDK still read in places: a key manager moves on it, and a menu trigger notes from it that the keyboard opened its menu. It is off unless asked for, so a case written without it reads the keydown it always did. `key-press.spec.ts` pins all three keys both ways. The upload area's, the filter panel's, the review card's, the dashboard layout settings', the household members' and the focus hand-off's specs read it, and `delete-undo.smoke.spec.ts` deletes a row through its menu and the real confirm with it, `legacyKeyCode` on. |
@@ -892,6 +894,54 @@ neither: the budget dialog's period row wraps on its own width, not the
 window's, so its spec sizes the host as the dialog is sized, sets the
 account's text size on the root, and reads the live layout
 ([ui-overflow.md](ui-overflow.md)).
+
+## A 320px window is 280px of content
+
+`.main-container` scrolls, and the app styles its scrollbar 8px wide, so in a
+320px window whose page scrolls the shell's content is 280px: 320 less the
+scrollbar less the shell's two 16px gutters. A phone with overlay scrollbars
+gets 288px. **A spec that claims "a 320px window" holds at 280px**, the
+narrower, and states its row's arithmetic in its describe's title: *its
+horizon group in a 214px row, the 248px tab content at a 320px window less
+16px padding a side and the 1px border the card carries in a spec's page,
+where the app's row is 216px*.
+That border is a spec's alone: `.elevation-card`'s 1px border ties with
+Material's `border-width: 0` on a card, the build links the global sheet
+first and Karma last, so the app's card draws none and its row is 216px.
+The rows the toggle
+groups, the category manager and the period strip are measured in are
+tabled in [layout.md](layout.md#a-320px-window-in-a-spec). A dialog is the
+exception: on a phone it is the window's width with no page scrollbar beside
+it, so the goal form's kind row is 272px, 320 less the dialog's 24px a side
+([ADR 0211](ADR/0211-a-dialog-is-the-phones-width-and-above-it-takes-a-named-size-from-one-config.md)).
+
+A case that passes at 288px can fail in a browser at 280: the category
+manager's words-whole cases ran at 264px and passed on the old spacing, and
+moved to 256px with a pin on the name's column that the old spacing fails
+([ADR 0212](ADR/0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md#known-gaps)).
+
+## The call-site guard for dialog widths
+
+A dialog takes a named size, `...dialogSize(name)`
+([layout.md](layout.md#dialogs)), and no call to `.open(…)` passes a
+`width`, `maxWidth` or `minWidth`. `eslint.config.js` refuses one with a
+`no-restricted-syntax` selector over the object literal a `.open(…)` call is
+given, the key bare or quoted. It is appended to the app block's array and
+restated in the analytics transport's block, because that block replaces the
+array; specs resolve neither block, so a spec may open a dialog at any width.
+The selector reads only the literal: a config held in a constant, or spread
+in from one, is not seen, so none is kept in one.
+
+`npm run lint-guards:check` (`scripts/check-lint-guards.mjs`) carries its own
+copy of the selector as a plain string, so a drift from `eslint.config.js`
+shows as a resolved-selector mismatch, and lists it under both populations.
+Its `--self-test`, which the check runs first, holds ten cases: a `width`, a
+`maxWidth`, a `minWidth` and a quoted `'width'` refused once each in app
+code, and a `width` refused once in the analytics transport; a spread named
+size, a width in a spec, `window.open` with a features string, a snack bar's
+`open` with options and a width in an object that is no `.open` argument,
+each passing
+([ADR 0211](ADR/0211-a-dialog-is-the-phones-width-and-above-it-takes-a-named-size-from-one-config.md)).
 
 ## What the shared axe pass runs
 

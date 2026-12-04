@@ -25,6 +25,7 @@ import { CategoryChipComponent } from '../../../../shared/components/category-ch
 import { LocaleCurrencyPipe } from '../../../../shared/pipes/locale-currency.pipe';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { InsightTransactionListComponent } from '../insight-card/insight-transaction-list.component';
+import { dialogSize } from '../../../../core/config/dialog.config';
 
 /**
  * The recurring payments behind the portfolio card, one row each.
@@ -143,8 +144,7 @@ export class RecurringListComponent {
       prefill: prefillFromGroup(group, this.currency()),
     };
     const dialogRef = this.dialog.open(RecurringFormDialogComponent, {
-      width: '100%',
-      maxWidth: '500px',
+      ...dialogSize('form'),
       data,
     });
 

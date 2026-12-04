@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 137.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 141.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -702,7 +702,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 137 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 141 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
@@ -2469,7 +2469,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 137 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 141 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -3318,6 +3318,10 @@ here. Both are gitignored.
 | 135 | Every feature falls to OpenRouter when it alone is up (emulators) | Each feature still preferring Gemini and resolving to OpenRouter, and a note translated through it, shown and stored nowhere | in-pane only |
 | 136 | No provider is not a bad key (emulators) | The wizard's error card for a missing provider in en, ja and tc, at 1024px and at 320px and text size 1.3, and a refused key still reading *API Key Issue* | in-pane only |
 | 137 | The marks in dark, and tc's one word (emulators) | Each provider's glyph at 3:1 or better over both stops of its gradient in dark at 375px, and 供應商 on `/ai`, `/data` and `/import/history` | in-pane only |
+| 138 | Destructive buttons in the error role (emulators) | The Danger Zone's two buttons, two delete confirms, the household's dissolve and import history's clear in the error role at 4.5:1 or better in light, dark and both high-contrast palettes, with the page's primary actions unchanged | in-pane only |
+| 139 | Dialogs: a phone's width, and a named cap above it (emulators; diagnostic-grade) | Ten dialog doors at left 0 and the window's width at 320 to 599px and at their named caps at 600 and 768px, the only proof of the phone rule's cascade; the amount over its currency with every label whole in the budget form and the goal form | in-pane only |
+| 140 | One page frame (emulators; diagnostic-grade) | Twelve routes' first block at the shell's edge and 280px wide at 320px, one title, the reading pages 800px wide and left-aligned at 1440px; the three totals in a row from a 712px strip; all 91 category names in the app's own face; a goal card's figures on the card | in-pane only |
+| 141 | Phone rows (emulators; diagnostic-grade) | The bottom bar at a true 320px and the largest text with *Add* 48px and round and every label whole, the period strip with 年 at 40px, and the four toggle groups inside their rows with whole words, in three languages in the app's own face | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -12736,7 +12740,7 @@ the absent `cdk-drag-disabled` alone read a CSV's row as draggable.
        [Math.round(z.left + z.width / 2), Math.round((z.top + c.top) / 2)],
        [Math.round((c.right + z.right) / 2), Math.round(z.top + z.height / 2)]],
      browse: mid(zone.querySelector('.browse-btn .mdc-button__label')),
-     outside: mid(document.querySelector('.wizard-header .subtitle')),
+     outside: mid(document.querySelector('app-import-wizard .page-subtitle')),
    };
    [points, Object.values(points).flat(Infinity).every((v, i) => i % 2 === 0 || (v > 0 && v < innerHeight))];
    ```
@@ -17485,6 +17489,191 @@ is armed ([ADR 0209](ADR/0209-a-missing-provider-has-its-own-failure-type-the-pr
 2. **The word.** **Pass:** `/ai` reads *雲端 AI 供應商*; `/data`'s line for
    stored keys *已設定 AI 供應商的加密金鑰*; `/import/history`'s
    no-provider record *尚未設定 AI 供應商*; and no page's text holds 服務商.
+
+**The first run of journeys 138 to 141, on 2026-12-04,** drove them in the
+desktop browser pane against the emulators without the functions emulator,
+on the household and audit seeds, as Alex. The pane was hidden throughout
+([In a hidden pane](#in-a-hidden-pane)): a screenshot came before every
+reading of a size, every press was a script's click, and the readings are
+diagnostic-grade. All four pass on the final tree. The run found five
+defects and fixed each with a spec that failed first, and read each fix
+again in the pane: the three totals stood in one column in a 768px window
+and a 1024px one, their strip being 712px where the rule asked for 720 (now
+a row from 712px, journey 140's step 3); *Accommodation* broke inside the
+word in the category manager at 320px (the name's column is now 122px and
+its row's gaps 6px, step 4); a goal card's figures ran 24px past the card in
+Traditional Chinese at text size 1.3, and the tab scrolled sideways (now
+they wrap, step 5); the amount's label was cut beside the currency in the
+budget form and the goal form at 320px (now the amount takes its row,
+journey 139's step 5); and a checklist item's name label was cut in the goal
+form at 320px and 1.3 (now the name takes its row, journey 141's step 7).
+It read three things it did not fix: in Traditional Chinese at 1.3 a goal
+card's date wraps between 月 and 日, a wrap and not a cut; in the goal form
+at 1.3 *Purchase list* stands against *Add item* with no gap and nothing
+cut; and at 390px in English at 1.3 the bar's *Transactions* link is about
+6px wider than the other three, as it was before. A probe that pressed
+every button on `/data` pressed its two export buttons, on the seeds' data;
+nothing was saved. No request to a vendor was seen: at the end the tab held
+no `https` request, and the last page's 229 went to the app and to the
+Firestore and Auth emulators; the tab had dropped the earlier ones unread.
+
+The final tree was read again the same day, in the same venue, one screen
+or more per journey. For 138, the Danger Zone at 1024px in light, stroked at
+6.46:1 with *Start Smart Import* still primary at 6.48:1, and a row's delete
+confirm at 320px, filled at 6.46:1. For 139, *Edit Transaction* and that
+confirm at left 0 and 320px wide, and the recurring form at 560px, its
+fields as wide as the content's 504px: review had read a 450px cap there,
+and its fix was part of what this reading read. For 140, `/dashboard` at
+320px, its first block at the wrapper's edge and 280px wide; the totals at
+1024px, three in a row, the strip 712px and each card 226.7px; and search
+history's empty state, held in the page with no record deleted, as wide as
+its page at 320, 756 and 1024px with nothing scrolling sideways. For 141,
+at 320px, the period strip 181.9px in its 182px scroller and the bar's
+*Add* 48 by 48 and round. What neither reading reached is under each
+journey. The teardown cleared the origin, its five databases, its local and
+session keys and its service worker, and the session file was deleted. The
+screenshots are kept out of the repository.
+
+### 138. Destructive buttons in the error role
+
+**Emulators**, as Alex, at a desktop width, in English, in light, dark and
+both high-contrast palettes, each switched through
+`authService.updateUserPreferences`
+([ADR 0210](ADR/0210-a-destructive-button-takes-the-error-role-mapped-once-in-the-theme.md)).
+Every colour is read by
+[Reading a painted colour](#reading-a-painted-colour).
+
+1. **The Danger Zone.** `/data`. **Pass:** *Delete All* and *Delete Account*
+   are stroked, their words in `--mat-sys-error`, 6.46:1 on the card in
+   light and 9.82:1 in dark, and the same in both high-contrast palettes.
+   The page's primary actions still paint the primary role, 5.95:1 and
+   6.48:1 in light.
+2. **A confirm.** Press *Delete All* and stop at its confirm; on
+   `/transactions`, open a row's delete. **Pass:** each confirm button is
+   filled in the error role with its words in `--mat-sys-on-error`, 6.46:1
+   in light and 7.72:1 in dark. Leave both by **Cancel**.
+3. **The household and import history.** **Pass:** `/household`'s
+   *Dissolve* is stroked in the error role, 6.46:1, and its confirm's
+   *Continue* filled; `/import/history`'s *Clear All* is stroked, 5.93:1,
+   and each row's delete a text button, 6.46:1.
+
+Not reachable on the seeds: `/ai`'s *Clear Queue* (disabled while the queue
+is empty), *Leave household* (Alex owns it) and Insights' *Regenerate*, which
+the seeded tab does not show. Their colour is the unit specs'.
+
+### 139. Dialogs: a phone's width, and a named cap above it
+
+**Emulators**, as Alex, in English, at 320, 375, 430, 599, 600 and 768px,
+the page loaded again at each width
+([ADR 0211](ADR/0211-a-dialog-is-the-phones-width-and-above-it-takes-a-named-size-from-one-config.md)).
+A pane's rectangle is read once its opening animation is finished; a
+rectangle read sooner is scaled by the animation's transform. This is the
+only proof of the phone rule's cascade: the smoke lays the rule, it does not
+cascade it.
+
+1. **Four doors on the transaction list.** *Edit Transaction* (`form`), a
+   row's note (`standard`), *Share* and the delete confirm (`compact`).
+   **Pass:** at 320, 375, 430 and 599px each pane's left edge is 0 and its
+   width the window's; at 600px they are 500, 480, 400 and 400px wide,
+   50, 60 and 100px from each edge; at 768px the same caps.
+2. **The household's dialogs.** *New budget*, *Edit budget*, *New goal* and
+   *Add contribution* (`roomy`). **Pass:** the window's width at 320px;
+   520px at 600px, 40px from each edge.
+3. **A receipt's images** (`wide`). **Pass:** the window's width at 320px;
+   560px at 600px, 20px from each edge, and at 768px.
+4. **From the bar.** At 320px, *Add* and then *Add manually*, and the
+   Command Palette. **Pass:** each pane at left 0 and 320px wide, its content
+   not scrolling sideways (312 of 312px).
+5. **The amount and its currency.** At 320px, *Add Budget* and *Add Goal*,
+   in English at text sizes 1 and 1.3 and in ja and tc at 1.3. **Pass:**
+   the amount takes its row's whole width (264px at 1, 249.6px at 1.3) with
+   the currency under it, and every field's label is whole, its
+   `scrollWidth` no more than its `clientWidth`. At 375px and text size 1
+   the two share a line.
+
+Not read: the receipt viewer (`viewer`, 720px), the shortcuts dialog and the
+recurring form opened from Insights.
+
+### 140. One page frame
+
+**Emulators**, as Alex, in English unless a step names a language
+([ADR 0212](ADR/0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md)).
+The twelve shell routes are `/dashboard`, `/transactions`, `/budgets`,
+`/reports`, `/household`, `/data`, `/settings`, `/about`, `/ai`,
+`/import/file`, `/import/history` and `/search-history`.
+
+1. **At 320px.** On each route. **Pass:** the first block under the title
+   starts at the content wrapper's inner edge and is 280px wide, the window
+   less the shell's 16px a side and the page's 8px scrollbar; the `h1` is
+   24px, weight 700 and one colour on all twelve; nothing scrolls sideways.
+   On `/ai`, `/import/file` and `/import/history` the title row starts at
+   the edge and the `h1` stands 48px in, after **Back**.
+2. **At 1440px.** **Pass:** every page's header starts at the shell's inner
+   edge; `/ai`, Settings, About, import history and search history are
+   800px wide and left-aligned; the other seven 1128px.
+3. **The three totals.** `/dashboard` and `/household` at 600, 768 and
+   1024px. **Pass:** one column at 600px; three in a row at 768px and at
+   1024px, where the strip is 712px and each card 226.7px.
+4. **Category names.** Settings, *Categories*, at 320px, in en, ja and tc
+   at text sizes 1 and 1.3, all 91 names in the app's own face. **Pass:**
+   the manager is 256px wide in a panel body padded 12px; the name's column
+   is 122px at 1 and 116px at 1.3; no name breaks inside a word in ja or
+   tc, or in English at 1; in English at 1.3 nine names hold a word wider
+   than the column (119.5 to 150.8px), which breaks; no badge's word
+   breaks.
+5. **A goal card's figures.** `/budgets`, *Goals*, at 320px, in tc at text
+   size 1.3. **Pass:** the tab's body does not scroll sideways (280 of
+   280px); each card's saved amount, target and percentage are whole, on
+   two lines, the percentage ending its line.
+6. **Search history at a tablet's width.** `/search-history` at 756px.
+   **Pass:** the page is as wide as the wrapper's content box, 708px, and
+   nothing is wider.
+
+### 141. Phone rows
+
+**Emulators**, as Alex, at 320px unless a step names a width, in en, ja and
+tc at text sizes 1 and 1.3
+([ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)).
+The page is in the app's own face, PT Sans, which no spec lays text in. A
+label fitted by `appFitText` is read after a drawn frame.
+
+1. **The bar at the largest text.** At text size 1.3, with each of the four
+   links active in turn. **Pass:** *Add* is 48 by 48 with a 50% radius; the
+   bar does not scroll sideways; every label is on one line inside its
+   link, English fitted to 14.09 to 14.21px, ja and tc at 15.6px unshrunk.
+   A drawn frame and the registry's own `flush()` give the same sizes.
+2. **The bar at 375 and 390px.** **Pass:** at 375px the links take their
+   words' widths, 58.8, 67.8, 52 and 52px in English at 1; at 390px the
+   four are 81.5px each in en, ja and tc at 1.
+3. **The period strip** on `/dashboard`, `/reports` and `/household`.
+   **Pass:** on each the group is on one line and as wide as its scroller:
+   181.9px in English at 1 and 210.4px at 1.3, 184.3 and 212.0px in ja and
+   tc. Every segment is at least 40px, 年 40.0px where it read 39.1px
+   before.
+4. **Reports' pair.** The *Categories* tab, each segment checked in turn.
+   **Pass:** *Expense* / *Income*, 支出 / 収入 and 支出 / 收入, on one
+   line, with no icon and no tick, the checked segment's words at weight
+   600; the group 129.9px in English at 1 and 158.4px at 1.3 in its 248px
+   row.
+5. **The Forecast horizon.** The *Forecast* tab. **Pass:** the group stays
+   in its 216px row: 192.3px on one line in English at 1; at 1.3 exactly
+   the row's width, each label on two lines, *30* over *days*; one line in
+   ja (141.3 and 168.0px) and tc (152.6 and 182.7px). No tab body's
+   content scrolls sideways.
+6. **The goal form's kind and the category manager's pair.** *Add Goal*,
+   and Settings' *Categories*. **Pass:** each group is its row's width
+   (272px, 249.6px at 1.3; 256px), on one line, 40px tall, the checked
+   words at weight 600, no icon.
+7. **A checklist item in the goal form.** *Add Goal*, *Project*, *Add
+   item*. **Pass:** at text
+   size 1 the name (96px), the amount (112px) and the 40 by 40 delete
+   share one line of the 264px row; at 1.3, in en, ja and tc, the name
+   takes the row's 249.6px and the amount and the delete stand under it;
+   both labels are whole at either size.
+
+Not read: the transaction form's doubt flag, which no seeded transaction
+carries. That form does not take the narrow rule, and its type group read
+280px in its 280px row.
 
 ## Device journeys
 

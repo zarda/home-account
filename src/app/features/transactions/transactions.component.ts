@@ -47,6 +47,7 @@ import { TranslationService } from '../../core/services/translation.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { AnnouncerService } from '../../core/services/announcer.service';
 import { PendingDeleteService } from '../../core/services/pending-delete.service';
+import { dialogSize } from '../../core/config/dialog.config';
 
 /** One header money figure: a catalog label over a formatted amount. */
 export interface HeaderFigure {
@@ -540,8 +541,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
 
   openEditDialog(transaction: Transaction): void {
     this.dialog.open(TransactionFormComponent, {
-      width: '500px',
-      maxWidth: '95vw',
+      ...dialogSize('form'),
       disableClose: true,
       data: { mode: 'edit', transaction },
     });

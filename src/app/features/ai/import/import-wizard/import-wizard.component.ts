@@ -32,6 +32,7 @@ import {
 import { FileDropzoneComponent } from '../file-dropzone/file-dropzone.component';
 import { TransactionPreviewTableComponent } from '../transaction-preview-table/transaction-preview-table.component';
 import { DuplicateWarningComponent, DuplicateInfo } from '../duplicate-warning/duplicate-warning.component';
+import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import {
   NOTIFICATION_DURATION_MS,
@@ -97,6 +98,7 @@ function countSentences(text: string): number {
     FileDropzoneComponent,
     TransactionPreviewTableComponent,
     DuplicateWarningComponent,
+    PageHeaderComponent,
     TranslatePipe
   ],
   providers: [APP_STEPPER_INTL_PROVIDER],

@@ -17,6 +17,8 @@ import {
   accessibleName,
   catalogTranslationStub,
   catalogTranslator,
+  CATALOGS,
+  expectGroupHeldToRow,
   expectOneRule,
   expectPainted,
   headingOutline,
@@ -1072,5 +1074,35 @@ describe('CategoryBreakdownComponent', () => {
         });
       }
     });
+  });
+
+  describe('its Expense / Income pair in a 248px row, the 280px shell less the tab content\'s 16px a side, as at a 320px window', () => {
+    const ROW_WIDTH = 248;
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      for (const scale of [1, 1.3] as const) {
+        it(`holds the pair to its row with every word whole and the checked one at weight 600, in ${locale} at text size ${scale}`, async () => {
+          const rendered = await renderRealTemplate(catalogTranslator(locale));
+          const host = rendered.nativeElement as HTMLElement;
+          document.body.appendChild(host);
+          try {
+            const group = host.querySelector('.type-toggle mat-button-toggle-group') as HTMLElement;
+            const first = group.querySelector('mat-button-toggle .mat-button-toggle-label-content')?.cloneNode(true) as HTMLElement;
+            first.querySelectorAll('mat-icon').forEach(icon => icon.remove());
+            expect(first.textContent?.trim()).withContext('the first choice reads Expense in the catalog').toBe(CATALOGS[locale].common.expense);
+
+            expectGroupHeldToRow({
+              fixture: rendered,
+              row: host.querySelector('.type-toggle') as HTMLElement,
+              width: ROW_WIDTH,
+              scale,
+              group,
+            });
+          } finally {
+            host.remove();
+          }
+        });
+      }
+    }
   });
 });

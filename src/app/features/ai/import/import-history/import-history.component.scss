@@ -1,11 +1,7 @@
-.import-history {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 24px;
+@use 'page';
 
-  @media (max-width: 640px) {
-    padding: 16px;
-  }
+.import-history {
+  @include page.reading-column;
 }
 
 .header {

@@ -1,8 +1,23 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { PALETTES, channels, inPalette, styleRules, withTheme } from './core/services/testing';
+import {
+  PALETTES,
+  channels,
+  computedAs,
+  expectPainted,
+  inPalette,
+  paintedBackground,
+  paintedColor,
+  ratio,
+  rulesUnder,
+  styleRules,
+  tokenValue,
+  withTheme,
+} from './core/services/testing';
+import type { DialogSize } from './core/config/dialog.config';
 
 /**
  * The colour utilities in tailwind.config.js that follow the theme, the
@@ -193,6 +208,50 @@ describe('the stylesheet', () => {
   });
 });
 
+describe('the dialog size variables', () => {
+  const SIZES: Record<DialogSize, number> = {
+    compact: 400,
+    standard: 480,
+    form: 500,
+    roomy: 520,
+    wide: 560,
+    viewer: 720,
+  };
+
+  /** What `rules` declare for `name`, the last declaration winning as the cascade has it. */
+  function declared(rules: readonly CSSStyleRule[], name: string): string {
+    return rules.map(rule => rule.style.getPropertyValue(name).trim()).filter(value => value !== '').at(-1) ?? '';
+  }
+
+  const rootRules = (): CSSStyleRule[] =>
+    styleRules()
+      .filter(({ media, rule }) => media === null && rule.selectorText === ':root')
+      .map(({ rule }) => rule);
+  const phoneRootRules = (): CSSStyleRule[] => rulesUnder('max-width: 599.98px', selector => selector === ':root');
+
+  for (const [name, px] of Object.entries(SIZES)) {
+    it(`declares --dialog-width-${name} as ${px}px, never past a 16px gutter on either side`, () => {
+      expect(declared(rootRules(), `--dialog-width-${name}`)).toBe(`min(${px}px, calc(100vw - 32px))`);
+    });
+
+    it(`declares --dialog-width-${name} as the window's width under the phone breakpoint`, () => {
+      expect(declared(phoneRootRules(), `--dialog-width-${name}`)).toBe('100vw');
+    });
+  }
+
+  it('declares the max width as a 16px gutter on either side, and the window under the phone breakpoint', () => {
+    expect(declared(rootRules(), '--dialog-max-width')).toBe('calc(100vw - 32px)');
+    expect(declared(phoneRootRules(), '--dialog-max-width')).toBe('100vw');
+  });
+
+  it('declares none of the seven important, so a dialog that styles its own pane is not overruled', () => {
+    const names = [...Object.keys(SIZES).map(name => `--dialog-width-${name}`), '--dialog-max-width'];
+    for (const rule of [...rootRules(), ...phoneRootRules()]) {
+      for (const name of names) expect(rule.style.getPropertyPriority(name)).withContext(name).toBe('');
+    }
+  });
+});
+
 @Component({
   selector: 'app-destructive-menu-host',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -235,4 +294,96 @@ describe('.menu-item-destructive', () => {
       });
     }
   });
+});
+
+@Component({
+  selector: 'app-warn-buttons-host',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatButtonModule, MatIconModule],
+  template: `
+    <button mat-flat-button color="warn" type="button" data-case="filled">Delete</button>
+    <button mat-stroked-button color="warn" type="button" data-case="stroked">Delete</button>
+    <button mat-button color="warn" type="button" data-case="text">Delete</button>
+    <button mat-icon-button color="warn" type="button" data-case="icon" aria-label="Delete">
+      <mat-icon>delete</mat-icon>
+    </button>
+    <button mat-flat-button color="primary" type="button" data-case="primary">Save</button>
+  `,
+})
+class WarnButtonsHostComponent {}
+
+describe('a warn Material button', () => {
+  let host: HTMLElement;
+
+  beforeEach(() => {
+    const fixture = TestBed.createComponent(WarnButtonsHostComponent);
+    fixture.detectChanges();
+    host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.background = 'var(--mat-sys-surface)';
+  });
+
+  const button = (kind: string) => host.querySelector<HTMLElement>(`[data-case="${kind}"]`) as HTMLElement;
+
+  function layer(el: HTMLElement): string {
+    const ripple = el.querySelector('.mat-mdc-button-persistent-ripple') as HTMLElement;
+    return getComputedStyle(ripple, '::before').backgroundColor;
+  }
+
+  function rippleOf(el: HTMLElement, token: string): string {
+    const probe = document.createElement('span');
+    probe.style.backgroundColor = `var(${token})`;
+    el.appendChild(probe);
+    try {
+      return getComputedStyle(probe).backgroundColor;
+    } finally {
+      probe.remove();
+    }
+  }
+
+  for (const palette of PALETTES) {
+    it(`paints the error role on its container, words, state layer and ripple, in the ${palette.name} palette`, () => {
+      inPalette(palette.classes, () => {
+        const filled = button('filled');
+        expectPainted(filled, '--mat-sys-on-error', `${palette.name} filled words`);
+        expect(getComputedStyle(filled).backgroundColor)
+          .withContext(`${palette.name} filled container`)
+          .toBe(tokenValue('--mat-sys-error', 'background-color'));
+        expect(layer(filled)).withContext(`${palette.name} filled state layer`).toBe(tokenValue('--mat-sys-on-error', 'background-color'));
+        expect(rippleOf(filled, '--mat-button-filled-ripple-color'))
+          .withContext(`${palette.name} filled ripple`)
+          .toBe(computedAs('color-mix(in srgb, var(--mat-sys-on-error) 12%, transparent)', 'background-color'));
+
+        for (const kind of ['stroked', 'text']) {
+          const el = button(kind);
+          expectPainted(el, '--mat-sys-error', `${palette.name} ${kind} words`);
+          expect(layer(el)).withContext(`${palette.name} ${kind} state layer`).toBe(tokenValue('--mat-sys-error', 'background-color'));
+          const token = `--mat-button-${kind === 'stroked' ? 'outlined' : 'text'}-ripple-color`;
+          expect(rippleOf(el, token))
+            .withContext(`${palette.name} ${kind} ripple`)
+            .toBe(computedAs('color-mix(in srgb, var(--mat-sys-error) 12%, transparent)', 'background-color'));
+        }
+
+        const icon = button('icon');
+        expect(ratio(paintedColor(icon), paintedBackground(icon)))
+          .withContext(`${palette.name} icon on the surface`)
+          .toBeGreaterThanOrEqual(3);
+        expectPainted(icon, '--mat-sys-error', `${palette.name} icon`, 3);
+        expect(layer(icon)).withContext(`${palette.name} icon state layer`).toBe(tokenValue('--mat-sys-error', 'background-color'));
+        expect(rippleOf(icon, '--mat-icon-button-ripple-color'))
+          .withContext(`${palette.name} icon ripple`)
+          .toBe(computedAs('color-mix(in srgb, var(--mat-sys-error) 12%, transparent)', 'background-color'));
+      });
+    });
+
+    it(`leaves a primary filled button painting the primary role, in the ${palette.name} palette`, () => {
+      inPalette(palette.classes, () => {
+        const primary = button('primary');
+        expect(getComputedStyle(primary).backgroundColor)
+          .withContext(`${palette.name} primary container`)
+          .toBe(tokenValue('--mat-sys-primary', 'background-color'));
+        expectPainted(primary, '--mat-sys-on-primary', `${palette.name} primary words`);
+      });
+    });
+  }
 });
