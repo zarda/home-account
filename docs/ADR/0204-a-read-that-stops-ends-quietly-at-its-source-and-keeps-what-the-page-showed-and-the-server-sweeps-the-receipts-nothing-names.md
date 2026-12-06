@@ -648,6 +648,11 @@ database again; the top-level 4.16.0 sets the handler once.
   [F31](../ui-audit/ledger-2026-11.md#f31-after-firestore-shuts-down-a-new-load-on-spending-patterns-spins-for-good).
   A read opened on a terminated client that fails at once, or a service that
   notices the shutdown, would close it.
+  *Closed by
+  [0214](0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md):
+  once the client is known gone, every live read ends at once with
+  `failed-precondition`, so a page shows its failed state, and Spending
+  Patterns offers Reload page.*
 - **A read that stops before it answered looks like an empty account.** The
   completion tells a page nothing, so the category manager, Goals,
   Recurring, Forecast and `/search-history` show what an account with
@@ -655,6 +660,10 @@ database again; the top-level 4.16.0 sets the handler once.
   [F1](../ui-audit/ledger-2026-11.md#f1-a-read-that-fails-reads-as-an-empty-account-or-as-zero).
   The services publishing that a read failed, beside the quiet end, would
   close it.
+  *Closed by
+  [0214](0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md):
+  each service records whether the stop was a failure, and the page whose
+  read never answered says so, with a Retry.*
 - **Nothing finds the next live read with no error path.** No lint rule
   holds it; a read added later is quiet only if its service ends it or its
   page passes `listenerStopped`.
