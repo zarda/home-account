@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { ApplicationRef, NgZone, signal } from '@angular/core';
 import { Timestamp, deleteField } from '@angular/fire/firestore';
-import { Observable, Subscriber, firstValueFrom, of } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 
 import { GoalService, GOAL_CONTRIBUTION_BELOW_ZERO } from './goal.service';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
 import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
+import { failingListener } from './testing/failing-listener';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { Goal } from '../../models';
 
@@ -107,34 +108,6 @@ describe('GoalService', () => {
       expectEveryHeldLineRead(errors);
     });
 
-    /**
-     * A listener as AngularFire hands one to the service: it emits `goals`, if
-     * given, as it opens, `emit` delivers a later snapshot, and `fail`
-     * delivers an error inside the Angular zone, where ɵzoneWrap runs every
-     * callback, recording that it ran there.
-     */
-    function listener(goals?: Goal[]) {
-      const inAngularZone: boolean[] = [];
-      let opened: Subscriber<Goal[]> | undefined;
-      const stream = new Observable<Goal[]>(subscriber => {
-        opened = subscriber;
-        if (goals) subscriber.next(goals);
-      });
-      const open = (): Subscriber<Goal[]> => {
-        if (!opened) throw new Error('the listener was never opened');
-        return opened;
-      };
-      const emit = (next: Goal[]): void => open().next(next);
-      const fail = (error: unknown): void => {
-        const subscriber = open();
-        TestBed.inject(NgZone).run(() => {
-          inAngularZone.push(NgZone.isInAngularZone());
-          subscriber.error(error);
-        });
-      };
-      return { stream, emit, fail, inAngularZone };
-    }
-
     /** Subscribes as a page does, and answers what the subscription heard. */
     function subscribe() {
       const heard = {
@@ -148,7 +121,7 @@ describe('GoalService', () => {
 
     for (const code of STOPS) {
       it(`a listener that fails completes quietly: ${code}`, async () => {
-        const live = listener(mockGoals);
+        const live = failingListener(mockGoals);
         mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
         const heard = subscribe();
         const shown = service.goals();
@@ -170,7 +143,7 @@ describe('GoalService', () => {
       });
 
       it(`isLoading falls back to false: ${code}`, async () => {
-        const live = listener();
+        const live = failingListener<Goal>();
         mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
         subscribe();
         expect(service.isLoading()).withContext('loading before the first snapshot').toBeTrue();
@@ -189,7 +162,7 @@ describe('GoalService', () => {
     it('a fault in its own projection still reaches the subscriber, as a defect and not a stopped read', async () => {
       const fault = new TypeError('the goals signal refused the write');
       spyOn(service.goals, 'set').and.throwError(fault);
-      const live = listener(mockGoals);
+      const live = failingListener(mockGoals);
       mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
 
       const heard = subscribe();
@@ -202,8 +175,8 @@ describe('GoalService', () => {
 
     it('opens a fresh listener when called again after one stopped', async () => {
       const renamed = [{ ...mockGoals[0], name: 'Rainy day fund' }];
-      const first = listener(mockGoals);
-      const second = listener();
+      const first = failingListener(mockGoals);
+      const second = failingListener<Goal>();
       mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
       const before = subscribe();
       first.fail(failure('aborted'));

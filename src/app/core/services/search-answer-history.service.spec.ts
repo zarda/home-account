@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { NgZone, signal } from '@angular/core';
 import { Timestamp } from '@angular/fire/firestore';
-import { Observable, Subscriber, firstValueFrom, of } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import {
   MAX_SEARCH_ANSWERS,
   SearchAnswerHistoryService,
@@ -9,6 +9,7 @@ import {
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
 import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
+import { failingListener } from './testing/failing-listener';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { createTransaction, createUser } from './testing/test-data';
 import {
@@ -148,32 +149,9 @@ describe('SearchAnswerHistoryService', () => {
       expectEveryHeldLineRead(errors);
     });
 
-    /**
-     * A listener as AngularFire hands one to the service: it emits `rows` as
-     * it opens, and `fail` delivers an error inside the Angular zone, where
-     * ɵzoneWrap runs every callback, recording that it ran there.
-     */
-    function listener(rows: SearchAnswerRecord[]) {
-      const inAngularZone: boolean[] = [];
-      let opened: Subscriber<SearchAnswerRecord[]> | undefined;
-      const stream = new Observable<SearchAnswerRecord[]>(subscriber => {
-        opened = subscriber;
-        subscriber.next(rows);
-      });
-      const fail = (error: unknown): void => {
-        const subscriber = opened;
-        if (!subscriber) throw new Error('the listener was never opened');
-        TestBed.inject(NgZone).run(() => {
-          inAngularZone.push(NgZone.isInAngularZone());
-          subscriber.error(error);
-        });
-      };
-      return { stream, fail, inAngularZone };
-    }
-
     for (const code of ['unavailable', 'aborted', 'permission-denied']) {
       it(`a listener that fails completes quietly: ${code}`, async () => {
-        const live = listener([stored('a-1', 2_000, { pinned: true }), stored('a-2', 1_000)]);
+        const live = failingListener([stored('a-1', 2_000, { pinned: true }), stored('a-2', 1_000)]);
         mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
         const heard = {
           next: jasmine.createSpy('next'),
@@ -201,7 +179,7 @@ describe('SearchAnswerHistoryService', () => {
     }
 
     it('a fault in its own projection still reaches the subscriber, as a defect and not a stopped read', async () => {
-      const live = listener([null as unknown as SearchAnswerRecord]);
+      const live = failingListener([null as unknown as SearchAnswerRecord]);
       mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
       const heard = {
         next: jasmine.createSpy('next'),
@@ -223,8 +201,8 @@ describe('SearchAnswerHistoryService', () => {
         error: jasmine.createSpy('error'),
         complete: jasmine.createSpy('complete'),
       });
-      const first = listener([stored('a-1', 2_000)]);
-      const second = listener([stored('a-2', 3_000), stored('a-1', 2_000)]);
+      const first = failingListener([stored('a-1', 2_000)]);
+      const second = failingListener([stored('a-2', 3_000), stored('a-1', 2_000)]);
       mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
       const before = ear();
       service.loadAnswers().subscribe(before);

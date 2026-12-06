@@ -857,7 +857,8 @@ red is read in a focused run
 The *a listener that stops* describes of six services' specs (the
 categories', the goals', the insight snapshot's, the recurring rules', the
 saved answers' and the search history's) follow the same model for a read
-that ends quietly: a stand-in listener delivers each stop inside
+that ends quietly: a stand-in listener (`failingListener`, in
+`core/services/testing/failing-listener.ts`) delivers each stop inside
 `NgZone.run`, as AngularFire does, the service's own line is held through
 `quietConsole`, and nothing reaches `NgZone.onError`. That a listener was
 let go is read off its stand-in's subject, whose `observed` turns false
