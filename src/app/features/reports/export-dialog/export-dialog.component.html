@@ -49,7 +49,9 @@
     mat-flat-button
     color="primary"
     (click)="export()"
-    [disabled]="isExporting()"
+    [disabled]="isExporting() || nothingToExport"
+    [disabledInteractive]="nothingToExport"
+    [attr.aria-describedby]="nothingToExport ? hintId : null"
   >
     @if (isExporting()) {
       <mat-spinner diameter="20" class="btn-spinner" aria-hidden="true"></mat-spinner>
@@ -61,4 +63,7 @@
       </ng-container>
     }
   </button>
+  @if (nothingToExport) {
+    <p class="export-hint" [id]="hintId">{{ 'reports.exportNothing' | translate }}</p>
+  }
 </mat-dialog-actions>

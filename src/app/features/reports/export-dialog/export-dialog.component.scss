@@ -147,6 +147,15 @@ mat-dialog-actions {
   }
 }
 
+.export-hint {
+  flex: 1 1 100%;
+  margin-block: 4px 0;
+  margin-inline: 0;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  text-align: end;
+}
+
 @media (max-width: 480px) {
   .export-dialog-content {
     gap: 16px;

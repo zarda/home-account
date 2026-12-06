@@ -12,8 +12,10 @@
       <button
         mat-stroked-button
         class="export-btn"
-        (click)="exportFullBackup()"
-        [disabled]="isExporting()"
+        (click)="onFullBackup()"
+        [disabled]="isExporting() || nothingToBackUp()"
+        [disabledInteractive]="nothingToBackUp() && !isExporting()"
+        [attr.aria-describedby]="nothingToBackUp() ? backupReasonId : null"
       >
         <mat-icon>backup</mat-icon>
         <div class="btn-content">
@@ -21,12 +23,17 @@
           <span class="btn-subtitle">{{ 'settings.fullBackupDescription' | translate }}</span>
         </div>
       </button>
+      @if (nothingToBackUp()) {
+        <p class="action-reason" [id]="backupReasonId">{{ 'settings.nothingToBackUp' | translate }}</p>
+      }
 
       <button
         mat-stroked-button
         class="export-btn"
         (click)="exportTransactionsCSV()"
-        [disabled]="isExporting()"
+        [disabled]="isExporting() || noTransactions()"
+        [disabledInteractive]="noTransactions() && !isExporting()"
+        [attr.aria-describedby]="noTransactions() ? csvReasonId : null"
       >
         <mat-icon>table_chart</mat-icon>
         <div class="btn-content">
@@ -34,6 +41,9 @@
           <span class="btn-subtitle">{{ 'settings.transactionsCsvDescription' | translate }}</span>
         </div>
       </button>
+      @if (noTransactions()) {
+        <p class="action-reason" [id]="csvReasonId">{{ 'settings.noTransactionsToExport' | translate }}</p>
+      }
     </div>
   </div>
 
@@ -96,10 +106,19 @@
       }
     </p>
 
-    <button mat-stroked-button (click)="openReceiptImageManager()">
+    <button
+      mat-stroked-button
+      [disabled]="noReceiptImages()"
+      disabledInteractive
+      [attr.aria-describedby]="noReceiptImages() ? imagesReasonId : null"
+      (click)="openReceiptImageManager()"
+    >
       <mat-icon>collections</mat-icon>
       {{ 'receiptImages.manage' | translate }}
     </button>
+    @if (noReceiptImages()) {
+      <p class="action-reason" [id]="imagesReasonId">{{ 'receiptImages.noneYet' | translate }}</p>
+    }
   </div>
 
   <div class="section">
@@ -234,8 +253,18 @@
         <div class="danger-info">
           <span class="danger-title">{{ 'settings.deleteAllTransactions' | translate }}</span>
           <span class="danger-desc">{{ 'settings.deleteAllDescription' | translate }}</span>
+          @if (deleteAllReasonKey(); as reason) {
+            <span class="action-reason" [id]="deleteAllReasonId">{{ reason | translate }}</span>
+          }
         </div>
-        <button mat-stroked-button color="warn" (click)="deleteAllTransactions()">
+        <button
+          mat-stroked-button
+          color="warn"
+          [disabled]="deleteAllHeld()"
+          disabledInteractive
+          [attr.aria-describedby]="deleteAllReasonKey() ? deleteAllReasonId : null"
+          (click)="deleteAllTransactions()"
+        >
           {{ 'settings.deleteAll' | translate }}
         </button>
       </div>

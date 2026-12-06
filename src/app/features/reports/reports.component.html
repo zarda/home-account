@@ -3,10 +3,23 @@
     <div header-actions class="header-right">
       <app-period-selector [floor]="pickerFloor()" (selectionChange)="onPeriodSelection($event)" />
 
-      <button mat-flat-button color="primary" (click)="openExportDialog()" class="export-btn">
-        <mat-icon>download</mat-icon>
-        <span class="export-label">{{ 'common.export' | translate }}</span>
-      </button>
+      <div class="export-slot">
+        <button
+          mat-flat-button
+          color="primary"
+          class="export-btn"
+          [disabled]="exportHeldKey() !== null"
+          disabledInteractive
+          [attr.aria-describedby]="exportHeldKey() ? exportHintId : null"
+          (click)="openExportDialog()"
+        >
+          <mat-icon>download</mat-icon>
+          <span class="export-label">{{ 'common.export' | translate }}</span>
+        </button>
+        @if (exportHeldKey(); as reason) {
+          <p class="export-hint" [id]="exportHintId">{{ reason | translate }}</p>
+        }
+      </div>
     </div>
   </app-page-header>
 

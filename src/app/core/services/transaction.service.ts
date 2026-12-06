@@ -208,6 +208,18 @@ export class TransactionService {
   }
 
   /**
+   * Whether the account's index names any household, ended memberships
+   * included: whether a wipe would walk any household for copies to purge
+   * (`wipeTransactions`), which it does even when no row is left to delete.
+   * It says nothing of whether a copy stands in one. False with nobody
+   * signed in. Read as `indexedHouseholds` reads, from the cache offline,
+   * and rejects when that read does, so a caller can tell unknown from none.
+   */
+  async hasIndexedHouseholds(): Promise<boolean> {
+    return (await this.indexedHouseholds()).length > 0;
+  }
+
+  /**
    * Where the row's copy would sit in every household of the index. A delete
    * takes each out in the row's own commit, whatever the row's sharedWith
    * says, since a stale cache may not hold its latest share; the rules pass

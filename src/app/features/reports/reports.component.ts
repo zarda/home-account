@@ -60,6 +60,9 @@ import { dialogSize } from '../../core/config/dialog.config';
 /** The tab strip's sections, in the order the template lays them out. */
 export const REPORT_TABS = ['analysis', 'categories', 'monthly', 'insights', 'forecast'] as const;
 
+/** Numbers each page's Export reason, so its id is the only one in the document. */
+let exportHintSeq = 0;
+
 @Component({
   selector: 'app-reports',
   standalone: true,
@@ -107,6 +110,20 @@ export class ReportsComponent implements OnInit, OnDestroy {
   isLoading = signal(true);
 
   private readonly periodFailed = signal(false);
+
+  /** The id of the line that says why Export is held, which the button names as its description. */
+  readonly exportHintId = `reports-export-hint-${++exportHintSeq}`;
+
+  /**
+   * Why Export has nothing to act on, as a catalog key, or null when it has: the period's read is
+   * still out, it failed, or it answered with no row. While it is set the button is disabled yet
+   * focusable, the reason stands beside it as its description, and a press opens nothing.
+   */
+  readonly exportHeldKey = computed<string | null>(() => {
+    if (this.isLoading()) return 'reports.exportLoading';
+    if (this.periodReadFailed()) return 'reports.exportLoadFailed';
+    return this.transactions().length === 0 ? 'reports.exportNothing' : null;
+  });
 
   /**
    * Whether the selected period's read failed before it answered (#564).
@@ -356,7 +373,9 @@ export class ReportsComponent implements OnInit, OnDestroy {
     void this.router.navigate(['/transactions']);
   }
 
+  /** Opens the export dialog over the period's rows; nothing while Export is held (`exportHeldKey`). */
   openExportDialog(): void {
+    if (this.exportHeldKey() !== null) return;
     this.dialog.open(ExportDialogComponent, {
       ...dialogSize('form'),
       data: {

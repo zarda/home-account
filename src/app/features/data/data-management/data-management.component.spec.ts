@@ -31,6 +31,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { DataManagementComponent } from './data-management.component';
 import { ExportService } from '../../../core/services/export.service';
 import { CopiesNotPurgedError, TransactionService } from '../../../core/services/transaction.service';
+import { STORED_DATA_KINDS, StoredDataCounts, StoredDataService } from '../../../core/services/stored-data.service';
 import { ReceiptQuotaService } from '../../../core/services/receipt-quota.service';
 import { CategoryService } from '../../../core/services/category.service';
 import { CurrencyService } from '../../../core/services/currency.service';
@@ -98,9 +99,12 @@ describe('DataManagementComponent', () => {
     mockExportService.importFromCSV.and.returnValue(Promise.resolve([]));
     mockExportService.parseImportedData.and.returnValue([]);
 
-    mockTransactionService = jasmine.createSpyObj('TransactionService', ['addTransaction', 'wipeTransactions', 'exportAll'], {
-      transactions: signal([])
-    });
+    mockTransactionService = jasmine.createSpyObj(
+      'TransactionService',
+      ['addTransaction', 'wipeTransactions', 'exportAll', 'hasIndexedHouseholds'],
+      { transactions: signal([]) }
+    );
+    mockTransactionService.hasIndexedHouseholds.and.resolveTo(false);
     mockTransactionService.addTransaction.and.returnValue(Promise.resolve('new-id'));
     mockTransactionService.wipeTransactions.and.resolveTo({ deleted: 0, copiesPurged: 0 });
     mockTransactionService.exportAll.and.resolveTo([]);
@@ -164,6 +168,14 @@ describe('DataManagementComponent', () => {
         { provide: NotificationService, useValue: notifications },
         { provide: ExportService, useValue: mockExportService },
         { provide: TransactionService, useValue: mockTransactionService },
+        {
+          provide: StoredDataService,
+          useValue: {
+            kinds: STORED_DATA_KINDS,
+            counts: signal<StoredDataCounts>({}),
+            loadCounts: jasmine.createSpy('loadCounts').and.resolveTo(),
+          },
+        },
         { provide: CategoryService, useValue: mockCategoryService },
         { provide: BudgetService, useValue: mockBudgetService },
         { provide: RecurringService, useValue: mockRecurringService },
@@ -928,6 +940,9 @@ describe('DataManagementComponent, through its own template', () => {
     hasUnlimitedImages: jasmine.Spy;
     imageLimit: jasmine.Spy;
   };
+  let counts: ReturnType<typeof signal<StoredDataCounts>>;
+  let loadCounts: jasmine.Spy;
+  let transactions: jasmine.SpyObj<TransactionService>;
 
   const el = () => fixture.nativeElement as HTMLElement;
   const text = (selector: string) => el().querySelector(selector)?.textContent?.trim() ?? null;
@@ -965,6 +980,10 @@ describe('DataManagementComponent, through its own template', () => {
       hasUnlimitedImages: jasmine.createSpy('hasUnlimitedImages').and.returnValue(false),
       imageLimit: jasmine.createSpy('imageLimit').and.returnValue(200),
     };
+    counts = signal<StoredDataCounts>({});
+    loadCounts = jasmine.createSpy('loadCounts').and.resolveTo();
+    transactions = spy('TransactionService', ['exportAll', 'addTransaction', 'wipeTransactions']);
+    transactions.hasIndexedHouseholds = jasmine.createSpy('hasIndexedHouseholds').and.resolveTo(false);
 
     await TestBed.configureTestingModule({
       imports: [DataManagementComponent],
@@ -972,7 +991,8 @@ describe('DataManagementComponent, through its own template', () => {
         provideRouter([]),
         { provide: NotificationService, useValue: spy('NotificationService', ['success', 'error', 'info']) },
         { provide: ExportService, useValue: spy('ExportService', ['exportToJSON', 'exportTransactionsToCSV', 'downloadFile', 'parseImportFile']) },
-        { provide: TransactionService, useValue: spy('TransactionService', ['exportAll', 'addTransaction', 'wipeTransactions']) },
+        { provide: TransactionService, useValue: transactions },
+        { provide: StoredDataService, useValue: { kinds: STORED_DATA_KINDS, counts, loadCounts } },
         {
           provide: CategoryService,
           useValue: Object.assign(spy('CategoryService', ['exportAll']), {

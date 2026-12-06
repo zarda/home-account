@@ -30,6 +30,7 @@ import { TagMemoryService } from '../../../core/services/tag-memory.service';
 import { ImportHistoryService } from '../../../core/services/import-history.service';
 import { CopiesNotPurgedError, TransactionService } from '../../../core/services/transaction.service';
 import { ReceiptQuotaService } from '../../../core/services/receipt-quota.service';
+import { StoredDataService } from '../../../core/services/stored-data.service';
 import { CategoryService } from '../../../core/services/category.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { AccountDeletionService } from '../../../core/services/account-deletion.service';
@@ -44,6 +45,18 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
 import { NotificationService } from '../../../core/services/notification.service';
 import { dialogSize } from '../../../core/config/dialog.config';
 
+/** Numbers each page's reasons, so their ids are the only ones in the document. */
+let reasonSeq = 0;
+
+/**
+ * The data page's actions: the two exports, Smart Import, the receipt images, the backup and CSV
+ * import, and the Danger Zone.
+ *
+ * An action with nothing to act on is disabled yet focusable, with its reason shown beside it and
+ * named as its description (#589). What each acts on is read from the counts the data hub loads
+ * (`StoredDataService.counts`) and the receipt image count, and unknown is not zero: a count
+ * still loading, or one the server would not give, leaves its action offered.
+ */
 @Component({
   selector: 'app-data-management',
   standalone: true,
@@ -81,7 +94,51 @@ export class DataManagementComponent implements OnInit, OnDestroy {
   private firestore = inject(Firestore);
   private translationService = inject(TranslationService);
   private dialog = inject(MatDialog);
+  private storedData = inject(StoredDataService);
   receiptQuota = inject(ReceiptQuotaService);
+
+  private readonly reasonIds = `data-management-${++reasonSeq}`;
+  readonly backupReasonId = `${this.reasonIds}-backup-reason`;
+  readonly csvReasonId = `${this.reasonIds}-csv-reason`;
+  readonly imagesReasonId = `${this.reasonIds}-images-reason`;
+  readonly deleteAllReasonId = `${this.reasonIds}-delete-all-reason`;
+
+  /** Every kind that has a count is known to count 0, so a backup would carry nothing. */
+  readonly nothingToBackUp = computed(() => {
+    const counts = this.storedData.counts();
+    return this.storedData.kinds
+      .filter(kind => kind.subcollection !== null)
+      .every(kind => counts[kind.id] === 0);
+  });
+
+  /** The account is known to hold no transaction. */
+  readonly noTransactions = computed(() => this.storedData.counts().transactions === 0);
+
+  /** The account is known to hold no receipt image; false before the count is read. */
+  readonly noReceiptImages = computed(() => this.receiptQuota.imageCount() === 0);
+
+  /**
+   * Whether the account's index names any household (`TransactionService.hasIndexedHouseholds`,
+   * the index a wipe itself walks, ended memberships included), read once as the page is built.
+   * Unknown while the read is out and after it failed, and unknown counts as in a household.
+   */
+  private readonly households = signal<'unknown' | 'none' | 'some'>('unknown');
+
+  /**
+   * Delete All has nothing to delete: no transaction, and no household whose copies a run would
+   * purge. With no transaction and a household, or an index not read, it stays offered, since a
+   * run that finds no rows is the retry after a household purge failed (`wipeTransactions`).
+   */
+  readonly deleteAllHeld = computed(() => this.noTransactions() && this.households() === 'none');
+
+  /**
+   * The line beside Delete All at zero transactions, as a catalog key, and null above zero or
+   * before the count is known: why it is held, or what a run does while only households are left.
+   */
+  readonly deleteAllReasonKey = computed<string | null>(() => {
+    if (!this.noTransactions()) return null;
+    return this.deleteAllHeld() ? 'settings.noTransactionsToDelete' : 'settings.deleteAllHouseholdOnly';
+  });
   /**
    * The transactions CSV names each row's category from the catalog signal,
    * and the CSV import matches names against it; only a live subscription
@@ -92,6 +149,10 @@ export class DataManagementComponent implements OnInit, OnDestroy {
 
   constructor() {
     this.receiptQuota.refreshCount().catch(() => undefined);
+    this.transactionService.hasIndexedHouseholds().then(
+      some => this.households.set(some ? 'some' : 'none'),
+      () => undefined,
+    );
   }
 
   ngOnInit(): void {
@@ -107,6 +168,7 @@ export class DataManagementComponent implements OnInit, OnDestroy {
   }
 
   async openReceiptImageManager(): Promise<void> {
+    if (this.noReceiptImages()) return;
     const { ReceiptImageManagerComponent } = await import(
       '../../transactions/receipt-images/receipt-image-manager.component'
     );
@@ -143,8 +205,12 @@ export class DataManagementComponent implements OnInit, OnDestroy {
   pendingBackup = signal<ExportData | null>(null);
   backupContents = signal<BackupContents | null>(null);
 
-  /** Resolves false when the save was cancelled or failed — the account
-   *  deletion flow stops on that signal rather than deleting unexported data. */
+  /**
+   * Resolves false when the save was cancelled or failed — the account
+   * deletion flow stops on that signal rather than deleting unexported data.
+   * It runs whatever is stored, since that flow asks for it too; its own
+   * button goes through `onFullBackup`.
+   */
   async exportFullBackup(): Promise<boolean> {
     this.isExporting.set(true);
     try {
@@ -196,7 +262,14 @@ export class DataManagementComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Full Backup as its button asks for it: nothing while there is nothing to back up. */
+  onFullBackup(): void {
+    if (this.nothingToBackUp()) return;
+    void this.exportFullBackup();
+  }
+
   async exportTransactionsCSV(): Promise<void> {
+    if (this.noTransactions()) return;
     this.isExporting.set(true);
     try {
       const transactions = await this.transactionService.exportAll();
@@ -361,6 +434,7 @@ export class DataManagementComponent implements OnInit, OnDestroy {
         }
         this.cancelImport();
         this.isImporting.set(false);
+        void this.storedData.loadCounts();
       }
     });
   }
@@ -415,6 +489,7 @@ export class DataManagementComponent implements OnInit, OnDestroy {
       } finally {
         this.cancelImport();
         this.isImporting.set(false);
+        void this.storedData.loadCounts();
       }
     });
   }
@@ -430,9 +505,12 @@ export class DataManagementComponent implements OnInit, OnDestroy {
   /**
    * Deletes every transaction the account holds, and their copies in its
    * households, after two confirmations, the second holding the user to a
-   * typed DELETE.
+   * typed DELETE. Nothing while it is held (`deleteAllHeld`). Once a run
+   * ends, whether it resolved or not, the counts are read again so the
+   * actions follow what is left.
    */
   deleteAllTransactions(): void {
+    if (this.deleteAllHeld()) return;
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       data: {
         title: this.t('settings.deleteAllTransactions'),
@@ -464,6 +542,8 @@ export class DataManagementComponent implements OnInit, OnDestroy {
               this.notifications.success(message);
             } catch (error) {
               this.notifications.error(this.wipeFailure(error));
+            } finally {
+              void this.storedData.loadCounts();
             }
           }
         });
