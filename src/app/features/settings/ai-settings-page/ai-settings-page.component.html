@@ -26,12 +26,6 @@
               <span class="status-hint">{{ 'aiPage.addApiKeyHint' | translate }}</span>
             }
           </div>
-          @if (!isOnline()) {
-            <div class="connection-badge offline">
-              <mat-icon>wifi_off</mat-icon>
-              {{ 'aiPage.offline' | translate }}
-            </div>
-          }
         </div>
       </mat-card-content>
     </mat-card>
@@ -376,7 +370,7 @@
       </div>
 
       @if (!isOnline()) {
-        <div class="offline-warning">
+        <div class="offline-warning" role="status">
           <mat-icon>wifi_off</mat-icon>
           <span>{{ 'aiPage.offlineWarning' | translate }}</span>
         </div>

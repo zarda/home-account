@@ -1902,6 +1902,9 @@
     "updated": "更新於{{date}}",
     "budgetDetail": "{{spent}} / {{limit}}"
   },
+  "shell": {
+    "offline": "你目前離線。顯示的內容可能不是最新的，變更會在連線恢復後儲存。"
+  },
   "household": {
     "title": "家庭",
     "subtitle": "與同住的人分享你選擇的交易",

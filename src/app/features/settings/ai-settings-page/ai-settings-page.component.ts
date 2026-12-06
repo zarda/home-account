@@ -173,9 +173,10 @@ export class AiSettingsPageComponent implements OnInit {
   }
 
   /**
-   * Whether the device is online, as PwaService reports it; offline, the
-   * status card and a note under the provider cards say so, and Sync Now is
-   * disabled.
+   * Whether the device is online, as PwaService reports it. That the app is
+   * offline is the shell's line to say (#588); here a status note under the
+   * provider cards says what it means for a queued image, the status line
+   * blames the network when nothing can read, and Sync Now is disabled.
    */
   isOnline = computed(() => this.pwaService.isOnline());
   canUseCloud = computed(() => this.strategyService.canUseCloud());

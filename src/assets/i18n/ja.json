@@ -1902,6 +1902,9 @@
     "updated": "{{date}}更新",
     "budgetDetail": "{{spent}} / {{limit}}"
   },
+  "shell": {
+    "offline": "オフラインです。表示内容が最新でない可能性があります。変更は接続が戻ると保存されます。"
+  },
   "household": {
     "title": "世帯",
     "subtitle": "選んだ取引を一緒に暮らす人と共有",

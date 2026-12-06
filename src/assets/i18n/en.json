@@ -2067,6 +2067,9 @@
     "updated": "Updated {{date}}",
     "budgetDetail": "{{spent}} of {{limit}}"
   },
+  "shell": {
+    "offline": "You're offline. What's shown may be out of date, and changes are saved when the connection returns."
+  },
   "household": {
     "title": "Household",
     "subtitle": "Share the transactions you choose with the people you live with",

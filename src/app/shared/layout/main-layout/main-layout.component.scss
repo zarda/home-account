@@ -86,7 +86,8 @@
   bottom: calc(64px + var(--safe-bottom));
 }
 
-.content-wrapper {
+.content-wrapper,
+app-offline-line {
   padding: 24px;
   padding-left: max(24px, var(--safe-left));
   padding-right: max(24px, var(--safe-right));
@@ -108,9 +109,19 @@
 }
 
 @include bp.mobile {
-  .content-wrapper {
+  .content-wrapper,
+  app-offline-line {
     padding: 16px;
     padding-left: max(16px, var(--safe-left));
     padding-right: max(16px, var(--safe-right));
   }
+}
+
+app-offline-line {
+  display: block;
+  padding-bottom: 0;
+}
+
+app-offline-line:not(.offline-line-shown) {
+  padding-top: 0;
 }
