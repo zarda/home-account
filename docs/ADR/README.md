@@ -220,6 +220,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0213](0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md) | A toggle group in a narrow row tightens, drops its icon and wraps last, and a narrow bar's links share by their words | Accepted; applies 0010 and 0012 | 2026-12-03 |
 | [0214](0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md) | A read that fails before it answers says so, with a retry, and a client that shut down sends the reader to a reload | Accepted; closes two gaps of 0204; keeps 0204's pass-over of a refusal and an abort; applies 0201 | 2026-12-06 |
 | [0215](0215-the-shell-says-offline-once-and-a-save-that-waits-says-so-and-may-be-closed.md) | The shell says offline once, and a save that waits says so and may be closed | Accepted | 2026-12-06 |
+| [0216](0216-an-empty-state-is-a-sentence-case-title-one-sentence-and-a-button-and-a-new-account-is-not-told-to-adjust-filters-or-welcomed-back.md) | An empty state is a sentence-case title, one sentence and a button, and a new account is not told to adjust filters or welcomed back | Accepted; reads the Undo window of 0197 and 0203 | 2026-12-06 |
 
 ## What belongs here
 
