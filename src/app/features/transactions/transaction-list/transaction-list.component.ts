@@ -144,6 +144,12 @@ export class TransactionListComponent {
   /** Modern Angular 21: signal-based inputs/outputs */
   transactions = input<Transaction[]>([]);
   categories = input<Map<string, Category>>(new Map());
+  /**
+   * Whether the account holds any transaction at all, whatever the filters show. False words the
+   * empty state as an account with none yet; true, the default until the page has an answer, keeps
+   * the adjust-filters words, the default month being a filter too.
+   */
+  accountHasRows = input(true);
   dateSortDirection = input<WindowSortDirection>('desc');
   edit = output<Transaction>();
   delete = output<Transaction>();

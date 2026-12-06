@@ -142,6 +142,7 @@
       #list
       [transactions]="transactions()"
       [categories]="categoriesMap()"
+      [accountHasRows]="accountHasRows()"
       [dateSortDirection]="sortDirection()"
       (dateSortChange)="onDateSortChange($event)"
       (edit)="openEditDialog($event)"

@@ -166,6 +166,8 @@
     "deleteUntitledMessage": "Are you sure you want to delete this untitled transaction?",
     "noTransactions": "No transactions found",
     "adjustFilters": "Try adjusting your filters or add a new transaction",
+    "noneYet": "No transactions yet",
+    "noneYetHint": "Add your first transaction to get started.",
     "loading": "Loading transactions...",
     "filterByCategory": "Filter by category",
     "filterByDate": "Filter by date",

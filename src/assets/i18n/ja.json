@@ -163,6 +163,8 @@
     "deleteUntitledMessage": "この名前のない取引を削除してもよろしいですか？",
     "noTransactions": "取引が見つかりません",
     "adjustFilters": "フィルターを調整するか、新しい取引を追加してください",
+    "noneYet": "取引はまだありません",
+    "noneYetHint": "最初の取引を追加して始めましょう。",
     "loading": "取引を読み込み中...",
     "filterByCategory": "カテゴリで絞り込む",
     "filterByDate": "日付で絞り込む",

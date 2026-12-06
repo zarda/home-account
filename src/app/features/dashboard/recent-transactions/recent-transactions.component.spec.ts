@@ -154,7 +154,7 @@ describe('RecentTransactionsComponent', () => {
 
   it('titles the card one level under the page, and its empty state one under the title', () => {
     const outline = () => headingOutline(fixture.nativeElement);
-    expect(outline()).toEqual(['h2 dashboard.recentTransactions', 'h3 transactions.noTransactions']);
+    expect(outline()).toEqual(['h2 dashboard.recentTransactions', 'h3 transactions.noneYet']);
 
     fixture.componentRef.setInput('transactions', [
       { id: 't1', description: 'Coffee', amount: 5, currency: 'USD', type: 'expense', categoryId: 'c1', date: Timestamp.now() } as Transaction,

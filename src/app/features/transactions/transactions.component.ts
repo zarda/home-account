@@ -280,6 +280,19 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   pickerFloor = signal<Date | null>(null);
 
   /**
+   * Whether the account holds any transaction, which words the list's empty state: true until the
+   * server says otherwise, so a new account's words never flash over an account that has rows. The
+   * server's answer to the oldest-row read sets it (`readEarliest`), an add or an import turns it
+   * true whatever month the row is dated in, and a row the list shows proves it. A delete asks the
+   * server again only once it has been carried out, so while its Undo is offered the list keeps the
+   * adjust-filters words.
+   */
+  private readonly accountHasRowsAnswer = signal(true);
+  readonly accountHasRows = this.accountHasRowsAnswer.asReadonly();
+  /** Counts the oldest-row reads and the adds, so an answer asked for before either is dropped. */
+  private rowsAnswerSeq = 0;
+
+  /**
    * Filters pushed from outside the filters panel (insight chips, smart
    * search). Always set with a fresh object so the panel's ngOnChanges fires
    * even when the same filter set is applied twice.
@@ -292,6 +305,10 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       const mutation = this.transactionService.lastMutation();
       if (!mutation || mutation.seq <= initialSeq) return;
       untracked(() => void this.onTransactionMutated(mutation));
+    });
+
+    effect(() => {
+      if (this.transactions().length > 0) untracked(() => this.noteAccountHasRows());
     });
 
     effect(() => {
@@ -396,12 +413,35 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   /**
    * Read once: a filter change does not move the oldest row. An account with
    * no rows still gets this year, so the pickers are not left without a floor.
+   * The same answer says whether the account holds any row (`accountHasRows`).
    */
   private loadPickerFloor(): void {
-    this.transactionService.getEarliestTransactionDateFromServer().then(
-      earliest => this.pickerFloor.set(earliest ?? yearWindow(new Date().getFullYear()).start),
-      () => undefined,
-    );
+    void this.readEarliest().then(answer => {
+      if (answer) this.pickerFloor.set(answer.earliest ?? yearWindow(new Date().getFullYear()).start);
+    });
+  }
+
+  /**
+   * Asks the server for the oldest row and keeps whether there is one. Resolves with the answer, or
+   * with null when the read failed, which leaves the last answer standing. An answer that an add or
+   * a later read has overtaken is handed back but not kept.
+   */
+  private async readEarliest(): Promise<{ earliest: Date | null } | null> {
+    const seq = ++this.rowsAnswerSeq;
+    let earliest: Date | null;
+    try {
+      earliest = await this.transactionService.getEarliestTransactionDateFromServer();
+    } catch {
+      return null;
+    }
+    if (seq === this.rowsAnswerSeq) this.accountHasRowsAnswer.set(earliest !== null);
+    return { earliest };
+  }
+
+  /** A row is known to exist: an add landed, or the list shows one. Overtakes any read still out. */
+  private noteAccountHasRows(): void {
+    this.rowsAnswerSeq++;
+    this.accountHasRowsAnswer.set(true);
   }
 
   /**
@@ -499,6 +539,8 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   private async onTransactionMutated(mutation: TransactionMutation): Promise<void> {
     const { kind, id, date } = mutation;
 
+    if (kind === 'add') this.noteAccountHasRows();
+
     void this.periodTotals.refresh();
 
     if ((kind === 'add' || kind === 'update') && date && !this.windowSource.isInLoadedRange(date)) {
@@ -554,7 +596,8 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * Undo only shows the row again, since nothing was touched. Once the
    * delete is carried out the row stays hidden until a count read started
    * after the delete has landed and the window no longer holds the row (see
-   * `hidden`); the lastMutation effect refreshes the window. A delete that
+   * `hidden`); the lastMutation effect refreshes the window, and the server
+   * is asked again whether the account still holds a row. A delete that
    * fails brings the row back, which PendingDeleteService names in the error
    * notice, and the list, which hands focus on as a row leaves, is told it
    * is back.
@@ -567,6 +610,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     const outcome = await this.pendingDelete.defer(transaction);
     if (outcome === 'deleted') {
       this.markDeleted(transaction.id);
+      if (!this.destroyRef.destroyed) void this.readEarliest();
       return;
     }
 
