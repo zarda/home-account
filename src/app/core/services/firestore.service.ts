@@ -1,4 +1,4 @@
-import { Injectable, inject, signal, EnvironmentInjector, runInInjectionContext } from '@angular/core';
+import { Injectable, inject, signal, untracked, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import {
   Firestore,
   collection,
@@ -167,6 +167,16 @@ export function aggregateTotalsOf(fields: AggregateFields, data: AggregateTotals
   };
 }
 
+/**
+ * What a listener ends with when it is asked of a client known to have shut
+ * down: an error carrying the SDK's own code for a terminated client.
+ */
+function clientShutDown(): Error {
+  return Object.assign(new Error('The Firestore client has shut down; reload the page to read again.'), {
+    code: 'failed-precondition'
+  });
+}
+
 @Injectable({ providedIn: 'root' })
 export class FirestoreService {
   private firestore = inject(Firestore);
@@ -175,13 +185,18 @@ export class FirestoreService {
 
   /**
    * True once this page's Firestore client has shut down, as it does when
-   * the site's storage is cleared under the open page (#594). A listener
-   * opened after that neither answers nor fails, so a read that would wait
-   * on one asks here first and fails at once instead. Learned from the two
-   * signs the SDK gives: an open listener ending `aborted`, which only the
-   * shutdown causes, and a listener refused as it opens with
+   * the site's storage is cleared under the open page (#594). Learned from
+   * the two signs the SDK gives: an open listener ending `aborted`, which
+   * only the shutdown causes, and a listener refused as it opens with
    * `failed-precondition`, the SDK's "client has already been terminated".
-   * It never turns false again: only a reload brings a new client.
+   * The SDK gives the second sign only for a client that was terminated: on
+   * one whose storage was cleared, a listener opened afterwards neither
+   * answers nor fails. So once this is true the four `subscribeTo*` reads
+   * no longer ask the SDK and end at once with `failed-precondition`
+   * instead, and both shutdowns look the same to every page: its own
+   * failed state, never a spinner. One-shot reads and writes are not
+   * guarded here. It never turns false again: only a reload brings a new
+   * client.
    */
   readonly clientGone = this.gone.asReadonly();
 
@@ -344,11 +359,19 @@ export class FirestoreService {
    * callback already reads it true: `stopped` on `aborted`, and a refusal to
    * open at all, thrown as `failed-precondition`. The throw is passed on,
    * and the Observable delivers it as the stream's error.
+   *
+   * On a client already known gone `open` is never called: the SDK would
+   * leave the listener unanswered for good when the shutdown was the
+   * storage being cleared. The stream ends instead with a
+   * `failed-precondition` of this helper's own, thrown from the same place
+   * and so delivered the same way as the SDK's refusal on a terminated
+   * client, before the subscribe returns.
    */
   private listener<T>(
     open: (subscriber: Subscriber<T>, stopped: (error: unknown) => void) => () => void
   ): Observable<T> {
     return new Observable<T>((subscriber) => {
+      if (untracked(this.gone)) throw clientShutDown();
       return runInInjectionContext(this.injector, () => {
         try {
           const unsubscribe = open(subscriber, (error) => {
