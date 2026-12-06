@@ -343,8 +343,11 @@ IndexedDB deleted.
   page's failed state offers *Retry*, which fails again at once. Only the
   Patterns tab knows to offer *Reload page*, and nothing in the shell says
   that a reload is needed.
-- **Upcoming Bills and the dashboard's goal card** over a failed rules or
-  goals read still show their empty state or nothing. Neither is in #564.
+- **Upcoming Bills, Budget Progress and the goals AI Insights reads** have
+  no failed state. Over a rules read that failed before it answered,
+  Upcoming Bills shows its empty state; over a budgets read, Budget
+  Progress is not drawn; over a goals read, AI Insights is grounded on no
+  goals. The dashboard has no goal card of its own. None is in #564.
 - **Forecast's actual line still takes the period's shared rows.** When the
   period's read failed, the tab draws its projection over whatever
   `transactions()` holds, which may be another period's rows.
