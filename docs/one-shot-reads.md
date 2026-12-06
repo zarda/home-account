@@ -261,6 +261,23 @@ Described under [#244](#the-backup-and-csv-exports-244) above: `categories`,
 `getCollectionFromServer` now, rather than resting on being sequenced after
 the transactions read.
 
+## Whether the index names a household (#589)
+
+`TransactionService.hasIndexedHouseholds()` answers whether
+`users/{uid}/households` holds any entry, ended memberships included. The
+data page reads it once as it is built, to decide whether *Delete All* at
+zero transactions has anything to do: a wipe walks that same index for
+copies to purge, even when no row is left
+([data.md](data.md#actions-with-nothing-to-act-on),
+[ADR 0217](ADR/0217-an-action-with-nothing-to-act-on-is-disabled-with-its-reason-and-delete-all-stays-for-a-household-member.md)).
+
+It reads as `indexedHouseholds()` reads, through `getCollection`, which
+answers from the cache offline, and it rejects when that read does. It
+gates a button and never a delete, and it errs open: the page counts a read
+that is still out, or that failed, as naming a household, so *Delete All*
+stays offered. It says nothing of whether a copy still stands in any
+household it names.
+
 ## Memberships and shared rows (#71)
 
 Ending a household membership, and repairing the copies a shared row leaves
@@ -395,6 +412,32 @@ with a limit of one. Each page reads it once, on init. Offline it rejects,
 and the page leaves its pickers with the cap and no floor: every year up to
 the cap is offered, which errs on the side that hides nothing.
 
+### The oldest-row read is also whether the account holds a row
+
+On the transactions page the same answer words the list's empty state
+(#578,
+[ADR 0216](ADR/0216-an-empty-state-is-a-sentence-case-title-one-sentence-and-a-button-and-a-new-account-is-not-told-to-adjust-filters-or-welcomed-back.md)).
+No oldest row means the account holds none, and the list then reads *No
+transactions yet* instead of telling a new account to adjust its filters.
+`TransactionsComponent.readEarliest()` makes the read and keeps the answer
+in `accountHasRows`:
+
+- **It is a gate on words, so it is the server's answer.** The cache's
+  oldest row is only the oldest of the windows this session browsed, and an
+  empty cache would call every account new.
+- **It starts true and a failed read keeps the last answer.** Offline the
+  read rejects, so the list keeps the adjust-filters words; a wrong *none
+  yet* over an account with rows is the worse error.
+- **It is asked again after a delete has landed,** and only then: a
+  confirmed delete waits out its Undo window first, and during it the row
+  still exists. A delete that was undone asks nothing.
+- **An add, an import, or a row the list shows answers it without a read,**
+  and overtakes any read still out: a counter (`rowsAnswerSeq`) drops an
+  answer asked for before it.
+
+The dashboard and Reports read the floor alone and keep nothing else from
+it.
+
 ## The Monday nudge's gate (#446)
 
 On the installed app the reminder sweep books the weekly recap's Monday
@@ -517,6 +560,15 @@ gate stands, for the reasons [above](#the-searchs-category-catalog-490).
 Tightening a shared read is where this comes up: check every caller before
 moving a method to the strict variant, because one of them may be painting.
 
+**A live read on a client that shut down ends at once.** When the site's
+storage is cleared under an open page the Firestore client shuts down, and
+a listener opened afterwards would neither answer nor fail. Once
+`FirestoreService.clientGone` is true the four `subscribeTo*` methods end
+with `failed-precondition` before they ask the SDK, so a page shows its
+failed state ([page-states.md](page-states.md#a-client-that-shut-down),
+[ADR 0214](ADR/0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md)).
+The one-shot reads in the registry above are not guarded that way.
+
 ## Summary
 
 | Read | Feeds | Mechanism | Offline |
@@ -545,8 +597,9 @@ moving a method to the strict variant, because one of them may be painting.
 | the full pass, `purgeOwn`, the key strip, `purgeMember` | copies written or deleted, keys removed | `getCollectionFromServer` | **rejects; left for the next sweep, tidy or retry** |
 | the household index listing (`indexEntries`) | which entries a tidy, an erasure or the limit check at ten judges | `getCollectionFromServer`, answered by the index listener while attached | **rejects** |
 | the index before a row delete (`indexedHouseholds`) | which households' copies the delete takes out | `getCollection` | cache: the delete works offline |
+| `hasIndexedHouseholds` | whether `/data`'s *Delete All* is held at zero transactions | `getCollection` (the index) | cache; a read that rejects counts as naming a household, so the button stays offered |
 | `reprojectCategory` | which copies a category change rewrites | `getCollection`, `getDocument` | cache: the rewrites queue |
-| `getEarliestTransactionDateFromServer` | the month and year pickers' floor (dashboard, reports, transactions) | `getCollectionFromServer` (one row, oldest first) | **rejects; the pickers keep the cap and get no floor** |
+| `getEarliestTransactionDateFromServer` | the month and year pickers' floor (dashboard, reports, transactions); on the transactions page, also whether the account holds any row, asked again after a delete lands | `getCollectionFromServer` (one row, oldest first) | **rejects; the pickers keep the cap and get no floor, and the list keeps its last answer** |
 | `getTransactionsInRangeFromServer` ×2 (the nudge's gate) | whether the Monday nudge is booked or retired | `getCollectionFromServer` | **rejects; the nudge is booked** |
 | `getUpcomingScheduleFromServer` | whether a bill link's *absent* sends the user to the recurring rules | `getCollectionFromServer` | **rejects; the rules page is the answer** |
 | `exportAll` (categories), from `NlSearchService` | a search's category list while the signal is empty: the model's list, a scope, a stored answer's roll-up | `getCollectionFromServer`, merged over the built-ins | **rejects; a search falls back to keywords, a Refresh that needs the catalog reports failure** |
@@ -561,8 +614,8 @@ The registry above is a list of reads somebody already found. Since #427 the
 directly, one matching the `firstValueFrom(x.method(...).pipe(...))` form.
 They key on the **method name**, on any receiver, against an alternation of
 the ten `Observable`-returning methods `TransactionService` has today plus
-`subscribeToCollection`, `subscribeToDocument` and `watch`. `npm run lint`
-runs them.
+`subscribeToCollection`, `subscribeToDocument`, the private `listener` every
+`subscribeTo*` read opens through, and `watch`. `npm run lint` runs them.
 
 A hand-written list of names goes stale the moment an eleventh listener is
 added, so `scripts/check-lint-guards.mjs` re-derives the census from the

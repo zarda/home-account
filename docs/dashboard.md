@@ -123,8 +123,11 @@ Where the stream is a service's that many pages hold, the service ends it:
 stop straight after their listener, call `listenerStopped` (*Categories*,
 *Goals*, *Recurring*) and answer an empty stream, so the read ends for every
 page as a completion and the dashboard subscribes the three with no error
-path of its own. The budgets and the recent rows are the page's alone and
-pass `listenerStopped('Dashboard', …)` as their error callback
+path of its own. The budgets and the recent rows are the page's alone:
+budgets passes `listenerStopped('Dashboard', …)` as its error callback, and
+the recent rows' callback calls it and then latches a failure that came
+before the read's first answer
+([below](#a-read-that-fails-before-it-answers-says-so))
 ([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)).
 
 Without that, RxJS rethrew the failure from a timer in the Angular zone,
@@ -146,9 +149,70 @@ One that stops before its first answer clears them, since a period change
 opens a new read without clearing them and until it answers they belong to
 the period left, and any other failure clears them too. The period's own
 window read touches no figure when it fails and lowers the spinner whatever
-the code. The insight chips above the transactions list, Spending Patterns'
-window read and Monthly Comparison's prior-year read take the same rule
-([insights.md](insights.md#when-the-tabs-read-stops), ADR 0204).
+the code; a failure before its first answer is owned up to, as the next
+section says. The insight chips above the transactions list, Spending
+Patterns' window read and Monthly Comparison's prior-year read take the same
+rule ([insights.md](insights.md#when-the-tabs-read-stops), ADR 0204).
+
+### A read that fails before it answers says so
+
+Keeping what was shown is right only for a read that had shown something.
+Two of the page's reads own up to a failure that comes before their first
+answer, each with the shared failed state `app-load-failed`, a sentence in
+an alert and a *Retry* ([page-states.md](page-states.md#failed),
+[ADR 0214](ADR/0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md)).
+A failure is anything `readFailed` passes: every code but a refusal and
+`aborted`.
+
+**The period's read (`periodReadFailed`).** The rows the totals, Spending
+by Category and AI Insights draw are `TransactionService`'s one shared
+list, written only by an answer. After a period's read fails without
+answering, on the first load or on a period change, that list holds another
+period's rows, another page's, or nothing, and used to read as *USD $0.00*
+and *-100.0% vs previous period*. The page then:
+
+- draws `dashboard.loadFailed`, *Couldn't load this period's figures*,
+  with *Retry*, where `app-financial-summary` stands, and no total;
+- leaves `chart` and `insights` out of `arrangedCards()`, so neither card
+  is drawn and the grid's areas are worked out without them;
+- lowers `hasLoadedOnce`, so the load after it, a *Retry* or another
+  period, shows the page's spinner and no figure stands under the refetch
+  bar;
+- draws Recent Transactions, Upcoming Bills and Budget Progress as they
+  are, since each reads for itself.
+
+A refusal or an `aborted` never sets it, nor does a stop after the period's
+own answer, and each load starts by clearing it.
+
+**The recent rows' read (`recentReadFailed`).** The card takes a
+`loadFailed` input and a `retry` output. Failed, it draws
+`dashboard.recentLoadFailed`, *Couldn't load recent transactions*, with a
+*Retry* of its own where its rows or its empty state would stand: with
+nothing read, *No transactions yet* is not something the page knows.
+Hiding the card clears the state with its rows.
+
+**The two Retry buttons.** The period's *Retry* (`retryPeriod()`) runs the
+period's reads again on new listeners and opens the recent read again too
+when that stands failed, so one press mends everything the page failed to
+read; a recent read that answered is left alone. The card's *Retry*
+(`retryRecent()`) opens the recent read alone.
+
+**Focus.** Once a retried read lands, focus that was dropped as *Retry*
+left the page is handed on through `focusWhenRendered` with
+`onlyIfDropped`. After the period's: to a control among the totals should
+they hold one, else to *Retry* if the read failed again, else to the chosen
+period in the selector, else to its picker button. After the card's: to
+the first row, else the empty state's button, else its *Retry* again.
+
+**On a client that shut down** every new live read ends at once with
+`failed-precondition` (`FirestoreService.clientGone`), which `readFailed`
+passes. A period changed after a shutdown therefore shows the failed state,
+not a spinner; its *Retry* fails again until the page is reloaded.
+
+The budgets, goals, categories and upcoming reads have no failed state. A
+failure before their first answer leaves Budget Progress undrawn, as with
+no active budget, Upcoming Bills on its empty state, and AI Insights
+without the goals it is grounded on.
 
 ## The Upcoming window's floor
 
@@ -707,6 +771,18 @@ IndexedDB under `/dashboard`; run on 2026-11-19, it printed no
 what they showed. Journey 130 drove the same shutdown on 2026-11-25, after
 the period reads learnt to keep what they showed.
 
+A read that fails before it answers is held by `failed-reads.spec.ts`,
+*under the dashboard*: the failed state where the totals stood with no
+zero, silence over `aborted` and `permission-denied`, the totals kept
+after an answer, the next period's failure not drawn over the period
+left, and each *Retry* with where it leaves focus, the Recent
+Transactions card's own among them
+([testing.md](testing.md#a-read-that-fails-at-its-listener)). On the
+emulators `failed-reads.smoke.spec.ts` reads the page on a terminated
+client, with no summary of zeros, chart or insights. In the browser,
+journey 142 in [e2e.md](e2e.md) read both failed states and both *Retry*
+buttons on 2026-12-06.
+
 ## Known gaps
 
 - **Offline, an unsaved change is held in memory rather than by Firestore.**
@@ -746,17 +822,19 @@ the period reads learnt to keep what they showed.
   covers everything behind the floor, so the card cannot say which rule
   stalled — and the walk producing it re-runs on every emission of the
   schedule listener, not only when the window itself moves.
-- **A failed read says nothing on the page.** The cards keep what they last
-  showed with nothing to say it may be stale, by decision; only an
-  unexpected code leaves a `[Dashboard]` (or `[Categories]`, `[Goals]`,
-  `[Recurring]`) line in the console.
-- **A period changed after Firestore has shut down spins for good.** The new
-  period's read opens a listener on the shut client, which neither answers
-  nor fails, so the page shows its loading state until a reload; journey
-  130 met the same on Spending Patterns' *Try again*. Drafted for filing as
-  the audit's
-  [F31](ui-audit/ledger-2026-11.md#f31-after-firestore-shuts-down-a-new-load-on-spending-patterns-spins-for-good)
-  (ADR 0204).
+- **A read that stops after it answered says nothing on the page.** The
+  cards keep what they last showed with nothing to say it may be stale, by
+  decision; only an unexpected code leaves a `[Dashboard]` (or
+  `[Categories]`, `[Goals]`, `[Recurring]`) line in the console. Offline,
+  the shell's line says so ([pwa.md](pwa.md#the-shells-offline-line)).
+- **Upcoming Bills and Budget Progress have no failed state.** A rules or
+  budgets read that fails before it answers leaves the card on its empty
+  state or undrawn, and a failed goals read leaves AI Insights without
+  goals; the page has no goal card (ADR 0214).
+- **After Firestore has shut down, Retry cannot mend the page.** A period
+  changed then shows the failed state at once, where it used to spin for
+  good, but its *Retry* fails again: only a reload brings a new client, and
+  only the Spending Patterns tab offers one (ADR 0214).
 - **No case drives a refusal under an open page.** The emulator case shuts
   Firestore down; a sign-out under the page, and every code other than
   `aborted`, are held over fakes in the unit specs (ADR 0204).

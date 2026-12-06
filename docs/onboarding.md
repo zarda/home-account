@@ -164,14 +164,31 @@ The transactions CTA is shown for both empty cases on purpose: when a filter
 matches nothing, adding a transaction is still the one action worth offering,
 and the filter controls are already on screen.
 
+The two cases are worded apart (#578). An account that holds no transaction
+reads *No transactions yet* over *Add your first transaction to get
+started.* (`transactions.noneYet`, `transactions.noneYetHint`), whatever
+its filters hold; an account with rows and an empty list keeps *No
+transactions found* and the adjust-filters sentence. The page tells the two
+apart by its read of the oldest row
+([one-shot-reads.md](one-shot-reads.md#the-oldest-row-read-is-also-whether-the-account-holds-a-row)).
+The dashboard's Recent Transactions card takes the same title.
+
 The empty states left without a button have no action to offer where they
 stand: an offline or a failed read, a period or a month that holds nothing
 to count, and the insights that need more history.
 
 Every title is in sentence case in en (*No recurring transactions*, not *No
 Recurring Transactions*): `empty-state-titles.spec.ts` lists the keys the
-templates pass as a title and holds each to it, a name such as *AI* aside. A
-new empty state adds its key to that list.
+templates pass as a title and holds each to it, a name such as *AI* aside.
+The same spec holds the sentence under each title to a terminal mark in en,
+ja and tc, or to a colon for the one sentence that opens a list
+(`insights.gettingStartedBody`). A new empty state adds its keys to those
+lists.
+
+An empty state is one of five states a page can be in;
+[page-states.md](page-states.md) has the others, and
+[ADR 0216](ADR/0216-an-empty-state-is-a-sentence-case-title-one-sentence-and-a-button-and-a-new-account-is-not-told-to-adjust-filters-or-welcomed-back.md)
+the reasoning.
 
 Budgets, Recurring and Goals name what is loading on their spinner
 (`budget.loading`, `settings.loadingRecurring`, `goal.loading`), as the other

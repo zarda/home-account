@@ -2007,6 +2007,66 @@ in the language the reader switches to" and "brings nothing into view when
 the language changes under a standing refusal"
 ([ADR 0186](ADR/0186-a-date-stops-at-a-currency-sign-and-a-line-break-a-total-read-past-an-aside-or-under-a-count-is-flagged-and-a-shared-file-lands-in-the-upload-area.md)).
 
+## A page's state is said as well as shown
+
+A page that failed to load, is offline, is waiting on a save or holds
+nothing to act on says so in words a screen reader reaches, not by a
+colour, a spinner or a greyed control alone.
+[page-states.md](page-states.md) has each state whole; what follows is
+what each gives a keyboard and a screen reader.
+
+**A failed read is an alert, and its Retry is described by it.**
+`app-load-failed` puts its sentence in a `role="alert"` span, so it is
+announced as it arrives, and its button names that span with
+`aria-describedby`: the button's name stays the one word, *Retry*, and
+what would be retried is heard with it. The failed state stands in place
+of the page's content, so no empty state and no figure of zero is read
+beside it ([ADR 0214](ADR/0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md)).
+
+**Focus is handed on after Retry.** A press on *Retry* removes the button
+as the read opens. Once the read lands the page hands focus, through
+`focusWhenRendered` with `onlyIfDropped`, to the first control of what
+loaded, else to the empty state's button, else to *Retry* again when the
+read failed again. On Reports a body with no control of its own takes
+focus on its tab's label; the dashboard's period *Retry* hands it to the
+chosen period, and its Recent Transactions card's own *Retry* to the
+first row.
+
+**Offline is a status region that is always there.** The shell's
+`p.offline-line` carries `role="status"` and is in the page online and
+offline alike, empty while online, so the words arrive in a region the
+screen reader already knows and their leaving is heard too. Its icon is
+hidden from a screen reader. `/household` keeps a status line of its own,
+and `/ai`'s line about queued images is a status region
+([ADR 0215](ADR/0215-the-shell-says-offline-once-and-a-save-that-waits-says-so-and-may-be-closed.md), [pwa.md](pwa.md#the-shells-offline-line)).
+
+**A save that waits keeps its button, and says so once.** On the budget
+form, the transaction form and the feedback dialog the submit button is
+disabled only while the form is invalid and nothing is being saved, so
+during a save it stays enabled and focus stays on it; it carries
+`aria-busy`, and a second press is turned away. Its name becomes *Saving…*
+and, while the write waits for a connection, *Saving… waiting for a
+connection* (*Sending…* in the feedback dialog). The waiting words are
+announced once, politely, through `AnnouncerService`, the first time a
+save turns to waiting, however often the connection comes and goes during
+that save. *Cancel* reads *Close* while it waits, and closing shows a
+notice, which `NotificationService` announces, that the save will land.
+
+**An action with nothing to act on is reachable, and names its reason.**
+Reports' *Export* and the data page's *Full Backup*, *Transactions CSV*,
+*Manage receipt images* and *Delete All* are `disabled` with
+`disabledInteractive` at a known zero: the control stays in the tab order,
+a press does nothing, and its reason is a line of text beside it that the
+control names with `aria-describedby`. The line and the attribute are
+present only while the control is held ([ADR 0217](ADR/0217-an-action-with-nothing-to-act-on-is-disabled-with-its-reason-and-delete-all-stays-for-a-household-member.md),
+[data.md](data.md#actions-with-nothing-to-act-on)).
+
+**An empty state offers its action as a button.** Where an empty state
+used to give directions (*Create a rule under Budget → Recurring.*) it now
+holds a button that does it, so the action is one press away for a
+keyboard as for a pointer ([ADR 0216](ADR/0216-an-empty-state-is-a-sentence-case-title-one-sentence-and-a-button-and-a-new-account-is-not-told-to-adjust-filters-or-welcomed-back.md),
+[onboarding.md](onboarding.md#empty-states)).
+
 ## Accessibility settings
 
 Five preferences under **Settings → Preferences**, in an *Accessibility*
@@ -2945,6 +3005,17 @@ so 11 are left, four of them drag states.
 - Focus not obscured: `notification.service.spec.ts` and
   `main-layout.component.spec.ts` (*Nothing focused stays under the Undo
   notice*).
+- A page's states: `load-failed.component.spec.ts` (the alert, the
+  description, the labels); `failed-reads.spec.ts` (where focus lands
+  after each *Retry*, and back on *Retry* when the read fails again);
+  `offline-line.component.spec.ts` and `main-layout.component.spec.ts`
+  (the region, empty online and filled offline, first in the scroller);
+  `pending-save.spec.ts` and the *a save that waits for a connection*
+  describes of the three forms (the button's name, `aria-busy`, not
+  disabled, focus still on it, one announcement);
+  `reports.component.spec.ts` and `data-management.component.spec.ts`
+  (each held action focusable and described by its reason)
+  ([testing.md](testing.md#a-read-that-fails-at-its-listener)).
 
 ## Known gaps
 
@@ -3469,6 +3540,26 @@ below.
   ([ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md)).
   The tab strips are audited for reachability and keyboard travel only, not
   for how selection is announced.
+
+### A page's states
+
+- **No spinner stands in a live region.** A page that is loading shows a
+  named spinner; nothing announces that the load began or ended. #577
+  notes it outside its criteria.
+- **The Spending Patterns tab's failed state has no heading.** It was an
+  empty state with an `h2`; as `app-load-failed` it is an alert and a
+  button, as every other failed state is.
+- **A read that failed after it answered says nothing.** The rows shown
+  stay, with no word that they may be stale
+  ([ADR 0214](ADR/0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md)).
+- **`/search-history` after the last answer is deleted** hands focus to
+  the empty state's region, not to its *Open Smart Search* button.
+- **The forms that hand their write to their page** (goal, recurring,
+  category) close at once and say nothing of a save that waits beyond the
+  shell's line.
+- **Not heard.** What a screen reader says as the offline line arrives,
+  as a failed state replaces a spinner, or on a held control was not
+  listened to; the roles, names and descriptions were read in the DOM.
 
 ### Colour, motion and layout
 

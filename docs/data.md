@@ -101,7 +101,10 @@ A few counts are worth reading carefully:
   rises by however many parts a split produced, the same as every other "N
   transactions" figure in the app.
 - The counts are a snapshot taken when the page opened. Deleting records on
-  the page a row links to leaves the number stale until the next visit.
+  the page a row links to leaves the number stale until the next visit. The
+  page's own *Delete All*, a backup restore and a CSV import each read the
+  counts again once they end, so the rows and the actions under them follow
+  what is left ([below](#actions-with-nothing-to-act-on)).
 
 ## Links land on the section, not the page
 
@@ -147,7 +150,9 @@ The Data Management surface — full backup, CSV export, CSV/JSON restore,
 receipt images, delete-all and account deletion — sits below the index on the
 same page. It moved here from a Settings expansion panel; Settings keeps a link
 card pointing at `/data`. Nothing about what those actions do changed, and the
-consent flows in front of the destructive ones are unaltered.
+consent flows in front of the destructive ones are unaltered. Four of them are
+held while they have nothing to act on
+([below](#actions-with-nothing-to-act-on)).
 
 The page loads the category catalog for as long as it is open, as the
 transactions and reports pages do: the transactions CSV names each row's
@@ -161,3 +166,70 @@ See [docs/account-deletion.md](account-deletion.md) for the erasure cascade the
 catalogue is checked against, [docs/csv-format.md](csv-format.md) for what the
 CSV contract carries, and [docs/backup-restore.md](backup-restore.md) for what
 a JSON restore writes and what it deliberately leaves alone.
+
+## Actions with nothing to act on
+
+An account with nothing stored used to be offered *Full Backup*,
+*Transactions CSV*, *Manage receipt images* and *Delete All* beside counts
+of 0, the last through two confirms to delete nothing (#589). Each is now
+held while what it acts on is **known** to count 0
+([ADR 0217](ADR/0217-an-action-with-nothing-to-act-on-is-disabled-with-its-reason-and-delete-all-stays-for-a-household-member.md)):
+
+| Action | Held when | Reason shown |
+|---|---|---|
+| *Full Backup* | every kind that has a count counts 0 | `settings.nothingToBackUp`, *There is nothing stored to back up yet.* |
+| *Transactions CSV* | transactions count 0 | `settings.noTransactionsToExport`, *There are no transactions to export yet.* |
+| *Manage receipt images* | the image count is 0 | `receiptImages.noneYet`, *There are no receipt images yet.* |
+| *Delete All* | transactions count 0 and the account's index names no household | `settings.noTransactionsToDelete`, *There are no transactions to delete.* |
+
+A held control is `disabled` with `disabledInteractive`, so the keyboard
+still reaches it, and its reason is a line beside it that the control names
+with `aria-describedby`; a press does nothing
+([page-states.md](page-states.md#nothing-to-act-on)).
+
+**Unknown is not zero.** The conditions read
+`StoredDataService.counts()`, the counts the index above already loads, and
+`ReceiptQuotaService.imageCount()`. A count still loading (absent) or
+unavailable (`null`, the dash) leaves its action offered, and so does an
+image count not yet read. Offline, when every count is a dash, every action
+is offered.
+
+**Full Backup counts what can be counted.** API keys are one document with
+no count, and neither hold the backup open nor shut. A new account's first
+sign-in is a stored sign-in event, so *Full Backup* is offered on an
+account that holds nothing else. The guard is in the button's handler
+(`onFullBackup()`); `exportFullBackup()` itself runs whatever is stored,
+because account deletion offers a backup through it. While an export runs,
+both export buttons are disabled outright, as before.
+
+**Delete All in a household.** A run that finds no rows is not always over
+nothing: `wipeTransactions` takes the account's copies out of every
+household its index names, and when that purge fails the reader is told to
+try again through the same button
+([household.md](household.md)). So the page asks, once as it is built,
+whether the index names any household
+(`TransactionService.hasIndexedHouseholds()`, which reads
+`users/{uid}/households`, ended memberships included;
+[one-shot-reads.md](one-shot-reads.md#whether-the-index-names-a-household-589)):
+
+| Transactions | The index | *Delete All* |
+|---|---|---|
+| above 0, loading or unavailable | any | enabled, no description |
+| 0 | names no household | held, *There are no transactions to delete.* |
+| 0 | names a household, current or ended | enabled, described by `settings.deleteAllHouseholdOnly`: *You have no transactions of your own. Delete All will remove your rows from your households.* |
+| 0 | not read yet, or the read failed | as if it named one |
+
+The run in the third and fourth rows goes through both confirms and calls
+`wipeTransactions` as any other does.
+
+`data-management.component.spec.ts`, *an action with nothing to act on*,
+holds each row of both tables and the counts read again;
+`page-states.smoke.spec.ts` reads a new account's `/data` on the emulators,
+held at zero and offered once a transaction is stored; journey 147 in
+[e2e.md](e2e.md) reads it in a browser.
+
+Left open: on a new account the household line can show for a moment
+before the index read answers *none*; an account whose index names only
+ended memberships keeps *Delete All* at zero rows for good; and a household
+member at zero rows running *Delete All* was not driven in a browser, the
+seeds holding no such account.

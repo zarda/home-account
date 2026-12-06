@@ -881,6 +881,100 @@ as an `on…` handler property. `lint-guards:check` holds it for the specs
 after [ADR 0138](ADR/0138-a-plugin-call-nothing-implements-is-the-developers-failure-not-the-users.md),
 which met the same silence at boot).
 
+## A read that fails at its listener
+
+A page that says its read failed ([page-states.md](page-states.md#failed),
+[ADR 0214](ADR/0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md))
+is held at three tiers, and each has one file to add a new surface to.
+
+**The stand-in.** `failingListener()`, in
+`core/services/testing/failing-listener.ts`, answers what
+`FirestoreService.subscribeToCollection` would:
+
+| Member | What it is |
+|---|---|
+| `stream` | the observable the spec hands to the service |
+| `emit(rows)` | delivers a later snapshot |
+| `fail(error)` | delivers an error inside `NgZone.run`, where AngularFire runs every callback |
+| `inAngularZone` | one entry per `fail`, whether it ran inside the zone: the positive control |
+
+Called with rows it emits them as it opens; called with none it opens
+silent, which is a read that has not answered. `emit` and `fail` throw
+until something has subscribed.
+
+**The pages, over real services.** `src/app/failed-reads.spec.ts` mounts
+each page over its real service and `MockFirestoreService`, with
+`subscribeToCollection` spied and answered by path: a listener lined up
+for a collection is the next one that collection is asked for, and a
+collection with none lined up answers an empty list. Two describes hold
+the two kinds of surface:
+
+- *A read that fails at its listener* runs one set of cases over a table
+  of six surfaces: the Budgets, Recurring and Goals tabs, the category
+  manager, the import history and the saved answers. Each reads the
+  failed state with no empty state and no spinner on `unavailable` before
+  an answer, nothing of a failure on `aborted` and `permission-denied`,
+  the rows kept on a failure after an answer, a second listener opened by
+  *Retry* with focus on the first control of what loaded, and focus back
+  on *Retry* when the second read fails. The surfaces that name another door
+  onto the same rows (`otherDoor`) add two cases: the rows that door
+  already read shown in place of the failed state, and nothing said when
+  that door's listener fails after the surface's own answered.
+- *A period's read that fails at its listener* holds Reports, its
+  Forecast tab and the dashboard, the dashboard's Recent Transactions
+  card among them: the failed state in place of a figure of zero, the
+  next period's failure not drawn over the period left, the tab strip
+  kept when the period is changed over a client that shut down, and what
+  each *Retry* opens again and where it leaves focus.
+
+A new surface is one row of the first table: its component, its
+collection, its sentence's key and a row to look for.
+
+**The client itself.** `firestore.service.spec.ts`, *clientGone*, is a
+unit spec over a real SDK client of its own whose host is a closed local
+port: it reads the signal false before anything stops, true once a
+terminated client ends an open listener or refuses a new one, and a
+listener opened after that failing at once with `failed-precondition`.
+
+**On the emulators.** `failed-reads.smoke.spec.ts` has four cases, each
+on a client of its own that `afterEach` deletes: the budgets page on a
+client terminated after its first load, the goals page on a client whose
+shutdown ended an open listener, the dashboard on a terminated client
+with no summary of zeros, chart or insights, and the budgets page left on
+its empty state, with no failed state, when the rules refuse its read. A
+terminated client takes no further call, so no case here presses *Retry*
+to a success; `failed-reads.spec.ts` holds that.
+
+### The other page states
+
+- **Empty.** `shared/components/empty-state/empty-state-titles.spec.ts`
+  holds every key a shell template passes to `app-empty-state`: each
+  title in sentence case in en and present in ja and tc, each sentence
+  ending with a terminal mark in three languages, or with a colon where
+  it opens a list. Its two lists are written by hand; a new empty state
+  adds its keys
+  ([ADR 0216](ADR/0216-an-empty-state-is-a-sentence-case-title-one-sentence-and-a-button-and-a-new-account-is-not-told-to-adjust-filters-or-welcomed-back.md)).
+- **Offline.** `app.smoke.spec.ts` reads the shell's offline line on
+  every route it walks: `app-offline-line` the first element of the
+  scroller, one `p.offline-line[role="status"]` in it, and not shown
+  while online
+  ([ADR 0215](ADR/0215-the-shell-says-offline-once-and-a-save-that-waits-says-so-and-may-be-closed.md)).
+- **A new account, at zero and waiting.** `page-states.smoke.spec.ts`
+  has four cases on an anonymous account that holds nothing: the
+  none-yet words on `/transactions`, a row once one is written and
+  none-yet again once its delete is past its Undo window; `/data`'s held
+  actions with a reason each, offered once a transaction is stored;
+  Reports' *Export* held on a month with no row and offered once a row
+  arrives; and a budget saved with the SDK's network disabled and the
+  `offline` event dispatched, which reads as waiting, closes on *Close*
+  with its notice, and is stored once the network is enabled. Its
+  `afterEach` enables the network and dispatches `online` again if a
+  case left either off
+  ([ADR 0217](ADR/0217-an-action-with-nothing-to-act-on-is-disabled-with-its-reason-and-delete-all-stays-for-a-household-member.md)).
+
+Both smoke files delete their per-case client in `afterEach`, as
+[Six connections to the emulator](#six-connections-to-the-emulator) asks.
+
 ## Karma's window is 756 px
 
 A real-template describe **cannot** prove a rule that starts at 768 px or
