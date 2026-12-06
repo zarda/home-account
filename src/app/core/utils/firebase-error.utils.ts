@@ -15,6 +15,16 @@ export function errorCode(error: unknown): string | undefined {
 export const isRefused = (error: unknown): boolean => errorCode(error) === 'permission-denied';
 
 /**
+ * Whether an error that ended a read is a failure a page should own up to
+ * (#564): true unless it is a refusal or an abort. A refusal is what an open
+ * listener hears when the account signs out under it, and an abort is
+ * Firestore shutting down; over both a page stays as it last stood. Anything
+ * else, a code such as `unavailable` or no code at all, left the page
+ * without what it asked for.
+ */
+export const readFailed = (error: unknown): boolean => !isRefused(error) && errorCode(error) !== 'aborted';
+
+/**
  * The error path of a live read a page keeps open (#546, #557). Without one,
  * RxJS rethrew the failure from a timer in the Angular zone, where
  * AngularFire runs every listener callback, so it reached the global
@@ -35,7 +45,7 @@ export const isRefused = (error: unknown): boolean => errorCode(error) === 'perm
  */
 export function listenerStopped(owner: string, read: string): (error: unknown) => void {
   return error => {
-    if (isRefused(error) || errorCode(error) === 'aborted') return;
+    if (!readFailed(error)) return;
     console.warn(`[${owner}] The ${read} read stopped; the page keeps what it last showed:`, error);
   };
 }

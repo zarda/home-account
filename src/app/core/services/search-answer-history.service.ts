@@ -19,7 +19,7 @@ import {
   searchRecordDedupeKey,
 } from '../utils/search-answer.utils';
 import { optionalTimestamp, reviveTimestamp } from '../utils/backup-revive.utils';
-import { listenerStopped } from '../utils/firebase-error.utils';
+import { listenerStopped, readFailed } from '../utils/firebase-error.utils';
 
 export const MAX_SEARCH_ANSWERS = 50;
 
@@ -69,6 +69,21 @@ export class SearchAnswerHistoryService {
   }
 
   /**
+   * Whether the stop that last ended the saved answers read was a
+   * failure (readFailed), not a refusal or an abort. Many pages and dialogs
+   * open this read at once, each on a listener of its own, so this is one fact for all of them and holds
+   * only for an instant: a page reads it inside its own `complete` callback,
+   * which RxJS runs synchronously after the catch that set it, and only if
+   * its own subscription never got a `next`. Read anywhere else it may be
+   * another caller's stop. It is never cleared, and it is not a signal: no
+   * template reads it.
+   */
+  get lastStopFailed(): boolean {
+    return this.stopFailed;
+  }
+  private stopFailed = false;
+
+  /**
    * Live list of the account's stored answers; publishes the signal. A
    * listener that stops ends the stream as a completion (listenerStopped),
    * with the signal as it last stood; the next call opens a new listener.
@@ -87,6 +102,7 @@ export class SearchAnswerHistoryService {
       .pipe(
         catchError(error => {
           listenerStopped('SearchAnswerHistory', 'saved answers')(error);
+          this.stopFailed = readFailed(error);
           return EMPTY;
         }),
         map(records => {

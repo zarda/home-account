@@ -8,7 +8,7 @@ import { CurrencyService } from './currency.service';
 import { TranslationService } from './translation.service';
 import { addDays, dateAtClampedDay, endOfDay, startOfDay, toDate } from '../utils/transaction-date.utils';
 import { isSeed, newSeed, opaqueRowId } from '../utils/opaque-id.utils';
-import { listenerStopped } from '../utils/firebase-error.utils';
+import { listenerStopped, readFailed } from '../utils/firebase-error.utils';
 import {
   RecurringTransaction,
   RecurringFrequency,
@@ -143,6 +143,21 @@ export class RecurringService {
   }
 
   /**
+   * Whether the stop that last ended the recurring rules read was a
+   * failure (readFailed), not a refusal or an abort. Many pages and dialogs
+   * open this read at once, each on a listener of its own, so this is one fact for all of them and holds
+   * only for an instant: a page reads it inside its own `complete` callback,
+   * which RxJS runs synchronously after the catch that set it, and only if
+   * its own subscription never got a `next`. Read anywhere else it may be
+   * another caller's stop. It is never cleared, and it is not a signal: no
+   * template reads it.
+   */
+  get lastStopFailed(): boolean {
+    return this.stopFailed;
+  }
+  private stopFailed = false;
+
+  /**
    * The live list of rules; publishes the signal. A listener that stops ends
    * the stream as a completion (listenerStopped), with the signal as it last
    * stood, and so does every read built on it (getNextOccurrences,
@@ -158,6 +173,7 @@ export class RecurringService {
     ).pipe(
       catchError(error => {
         listenerStopped('Recurring', 'recurring rules')(error);
+        this.stopFailed = readFailed(error);
         return EMPTY;
       }),
       map(recurring => {

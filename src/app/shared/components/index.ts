@@ -8,3 +8,4 @@ export * from './stat-card/stat-card.component';
 export * from './period-selector/period-selector.component';
 export * from './transaction-row/transaction-row.component';
 export * from './dialog-header/dialog-header.component';
+export * from './load-failed/load-failed.component';
