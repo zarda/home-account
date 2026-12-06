@@ -1559,6 +1559,95 @@ describe('DataManagementComponent, through its own template', () => {
       });
     });
 
+    describe('the counts, after a transaction is written or removed while the page is open', () => {
+      it('are not read as the page is built, whatever was written before it', async () => {
+        lastMutation.set({ kind: 'add', id: 'earlier', seq: 7 });
+        counts.set(everyKindAt(0));
+        await mount();
+
+        expect(loadCounts).withContext('a read by the actions, beside the one the hub makes').not.toHaveBeenCalled();
+        expectHeldWith(transactionsCsv(), 'settings.noTransactionsToExport', 'Transactions CSV');
+      });
+
+      it('are read once, and the held actions are offered once the new counts land', async () => {
+        counts.set(everyKindAt(0));
+        await mount();
+        expectHeldWith(fullBackup(), 'settings.nothingToBackUp', 'Full Backup, at zero');
+        expectHeldWith(transactionsCsv(), 'settings.noTransactionsToExport', 'Transactions CSV, at zero');
+        expectHeldWith(deleteAll(), 'settings.noTransactionsToDelete', 'Delete All, at zero');
+        loadCounts.and.callFake(async () => counts.set({ ...everyKindAt(0), transactions: 1 }));
+
+        lastMutation.set({ kind: 'add', id: 'quick-add', seq: 1 });
+        await settle();
+
+        expect(loadCounts).withContext('reads of the counts').toHaveBeenCalledTimes(1);
+        expectOffered(fullBackup(), 'Full Backup, with a row');
+        expectOffered(transactionsCsv(), 'Transactions CSV, with a row');
+        expectOffered(deleteAll(), 'Delete All, with a row');
+      });
+
+      it('are read once more when the last row is removed, and the actions are held again', async () => {
+        counts.set({ ...everyKindAt(0), transactions: 1 });
+        await mount();
+        expectOffered(transactionsCsv(), 'Transactions CSV, with a row');
+        loadCounts.and.callFake(async () => counts.set(everyKindAt(0)));
+
+        lastMutation.set({ kind: 'delete', id: 'only-row', seq: 1 });
+        await settle();
+
+        expect(loadCounts).withContext('reads of the counts').toHaveBeenCalledTimes(1);
+        expectHeldWith(transactionsCsv(), 'settings.noTransactionsToExport', 'Transactions CSV, at zero');
+        expectHeldWith(deleteAll(), 'settings.noTransactionsToDelete', 'Delete All, at zero');
+      });
+
+      it('are read once for each write that follows', async () => {
+        await mount();
+
+        lastMutation.set({ kind: 'add', id: 'first', seq: 1 });
+        await settle();
+        lastMutation.set({ kind: 'update', id: 'first', seq: 2 });
+        await settle();
+
+        expect(loadCounts).withContext('reads of the counts').toHaveBeenCalledTimes(2);
+      });
+
+      it('are not read row by row while an import runs, nor when the account signs out', async () => {
+        await mount();
+        component.isImporting.set(true);
+
+        lastMutation.set({ kind: 'add', id: 'imported', seq: 1 });
+        await settle();
+        expect(loadCounts).withContext('a read for an imported row').not.toHaveBeenCalled();
+
+        component.isImporting.set(false);
+        lastMutation.set(null);
+        await settle();
+        expect(loadCounts).withContext('a read at sign-out').not.toHaveBeenCalled();
+      });
+
+      it('are read once, not twice, by an import whose own rows are the last writes', async () => {
+        const exports = TestBed.inject(ExportService) as jasmine.SpyObj<ExportService>;
+        exports.parseImportedData = jasmine.createSpy('parseImportedData').and.returnValue([
+          { type: 'income', amount: 4.5, currency: 'USD', categoryId: 'salary', description: 'Coffee', date: new Date(2026, 0, 2) },
+        ]);
+        dialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+        transactions.addTransaction.and.callFake(async () => {
+          lastMutation.set({ kind: 'add', id: 'imported', seq: 1 });
+          return 'imported';
+        });
+        await mount();
+        component.importedTransactions.set([
+          { date: new Date(2026, 0, 2), description: 'Coffee', amount: 4.5, type: 'income' },
+        ]);
+
+        await component.confirmImport();
+        await settle();
+
+        expect(transactions.addTransaction).toHaveBeenCalledTimes(1);
+        expect(loadCounts).withContext('reads of the counts').toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('says each reason in English as it was agreed, and holds it in every catalog', () => {
       const agreed: Record<string, string> = {
         'settings.nothingToBackUp': 'There is nothing stored to back up yet.',
