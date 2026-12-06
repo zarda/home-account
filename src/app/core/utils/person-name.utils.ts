@@ -46,8 +46,15 @@ export function memberDisplayName(
  * plainly. The name is split on any white space, the ideographic space
  * (U+3000) of a Japanese or Chinese name included, so a family name written
  * first is the word that greets.
+ *
+ * `firstVisit` is the page load the first-run welcome opened in
+ * (OnboardingService.isFirstVisit): nobody is welcomed back to a place they
+ * have not been, so that load reads the catalog's plain welcome instead.
  */
-export function welcomeGreeting(name: string | null | undefined, t: Translate): string {
+export function welcomeGreeting(name: string | null | undefined, t: Translate, firstVisit = false): string {
   const first = givenName(name).split(/\s+/)[0];
+  if (firstVisit) {
+    return first ? t('common.welcomeFirstNamed', { name: first }) : t('common.welcomeFirst');
+  }
   return first ? t('common.welcomeNamed', { name: first }) : t('common.welcome');
 }

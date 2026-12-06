@@ -176,6 +176,29 @@ Budgets, Recurring and Goals name what is loading on their spinner
 pages do, and the Budgets page is headed with the word the nav gives it,
 *Budgets* (`budget.title`).
 
+## The greeting on a first visit
+
+The dashboard behind the welcome greets too, and a first visit is not
+welcomed *back*. The stored flag cannot tell the two apart: it is written as
+the welcome closes, and a degraded profile lacks it whatever the account's
+age. So `OnboardingService` keeps a latch for the page load:
+
+- `firstVisitFor`, a read-only signal: the uid `show()` opened the welcome
+  for *as a first run*, or `null`. `show()` reads `shouldShow` before it
+  marks the attempt, and latches only when that was true, so a replay from
+  About and a degraded session, where `shouldShow` is false, never set it.
+- `isFirstVisit`, a computed: the latch names the account signed in.
+
+`DashboardComponent.greeting` passes `isFirstVisit()` to `welcomeGreeting`
+([i18n.md](i18n.md#a-person-with-no-name)), which then reads
+`common.welcomeFirstNamed` (*Welcome, {{name}}*, ようこそ、{{name}}さん,
+歡迎，{{name}}) or `common.welcomeFirst` with no name, in place of
+`common.welcomeNamed` and `common.welcome`. The greeting stays *Welcome,
+Robin* for the rest of that page load, after the welcome has closed and the
+flag is written, and reads *Welcome back, Robin* from the next load on. A
+write that failed leaves the flag absent, so the next load is a first run
+again, greeting included.
+
 ## Seeing it again
 
 **About → Replay welcome.** The About page carries a card between Privacy and

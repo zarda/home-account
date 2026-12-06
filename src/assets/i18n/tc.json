@@ -73,6 +73,8 @@
     "navigation": "導覽",
     "welcome": "歡迎回來",
     "welcomeNamed": "歡迎回來，{{name}}",
+    "welcomeFirst": "歡迎",
+    "welcomeFirstNamed": "歡迎，{{name}}",
     "unnamedAccount": "未設定名稱",
     "tryAgain": "再試一次",
     "selected": "已選擇",

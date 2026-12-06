@@ -73,6 +73,8 @@
     "navigation": "ナビゲーション",
     "welcome": "おかえりなさい",
     "welcomeNamed": "おかえりなさい、{{name}}さん",
+    "welcomeFirst": "ようこそ",
+    "welcomeFirstNamed": "ようこそ、{{name}}さん",
     "unnamedAccount": "名前未設定",
     "tryAgain": "再試行",
     "selected": "件選択中",

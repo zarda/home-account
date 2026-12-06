@@ -26,6 +26,7 @@ import { GoalService } from '../../core/services/goal.service';
 import { CategoryService } from '../../core/services/category.service';
 import { CurrencyService } from '../../core/services/currency.service';
 import { AuthService } from '../../core/services/auth.service';
+import { OnboardingService } from '../../core/services/onboarding.service';
 import { RecurringService } from '../../core/services/recurring.service';
 import { InsightSnapshotService } from '../../core/services/insight-snapshot.service';
 import { TranslationService } from '../../core/services/translation.service';
@@ -139,6 +140,7 @@ export class DashboardComponent implements OnInit {
   private categoryService = inject(CategoryService);
   private currencyService = inject(CurrencyService);
   private authService = inject(AuthService);
+  private onboarding = inject(OnboardingService);
   private recurringService = inject(RecurringService);
   private insightSnapshots = inject(InsightSnapshotService);
   private translationService = inject(TranslationService);
@@ -247,11 +249,14 @@ export class DashboardComponent implements OnInit {
 
   /**
    * The welcome line, whole: the catalog writes the sentence around the first
-   * name, and the template prints it as it is.
+   * name, and the template prints it as it is. The page load the first-run
+   * welcome opened in welcomes nobody back.
    */
   greeting = computed(() =>
-    welcomeGreeting(this.authService.currentUser()?.displayName, (key, params) =>
-      this.translationService.t(key, params)
+    welcomeGreeting(
+      this.authService.currentUser()?.displayName,
+      (key, params) => this.translationService.t(key, params),
+      this.onboarding.isFirstVisit()
     )
   );
 

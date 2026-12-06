@@ -73,6 +73,8 @@
     "navigation": "Navigation",
     "welcome": "Welcome back",
     "welcomeNamed": "Welcome back, {{name}}",
+    "welcomeFirst": "Welcome",
+    "welcomeFirstNamed": "Welcome, {{name}}",
     "unnamedAccount": "No name set",
     "tryAgain": "Try Again",
     "selected": "selected",
