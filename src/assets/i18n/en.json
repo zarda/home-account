@@ -1404,6 +1404,7 @@
     "noHistory": "No import history yet",
     "noHistoryDescription": "Imports you run with Smart Import will appear here.",
     "loadingHistory": "Loading history…",
+    "historyLoadFailed": "Couldn't load import history",
     "startImport": "Start Import",
     "deleteHistory": "Delete History",
     "deleteFromHistory": "Delete {{name}} ({{date}}) from import history",

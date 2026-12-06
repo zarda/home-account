@@ -1218,6 +1218,7 @@
     "noHistory": "沒有匯入歷史",
     "noHistoryDescription": "您透過智慧匯入執行的匯入將顯示於此。",
     "loadingHistory": "正在載入記錄…",
+    "historyLoadFailed": "無法載入匯入歷史",
     "startImport": "開始匯入",
     "uploadStep": "上傳檔案",
     "processingStep": "處理中",
