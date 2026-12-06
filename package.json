@@ -1,6 +1,6 @@
 {
   "name": "home-account",
-  "version": "26.12.190",
+  "version": "26.12.191",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
