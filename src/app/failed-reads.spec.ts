@@ -730,6 +730,32 @@ describe("A period's read that fails at its listener (#564)", () => {
       expect(body().querySelector('app-forecast')).withContext('a forecast under the failed state').toBeNull();
     });
 
+    it("draws no forecast over the period left's rows while the next period's read stands failed, and draws it again once Retry is answered", async () => {
+      line(thisMonth(), failingListener<unknown>(lunch()));
+      mount(ReportsComponent);
+      await landed();
+      await openTab(4);
+      expect(body().querySelector('app-forecast')).withContext('the forecast, over its own period').not.toBeNull();
+      expect(body().querySelector('app-load-failed')).withContext('a failed state, before any read failed').toBeNull();
+      const next = line(lastMonth());
+
+      choosePeriod('lastMonth');
+      fail(next, 'unavailable');
+      await landed();
+
+      expect(tabs()[4].getAttribute('aria-selected')).withContext('the Forecast tab, selected').toBe('true');
+      expect(host().querySelector('app-forecast')).withContext("a forecast fed the period left's rows").toBeNull();
+      expectFailedBody();
+      const again = line(lastMonth());
+
+      press('.reports-tabs .load-failed-retry');
+      again.emit(lunch());
+      await landed();
+
+      expect(body().querySelector('app-forecast')).withContext('the forecast, once the period answered').not.toBeNull();
+      expect(host().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+    });
+
     it("opens a second listener on Retry, shows the period's figures and hands focus to the body's first control", async () => {
       const first = line(thisMonth());
       mount(ReportsComponent);
