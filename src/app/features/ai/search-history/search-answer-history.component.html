@@ -3,6 +3,8 @@
 
   @if (isLoading() && history.answers().length === 0) {
     <app-loading-spinner [message]="'common.loading' | translate" />
+  } @else if (loadFailed() && history.answers().length === 0) {
+    <app-load-failed [message]="'aiSearch.historyLoadFailed' | translate" (retry)="retry()" />
   } @else if (history.answers().length === 0) {
     <app-empty-state
       tabindex="-1"
