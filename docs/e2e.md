@@ -17770,16 +17770,21 @@ the router after the stand-in is in place.
    **Pass:** each shows one sentence in a `role="alert"` element and a
    *Retry* button whose `aria-describedby` is that element: *Couldn't load
    budgets*, *Couldn't load recurring transactions*, *Couldn't load goals*,
-   *Couldn't load report data*, *Couldn't load the forecast*, *Couldn't
-   load this period's figures*, *Couldn't load import history* and
-   *Couldn't load saved answers*. No spinner and no empty state stands
-   beside any, and the dashboard draws no total.
+   *Couldn't load report data* on Reports and again under its *Forecast*
+   tab, *Couldn't load this period's figures*, *Couldn't load import
+   history* and *Couldn't load saved answers*. No spinner and no empty
+   state stands beside any, and the dashboard draws no total. The stand-in
+   fails the period's read with the rest, so the *Forecast* tab shows the
+   period's sentence and draws no forecast; *Couldn't load the forecast*
+   stands only where the rules read fails under a period that answered,
+   which this stand-in cannot arrange and `failed-reads.spec.ts` holds.
 2. **Retry.** Lift the stand-in, then press *Retry* on each. **Pass:** the
    failed state is gone on all eight and the rows are drawn. Focus lands on
    the first control of what loaded: on Budgets *More actions for Board
    games*, on Recurring *More actions for Netflix*, on Goals *Edit Concert
-   tickets*, on Reports the selected tab's label, on Forecast the *30 days*
-   toggle, on the dashboard the *This Month* toggle, on import history the
+   tickets*, on Reports the selected tab's label, on Forecast a control of
+   the forecast the period's *Retry* brought back or the tab's own label,
+   on the dashboard the *This Month* toggle, on import history the
    first row's *Delete*, and on search history the first answer.
 3. **A refusal is not a failure.** Set `window.__code142 =
    'permission-denied'` with the stand-in in place and open the surfaces
@@ -17801,7 +17806,11 @@ the categories before the page opens; `failed-reads.spec.ts` holds it.
 The run of 2026-12-06 read step 3 on six of the eight surfaces and did not
 record which. Step 4 was not part of either run and is the unit spec's.
 The stand-in above is written from the service's code; the run's own
-script was not kept.
+script was not kept. Steps 1 and 2 under the *Forecast* tab are written
+from the code as it stands since the period's failed state took the tab
+over: both runs of 2026-12-06 read *Couldn't load the forecast* there and
+focus on the *30 days* toggle, and neither clause has been read in a
+browser since.
 
 ### 143. A client that shut down
 

@@ -146,9 +146,10 @@ new label. So each page keeps `periodReadFailed` and shows the failed state
 whatever that list holds:
 
 - **Reports** draws `reports.loadFailed` in the bodies of the tabs fed by
-  the period's rows alone: Trends, Categories with its two breakdowns, and
-  Monthly. The tab strip stays, and Patterns and Forecast, reads of their
-  own, are drawn as they are. *Export* is held with its reason
+  the period's rows: Trends, Categories with its two breakdowns, Monthly,
+  and Forecast, whose actual line is drawn from them beside the occurrences
+  it reads for itself. The tab strip stays, and Patterns, a read of its
+  own, is drawn as it is. *Export* is held with its reason
   ([0217](0217-an-action-with-nothing-to-act-on-is-disabled-with-its-reason-and-delete-all-stays-for-a-household-member.md)).
 - **The dashboard** draws `dashboard.loadFailed` where the three totals
   stand and leaves the spending chart and the insights card out of the
@@ -158,6 +159,9 @@ whatever that list holds:
   and Upcoming Bills read for themselves and are drawn.
 - **Forecast** latches per horizon: a horizon change whose rules read fails
   shows `reports.forecastLoadFailed`, not the horizon left's projection.
+  While the period's read stands failed the tab draws no forecast at all,
+  only the period's failed state, so this one shows once the period has
+  answered.
 
 ### Recent Transactions has a failed state of its own
 
@@ -348,9 +352,6 @@ IndexedDB deleted.
   Upcoming Bills shows its empty state; over a budgets read, Budget
   Progress is not drawn; over a goals read, AI Insights is grounded on no
   goals. The dashboard has no goal card of its own. None is in #564.
-- **Forecast's actual line still takes the period's shared rows.** When the
-  period's read failed, the tab draws its projection over whatever
-  `transactions()` holds, which may be another period's rows.
 - **Forecast has no loading state.** Between *Retry* and the answer it
   shows its empty state or the projection it had.
 - **A refusal or an abort on a period change** leaves the period left's

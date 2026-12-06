@@ -207,8 +207,9 @@ by an answer, so rule 3 is turned round: after a period's read fails
 without answering, a period change included, that list holds another
 period's rows or another page's. Each page keeps `periodReadFailed` and
 shows the failed state whatever the list holds. Reports draws it in the
-bodies of Trends, Categories and Monthly and keeps the tab strip, Patterns
-and Forecast; the dashboard draws it where the totals stand and leaves the
+bodies of Trends, Categories, Monthly and Forecast, whose actual line is
+drawn from those rows, and keeps the tab strip and Patterns; the dashboard
+draws it where the totals stand and leaves the
 spending chart and the insights card out
 ([dashboard.md](dashboard.md#when-a-read-fails)).
 
@@ -249,8 +250,8 @@ app and open it again and draws no button
 | Recurring tab | `settings.recurringLoadFailed` | *Couldn't load recurring transactions* | `complete` | in place of the empty state |
 | Goals tab | `goal.loadFailed` | *Couldn't load goals* | `complete` | in place of the empty state |
 | The category manager | `settings.categoriesLoadFailed` | *Couldn't load categories* | `complete` | above its list, in place of the empty state |
-| Reports: Trends, Categories, Monthly | `reports.loadFailed` | *Couldn't load report data* | `error` | whatever the shared rows hold |
-| Reports: Forecast | `reports.forecastLoadFailed` | *Couldn't load the forecast* | `complete`, per horizon | in place of the empty state and the projection |
+| Reports: Trends, Categories, Monthly, Forecast | `reports.loadFailed` | *Couldn't load report data* | `error` | whatever the shared rows hold; under Forecast, in place of the whole forecast |
+| Reports: Forecast | `reports.forecastLoadFailed` | *Couldn't load the forecast* | `complete`, per horizon | in place of the empty state and the projection, once the period's read has answered |
 | Reports: Spending Patterns | `insights.errorTitle`, action `insights.retry` | *Could not load your insights*, *Try again* | `InsightsService.hasFailed` | in place of the cards |
 | Spending Patterns, client gone | `insights.clientGoneTitle`, action `insights.reload` | *This page lost its connection to your data. Reload to carry on.*, *Reload page* | `InsightsService.needsReload` | in place of the cards |
 | Spending Patterns, client gone, on a device | `insights.clientGoneReopen`, no action | *This page lost its connection to your data. Close the app and open it again.* | the same, with `PAGE_RELOAD` null | in place of the cards |

@@ -103,8 +103,12 @@ A few counts are worth reading carefully:
 - The counts are a snapshot taken when the page opened. Deleting records on
   the page a row links to leaves the number stale until the next visit. The
   page's own *Delete All*, a backup restore and a CSV import each read the
-  counts again once they end, so the rows and the actions under them follow
-  what is left ([below](#actions-with-nothing-to-act-on)).
+  counts again once they end, and so does every transaction written or
+  removed while the page is open (the shell's quick-add, an Undo:
+  `TransactionService.lastMutation`), so the rows and the actions under
+  them follow what is left ([below](#actions-with-nothing-to-act-on)). A
+  write made in another browser tab, or to any other kind of record, is
+  not seen until the next of those.
 
 ## Links land on the section, not the page
 
@@ -223,7 +227,8 @@ The run in the third and fourth rows goes through both confirms and calls
 `wipeTransactions` as any other does.
 
 `data-management.component.spec.ts`, *an action with nothing to act on*,
-holds each row of both tables and the counts read again;
+holds each row of both tables and the counts read again, after the page's
+own runs and after a transaction written or removed while it is open;
 `page-states.smoke.spec.ts` reads a new account's `/data` on the emulators,
 held at zero and offered once a transaction is stored; journey 147 in
 [e2e.md](e2e.md) reads it in a browser.

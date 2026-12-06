@@ -97,8 +97,11 @@ While an export runs, the two export buttons are disabled outright, as
 before.
 
 The counts are read again after a wipe ends, whether it resolved or not,
-and after a backup restore or a CSV import, so the actions follow what is
-left.
+after a backup restore or a CSV import, and after every transaction
+written or removed while the page is open (`TransactionService.lastMutation`,
+so a row added through the shell's quick-add), so the actions follow what
+is left. An import's own rows are not read one by one; its closing read
+covers them.
 
 ### Delete All and the household
 
@@ -137,7 +140,8 @@ no description.
   account deletion; *Delete All* held with no household, offered with a
   current membership, an ended one and an index that could not be read,
   and still reaching `wipeTransactions`; the counts read again after a
-  wipe, a restore and an import.
+  wipe, a restore and an import, and once for each transaction written or
+  removed while the page is open.
 - **The index.** `transaction.service.spec.ts`, *whether the index names
   any household*: a live and an ended membership, an ended one alone, an
   empty index, and a read that rejects.
@@ -197,9 +201,11 @@ no description.
   index says nothing of that.
 - **An account whose index read failed** is offered *Delete All* over
   what may be nothing, as before this record.
-- **The counts are the hub's.** They are read as `/data` opens and after
-  the page's own wipe, restore and import; a row added in another tab is
-  not seen until the next of those.
+- **The counts are the hub's.** They are read as `/data` opens, after the
+  page's own wipe, restore and import, and after a transaction written or
+  removed in this tab while the page is open; a row added in another
+  browser tab, and a record of any other kind, is not seen until the next
+  of those.
 - **No other action was read for a zero state.** #589 names these five.
 - **Not driven in a browser:** a household member at zero rows running
   *Delete All*, for which the seeds hold no account. The unit spec holds
