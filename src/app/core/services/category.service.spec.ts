@@ -630,6 +630,40 @@ describe('CategoryService', () => {
       });
     }
 
+    for (const [code, failed] of [['unavailable', true], ['aborted', false], ['permission-denied', false]] as const) {
+      it(`says, inside the subscriber's own complete, whether the stop was a failure: ${code}`, () => {
+        const live = failingListener([stored]);
+        spyOn(mockFirestore, 'subscribeToCollection').and.returnValue(live.stream);
+        const read: boolean[] = [];
+        service.loadCategories().subscribe({ complete: () => read.push(service.lastStopFailed) });
+        const shown = service.categories();
+
+        live.fail(failure(code));
+
+        expect(read).withContext('lastStopFailed, read in complete').toEqual([failed]);
+        expect(service.categories()).withContext('the rows held').toBe(shown);
+        expect(consoleLines(warnings, '[Categories]').length).withContext('warnings').toBe(failed ? 1 : 0);
+      });
+    }
+
+    it('lets each of two callers read its own stop: the first a failure, the second an abort', () => {
+      const first = failingListener([stored]);
+      const second = failingListener([stored]);
+      spyOn(mockFirestore, 'subscribeToCollection').and.returnValues(first.stream, second.stream);
+      const read: { first: boolean[]; second: boolean[] } = { first: [], second: [] };
+      service.loadCategories().subscribe({ complete: () => read.first.push(service.lastStopFailed) });
+      service.loadCategories().subscribe({ complete: () => read.second.push(service.lastStopFailed) });
+      const shown = service.categories();
+
+      first.fail(failure('unavailable'));
+      expect(read).withContext('after the first listener failed').toEqual({ first: [true], second: [] });
+
+      second.fail(failure('aborted'));
+      expect(read).withContext('after the second listener was aborted').toEqual({ first: [true], second: [false] });
+      expect(service.categories()).withContext('the rows held').toBe(shown);
+      expect(consoleLines(warnings, '[Categories]').length).withContext('warnings').toBe(1);
+    });
+
     it('a fault in its own projection still reaches the subscriber, as a defect and not a stopped read', async () => {
       const live = failingListener(null as unknown as Category[]);
       spyOn(mockFirestore, 'subscribeToCollection').and.returnValue(live.stream);

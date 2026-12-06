@@ -421,6 +421,40 @@ describe('RecurringService', () => {
         .toEqual([[STOPPED_LINE, error], [STOPPED_LINE, error]]);
     });
 
+    for (const [code, failed] of [['unavailable', true], ['aborted', false], ['permission-denied', false]] as const) {
+      it(`says, inside the subscriber's own complete, whether the stop was a failure: ${code}`, () => {
+        const live = failingListener([createRecurring({ id: 'rent' })]);
+        mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+        const read: boolean[] = [];
+        service.getRecurring().subscribe({ complete: () => read.push(service.lastStopFailed) });
+        const shown = service.recurringTransactions();
+
+        live.fail(failure(code));
+
+        expect(read).withContext('lastStopFailed, read in complete').toEqual([failed]);
+        expect(service.recurringTransactions()).withContext('the rows held').toBe(shown);
+        expect(consoleLines(warnings, '[Recurring]').length).withContext('warnings').toBe(failed ? 1 : 0);
+      });
+    }
+
+    it('lets each of two callers read its own stop: the first a failure, the second an abort', () => {
+      const first = failingListener([createRecurring({ id: 'rent' })]);
+      const second = failingListener([createRecurring({ id: 'rent' })]);
+      mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
+      const read: { first: boolean[]; second: boolean[] } = { first: [], second: [] };
+      service.getRecurring().subscribe({ complete: () => read.first.push(service.lastStopFailed) });
+      service.getRecurring().subscribe({ complete: () => read.second.push(service.lastStopFailed) });
+      const shown = service.recurringTransactions();
+
+      first.fail(failure('unavailable'));
+      expect(read).withContext('after the first listener failed').toEqual({ first: [true], second: [] });
+
+      second.fail(failure('aborted'));
+      expect(read).withContext('after the second listener was aborted').toEqual({ first: [true], second: [false] });
+      expect(service.recurringTransactions()).withContext('the rows held').toBe(shown);
+      expect(consoleLines(warnings, '[Recurring]').length).withContext('warnings').toBe(1);
+    });
+
     it('a fault in its own projection still reaches the subscriber, as a defect and not a stopped read', async () => {
       const fault = new TypeError('the rules signal refused the write');
       spyOn(service.recurringTransactions, 'set').and.throwError(fault);
