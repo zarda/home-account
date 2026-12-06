@@ -592,6 +592,37 @@ describe('FirestoreService', () => {
       });
     }
 
+    /** The service over a client that shut down under an open listener, which is how it learned of it. */
+    async function serviceOverGoneClient(): Promise<FirestoreService> {
+      const over = serviceOverOwnClient();
+      const aborted = ended(over.subscribeToDocument('users/u1'));
+      await terminate(client);
+      await aborted;
+      expect(over.clientGone()).withContext('the client, known gone').toBeTrue();
+      return over;
+    }
+
+    for (const [name, open] of LISTENERS) {
+      it(`ends ${name} with the refusal at once, before the subscribe returns, on a client known gone`, async () => {
+        const over = await serviceOverGoneClient();
+        const heard: unknown[] = [];
+
+        open(over).subscribe({ error: error => heard.push(error) });
+
+        expect(heard.map(codeOf)).toEqual(['failed-precondition']);
+      });
+    }
+
+    for (const [name, open] of MALFORMED) {
+      it(`asks the SDK for nothing when ${name} is opened on a client known gone: a query it would refuse as malformed ends with the shutdown's refusal`, async () => {
+        const over = await serviceOverGoneClient();
+
+        const error = await ended(open(over));
+
+        expect(codeOf(error)).withContext('what the stream ended with').toBe('failed-precondition');
+      });
+    }
+
     for (const [name, open] of MALFORMED) {
       it(`stays false when ${name} ends with another code`, async () => {
         const error = await ended(open(service));

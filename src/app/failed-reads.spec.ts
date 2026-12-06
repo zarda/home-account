@@ -2,7 +2,7 @@ import { Type, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Timestamp } from '@angular/fire/firestore';
-import { EMPTY, Observable, of } from 'rxjs';
+import { EMPTY, Observable, of, throwError } from 'rxjs';
 
 import { provideAppCharts } from './core/config/chart.config';
 import { provideAppDatepicker } from './core/config/datepicker.config';
@@ -472,6 +472,16 @@ describe("A period's read that fails at its listener (#564)", () => {
     return listener;
   }
 
+  /**
+   * Lines up, for the next listener of `read`, what FirestoreService answers
+   * on a client that shut down: a stream that ends `failed-precondition`
+   * before the subscribe returns.
+   */
+  function lineShutDown(read: string): void {
+    const refused = throwError(() => coded('failed-precondition'));
+    queued.set(read, [...(queued.get(read) ?? []), refused]);
+  }
+
   /** How many listeners `read` has been asked for. */
   function listeners(read: string): number {
     return listen.calls.allArgs().filter(([path, options]) => readOf(path, options) === read).length;
@@ -695,6 +705,31 @@ describe("A period's read that fails at its listener (#564)", () => {
         expectFailedBody();
         expect(body().textContent).withContext('the figures of the period left').not.toContain('$42.50');
       }
+    });
+
+    it('draws the tab strip and the failed state, never the spinner, when the period is changed over a client that shut down', async () => {
+      line(thisMonth(), failingListener<unknown>(lunch()));
+      mount(ReportsComponent);
+      await landed();
+      lineShutDown(lastMonth());
+
+      choosePeriod('lastMonth');
+      await landed();
+
+      expect(host().querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+      expect(tabs().length).withContext('tabs in the strip').toBe(5);
+      for (const index of FED) {
+        await openTab(index);
+        expectFailedBody();
+      }
+
+      await openTab(3);
+      expect(tabs()[3].getAttribute('aria-selected')).withContext('the Patterns tab, selected').toBe('true');
+      expect(body().querySelector('app-insights-tab')).withContext('the Patterns tab').not.toBeNull();
+
+      await openTab(4);
+      expect(tabs()[4].getAttribute('aria-selected')).withContext('the Forecast tab, selected').toBe('true');
+      expect(body().querySelector('app-forecast')).withContext('the Forecast tab').not.toBeNull();
     });
 
     it("opens a second listener on Retry, shows the period's figures and hands focus to the body's first control", async () => {
