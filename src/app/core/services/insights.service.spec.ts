@@ -252,6 +252,108 @@ describe('InsightsService', () => {
         expect(service.cards()).toEqual([]);
       });
     });
+
+    describe('a load after the client shut down', () => {
+      const period = selection(new Date(2026, 5, 1), new Date(2026, 5, 30, 23, 59, 59, 999));
+      const earlier = selection(new Date(2026, 4, 1), new Date(2026, 4, 31, 23, 59, 59, 999));
+      const now = new Date(2026, 6, 15);
+      const aborted = () => Object.assign(new Error('Firestore shutting down'), { code: 'aborted' });
+
+      /**
+       * A tab whose read answered and then ended `aborted`, as the shutdown
+       * ends every open listener, with FirestoreService saying the client is
+       * gone. Answers with a stand-in for the listener a later load would
+       * open on the shut client: one that neither answers nor fails.
+       */
+      function shutDownUnderAnAnsweredRead(): Subject<Transaction[]> {
+        const read = new Subject<Transaction[]>();
+        transactionService.getTransactionsInRange.and.returnValue(read);
+        service.load(period, now);
+        read.next(history());
+        clientGone.set(true);
+        read.error(aborted());
+        const silent = new Subject<Transaction[]>();
+        transactionService.getTransactionsInRange.and.returnValue(silent);
+        transactionService.getTransactionsInRange.calls.reset();
+        return silent;
+      }
+
+      it('keeps what the tab showed, and asks for no reload, until something loads again', () => {
+        shutDownUnderAnAnsweredRead();
+
+        expect(service.hasFailed()).toBeFalse();
+        expect(service.isLoading()).toBeFalse();
+        expect(service.cards().length).toBeGreaterThan(0);
+        expect(service.needsReload()).toBeFalse();
+      });
+
+      it('fails a load at once, opening no listener on the shut client', () => {
+        const silent = shutDownUnderAnAnsweredRead();
+
+        service.load(earlier, now);
+
+        expect(service.isLoading()).withContext('still loading').toBeFalse();
+        expect(service.hasFailed()).toBeTrue();
+        expect(service.needsReload()).toBeTrue();
+        expect(transactionService.getTransactionsInRange).not.toHaveBeenCalled();
+        expect(silent.observed).withContext('a listener was opened').toBeFalse();
+        expect(service.cards()).withContext('the patterns of the period that was left').toEqual([]);
+        expect(service.windowTransactionCount()).toBe(0);
+      });
+
+      it('fails a refresh the same way', () => {
+        const silent = shutDownUnderAnAnsweredRead();
+
+        service.refresh(period, now);
+
+        expect(service.isLoading()).withContext('still loading').toBeFalse();
+        expect(service.hasFailed()).toBeTrue();
+        expect(service.needsReload()).toBeTrue();
+        expect(transactionService.getTransactionsInRange).not.toHaveBeenCalled();
+        expect(silent.observed).withContext('a listener was opened').toBeFalse();
+      });
+
+      it('lets go of the listener a load before the shutdown left open', () => {
+        const open = new Subject<Transaction[]>();
+        transactionService.getTransactionsInRange.and.returnValue(open);
+        service.load(period, now);
+        expect(open.observed).toBeTrue();
+        clientGone.set(true);
+
+        service.load(earlier, now);
+
+        expect(open.observed).withContext('the earlier listener is still held').toBeFalse();
+        expect(service.isLoading()).toBeFalse();
+        expect(service.hasFailed()).toBeTrue();
+      });
+
+      it('fails a read that never answered before the shutdown, and its retry ends too', () => {
+        const read = new Subject<Transaction[]>();
+        transactionService.getTransactionsInRange.and.returnValue(read);
+        service.load(period, now);
+        clientGone.set(true);
+        read.error(aborted());
+        expect(service.hasFailed()).toBeTrue();
+        expect(service.needsReload()).toBeTrue();
+        transactionService.getTransactionsInRange.calls.reset();
+
+        service.refresh(period, now);
+
+        expect(service.isLoading()).toBeFalse();
+        expect(service.hasFailed()).toBeTrue();
+        expect(transactionService.getTransactionsInRange).not.toHaveBeenCalled();
+      });
+
+      it('asks for no reload over a failure on a client that is still running', () => {
+        transactionService.getTransactionsInRange.and.returnValue(
+          throwError(() => Object.assign(new Error('offline'), { code: 'unavailable' })));
+
+        service.load(period, now);
+
+        expect(service.hasFailed()).toBeTrue();
+        expect(service.needsReload()).toBeFalse();
+      });
+    });
   });
 
   describe('caching', () => {

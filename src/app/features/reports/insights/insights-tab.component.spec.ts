@@ -488,18 +488,147 @@ describe('InsightsTabComponent, through its own template, its five feature child
     expect(el().querySelector('.window-banner')).toBeNull();
   });
 
-  it('offers a retry when the window could not be read', () => {
-    transactions.getTransactionsInRange.and.returnValue(throwError(() => new Error('offline')));
-    fixture = TestBed.createComponent(InsightsTabComponent);
-    fixture.componentRef.setInput('period', windowPeriod);
-    fixture.componentRef.setInput('currency', 'USD');
-    component = fixture.componentInstance;
-    fixture.detectChanges();
+  describe('when the window could not be read', () => {
+    const alert = () => el().querySelector('app-load-failed [role="alert"]') as HTMLElement | null;
+    const action = () => el().querySelector<HTMLButtonElement>('app-load-failed button');
+    const actionWords = () => {
+      const label = action()!.cloneNode(true) as HTMLElement;
+      label.querySelector('mat-icon')?.remove();
+      return label.textContent?.trim();
+    };
 
-    expect(component.hasFailed()).toBeTrue();
-    expect(el().querySelector('app-load-failed')?.textContent).toContain('insights.errorTitle');
-    expect(el().querySelector('app-load-failed')?.textContent).toContain('insights.retry');
-    expect(el().querySelector('app-loading-spinner')).toBeNull();
+    /** Renders the tab over a read that fails as it opens, in `locale`'s words when one is given. */
+    function renderFailed(locale?: SupportedLocale): void {
+      if (locale) {
+        const translation = TestBed.inject(TranslationService) as unknown as TranslationStub;
+        translation.t = catalogTranslator(locale, { strict: true });
+        translation.currentLocale.set(locale);
+      }
+      transactions.getTransactionsInRange.and.returnValue(throwError(() => new Error('offline')));
+      fixture = TestBed.createComponent(InsightsTabComponent);
+      fixture.componentRef.setInput('period', windowPeriod);
+      fixture.componentRef.setInput('currency', 'USD');
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    }
+
+    it('says so in an alert, with no spinner and no empty state, and Try again runs the read again', () => {
+      renderFailed();
+      const refreshed = spyOn(component, 'refresh');
+
+      expect(component.hasFailed()).toBeTrue();
+      expect(alert()?.textContent?.trim()).toBe('insights.errorTitle');
+      expect(actionWords()).toBe('insights.retry');
+      expect(el().querySelector('app-loading-spinner')).toBeNull();
+      expect(emptyState()).withContext('an empty state, a polite status').toBeNull();
+
+      action()!.click();
+
+      expect(refreshed).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('offers a reload in place of a retry once the client has shut down, since no read on this page can answer', () => {
+      clientGone.set(true);
+      renderFailed();
+      const refreshed = spyOn(component, 'refresh');
+
+      expect(alert()?.textContent?.trim()).toBe('insights.clientGoneTitle');
+      expect(actionWords()).toBe('insights.reload');
+
+      action()!.click();
+
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(refreshed).not.toHaveBeenCalled();
+    });
+
+    it('lands there from the banner\'s refresh on a tab that had loaded before the shutdown', () => {
+      render(historyRows());
+      expect(el().querySelector('.window-banner')).not.toBeNull();
+      clientGone.set(true);
+      transactions.getTransactionsInRange.calls.reset();
+
+      (el().querySelector('.refresh-button') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(el().querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+      expect(alert()?.textContent?.trim()).toBe('insights.clientGoneTitle');
+      expect(actionWords()).toBe('insights.reload');
+      expect(transactions.getTransactionsInRange).not.toHaveBeenCalled();
+    });
+
+    it('lands there from a period change after the shutdown', () => {
+      render(historyRows());
+      clientGone.set(true);
+      transactions.getTransactionsInRange.calls.reset();
+
+      fixture.componentRef.setInput('period', {
+        option: 'custom',
+        start: new Date(2026, 4, 1),
+        end: new Date(2026, 4, 31, 23, 59, 59, 999),
+        label: 'May 2026',
+      } satisfies PeriodSelection);
+      fixture.detectChanges();
+
+      expect(el().querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+      expect(alert()?.textContent?.trim()).toBe('insights.clientGoneTitle');
+      expect(transactions.getTransactionsInRange).not.toHaveBeenCalled();
+    });
+
+    for (const [locale, sentence, retry] of [
+      ['en', 'Could not load your insights', 'Try again'],
+      ['ja', 'インサイトを読み込めませんでした', '再試行'],
+      ['tc', '無法載入洞察', '重新嘗試'],
+    ] as const) {
+      it(`reads in the catalog's words: ${locale}`, () => {
+        renderFailed(locale);
+
+        expect(alert()?.textContent?.trim()).toBe(sentence);
+        expect(actionWords()).toBe(retry);
+      });
+    }
+
+    for (const [locale, sentence, word] of [
+      ['en', 'This page lost its connection to your data. Reload to carry on.', 'Reload page'],
+      ['ja', 'このページとデータの接続が切れました。続けるには再読み込みしてください。', 'ページを再読み込み'],
+      ['tc', '此頁面與您資料的連線已中斷。請重新載入以繼續。', '重新載入頁面'],
+    ] as const) {
+      it(`reads in the catalog's words once the client has shut down: ${locale}`, () => {
+        clientGone.set(true);
+        renderFailed(locale);
+
+        expect(alert()?.textContent?.trim()).toBe(sentence);
+        expect(actionWords()).toBe(word);
+      });
+    }
+
+    describe('on a device, where the app has no page to reload', () => {
+      beforeEach(() => TestBed.overrideProvider(PAGE_RELOAD, { useValue: null }));
+
+      it('still offers Try again over an ordinary failure', () => {
+        renderFailed();
+        const refreshed = spyOn(component, 'refresh');
+
+        expect(alert()?.textContent?.trim()).toBe('insights.errorTitle');
+        action()!.click();
+
+        expect(refreshed).toHaveBeenCalledTimes(1);
+      });
+
+      for (const [locale, sentence] of [
+        ['en', 'This page lost its connection to your data. Close the app and open it again.'],
+        ['ja', 'このページとデータの接続が切れました。アプリを閉じて、もう一度開いてください。'],
+        ['tc', '此頁面與您資料的連線已中斷。請關閉應用程式後再重新開啟。'],
+      ] as const) {
+        it(`draws no action once the client has shut down, and says to open the app again: ${locale}`, () => {
+          clientGone.set(true);
+          renderFailed(locale);
+
+          expect(alert()?.textContent?.trim()).toBe(sentence);
+          expect(el().querySelector('app-load-failed button')).toBeNull();
+        });
+      }
+    });
   });
 
   it('says offline rather than "no data" on a cold cache', () => {
