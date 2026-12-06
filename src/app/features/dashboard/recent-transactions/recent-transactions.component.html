@@ -16,7 +16,9 @@
   </div>
 
   <div class="card-content">
-    @if (transactions().length === 0) {
+    @if (loadFailed()) {
+      <app-load-failed [message]="'dashboard.recentLoadFailed' | translate" (retry)="retry.emit()" />
+    } @else if (transactions().length === 0) {
       <div class="empty-container">
         <app-empty-state
           icon="receipt_long"

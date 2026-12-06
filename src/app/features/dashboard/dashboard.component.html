@@ -32,7 +32,11 @@
     }
 
     @if (periodReadFailed()) {
-      <app-load-failed [message]="'dashboard.loadFailed' | translate" (retry)="retryPeriod()" />
+      <app-load-failed
+        class="period-load-failed"
+        [message]="'dashboard.loadFailed' | translate"
+        (retry)="retryPeriod()"
+      />
     } @else {
       <app-financial-summary
         [income]="totalIncome()"
@@ -90,6 +94,8 @@
                 class="area-recent"
                 [transactions]="recentTransactions()"
                 [categories]="categoriesMap()"
+                [loadFailed]="recentReadFailed()"
+                (retry)="retryRecent()"
               >
                 <app-dashboard-card-menu
                   card-actions

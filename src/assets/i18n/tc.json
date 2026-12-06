@@ -132,6 +132,7 @@
     "period": "期間",
     "loadingData": "載入資料中…",
     "loadFailed": "無法載入此期間的數字",
+    "recentLoadFailed": "無法載入最近的交易",
     "refreshing": "正在重新整理儀表板資料",
     "spendingByCategory": "各類別支出",
     "noExpenses": "尚無支出",

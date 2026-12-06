@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 
 import { Router, RouterLink } from '@angular/router';
@@ -9,6 +9,7 @@ import { Transaction, Category } from '../../../models';
 import { dayKey } from '../../../core/utils/transaction-date.utils';
 import { RowSharingService } from '../../../core/services/row-sharing.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { TransactionRowComponent } from '../../../shared/components/transaction-row/transaction-row.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
@@ -20,6 +21,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
     MatCardModule,
     MatIconModule,
     EmptyStateComponent,
+    LoadFailedComponent,
     TransactionRowComponent,
     TranslatePipe
   ],
@@ -31,6 +33,15 @@ export class RecentTransactionsComponent {
   /** Modern Angular 21: signal-based inputs */
   transactions = input<Transaction[]>([]);
   categories = input<Map<string, Category>>(new Map());
+  /**
+   * True when the read of the rows failed before it answered: the card says
+   * so, with a Retry, where its rows or its empty state would stand, since
+   * an empty list then means nothing was read, not that the account holds
+   * no transaction.
+   */
+  loadFailed = input(false);
+  /** Retry was pressed: the page opens the read of the rows again. */
+  retry = output<void>();
 
   private router = inject(Router);
   private rowSharing = inject(RowSharingService);

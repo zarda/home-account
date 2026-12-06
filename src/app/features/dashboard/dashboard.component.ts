@@ -187,6 +187,17 @@ export class DashboardComponent implements OnInit {
    */
   readonly periodReadFailed = signal(false);
 
+  /**
+   * Whether the Recent Transactions card's own read failed before it
+   * answered, latched as the period's is. The card then says so, with a
+   * Retry of its own, where its rows or its empty state would stand: with
+   * nothing read, "No transactions yet" is not something the page knows. A
+   * refusal or an abort never sets it, nor does a stop after the read's own
+   * answer, which leaves the rows as they stood; each opening of the read
+   * clears it.
+   */
+  readonly recentReadFailed = signal(false);
+
   /** Full-page spinner on the first load, and on the load after a failed one. */
   showInitialSpinner = computed(() => this.isLoading() && !this.hasLoadedOnce());
   /** Subtle indicator while refetching after content is already painted. */
@@ -489,6 +500,7 @@ export class DashboardComponent implements OnInit {
         this.recentSub?.unsubscribe();
         this.recentSub = undefined;
         this.recentTransactions.set([]);
+        this.recentReadFailed.set(false);
         return;
       }
       untracked(() => this.loadRecentTransactions());
@@ -614,9 +626,20 @@ export class DashboardComponent implements OnInit {
     this.loadPreviousPeriodData();
   }
 
-  /** Runs the selected period's reads again, on new listeners, as a period change runs them. */
+  /**
+   * Runs the selected period's reads again, on new listeners, as a period
+   * change runs them, and the recent rows' read too when it stands failed:
+   * one Retry mends everything the page failed to read. Focus follows the
+   * period's read alone.
+   */
   retryPeriod(): void {
+    if (this.recentReadFailed()) this.loadRecentTransactions();
     this.loadData(true);
+  }
+
+  /** Opens the recent rows' read again, on a new listener, from the card's own Retry. */
+  retryRecent(): void {
+    this.loadRecentTransactions(true);
   }
 
   /**
@@ -632,7 +655,7 @@ export class DashboardComponent implements OnInit {
       this.focus,
       [
         'app-financial-summary :is(button, a[href], [tabindex="0"]):not([disabled])',
-        '.load-failed-retry',
+        '.period-load-failed .load-failed-retry',
         'app-period-selector .mat-button-toggle-checked button',
         'app-period-selector .picker-btn',
       ],
@@ -640,17 +663,51 @@ export class DashboardComponent implements OnInit {
     );
   }
 
-  /** The latest rows, whatever the selected period. */
-  private loadRecentTransactions(): void {
+  /**
+   * The latest rows, whatever the selected period. A stop of the read before
+   * its first answer that is a failure (readFailed) is owned up to in the
+   * card (recentReadFailed); a refusal or an abort is not, and a stop after
+   * an answer leaves the rows as they stood. `retried` marks the read the
+   * card's Retry opened, whose landing hands focus on.
+   */
+  private loadRecentTransactions(retried = false): void {
+    let answered = false;
+    const stopped = listenerStopped('Dashboard', 'recent transactions');
+    this.recentReadFailed.set(false);
     this.recentSub?.unsubscribe();
     this.recentSub = this.transactionService.getRecentTransactions(5)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (transactions) => {
+          const first = !answered;
+          answered = true;
           this.recentTransactions.set(transactions);
+          if (first && retried) this.focusAfterRecentRetry();
         },
-        error: listenerStopped('Dashboard', 'recent transactions'),
+        error: (error: unknown) => {
+          stopped(error);
+          this.recentReadFailed.set(!answered && readFailed(error));
+          if (!answered && retried) this.focusAfterRecentRetry();
+        },
       });
+  }
+
+  /**
+   * Once the read the card's Retry opened has landed, focus, dropped as the
+   * Retry left the card, goes to the first row's button; with no row, to the
+   * empty state's button; and to the Retry again if the read failed again.
+   * Focus the reader has put anywhere else stays there.
+   */
+  private focusAfterRecentRetry(): void {
+    focusWhenRendered(
+      this.focus,
+      [
+        'app-recent-transactions app-transaction-row .row-activate',
+        'app-recent-transactions app-empty-state button',
+        'app-recent-transactions .load-failed-retry',
+      ],
+      { onlyIfDropped: true }
+    );
   }
 
   /** Anchored to today, not to the selected period. */

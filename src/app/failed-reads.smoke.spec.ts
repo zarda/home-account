@@ -227,10 +227,11 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
 
   /**
    * The failed state under `host`: one block, its sentence `sentence` in an
-   * alert, and a Retry described by that sentence.
+   * alert, and a Retry described by that sentence. `block` narrows which
+   * blocks are counted, for a page that draws one for each read of its own.
    */
-  function expectFailedState(page: HTMLElement, host: string, sentence: string): void {
-    const blocks = Array.from(page.querySelectorAll<HTMLElement>(`${host} app-load-failed`)).filter(
+  function expectFailedState(page: HTMLElement, host: string, sentence: string, block = 'app-load-failed'): void {
+    const blocks = Array.from(page.querySelectorAll<HTMLElement>(`${host} ${block}`)).filter(
       block => block.getBoundingClientRect().height > 0
     );
     expect(blocks.length).withContext(`${host}: the failed blocks drawn`).toBe(1);
@@ -345,8 +346,12 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
 
       const page = await open('/dashboard', 'app-dashboard app-load-failed');
 
-      expectFailedState(page, 'app-dashboard', 'dashboard.loadFailed');
-      const failed = page.querySelector('app-dashboard app-load-failed');
+      expectFailedState(page, 'app-dashboard', 'dashboard.loadFailed', 'app-load-failed.period-load-failed');
+      expectFailedState(page, 'app-dashboard app-recent-transactions', 'dashboard.recentLoadFailed');
+      expect(page.querySelector('app-recent-transactions app-empty-state'))
+        .withContext('the Recent Transactions card, which would read "No transactions yet" for rows that never loaded')
+        .toBeNull();
+      const failed = page.querySelector('app-dashboard app-load-failed.period-load-failed');
       expect(failed?.previousElementSibling?.tagName.toLowerCase())
         .withContext('what stands before the failed block: the weekly recap, which the totals follow')
         .toBe('app-weekly-recap');

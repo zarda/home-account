@@ -132,6 +132,7 @@
     "period": "Period",
     "loadingData": "Loading dashboard data…",
     "loadFailed": "Couldn't load this period's figures",
+    "recentLoadFailed": "Couldn't load recent transactions",
     "refreshing": "Refreshing dashboard data",
     "spendingByCategory": "Spending by Category",
     "noExpenses": "No expenses yet",
