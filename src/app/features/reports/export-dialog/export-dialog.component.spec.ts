@@ -10,7 +10,9 @@ import { CurrencyService } from '../../../core/services/currency.service';
 import { Transaction, Category } from '../../../models';
 import { dayKey } from '../../../core/utils/transaction-date.utils';
 import {
+  accessibleDescription,
   catalogTranslationStub,
+  catalogTranslator,
   expectPainted,
   hoverValue,
   provideNoMotion,
@@ -251,6 +253,18 @@ describe('ExportDialogComponent', () => {
     it('should set isExporting to false after completion', async () => {
       await component.export();
       expect(component.isExporting()).toBeFalse();
+    });
+
+    it('offers Export enabled, with no description, over a set that holds rows', () => {
+      const actions = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('mat-dialog-actions button')
+      );
+      const exportButton = actions[actions.length - 1];
+
+      expect(exportButton.getAttribute('aria-disabled')).toBeNull();
+      expect(exportButton.disabled).toBeFalse();
+      expect(exportButton.getAttribute('aria-describedby')).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.export-hint')).toBeNull();
     });
 
     it('hides the exporting spinner behind the visible label beside it', () => {
@@ -500,4 +514,86 @@ describe('ExportDialogComponent, its count line in the words of each catalog', (
       expect(await countLine(locale, rows)).toBe(words);
     });
   }
+});
+
+describe('ExportDialogComponent, opened over no transactions', () => {
+  let fixture: ComponentFixture<ExportDialogComponent>;
+  let exportService: jasmine.SpyObj<ExportService>;
+  let dialogRef: jasmine.SpyObj<MatDialogRef<ExportDialogComponent>>;
+
+  async function render(locale: SupportedLocale): Promise<HTMLButtonElement> {
+    exportService = jasmine.createSpyObj('ExportService', [
+      'exportToCSV', 'exportToPDF', 'exportToJSON', 'exportCategorySummaryCSV', 'exportCategorySummaryPDF', 'downloadBlobWithPicker',
+    ]);
+    dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
+    await TestBed.configureTestingModule({
+      imports: [ExportDialogComponent],
+      providers: [
+        { provide: MatDialogRef, useValue: dialogRef },
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            transactions: [],
+            categories: [],
+            dateRange: { start: new Date(2024, 5, 1), end: new Date(2024, 5, 30) },
+            currency: 'USD',
+          },
+        },
+        { provide: ExportService, useValue: exportService },
+        { provide: CurrencyService, useValue: {} },
+        {
+          provide: TranslationService,
+          useValue: { ...catalogTranslationStub(locale), getIntlLocale: () => INTL_LOCALES[locale] },
+        },
+        provideNoMotion(),
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ExportDialogComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    const actions = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('mat-dialog-actions button')
+    );
+    return actions[actions.length - 1];
+  }
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`holds its Export disabled yet focusable, with the reason shown and as its description, in ${locale}`, async () => {
+      const exportButton = await render(locale);
+      const reason = catalogTranslator(locale, { strict: true })('reports.exportNothing');
+
+      expect(exportButton.getAttribute('aria-disabled')).toBe('true');
+      expect(exportButton.disabled).withContext('natively disabled, which would take it out of the tab order').toBeFalse();
+      exportButton.focus();
+      expect(document.activeElement).withContext('focus').toBe(exportButton);
+
+      const hint = document.getElementById(exportButton.getAttribute('aria-describedby') ?? '');
+      expect(hint?.textContent?.trim()).withContext('the reason shown').toBe(reason);
+      expect(hint?.getBoundingClientRect().height).withContext('the reason, drawn').toBeGreaterThan(0);
+      expect(accessibleDescription(exportButton)).toBe(reason);
+    });
+  }
+
+  it('exports nothing when its Export is pressed, or asked for in code', async () => {
+    const exportButton = await render('en');
+
+    exportButton.click();
+    await fixture.componentInstance.export();
+
+    expect(exportService.exportToCSV).not.toHaveBeenCalled();
+    expect(exportService.downloadBlobWithPicker).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.isExporting()).toBeFalse();
+    expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+
+  it('leaves Cancel as it was', async () => {
+    await render('en');
+    const cancel = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('mat-dialog-actions button');
+
+    expect(cancel?.disabled).toBeFalse();
+    cancel?.click();
+    expect(dialogRef.close).toHaveBeenCalledOnceWith(false);
+  });
 });

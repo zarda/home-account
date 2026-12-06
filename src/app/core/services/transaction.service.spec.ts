@@ -3700,6 +3700,43 @@ describe('TransactionService and the household copies', () => {
       expect((error as CopiesNotPurgedError).cause).toBe(unavailable);
     });
 
+    describe('whether the index names any household', () => {
+      it('answers true for an index that names a live and an ended membership', async () => {
+        expect(await service.hasIndexedHouseholds()).toBeTrue();
+      });
+
+      it('answers true for an index whose only membership has ended, which a wipe still purges', async () => {
+        mockFirestore.setMockCollection(INDEX, [
+          { id: 'h2', since: G1, role: 'member', name: 'Flat', joinedAt: G1, endedAt: G1 }
+        ]);
+        mockFirestore.setMockCollection(TX, []);
+        const purgeOwn = spyOn(ledger, 'purgeOwn').and.resolveTo(0);
+
+        expect(await service.hasIndexedHouseholds()).toBeTrue();
+
+        await service.wipeTransactions();
+        expect(purgeOwn.calls.allArgs()).withContext('the households the wipe itself walks').toEqual([['h2']]);
+      });
+
+      it('answers false for an empty index, and loads no sharing code to say so', async () => {
+        mockFirestore.setMockCollection(INDEX, []);
+
+        expect(await service.hasIndexedHouseholds()).toBeFalse();
+        expect(load).not.toHaveBeenCalled();
+      });
+
+      it('rejects when the index cannot be read, so a caller can tell unknown from none', async () => {
+        const unavailable = new Error('unavailable');
+        const serve = mockFirestore.getCollection.bind(mockFirestore);
+        spyOn(mockFirestore, 'getCollection').and.callFake(
+          <T>(path: string, options?: unknown): Promise<T[]> =>
+            path === INDEX ? Promise.reject(unavailable) : serve<T>(path, options)
+        );
+
+        await expectAsync(service.hasIndexedHouseholds()).toBeRejectedWith(unavailable);
+      });
+    });
+
     it('never loads the sharing code for a wipe of an account with no memberships', async () => {
       mockFirestore.setMockCollection(INDEX, []);
       mockFirestore.setMockCollection(TX, [createTransaction({ id: 'a' })]);

@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal, NO_ERRORS_SCHEMA, WritableSignal } from '@angular/core';
 import { ActivatedRoute, ParamMap, Router, convertToParamMap } from '@angular/router';
-import { of, BehaviorSubject, Subject, EMPTY } from 'rxjs';
+import { of, BehaviorSubject, Subject, EMPTY, NEVER, throwError } from 'rxjs';
 import { Timestamp } from '@angular/fire/firestore';
 
 import { REPORT_TABS, ReportsComponent } from './reports.component';
@@ -22,12 +22,23 @@ import { CommonModule } from '@angular/common';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { TabStripScrollDirective } from '../../shared/directives/tab-strip-scroll.directive';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner/loading-spinner.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { TranslationService } from '../../core/services/translation.service';
-import { createTranslationStub, expectOneRule, hostWide, pressKey, provideNoMotion, rulesUnder } from '../../core/services/testing';
+import {
+  TranslationStub,
+  accessibleDescription,
+  catalogTranslator,
+  createTranslationStub,
+  expectOneRule,
+  hostWide,
+  pressKey,
+  provideNoMotion,
+  rulesUnder,
+} from '../../core/services/testing';
 
 /** Query params the sibling rendering describe re-points between cases. */
 const queryParamsFor: { value: Record<string, string> } = { value: {} };
@@ -614,6 +625,130 @@ describe('ReportsComponent, through its own template, its seven feature children
     (el().querySelector('.export-btn') as HTMLButtonElement).click();
 
     expect(open).toHaveBeenCalled();
+  });
+
+  describe('Export, over a period with nothing to export', () => {
+    let open: jasmine.Spy;
+    const exportButton = () => el().querySelector('.export-btn') as HTMLButtonElement;
+    const reads = () => TestBed.inject(TransactionService) as jasmine.SpyObj<TransactionService>;
+    const rows = () => reads().transactions as unknown as WritableSignal<Transaction[]>;
+
+    const states: readonly [string, string, () => void][] = [
+      ['the period is still being read', 'reports.exportLoading', () => reads().getByDateRange.and.returnValue(NEVER)],
+      [
+        "the period's read failed",
+        'reports.exportLoadFailed',
+        () =>
+          reads().getByDateRange.and.returnValue(
+            throwError(() => Object.assign(new Error('unavailable'), { code: 'unavailable' }))
+          ),
+      ],
+      [
+        'the period holds no transaction',
+        'reports.exportNothing',
+        () => {
+          reads().getByDateRange.and.returnValue(of([]));
+          rows().set([]);
+        },
+      ],
+    ];
+
+    beforeEach(() => {
+      open = spyOn(TestBed.inject(MatDialog), 'open');
+      document.body.appendChild(fixture.nativeElement);
+    });
+
+    for (const [state, reason, arrange] of states) {
+      it(`is disabled yet focusable, with its reason beside it and as its description, while ${state}`, () => {
+        arrange();
+        fixture.detectChanges();
+
+        const button = exportButton();
+        expect(button.getAttribute('aria-disabled')).toBe('true');
+        expect(button.disabled).withContext('natively disabled, which would take it out of the tab order').toBeFalse();
+        button.focus();
+        expect(document.activeElement).withContext('focus').toBe(button);
+
+        const hint = document.getElementById(button.getAttribute('aria-describedby') ?? '');
+        expect(hint?.textContent?.trim()).withContext('the reason shown').toBe(reason);
+        expect(hint?.getBoundingClientRect().height).withContext('the reason, drawn').toBeGreaterThan(0);
+        expect(hint?.closest('.header-right')).withContext('the reason, beside the button').toBe(button.closest('.header-right'));
+        expect(accessibleDescription(button)).toBe(reason);
+        expect(el().querySelectorAll('.export-hint').length).withContext('reasons shown').toBe(1);
+      });
+
+      it(`opens no dialog when pressed while ${state}`, () => {
+        arrange();
+        fixture.detectChanges();
+
+        exportButton().click();
+        component.openExportDialog();
+
+        expect(open).not.toHaveBeenCalled();
+      });
+    }
+
+    it('is enabled with no description over a period that holds rows, and opens the dialog with them', () => {
+      const held = [txn('a', new Date()), txn('b', new Date())];
+      rows().set(held);
+      fixture.detectChanges();
+
+      const button = exportButton();
+      expect(button.getAttribute('aria-disabled')).toBeNull();
+      expect(button.disabled).toBeFalse();
+      expect(button.getAttribute('aria-describedby')).toBeNull();
+      expect(el().querySelector('.export-hint')).withContext('a reason').toBeNull();
+
+      button.click();
+
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(open.calls.mostRecent().args[1].data.transactions).toEqual(held);
+    });
+
+    it('takes its reason away once the period holds a row', () => {
+      fixture.detectChanges();
+      expect(exportButton().getAttribute('aria-disabled')).toBe('true');
+
+      rows().set([txn('a', new Date())]);
+      fixture.detectChanges();
+
+      expect(exportButton().getAttribute('aria-disabled')).toBeNull();
+      expect(el().querySelector('.export-hint')).toBeNull();
+    });
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`says each reason in ${locale}'s own words, wrapped inside a 320px phone's page`, () => {
+        const say = catalogTranslator(locale, { strict: true });
+        (TestBed.inject(TranslationService) as unknown as TranslationStub).t = say;
+        const host = fixture.nativeElement as HTMLElement;
+        host.style.display = 'block';
+        host.style.width = `${320 - 8 - 2 * 16}px`;
+
+        for (const [state, reason, arrange] of states) {
+          arrange();
+          component.onPeriodSelection(defaultPeriodSelection());
+          fixture.detectChanges();
+
+          const hint = el().querySelector('.export-hint') as HTMLElement;
+          expect(hint.textContent?.trim()).withContext(state).toBe(say(reason));
+          expect(accessibleDescription(exportButton())).withContext(state).toBe(say(reason));
+          expect(hint.getBoundingClientRect().right)
+            .withContext(`${state}: the reason's right edge, against the page's`)
+            .toBeLessThanOrEqual(host.getBoundingClientRect().right + 0.5);
+          expect(hint.getBoundingClientRect().left)
+            .withContext(`${state}: the reason's left edge, against the page's`)
+            .toBeGreaterThanOrEqual(host.getBoundingClientRect().left - 0.5);
+          expect(hint.scrollWidth).withContext(`${state}: the reason, not clipped`).toBeLessThanOrEqual(hint.clientWidth);
+        }
+      });
+    }
+
+    it("says in English the three reasons as they were agreed", () => {
+      const say = catalogTranslator('en', { strict: true });
+      expect(say('reports.exportLoading')).toBe('Report data is still loading.');
+      expect(say('reports.exportLoadFailed')).toBe("Report data couldn't be loaded.");
+      expect(say('reports.exportNothing')).toBe('There are no transactions to export in this period.');
+    });
   });
 
   it('keeps Insights and Forecast out of the DOM until their header is clicked', () => {
