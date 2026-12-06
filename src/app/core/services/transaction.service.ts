@@ -417,6 +417,15 @@ export class TransactionService {
    * over. A caller that sets it owns the recalculation — one
    * recalculateBudgetsForCategory per distinct expense category, after the
    * loop.
+   *
+   * `options.onIssued` is called once the new row's write has been handed to
+   * Firestore (and a shared row's copies followed), before the server
+   * answers: after the rates are loaded and after every receipt is uploaded,
+   * neither of which waits in a queue offline. From that call on the row is
+   * in the persistent mutation queue and lands when the connection returns,
+   * so a caller may say it will be saved. It is never called for an add
+   * refused before that, and never for a goal-linked add, which commits in a
+   * Firestore transaction that offline is never answered. Must not throw.
    */
   async addTransaction(
     data: CreateTransactionDTO,
@@ -427,6 +436,7 @@ export class TransactionService {
       snapshot?: TransactionSnapshot;
       goalSnapshot?: { goalId: string; goalAmount: number };
       skipBudgetRecalc?: boolean;
+      onIssued?: () => void;
     }
   ): Promise<string> {
     this.isLoading.set(true);
@@ -497,7 +507,7 @@ export class TransactionService {
         if (data.goalId) {
           await this.createWithGoalLink(id, transaction, data.goalId);
         } else {
-          await this.writeNewRow(id, transaction);
+          await this.writeNewRow(id, transaction, false, options?.onIssued);
         }
         this.receiptQuota.noteImagesAdded(urls.length);
       } else if (options?.id) {
@@ -505,19 +515,21 @@ export class TransactionService {
         if (data.goalId) {
           await this.createWithGoalLink(id, transaction, data.goalId);
         } else {
-          await this.writeNewRow(id, transaction, options.merge ?? false);
+          await this.writeNewRow(id, transaction, options.merge ?? false, options.onIssued);
         }
       } else if (data.goalId) {
         id = this.firestoreService.generateId(this.userTransactionsPath);
         await this.createWithGoalLink(id, transaction, data.goalId);
       } else if (isShared(transaction)) {
         id = this.firestoreService.generateId(this.userTransactionsPath);
-        await this.writeNewRow(id, transaction);
+        await this.writeNewRow(id, transaction, false, options?.onIssued);
       } else {
-        id = await this.firestoreService.addDocument(
+        const write = this.firestoreService.addDocument(
           this.userTransactionsPath,
           transaction
         );
+        options?.onIssued?.();
+        id = await write;
       }
 
       if (data.type === 'expense' && !options?.skipBudgetRecalc) {
@@ -572,12 +584,19 @@ export class TransactionService {
   /**
    * A new row written at a known id. A shared row's copies follow it: with
    * the sharing code at hand, the write is issued, then followed, then
-   * awaited (sharingOrNull).
+   * awaited (sharingOrNull). `onIssued` is called between the follow and the
+   * wait, in the step that issued the write.
    */
-  private async writeNewRow(id: string, row: Omit<Transaction, 'id'>, merge = false): Promise<void> {
+  private async writeNewRow(
+    id: string,
+    row: Omit<Transaction, 'id'>,
+    merge = false,
+    onIssued?: () => void
+  ): Promise<void> {
     const ledger = isShared(row) ? await this.sharingOrNull() : null;
     const write = this.firestoreService.setDocument(`${this.userTransactionsPath}/${id}`, row, merge);
     ledger?.follow(id, null, row);
+    onIssued?.();
     await write;
   }
 

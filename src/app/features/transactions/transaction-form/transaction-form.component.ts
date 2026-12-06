@@ -91,6 +91,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import { splitRemainder } from '../../../core/utils/split-purchase.utils';
+import { pendingSave } from '../../../core/utils/pending-save';
 import { SplitPartsComponent } from './split-parts/split-parts.component';
 import type { RowSharingService } from '../../../core/services/row-sharing.service';
 import { ShareChange, ShareTarget, applyShareChange, landedKinds, shareChange } from '../../../core/utils/share-change.utils';
@@ -198,6 +199,22 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
 
   form!: FormGroup;
   isSubmitting = signal(false);
+  /**
+   * Whether the row's own write has been handed to Firestore in the submit
+   * in progress. Before that an add still loads rates and uploads receipts,
+   * a goal-linked add commits in a transaction, and an edit unshares first,
+   * none of which waits in a queue offline, so the form may not say the
+   * transaction will be saved. Reset at each submit and set from the
+   * service's `onIssued`.
+   */
+  private readonly issued = signal(false);
+  /**
+   * The words for a save whose write waits for a connection, said only once
+   * that write is issued. The submit button stays enabled while it saves, so
+   * focus is not dropped from it, and a second press is turned away in
+   * `onSubmit`.
+   */
+  readonly pending = pendingSave({ submitting: this.isSubmitting, issued: this.issued });
   transactionType = signal<'expense' | 'income'>('expense');
   private categoryIdSignal = signal<string>('');
 
@@ -870,6 +887,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       return;
     }
 
+    this.issued.set(false);
     this.isSubmitting.set(true);
 
     try {
@@ -916,7 +934,9 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
         if (splitParts.length) {
           await this.transactionService.addSplitTransaction(transactionData, splitParts);
         } else {
-          await this.transactionService.addTransaction(transactionData);
+          await this.transactionService.addTransaction(transactionData, {
+            onIssued: () => this.issued.set(true),
+          });
         }
         this.analytics.trackTransactionAdd({
           method: this.filledByScan ? 'receipt_scan' : 'manual',
@@ -954,6 +974,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
         const queued: { shares?: Promise<boolean> } = {};
         await this.transactionService.updateTransaction(txId, transactionData, {
           onIssued: () => {
+            this.issued.set(true);
             if (!this.pwa.isOnline()) queued.shares = this.applyShares(txId, 'share');
           },
         });
@@ -1075,7 +1096,13 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     });
   }
 
+  /**
+   * Cancel and the header's close. Closing does not take back a write that
+   * is already queued, so while one waits for a connection the reader is told
+   * it will still be saved.
+   */
   onCancel(): void {
+    this.pending.closedWhileWaiting(this.translationService.t('transactions.savedWhenOnline'));
     this.dialogRef.close(false);
   }
 

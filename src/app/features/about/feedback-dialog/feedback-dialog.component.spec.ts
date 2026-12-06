@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialogRef } from '@angular/material/dialog';
+import { NEVER } from 'rxjs';
 
 import { FeedbackDialogComponent } from './feedback-dialog.component';
 import { FeedbackService } from '../../../core/services/feedback.service';
@@ -23,8 +24,9 @@ describe('FeedbackDialogComponent', () => {
       'success', 'error', 'info'
     ]);
     mockDialogRef = jasmine.createSpyObj<MatDialogRef<FeedbackDialogComponent>>('MatDialogRef', [
-      'close'
+      'close', 'beforeClosed'
     ]);
+    mockDialogRef.beforeClosed.and.returnValue(NEVER);
 
     await TestBed.configureTestingModule({
       imports: [FeedbackDialogComponent],

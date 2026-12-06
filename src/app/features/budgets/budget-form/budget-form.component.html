@@ -99,14 +99,15 @@
 
     <mat-dialog-actions>
       <button mat-stroked-button type="button" (click)="onCancel()">
-        {{ 'common.cancel' | translate }}
+        {{ pending.cancelLabel() }}
       </button>
       <button mat-flat-button color="primary" type="submit"
-              [disabled]="form.invalid || isSubmitting()">
+              [disabled]="form.invalid && !isSubmitting()"
+              [attr.aria-busy]="isSubmitting()">
         @if (isSubmitting()) {
           <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>
         }
-        {{ data.mode === 'add' ? ('budget.createBudget' | translate) : ('transactions.saveChanges' | translate) }}
+        {{ pending.buttonLabel(data.mode === 'add' ? ('budget.createBudget' | translate) : ('transactions.saveChanges' | translate)) }}
       </button>
     </mat-dialog-actions>
   </form>

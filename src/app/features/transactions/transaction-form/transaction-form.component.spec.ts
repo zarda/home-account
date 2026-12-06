@@ -1109,7 +1109,8 @@ describe('TransactionFormComponent', () => {
         await component.onSubmit();
 
         expect(transactionService.addTransaction).toHaveBeenCalledWith(
-          jasmine.objectContaining({ sharedWith: ['households/h1', 'households/h2'] })
+          jasmine.objectContaining({ sharedWith: ['households/h1', 'households/h2'] }),
+          { onIssued: jasmine.any(Function) }
         );
         expect(ledger.share).not.toHaveBeenCalled();
         expect(dialogRef.close).toHaveBeenCalledWith(true);
@@ -3581,7 +3582,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     expect(el().querySelector('.suggestion-chip')).toBeNull();
   });
 
-  it('hides the submit spinner behind aria-busy and the idle label as aria-label', () => {
+  it('hides the submit spinner behind aria-busy and the saving words as aria-label, the button left enabled', () => {
     render();
     component.isSubmitting.set(true);
     fixture.detectChanges();
@@ -3589,7 +3590,8 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     const button = submit();
     expect(button.querySelector('mat-spinner')?.getAttribute('aria-hidden')).toBe('true');
     expect(button.getAttribute('aria-busy')).toBe('true');
-    expect(button.getAttribute('aria-label')).toBe('transactions.addTransaction');
+    expect(button.getAttribute('aria-label')).toBe('common.saving');
+    expect(button.disabled).toBeFalse();
   });
 
   it("hides the locate spinner behind the button's own aria-label", () => {
