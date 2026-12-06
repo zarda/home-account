@@ -183,7 +183,33 @@ describe('App routes (emulator smoke test)', () => {
     expectScreenName(url, screenClass);
     expectCurrentRouteMarked(url);
     expectPageFrame(url);
+    expectOfflineLineSilent(url);
     await expectNoAxeViolations(url);
+  }
+
+  /**
+   * The shell's offline line on the page just opened (#588): its host is the
+   * first element in the page's scroller, ahead of the routed page, it holds
+   * one paragraph, a status region, and online that paragraph is empty, so a
+   * screen reader that already knows the region hears the words arrive when
+   * the connection goes. The host carries no shown class and takes no room.
+   */
+  function expectOfflineLineSilent(url: string): void {
+    const container = harness.routeNativeElement?.querySelector<HTMLElement>('.main-container');
+    if (!container) {
+      throw new Error(`No .main-container on ${url}`);
+    }
+    const host = container.firstElementChild;
+    expect(host?.tagName.toLowerCase()).withContext(`${url}: the first element in the page's scroller`).toBe('app-offline-line');
+    const lines = Array.from(container.querySelectorAll('p.offline-line[role="status"]'));
+    expect(lines.length).withContext(`${url}: the offline line's status regions`).toBe(1);
+    expect(lines[0]?.parentElement === host && host?.firstElementChild === lines[0])
+      .withContext(`${url}: the status region is the offline line's first element`)
+      .toBeTrue();
+    expect(lines[0]?.childElementCount).withContext(`${url}: the elements the status region holds while online`).toBe(0);
+    expect(lines[0]?.textContent).withContext(`${url}: the words the status region holds while online`).toBe('');
+    expect(host?.classList.contains('offline-line-shown')).withContext(`${url}: the line shown while online`).toBeFalse();
+    expect(host?.getBoundingClientRect().height).withContext(`${url}: the room the line takes while online, px`).toBe(0);
   }
 
   /**
