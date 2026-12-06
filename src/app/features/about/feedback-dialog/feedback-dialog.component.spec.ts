@@ -246,7 +246,7 @@ describe('FeedbackDialogComponent, a send that waits for a connection', () => {
 
     press(send());
 
-    expect(accessibleName(send())).toBe('Sending...');
+    expect(accessibleName(send())).toBe('Sending…');
     expect(send().getAttribute('aria-busy')).toBe('true');
     expect(send().hasAttribute('disabled')).withContext('disabled').toBeFalse();
     expect(document.activeElement).withContext('focus').toBe(send());

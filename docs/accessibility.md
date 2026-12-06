@@ -3152,7 +3152,7 @@ below.
 - **The import card's split field and notes box are not held to their
   placeholders.** en names the split field *Amount to split off
   {description}* while it shows *Split amount*; ja and tc hold theirs, and
-  no language's name holds the notes box's *Items, details, or notes...*. A
+  no language's name holds the notes box's *Items, details, or notes…*. A
   placeholder is no shown words to the eleventh rule, so neither fails.
 - **Two receipts of one shop, one day and one amount** still share their
   controls' names in the receipt manager, and the spending chart's legend

@@ -851,7 +851,7 @@
  *     its placeholder in each language, but the import card's split field,
  *     named Amount to split off {{description}} in en while the only words it
  *     shows are its placeholder, Split amount, and its notes box, whose
- *     Items, details, or notes... no language's name for it holds, are left
+ *     Items, details, or notes… no language's name for it holds, are left
  *     unheld. An `aria-labelledby` the eighth rule
  *     reads on the control wins over an `aria-label` beside it, so that label
  *     is not read, and a literal one is read where it points.

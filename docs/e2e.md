@@ -14889,8 +14889,8 @@ const read = (selector, root = document) => [...root.querySelectorAll(selector)]
    [before, box.getAttribute('aria-label')];
    ```
 
-   **Pass:** `[['Search transactions', 'Search transactions...'], 'Search transactions']`:
-   named in the placeholder's words without its dots, and still named with
+   **Pass:** `[['Search transactions', 'Search transactions…'], 'Search transactions']`:
+   named in the placeholder's words without its ellipsis, and still named with
    the placeholder gone; *取引を検索* in Japanese, *搜尋交易* in Traditional
    Chinese. A reload puts the placeholder back. Type *Parking* into the box
    and click **Save search**, both real; flush, and with
