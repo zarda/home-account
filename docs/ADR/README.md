@@ -219,6 +219,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0212](0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md) | A page stands in the shell's frame at one left edge, with one reading column and one title, and the totals follow their own width | Accepted | 2026-12-03 |
 | [0213](0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md) | A toggle group in a narrow row tightens, drops its icon and wraps last, and a narrow bar's links share by their words | Accepted; applies 0010 and 0012 | 2026-12-03 |
 | [0214](0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md) | A read that fails before it answers says so, with a retry, and a client that shut down sends the reader to a reload | Accepted; closes two gaps of 0204; keeps 0204's pass-over of a refusal and an abort; applies 0201 | 2026-12-06 |
+| [0215](0215-the-shell-says-offline-once-and-a-save-that-waits-says-so-and-may-be-closed.md) | The shell says offline once, and a save that waits says so and may be closed | Accepted | 2026-12-06 |
 
 ## What belongs here
 
