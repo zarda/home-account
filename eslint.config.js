@@ -44,7 +44,7 @@ const ANALYTICS_IMPORT_PATTERNS = [
  * methods, FirestoreService's (subscribeToCollection,
  * subscribeToCollectionWithMetadata, subscribeToDocument,
  * subscribeToDocumentWithMetadata — every household listener goes through
- * one of them), and watch — this selector flags them wherever they are
+ * one of them — and the private listener they all open), and watch — this selector flags them wherever they are
  * called, not just on those services. The names are anchored, so a longer
  * name sharing a prefix needs its own entry.
  * Every production call site now goes through a `…Once`/`…FromServer` sibling
@@ -57,7 +57,7 @@ const LISTENER_METHOD_ALTERNATION =
   "getTransactions|getTransactionById|getTransactionsInRange|getTransactionsWithReceipts|" +
   "getRecentTransactions|getExpensesInRange|getPeriodTotals|getPeriodCategoryTotals|" +
   "getTransactionDatesForMonth|getByDateRange|" +
-  "subscribeToCollection|subscribeToCollectionWithMetadata|subscribeToDocument|subscribeToDocumentWithMetadata|watch";
+  "subscribeToCollection|subscribeToCollectionWithMetadata|subscribeToDocument|subscribeToDocumentWithMetadata|listener|watch";
 const FIRST_VALUE_FROM_LISTENER_MESSAGE =
   "firstValueFrom takes a listener's first emission, which the persistent " +
   "cache can answer from a stale subset (docs/one-shot-reads.md). Use the " +

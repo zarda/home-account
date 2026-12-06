@@ -5,6 +5,8 @@ import { InsightsTabComponent } from './insights-tab.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { CategoryService } from '../../../core/services/category.service';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { FirestoreService } from '../../../core/services/firestore.service';
+import { PAGE_RELOAD } from '../../../core/services/page-reload';
 import { PwaService } from '../../../core/services/pwa.service';
 import { InsightSnapshotService } from '../../../core/services/insight-snapshot.service';
 import { InsightsService } from '../../../core/services/insights.service';
@@ -22,6 +24,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import {
@@ -149,6 +152,8 @@ describe('InsightsTabComponent', () => {
         { provide: TransactionService, useValue: transactionService },
         { provide: AuthService, useValue: { currentUser } },
         { provide: PwaService, useValue: { isOnline: signal(true) } },
+        { provide: FirestoreService, useValue: { clientGone: signal(false) } },
+        { provide: PAGE_RELOAD, useValue: jasmine.createSpy('reload') },
         { provide: InsightSnapshotService, useValue: snapshotService },
         { provide: NotificationService, useValue: notifications },
         { provide: MatDialog, useValue: dialog },
@@ -379,6 +384,8 @@ describe('InsightsTabComponent, through its own template, its five feature child
   let snapshots: jasmine.SpyObj<InsightSnapshotService>;
   let stored: ReturnType<typeof signal<InsightSnapshot[]>>;
   let online: ReturnType<typeof signal<boolean>>;
+  let clientGone: ReturnType<typeof signal<boolean>>;
+  let reload: jasmine.Spy;
 
   const el = () => fixture.nativeElement as HTMLElement;
   const text = (selector: string) => el().querySelector(selector)?.textContent?.trim() ?? null;
@@ -404,6 +411,8 @@ describe('InsightsTabComponent, through its own template, its five feature child
     sessionStorage.clear();
     stored = signal<InsightSnapshot[]>([]);
     online = signal(true);
+    clientGone = signal(false);
+    reload = jasmine.createSpy('reload');
 
     transactions = jasmine.createSpyObj<TransactionService>('TransactionService', ['getTransactionsInRange']);
     transactions.getTransactionsInRange.and.returnValue(of([]));
@@ -424,6 +433,8 @@ describe('InsightsTabComponent, through its own template, its five feature child
         { provide: TransactionService, useValue: transactions },
         { provide: AuthService, useValue: { currentUser: signal(createUser()) } },
         { provide: PwaService, useValue: { isOnline: online } },
+        { provide: FirestoreService, useValue: { clientGone } },
+        { provide: PAGE_RELOAD, useValue: reload },
         { provide: InsightSnapshotService, useValue: snapshots },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
         { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
@@ -452,6 +463,7 @@ describe('InsightsTabComponent, through its own template, its five feature child
             MatExpansionModule,
             MatIconModule,
             EmptyStateComponent,
+            LoadFailedComponent,
             LoadingSpinnerComponent,
             TranslatePipe,
           ],
@@ -485,8 +497,8 @@ describe('InsightsTabComponent, through its own template, its five feature child
     fixture.detectChanges();
 
     expect(component.hasFailed()).toBeTrue();
-    expect(emptyState()?.textContent).toContain('insights.errorTitle');
-    expect(emptyState()?.textContent).toContain('insights.retry');
+    expect(el().querySelector('app-load-failed')?.textContent).toContain('insights.errorTitle');
+    expect(el().querySelector('app-load-failed')?.textContent).toContain('insights.retry');
     expect(el().querySelector('app-loading-spinner')).toBeNull();
   });
 
@@ -567,13 +579,13 @@ describe('InsightsTabComponent, through its own template, its five feature child
   describe('its headings', () => {
     const outline = () => headingOutline(el());
 
-    it("heads the failed, offline, young-account and empty-archive states one level under the page's own heading", () => {
+    it("heads the offline, young-account and empty-archive states one level under the page's own heading, and the failed state with nothing", () => {
       transactions.getTransactionsInRange.and.returnValue(throwError(() => new Error('offline')));
       fixture = TestBed.createComponent(InsightsTabComponent);
       fixture.componentRef.setInput('period', windowPeriod);
       fixture.componentRef.setInput('currency', 'USD');
       fixture.detectChanges();
-      expect(outline()).withContext('failed').toEqual(['h2 insights.errorTitle']);
+      expect(outline()).withContext('failed, an alert and no heading').toEqual([]);
 
       online.set(false);
       render([]);
@@ -597,6 +609,7 @@ describe('InsightsTabComponent, through its own template, its five feature child
         useValue: {
           isLoading: signal(false),
           hasFailed: signal(false),
+          needsReload: signal(false),
           window: signal(null),
           facts: signal(null),
           cards: signal([]),

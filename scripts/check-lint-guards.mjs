@@ -282,7 +282,7 @@ const LISTENER_METHOD_ALTERNATION =
   'getTransactions|getTransactionById|getTransactionsInRange|getTransactionsWithReceipts|' +
   'getRecentTransactions|getExpensesInRange|getPeriodTotals|getPeriodCategoryTotals|' +
   'getTransactionDatesForMonth|getByDateRange|' +
-  'subscribeToCollection|subscribeToCollectionWithMetadata|subscribeToDocument|subscribeToDocumentWithMetadata|watch';
+  'subscribeToCollection|subscribeToCollectionWithMetadata|subscribeToDocument|subscribeToDocumentWithMetadata|listener|watch';
 
 /** The services whose Observable methods are listeners the ban must name. */
 const LISTENER_SOURCES = [

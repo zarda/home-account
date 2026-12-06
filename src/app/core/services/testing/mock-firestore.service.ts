@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { FieldValue, Timestamp, arrayRemove, arrayUnion } from '@angular/fire/firestore';
 import {
@@ -198,6 +198,9 @@ export class MockFirestoreService {
   /** Documents by path, apart from `mockCollections`: a document written here never shows in a collection read. */
   private mockData = new Map<string, unknown>();
   private mockCollections = new Map<string, unknown[]>();
+
+  /** As FirestoreService's: whether the client has shut down. Never true here; the mock has no client to lose. */
+  readonly clientGone = signal(false).asReadonly();
 
   /**
    * Records each getDocument call's path, read through `getDocumentSpy`; every spy here has such a

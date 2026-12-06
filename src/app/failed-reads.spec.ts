@@ -581,6 +581,7 @@ describe("A period's read that fails at its listener (#564)", () => {
           useValue: {
             isLoading: signal(true),
             hasFailed: signal(false),
+            needsReload: signal(false),
             isOfflineWithoutData: signal(false),
             cards: signal([]),
             facts: signal(null),

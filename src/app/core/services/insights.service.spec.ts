@@ -4,6 +4,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { INSIGHT_WINDOW_MONTHS, InsightsService, insightWindow } from './insights.service';
 import { AuthService } from './auth.service';
 import { CurrencyService } from './currency.service';
+import { FirestoreService } from './firestore.service';
 import { PwaService } from './pwa.service';
 import { RecurringService } from './recurring.service';
 import { TransactionService } from './transaction.service';
@@ -23,6 +24,7 @@ describe('InsightsService', () => {
   let transactionService: jasmine.SpyObj<TransactionService>;
   let currencyService: jasmine.SpyObj<CurrencyService>;
   let isOnline: ReturnType<typeof signal<boolean>>;
+  let clientGone: ReturnType<typeof signal<boolean>>;
   let currentUser: ReturnType<typeof signal<User | null>>;
   let recurringTransactions: ReturnType<typeof signal<RecurringTransaction[]>>;
 
@@ -56,6 +58,7 @@ describe('InsightsService', () => {
   beforeEach(() => {
     sessionStorage.clear();
     isOnline = signal(true);
+    clientGone = signal(false);
     currentUser = signal<User | null>(createUser());
     recurringTransactions = signal<RecurringTransaction[]>([]);
 
@@ -75,6 +78,7 @@ describe('InsightsService', () => {
         { provide: CurrencyService, useValue: currencyService },
         { provide: AuthService, useValue: { currentUser } },
         { provide: PwaService, useValue: { isOnline } },
+        { provide: FirestoreService, useValue: { clientGone } },
         { provide: RecurringService, useValue: { recurringTransactions } },
       ],
     });
