@@ -21,7 +21,7 @@ import {
 } from '../../../core/services/testing';
 import { silenceFirebaseWarnings } from '../../../core/services/testing/silence-firebase-warnings';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { Component, signal, NO_ERRORS_SCHEMA } from '@angular/core';
+import { Component, WritableSignal, signal, NO_ERRORS_SCHEMA } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -31,7 +31,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { DataManagementComponent } from './data-management.component';
 import { ExportData, ExportService } from '../../../core/services/export.service';
-import { CopiesNotPurgedError, TransactionService } from '../../../core/services/transaction.service';
+import { CopiesNotPurgedError, TransactionMutation, TransactionService } from '../../../core/services/transaction.service';
 import { STORED_DATA_KINDS, StoredDataCounts, StoredDataService } from '../../../core/services/stored-data.service';
 import { ReceiptQuotaService } from '../../../core/services/receipt-quota.service';
 import { CategoryService } from '../../../core/services/category.service';
@@ -103,7 +103,7 @@ describe('DataManagementComponent', () => {
     mockTransactionService = jasmine.createSpyObj(
       'TransactionService',
       ['addTransaction', 'wipeTransactions', 'exportAll', 'hasIndexedHouseholds'],
-      { transactions: signal([]) }
+      { transactions: signal([]), lastMutation: signal<TransactionMutation | null>(null) }
     );
     mockTransactionService.hasIndexedHouseholds.and.resolveTo(false);
     mockTransactionService.addTransaction.and.returnValue(Promise.resolve('new-id'));
@@ -944,6 +944,7 @@ describe('DataManagementComponent, through its own template', () => {
   let counts: ReturnType<typeof signal<StoredDataCounts>>;
   let loadCounts: jasmine.Spy;
   let transactions: jasmine.SpyObj<TransactionService>;
+  let lastMutation: WritableSignal<TransactionMutation | null>;
 
   const el = () => fixture.nativeElement as HTMLElement;
   const text = (selector: string) => el().querySelector(selector)?.textContent?.trim() ?? null;
@@ -985,6 +986,8 @@ describe('DataManagementComponent, through its own template', () => {
     loadCounts = jasmine.createSpy('loadCounts').and.resolveTo();
     transactions = spy('TransactionService', ['exportAll', 'addTransaction', 'wipeTransactions']);
     transactions.hasIndexedHouseholds = jasmine.createSpy('hasIndexedHouseholds').and.resolveTo(false);
+    lastMutation = signal<TransactionMutation | null>(null);
+    Object.assign(transactions, { lastMutation });
 
     await TestBed.configureTestingModule({
       imports: [DataManagementComponent],

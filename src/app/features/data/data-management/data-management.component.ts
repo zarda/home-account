@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 
@@ -55,7 +65,9 @@ let reasonSeq = 0;
  * An action with nothing to act on is disabled yet focusable, with its reason shown beside it and
  * named as its description (#589). What each acts on is read from the counts the data hub loads
  * (`StoredDataService.counts`) and the receipt image count, and unknown is not zero: a count
- * still loading, or one the server would not give, leaves its action offered.
+ * still loading, or one the server would not give, leaves its action offered. The counts are read
+ * again after each transaction written or removed while the page is open, so an action held at
+ * zero is offered once the account holds a row, and held again once it holds none.
  */
 @Component({
   selector: 'app-data-management',
@@ -147,7 +159,21 @@ export class DataManagementComponent implements OnInit, OnDestroy {
    */
   private categoriesSub?: Subscription;
 
+  /**
+   * The `seq` of the last transaction write the counts on the page already follow: the one that
+   * stood as the page was built, whose counts the hub reads, and then the one standing at each
+   * read made here.
+   */
+  private countsFollowSeq = this.transactionService.lastMutation()?.seq ?? 0;
+
   constructor() {
+    effect(() => {
+      const mutation = this.transactionService.lastMutation();
+      if (!mutation || mutation.seq <= this.countsFollowSeq) return;
+      untracked(() => {
+        if (!this.isImporting()) this.readCounts();
+      });
+    });
     this.receiptQuota.refreshCount().catch(() => undefined);
     this.transactionService.hasIndexedHouseholds().then(
       some => this.households.set(some ? 'some' : 'none'),
@@ -161,6 +187,18 @@ export class DataManagementComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.categoriesSub?.unsubscribe();
+  }
+
+  /**
+   * Reads the counts again, through the loader the hub opened the page with. A CSV import, a
+   * restore and Delete All call it as they end, and so does every transaction written or removed
+   * from elsewhere while the page is open (`TransactionService.lastMutation`: the shell's
+   * quick-add, an Undo). An import's own rows are not read one by one; its closing read covers
+   * them.
+   */
+  private readCounts(): void {
+    this.countsFollowSeq = this.transactionService.lastMutation()?.seq ?? this.countsFollowSeq;
+    void this.storedData.loadCounts();
   }
 
   private t(key: string, params?: Record<string, string | number>): string {
@@ -434,7 +472,7 @@ export class DataManagementComponent implements OnInit, OnDestroy {
         }
         this.cancelImport();
         this.isImporting.set(false);
-        void this.storedData.loadCounts();
+        this.readCounts();
       }
     });
   }
@@ -489,7 +527,7 @@ export class DataManagementComponent implements OnInit, OnDestroy {
       } finally {
         this.cancelImport();
         this.isImporting.set(false);
-        void this.storedData.loadCounts();
+        this.readCounts();
       }
     });
   }
@@ -543,7 +581,7 @@ export class DataManagementComponent implements OnInit, OnDestroy {
             } catch (error) {
               this.notifications.error(this.wipeFailure(error));
             } finally {
-              void this.storedData.loadCounts();
+              this.readCounts();
             }
           }
         });
