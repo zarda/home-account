@@ -1,6 +1,8 @@
 <mat-card class="forecast-card elevation-card">
   <mat-card-content>
-    @if (!hasRules()) {
+    @if (loadFailed()) {
+      <app-load-failed [message]="'reports.forecastLoadFailed' | translate" (retry)="retry()" />
+    } @else if (!hasRules()) {
       <app-empty-state
         icon="query_stats"
         [headingLevel]="2"

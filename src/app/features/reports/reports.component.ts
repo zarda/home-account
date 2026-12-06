@@ -1,4 +1,17 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, DOCUMENT } from '@angular/common';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
@@ -16,6 +29,7 @@ import { CurrencyService } from '../../core/services/currency.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { PendingFiltersService } from '../../core/services/pending-filters.service';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner/loading-spinner.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { TabStripScrollDirective } from '../../shared/directives/tab-strip-scroll.directive';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
@@ -39,7 +53,8 @@ import {
 } from '../../core/utils/transaction-aggregation.utils';
 import { addMonths, clampToEndOfToday, yearWindow } from '../../core/utils/transaction-date.utils';
 import { tabIndexFromParam } from '../../core/utils/tab-query-param.utils';
-import { errorCode, isRefused } from '../../core/utils/firebase-error.utils';
+import { errorCode, isRefused, readFailed } from '../../core/utils/firebase-error.utils';
+import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-rendered';
 import { dialogSize } from '../../core/config/dialog.config';
 
 /** The tab strip's sections, in the order the template lays them out. */
@@ -57,6 +72,7 @@ export const REPORT_TABS = ['analysis', 'categories', 'monthly', 'insights', 'fo
     MatIconModule,
     MatButtonModule,
     LoadingSpinnerComponent,
+    LoadFailedComponent,
     SpendingAnalysisComponent,
     CategoryBreakdownComponent,
     RecurringBreakdownComponent,
@@ -82,8 +98,27 @@ export class ReportsComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private cdr = inject(ChangeDetectorRef);
   private accessibility = inject(AccessibilityService);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
 
   isLoading = signal(true);
+
+  private readonly periodFailed = signal(false);
+
+  /**
+   * Whether the selected period's read failed before it answered (#564).
+   * The rows the tabs draw are TransactionService's one shared list, written
+   * only by an answer, so after such a read they are another period's, or
+   * another page's: every tab fed by them alone says the read failed, with a
+   * Retry, in place of its figures, whatever that list holds. A refusal or an
+   * abort never sets it, nor does a stop after the period's own answer, and
+   * each load starts by clearing it. Patterns and the forecast read for
+   * themselves and are drawn as they are.
+   */
+  readonly periodReadFailed = this.periodFailed.asReadonly();
 
   /**
    * The tab shown. A ?tab= link sets it, as the page is built and while it
@@ -333,8 +368,18 @@ export class ReportsComponent implements OnInit, OnDestroy {
     });
   }
 
-  private loadData(): void {
+  /**
+   * Opens the period's read, and the read of the same window a year back.
+   * A stop of the period's read before its first answer that is a failure
+   * (readFailed) is owned up to, on a first load and on a period change
+   * alike; a refusal or an abort is not, and a stop after an answer leaves
+   * the page as it stood. `retried` marks the read a Retry opened, whose
+   * landing hands focus on.
+   */
+  private loadData(retried = false): void {
+    let answered = false;
     this.isLoading.set(true);
+    this.periodFailed.set(false);
     const range = this.dateRange();
 
     const clampedEnd = clampToEndOfToday(range.end, new Date());
@@ -353,9 +398,39 @@ export class ReportsComponent implements OnInit, OnDestroy {
 
     this.rangeSub?.unsubscribe();
     this.rangeSub = this.transactionService.getByDateRange(range.start, range.end).subscribe({
-      next: () => this.finishLoading(),
-      error: () => this.finishLoading()
+      next: () => {
+        const first = !answered;
+        answered = true;
+        this.finishLoading();
+        if (first && retried) this.focusAfterRetry();
+      },
+      error: (error: unknown) => {
+        this.periodFailed.set(!answered && readFailed(error));
+        this.finishLoading();
+        if (!answered && retried) this.focusAfterRetry();
+      }
     });
+  }
+
+  /** Runs the selected period's reads again, on new listeners, as a period change runs them. */
+  retry(): void {
+    this.loadData(true);
+  }
+
+  /**
+   * Once the read a Retry opened has landed, focus, dropped as the strip gave
+   * way to the spinner, goes to the first control in the body of the tab
+   * shown; where that body has none, to the tab's own label in the strip.
+   * A read that failed again draws the Retry as that first control. Focus
+   * the reader has put anywhere else stays there.
+   */
+  private focusAfterRetry(): void {
+    const control = ':is(button, a[href], input, select, textarea, [tabindex="0"]):not([disabled])';
+    focusWhenRendered(
+      this.focus,
+      [`.mat-mdc-tab-body-active ${control}`, '.mat-mdc-tab[aria-selected="true"]', '.load-failed-retry'],
+      { onlyIfDropped: true }
+    );
   }
 
   private finishLoading(): void {

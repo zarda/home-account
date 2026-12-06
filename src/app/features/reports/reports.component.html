@@ -27,12 +27,16 @@
           <span class="tab-label-short">{{ 'reports.tabAnalysis' | translate }}</span>
         </ng-template>
         <div class="tab-content">
-          <app-spending-analysis
-            [transactions]="transactions()"
-            [categories]="categories()"
-            [dateRange]="dateRange()"
-            [currency]="baseCurrency()"
-          />
+          @if (periodReadFailed()) {
+            <app-load-failed [message]="'reports.loadFailed' | translate" (retry)="retry()" />
+          } @else {
+            <app-spending-analysis
+              [transactions]="transactions()"
+              [categories]="categories()"
+              [dateRange]="dateRange()"
+              [currency]="baseCurrency()"
+            />
+          }
         </div>
       </mat-tab>
 
@@ -43,14 +47,18 @@
           <span class="tab-label-short">{{ 'reports.tabCategories' | translate }}</span>
         </ng-template>
         <div class="tab-content">
-          <app-category-breakdown
-            [transactions]="transactions()"
-            [categories]="categories()"
-            [currency]="baseCurrency()"
-            (categoryActivated)="onCategoryDrillDown($event)"
-          />
-          <app-recurring-breakdown [transactions]="transactions()" [currency]="baseCurrency()" />
-          <app-country-breakdown [transactions]="transactions()" [currency]="baseCurrency()" />
+          @if (periodReadFailed()) {
+            <app-load-failed [message]="'reports.loadFailed' | translate" (retry)="retry()" />
+          } @else {
+            <app-category-breakdown
+              [transactions]="transactions()"
+              [categories]="categories()"
+              [currency]="baseCurrency()"
+              (categoryActivated)="onCategoryDrillDown($event)"
+            />
+            <app-recurring-breakdown [transactions]="transactions()" [currency]="baseCurrency()" />
+            <app-country-breakdown [transactions]="transactions()" [currency]="baseCurrency()" />
+          }
         </div>
       </mat-tab>
 
@@ -61,12 +69,16 @@
           <span class="tab-label-short">{{ 'reports.tabMonthly' | translate }}</span>
         </ng-template>
         <div class="tab-content">
-          <app-monthly-comparison
-            [transactions]="transactions()"
-            [priorYearTransactions]="priorYearTransactions()"
-            [dateRange]="dateRange()"
-            [currency]="baseCurrency()"
-          />
+          @if (periodReadFailed()) {
+            <app-load-failed [message]="'reports.loadFailed' | translate" (retry)="retry()" />
+          } @else {
+            <app-monthly-comparison
+              [transactions]="transactions()"
+              [priorYearTransactions]="priorYearTransactions()"
+              [dateRange]="dateRange()"
+              [currency]="baseCurrency()"
+            />
+          }
         </div>
       </mat-tab>
 
