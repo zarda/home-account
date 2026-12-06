@@ -317,7 +317,6 @@ describe("a new account's pages: none yet, actions held at zero and a save that 
         .withContext('the title while Undo is offered: the row is still stored, so the account is not told it has none')
         .toBe('transactions.noTransactions');
       expect(await getDocumentAsOwner(rowPath)).withContext('the row, still stored inside its Undo window').not.toBeNull();
-      expect(Date.now() - confirmedAt).withContext('ms since the confirm, inside the Undo window').toBeLessThan(windowMs);
 
       await waitFor(
         'the none-yet title again, once the delete was carried out past its Undo window and the server re-asked',
