@@ -152,6 +152,19 @@ describe('RecentTransactionsComponent', () => {
     expect(navSpy.calls.allArgs()).toEqual([opened, opened]);
   });
 
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`titles an empty card as an account with no transactions yet, not as a search that found none, in ${locale}`, () => {
+      const say = catalogTranslator(locale, { strict: true });
+      (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(say);
+      const card = TestBed.createComponent(RecentTransactionsComponent);
+      card.detectChanges();
+
+      const title = (card.nativeElement as HTMLElement).querySelector('app-empty-state h3')?.textContent?.trim();
+      expect(title).toBe(say('transactions.noneYet'));
+      expect(title).not.toBe(say('transactions.noTransactions'));
+    });
+  }
+
   it('titles the card one level under the page, and its empty state one under the title', () => {
     const outline = () => headingOutline(fixture.nativeElement);
     expect(outline()).toEqual(['h2 dashboard.recentTransactions', 'h3 transactions.noneYet']);

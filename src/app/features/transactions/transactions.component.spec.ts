@@ -91,6 +91,21 @@ class InsightChipsStubComponent {
   chipSelected = output<TransactionFilters>();
 }
 
+/**
+ * The list in the rendered describe: an empty template carrying the inputs the page binds and the
+ * outputs it listens to, so what the page hands the list can be read back.
+ */
+@Component({ selector: 'app-transaction-list', standalone: true, template: '' })
+class TransactionListStubComponent {
+  transactions = input<Transaction[]>([]);
+  categories = input<Map<string, Category>>(new Map());
+  dateSortDirection = input<'asc' | 'desc'>('desc');
+  accountHasRows = input(true);
+  dateSortChange = output<'asc' | 'desc'>();
+  edit = output<Transaction>();
+  delete = output<Transaction>();
+}
+
 function createMockPeriodTotals() {
   return {
     status: signal<PeriodTotalsStatus>({ kind: 'idle' }),
@@ -1119,6 +1134,7 @@ describe('TransactionsComponent, through its own template', () => {
   let quickAddSpy: jasmine.SpyObj<QuickAddService>;
   let viewport$: BehaviorSubject<BreakpointState>;
   let earliestRead: jasmine.Spy;
+  let lastMutation: ReturnType<typeof signal<TransactionMutation | null>>;
 
   const el = () => fixture.nativeElement as HTMLElement;
   const text = (selector: string) => el().querySelector(selector)?.textContent?.trim() ?? null;
@@ -1152,6 +1168,8 @@ describe('TransactionsComponent, through its own template', () => {
       'openAddTransaction', 'openScanReceipt', 'openImportPhotos',
     ]);
     earliestRead = jasmine.createSpy('getEarliestTransactionDateFromServer').and.resolveTo(null);
+    lastMutation = signal<TransactionMutation | null>(null);
+    const userId = signal<string | null>('user-1');
 
     await TestBed.configureTestingModule({
       imports: [TransactionsComponent],
@@ -1161,7 +1179,7 @@ describe('TransactionsComponent, through its own template', () => {
           useValue: {
             transactions: signal<Transaction[]>([]),
             isLoading: signal(false),
-            lastMutation: signal<TransactionMutation | null>(null),
+            lastMutation,
             deleteTransaction: jasmine.createSpy('deleteTransaction').and.resolveTo(undefined),
             getTransactionOnce: jasmine.createSpy('getTransactionOnce').and.resolveTo(null),
             getEarliestTransactionDateFromServer: earliestRead,
@@ -1180,7 +1198,8 @@ describe('TransactionsComponent, through its own template', () => {
           provide: AuthService,
           useValue: {
             currentUser: signal<User | null>({ preferences: { baseCurrency: 'USD' } } as User),
-            userId: signal<string | null>('user-1'),
+            userId,
+            stillSignedInAs: (uid: string) => userId() === uid,
           },
         },
         { provide: CurrencyService, useValue: { formatCurrency: (value: number, code: string) => `${code} ${value}` } },
@@ -1228,6 +1247,7 @@ describe('TransactionsComponent, through its own template', () => {
             TranslatePipe,
             TransactionFiltersStubComponent,
             InsightChipsStubComponent,
+            TransactionListStubComponent,
           ],
           schemas: [NO_ERRORS_SCHEMA],
           providers: [
@@ -1808,6 +1828,198 @@ describe('TransactionsComponent, through its own template', () => {
         .withContext('null is also the floor held before any read lands, so this catches only an error path that sets one')
         .toBeNull();
     });
+  });
+
+  describe('whether the account holds any row', () => {
+    const rent = createTransaction({ id: 'rent', description: 'Rent' });
+    const oldest = new Date(2024, 11, 5, 12);
+    let notice: FakeNotice;
+    let list: jasmine.SpyObj<Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone'>>;
+
+    const listGot = (): boolean =>
+      (fixture.debugElement.query(By.directive(TransactionListStubComponent))
+        .componentInstance as TransactionListStubComponent).accountHasRows();
+
+    /** Renders the page and lets its first read of the oldest row land. */
+    function renderSettled(): void {
+      render();
+      settle();
+    }
+
+    function settle(): void {
+      flushMicrotasks();
+      fixture.detectChanges();
+    }
+
+    function show(rows: Transaction[]): void {
+      windowMock.window.set(rows);
+      windowMock.visibleWindow.set(rows);
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      notice = new FakeNotice('transactions.deleted', 'common.undo');
+      (TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>).withAction.and.returnValue(notice);
+      list = jasmine.createSpyObj('list', ['deleteFailed', 'deleteUndone']);
+    });
+
+    it('tells the list the account has rows before the server has answered', fakeAsync(() => {
+      earliestRead.and.returnValue(new Promise<Date | null>(() => undefined));
+      renderSettled();
+
+      expect(listGot()).toBeTrue();
+    }));
+
+    it('tells the list the account has no rows once the server answers that it has none', fakeAsync(() => {
+      earliestRead.and.resolveTo(null);
+      renderSettled();
+
+      expect(listGot()).toBeFalse();
+    }));
+
+    it('tells the list the account has rows once the server answers with its oldest row', fakeAsync(() => {
+      earliestRead.and.resolveTo(oldest);
+      renderSettled();
+
+      expect(listGot()).toBeTrue();
+    }));
+
+    it('keeps what it told the list when the first read fails', fakeAsync(() => {
+      earliestRead.and.rejectWith(new Error('unavailable'));
+      renderSettled();
+
+      expect(listGot()).toBeTrue();
+    }));
+
+    it('tells the list the account has rows as soon as one is added, though the filtered list stays empty', fakeAsync(() => {
+      earliestRead.and.resolveTo(null);
+      renderSettled();
+      expect(listGot()).withContext('before the add').toBeFalse();
+
+      lastMutation.set({ kind: 'add', id: 'elsewhere', date: Timestamp.fromDate(new Date(2020, 0, 1)), seq: 1 });
+      settle();
+
+      expect(component.transactions()).withContext('the filtered list').toEqual([]);
+      expect(listGot()).toBeTrue();
+      expect(earliestRead).withContext('the server, not asked again for an add').toHaveBeenCalledTimes(1);
+    }));
+
+    it('leaves what it told the list alone when a row is only edited', fakeAsync(() => {
+      earliestRead.and.resolveTo(null);
+      renderSettled();
+
+      lastMutation.set({ kind: 'update', id: 'elsewhere', seq: 1 });
+      settle();
+
+      expect(listGot()).toBeFalse();
+      expect(earliestRead).toHaveBeenCalledTimes(1);
+    }));
+
+    it('takes a row the list shows as proof the account has rows, whatever the server last said', fakeAsync(() => {
+      earliestRead.and.resolveTo(null);
+      renderSettled();
+      expect(listGot()).withContext('before a row shows').toBeFalse();
+
+      show([rent]);
+      expect(listGot()).withContext('with a row listed').toBeTrue();
+
+      show([]);
+      expect(listGot()).withContext('once a filter leaves the list empty again').toBeTrue();
+    }));
+
+    it('does not ask the server again while a delete waits out its Undo window', fakeAsync(() => {
+      earliestRead.and.resolveTo(oldest);
+      renderSettled();
+      show([rent]);
+
+      void component.onDeleteTransaction(rent, list);
+      tick(UNDO_WINDOW_MS - 1);
+      settle();
+
+      expect(component.transactions()).withContext('the list, with the row hidden').toEqual([]);
+      expect(earliestRead).withContext('reads of the oldest row').toHaveBeenCalledTimes(1);
+      expect(listGot()).withContext('the adjust-filters words stand while Undo is offered').toBeTrue();
+
+      tick(1);
+      flushMicrotasks();
+    }));
+
+    it('asks the server again once a delete has landed, and tells the list the account has no rows when it answers none', fakeAsync(() => {
+      earliestRead.and.resolveTo(oldest);
+      renderSettled();
+      show([rent]);
+      earliestRead.and.resolveTo(null);
+
+      void component.onDeleteTransaction(rent, list);
+      tick(UNDO_WINDOW_MS);
+      settle();
+
+      expect(earliestRead).withContext('reads of the oldest row').toHaveBeenCalledTimes(2);
+      expect(listGot()).toBeFalse();
+    }));
+
+    it('keeps telling the list the account has rows when the server answers one after a delete has landed', fakeAsync(() => {
+      earliestRead.and.resolveTo(oldest);
+      renderSettled();
+      show([rent]);
+
+      void component.onDeleteTransaction(rent, list);
+      tick(UNDO_WINDOW_MS);
+      settle();
+
+      expect(earliestRead).toHaveBeenCalledTimes(2);
+      expect(listGot()).toBeTrue();
+    }));
+
+    it('keeps what it told the list when the read after a delete fails', fakeAsync(() => {
+      earliestRead.and.resolveTo(oldest);
+      renderSettled();
+      show([rent]);
+      earliestRead.and.rejectWith(new Error('unavailable'));
+
+      void component.onDeleteTransaction(rent, list);
+      tick(UNDO_WINDOW_MS);
+      settle();
+
+      expect(earliestRead).toHaveBeenCalledTimes(2);
+      expect(listGot()).toBeTrue();
+    }));
+
+    it('never asks the server again for a delete that was undone', fakeAsync(() => {
+      earliestRead.and.resolveTo(oldest);
+      renderSettled();
+      show([rent]);
+
+      void component.onDeleteTransaction(rent, list);
+      notice.press();
+      settle();
+      tick(UNDO_WINDOW_MS);
+      settle();
+
+      expect(list.deleteUndone).toHaveBeenCalledOnceWith('rent');
+      expect(earliestRead).withContext('reads of the oldest row').toHaveBeenCalledTimes(1);
+      expect(listGot()).toBeTrue();
+    }));
+
+    it('does not let an answer asked for before an add overrule the add', fakeAsync(() => {
+      earliestRead.and.resolveTo(oldest);
+      renderSettled();
+      show([rent]);
+      let answer: (earliest: Date | null) => void = () => undefined;
+      earliestRead.and.returnValue(new Promise<Date | null>(resolve => (answer = resolve)));
+
+      void component.onDeleteTransaction(rent, list);
+      tick(UNDO_WINDOW_MS);
+      settle();
+      expect(earliestRead).withContext('the read after the delete, still out').toHaveBeenCalledTimes(2);
+
+      lastMutation.set({ kind: 'add', id: 'new', seq: 1 });
+      settle();
+      answer(null);
+      settle();
+
+      expect(listGot()).toBeTrue();
+    }));
   });
 
   it('hands the insight chips the rows it hides', fakeAsync(() => {
