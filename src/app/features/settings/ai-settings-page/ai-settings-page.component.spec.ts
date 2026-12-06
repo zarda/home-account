@@ -1278,6 +1278,34 @@ describe('AiSettingsPageComponent', () => {
         .toBe(2);
     });
   });
+  describe('offline (real template)', () => {
+    function renderOffline(): HTMLElement {
+      pwaServiceMock.isOnline.and.returnValue(false);
+      const offline = TestBed.createComponent(AiSettingsPageComponent);
+      offline.detectChanges();
+      return offline.nativeElement as HTMLElement;
+    }
+
+    it('leaves the word Offline to the shell\'s line: the status card carries no badge of its own', () => {
+      const page = renderOffline();
+
+      expect(page.querySelector('.connection-badge')).toBeNull();
+      expect(page.querySelector('.status-content')?.textContent).not.toContain('wifi_off');
+    });
+
+    it('says what offline means for a queued image in a polite status region', () => {
+      const note = renderOffline().querySelector('.offline-warning') as HTMLElement;
+
+      expect(note.getAttribute('role')).toBe('status');
+      expect(note.querySelector('span')?.textContent?.trim()).toBe('aiPage.offlineWarning');
+    });
+
+    it('shows neither while online', () => {
+      expect(fixture.nativeElement.querySelector('.offline-warning')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.connection-badge')).toBeNull();
+    });
+  });
+
   describe('the status line', () => {
     /**
      * `aiStatusText` is a computed over plain service *methods*, not signals,
