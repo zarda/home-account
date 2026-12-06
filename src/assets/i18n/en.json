@@ -127,6 +127,7 @@
     "clearPeriod": "Clear {{period}}",
     "period": "Period",
     "loadingData": "Loading dashboard data...",
+    "loadFailed": "Couldn't load this period's figures",
     "refreshing": "Refreshing dashboard data",
     "spendingByCategory": "Spending by Category",
     "noExpenses": "No expenses yet",

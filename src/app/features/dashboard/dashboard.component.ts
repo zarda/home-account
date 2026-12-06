@@ -58,7 +58,7 @@ import {
   yearWindow,
 } from '../../core/utils/transaction-date.utils';
 import { welcomeGreeting } from '../../core/utils/person-name.utils';
-import { errorCode, isRefused, listenerStopped } from '../../core/utils/firebase-error.utils';
+import { errorCode, isRefused, listenerStopped, readFailed } from '../../core/utils/firebase-error.utils';
 import { APP_BREAKPOINTS } from '../../core/layout/breakpoints';
 import { DASHBOARD_MAIN_COLUMN, dashboardGridAreas } from './dashboard-layout.utils';
 import { DashboardLayoutService } from './dashboard-layout.service';
@@ -72,6 +72,7 @@ import { WeeklyRecapComponent } from './weekly-recap/weekly-recap.component';
 import { AiSummaryComponent } from './ai-summary/ai-summary.component';
 import { DashboardCardMenuComponent } from './dashboard-card-menu/dashboard-card-menu.component';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner/loading-spinner.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import {
@@ -98,7 +99,9 @@ const UPCOMING_WINDOW_DAYS = 14;
  * answered keeps them: a period change opens a new read without clearing
  * them, so before its first answer they still belong to the period left.
  * Any other failure clears them, as before. The window read's error path
- * touches no figure, and lowers the spinner whatever the code.
+ * touches no figure, and lowers the spinner whatever the code; a failure
+ * before that read's first answer is owned up to where the totals stand
+ * (periodReadFailed).
  */
 const keepsWhatItShowed = (error: unknown): boolean => isRefused(error) || errorCode(error) === 'aborted';
 
@@ -122,6 +125,7 @@ const keepsWhatItShowed = (error: unknown): boolean => isRefused(error) || error
     AiSummaryComponent,
     DashboardCardMenuComponent,
     LoadingSpinnerComponent,
+    LoadFailedComponent,
     TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -161,12 +165,27 @@ export class DashboardComponent implements OnInit {
    */
   isLoading = signal(true);
   /**
-   * True once the first load has painted; keeps period-change refetches
-   * from tearing the whole page down to a spinner.
+   * True once a load has painted a period; keeps period-change refetches
+   * from tearing the whole page down to a spinner. A read that failed before
+   * it answered painted none, so it lowers this again: the load after it, a
+   * Retry or another period, has no figures to keep up while it is out.
    */
   private hasLoadedOnce = signal(false);
 
-  /** Full-page spinner only on the very first load. */
+  /**
+   * Whether the selected period's read failed before it answered (#564), on
+   * the first load or on a period change. The rows the totals, the spending
+   * chart and the insights card draw are TransactionService's one shared
+   * list, written only by an answer, so after such a read they are another
+   * period's, or nothing: the page says the read failed, with a Retry, where
+   * the totals stand, and draws neither of those cards. A refusal or an
+   * abort never sets it, nor does a stop after the period's own answer, and
+   * each load starts by clearing it. The cards that read for themselves are
+   * drawn as they are.
+   */
+  readonly periodReadFailed = signal(false);
+
+  /** Full-page spinner on the first load, and on the load after a failed one. */
   showInitialSpinner = computed(() => this.isLoading() && !this.hasLoadedOnce());
   /** Subtle indicator while refetching after content is already painted. */
   isRefetching = computed(() => this.isLoading() && this.hasLoadedOnce());
@@ -328,12 +347,19 @@ export class DashboardComponent implements OnInit {
    * The cards actually rendered: the account's order, minus anything hidden,
    * minus budgets when there is nothing to show it — the same condition the
    * fixed layout applied via *ngIf today, now folded into one list so the
-   * desktop area math and the DOM agree on what exists.
+   * desktop area math and the DOM agree on what exists. Minus, too, the two
+   * cards drawn from the period's rows alone while that period's read has
+   * failed (periodReadFailed): the spending chart and the insights.
    */
   arrangedCards = computed<DashboardCardId[]>(() => {
     const layout = this.layout();
     const hasBudgets = this.activeBudgets().length > 0;
-    return layout.order.filter(id => !layout.hidden.includes(id) && (id !== 'budgets' || hasBudgets));
+    const periodFailed = this.periodReadFailed();
+    return layout.order.filter(id =>
+      !layout.hidden.includes(id) &&
+      (id !== 'budgets' || hasBudgets) &&
+      !(periodFailed && (id === 'chart' || id === 'insights'))
+    );
   });
 
   insightsShown = computed(() => this.arrangedCards().includes('insights'));
@@ -542,8 +568,17 @@ export class DashboardComponent implements OnInit {
     );
   }
 
-  private loadData(): void {
+  /**
+   * Opens the period's read, and the comparison's. A stop of the period's
+   * read before its first answer that is a failure (readFailed) is owned up
+   * to, on the first load and on a period change alike; a refusal or an
+   * abort is not, and a stop after an answer leaves the page as it stood.
+   * `retried` marks the read a Retry opened, whose landing hands focus on.
+   */
+  private loadData(retried = false): void {
+    let answered = false;
     this.isLoading.set(true);
+    this.periodReadFailed.set(false);
     const { start, end } = this.getPeriodDates();
 
     this.periodSub?.unsubscribe();
@@ -551,6 +586,8 @@ export class DashboardComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
+          const first = !answered;
+          answered = true;
           this.isLoading.set(false);
           this.hasLoadedOnce.set(true);
           this.publishedPeriodOption.set(this.currentPeriod().option);
@@ -558,14 +595,44 @@ export class DashboardComponent implements OnInit {
             this.thisMonthPaintStart = this.currentPeriod().start;
             this.thisMonthPaints.update(count => count + 1);
           }
+          if (first && retried) this.focusAfterRetry();
         },
-        error: () => {
+        error: (error: unknown) => {
+          const failed = !answered && readFailed(error);
+          this.periodReadFailed.set(failed);
           this.isLoading.set(false);
-          this.hasLoadedOnce.set(true);
+          this.hasLoadedOnce.set(!failed);
+          if (!answered && retried) this.focusAfterRetry();
         }
       });
 
     this.loadPreviousPeriodData();
+  }
+
+  /** Runs the selected period's reads again, on new listeners, as a period change runs them. */
+  retryPeriod(): void {
+    this.loadData(true);
+  }
+
+  /**
+   * Once the read a Retry opened has landed, focus, dropped as the Retry
+   * left the page, goes to the Retry again if the read failed again. Over
+   * the totals it goes to the first control among them, should they come to
+   * hold one; else to the chosen period in the selector, or to its picker
+   * for a month or a year chosen there. Focus the reader has put anywhere
+   * else stays there.
+   */
+  private focusAfterRetry(): void {
+    focusWhenRendered(
+      this.focus,
+      [
+        'app-financial-summary :is(button, a[href], [tabindex="0"]):not([disabled])',
+        '.load-failed-retry',
+        'app-period-selector .mat-button-toggle-checked button',
+        'app-period-selector .picker-btn',
+      ],
+      { onlyIfDropped: true }
+    );
   }
 
   /** The latest rows, whatever the selected period. */
