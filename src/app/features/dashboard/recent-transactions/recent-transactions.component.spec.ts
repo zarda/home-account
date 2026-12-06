@@ -165,6 +165,65 @@ describe('RecentTransactionsComponent', () => {
     });
   }
 
+  describe('when its read failed', () => {
+    const coffee = { id: 't1', description: 'Coffee', amount: 5, currency: 'USD', type: 'expense', categoryId: 'c1', date: Timestamp.now() } as Transaction;
+    const card = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    it('draws neither the failed state nor a Retry unless it is told the read failed', () => {
+      expect(card().querySelector('app-load-failed')).toBeNull();
+      expect(card().querySelector('app-empty-state')).withContext('the empty state').not.toBeNull();
+    });
+
+    it('says so as an alert in place of the empty state, under its heading and beside View All', () => {
+      fixture.componentRef.setInput('loadFailed', true);
+      fixture.detectChanges();
+
+      expect(card().querySelector('app-load-failed [role="alert"]')?.textContent?.trim()).toBe('dashboard.recentLoadFailed');
+      expect(card().querySelector('app-empty-state')).withContext('the empty state').toBeNull();
+      expect(headingOutline(card())).toEqual(['h2 dashboard.recentTransactions']);
+      expect(card().querySelector('.view-all-link')).withContext('View All').not.toBeNull();
+    });
+
+    it('says so in place of rows it was also given', () => {
+      fixture.componentRef.setInput('transactions', [coffee]);
+      fixture.componentRef.setInput('loadFailed', true);
+      fixture.detectChanges();
+
+      expect(card().querySelector('app-load-failed')).not.toBeNull();
+      expect(card().querySelector('app-transaction-row')).withContext('a row').toBeNull();
+    });
+
+    it('asks for the read again when Retry is pressed, once a press', () => {
+      const retried = jasmine.createSpy('retry');
+      component.retry.subscribe(retried);
+      fixture.componentRef.setInput('loadFailed', true);
+      fixture.detectChanges();
+
+      card().querySelector<HTMLElement>('.load-failed-retry')!.click();
+
+      expect(retried).toHaveBeenCalledTimes(1);
+    });
+
+    const WORDS = {
+      en: "Couldn't load recent transactions",
+      ja: '最近の取引を読み込めませんでした',
+      tc: '無法載入最近的交易',
+    } as const;
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`names the recent transactions as what could not be loaded in ${locale}`, () => {
+        const say = catalogTranslator(locale, { strict: true });
+        (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(say);
+        const failed = TestBed.createComponent(RecentTransactionsComponent);
+        failed.componentRef.setInput('loadFailed', true);
+        failed.detectChanges();
+
+        const alert = (failed.nativeElement as HTMLElement).querySelector('app-load-failed [role="alert"]');
+        expect(alert?.textContent?.trim()).toBe(WORDS[locale]);
+      });
+    }
+  });
+
   it('titles the card one level under the page, and its empty state one under the title', () => {
     const outline = () => headingOutline(fixture.nativeElement);
     expect(outline()).toEqual(['h2 dashboard.recentTransactions', 'h3 transactions.noneYet']);

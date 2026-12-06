@@ -429,6 +429,7 @@ describe('A read that fails at its listener (#564)', () => {
 const TRANSACTIONS = `users/${USER}/transactions`;
 const RULES = `users/${USER}/recurring`;
 const BUDGETS = `users/${USER}/budgets`;
+const NEWEST = `${TRANSACTIONS}#newest`;
 
 /**
  * Which read a listener on the account's transactions is. A page opens
@@ -993,6 +994,150 @@ describe("A period's read that fails at its listener (#564)", () => {
       const again = host().querySelector<HTMLElement>('.load-failed-retry');
       expect(again).withContext('the Retry, shown again').not.toBeNull();
       expect(document.activeElement).withContext('focus').toBe(again);
+    });
+
+    describe('in its Recent Transactions card, which reads for itself', () => {
+      const PERIOD_RETRY = '.period-load-failed .load-failed-retry';
+      const CARD_RETRY = 'app-recent-transactions .load-failed-retry';
+      const card = (): HTMLElement => host().querySelector<HTMLElement>('app-recent-transactions')!;
+      const rows = (): number => card().querySelectorAll('app-transaction-row').length;
+
+      function expectFailedCard(): void {
+        expect(card().querySelector('app-load-failed [role="alert"]')?.textContent?.trim())
+          .withContext('the sentence, as an alert')
+          .toBe(say('dashboard.recentLoadFailed'));
+        expect(card().querySelector('app-empty-state')).withContext('the empty state').toBeNull();
+        expect(card().textContent).withContext('the card').not.toContain(say('transactions.noneYet'));
+        expect(card().querySelector('h2')?.textContent?.trim())
+          .withContext("the card's heading")
+          .toBe(say('dashboard.recentTransactions'));
+      }
+
+      it('says the recent transactions could not be loaded, with no empty state, when its listener is unavailable before it answers', () => {
+        const recent = line(NEWEST);
+        mount(DashboardComponent);
+
+        fail(recent, 'unavailable');
+
+        expectFailedCard();
+        expect(host().querySelector('.period-load-failed')).withContext("the period's failed state").toBeNull();
+        expect(host().querySelector('app-financial-summary')).withContext('the totals').not.toBeNull();
+      });
+
+      for (const code of ['aborted', 'permission-denied']) {
+        it(`says nothing of a failure when its listener ends ${code} before it answers`, () => {
+          const recent = line(NEWEST);
+          mount(DashboardComponent);
+
+          fail(recent, code);
+
+          expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+        });
+      }
+
+      it('keeps the rows it showed when its listener is unavailable after it answered', () => {
+        const recent = line(NEWEST, failingListener<unknown>(lunch()));
+        mount(DashboardComponent);
+        expect(rows()).withContext('rows, before the stop').toBe(1);
+
+        fail(recent, 'unavailable');
+
+        expect(rows()).withContext('rows, after the stop').toBe(1);
+        expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+      });
+
+      it('opens a second listener on its own Retry, shows the rows and hands focus to the first of them', () => {
+        const first = line(NEWEST);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(NEWEST);
+        const asked = listeners(NEWEST);
+        const period = listeners(thisMonth());
+
+        press(CARD_RETRY);
+
+        expect(listeners(NEWEST)).withContext('recent listeners asked for').toBe(asked + 1);
+        expect(listeners(thisMonth())).withContext('period listeners asked for').toBe(period);
+        expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+
+        second.emit(lunch());
+        settle();
+
+        expect(rows()).withContext('rows').toBe(1);
+        const landing = card().querySelector<HTMLElement>('app-transaction-row .row-activate');
+        expect(landing).withContext("the first row's button").not.toBeNull();
+        expect(document.activeElement).withContext('focus').toBe(landing);
+      });
+
+      it("hands focus to the empty state's button when the retried read answers with no row", () => {
+        const first = line(NEWEST);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(NEWEST);
+
+        press(CARD_RETRY);
+        second.emit([]);
+        settle();
+
+        const landing = card().querySelector<HTMLElement>('app-empty-state button');
+        expect(landing).withContext("the empty state's button").not.toBeNull();
+        expect(document.activeElement).withContext('focus').toBe(landing);
+      });
+
+      it('hands focus back to its Retry when the retried read fails again', () => {
+        const first = line(NEWEST);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(NEWEST);
+
+        press(CARD_RETRY);
+        fail(second, 'unavailable');
+
+        expectFailedCard();
+        expect(document.activeElement).withContext('focus').toBe(host().querySelector(CARD_RETRY));
+      });
+
+      it("opens the recent read again on the period's Retry when both failed, and hands focus to the chosen period, not to the card", () => {
+        const period = line(thisMonth());
+        const recent = line(NEWEST);
+        mount(DashboardComponent);
+        fail(recent, 'unavailable');
+        fail(period, 'unavailable');
+        expectFailedCard();
+        const nextPeriod = line(thisMonth());
+        const nextRecent = line(NEWEST);
+        const asked = listeners(NEWEST);
+
+        press(PERIOD_RETRY);
+
+        expect(listeners(NEWEST)).withContext('recent listeners asked for').toBe(asked + 1);
+        expect(host().querySelector('app-load-failed')).withContext('a failed state, while both reads are out').toBeNull();
+
+        fail(nextRecent, 'unavailable');
+        nextPeriod.emit(lunch());
+        settle();
+
+        expectFailedCard();
+        expect(rows()).withContext('rows').toBe(0);
+        const landing = host().querySelector<HTMLElement>('app-period-selector .mat-button-toggle-checked button');
+        expect(document.activeElement).withContext('focus').toBe(landing);
+      });
+
+      it("leaves a recent read that answered alone on the period's Retry", () => {
+        const period = line(thisMonth());
+        line(NEWEST, failingListener<unknown>(lunch()));
+        mount(DashboardComponent);
+        fail(period, 'unavailable');
+        const next = line(thisMonth());
+        const asked = listeners(NEWEST);
+
+        press(PERIOD_RETRY);
+        next.emit(lunch());
+        settle();
+
+        expect(listeners(NEWEST)).withContext('recent listeners asked for').toBe(asked);
+        expect(rows()).withContext('rows').toBe(1);
+      });
     });
   });
 });
