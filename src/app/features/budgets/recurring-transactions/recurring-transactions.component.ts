@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
+import { Subscription } from 'rxjs';
 
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -33,6 +34,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { AmountDisplayComponent } from '../../../shared/components/amount-display/amount-display.component';
 import { CategoryChipComponent } from '../../../shared/components/category-chip/category-chip.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { NotificationService } from '../../../core/services/notification.service';
 import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 import { dialogSize } from '../../../core/config/dialog.config';
@@ -50,6 +52,7 @@ import { dialogSize } from '../../../core/config/dialog.config';
     MatMenuModule,
     MatChipsModule,
     EmptyStateComponent,
+    LoadFailedComponent,
     LocaleDatePipe,
     TranslatePipe,
   ],
@@ -84,6 +87,15 @@ export class RecurringTransactionsComponent implements OnInit {
   categories = signal<Category[]>([]);
   isLoading = signal(true);
 
+  /**
+   * Whether the rules read failed before it answered (#564): the tab says
+   * so, with a Retry, in place of the empty state.
+   */
+  readonly loadFailed = signal(false);
+
+  private rulesSub?: Subscription;
+  private categoriesSub?: Subscription;
+
   constructor() {
     effect(() => {
       const leaving = this.leaving();
@@ -101,24 +113,57 @@ export class RecurringTransactionsComponent implements OnInit {
    * open while their listeners live, so without the destroy hook a closed
    * settings page would keep its listeners for the rest of the session. The
    * spinner falls with the first list of rules, or with a completion that
-   * came before one (a listener that stopped).
+   * came before one (a listener that stopped). The service ends a stopped
+   * read as a completion, and says inside it whether the stop was a failure
+   * (lastStopFailed); one that came before the first list is owned up to.
+   * `retried` marks the reads a Retry opened: they replace the ones before
+   * them, and the landing of the rules hands focus on.
    */
-  private loadData(): void {
-    this.recurringService.getRecurring()
+  private loadData(retried = false): void {
+    let answered = false;
+    this.rulesSub?.unsubscribe();
+    this.categoriesSub?.unsubscribe();
+    this.isLoading.set(true);
+    this.rulesSub = this.recurringService.getRecurring()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (recurring) => {
+          const first = !answered;
+          answered = true;
           this.recurringTransactions.set(recurring);
           this.isLoading.set(false);
+          if (first && retried) this.focusAfterRetry();
         },
-        complete: () => this.isLoading.set(false)
+        complete: () => {
+          this.loadFailed.set(!answered && !!this.recurringService.lastStopFailed);
+          this.isLoading.set(false);
+          if (!answered && retried) this.focusAfterRetry();
+        }
       });
 
-    this.categoryService.loadCategories()
+    this.categoriesSub = this.categoryService.loadCategories()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (categories) => this.categories.set(categories)
       });
+  }
+
+  /** Runs the tab's reads again, on new listeners, as a first load runs. */
+  retry(): void {
+    this.loadFailed.set(false);
+    this.loadData(true);
+  }
+
+  /**
+   * Once the read a Retry opened has landed, focus, dropped as the Retry
+   * left the tab, goes to the first card's menu button; with no rule, to the
+   * empty state's Add recurring; and to the Retry again if the read failed
+   * again. Focus the reader has put anywhere else stays there.
+   */
+  private focusAfterRetry(): void {
+    focusWhenRendered(this.focus, ['.recurring-grid .action-btn', 'app-empty-state button', '.load-failed-retry'], {
+      onlyIfDropped: true,
+    });
   }
 
   getCategoryName(categoryId: string): string {

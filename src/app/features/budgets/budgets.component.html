@@ -29,6 +29,8 @@
 
         @if (isLoading()) {
           <app-loading-spinner />
+        } @else if (loadFailed() && budgets().length === 0) {
+          <app-load-failed [message]="'budget.loadFailed' | translate" (retry)="retry()" />
         } @else if (budgets().length === 0) {
           <app-empty-state
             icon="savings"

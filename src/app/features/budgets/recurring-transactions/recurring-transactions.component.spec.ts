@@ -547,12 +547,28 @@ describe('RecurringTransactionsComponent', () => {
 
     it('shows the empty state, not a spinner, when the rules read ends before its first list', () => {
       mockRecurringService.getRecurring.and.returnValue(EMPTY);
+      (mockRecurringService as { lastStopFailed: boolean }).lastStopFailed = false;
       fixture = TestBed.createComponent(RecurringTransactionsComponent);
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
 
       expect(host.querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+      expect(host.querySelector('app-load-failed')).withContext('the failed state').toBeNull();
       expect(headingOutline(host)).withContext('the empty state').toEqual(['h2 settings.noRecurring']);
+    });
+
+    it('shows the failed state, not the empty state, when the rules read ends before its first list as a failure', () => {
+      mockRecurringService.getRecurring.and.returnValue(EMPTY);
+      (mockRecurringService as { lastStopFailed: boolean }).lastStopFailed = true;
+      fixture = TestBed.createComponent(RecurringTransactionsComponent);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+      expect(host.querySelector('app-load-failed [role="alert"]')?.textContent?.trim())
+        .withContext('the failed state')
+        .toBe('settings.recurringLoadFailed');
+      expect(host.querySelector('app-empty-state')).withContext('the empty state').toBeNull();
     });
 
     it("heads each card by its rule's name, one level under the page's own heading, as a budget's and a goal's card are", () => {

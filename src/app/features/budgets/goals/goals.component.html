@@ -9,6 +9,8 @@
 
   @if (isLoading()) {
     <app-loading-spinner />
+  } @else if (loadFailed() && goals().length === 0) {
+    <app-load-failed [message]="'goal.loadFailed' | translate" (retry)="retry()" />
   } @else if (goals().length === 0) {
     <app-empty-state
       icon="flag"

@@ -9,6 +9,8 @@
 
   @if (isLoading()) {
     <app-loading-spinner />
+  } @else if (loadFailed() && recurringTransactions().length === 0) {
+    <app-load-failed [message]="'settings.recurringLoadFailed' | translate" (retry)="retry()" />
   } @else if (recurringTransactions().length === 0) {
     <app-empty-state
       icon="repeat"
