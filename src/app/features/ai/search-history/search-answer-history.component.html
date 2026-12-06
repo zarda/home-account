@@ -14,6 +14,9 @@
       [headingLevel]="2"
       [title]="emptyTitle()"
       [description]="emptyHint()"
+      [actionLabel]="'aiSearch.openSmartSearch' | translate"
+      actionIcon="travel_explore"
+      (action)="openSmartSearch()"
     />
   } @else {
     <ul class="history-list">

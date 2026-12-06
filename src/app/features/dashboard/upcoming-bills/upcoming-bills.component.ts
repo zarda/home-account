@@ -13,7 +13,7 @@ import {
   untracked,
 } from '@angular/core';
 
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { Category, RecurringOccurrence } from '../../../models';
@@ -96,6 +96,7 @@ export class UpcomingBillsComponent {
   private accessibility = inject(AccessibilityService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private injector = inject(Injector);
+  private router = inject(Router);
 
   /**
    * Looks a linked rule's row up after the render the same change detection
@@ -107,6 +108,11 @@ export class UpcomingBillsComponent {
       if (!ruleId) return;
       untracked(() => afterNextRender(() => this.focusRule(ruleId), { injector: this.injector }));
     });
+  }
+
+  /** Opens the Recurring tab of Budgets, where a rule is added. */
+  addRecurring(): void {
+    void this.router.navigate(['/budgets'], { queryParams: { tab: 'recurring' } });
   }
 
   /**

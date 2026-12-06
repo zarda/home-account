@@ -4,6 +4,9 @@
     [headingLevel]="2"
     [title]="'reports.noDataAvailable' | translate"
     [description]="'reports.addTransactionsToSee' | translate"
+    [actionLabel]="'transactions.addTransaction' | translate"
+    actionIcon="add"
+    (action)="addTransaction()"
   />
 } @else {
   <div class="spending-analysis">

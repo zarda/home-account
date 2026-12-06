@@ -11,6 +11,7 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 import { StatCardComponent } from '../../../shared/components/stat-card/stat-card.component';
 import { CategoryChipComponent } from '../../../shared/components/category-chip/category-chip.component';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { QuickAddService } from '../../../core/services/quick-add.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { ChartThemeService, hexToRgba } from '../../../core/services/chart-theme.service';
@@ -53,6 +54,7 @@ export class SpendingAnalysisComponent {
   private translationService = inject(TranslationService);
   private localeFormat = inject(LocaleFormatService);
   private chartTheme = inject(ChartThemeService);
+  private quickAdd = inject(QuickAddService);
 
   @Input() set transactions(value: Transaction[]) {
     this._transactions.set(value);
@@ -448,4 +450,9 @@ export class SpendingAnalysisComponent {
   });
 
   hasData = computed(() => this._transactions().length > 0);
+
+  /** Opens the add form from the empty state, through the app's one quick-add seam. */
+  addTransaction(): void {
+    this.quickAdd.openAddTransaction();
+  }
 }

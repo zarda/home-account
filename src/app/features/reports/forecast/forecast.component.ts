@@ -11,6 +11,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { BaseChartDirective } from 'ng2-charts';
 import { ChartConfiguration, ChartData } from 'chart.js';
@@ -65,6 +66,7 @@ export class ForecastComponent implements OnInit, OnDestroy {
   private chartTheme = inject(ChartThemeService);
   private translationService = inject(TranslationService);
   private localeFormat = inject(LocaleFormatService);
+  private router = inject(Router);
   private readonly focus: FocusContext = {
     host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
     injector: inject(Injector),
@@ -114,6 +116,11 @@ export class ForecastComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.occurrenceSub?.unsubscribe();
+  }
+
+  /** Opens the Recurring tab of Budgets, where a rule is added. */
+  addRecurring(): void {
+    void this.router.navigate(['/budgets'], { queryParams: { tab: 'recurring' } });
   }
 
   setHorizon(days: ForecastHorizon): void {

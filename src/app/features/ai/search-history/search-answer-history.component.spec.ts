@@ -765,7 +765,7 @@ describe("SearchAnswerHistoryComponent, focus after a saved answer's delete, con
     expect(document.activeElement).withContext('the delete of the coffee row').toBe(deleteOf('coffee in August'));
   });
 
-  it('hands focus to the empty state, which names the list empty and holds no control, when the only row goes', async () => {
+  it('hands focus to the empty state, which names the list empty, when the only row goes', async () => {
     render([taxi]);
 
     await confirmDeleteOf('taxi rides this month', 'a-1');
@@ -773,7 +773,6 @@ describe("SearchAnswerHistoryComponent, focus after a saved answer's delete, con
 
     const empty = el().querySelector<HTMLElement>('app-empty-state');
     expect(empty?.textContent).withContext('the empty state').toContain('aiSearch.historyEmpty');
-    expect(empty?.querySelector('button')).withContext('a control in the empty state').toBeNull();
     expect(document.activeElement).withContext('the empty state').toBe(empty);
     expect(empty?.getAttribute('role')).withContext('a region, as the landing a screen reader meets').toBe('region');
     expect(accessibleName(empty!)).withContext('named by the title it shows').toBe('aiSearch.historyEmpty');

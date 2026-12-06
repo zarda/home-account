@@ -8,6 +8,9 @@
         [headingLevel]="2"
         [title]="'reports.forecastNoRulesTitle' | translate"
         [description]="'reports.forecastNoRulesBody' | translate"
+        [actionLabel]="'settings.addRecurringShort' | translate"
+        actionIcon="add"
+        (action)="addRecurring()"
       />
     } @else {
       <div class="forecast-header">

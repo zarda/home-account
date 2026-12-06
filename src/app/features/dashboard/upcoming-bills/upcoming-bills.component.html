@@ -23,6 +23,9 @@
           size="sm"
           [title]="'dashboard.noUpcomingBills' | translate"
           [description]="'dashboard.noUpcomingBillsHint' | translate"
+          [actionLabel]="'settings.addRecurringShort' | translate"
+          actionIcon="add"
+          (action)="addRecurring()"
         />
         @if (olderCount() > 0) {
           <p class="older-note">

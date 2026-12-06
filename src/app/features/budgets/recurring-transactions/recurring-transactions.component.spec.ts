@@ -988,7 +988,7 @@ describe("RecurringTransactionsComponent, focus after a rule's Delete, confirmed
     answer([]);
 
     const add = el().querySelector<HTMLElement>('app-empty-state button');
-    expect(add?.textContent).withContext("the empty state's button").toContain('settings.addRecurring');
+    expect(add?.textContent).withContext("the empty state's button").toContain('settings.addRecurringShort');
     expect(document.activeElement).withContext("the empty state's Add recurring").toBe(add);
   });
 

@@ -146,22 +146,35 @@ calls `show()` directly — see *Seeing it again* below.
 
 ## Empty states
 
-#83's other half. `EmptyStateComponent` has always accepted `actionLabel`,
-`actionIcon` and an `(action)` output; the transaction list and the goals list
-now pass them:
+#83's other half, finished by #577. `EmptyStateComponent` has always accepted
+`actionLabel`, `actionIcon` and an `(action)` output, and an empty state now
+passes them wherever the action exists:
 
 | Surface | Action |
 |---|---|
-| Transaction list (empty, **and** filters matching nothing) | Add a transaction, via `QuickAddService` |
-| Goals list | Add a goal, into the same form the page's add button opens |
+| Transaction list (empty, **and** filters matching nothing) | **Add Transaction**, via `QuickAddService` |
+| The dashboard's recent transactions | **Add Transaction**, by `/transactions?action=add` |
+| The dashboard's donut; Reports' Trends, Monthly and Category Breakdown | **Add Transaction**, via `QuickAddService` |
+| Budgets, Recurring and Goals | **Add Budget**, **Add recurring**, **Add Goal**: the word the tab's own header button carries, into the same form |
+| The dashboard's Upcoming Bills and Reports' Forecast | **Add recurring** (`settings.addRecurringShort`), which opens `/budgets?tab=recurring` |
+| `/search-history` | **Open Smart Search**, via `SmartSearchOpenerService`, the door the header's button uses |
+| Import history, the category manager | **Start Import**, **Add Category** |
 
 The transactions CTA is shown for both empty cases on purpose: when a filter
 matches nothing, adding a transaction is still the one action worth offering,
 and the filter controls are already on screen.
 
-Most of the remaining empty states are report and analysis surfaces saying
-"nothing fell in this period", where the useful control is the period selector
-rather than an add button.
+The empty states left without a button have no action to offer where they
+stand: an offline or a failed read, a period or a month that holds nothing
+to count, and the insights that need more history.
+
+Every title is in sentence case in en: *No recurring transactions*, not *No
+Recurring Transactions*.
+
+Budgets, Recurring and Goals name what is loading on their spinner
+(`budget.loading`, `settings.loadingRecurring`, `goal.loading`), as the other
+pages do, and the Budgets page is headed with the word the nav gives it,
+*Budgets* (`budget.title`).
 
 ## Seeing it again
 

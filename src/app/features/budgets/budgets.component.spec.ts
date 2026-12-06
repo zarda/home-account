@@ -437,7 +437,7 @@ describe('BudgetsComponent, through its own template, its three feature children
 
     const empty = el().querySelector('app-empty-state') as HTMLElement;
     expect(empty.textContent).toContain('budget.noBudgets');
-    expect(empty.textContent).toContain('budget.createBudget');
+    expect(empty.textContent).toContain('budget.addBudget');
 
     (empty.querySelector('button') as HTMLButtonElement).click();
 
@@ -619,15 +619,15 @@ describe("BudgetsComponent, focus after a budget's Delete, confirmed in the app'
     expect(document.activeElement).withContext("the menu button of Coffee's card").toBe(menuButtonOf('Coffee'));
   });
 
-  it("hands focus to the empty state's Create Budget when the only card goes", async () => {
+  it("hands focus to the empty state's Add Budget when the only card goes", async () => {
     render([coffee]);
 
     await confirmDeleteOf('Coffee', 'coffee');
     answer([]);
 
     const create = el().querySelector<HTMLElement>('app-empty-state button');
-    expect(create?.textContent).withContext("the empty state's button").toContain('budget.createBudget');
-    expect(document.activeElement).withContext("the empty state's Create Budget").toBe(create);
+    expect(create?.textContent).withContext("the empty state's button").toContain('budget.addBudget');
+    expect(document.activeElement).withContext("the empty state's Add Budget").toBe(create);
   });
 
   it('leaves focus the reader has moved on before the card goes where they put it', async () => {

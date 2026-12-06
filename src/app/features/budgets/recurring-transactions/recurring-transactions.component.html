@@ -3,12 +3,12 @@
     <p class="section-description">{{ 'settings.manageRecurring' | translate }}</p>
     <button mat-flat-button color="primary" (click)="openAddDialog()" class="add-btn">
       <mat-icon>add</mat-icon>
-      {{ 'common.add' | translate }}
+      {{ 'settings.addRecurringShort' | translate }}
     </button>
   </div>
 
   @if (isLoading()) {
-    <app-loading-spinner />
+    <app-loading-spinner [message]="'settings.loadingRecurring' | translate" />
   } @else if (loadFailed() && recurringTransactions().length === 0) {
     <app-load-failed [message]="'settings.recurringLoadFailed' | translate" (retry)="retry()" />
   } @else if (recurringTransactions().length === 0) {
@@ -17,7 +17,7 @@
       [headingLevel]="2"
       [title]="'settings.noRecurring' | translate"
       [description]="'settings.noRecurringDescription' | translate"
-      [actionLabel]="'settings.addRecurring' | translate"
+      [actionLabel]="'settings.addRecurringShort' | translate"
       actionIcon="add"
       (action)="openAddDialog()"
     />

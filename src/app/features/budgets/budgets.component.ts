@@ -219,7 +219,7 @@ export class BudgetsComponent implements OnInit, OnDestroy {
   /**
    * Once the read a Retry opened has landed, focus, dropped as the Retry
    * left the page, goes to the first card's menu button; with no budget, to
-   * the empty state's Create Budget; and to the Retry again if the read
+   * the empty state's Add Budget; and to the Retry again if the read
    * failed again. Focus the reader has put anywhere else stays there.
    */
   private focusAfterRetry(): void {
@@ -275,7 +275,7 @@ export class BudgetsComponent implements OnInit, OnDestroy {
   /**
    * Hands focus on once a deleted budget's card has left the page: to the
    * menu button of the card now in its place, else of the card before it,
-   * else to the empty state's Create Budget. The confirm gives focus back to
+   * else to the empty state's Add Budget. The confirm gives focus back to
    * the card's own menu button, which leaves with the card and drops focus
    * to the document; only then does it move, and focus the reader has put
    * anywhere else stays there.

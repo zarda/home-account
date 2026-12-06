@@ -557,7 +557,7 @@ describe('MonthlyComparisonComponent, through its own template', () => {
     const empty = el().querySelector('app-empty-state') as HTMLElement;
     expect(empty).not.toBeNull();
     expect(empty.textContent).toContain('reports.noDataAvailable');
-    expect(empty.textContent).toContain('reports.addTransactionsToSee');
+    expect(empty.textContent).toContain('reports.addTransactionsToCompare');
     expect(el().querySelector('.monthly-comparison')).toBeNull();
     expect(el().querySelector('canvas')).toBeNull();
   });

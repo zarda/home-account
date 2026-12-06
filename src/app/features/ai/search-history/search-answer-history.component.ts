@@ -25,6 +25,7 @@ import { NlSearchService } from '../../../core/services/nl-search.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PendingFiltersService } from '../../../core/services/pending-filters.service';
 import { SearchAnswerHistoryService } from '../../../core/services/search-answer-history.service';
+import { SmartSearchOpenerService } from '../../../core/services/smart-search-opener.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import {
   recordToAnswer,
@@ -79,6 +80,7 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
   private translationService = inject(TranslationService);
   private dateFormatService = inject(DateFormatService);
   private notifications = inject(NotificationService);
+  private smartSearch = inject(SmartSearchOpenerService);
   private readonly focus: FocusContext = {
     host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
     injector: inject(Injector),
@@ -175,13 +177,20 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
   /**
    * Once the read a Retry opened has landed, focus, dropped as the Retry
    * left the page, goes to the first row's own button; with no answer, to
-   * the empty state, which holds no control; and to the Retry again if the
-   * read failed again. Focus the reader has put anywhere else stays there.
+   * the empty state's Open Smart Search; and to the Retry again if the read
+   * failed again. Focus the reader has put anywhere else stays there.
    */
   private focusAfterRetry(): void {
-    focusWhenRendered(this.focus, ['.history-list .history-open', 'app-empty-state', '.load-failed-retry'], {
-      onlyIfDropped: true,
-    });
+    focusWhenRendered(
+      this.focus,
+      ['.history-list .history-open', 'app-empty-state button', 'app-empty-state', '.load-failed-retry'],
+      { onlyIfDropped: true }
+    );
+  }
+
+  /** Opens Smart Search from the empty state, where an answer to keep is asked for. */
+  openSmartSearch(): void {
+    this.smartSearch.open();
   }
 
   ngOnDestroy(): void {
@@ -278,7 +287,7 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
   /**
    * Hands focus on once a deleted answer's row has left the list: to the
    * delete of the row now in its place, else of the row before it, else to
-   * the empty state, which holds no control and says the list is empty. The
+   * the empty state, which says the list is empty. The
    * confirm gives focus back to the row's own delete, which leaves with the
    * row and drops focus to the document; only then does it move, and focus
    * the reader has put anywhere else stays there.

@@ -8,7 +8,7 @@
   </div>
 
   @if (isLoading()) {
-    <app-loading-spinner />
+    <app-loading-spinner [message]="'goal.loading' | translate" />
   } @else if (loadFailed() && goals().length === 0) {
     <app-load-failed [message]="'goal.loadFailed' | translate" (retry)="retry()" />
   } @else if (goals().length === 0) {

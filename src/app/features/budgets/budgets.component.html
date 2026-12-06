@@ -28,7 +28,7 @@
         </div>
 
         @if (isLoading()) {
-          <app-loading-spinner />
+          <app-loading-spinner [message]="'budget.loading' | translate" />
         } @else if (loadFailed() && budgets().length === 0) {
           <app-load-failed [message]="'budget.loadFailed' | translate" (retry)="retry()" />
         } @else if (budgets().length === 0) {
@@ -37,7 +37,7 @@
             [headingLevel]="2"
             [title]="'budget.noBudgets' | translate"
             [description]="'budget.noBudgetsDescription' | translate"
-            [actionLabel]="'budget.createBudget' | translate"
+            [actionLabel]="'budget.addBudget' | translate"
             actionIcon="add"
             (action)="openAddDialog()"
           />

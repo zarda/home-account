@@ -32,7 +32,7 @@ const PHONE_PAGE_WIDTH_PX = 343;
 
 /** The real `budget.*` strings the strip renders — not their keys. */
 const BUDGET_LABELS: Record<string, string> = {
-  'budget.title': 'Budget',
+  'budget.title': 'Budgets',
   'budget.budgets': 'Budgets',
   'budget.recurring': 'Recurring',
   'budget.goals': 'Goals',

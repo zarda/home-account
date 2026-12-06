@@ -8,6 +8,7 @@ import { MatExpansionModule } from '@angular/material/expansion';
 import { CATEGORY_FALLBACK_COLOR, Transaction, Category } from '../../../models';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { QuickAddService } from '../../../core/services/quick-add.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { groupByCategoryAndType } from '../../../core/utils/transaction-aggregation.utils';
 import { categoryNameOrUnknown } from '../../../core/utils/category-display.utils';
@@ -56,6 +57,7 @@ interface CategoryBreakdown {
 export class CategoryBreakdownComponent {
   private currencyService = inject(CurrencyService);
   translationService = inject(TranslationService);
+  private quickAdd = inject(QuickAddService);
 
   @Input() set transactions(value: Transaction[]) {
     this._transactions.set(value);
@@ -167,4 +169,9 @@ export class CategoryBreakdownComponent {
   );
 
   chartCategories = computed(() => this._categories());
+
+  /** Opens the add form from the empty state, through the app's one quick-add seam. */
+  addTransaction(): void {
+    this.quickAdd.openAddTransaction();
+  }
 }
