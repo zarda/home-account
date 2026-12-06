@@ -634,6 +634,7 @@
     "noIncomeCategoriesFound": "No income categories found",
     "noCategoriesDescription": "Create your first category to start organizing transactions.",
     "loadingCategories": "Loading categories...",
+    "categoriesLoadFailed": "Couldn't load categories",
     "default": "Default",
     "categoryName": "Category Name",
     "categoryNamePlaceholder": "e.g., Coffee",

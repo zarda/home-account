@@ -22,6 +22,8 @@
 
   @if (isLoading()) {
     <app-loading-spinner size="sm" [message]="'settings.loadingCategories' | translate" />
+  } @else if (loadFailed()) {
+    <app-load-failed [message]="'settings.categoriesLoadFailed' | translate" (retry)="retry()" />
   }
 
   <div
@@ -77,7 +79,7 @@
     }
   </div>
 
-  @if (filteredCategories.length === 0 && !isLoading()) {
+  @if (filteredCategories.length === 0 && !isLoading() && !loadFailed()) {
     <app-empty-state
       icon="category"
       size="sm"

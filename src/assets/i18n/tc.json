@@ -577,6 +577,7 @@
     "noIncomeCategoriesFound": "找不到收入類別",
     "noCategoriesDescription": "建立您的第一個類別，開始整理交易。",
     "loadingCategories": "載入類別中...",
+    "categoriesLoadFailed": "無法載入類別",
     "default": "預設",
     "categoryName": "類別名稱",
     "categoryNamePlaceholder": "例如：咖啡",

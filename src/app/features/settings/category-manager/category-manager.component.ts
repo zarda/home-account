@@ -14,6 +14,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
+import { Subscription } from 'rxjs';
 
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -31,6 +32,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { CategoryChipComponent } from '../../../shared/components/category-chip/category-chip.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { NotificationService } from '../../../core/services/notification.service';
 import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 import { dialogSize } from '../../../core/config/dialog.config';
@@ -40,6 +42,7 @@ import { dialogSize } from '../../../core/config/dialog.config';
   standalone: true,
   imports: [
     EmptyStateComponent,
+    LoadFailedComponent,
     LoadingSpinnerComponent,
     CategoryChipComponent,
     CommonModule,
@@ -88,6 +91,15 @@ export class CategoryManagerComponent implements OnInit {
   categories = signal<Category[]>([]);
   isLoading = signal(true);
 
+  /**
+   * Whether the categories read failed before it answered (#564): the
+   * manager says so, with a Retry, above its list and in place of the empty
+   * state.
+   */
+  readonly loadFailed = signal(false);
+
+  private categoriesSub?: Subscription;
+
   constructor() {
     effect(() => {
       const leaving = this.leaving();
@@ -101,18 +113,59 @@ export class CategoryManagerComponent implements OnInit {
    * stream is a live snapshot listener, so every add, edit, delete and reorder
    * comes back through it, a rejected write as its rollback, and subscribing
    * again after each change would stack a listener per action and release none.
+   *
+   * The service ends a stopped read as a completion, and says inside it
+   * whether the stop was a failure (lastStopFailed); one that came before
+   * the first list is owned up to. Every page's categories read shares that
+   * one fact, so it is read here only, in this subscription's own
+   * completion, and never once this subscription has answered. `retried`
+   * marks the read a Retry opened, whose landing hands focus on.
    */
-  ngOnInit(): void {
-    this.categoryService.loadCategories()
+  private loadCategories(retried = false): void {
+    let answered = false;
+    this.isLoading.set(true);
+    this.categoriesSub = this.categoryService.loadCategories()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (categories) => {
+          const first = !answered;
+          answered = true;
           this.categories.set(categories);
           this.isLoading.set(false);
           this.keepFocusOnMoved();
+          if (first && retried) this.focusAfterRetry();
         },
-        complete: () => this.isLoading.set(false)
+        complete: () => {
+          this.loadFailed.set(!answered && !!this.categoryService.lastStopFailed);
+          this.isLoading.set(false);
+          if (!answered && retried) this.focusAfterRetry();
+        }
       });
+  }
+
+  ngOnInit(): void {
+    this.loadCategories();
+  }
+
+  /** Runs the categories read again, on a new listener, as a first load runs. */
+  retry(): void {
+    this.loadFailed.set(false);
+    this.categoriesSub?.unsubscribe();
+    this.loadCategories(true);
+  }
+
+  /**
+   * Once the read a Retry opened has landed, focus, dropped as the Retry
+   * left the page, goes to the first row's menu button; with no row, to the
+   * empty state's Add category; and to the Retry again if the read failed
+   * again. Focus the reader has put anywhere else stays there.
+   */
+  private focusAfterRetry(): void {
+    focusWhenRendered(
+      this.focus,
+      ['.categories-list button[aria-haspopup="menu"]', 'app-empty-state button', '.load-failed-retry'],
+      { onlyIfDropped: true }
+    );
   }
 
   get filteredCategories(): Category[] {
