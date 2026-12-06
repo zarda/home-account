@@ -179,4 +179,68 @@ describe('OnboardingService', () => {
       expect(quickAdd.openScanReceipt).not.toHaveBeenCalled();
     });
   });
+
+  describe('the first visit, for this page load', () => {
+    it('is nobody before the welcome opens', () => {
+      expect(service.firstVisitFor()).toBeNull();
+      expect(service.isFirstVisit()).toBeFalse();
+    });
+
+    it('is the account the first-run welcome opened for', () => {
+      service.show();
+
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+      expect(service.firstVisitFor()).toBe('user-1');
+      expect(service.isFirstVisit()).toBeTrue();
+    });
+
+    it('stays after the welcome closes and the flag is written', async () => {
+      service.show();
+      afterClosed$.next(undefined);
+      await settle();
+      currentUser.set(userWith({ onboardingCompleted: true }));
+
+      expect(service.firstVisitFor()).toBe('user-1');
+      expect(service.isFirstVisit()).toBeTrue();
+    });
+
+    it('is not set on a degraded profile, which the welcome does not open for by itself', () => {
+      profileDegraded.set(true);
+      expect(service.shouldShow()).toBeFalse();
+
+      service.show();
+
+      expect(service.firstVisitFor()).toBeNull();
+      expect(service.isFirstVisit()).toBeFalse();
+    });
+
+    it('is not set when an account that finished its first run replays the welcome', () => {
+      currentUser.set(userWith({ onboardingCompleted: true }));
+      expect(service.shouldShow()).toBeFalse();
+
+      service.show();
+
+      expect(dialog.open).withContext('the replay').toHaveBeenCalledTimes(1);
+      expect(service.firstVisitFor()).toBeNull();
+      expect(service.isFirstVisit()).toBeFalse();
+    });
+
+    it('is not set by a replay after the first run was already attempted in this load', () => {
+      service.show();
+      currentUser.set(userWith({}, 'user-2'));
+      expect(service.isFirstVisit()).withContext('another account, not yet welcomed').toBeFalse();
+
+      currentUser.set(userWith());
+      service.show();
+
+      expect(service.firstVisitFor()).toBe('user-1');
+    });
+
+    it('is nobody without a signed-in account', () => {
+      service.show();
+      currentUser.set(null);
+
+      expect(service.isFirstVisit()).toBeFalse();
+    });
+  });
 });

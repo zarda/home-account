@@ -6,6 +6,7 @@ import { Timestamp } from '@angular/fire/firestore';
 import { CategoryBreakdownComponent } from './category-breakdown.component';
 import { Transaction, Category } from '../../../models';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { QuickAddService } from '../../../core/services/quick-add.service';
 import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { provideAppCharts } from '../../../core/config/chart.config';
@@ -500,6 +501,11 @@ describe('CategoryBreakdownComponent', () => {
 
   describe("the empty state's sentence, in each catalog's words (real template)", () => {
     async function emptyFor(locale: SupportedLocale, type: 'expense' | 'income'): Promise<string> {
+      const sentence = (await emptyStateFor(locale, type)).querySelector('app-empty-state p');
+      return sentence?.textContent?.trim() ?? '';
+    }
+
+    async function emptyStateFor(locale: SupportedLocale, type: 'expense' | 'income'): Promise<HTMLElement> {
       TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
         imports: [CategoryBreakdownComponent],
@@ -532,8 +538,7 @@ describe('CategoryBreakdownComponent', () => {
       rendered.componentInstance.transactions = [];
       rendered.componentInstance.selectedType.set(type);
       rendered.detectChanges();
-      const sentence = (rendered.nativeElement as HTMLElement).querySelector('app-empty-state p');
-      return sentence?.textContent?.trim() ?? '';
+      return rendered.nativeElement as HTMLElement;
     }
 
     const cases: readonly [SupportedLocale, 'expense' | 'income', string][] = [
@@ -548,6 +553,21 @@ describe('CategoryBreakdownComponent', () => {
     for (const [locale, type, words] of cases) {
       it(`reads "${words}" for an empty ${type} side in ${locale}`, async () => {
         expect(await emptyFor(locale, type)).toBe(words);
+      });
+    }
+
+    for (const [type, title] of [['expense', 'No expenses'], ['income', 'No income']] as const) {
+      it(`titles an empty ${type} side "${title}" and offers Add Transaction, through the quick-add seam`, async () => {
+        const host = await emptyStateFor('en', type);
+        const open = spyOn(TestBed.inject(QuickAddService), 'openAddTransaction');
+
+        const action = host.querySelector<HTMLButtonElement>('app-empty-state button');
+        expect(host.querySelector('app-empty-state h2')?.textContent?.trim()).withContext('its title').toBe(title);
+        expect(action?.textContent?.replace('add', '').trim()).withContext('its words').toBe('Add Transaction');
+
+        action?.click();
+
+        expect(open).toHaveBeenCalledTimes(1);
       });
     }
   });

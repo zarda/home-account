@@ -236,6 +236,18 @@ describe('GoalsComponent empty state CTA', () => {
     expect(component.openAddDialog).toHaveBeenCalled();
   });
 
+  it('names what is loading on the spinner while the goals read is open', () => {
+    component.isLoading.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const spinner = host.querySelector('app-loading-spinner mat-spinner');
+    expect(spinner?.getAttribute('aria-label')).withContext("the spinner's name").toBe('goal.loading');
+    expect(host.querySelector('app-loading-spinner')?.textContent?.trim())
+      .withContext('the words under the spinner')
+      .toBe('goal.loading');
+  });
+
   it("heads the empty state one level under the page's own heading", () => {
     const outline = headingOutline(fixture.nativeElement);
     expect(outline).toEqual(['h2 goal.emptyTitle']);

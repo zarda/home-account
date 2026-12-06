@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { provideAppCharts } from '../../../core/config/chart.config';
 
@@ -303,6 +304,19 @@ describe('ForecastComponent, through its own template', () => {
     expect(empty.textContent).toContain('reports.forecastNoRulesBody');
     expect(el().querySelector('canvas')).toBeNull();
     expect(el().querySelector('.horizon-toggle')).toBeNull();
+  });
+
+  it('offers Add recurring from the empty state, which opens the Recurring tab of Budgets', () => {
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    rules.set([]);
+    fixture.detectChanges();
+
+    const action = el().querySelector<HTMLButtonElement>('app-empty-state button');
+    expect(action?.textContent?.replace('add', '').trim()).withContext('its words').toBe('settings.addRecurringShort');
+
+    action?.click();
+
+    expect(navigate).toHaveBeenCalledOnceWith(['/budgets'], { queryParams: { tab: 'recurring' } });
   });
 
   it("heads the empty state one level under the page's own heading", () => {

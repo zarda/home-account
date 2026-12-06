@@ -168,8 +168,10 @@ The empty states left without a button have no action to offer where they
 stand: an offline or a failed read, a period or a month that holds nothing
 to count, and the insights that need more history.
 
-Every title is in sentence case in en: *No recurring transactions*, not *No
-Recurring Transactions*.
+Every title is in sentence case in en (*No recurring transactions*, not *No
+Recurring Transactions*): `empty-state-titles.spec.ts` lists the keys the
+templates pass as a title and holds each to it, a name such as *AI* aside. A
+new empty state adds its key to that list.
 
 Budgets, Recurring and Goals name what is loading on their spinner
 (`budget.loading`, `settings.loadingRecurring`, `goal.loading`), as the other
