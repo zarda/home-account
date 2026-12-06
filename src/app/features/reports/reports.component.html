@@ -119,11 +119,15 @@
         </ng-template>
         <ng-template matTabContent>
           <div class="tab-content">
-            <app-forecast
-              [transactions]="transactions()"
-              [dateRange]="dateRange()"
-              [currency]="baseCurrency()"
-            />
+            @if (periodReadFailed()) {
+              <app-load-failed [message]="'reports.loadFailed' | translate" (retry)="retry()" />
+            } @else {
+              <app-forecast
+                [transactions]="transactions()"
+                [dateRange]="dateRange()"
+                [currency]="baseCurrency()"
+              />
+            }
           </div>
         </ng-template>
       </mat-tab>

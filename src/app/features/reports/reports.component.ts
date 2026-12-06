@@ -132,8 +132,9 @@ export class ReportsComponent implements OnInit, OnDestroy {
    * another page's: every tab fed by them alone says the read failed, with a
    * Retry, in place of its figures, whatever that list holds. A refusal or an
    * abort never sets it, nor does a stop after the period's own answer, and
-   * each load starts by clearing it. Patterns and the forecast read for
-   * themselves and are drawn as they are.
+   * each load starts by clearing it. Patterns reads for itself and is drawn
+   * as it is. The forecast reads its own occurrences, but its actuals are
+   * the period's rows, so it is held back with the tabs the period feeds.
    */
   readonly periodReadFailed = this.periodFailed.asReadonly();
 

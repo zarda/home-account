@@ -617,7 +617,7 @@ describe("A period's read that fails at its listener (#564)", () => {
   afterEach(closeEveryDialog);
 
   describe('under Reports', () => {
-    const FED = [0, 1, 2];
+    const FED = [0, 1, 2, 4];
     const tabs = (): HTMLElement[] => Array.from(host().querySelectorAll<HTMLElement>('.reports-tabs [role="tab"]'));
     const body = (): HTMLElement => host().querySelector<HTMLElement>('.reports-tabs .mat-mdc-tab-body-active')!;
 
@@ -654,11 +654,7 @@ describe("A period's read that fails at its listener (#564)", () => {
       expect(body().querySelector('app-insights-tab')).withContext('the Patterns tab').not.toBeNull();
       expect(body().querySelector('app-load-failed')).withContext('a failed state under Patterns').toBeNull();
 
-      await openTab(4);
-      expect(body().querySelector('app-forecast')?.textContent)
-        .withContext('the Forecast tab')
-        .toContain(say('reports.forecastNoRulesTitle'));
-      expect(body().querySelector('app-load-failed')).withContext('a failed state under Forecast').toBeNull();
+      expect(host().querySelector('app-forecast')).withContext('a forecast, under any tab').toBeNull();
     });
 
     for (const code of ['aborted', 'permission-denied']) {
@@ -730,7 +726,8 @@ describe("A period's read that fails at its listener (#564)", () => {
 
       await openTab(4);
       expect(tabs()[4].getAttribute('aria-selected')).withContext('the Forecast tab, selected').toBe('true');
-      expect(body().querySelector('app-forecast')).withContext('the Forecast tab').not.toBeNull();
+      expectFailedBody();
+      expect(body().querySelector('app-forecast')).withContext('a forecast under the failed state').toBeNull();
     });
 
     it("opens a second listener on Retry, shows the period's figures and hands focus to the body's first control", async () => {
