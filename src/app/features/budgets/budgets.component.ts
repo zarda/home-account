@@ -93,6 +93,16 @@ export class BudgetsComponent implements OnInit, OnDestroy {
    */
   private readonly leaving = signal<{ id: string; index: number } | null>(null);
 
+  /**
+   * Set when this page opens the add form on an empty list, until the list
+   * holds a budget and the form is out of the way, so that the first budget's
+   * arrival, before or after the form closes, is the only thing that moves
+   * focus here.
+   */
+  private readonly awaitingFirst = signal(false);
+
+  private readonly addFormOpen = signal(false);
+
   budgets = this.budgetService.budgets;
   isLoading = signal(true);
 
@@ -148,6 +158,14 @@ export class BudgetsComponent implements OnInit, OnDestroy {
       const leaving = this.leaving();
       if (!leaving || this.budgets().some(budget => budget.id === leaving.id)) return;
       untracked(() => this.focusPastDeleted(leaving.index));
+    });
+
+    effect(() => {
+      if (!this.awaitingFirst() || this.addFormOpen() || this.budgets().length === 0) return;
+      untracked(() => {
+        this.awaitingFirst.set(false);
+        focusWhenRendered(this.focus, ['.budget-grid .menu-btn'], { onlyIfDropped: true });
+      });
     });
   }
 
@@ -254,7 +272,9 @@ export class BudgetsComponent implements OnInit, OnDestroy {
       data: { mode: 'add' } as BudgetFormDialogData,
     });
 
-    dialogRef.afterClosed().subscribe();
+    if (this.budgets().length === 0) this.awaitingFirst.set(true);
+    this.addFormOpen.set(true);
+    dialogRef.afterClosed().subscribe(() => this.addFormOpen.set(false));
   }
 
   openEditDialog(budget: Budget): void {

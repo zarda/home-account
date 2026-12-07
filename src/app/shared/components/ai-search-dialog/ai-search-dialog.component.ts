@@ -1,4 +1,17 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnDestroy,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -35,6 +48,7 @@ import {
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
 import { NlAnswerCardComponent } from '../nl-answer-card/nl-answer-card.component';
 import { TranslatePipe } from '../../pipes/translate.pipe';
+import { FocusContext, focusWhenRendered } from '../../utils/focus-when-rendered';
 
 /**
  * Global natural-language search dialog, opened from the app header.
@@ -74,6 +88,26 @@ export class AiSearchDialogComponent implements OnInit, OnDestroy {
   private dateFormatService = inject(DateFormatService);
   private answerHistory = inject(SearchAnswerHistoryService);
   private notifications = inject(NotificationService);
+
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
+
+  /**
+   * The record a confirmed delete takes off the preview, and its row's place
+   * among the rows, from the confirm until the answers come back without it.
+   */
+  private readonly leaving = signal<{ id: string; index: number } | null>(null);
+
+  constructor() {
+    effect(() => {
+      const leaving = this.leaving();
+      if (!leaving || this.answerHistory.answers().some(record => record.id === leaving.id)) return;
+      untracked(() => this.focusPastDeleted(leaving.index));
+    });
+  }
 
   query = '';
   isLoading = signal(false);
@@ -217,8 +251,25 @@ export class AiSearchDialogComponent implements OnInit, OnDestroy {
     });
     confirmRef.afterClosed().subscribe(confirmed => {
       if (confirmed) {
+        const index = this.historyPreview().findIndex(listed => listed.id === record.id);
+        this.leaving.set({ id: record.id, index });
         void this.answerHistory.deleteAnswer(record.id);
       }
+    });
+  }
+
+  /**
+   * Hands focus on once a deleted record's row has left the preview: to the
+   * delete of the row now in its place, else of the row before it, else to
+   * the search box. The confirm gives focus back to the row's own delete,
+   * which leaves with the row and drops focus to the document; only then does
+   * it move, and focus the reader has put anywhere else stays there.
+   */
+  private focusPastDeleted(index: number): void {
+    this.leaving.set(null);
+    const deleteOf = (place: number) => `.history-list > li:nth-child(${place}) .history-delete`;
+    focusWhenRendered(this.focus, [deleteOf(index + 1), deleteOf(index), 'input[matInput]'], {
+      onlyIfDropped: true,
     });
   }
 
