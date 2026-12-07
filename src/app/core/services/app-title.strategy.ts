@@ -1,0 +1,38 @@
+import { Injectable, Provider, effect, inject, signal } from '@angular/core';
+import { Title } from '@angular/platform-browser';
+import { RouterStateSnapshot, TitleStrategy } from '@angular/router';
+import { TranslationService } from './translation.service';
+
+/**
+ * Writes the browser tab's title as `<page> · <app's name>` in the reader's
+ * language. A route's `title` is a translation key, so the router hands over
+ * the key and this reads it through the catalog: the effect depends on the
+ * locale and the catalog version, which moves the title with a language
+ * switch and with a catalog that arrives after the page.
+ */
+@Injectable({ providedIn: 'root' })
+export class AppTitleStrategy extends TitleStrategy {
+  private readonly title = inject(Title);
+  private readonly translation = inject(TranslationService);
+  private readonly key = signal<string | undefined>(undefined);
+
+  constructor() {
+    super();
+    effect(() => {
+      this.translation.currentLocale();
+      this.translation.translationsVersion();
+      const key = this.key();
+      const app = this.translation.t('app.title');
+      this.title.setTitle(key ? `${this.translation.t(key)} · ${app}` : app);
+    });
+  }
+
+  override updateTitle(snapshot: RouterStateSnapshot): void {
+    this.key.set(this.buildTitle(snapshot));
+  }
+}
+
+/** The router's own providers beyond `provideRouter(routes)`: the title strategy. */
+export function provideAppRouting(): Provider[] {
+  return [{ provide: TitleStrategy, useExisting: AppTitleStrategy }];
+}
