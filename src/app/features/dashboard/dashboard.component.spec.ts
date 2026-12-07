@@ -3378,5 +3378,24 @@ describe('DashboardComponent', () => {
       expect(distance(header, recapHost)).withContext('header to recap').toBeCloseTo(24, 1);
       expect(distance(recapHost, summary)).withContext('recap to summary').toBeCloseTo(24, 1);
     });
+
+    it("hands focus on to a control on the page once the recap's dismissal takes the card away, never to the document", () => {
+      week.visible.set(true);
+      week.dismiss.and.callFake(() => week.visible.set(false));
+      const fixture = build();
+      fixture.detectChanges();
+      const page = fixture.nativeElement as HTMLElement;
+      const dismissal = part(page, '.recap-dismiss');
+      dismissal.focus();
+      expect(document.activeElement).withContext('precondition: focus on the dismissal').toBe(dismissal);
+
+      dismissal.click();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(page.querySelector('.recap-dismiss')).withContext('the card has gone').toBeNull();
+      expect(document.activeElement).withContext('focus after the dismissal').not.toBe(document.body);
+      expect(page.contains(document.activeElement)).withContext('focus is on the page').toBeTrue();
+    });
   });
 });

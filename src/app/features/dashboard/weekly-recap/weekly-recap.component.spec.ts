@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
@@ -68,6 +68,34 @@ function occurrence(overrides: Partial<RecurringOccurrence> = {}): RecurringOccu
     date: addDays(new Date(), 2),
     ...overrides,
   };
+}
+
+/**
+ * The recap on a page of its own: a heading out of the Tab order, a control
+ * before the recap, and after it, when `followed` holds, text and then a
+ * control inside a section.
+ */
+@Component({
+  standalone: true,
+  imports: [WeeklyRecapComponent],
+  template: `
+    <div class="page">
+      <h1 class="page-title" tabindex="-1">Page</h1>
+      <button type="button" class="elsewhere">Elsewhere</button>
+      <app-weekly-recap [alerts]="[]" [upcoming]="[]" baseCurrency="USD" [categories]="categories" />
+      @if (followed()) {
+        <section>
+          <p>Text</p>
+          <div tabindex="-1">Out of the order</div>
+          <button type="button" class="next">Next</button>
+        </section>
+      }
+    </div>
+  `,
+})
+class RecapOnAPageComponent {
+  readonly followed = signal(true);
+  readonly categories = new Map<string, Category>();
 }
 
 describe('WeeklyRecapComponent', () => {
@@ -430,6 +458,59 @@ describe('WeeklyRecapComponent', () => {
     expect(recap.dismiss)
       .withContext('the sweep reads the dismissed week back out of storage, so one run before the write would re-book what it retires')
       .toHaveBeenCalledBefore(reminders.sweep);
+  });
+
+  describe('where focus goes once the dismissal has taken the card away', () => {
+    let host: ComponentFixture<RecapOnAPageComponent>;
+
+    const page = () => host.nativeElement as HTMLElement;
+    const dismissal = () => page().querySelector<HTMLButtonElement>('.recap-dismiss');
+
+    function mount(followed: boolean): void {
+      recap.dismiss.and.callFake(() => recap.visible.set(false));
+      host = TestBed.createComponent(RecapOnAPageComponent);
+      host.componentInstance.followed.set(followed);
+      host.detectChanges();
+      document.body.appendChild(page());
+    }
+
+    function pressDismissal(): void {
+      dismissal()?.click();
+      host.detectChanges();
+      TestBed.tick();
+    }
+
+    afterEach(() => page().remove());
+
+    it('goes to the first Tab stop after the recap, past text and a heading taken out of the order', () => {
+      mount(true);
+      dismissal()?.focus();
+      expect(document.activeElement).withContext('precondition: focus on the dismissal').toBe(dismissal());
+
+      pressDismissal();
+
+      expect(dismissal()).withContext('the card has gone').toBeNull();
+      expect(document.activeElement).toBe(page().querySelector('.next'));
+    });
+
+    it("goes to the page's heading when nothing after the recap takes a Tab", () => {
+      mount(false);
+      dismissal()?.focus();
+
+      pressDismissal();
+
+      expect(document.activeElement).toBe(page().querySelector('h1.page-title'));
+    });
+
+    it('leaves focus the reader holds elsewhere where it is', () => {
+      mount(true);
+      const elsewhere = page().querySelector<HTMLButtonElement>('.elsewhere');
+      elsewhere?.focus();
+
+      pressDismissal();
+
+      expect(document.activeElement).toBe(elsewhere);
+    });
   });
 
   describe('the dismissal, in the words a reader sees', () => {

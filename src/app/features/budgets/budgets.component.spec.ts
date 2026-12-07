@@ -36,6 +36,7 @@ import {
   headingOutline,
   paintedBackground,
   paintedColor,
+  pressKey,
   pressMenuEntry,
   provideNoMotion,
   ratio,
@@ -373,6 +374,49 @@ describe('BudgetsComponent, through its own template, its three feature children
 
       expect(activeTab()).toBe(2);
       expect(navigate).toHaveBeenCalledTimes(1);
+    });
+
+    it('a tab link that arrives while focus is on a tab moves focus to the tab it opens, so Enter and the arrows start from there', async () => {
+      render();
+      await choose(2);
+      tabHeaders()[2].focus();
+      expect(document.activeElement).withContext('precondition: focus on the Goals tab').toBe(tabHeaders()[2]);
+
+      await follow('recurring');
+
+      expect(activeTab()).withContext('the tab the link opened').toBe(1);
+      expect(document.activeElement).withContext('focus after the link').toBe(tabHeaders()[1]);
+      expect(tabHeaders()[1].getAttribute('tabindex')).withContext("the strip's tab stop").toBe('0');
+
+      async function press(key: () => void): Promise<void> {
+        key();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+
+      await press(() => pressKey(document.activeElement!, 'Enter', { legacyKeyCode: true }));
+      expect(activeTab()).withContext('Enter on the focused tab leaves it chosen').toBe(1);
+
+      await press(() => document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowLeft', keyCode: 37, bubbles: true, cancelable: true })));
+      expect(document.activeElement).withContext('focus after ArrowLeft from the focused tab').toBe(tabHeaders()[0]);
+
+      await press(() => pressKey(document.activeElement!, 'Enter', { legacyKeyCode: true }));
+      expect(activeTab()).withContext('the tab Enter chose, the one before the focused tab').toBe(0);
+    });
+
+    it('a tab link moves no focus that was outside the strip', async () => {
+      render();
+      await choose(2);
+      const heading = el().querySelector('h1.page-title') as HTMLElement;
+      heading.focus();
+      expect(document.activeElement).withContext('precondition: focus on the heading, outside the strip').toBe(heading);
+
+      await follow('recurring');
+
+      expect(activeTab()).withContext('the tab the link opened').toBe(1);
+      expect(document.activeElement).withContext('focus after the link').toBe(heading);
     });
   });
 
