@@ -7,6 +7,7 @@ import { routes } from './app.routes';
 import { authGuard } from './core/guards';
 import { AuthService } from './core/services/auth.service';
 import { AppLockService } from './core/services/app-lock.service';
+import { CATALOGS } from './core/services/testing/catalog-translator';
 import { routedHouseholdId } from './features/household/household-route';
 
 /** Stands in for the household page, whose own spec renders it: here the question is only which instance a URL reaches. */
@@ -56,6 +57,24 @@ describe('the route table', () => {
       return [{ route, path }, ...everyRoute(route.children ?? [], path)];
     });
   }
+
+  it('each of the fourteen routes has a title whose key is present in en, ja and tc', () => {
+    const pages = everyRoute().filter(
+      ({ route }) => route !== layout() && (route.loadComponent || route.component)
+    );
+    const keyIn = (catalog: object, key: string): unknown =>
+      key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], catalog);
+
+    expect(pages.length).toBe(14);
+    for (const { route, path } of pages) {
+      expect(typeof route.title).withContext(path).toBe('string');
+      for (const [tongue, catalog] of Object.entries(CATALOGS)) {
+        expect(typeof keyIn(catalog, route.title as string))
+          .withContext(`${path} in ${tongue}`)
+          .toBe('string');
+      }
+    }
+  });
 
   describe('a move between shell pages', () => {
     let harness: RouterTestingHarness;
