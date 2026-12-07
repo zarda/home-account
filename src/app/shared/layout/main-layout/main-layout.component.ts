@@ -14,8 +14,9 @@ import { DOCUMENT } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { A11yModule } from '@angular/cdk/a11y';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { map } from 'rxjs/operators';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { MatDialog } from '@angular/material/dialog';
+import { map, take } from 'rxjs/operators';
 import { APP_BREAKPOINTS } from '../../../core/layout/breakpoints';
 import { OnboardingService } from '../../../core/services/onboarding.service';
 import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcut.service';
@@ -61,6 +62,7 @@ const BOTTOM_NAV_SHOWN = 'bottom-nav-shown';
 export class MainLayoutComponent {
   private breakpointObserver = inject(BreakpointObserver);
   private onboarding = inject(OnboardingService);
+  private dialog = inject(MatDialog);
   private keyboardShortcuts = inject(KeyboardShortcutService);
   private readonly focus: FocusContext = {
     host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
@@ -134,13 +136,17 @@ export class MainLayoutComponent {
   /**
    * Opens the first-run welcome. It opens over a page with nothing focused,
    * so the dialog has nothing to give focus back to as it closes, and focus
-   * would rest on the document; when it has dropped by the time the close
-   * has rendered, it goes to the page's heading. Focus the close left
-   * anywhere else stays.
+   * would rest on the document. Its add and scan exits open another dialog
+   * from the same close, so the hand-off waits until every dialog has closed
+   * (afterAllClosed answers at once when none is open); when focus has
+   * dropped by the render after that, it goes to the page's heading. Focus
+   * left anywhere else stays.
    */
   private showWelcome(): void {
     this.onboarding.show()?.afterClosed().subscribe(() => {
-      focusWhenRendered(this.focus, 'h1.page-title', { onlyIfDropped: true });
+      this.dialog.afterAllClosed.pipe(take(1), takeUntilDestroyed(this.focus.destroyRef)).subscribe(() => {
+        focusWhenRendered(this.focus, 'h1.page-title', { onlyIfDropped: true });
+      });
     });
   }
 
