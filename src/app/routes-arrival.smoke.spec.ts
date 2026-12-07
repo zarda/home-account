@@ -14,17 +14,19 @@
  * since TestBed boots no app. A new account's first transaction
  * and first budget leave focus on what they added rather than on the page.
  *
- * The title and arrival case serves the real catalogs through
- * HttpTestingController; elsewhere no catalog is served, so every word read
- * is its catalog key. It starts signed out on /login, on the real
- * AuthService, and signs in through the sign-in page's own button, so the
- * first shell page is an arrival too: only Google's popup, which cannot open
- * under Karma, is stood in for, by a custom-token sign-in of the same
- * account against the emulator, made as the service makes its own sign-ins
- * (inside its ownAccountChange, or its listener would take the change for
- * another tab's and reload the page), and the page's own move to /dashboard,
- * the guard and the service's account listener all run as they do in the app.
- * Its harness renders on every application tick, as the app's root does: the
+ * The title and arrival cases, one walking the twelve pages in English and
+ * one in Japanese after a switch on the dashboard, so neither runs long
+ * without reporting, serve the real catalogs through HttpTestingController;
+ * elsewhere no catalog is served, so every word read is its catalog key.
+ * Each starts signed out on /login, on the real AuthService, and signs in
+ * through the sign-in page's own button, so the first shell page is an
+ * arrival too: only Google's popup, which cannot open under Karma, is stood
+ * in for, by a custom-token sign-in of the same account against the
+ * emulator, made as the service makes its own sign-ins (inside its
+ * ownAccountChange, or its listener would take the change for another tab's
+ * and reload the page), and the page's own move to /dashboard, the guard and
+ * the service's account listener all run as they do in the app. Its harness
+ * renders on every application tick, as the app's root does: the
  * page's own move is not the harness's, so nothing else would draw the shell
  * before the tick that runs the arrival's render hook.
  *
@@ -342,116 +344,122 @@ describe('the route table: the guard on every move, titles, arrivals and section
     CASE_TIMEOUT
   );
 
-  it(
-    "titles, announces and focuses the heading of each of the twelve shell pages on arrival, the first reached by signing in on /login, in English and again in Japanese",
-    async () => {
-      const uid = `routes-arrival-walk-${Date.now()}`;
-      const client = await bringOnlineAs(uid);
-      configure(client, { realAuth: true, catalogs: true });
-      const http = TestBed.inject(HttpTestingController);
-      const translation = TestBed.inject(TranslationService);
-      const loadingEnglish = translation.setLocale('en');
-      http.expectOne('/assets/i18n/en.json').flush(CATALOGS.en);
-      await loadingEnglish;
-      const authService = TestBed.inject(AuthService);
-      await waitFor('the signed-out session to settle', () => !authService.isLoading() && !authService.isAuthenticated());
-      const announce = spyOn(TestBed.inject(AnnouncerService), 'announce').and.callThrough();
-      const router = TestBed.inject(Router);
+  for (const inJapanese of [false, true]) {
+    it(
+      inJapanese
+        ? "titles, announces and focuses the heading of each of the twelve shell pages on arrival in Japanese, after a switch on the dashboard reached by signing in on /login retitles it with no navigation"
+        : 'titles, announces and focuses the heading of each of the twelve shell pages on arrival in English, the first reached by signing in on /login',
+      async () => {
+        const uid = `routes-arrival-walk-${inJapanese ? 'ja' : 'en'}-${Date.now()}`;
+        const client = await bringOnlineAs(uid);
+        configure(client, { realAuth: true, catalogs: true });
+        const http = TestBed.inject(HttpTestingController);
+        const translation = TestBed.inject(TranslationService);
+        const loadingEnglish = translation.setLocale('en');
+        http.expectOne('/assets/i18n/en.json').flush(CATALOGS.en);
+        await loadingEnglish;
+        const authService = TestBed.inject(AuthService);
+        await waitFor('the signed-out session to settle', () => !authService.isLoading() && !authService.isAuthenticated());
+        const announce = spyOn(TestBed.inject(AnnouncerService), 'announce').and.callThrough();
+        const router = TestBed.inject(Router);
 
-      const headings = (): HTMLElement[] =>
-        Array.from(harness?.routeNativeElement?.querySelectorAll<HTMLElement>('h1.page-title') ?? []);
+        const headings = (): HTMLElement[] =>
+          Array.from(harness?.routeNativeElement?.querySelectorAll<HTMLElement>('h1.page-title') ?? []);
 
-      /**
-       * Waits until no announcement has been made for a stretch longer than
-       * the live announcer's delay and the queue's gap together, rendering
-       * and ticking all the while, so a second one fired a tick or a turn
-       * after the first is counted.
-       */
-      async function settleAnnouncements(label: string): Promise<void> {
-        const deadline = Date.now() + 10000;
-        for (;;) {
-          const before = announce.calls.count();
-          const quietUntil = Date.now() + ANNOUNCEMENT_GAP_MS + 200;
-          while (Date.now() < quietUntil) {
-            harness?.detectChanges();
-            TestBed.tick();
-            await new Promise(resolve => setTimeout(resolve, 50));
+        /**
+         * Waits until no announcement has been made for a stretch longer than
+         * the live announcer's delay and the queue's gap together, rendering
+         * and ticking all the while, so a second one fired a tick or a turn
+         * after the first is counted.
+         */
+        async function settleAnnouncements(label: string): Promise<void> {
+          const deadline = Date.now() + 10000;
+          for (;;) {
+            const before = announce.calls.count();
+            const quietUntil = Date.now() + ANNOUNCEMENT_GAP_MS + 200;
+            while (Date.now() < quietUntil) {
+              harness?.detectChanges();
+              TestBed.tick();
+              await new Promise(resolve => setTimeout(resolve, 50));
+            }
+            if (announce.calls.count() === before) return;
+            if (Date.now() > deadline) throw new Error(`${label}: the announcer never went quiet`);
           }
-          if (announce.calls.count() === before) return;
-          if (Date.now() > deadline) throw new Error(`${label}: the announcer never went quiet`);
         }
-      }
 
-      /** The checks every arrival gets: one heading, focused, its first span the title's page part and the announced name, said once. */
-      async function expectArrival(url: string, key: string, locale: SupportedLocale): Promise<void> {
-        await waitFor(
-          `${url} (${locale}): its heading drawn and focused`,
-          () => router.url === url && headings().length === 1 && document.activeElement === headings()[0],
-          15000,
-          () => `router at ${router.url}, ${headings().length} headings, focus on ${focused()}`
-        );
-        const name = squeezed(headings()[0].querySelector('span'));
-        expect(name).withContext(`${url} (${locale}): the heading's first span`).toBe(catalogWords(locale, key));
-        expect(document.title)
-          .withContext(`${url} (${locale}): the tab's title, its page part the heading's first span`)
-          .toBe(`${name} · ${catalogWords(locale, 'app.title')}`);
-        await settleAnnouncements(`${url} (${locale})`);
-        expect(announce)
-          .withContext(`${url} (${locale}): the page's name, said on arrival`)
-          .toHaveBeenCalledWith(name, 'polite', 'queue');
-        const said = announce.calls.allArgs().filter(args => args[0] === name).length;
-        if (said !== 1) throw new Error(`${url} (${locale}): its name was said ${said} times, counted once the announcer is quiet; expected once`);
-        expect(document.activeElement).withContext(`${url} (${locale}): focus, still on the heading once things settle`).toBe(headings()[0]);
-      }
+        /** The checks every arrival gets: one heading, focused, its first span the title's page part and the announced name, said once. */
+        async function expectArrival(url: string, key: string, locale: SupportedLocale): Promise<void> {
+          await waitFor(
+            `${url} (${locale}): its heading drawn and focused`,
+            () => router.url === url && headings().length === 1 && document.activeElement === headings()[0],
+            15000,
+            () => `router at ${router.url}, ${headings().length} headings, focus on ${focused()}`
+          );
+          const name = squeezed(headings()[0].querySelector('span'));
+          expect(name).withContext(`${url} (${locale}): the heading's first span`).toBe(catalogWords(locale, key));
+          expect(document.title)
+            .withContext(`${url} (${locale}): the tab's title, its page part the heading's first span`)
+            .toBe(`${name} · ${catalogWords(locale, 'app.title')}`);
+          await settleAnnouncements(`${url} (${locale})`);
+          expect(announce)
+            .withContext(`${url} (${locale}): the page's name, said on arrival`)
+            .toHaveBeenCalledWith(name, 'polite', 'queue');
+          const said = announce.calls.allArgs().filter(args => args[0] === name).length;
+          if (said !== 1) throw new Error(`${url} (${locale}): its name was said ${said} times, counted once the announcer is quiet; expected once`);
+          expect(document.activeElement).withContext(`${url} (${locale}): focus, still on the heading once things settle`).toBe(headings()[0]);
+        }
 
-      async function arriveAt(url: string, key: string, locale: SupportedLocale): Promise<void> {
+        async function arriveAt(url: string, key: string, locale: SupportedLocale): Promise<void> {
+          announce.calls.reset();
+          await harness!.navigateByUrl(url);
+          await expectArrival(url, key, locale);
+        }
+
+        harness = await RouterTestingHarness.create();
+        harness.fixture.autoDetectChanges();
+        await harness.navigateByUrl('/login');
+        const signIn = (): HTMLButtonElement | null => harness?.routeNativeElement?.querySelector<HTMLButtonElement>('button.google-btn') ?? null;
+        await waitFor('/login: the sign-in page, drawn for a signed-out reader', () => router.url === '/login' && !!signIn(), 15000, () => `router at ${router.url}`);
+        expect(document.title).withContext("the sign-in page's title").toBe(`${catalogWords('en', 'auth.pageTitle')} · ${catalogWords('en', 'app.title')}`);
+        await settleAnnouncements('/login');
+        expect(announce).withContext("the first page's name, not said on the app's first load, read once the announcer is quiet").not.toHaveBeenCalled();
+
+        spyOn(authService, 'signInWithGoogle').and.callFake(async () => {
+          await authService['ownAccountChange'](() => signInWithCustomToken(client.auth, emulatorCustomToken(uid)));
+          await waitFor('the session, signed in on the stored profile', () => !authService.isLoading() && authService.currentUser()?.id === uid);
+          return authService.currentUser()!;
+        });
         announce.calls.reset();
-        await harness!.navigateByUrl(url);
-        await expectArrival(url, key, locale);
-      }
+        signIn()!.click();
+        await expectArrival(SHELL_PAGES[0].url, SHELL_PAGES[0].key, 'en');
 
-      harness = await RouterTestingHarness.create();
-      harness.fixture.autoDetectChanges();
-      await harness.navigateByUrl('/login');
-      const signIn = (): HTMLButtonElement | null => harness?.routeNativeElement?.querySelector<HTMLButtonElement>('button.google-btn') ?? null;
-      await waitFor('/login: the sign-in page, drawn for a signed-out reader', () => router.url === '/login' && !!signIn(), 15000, () => `router at ${router.url}`);
-      expect(document.title).withContext("the sign-in page's title").toBe(`${catalogWords('en', 'auth.pageTitle')} · ${catalogWords('en', 'app.title')}`);
-      await settleAnnouncements('/login');
-      expect(announce).withContext("the first page's name, not said on the app's first load, read once the announcer is quiet").not.toHaveBeenCalled();
+        if (!inJapanese) {
+          for (const { url, key } of SHELL_PAGES.slice(1)) {
+            await arriveAt(url, key, 'en');
+          }
+          return;
+        }
 
-      spyOn(authService, 'signInWithGoogle').and.callFake(async () => {
-        await authService['ownAccountChange'](() => signInWithCustomToken(client.auth, emulatorCustomToken(uid)));
-        await waitFor('the session, signed in on the stored profile', () => !authService.isLoading() && authService.currentUser()?.id === uid);
-        return authService.currentUser()!;
-      });
-      announce.calls.reset();
-      signIn()!.click();
-      await expectArrival(SHELL_PAGES[0].url, SHELL_PAGES[0].key, 'en');
+        const switching = translation.setLocale('ja');
+        http.expectOne('/assets/i18n/ja.json').flush(CATALOGS.ja);
+        await switching;
+        const dashboardInJapanese = catalogWords('ja', 'dashboard.title');
+        await waitFor(
+          "the dashboard's title in Japanese, with no navigation",
+          () => document.title === `${dashboardInJapanese} · ${catalogWords('ja', 'app.title')}`,
+          5000,
+          () => `"${document.title}"`
+        );
+        await waitFor("the dashboard's heading in Japanese", () => squeezed(headings()[0]?.querySelector('span')) === dashboardInJapanese);
+        expect(router.url).withContext('the page the switch found').toBe('/dashboard');
 
-      for (const { url, key } of SHELL_PAGES.slice(1)) {
-        await arriveAt(url, key, 'en');
-      }
-
-      await arriveAt(SHELL_PAGES[0].url, SHELL_PAGES[0].key, 'en');
-      const switching = translation.setLocale('ja');
-      http.expectOne('/assets/i18n/ja.json').flush(CATALOGS.ja);
-      await switching;
-      const dashboardInJapanese = catalogWords('ja', 'dashboard.title');
-      await waitFor(
-        "the dashboard's title in Japanese, with no navigation",
-        () => document.title === `${dashboardInJapanese} · ${catalogWords('ja', 'app.title')}`,
-        5000,
-        () => `"${document.title}"`
-      );
-      await waitFor("the dashboard's heading in Japanese", () => squeezed(headings()[0]?.querySelector('span')) === dashboardInJapanese);
-      expect(router.url).withContext('the page the switch found').toBe('/dashboard');
-
-      for (const { url, key } of [...SHELL_PAGES.slice(1), SHELL_PAGES[0]]) {
-        await arriveAt(url, key, 'ja');
-      }
-    },
-    WALK_TIMEOUT
-  );
+        for (const { url, key } of [...SHELL_PAGES.slice(1), SHELL_PAGES[0]]) {
+          await arriveAt(url, key, 'ja');
+        }
+      },
+      WALK_TIMEOUT
+    );
+  }
 
   for (const { id, target } of SECTION_LANDINGS) {
     const kind = STORED_DATA_KINDS.find(candidate => candidate.id === id);
