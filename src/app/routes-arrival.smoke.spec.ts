@@ -16,7 +16,17 @@
  *
  * The title and arrival case serves the real catalogs through
  * HttpTestingController; elsewhere no catalog is served, so every word read
- * is its catalog key.
+ * is its catalog key. It starts signed out on /login, on the real
+ * AuthService, and signs in through the sign-in page's own button, so the
+ * first shell page is an arrival too: only Google's popup, which cannot open
+ * under Karma, is stood in for, by a custom-token sign-in of the same
+ * account against the emulator, made as the service makes its own sign-ins
+ * (inside its ownAccountChange, or its listener would take the change for
+ * another tab's and reload the page), and the page's own move to /dashboard,
+ * the guard and the service's account listener all run as they do in the app.
+ * Its harness renders on every application tick, as the app's root does: the
+ * page's own move is not the harness's, so nothing else would draw the shell
+ * before the tick that runs the arrival's render hook.
  *
  * Runs only under the emulators: `npm run smoke`.
  */
@@ -28,14 +38,14 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
-import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
+import { getAuth, connectAuthEmulator, signInAnonymously, signInWithCustomToken, signOut, Auth } from '@angular/fire/auth';
 import { getFirestore, connectFirestoreEmulator, doc, setDoc, Firestore, Timestamp } from '@angular/fire/firestore';
 import { getStorage, connectStorageEmulator, Storage } from '@angular/fire/storage';
 import { routes } from './app.routes';
 import { provideAppCharts } from './core/config/chart.config';
 import { provideAppDatepicker } from './core/config/datepicker.config';
 import { provideAppDialogs } from './core/config/dialog.config';
-import { AnnouncerService } from './core/services/announcer.service';
+import { ANNOUNCEMENT_GAP_MS, AnnouncerService } from './core/services/announcer.service';
 import { provideAppRouting } from './core/services/app-title.strategy';
 import { AuthService } from './core/services/auth.service';
 import { CurrencyService } from './core/services/currency.service';
@@ -54,6 +64,7 @@ import {
   provideNoMotion
 } from './core/services/testing';
 import { DEFAULT_USER_PREFERENCES } from './models';
+import { emulatorCustomToken } from './core/services/testing/emulator-custom-token';
 import { silenceFirebaseWarnings } from './core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from './core/services/testing/provider-keys';
 
@@ -159,6 +170,37 @@ describe('the route table: the guard on every move, titles, arrivals and section
     connectStorageEmulator(storage, '127.0.0.1', 9199);
     const uid = (await signInAnonymously(auth)).user.uid;
     caseAccount = uid;
+    return { auth, firestore, storage, uid };
+  }
+
+  /**
+   * A client of the case's own against the emulators, signed in by a custom
+   * token as `uid` just long enough to store a profile with onboarding
+   * complete, then signed out, so the case can sign the same account in again.
+   */
+  async function bringOnlineAs(uid: string): Promise<{ auth: Auth; firestore: Firestore; storage: Storage; uid: string }> {
+    const app = initializeApp(
+      { apiKey: 'fake-api-key', projectId: 'demo-home-account', storageBucket: 'demo-home-account.appspot.com' },
+      `routes-arrival-${uid}`
+    );
+    caseApp = app;
+    const auth = getAuth(app);
+    connectAuthEmulator(auth, AUTH_URL, { disableWarnings: true });
+    const firestore = getFirestore(app);
+    connectFirestoreEmulator(firestore, '127.0.0.1', 8080);
+    const storage = getStorage(app);
+    connectStorageEmulator(storage, '127.0.0.1', 9199);
+    await signInWithCustomToken(auth, emulatorCustomToken(uid));
+    caseAccount = uid;
+    const now = Timestamp.now();
+    await setDoc(doc(firestore, 'users', uid), {
+      email: '',
+      displayName: 'Arrival Test',
+      createdAt: now,
+      lastLoginAt: now,
+      preferences: { ...DEFAULT_USER_PREFERENCES, language: 'en', onboardingCompleted: true }
+    });
+    await signOut(auth);
     return { auth, firestore, storage, uid };
   }
 
@@ -301,56 +343,96 @@ describe('the route table: the guard on every move, titles, arrivals and section
   );
 
   it(
-    "titles, announces and focuses the heading of each of the twelve shell pages on arrival, in English and again after a switch to Japanese",
+    "titles, announces and focuses the heading of each of the twelve shell pages on arrival, the first reached by signing in on /login, in English and again in Japanese",
     async () => {
-      configure(await bringOnline('arrival'), { catalogs: true });
+      const uid = `routes-arrival-walk-${Date.now()}`;
+      const client = await bringOnlineAs(uid);
+      configure(client, { realAuth: true, catalogs: true });
       const http = TestBed.inject(HttpTestingController);
       const translation = TestBed.inject(TranslationService);
       const loadingEnglish = translation.setLocale('en');
       http.expectOne('/assets/i18n/en.json').flush(CATALOGS.en);
       await loadingEnglish;
+      const authService = TestBed.inject(AuthService);
+      await waitFor('the signed-out session to settle', () => !authService.isLoading() && !authService.isAuthenticated());
       const announce = spyOn(TestBed.inject(AnnouncerService), 'announce').and.callThrough();
       const router = TestBed.inject(Router);
 
       const headings = (): HTMLElement[] =>
         Array.from(harness?.routeNativeElement?.querySelectorAll<HTMLElement>('h1.page-title') ?? []);
 
-      /** The checks every arrival gets: one heading, focused, its first span the title's page part and the announced name. */
-      async function arriveAt(url: string, key: string, locale: SupportedLocale): Promise<void> {
-        announce.calls.reset();
-        await harness!.navigateByUrl(url);
-        expect(router.url).withContext(`the router, sent to ${url}`).toBe(url);
+      /**
+       * Waits until no announcement has been made for a stretch longer than
+       * the live announcer's delay and the queue's gap together, rendering
+       * and ticking all the while, so a second one fired a tick or a turn
+       * after the first is counted.
+       */
+      async function settleAnnouncements(label: string): Promise<void> {
+        const deadline = Date.now() + 10000;
+        for (;;) {
+          const before = announce.calls.count();
+          const quietUntil = Date.now() + ANNOUNCEMENT_GAP_MS + 200;
+          while (Date.now() < quietUntil) {
+            harness?.detectChanges();
+            TestBed.tick();
+            await new Promise(resolve => setTimeout(resolve, 50));
+          }
+          if (announce.calls.count() === before) return;
+          if (Date.now() > deadline) throw new Error(`${label}: the announcer never went quiet`);
+        }
+      }
+
+      /** The checks every arrival gets: one heading, focused, its first span the title's page part and the announced name, said once. */
+      async function expectArrival(url: string, key: string, locale: SupportedLocale): Promise<void> {
         await waitFor(
           `${url} (${locale}): its heading drawn and focused`,
-          () => headings().length === 1 && document.activeElement === headings()[0],
+          () => router.url === url && headings().length === 1 && document.activeElement === headings()[0],
           15000,
-          () => `${headings().length} headings, focus on ${focused()}`
+          () => `router at ${router.url}, ${headings().length} headings, focus on ${focused()}`
         );
         const name = squeezed(headings()[0].querySelector('span'));
         expect(name).withContext(`${url} (${locale}): the heading's first span`).toBe(catalogWords(locale, key));
         expect(document.title)
           .withContext(`${url} (${locale}): the tab's title, its page part the heading's first span`)
           .toBe(`${name} · ${catalogWords(locale, 'app.title')}`);
+        await settleAnnouncements(`${url} (${locale})`);
         expect(announce)
-          .withContext(`${url} (${locale}): the page's name, said once on arrival`)
+          .withContext(`${url} (${locale}): the page's name, said on arrival`)
           .toHaveBeenCalledWith(name, 'polite', 'queue');
-        expect(announce.calls.allArgs().filter(args => args[0] === name).length)
-          .withContext(`${url} (${locale}): times its name was said`)
-          .toBe(1);
+        const said = announce.calls.allArgs().filter(args => args[0] === name).length;
+        if (said !== 1) throw new Error(`${url} (${locale}): its name was said ${said} times, counted once the announcer is quiet; expected once`);
+        expect(document.activeElement).withContext(`${url} (${locale}): focus, still on the heading once things settle`).toBe(headings()[0]);
+      }
+
+      async function arriveAt(url: string, key: string, locale: SupportedLocale): Promise<void> {
+        announce.calls.reset();
+        await harness!.navigateByUrl(url);
+        await expectArrival(url, key, locale);
       }
 
       harness = await RouterTestingHarness.create();
-      await harness.navigateByUrl('/dashboard');
-      await waitFor('/dashboard: its heading drawn', () => headings().length === 1);
-      expect(document.title).withContext("the first page's title").toBe(`${catalogWords('en', 'dashboard.title')} · ${catalogWords('en', 'app.title')}`);
-      expect(announce.calls.allArgs().some(args => args[0] === catalogWords('en', 'dashboard.title')))
-        .withContext("the first page's name, said on the app's first load")
-        .toBeFalse();
+      harness.fixture.autoDetectChanges();
+      await harness.navigateByUrl('/login');
+      const signIn = (): HTMLButtonElement | null => harness?.routeNativeElement?.querySelector<HTMLButtonElement>('button.google-btn') ?? null;
+      await waitFor('/login: the sign-in page, drawn for a signed-out reader', () => router.url === '/login' && !!signIn(), 15000, () => `router at ${router.url}`);
+      expect(document.title).withContext("the sign-in page's title").toBe(`${catalogWords('en', 'auth.pageTitle')} · ${catalogWords('en', 'app.title')}`);
+      await settleAnnouncements('/login');
+      expect(announce).withContext("the first page's name, not said on the app's first load, read once the announcer is quiet").not.toHaveBeenCalled();
 
-      for (const { url, key } of [...SHELL_PAGES.slice(1), SHELL_PAGES[0]]) {
+      spyOn(authService, 'signInWithGoogle').and.callFake(async () => {
+        await authService['ownAccountChange'](() => signInWithCustomToken(client.auth, emulatorCustomToken(uid)));
+        await waitFor('the session, signed in on the stored profile', () => !authService.isLoading() && authService.currentUser()?.id === uid);
+        return authService.currentUser()!;
+      });
+      announce.calls.reset();
+      signIn()!.click();
+      await expectArrival(SHELL_PAGES[0].url, SHELL_PAGES[0].key, 'en');
+
+      for (const { url, key } of SHELL_PAGES.slice(1)) {
         await arriveAt(url, key, 'en');
       }
 
+      await arriveAt(SHELL_PAGES[0].url, SHELL_PAGES[0].key, 'en');
       const switching = translation.setLocale('ja');
       http.expectOne('/assets/i18n/ja.json').flush(CATALOGS.ja);
       await switching;
@@ -364,7 +446,7 @@ describe('the route table: the guard on every move, titles, arrivals and section
       await waitFor("the dashboard's heading in Japanese", () => squeezed(headings()[0]?.querySelector('span')) === dashboardInJapanese);
       expect(router.url).withContext('the page the switch found').toBe('/dashboard');
 
-      for (const { url, key } of SHELL_PAGES.filter(page => ['/budgets', '/data', '/about', '/transactions'].includes(page.url))) {
+      for (const { url, key } of [...SHELL_PAGES.slice(1), SHELL_PAGES[0]]) {
         await arriveAt(url, key, 'ja');
       }
     },
@@ -462,14 +544,20 @@ describe('the route table: the guard on every move, titles, arrivals and section
         () => `${rows().length} rows, dialog ${document.querySelector('mat-dialog-container') ? 'open' : 'closed'}`
       );
       const row = rows()[0];
+      expect(squeezed(row)).withContext('the new row, holding the description typed').toContain('Corner Bakery');
+      const newRowMenu = (): HTMLElement | null =>
+        row.querySelector<HTMLElement>('.row-menu-btn') ?? row.querySelector<HTMLElement>('.action-btn');
       await waitFor(
         "focus on the new row's menu button",
-        () => !!document.activeElement && row.contains(document.activeElement) && document.activeElement.matches('.row-menu-btn, .action-btn'),
+        () => !!newRowMenu() && document.activeElement === newRowMenu(),
         10000,
         () => `focus on ${focused()}`
       );
       expect(document.activeElement).withContext('focus after the first add').not.toBe(document.body);
-      expect(document.activeElement?.matches('.row-menu-btn, .action-btn')).withContext(`the focused control: ${focused()}`).toBeTrue();
+      expect(document.activeElement)
+        .withContext(`the menu button of the row that holds Corner Bakery, its phone row's .row-menu-btn or its table row's .action-btn; focus on ${focused()}`)
+        .toBe(newRowMenu());
+      expect(document.activeElement?.closest('[data-tx-id]')?.textContent ?? '').withContext('the focused menu\'s row').toContain('Corner Bakery');
 
       const budgets = await open('/budgets', 'app-budgets .mat-mdc-tab-body-active app-empty-state button');
       const createFirst = budgets.querySelector<HTMLButtonElement>('app-budgets .mat-mdc-tab-body-active app-empty-state button')!;
