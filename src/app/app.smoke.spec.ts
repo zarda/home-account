@@ -46,6 +46,7 @@ import { getStorage, connectStorageEmulator, Storage } from '@angular/fire/stora
 import { routes } from './app.routes';
 import { addDays, startOfMonth } from './core/utils/transaction-date.utils';
 import { currentScreenView } from './core/services/analytics-screen-view';
+import { pageFields } from './core/config/analytics.config';
 import { AuthService } from './core/services/auth.service';
 import { CurrencyService } from './core/services/currency.service';
 import { HouseholdService } from './core/services/household.service';
@@ -61,6 +62,7 @@ import {
 } from './core/services/testing/emulator-admin';
 import {
   AUDIT_SCHEMES,
+  CATALOGS,
   MockAuthService,
   accessibleName,
   auditInView,
@@ -519,18 +521,47 @@ describe('App routes (emulator smoke test)', () => {
    * the router fills in only once a lazy route resolves, so a real navigation
    * is what shows a page still reporting its own selector rather than
    * 'unknown'.
+   *
+   * The page title every event carries is read for the router's path, since
+   * the router does not move `window.location` under TestBed: it is the
+   * English words of the title key on the route the page stands on, so a
+   * route added or renamed without its analytics name reports the app's
+   * name instead and fails here.
    */
   function expectScreenName(
     url: string,
     screenClass?: string,
     expected = url.replace(/^\//, '').split('?')[0]
   ): void {
-    const screen = currentScreenView(TestBed.inject(Router));
+    const router = TestBed.inject(Router);
+    const screen = currentScreenView(router);
 
     expect(screen?.screenName).withContext(`screen_name for ${url}`).toBe(expected);
     if (screenClass) {
       expect(screen?.screenClass).withContext(`screen_class for ${url}`).toBe(screenClass);
     }
+    const pathname = router.url.split(/[?#]/)[0];
+    expect(pageFields({ origin: window.location.origin, pathname } as Location).page_title)
+      .withContext(`page_title for ${url}`)
+      .toBe(englishRouteName(router));
+  }
+
+  /** The English words of the title key on the route the router stands on, the leaf's or its nearest ancestor's. */
+  function englishRouteName(router: Router): string {
+    let leaf = router.routerState.snapshot.root;
+    while (leaf.firstChild) leaf = leaf.firstChild;
+    let key: string | undefined;
+    for (let snapshot: typeof leaf | null = leaf; snapshot && !key; snapshot = snapshot.parent) {
+      const title = snapshot.routeConfig?.title;
+      if (typeof title === 'string') key = title;
+    }
+    if (!key) throw new Error(`No titled route at ${router.url}`);
+    const words = key.split('.').reduce<unknown>(
+      (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
+      CATALOGS.en
+    );
+    if (typeof words !== 'string') throw new Error(`No English words for ${key}`);
+    return words;
   }
 
   beforeAll(async () => {
