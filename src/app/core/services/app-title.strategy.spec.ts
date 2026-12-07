@@ -30,6 +30,8 @@ describe('AppTitleStrategy', () => {
   const locales: SupportedLocale[] = ['en', 'ja', 'tc'];
   let before: string;
   let locale: ReturnType<typeof signal<string>>;
+  let version: ReturnType<typeof signal<number>>;
+  let loaded: boolean;
   let harness: RouterTestingHarness;
 
   async function settle(): Promise<void> {
@@ -46,6 +48,8 @@ describe('AppTitleStrategy', () => {
   beforeEach(async () => {
     before = document.title;
     locale = signal<string>('en');
+    version = signal(0);
+    loaded = true;
     TestBed.configureTestingModule({
       providers: [
         provideRouter([...titledStubs(), { path: 'untitled', component: StubPage }]),
@@ -54,7 +58,8 @@ describe('AppTitleStrategy', () => {
           provide: TranslationService,
           useValue: createTranslationStub({
             currentLocale: locale,
-            t: (key, params) => catalogTranslator(locale() as SupportedLocale)(key, params)
+            translationsVersion: version,
+            t: (key, params) => (loaded ? catalogTranslator(locale() as SupportedLocale)(key, params) : key)
           })
         }
       ]
@@ -106,5 +111,42 @@ describe('AppTitleStrategy', () => {
     await open('/about', 'en');
 
     expect(title.getTitle()).toBe('About · Home Account');
+  });
+
+  describe('before the catalog has arrived', () => {
+    const shown = 'Home Account';
+
+    beforeEach(() => {
+      loaded = false;
+      document.title = shown;
+    });
+
+    it('leaves the title as it was while the words are keys', async () => {
+      await open('/budgets', 'en');
+
+      expect(document.title).toBe(shown);
+    });
+
+    it('writes <page> · <app\'s name> once the catalog arrives', async () => {
+      await open('/budgets', 'ja');
+
+      loaded = true;
+      version.update(v => v + 1);
+      await settle();
+
+      const t = catalogTranslator('ja', { strict: true });
+      expect(document.title).toBe(`${t('budget.title')} · ${t('app.title')}`);
+    });
+
+    it('falls back to the app\'s name on a route with no title once the catalog arrives', async () => {
+      await open('/untitled', 'ja');
+      expect(document.title).toBe(shown);
+
+      loaded = true;
+      version.update(v => v + 1);
+      await settle();
+
+      expect(document.title).toBe(catalogTranslator('ja', { strict: true })('app.title'));
+    });
   });
 });
