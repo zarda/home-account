@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
-import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, NO_ERRORS_SCHEMA, signal } from '@angular/core';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 
 import { AppLockComponent } from './app-lock.component';
 import { AnnouncerService } from '../../../core/services/announcer.service';
@@ -12,7 +13,8 @@ import {
   BiometricOutcome,
 } from '../../../core/services/biometric-auth.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { provideNoMotion } from '../../../core/services/testing';
+import { provideAppRouting } from '../../../core/services/app-title.strategy';
+import { createTranslationStub, provideNoMotion } from '../../../core/services/testing';
 
 describe('AppLockComponent', () => {
   let component: AppLockComponent;
@@ -558,5 +560,70 @@ describe('AppLockComponent', () => {
       expect(component.errorKey()).toBeNull();
       expect(component.pin()).toBe('');
     });
+  });
+});
+
+@Component({
+  selector: 'app-lock-arrival-page',
+  standalone: true,
+  template: '<h1 class="page-title" tabindex="-1">Budgets</h1>',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class ShellPageStub {}
+
+describe('AppLockComponent arrived at through the router, with the page arrival running', () => {
+  let harness: RouterTestingHarness;
+  let announcer: jasmine.SpyObj<AnnouncerService>;
+
+  /** Moves to `url` and lets the render after it run its after-render hooks; no whenStable, which the countdown's interval would hold. */
+  async function open(url: string): Promise<void> {
+    await harness.navigateByUrl(url);
+    harness.fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  beforeEach(async () => {
+    announcer = jasmine.createSpyObj<AnnouncerService>('AnnouncerService', ['announce']);
+    const appLock = jasmine.createSpyObj<AppLockService>(
+      'AppLockService',
+      ['unlockWithPin', 'unlockWithBiometrics', 'consumeRedirect', 'blockedForMs', 'clearCredential'],
+      {
+        attemptsExhausted: signal(false),
+        method: signal<AppLockMethod>('pin'),
+        lastBiometricOutcome: signal<BiometricOutcome | null>(null),
+      }
+    );
+    appLock.blockedForMs.and.returnValue(0);
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'budgets', title: 'budget.title', component: ShellPageStub },
+          { path: 'lock', title: 'appLock.title', component: AppLockComponent },
+        ]),
+        provideAppRouting(),
+        { provide: AppLockService, useValue: appLock },
+        { provide: AuthService, useValue: jasmine.createSpyObj<AuthService>('AuthService', ['signOut']) },
+        { provide: PendingDeleteService, useValue: { flushBeforeSignOut: jasmine.createSpy('flushBeforeSignOut') } },
+        {
+          provide: BiometricAuthService,
+          useValue: jasmine.createSpyObj<BiometricAuthService>('BiometricAuthService', [], { biometry: signal('none') }),
+        },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: AnnouncerService, useValue: announcer },
+        provideNoMotion(),
+      ],
+    });
+    harness = await RouterTestingHarness.create();
+  });
+
+  it('keeps focus in the PIN field, the screen named and no heading taking it', async () => {
+    await open('/budgets');
+    (document.querySelector('h1.page-title') as HTMLElement).focus();
+
+    await open('/lock');
+
+    expect(announcer.announce).toHaveBeenCalledWith('appLock.title', 'polite', 'queue');
+    expect(document.activeElement).toBe(document.querySelector('input[name="pin"]'));
   });
 });

@@ -36,6 +36,16 @@ describe('PageHeaderComponent', () => {
     expect(h1.textContent).toContain('t:reports.title');
   });
 
+  it('makes the h1 focusable by the page arrival and keeps it out of the Tab order', () => {
+    const h1: HTMLElement = fixture.nativeElement.querySelector('h1.page-title');
+    expect(h1.getAttribute('tabindex')).toBe('-1');
+    expect(h1.tabIndex).toBe(-1);
+
+    h1.focus();
+
+    expect(document.activeElement).toBe(h1);
+  });
+
   it('renders the translated subtitle when a key is given', () => {
     const subtitle: HTMLElement = fixture.nativeElement.querySelector('.page-subtitle');
     expect(subtitle.textContent).toContain('t:reports.subtitle');
