@@ -299,24 +299,33 @@ to [ADR 0220](ADR/0220-a-link-to-a-section-names-it-with-section-and-the-page-br
   writing, signs out (the router stays on `/dashboard`, since `signOut()`
   moves nobody), moves to `/budgets`, and finds `/login` with no Budgets
   drawn.
-- **Titles and arrival**, on the real `TranslationService`, the catalogs
-  served through `HttpTestingController` and `AnnouncerService.announce`
-  spied through: the first page is titled and not announced; each arrival
-  finds one `h1.page-title`, focused, whose first span is the route key's
-  words, `document.title` reading *<that span> · <app's name>*, and the
-  name announced once, politely and queued. The walk covers the twelve shell
-  pages in English; a switch to Japanese then moves the dashboard's title
-  and heading with no navigation, and four pages are walked again in
+- **Titles and arrival**, on the real `TranslationService` and the real
+  `AuthService`, the catalogs served through `HttpTestingController` and
+  `AnnouncerService.announce` spied through. The walk starts signed out on
+  `/login`, which is titled *Sign in · Home Account* and, as the app's first
+  page, announced by nothing. It signs in through the sign-in page's own
+  button, with only Google's popup, which cannot open under Karma, stood in
+  for by a custom-token sign-in of the same account (`emulatorCustomToken`),
+  so the dashboard it lands on is an arrival too. Each arrival finds one
+  `h1.page-title`, focused, whose first span is the route key's words,
+  `document.title` reading *<that span> · <app's name>*, and the name
+  announced politely and queued, counted once the announcer has been quiet
+  for longer than its own delay and gap, so a second saying a turn later is
+  caught, with focus still on the heading then. The walk covers the twelve
+  shell pages in English; a switch to Japanese moves the dashboard's title
+  and heading with no navigation, and the twelve are walked again in
   Japanese.
 - **Section links**, one case for each data hub row that names a section:
   the row's link is focused and clicked on `/data`, the address carries its
   `?section=`, the target ends up focused, and its top lies below the
   header's bottom and above the scroll container's; Back returns to `/data`.
 - **A first transaction and a first budget** on a new account: focus ends on
-  the new row's menu button, and on the new budget card's.
+  the menu button of the row that holds the description typed, and on the
+  new budget card's.
 
-Every case but the guard's uses `MockAuthService` with onboarding complete,
-so the welcome never opens; every case provides a `PAGE_RELOAD` spy. Its
+The other cases use `MockAuthService` with onboarding complete, and the
+two on the real service store a profile with onboarding complete, so the
+welcome never opens; every case provides a `PAGE_RELOAD` spy. Its
 `waitFor` calls `harness.detectChanges()` and `TestBed.tick()` on each poll,
 so the render hooks behind `focusWhenRendered` run. `afterEach` puts back
 `<html lang>` and `document.title`, which the title strategy writes.
@@ -835,7 +844,7 @@ today:
   sign-in*, the one case that builds the real service, in an injector over
   the case's own client.
 - `routes-arrival.smoke.spec.ts`: a spy in `configure()`, for every case,
-  though only the guard's builds the real service.
+  though only the guard's and the walk's build the real service.
 
 Every other suite provides an `AuthService` double and never builds the
 listener. An eighth that builds the real one must provide the token too.
