@@ -62,7 +62,9 @@ in [`analytics-events.ts`](../src/app/core/config/analytics-events.ts).
 `AnalyticsService` drops any event carrying a parameter it does not recognise
 or a value outside the list, rather than trimming and sending the rest, so a
 call site cannot widen the payload by accident. Screen views additionally carry
-the route path (`transactions`, `import/file`) and the route's English page title.
+the route path (`transactions`, `import/file`), and on the web the route's
+English page title (`Budgets`, `Smart Import`); the iOS app's native transport
+sends no page fields.
 
 **Never sent**: amounts, currencies, merchant or payee names, category names,
 budget names, descriptions, notes, tag names, place names, coordinates, dates,
@@ -227,8 +229,14 @@ Notes:
   from `page_location` regardless. The same holds for the links a
   notification's tap opens: `/dashboard?bill=` (a recurring rule's id) and
   `?recap=` (a week's Monday) report `dashboard` and leave the URL once the
-  page has read them, and `/budgets?tab=budgets` reports `budgets`. None of
-  them carries text a user typed.
+  page has read them, and `/budgets?tab=budgets` reports `budgets`. A data
+  hub row's link names the panel or section it opens, and stays in the URL
+  once read: `/settings?panel=categories` and `?section=security-activity`
+  report `settings`, `/ai?section=category-memory`, `?section=tag-memory` and
+  `?section=api-keys` report `ai`, `/about?section=feedback` reports `about`
+  and `/transactions?section=saved-searches` reports `transactions`
+  ([ADR 0220](ADR/0220-a-link-to-a-section-names-it-with-section-and-the-page-brings-it-into-view-and-hands-it-focus.md)). Each value comes from a fixed list the
+  page declares. None of them carries text a user typed.
 - **`screen_class`** is the element selector of the deepest activated route
   that has a component.
   Note this differs from what `@angular/fire`'s own `ScreenTrackingService`
@@ -239,8 +247,9 @@ Notes:
   `analytics.config.ts` (the column above), in one language whatever the
   reader chose, and `HomeAccount` for a path the table does not list. It is
   sent by the web transport only: the native transport sends no page fields.
-  A `TitleStrategy` now sets `document.title` in the reader's language, which
-  analytics does not read.
+  The app's `TitleStrategy` writes `document.title` in the reader's language
+  ([ADR 0219](ADR/0219-every-route-has-a-title-in-the-readers-language-and-arrival-says-the-pages-name-and-focuses-its-heading.md)); analytics never reads it, so a
+  Japanese reader's *予算 · 家計簿* still reports `Budgets`.
 - Parity between the web and iOS derivations is not guaranteed by the compiler
   — both call `currentScreenView()`, and `app.smoke.spec.ts` asserts the name
   for every page its walkthrough visits against a real activated router

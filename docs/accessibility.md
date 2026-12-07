@@ -43,6 +43,60 @@ name with a `computed` over `TranslationService.t`, as it does its link
 labels, and the bottom nav uses the translate pipe
 ([ADR 0165](ADR/0165-the-period-pickers-are-bounded-unavailable-totals-offer-retry-and-three-smaller-papercuts-close.md)).
 
+## Arriving at a page says its name and focuses its heading
+
+A move to another page used to change what was drawn and nothing else:
+focus stayed on the link that was pressed, or fell to the document when that
+link went with the old page, and a screen reader heard nothing of the page it
+was now on. Now an arrival does three things
+([ADR 0219](ADR/0219-every-route-has-a-title-in-the-readers-language-and-arrival-says-the-pages-name-and-focuses-its-heading.md)):
+
+- **The tab's title names the page**, as `<page> · <app's name>` in the
+  reader's language (*Budgets · Home Account*, *予算 · 家計簿*), and follows a
+  language switch without a navigation. A route's `title` is its page's `h1`
+  key, so the title, the announcement and the heading say one name (`/ai` is
+  *AI Processing*, `/import/file` is *Smart Import*; [routes.md](routes.md)).
+- **The page's name is announced once**, politely and queued
+  (`PageArrivalService`, through `AnnouncerService`), so a page that says its
+  own line on arrival with `'replace'` does not drop it: on `/transactions`
+  the name comes first and the count after it.
+- **Focus goes to the page's heading** once the page has rendered, through
+  `focusWhenRendered`. `app-page-header` draws the `h1` with `tabindex="-1"`,
+  so script can focus it and Tab never stops on it; it shows the app's
+  ordinary `:focus-visible` ring, and the next Tab goes on into the page.
+
+An arrival is a navigation that ends on a different titled route from the one
+before. The app's first page, a change of query alone, `/household` to one of
+its households, and a navigation a guard refuses are none: they say nothing
+and move no focus.
+
+**What does not move focus.** `/login` and `/lock` are announced, and keep
+the focus they place themselves: the lock screen hands focus to its PIN field,
+which a focused heading would take away on every relock, and sign-in's `h1` is
+the app's name, not *Sign in*, so no heading is focused there. Focus stays
+where it is while a dialog is open or focus is inside the overlay container,
+as on the first sign-in, whose welcome opens in the same tick as the arrival.
+A page that lands on one of its own sections claims the arrival
+(`PageArrivalService.claim()`), and the service then says the name and leaves
+focus to the page: a data hub row's `?section=` link
+([data.md](data.md#links-land-on-the-section-not-the-page)) and the
+dashboard's `?bill=` ([dashboard.md](dashboard.md)). A claim is read once the
+page has rendered and is spent with that arrival.
+
+Some screen readers say the name twice, once from the announcement and once
+from the focused heading. Both were chosen, and ADR 0219 records it.
+
+Pinned in `page-arrival.service.spec.ts` (*an arrival at another page*, *a
+navigation that is no arrival*, *a page that claims the arrival* and *focus
+that stays where it is*), in `page-header.component.spec.ts` (the heading's
+`tabindex`), in `app-lock.component.spec.ts` (the real lock screen at `/lock`
+keeps its PIN field focused) and against the emulators in
+`routes-arrival.smoke.spec.ts` ([testing.md](testing.md)). The browser run
+of 2026-12-07 read every page's title, announcement and focused heading in
+English, every page's title in Japanese and Traditional Chinese, and the
+heading's ring in both palettes and under high contrast (journey 149 in
+[e2e.md](e2e.md)).
+
 ## Active state is never conveyed by colour alone
 
 Both navigation surfaces originally expressed "active" as colour plus a font
@@ -1340,7 +1394,12 @@ straight from a render hook until
 and the hand-offs the whole-app audit added, after a delete in six more
 lists, in the PIN form and the lock screen, in the welcome and in the
 camera, and after the budget alert's close
-([ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md)).
+([ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md));
+and since 26.12.192 the weekly recap's dismiss and Smart Search's *Past
+answers*, with two callers that are not components: `PageArrivalService`,
+which focuses a page's heading on arrival, and `landOnSection`
+(`shared/utils/land-on-section.ts`), which brings a linked section into view
+and focuses it.
 A held Enter presses once: the helper drops the repeats of Enter and Space
 held across a hand-off until the key is let go or pressed afresh, so no
 repeat folds the panel Clear all left open or opens the box a close has
@@ -1470,6 +1529,58 @@ focus to the page with the confirm (the audit's row A06,
 each spec holds it, *hands focus to the menu button of the card now in its
 place* in the budgets' and the recurring rules', and its kin in the other
 four.
+
+**Five more actions hand focus on** (#576). Four took away the control that
+held focus and moved nothing, so focus fell to the page; the fifth left focus
+on a tab Enter could no longer choose. Each goes through `focusWhenRendered`
+with `onlyIfDropped`, so focus the reader has put anywhere else stays:
+
+- **A first transaction** added from an empty state lands on the new row's
+  menu button, once the list has refreshed and every dialog has closed
+  (`TransactionsComponent` hands the new id to the list's `rowAdded`, modelled
+  on its `rowBack`). When the filters hide the new row and no row is left, it
+  lands on the empty state's button. Focus a dialog gave back to the page's
+  heading after `?action=add` counts as dropped. When the filters hide the row
+  but other rows are listed, nothing lands and focus stays where the dialog
+  left it.
+- **A first budget** lands on its card's menu button (`.budget-grid
+  .menu-btn`), driven by the list rather than the form's close, since offline
+  the form can close before the write lands.
+- **Clear history** on `/import/history` goes with the list it clears, and
+  lands on the empty state's *Start Import*.
+- **A delete in Smart Search's *Past answers*** lands on the next answer's
+  delete, else the one before, else the search box.
+- **The weekly recap's dismiss** lands on the first Tab stop after the recap,
+  read from beside its empty host as the budget alert's close reads it (the
+  shared `afterElement` in `shared/utils/next-tab-stop.ts`), and on the page's
+  heading when nothing follows. The budget alert's close beside it still lands
+  on the next Tab stop, which is the recap's dismiss when the recap shows; that
+  is left as it is, by choice, and `BudgetAlertBannerComponent.dismiss` says so.
+- **A Budgets tab link** (a budget notification's `/budgets?tab=`) that
+  arrives while focus is on one of the strip's tabs moves focus to the tab it
+  opens, as Reports' already did, so Enter and the arrow keys start from the
+  tab that shows. On Budgets and Reports both, a link that arrives while focus
+  is inside the tab body it takes away hands focus to the tab it opens once
+  the render has settled, where it used to fall to the page. Focus anywhere
+  else, the page's heading included, is left, and a link to the tab already
+  shown moves nothing.
+
+**The welcome's close lands on the heading.** The first-run welcome opens on
+a full load over a page with nothing focused, so it has no control to give
+focus back to, and its close used to leave focus on the page. Now, once the
+close has rendered and only if focus has dropped, the shell hands it to the
+page's `h1` (`MainLayoutComponent`); focus the close left anywhere else
+stays.
+
+Pinned through the real templates in `transactions.component.spec.ts` (*the new
+row after an add*), `budgets.component.spec.ts`,
+`import-history.component.spec.ts`, `ai-search-dialog.component.spec.ts`,
+`weekly-recap.component.spec.ts`, `next-tab-stop.spec.ts`,
+`dashboard.component.spec.ts`, `reports.component.spec.ts` (the link from
+inside a tab's body) and `main-layout.component.spec.ts` (the welcome), and
+against the emulators by
+`routes-arrival.smoke.spec.ts`'s first transaction and first budget. The
+browser run of 2026-12-07 read each landing (journey 152 in [e2e.md](e2e.md)).
 
 ## Nothing focused stays under the Undo notice
 
@@ -3332,6 +3443,14 @@ below.
   carry no role or name, with Retry announcing just before it. None is
   drafted in the audit ledger
   ([ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)).
+- **What arrival and #576 leave.** Sign-in and the lock screen focus no
+  heading on arrival; some screen readers say a page's name twice, once
+  announced and once from the focused heading; a first transaction the
+  filters hide while other rows are listed lands nowhere, and focus stays
+  where the add form left it; the budget alert's close lands on the recap's
+  dismiss when the recap shows, by choice
+  ([ADR 0219](ADR/0219-every-route-has-a-title-in-the-readers-language-and-arrival-says-the-pages-name-and-focuses-its-heading.md)). What a screen reader says on arrival
+  was read in the DOM, not listened to.
 - **The focus indicator's corners were not measured.** The button toggle
   group and the expansion panel clip their overflow with rounded corners,
   and the clip check reads boxes, so a first or last segment's or header's

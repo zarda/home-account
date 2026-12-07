@@ -122,8 +122,10 @@ second tap on the same link is a navigation the router does not ignore
 ([ADR 0191](ADR/0191-sorts-reminders-the-filter-dates-and-an-open-calendar-follow-the-readers-language-the-taxonomy-declares-only-what-is-sent-and-the-budgets-page-follows-its-tab-while-open.md)
 for Budgets,
 [ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)
-for Reports). Reports also moves focus that sits on one of its tabs to the
-tab the link opens; Budgets leaves it on the old tab. Settings expands the
+for Reports). Both move focus that sits on one of their tabs, or inside the
+tab body the link takes away, to the tab the link opens, and leave focus
+anywhere else where it is (#576, [accessibility.md](accessibility.md)).
+Settings expands the
 named panel and closes Preferences, because the accordion is `multi` and
 Preferences is long enough to push the requested panel below the fold; it
 reads `?panel=` once, on arrival, and leaves it in the URL.
@@ -134,6 +136,40 @@ stale link shows the wrong section rather than an empty page. The names are
 checked in both directions: `stored-data.service.spec.ts` asserts every `?tab=`
 value appears in the target page's exported list, and `app.smoke.spec.ts`
 asserts each list still has as many entries as the strip it describes.
+
+**Six rows name a section with `?section=`**, a card or a control inside a
+page rather than a tab or a panel
+([ADR 0220](ADR/0220-a-link-to-a-section-names-it-with-section-and-the-page-brings-it-into-view-and-hands-it-focus.md)). The page reads it once, on arrival,
+and leaves it in the URL, as Settings' `?panel=` is left, so no second
+navigation scrolls the page back to the top. It claims the arrival
+(`PageArrivalService.claim()`), so the page's name is still announced but
+focus goes to the section, not to the page's heading, and the section is
+brought to the top of the view under the fixed header
+(`landOnSection`, smooth unless the reader asks for reduced motion;
+`.main-container`'s `scroll-padding-top` keeps the header off it):
+
+| Row | Link | Lands on |
+|---|---|---|
+| Security activity | `/settings?section=security-activity` | the card's heading, with Preferences opened whatever `?panel=` says |
+| Category memory | `/ai?section=category-memory` | the card's heading |
+| Tag memory | `/ai?section=tag-memory` | the card's heading |
+| API keys | `/ai?section=api-keys` | the *Cloud AI providers* heading |
+| Feedback | `/about?section=feedback` | the card's *Send feedback* button |
+| Saved searches | `/transactions?section=saved-searches` | the filters' search field, its suggestions open when the account has saved or recent searches |
+
+A heading landed on takes `tabindex="-1"`, as the page's own heading does.
+`/ai` lands once its keys have loaded, or their read has failed, so the
+section does not drift as the key fields fill in. On `/transactions` the
+filters open their panel and focus the search field through one public
+method, `openSearch()`, and the field's own focus handler opens the
+suggestions. Each page exports its list (`SETTINGS_SECTIONS`, `AI_SECTIONS`,
+`ABOUT_SECTIONS`, `TRANSACTIONS_SECTIONS`) and reads the value through
+`sectionFromParam`, beside `tabIndexFromParam`; `stored-data.service.spec.ts`
+holds every row's value to its page's list. A value a page does not list
+opens the page in its default shape, with its heading focused as on any
+arrival. The six links are walked against the emulators by
+`routes-arrival.smoke.spec.ts`, which follows each row from `/data`, finds the
+section focused and inside the view, and goes Back to the hub.
 
 The transactions page carries a different-shaped set of its own. `showAll`
 and `date` describe state and persist, as `?panel=` does. `tx` and

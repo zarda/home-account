@@ -311,6 +311,63 @@ delete queued offline at sign-out" and "keeps a waiting delete through a
 sign-out the page did not start, sends nothing, and makes it at the next
 sign-in".
 
+## The guard runs on every page change inside the shell
+
+`authGuard` stands on the shell route twice, as its `canActivate`, which runs
+on entering the shell, and as its `canActivateChild`, which runs on every move
+between the shell's pages ([ADR 0218](ADR/0218-the-sign-in-guard-runs-on-every-page-change-inside-the-shell.md)). Before, only the
+first stood there, so a reader whose session had ended while a shell page was
+open could keep moving between the shell's pages signed out. Now each move
+checks again: a signed-out reader is sent to `/login`, and a locked one has
+the target remembered and is sent to `/lock`, which returns there after the
+unlock. The guard is unchanged: it still calls `router.navigate` and returns
+`false`, and its type says it serves both hooks. A navigation that changes
+the query alone, as the pages' own `?tab=` strips do, does not run it again,
+which is the router's default.
+
+The app's own sign-outs move the reader themselves: Settings' Sign Out, the
+header menu's and the lock screen's each navigate to `/login` once
+`signOut()` has settled, since `signOut()` navigates nowhere.
+
+**A session that ends under an open page**, by another tab's sign-out, a
+revoked or expired token or a disabled account:
+
+- **On the web the page reloads at once**, the reload on an account change
+  the page did not start ([above](#an-account-change-this-page-did-not-start)),
+  and the reloaded page lands on `/login` through `authGuard`. The guard's
+  move between pages covers only the moment before that reload; the browser
+  run of 2026-12-07 ended a session through the SDK under an open page and saw
+  the page reload to `/login` before a page change issued in the same moment
+  had drawn anything.
+- **In the iOS app nothing reloads** (`PAGE_RELOAD` is null there). The reader
+  stays on the page they are on until their next page change, which now lands
+  on `/login`. Nothing watches the session between navigations: a page that
+  left at once would race the three sign-out paths, and ADR 0218 names it as
+  left open.
+
+Pinned in `auth.guard.spec.ts`, in `app.routes.spec.ts`, which runs the real
+route table with stub pages (a reader signed out since the last page lands on
+`/login`, a locked one on `/lock` with the target remembered), and against the
+emulators in `routes-arrival.smoke.spec.ts`, which signs out on the real
+`AuthService` while on `/dashboard`, moves to `/budgets` and finds `/login`
+with no Budgets drawn.
+
+## The sign-in page names no document the app does not show
+
+The notice under *Sign in with Google* used to read *By signing in, you agree
+to our Terms of Service and Privacy Policy.*, and the app shows neither
+document: there is no `/terms` or `/privacy` route. It now says what the app
+does, under a key renamed to match, `auth.signInNotice` in place of
+`auth.termsNotice` ([ADR 0221](ADR/0221-the-sign-in-page-names-no-document-the-app-does-not-show.md)): *Your records are kept
+in your own account and are never sold or shared. Anonymous usage statistics
+are part of the free plan.* Japanese and Traditional Chinese say the same, in
+the voice of About's privacy card, which already states both halves. No
+catalog holds `auth.termsNotice` any more. `login.component.spec.ts` holds the
+words in all three languages; the browser run of 2026-12-07 read the notice at
+320px wide in English, and at text size 1.3 in all three with each catalog's
+words swapped in by hand, diagnostic-grade, with no overflow and no clipping
+(journey 151 in [e2e.md](e2e.md)).
+
 ## The AI providers across an account change
 
 The cloud provider clients are root singletons as well, and they hold a key,
@@ -406,7 +463,9 @@ The reload on an account change the page did not start leaves these open
 - **An account deleted elsewhere** reaches a page only at its next token
   refresh, when the SDK ends the session.
 - **On a device, a session the SDK ends leaves the page mounted**, as it
-  always has, for the reminders' sake.
+  always has, for the reminders' sake, until the reader's next page change,
+  which the shell's guard now sends to `/login`
+  ([above](#the-guard-runs-on-every-page-change-inside-the-shell)).
 - **A `beforeunload` prompt** that cancelled the reload would leave the page
   refusing every later change. None exists today.
 
