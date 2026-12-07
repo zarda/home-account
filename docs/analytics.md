@@ -62,7 +62,7 @@ in [`analytics-events.ts`](../src/app/core/config/analytics-events.ts).
 `AnalyticsService` drops any event carrying a parameter it does not recognise
 or a value outside the list, rather than trimming and sending the rest, so a
 call site cannot widen the payload by accident. Screen views additionally carry
-the route path (`transactions`, `import/file`) and a constant page title.
+the route path (`transactions`, `import/file`) and the route's English page title.
 
 **Never sent**: amounts, currencies, merchant or payee names, category names,
 budget names, descriptions, notes, tag names, place names, coordinates, dates,
@@ -191,23 +191,23 @@ component names, because paths survive minification and are a closed set this
 table can enumerate.
 
 <!-- analytics-screens:start -->
-| Route | `screen_name` | Reached by |
-|---|---|---|
-| `login` | `login` | signed out |
-| `lock` | `lock` | app lock |
-| `dashboard` | `dashboard` | default landing, a bill or recap notification's tap |
-| `transactions` | `transactions` | nav |
-| `budgets` | `budgets` | nav, a budget notification's tap, a bill link the dashboard cannot show |
-| `reports` | `reports` | nav |
-| `settings` | `settings` | nav |
-| `ai` | `ai` | settings |
-| `data` | `data` | sidebar |
-| `household` | `household` | sidebar, settings |
-| `:hid` | `household/:hid` | household switcher |
-| `about` | `about` | sidebar |
-| `search-history` | `search-history` | smart-search dialog |
-| `import/file` | `import/file` | import wizard |
-| `import/history` | `import/history` | import history |
+| Route | `screen_name` | `page_title` | Reached by |
+|---|---|---|---|
+| `login` | `login` | Sign in | signed out |
+| `lock` | `lock` | App Locked | app lock |
+| `dashboard` | `dashboard` | Dashboard | default landing, a bill or recap notification's tap |
+| `transactions` | `transactions` | Transactions | nav |
+| `budgets` | `budgets` | Budgets | nav, a budget notification's tap, a bill link the dashboard cannot show |
+| `reports` | `reports` | Reports | nav |
+| `settings` | `settings` | Settings | nav |
+| `ai` | `ai` | AI Processing | settings |
+| `data` | `data` | Your Data | sidebar |
+| `household` | `household` | Household | sidebar, settings |
+| `:hid` | `household/:hid` | Household | household switcher |
+| `about` | `about` | About | sidebar |
+| `search-history` | `search-history` | Smart Search history | smart-search dialog |
+| `import/file` | `import/file` | Smart Import | import wizard |
+| `import/history` | `import/history` | Import History | import history |
 <!-- analytics-screens:end -->
 
 Notes:
@@ -235,7 +235,12 @@ Notes:
   would produce: it reads the *top-level* activated route, which in this app is
   always `MainLayoutComponent`, so it would report `app-main-layout` for eight
   different pages.
-- **`page_title`** is the constant `HomeAccount`. There is no `TitleStrategy`.
+- **`page_title`** is the route's English name from the fixed table in
+  `analytics.config.ts` (the column above), in one language whatever the
+  reader chose, and `HomeAccount` for a path the table does not list. It is
+  sent by the web transport only: the native transport sends no page fields.
+  A `TitleStrategy` now sets `document.title` in the reader's language, which
+  analytics does not read.
 - Parity between the web and iOS derivations is not guaranteed by the compiler
   — both call `currentScreenView()`, and `app.smoke.spec.ts` asserts the name
   for every page its walkthrough visits against a real activated router

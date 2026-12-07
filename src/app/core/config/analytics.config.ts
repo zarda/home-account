@@ -78,6 +78,29 @@ export const ANALYTICS_CONSENT_DEFAULTS: ConsentSettings = {
 };
 
 /**
+ * The English name of each screen, keyed by the path `pageFields` writes into
+ * page_location. Fixed text, never typed by a user, and the same in every
+ * language the reader chose, so one screen is one row in the reports.
+ */
+export const PAGE_TITLES: Readonly<Record<string, string>> = {
+  '/login': 'Sign in',
+  '/lock': 'App Locked',
+  '/dashboard': 'Dashboard',
+  '/transactions': 'Transactions',
+  '/budgets': 'Budgets',
+  '/reports': 'Reports',
+  '/settings': 'Settings',
+  '/ai': 'AI Processing',
+  '/about': 'About',
+  '/data': 'Your Data',
+  '/household': 'Household',
+  '/household/:hid': 'Household',
+  '/search-history': 'Smart Search history',
+  '/import/file': 'Smart Import',
+  '/import/history': 'Import History',
+};
+
+/**
  * Page fields attached to every event.
  *
  * gtag adds page_location and page_title on its own, and page_location carries
@@ -105,6 +128,12 @@ export const ANALYTICS_CONSENT_DEFAULTS: ConsentSettings = {
  * window both name the same page and nothing lags. Either way the value is a
  * template, so the lag misreports a page and never leaks an id.
  *
+ * page_title is the route's English name from PAGE_TITLES, looked up by the
+ * path as written in page_location, and `HomeAccount` for a path the table
+ * does not list, the root included. It is fixed text in one language whatever
+ * the reader chose, and it never carries anything a user typed. The document's
+ * own title, which follows the reader's language, is not read here.
+ *
  * The household page's `:hid` child (app.routes.ts) names a household, and
  * its id is written as the template, `/household/:hid`, as screen_name
  * reports it: the path is sent, and no id is. This sees only the location,
@@ -119,6 +148,6 @@ export function pageFields(location: Location = window.location): {
   const path = location.pathname.replace(/^\/household\/[^/]+\/?$/, '/household/:hid');
   return {
     page_location: `${location.origin}${path}`,
-    page_title: 'HomeAccount',
+    page_title: PAGE_TITLES[path] ?? 'HomeAccount',
   };
 }

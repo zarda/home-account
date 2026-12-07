@@ -97,9 +97,26 @@ describe('pageFields', () => {
     }
   });
 
-  it('should report a constant page title', () => {
-    const location = { origin: 'https://example.com', pathname: '/about' } as Location;
+  it('should report each routed screen under its English name', () => {
+    const named = (pathname: string) =>
+      pageFields({ origin: 'https://example.com', pathname } as Location).page_title;
 
-    expect(pageFields(location).page_title).toBe('HomeAccount');
+    expect(named('/about')).toBe('About');
+    expect(named('/import/file')).toBe('Smart Import');
+    expect(named('/search-history')).toBe('Smart Search history');
+  });
+
+  it('should report a household page under the Household name whatever its id', () => {
+    const location = { origin: 'https://example.com', pathname: '/household/abc' } as Location;
+
+    expect(pageFields(location).page_title).toBe('Household');
+  });
+
+  it('should report an unknown path and the root as HomeAccount', () => {
+    for (const pathname of ['/', '/nowhere', '/transactions/extra']) {
+      const location = { origin: 'https://example.com', pathname } as Location;
+
+      expect(pageFields(location).page_title).withContext(pathname).toBe('HomeAccount');
+    }
   });
 });
