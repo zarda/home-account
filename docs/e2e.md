@@ -18055,8 +18055,39 @@ import records cleared and three saved answers deleted; and Robin's first
 transaction, *Noodle lunch*, and first budget, *Lunches*. The venue, server
 and emulators, was stopped after this first pass for the fixes.
 
-A second reading, on the final tree with the three fixes, is recorded
-separately; at the time of writing it has not happened yet.
+**The second reading, the same day,** was of the final tree, `15f345cd`,
+after the full ladder: the emulators restarted and seeded again, the origin
+cleaned, the pane shown, 1024px wide, in English. It read the three fixes and
+one screen of each journey.
+
+- **The welcome's close.** As Robin, on the first sign-in's load, Escape left
+  focus on the dashboard's `h1`. As Alex, *Add a transaction* on the last
+  step opened the add form with focus inside it through eight readings 60ms
+  apart, never on the heading under it, and closing the form left focus on
+  the `h1`. Escape did not close the add form; its Close button did.
+- **A tab link from inside a tab's body.** On Budgets, with focus on *Add
+  Goal* in the Goals tab, a link to `?tab=budgets` left focus on the Budgets
+  tab. Reports' first tab has no control to stand on, so its link was read
+  only with focus on the heading, which it left alone; the from-the-body case
+  there stays with its spec.
+- **The title on a full load.** Neither load showed the raw key in the tab;
+  each settled on *Dashboard · Home Account*.
+- **148, 151.** The header menu's Sign Out landed on `/login`, titled *Sign
+  in · Home Account*, said *Sign in*, with the notice and one control.
+- **149.** The sidebar's Budgets with Enter: said once, focus on the `h1`.
+- **150.** The data hub's *Security activity* row with Enter: focus on the
+  section's heading, its top at 161px under the header's 64px, *Settings*
+  said once; Back returned to `/data`.
+- **152.** Read through the two fixes above.
+
+One thing it met and left: *See all* in Smart Search closes the dialog and
+moves to `/search-history`, which is said, but focus returns to the header's
+Smart Search button, the dialog's opener, not to the new page's `h1`. Focus
+is never lost, and it is drafted as a follow-up.
+
+Torn down after it: the server and the emulators stopped, the origin
+cleared (service worker, caches, storage and databases), the session
+records deleted, and the ports check printing nothing.
 
 ### 148. The guard
 
