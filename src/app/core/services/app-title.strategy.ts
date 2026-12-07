@@ -17,7 +17,11 @@ import { TranslationService } from './translation.service';
  * language. A route's `title` is a translation key, so the router hands over
  * the key and this reads it through the catalog: the effect depends on the
  * locale and the catalog version, which moves the title with a language
- * switch and with a catalog that arrives after the page.
+ * switch and with a catalog that arrives after the page. Until both the
+ * app's name and the page's name translate (the catalog answers a key it
+ * does not hold with the key itself), it writes nothing, so the tab keeps
+ * index.html's own title rather than showing a raw key while the catalog
+ * loads.
  */
 @Injectable({ providedIn: 'root' })
 export class AppTitleStrategy extends TitleStrategy {
@@ -32,7 +36,9 @@ export class AppTitleStrategy extends TitleStrategy {
       this.translation.translationsVersion();
       const key = this.key();
       const app = this.translation.t('app.title');
-      this.title.setTitle(key ? `${this.translation.t(key)} · ${app}` : app);
+      const page = key ? this.translation.t(key) : undefined;
+      if (app === 'app.title' || (key && page === key)) return;
+      this.title.setTitle(page ? `${page} · ${app}` : app);
     });
   }
 
