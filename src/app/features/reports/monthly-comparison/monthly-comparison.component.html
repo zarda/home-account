@@ -3,7 +3,10 @@
     icon="bar_chart"
     [headingLevel]="2"
     [title]="'reports.noDataAvailable' | translate"
-    [description]="'reports.addTransactionsToSee' | translate"
+    [description]="'reports.addTransactionsToCompare' | translate"
+    [actionLabel]="'transactions.addTransaction' | translate"
+    actionIcon="add"
+    (action)="addTransaction()"
   />
 } @else {
   <div class="monthly-comparison">

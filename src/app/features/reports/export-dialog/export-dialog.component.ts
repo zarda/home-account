@@ -31,6 +31,9 @@ interface ExportDialogData {
   currency: string;
 }
 
+/** Numbers each dialog's Export reason, so its id is the only one in the document. */
+let hintSeq = 0;
+
 @Component({
   selector: 'app-export-dialog',
   standalone: true,
@@ -100,6 +103,18 @@ export class ExportDialogComponent {
     return this.data.transactions.length;
   }
 
+  /** The id of the line that says why Export is held, which the button names as its description. */
+  readonly hintId = `export-dialog-hint-${++hintSeq}`;
+
+  /**
+   * The dialog was opened over no transactions, which the page's own Export refuses to do: its
+   * Export is disabled yet focusable, with the reason beside it as its description, and exports
+   * nothing.
+   */
+  get nothingToExport(): boolean {
+    return this.transactionCount === 0;
+  }
+
   get dateRangeLabel(): string {
     const locale = this.translationService.getIntlLocale();
     const start = this.data.dateRange.start.toLocaleDateString(locale);
@@ -108,6 +123,7 @@ export class ExportDialogComponent {
   }
 
   async export(): Promise<void> {
+    if (this.nothingToExport) return;
     this.isExporting.set(true);
 
     try {

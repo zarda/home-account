@@ -1,6 +1,7 @@
 import { provideRouter } from '@angular/router';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import {
+  accessibleDescription,
   catalogTranslator,
   computedAs,
   createTranslationStub,
@@ -20,7 +21,7 @@ import {
 } from '../../../core/services/testing';
 import { silenceFirebaseWarnings } from '../../../core/services/testing/silence-firebase-warnings';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { Component, signal, NO_ERRORS_SCHEMA } from '@angular/core';
+import { Component, WritableSignal, signal, NO_ERRORS_SCHEMA } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -29,8 +30,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { DataManagementComponent } from './data-management.component';
-import { ExportService } from '../../../core/services/export.service';
-import { CopiesNotPurgedError, TransactionService } from '../../../core/services/transaction.service';
+import { ExportData, ExportService } from '../../../core/services/export.service';
+import { CopiesNotPurgedError, TransactionMutation, TransactionService } from '../../../core/services/transaction.service';
+import { STORED_DATA_KINDS, StoredDataCounts, StoredDataService } from '../../../core/services/stored-data.service';
 import { ReceiptQuotaService } from '../../../core/services/receipt-quota.service';
 import { CategoryService } from '../../../core/services/category.service';
 import { CurrencyService } from '../../../core/services/currency.service';
@@ -98,9 +100,12 @@ describe('DataManagementComponent', () => {
     mockExportService.importFromCSV.and.returnValue(Promise.resolve([]));
     mockExportService.parseImportedData.and.returnValue([]);
 
-    mockTransactionService = jasmine.createSpyObj('TransactionService', ['addTransaction', 'wipeTransactions', 'exportAll'], {
-      transactions: signal([])
-    });
+    mockTransactionService = jasmine.createSpyObj(
+      'TransactionService',
+      ['addTransaction', 'wipeTransactions', 'exportAll', 'hasIndexedHouseholds'],
+      { transactions: signal([]), lastMutation: signal<TransactionMutation | null>(null) }
+    );
+    mockTransactionService.hasIndexedHouseholds.and.resolveTo(false);
     mockTransactionService.addTransaction.and.returnValue(Promise.resolve('new-id'));
     mockTransactionService.wipeTransactions.and.resolveTo({ deleted: 0, copiesPurged: 0 });
     mockTransactionService.exportAll.and.resolveTo([]);
@@ -164,6 +169,14 @@ describe('DataManagementComponent', () => {
         { provide: NotificationService, useValue: notifications },
         { provide: ExportService, useValue: mockExportService },
         { provide: TransactionService, useValue: mockTransactionService },
+        {
+          provide: StoredDataService,
+          useValue: {
+            kinds: STORED_DATA_KINDS,
+            counts: signal<StoredDataCounts>({}),
+            loadCounts: jasmine.createSpy('loadCounts').and.resolveTo(),
+          },
+        },
         { provide: CategoryService, useValue: mockCategoryService },
         { provide: BudgetService, useValue: mockBudgetService },
         { provide: RecurringService, useValue: mockRecurringService },
@@ -928,6 +941,10 @@ describe('DataManagementComponent, through its own template', () => {
     hasUnlimitedImages: jasmine.Spy;
     imageLimit: jasmine.Spy;
   };
+  let counts: ReturnType<typeof signal<StoredDataCounts>>;
+  let loadCounts: jasmine.Spy;
+  let transactions: jasmine.SpyObj<TransactionService>;
+  let lastMutation: WritableSignal<TransactionMutation | null>;
 
   const el = () => fixture.nativeElement as HTMLElement;
   const text = (selector: string) => el().querySelector(selector)?.textContent?.trim() ?? null;
@@ -965,6 +982,12 @@ describe('DataManagementComponent, through its own template', () => {
       hasUnlimitedImages: jasmine.createSpy('hasUnlimitedImages').and.returnValue(false),
       imageLimit: jasmine.createSpy('imageLimit').and.returnValue(200),
     };
+    counts = signal<StoredDataCounts>({});
+    loadCounts = jasmine.createSpy('loadCounts').and.resolveTo();
+    transactions = spy('TransactionService', ['exportAll', 'addTransaction', 'wipeTransactions']);
+    transactions.hasIndexedHouseholds = jasmine.createSpy('hasIndexedHouseholds').and.resolveTo(false);
+    lastMutation = signal<TransactionMutation | null>(null);
+    Object.assign(transactions, { lastMutation });
 
     await TestBed.configureTestingModule({
       imports: [DataManagementComponent],
@@ -972,7 +995,8 @@ describe('DataManagementComponent, through its own template', () => {
         provideRouter([]),
         { provide: NotificationService, useValue: spy('NotificationService', ['success', 'error', 'info']) },
         { provide: ExportService, useValue: spy('ExportService', ['exportToJSON', 'exportTransactionsToCSV', 'downloadFile', 'parseImportFile']) },
-        { provide: TransactionService, useValue: spy('TransactionService', ['exportAll', 'addTransaction', 'wipeTransactions']) },
+        { provide: TransactionService, useValue: transactions },
+        { provide: StoredDataService, useValue: { kinds: STORED_DATA_KINDS, counts, loadCounts } },
         {
           provide: CategoryService,
           useValue: Object.assign(spy('CategoryService', ['exportAll']), {
@@ -1224,6 +1248,422 @@ describe('DataManagementComponent, through its own template', () => {
     button('receiptImages.manage')?.click();
 
     expect(open).toHaveBeenCalled();
+  });
+
+  describe('an action with nothing to act on', () => {
+    const COUNTABLE = STORED_DATA_KINDS.filter(kind => kind.subcollection !== null).map(kind => kind.id);
+    const everyKindAt = (count: number | null): StoredDataCounts =>
+      Object.fromEntries(COUNTABLE.map(id => [id, count]));
+
+    const fullBackup = () => (Array.from(el().querySelectorAll('.export-btn')) as HTMLButtonElement[])[0];
+    const transactionsCsv = () => (Array.from(el().querySelectorAll('.export-btn')) as HTMLButtonElement[])[1];
+    const manageImages = () => button('receiptImages.manage') as HTMLButtonElement;
+    const deleteAll = () => (Array.from(el().querySelectorAll('.danger-item button')) as HTMLButtonElement[])[0];
+
+    /** The page as the hub mounts it, once its read of the households has settled. */
+    async function mount(): Promise<void> {
+      fixture = TestBed.createComponent(DataManagementComponent);
+      component = fixture.componentInstance;
+      document.body.appendChild(fixture.nativeElement);
+      await settle();
+    }
+
+    async function settle(): Promise<void> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    function expectHeldWith(control: HTMLButtonElement, reason: string, where: string): void {
+      expect(control.getAttribute('aria-disabled')).withContext(`${where}: aria-disabled`).toBe('true');
+      expect(control.disabled).withContext(`${where}: natively disabled, which would take it out of the tab order`).toBeFalse();
+      control.focus();
+      expect(document.activeElement).withContext(`${where}: focus`).toBe(control);
+      const hint = document.getElementById(control.getAttribute('aria-describedby') ?? '');
+      expect(hint?.textContent?.trim()).withContext(`${where}: the reason shown`).toBe(reason);
+      expect(hint?.getBoundingClientRect().height).withContext(`${where}: the reason, drawn`).toBeGreaterThan(0);
+      expect(el().contains(hint)).withContext(`${where}: the reason, on the page`).toBeTrue();
+      expect(accessibleDescription(control)).withContext(`${where}: the description`).toBe(reason);
+    }
+
+    function expectOffered(control: HTMLButtonElement, where: string): void {
+      expect(control.getAttribute('aria-disabled')).withContext(`${where}: aria-disabled`).toBeNull();
+      expect(control.disabled).withContext(`${where}: disabled`).toBeFalse();
+      expect(control.getAttribute('aria-describedby')).withContext(`${where}: a description`).toBeNull();
+    }
+
+    describe('Full Backup', () => {
+      it('is held, with its reason, once every countable kind counts 0', async () => {
+        counts.set(everyKindAt(0));
+        await mount();
+
+        expectHeldWith(fullBackup(), 'settings.nothingToBackUp', 'Full Backup');
+
+        fullBackup().click();
+        await settle();
+        expect(transactions.exportAll).withContext('a backup read').not.toHaveBeenCalled();
+      });
+
+      it('takes no count from secrets, which has none', async () => {
+        expect(COUNTABLE).not.toContain('secrets');
+        counts.set(everyKindAt(0));
+        await mount();
+
+        expect(counts().secrets).toBeUndefined();
+        expectHeldWith(fullBackup(), 'settings.nothingToBackUp', 'Full Backup');
+      });
+
+      for (const kind of COUNTABLE) {
+        it(`stays offered while ${kind} alone holds a record`, async () => {
+          counts.set({ ...everyKindAt(0), [kind]: 1 });
+          await mount();
+
+          expectOffered(fullBackup(), 'Full Backup');
+        });
+      }
+
+      it('stays offered while one count is still loading, and while one is unavailable', async () => {
+        const loading = everyKindAt(0);
+        delete loading.goals;
+        counts.set(loading);
+        await mount();
+        expectOffered(fullBackup(), 'Full Backup, a count loading');
+
+        counts.set({ ...everyKindAt(0), goals: null });
+        fixture.detectChanges();
+        expectOffered(fullBackup(), 'Full Backup, a count unavailable');
+      });
+
+      it('stays offered before any count has landed', async () => {
+        await mount();
+
+        expectOffered(fullBackup(), 'Full Backup');
+        expect(el().querySelector('.action-reason')).withContext('a reason, anywhere').toBeNull();
+      });
+
+      it('still runs for the account deletion that offers a backup, whatever is stored', async () => {
+        counts.set(everyKindAt(0));
+        await mount();
+
+        await component.exportFullBackup();
+
+        expect(transactions.exportAll).toHaveBeenCalledTimes(1);
+      });
+
+      it('is locked outright, as before, while an export runs', async () => {
+        counts.set(everyKindAt(0));
+        await mount();
+        component.isExporting.set(true);
+        fixture.detectChanges();
+
+        expect(fullBackup().disabled).toBeTrue();
+        expect(transactionsCsv().disabled).toBeTrue();
+      });
+    });
+
+    describe('Transactions CSV', () => {
+      it('is held, with its reason, at a ready count of 0, whatever else is stored', async () => {
+        counts.set({ ...everyKindAt(3), transactions: 0 });
+        await mount();
+
+        expectHeldWith(transactionsCsv(), 'settings.noTransactionsToExport', 'Transactions CSV');
+        expectOffered(fullBackup(), 'Full Backup');
+
+        transactionsCsv().click();
+        await component.exportTransactionsCSV();
+        expect(transactions.exportAll).withContext('a read of the rows').not.toHaveBeenCalled();
+      });
+
+      it('stays offered while its count is loading, unavailable, or above 0', async () => {
+        await mount();
+        expectOffered(transactionsCsv(), 'loading');
+
+        counts.set({ transactions: null });
+        fixture.detectChanges();
+        expectOffered(transactionsCsv(), 'unavailable');
+
+        counts.set({ transactions: 2 });
+        fixture.detectChanges();
+        expectOffered(transactionsCsv(), 'two rows');
+      });
+    });
+
+    describe('Manage receipt images', () => {
+      it('is held, with its reason, once the image count is known to be 0', async () => {
+        quota.imageCount.set(0);
+        await mount();
+
+        expectHeldWith(manageImages(), 'receiptImages.noneYet', 'Manage receipt images');
+
+        manageImages().click();
+        await component.openReceiptImageManager();
+        expect(dialog.open).not.toHaveBeenCalled();
+      });
+
+      it('stays offered before the image count is known, and with an image', async () => {
+        await mount();
+        expectOffered(manageImages(), 'before the count');
+
+        quota.imageCount.set(1);
+        fixture.detectChanges();
+        expectOffered(manageImages(), 'one image');
+      });
+    });
+
+    describe('Delete All', () => {
+      it('is held, with its reason, at a ready count of 0 for an account whose index names no household', async () => {
+        counts.set({ transactions: 0 });
+        transactions.hasIndexedHouseholds.and.resolveTo(false);
+        await mount();
+
+        expectHeldWith(deleteAll(), 'settings.noTransactionsToDelete', 'Delete All');
+
+        deleteAll().click();
+        component.deleteAllTransactions();
+        expect(dialog.open).not.toHaveBeenCalled();
+        expect(transactions.wipeTransactions).not.toHaveBeenCalled();
+      });
+
+      const inAHousehold: readonly [string, () => void][] = [
+        ['its index names a household', () => transactions.hasIndexedHouseholds.and.resolveTo(true)],
+        [
+          'the read of its index is still out',
+          () => transactions.hasIndexedHouseholds.and.returnValue(new Promise<boolean>(() => undefined)),
+        ],
+        ['the read of its index failed', () => transactions.hasIndexedHouseholds.and.rejectWith(new Error('unavailable'))],
+      ];
+
+      for (const [state, arrange] of inAHousehold) {
+        it(`stays offered at a ready count of 0 when ${state}, described by what the run does`, async () => {
+          counts.set({ transactions: 0 });
+          arrange();
+          await mount();
+
+          const control = deleteAll();
+          expect(control.getAttribute('aria-disabled')).toBeNull();
+          expect(control.disabled).toBeFalse();
+          const hint = document.getElementById(control.getAttribute('aria-describedby') ?? '');
+          expect(hint?.textContent?.trim()).withContext('the line shown').toBe('settings.deleteAllHouseholdOnly');
+          expect(hint?.getBoundingClientRect().height).withContext('the line, drawn').toBeGreaterThan(0);
+          expect(hint?.closest('.danger-item')).withContext('the line, beside the button').toBe(control.closest('.danger-item'));
+          expect(accessibleDescription(control)).toBe('settings.deleteAllHouseholdOnly');
+        });
+      }
+
+      it('still runs the wipe through both confirms for an account with no rows whose index names a household', async () => {
+        counts.set({ transactions: 0 });
+        transactions.hasIndexedHouseholds.and.resolveTo(true);
+        transactions.wipeTransactions.and.resolveTo({ deleted: 0, copiesPurged: 3 });
+        dialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+        await mount();
+
+        deleteAll().click();
+        await settle();
+
+        expect(dialog.open).withContext('the two confirms').toHaveBeenCalledTimes(2);
+        expect(dialog.open.calls.mostRecent().args[1]?.data).toEqual(jasmine.objectContaining({ requireText: 'DELETE' }));
+        expect(transactions.wipeTransactions).toHaveBeenCalledTimes(1);
+        expect(TestBed.inject(NotificationService).success).toHaveBeenCalledOnceWith('settings.householdCopiesRemoved');
+      });
+
+      it('is offered with no description while the account holds rows, whatever its index names', async () => {
+        counts.set({ transactions: 4 });
+        await mount();
+        expectOffered(deleteAll(), 'no household');
+        expect(el().querySelector('.danger-item .action-reason')).toBeNull();
+      });
+
+      it('is offered with no description while the count is loading or unavailable', async () => {
+        await mount();
+        expectOffered(deleteAll(), 'loading');
+
+        counts.set({ transactions: null });
+        fixture.detectChanges();
+        expectOffered(deleteAll(), 'unavailable');
+      });
+
+      it('leaves Delete account as it was', async () => {
+        counts.set(everyKindAt(0));
+        await mount();
+
+        const deleteAccount = (Array.from(el().querySelectorAll('.danger-item button')) as HTMLButtonElement[])[1];
+        expectOffered(deleteAccount, 'Delete account');
+      });
+    });
+
+    describe('the counts, read again', () => {
+      beforeEach(() => {
+        dialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+      });
+
+      it('after a wipe', async () => {
+        counts.set({ transactions: 4 });
+        transactions.wipeTransactions.and.resolveTo({ deleted: 4, copiesPurged: 0 });
+        await mount();
+        expect(loadCounts).withContext('before the wipe').not.toHaveBeenCalled();
+
+        deleteAll().click();
+        await settle();
+
+        expect(transactions.wipeTransactions).toHaveBeenCalledTimes(1);
+        expect(loadCounts).toHaveBeenCalledTimes(1);
+      });
+
+      it('after a wipe that left copies in a household', async () => {
+        counts.set({ transactions: 4 });
+        transactions.wipeTransactions.and.rejectWith(new CopiesNotPurgedError(4, { cause: new Error('unavailable') }));
+        await mount();
+
+        deleteAll().click();
+        await settle();
+
+        expect(loadCounts).toHaveBeenCalledTimes(1);
+      });
+
+      it('not for a wipe that was never confirmed', async () => {
+        counts.set({ transactions: 4 });
+        dialog.open.and.returnValue({ afterClosed: () => of(false) } as never);
+        await mount();
+
+        deleteAll().click();
+        await settle();
+
+        expect(transactions.wipeTransactions).not.toHaveBeenCalled();
+        expect(loadCounts).not.toHaveBeenCalled();
+      });
+
+      it('after a backup is restored', async () => {
+        backupRestore.restore.and.resolveTo({ transactions: 2, skipped: [] } as never);
+        await mount();
+        component.pendingBackup.set({} as ExportData);
+
+        await component.confirmImport();
+        await settle();
+
+        expect(backupRestore.restore).toHaveBeenCalledTimes(1);
+        expect(loadCounts).toHaveBeenCalledTimes(1);
+      });
+
+      it('after a CSV import', async () => {
+        const exports = TestBed.inject(ExportService) as jasmine.SpyObj<ExportService>;
+        exports.parseImportedData = jasmine.createSpy('parseImportedData').and.returnValue([]);
+        await mount();
+        component.importedTransactions.set([
+          { date: new Date(2026, 0, 2), description: 'Coffee', amount: 4.5, type: 'expense' },
+        ]);
+
+        await component.confirmImport();
+        await settle();
+
+        expect(loadCounts).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('the counts, after a transaction is written or removed while the page is open', () => {
+      it('are not read as the page is built, whatever was written before it', async () => {
+        lastMutation.set({ kind: 'add', id: 'earlier', seq: 7 });
+        counts.set(everyKindAt(0));
+        await mount();
+
+        expect(loadCounts).withContext('a read by the actions, beside the one the hub makes').not.toHaveBeenCalled();
+        expectHeldWith(transactionsCsv(), 'settings.noTransactionsToExport', 'Transactions CSV');
+      });
+
+      it('are read once, and the held actions are offered once the new counts land', async () => {
+        counts.set(everyKindAt(0));
+        await mount();
+        expectHeldWith(fullBackup(), 'settings.nothingToBackUp', 'Full Backup, at zero');
+        expectHeldWith(transactionsCsv(), 'settings.noTransactionsToExport', 'Transactions CSV, at zero');
+        expectHeldWith(deleteAll(), 'settings.noTransactionsToDelete', 'Delete All, at zero');
+        loadCounts.and.callFake(async () => counts.set({ ...everyKindAt(0), transactions: 1 }));
+
+        lastMutation.set({ kind: 'add', id: 'quick-add', seq: 1 });
+        await settle();
+
+        expect(loadCounts).withContext('reads of the counts').toHaveBeenCalledTimes(1);
+        expectOffered(fullBackup(), 'Full Backup, with a row');
+        expectOffered(transactionsCsv(), 'Transactions CSV, with a row');
+        expectOffered(deleteAll(), 'Delete All, with a row');
+      });
+
+      it('are read once more when the last row is removed, and the actions are held again', async () => {
+        counts.set({ ...everyKindAt(0), transactions: 1 });
+        await mount();
+        expectOffered(transactionsCsv(), 'Transactions CSV, with a row');
+        loadCounts.and.callFake(async () => counts.set(everyKindAt(0)));
+
+        lastMutation.set({ kind: 'delete', id: 'only-row', seq: 1 });
+        await settle();
+
+        expect(loadCounts).withContext('reads of the counts').toHaveBeenCalledTimes(1);
+        expectHeldWith(transactionsCsv(), 'settings.noTransactionsToExport', 'Transactions CSV, at zero');
+        expectHeldWith(deleteAll(), 'settings.noTransactionsToDelete', 'Delete All, at zero');
+      });
+
+      it('are read once for each write that follows', async () => {
+        await mount();
+
+        lastMutation.set({ kind: 'add', id: 'first', seq: 1 });
+        await settle();
+        lastMutation.set({ kind: 'update', id: 'first', seq: 2 });
+        await settle();
+
+        expect(loadCounts).withContext('reads of the counts').toHaveBeenCalledTimes(2);
+      });
+
+      it('are not read row by row while an import runs, nor when the account signs out', async () => {
+        await mount();
+        component.isImporting.set(true);
+
+        lastMutation.set({ kind: 'add', id: 'imported', seq: 1 });
+        await settle();
+        expect(loadCounts).withContext('a read for an imported row').not.toHaveBeenCalled();
+
+        component.isImporting.set(false);
+        lastMutation.set(null);
+        await settle();
+        expect(loadCounts).withContext('a read at sign-out').not.toHaveBeenCalled();
+      });
+
+      it('are read once, not twice, by an import whose own rows are the last writes', async () => {
+        const exports = TestBed.inject(ExportService) as jasmine.SpyObj<ExportService>;
+        exports.parseImportedData = jasmine.createSpy('parseImportedData').and.returnValue([
+          { type: 'income', amount: 4.5, currency: 'USD', categoryId: 'salary', description: 'Coffee', date: new Date(2026, 0, 2) },
+        ]);
+        dialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+        transactions.addTransaction.and.callFake(async () => {
+          lastMutation.set({ kind: 'add', id: 'imported', seq: 1 });
+          return 'imported';
+        });
+        await mount();
+        component.importedTransactions.set([
+          { date: new Date(2026, 0, 2), description: 'Coffee', amount: 4.5, type: 'income' },
+        ]);
+
+        await component.confirmImport();
+        await settle();
+
+        expect(transactions.addTransaction).toHaveBeenCalledTimes(1);
+        expect(loadCounts).withContext('reads of the counts').toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('says each reason in English as it was agreed, and holds it in every catalog', () => {
+      const agreed: Record<string, string> = {
+        'settings.nothingToBackUp': 'There is nothing stored to back up yet.',
+        'settings.noTransactionsToExport': 'There are no transactions to export yet.',
+        'receiptImages.noneYet': 'There are no receipt images yet.',
+        'settings.noTransactionsToDelete': 'There are no transactions to delete.',
+        'settings.deleteAllHouseholdOnly':
+          'You have no transactions of your own. Delete All will remove your rows from your households.',
+      };
+      for (const [key, words] of Object.entries(agreed)) {
+        expect(catalogTranslator('en', { strict: true })(key)).toBe(words);
+        for (const locale of ['ja', 'tc'] as const) {
+          expect(catalogTranslator(locale, { strict: true })(key)).withContext(`${locale} ${key}`).not.toBe(words);
+        }
+      }
+    });
   });
 
   describe('a CSV preview date, in each language', () => {

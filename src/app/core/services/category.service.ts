@@ -13,7 +13,7 @@ import {
 } from '../../models';
 import type { LedgerCategorySnapshot } from '../../models';
 import { defaultCategories, mergeCategories } from '../utils/category-merge.utils';
-import { listenerStopped } from '../utils/firebase-error.utils';
+import { listenerStopped, readFailed } from '../utils/firebase-error.utils';
 import type { HouseholdIndexData } from '../utils/household-index.utils';
 
 /**
@@ -67,6 +67,21 @@ export class CategoryService {
     return `users/${userId}/categories`;
   }
 
+  /**
+   * Whether the stop that last ended the categories read was a
+   * failure (readFailed), not a refusal or an abort. Many pages and dialogs
+   * open this read at once, each on a listener of its own, so this is one fact for all of them and holds
+   * only for an instant: a page reads it inside its own `complete` callback,
+   * which RxJS runs synchronously after the catch that set it, and only if
+   * its own subscription never got a `next`. Read anywhere else it may be
+   * another caller's stop. It is never cleared, and it is not a signal: no
+   * template reads it.
+   */
+  get lastStopFailed(): boolean {
+    return this.stopFailed;
+  }
+  private stopFailed = false;
+
   /** Load all categories (user + defaults) */
   loadCategories(): Observable<Category[]> {
     const userId = this.authService.userId();
@@ -78,6 +93,7 @@ export class CategoryService {
     ).pipe(
       catchError(error => {
         listenerStopped('Categories', 'categories')(error);
+        this.stopFailed = readFailed(error);
         return EMPTY;
       }),
       map(userCategories => {

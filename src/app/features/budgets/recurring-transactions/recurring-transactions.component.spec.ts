@@ -27,6 +27,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import type { Rgb } from '../../../core/utils/color-contrast.utils';
 import {
   AUDIT_SCHEMES,
+  catalogTranslationStub,
   channels,
   closeEveryDialog,
   createTranslationStub,
@@ -39,6 +40,7 @@ import {
   provideNoMotion,
   ratio,
   settleAnimations,
+  textLines,
   tokenValue,
   withScheme,
   withTheme,
@@ -547,12 +549,28 @@ describe('RecurringTransactionsComponent', () => {
 
     it('shows the empty state, not a spinner, when the rules read ends before its first list', () => {
       mockRecurringService.getRecurring.and.returnValue(EMPTY);
+      (mockRecurringService as { lastStopFailed: boolean }).lastStopFailed = false;
       fixture = TestBed.createComponent(RecurringTransactionsComponent);
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
 
       expect(host.querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+      expect(host.querySelector('app-load-failed')).withContext('the failed state').toBeNull();
       expect(headingOutline(host)).withContext('the empty state').toEqual(['h2 settings.noRecurring']);
+    });
+
+    it('shows the failed state, not the empty state, when the rules read ends before its first list as a failure', () => {
+      mockRecurringService.getRecurring.and.returnValue(EMPTY);
+      (mockRecurringService as { lastStopFailed: boolean }).lastStopFailed = true;
+      fixture = TestBed.createComponent(RecurringTransactionsComponent);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+      expect(host.querySelector('app-load-failed [role="alert"]')?.textContent?.trim())
+        .withContext('the failed state')
+        .toBe('settings.recurringLoadFailed');
+      expect(host.querySelector('app-empty-state')).withContext('the empty state').toBeNull();
     });
 
     it("heads each card by its rule's name, one level under the page's own heading, as a budget's and a goal's card are", () => {
@@ -972,7 +990,7 @@ describe("RecurringTransactionsComponent, focus after a rule's Delete, confirmed
     answer([]);
 
     const add = el().querySelector<HTMLElement>('app-empty-state button');
-    expect(add?.textContent).withContext("the empty state's button").toContain('settings.addRecurring');
+    expect(add?.textContent).withContext("the empty state's button").toContain('settings.addRecurringShort');
     expect(document.activeElement).withContext("the empty state's Add recurring").toBe(add);
   });
 
@@ -986,4 +1004,106 @@ describe("RecurringTransactionsComponent, focus after a rule's Delete, confirmed
 
     expect(document.activeElement).withContext('Add, where the reader put focus').toBe(add);
   });
+
+  it('names what is loading on the spinner while the rules read is open', () => {
+    fixture = TestBed.createComponent(RecurringTransactionsComponent);
+    fixture.detectChanges();
+
+    const spinner = el().querySelector('app-loading-spinner mat-spinner');
+    expect(spinner?.getAttribute('aria-label')).withContext("the spinner's name").toBe('settings.loadingRecurring');
+    expect(el().querySelector('app-loading-spinner')?.textContent?.trim())
+      .withContext('the words under the spinner')
+      .toBe('settings.loadingRecurring');
+  });
+
+  it('names the add one way: the header button and the empty state both say Add recurring', () => {
+    render([]);
+
+    const header = el().querySelector<HTMLElement>('.section-header .add-btn');
+    const action = el().querySelector<HTMLElement>('app-empty-state button');
+    const words = (button: HTMLElement | null) => button?.textContent?.replace('add', '').trim();
+
+    expect(words(header)).withContext('the header button').toBe('settings.addRecurringShort');
+    expect(words(action)).withContext("the empty state's button").toBe('settings.addRecurringShort');
+  });
+});
+
+describe('RecurringTransactionsComponent, its header at a phone width', () => {
+  const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+  const root = document.documentElement;
+  let scaleBefore = '';
+
+  beforeEach(() => {
+    scaleBefore = root.style.getPropertyValue('--app-font-scale');
+  });
+
+  afterEach(() => {
+    if (scaleBefore) root.style.setProperty('--app-font-scale', scaleBefore);
+    else root.style.removeProperty('--app-font-scale');
+  });
+
+  /** The tab with no rule, `width` px wide: 248px is what a 320px phone leaves it. */
+  async function renderAt(locale: 'en' | 'ja' | 'tc', width = 248): Promise<HTMLElement> {
+    await TestBed.configureTestingModule({
+      imports: [RecurringTransactionsComponent],
+      providers: [
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: RecurringService, useValue: { getRecurring: () => of([]) } },
+        { provide: CategoryService, useValue: { loadCategories: () => of([]) } },
+        { provide: TranslationService, useValue: catalogTranslationStub(locale) },
+        { provide: CurrencyService, useValue: { formatCurrency: (amount: number, code: string) => `${code} ${amount}` } },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(RecurringTransactionsComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.width = `${width}px`;
+    host.style.fontFamily = FACE;
+    for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
+      host.style.setProperty(token, FACE);
+    }
+    fixture.detectChanges();
+    return host;
+  }
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    for (const scale of ['1', '1.3'] as const) {
+      it(`keeps Add recurring 40px tall, its label on one line and inside the tab, in ${locale} at scale ${scale}`, async () => {
+        root.style.setProperty('--app-font-scale', scale);
+        const host = await renderAt(locale);
+
+        const button = host.querySelector<HTMLElement>('.section-header .add-btn');
+        const label = button?.querySelector<HTMLElement>('.mdc-button__label') ?? null;
+        expect(button).withContext('Add recurring renders in the header').not.toBeNull();
+        expect(label).withContext("Add recurring's label").not.toBeNull();
+        if (!button || !label) return;
+
+        expect(textLines(label)).withContext(`${locale} at ${scale}: label lines`).toBe(1);
+        expect(button.getBoundingClientRect().height).withContext(`${locale} at ${scale}: height, px`).toBe(40);
+        expect(button.getBoundingClientRect().left)
+          .withContext(`${locale} at ${scale}: Add recurring starts inside the tab`)
+          .toBeGreaterThanOrEqual(host.getBoundingClientRect().left - 0.5);
+        expect(button.getBoundingClientRect().right)
+          .withContext(`${locale} at ${scale}: Add recurring ends inside the tab`)
+          .toBeLessThanOrEqual(host.getBoundingClientRect().right + 0.5);
+        expect(host.scrollWidth)
+          .withContext(`${locale} at ${scale}: nothing runs past the tab`)
+          .toBeLessThanOrEqual(Math.ceil(host.getBoundingClientRect().width));
+      });
+
+      it(`keeps the header's sentence to three lines at most beside or above Add recurring in ${locale} at scale ${scale}`, async () => {
+        root.style.setProperty('--app-font-scale', scale);
+        const host = await renderAt(locale);
+
+        const sentence = host.querySelector<HTMLElement>('.section-description');
+        expect(sentence).withContext('the sentence renders').not.toBeNull();
+        if (!sentence) return;
+
+        expect(textLines(sentence)).withContext(`${locale} at ${scale}: sentence lines`).toBeLessThanOrEqual(3);
+      });
+    }
+  }
 });

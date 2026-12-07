@@ -399,6 +399,50 @@ describe('MainLayoutComponent, through its own template, its header, sidebar, bo
   const noticeContainer = (): HTMLElement =>
     document.querySelector<HTMLElement>('.mat-mdc-snack-bar-container')!;
 
+  describe('the offline line', () => {
+    const container = () => el().querySelector('.main-container') as HTMLElement;
+    const offlineLine = () => el().querySelector('app-offline-line') as HTMLElement;
+    const page = () => el().querySelector('.content-wrapper') as HTMLElement;
+
+    for (const [layout, active] of [
+      ['the docked layout', [DESKTOP]],
+      ['the overlay layout on a tablet', [TABLET]],
+      ['the overlay layout on a phone', [MOBILE]],
+    ] as const) {
+      it(`stands first in the page's scroller, straight before the routed page, in ${layout}`, () => {
+        at([...active]);
+
+        expect(el().querySelectorAll('app-offline-line').length).toBe(1);
+        expect(container().firstElementChild).toBe(offlineLine());
+        expect(offlineLine().nextElementSibling).toBe(page());
+        expect(page().querySelector('router-outlet')).not.toBeNull();
+      });
+    }
+
+    it("shares the routed page's column: its inline padding, its width cap and its centring", () => {
+      at([DESKTOP]);
+      const line = getComputedStyle(offlineLine());
+      const column = getComputedStyle(page());
+
+      expect(line.display).toBe('block');
+      expect(line.paddingLeft).toBe(column.paddingLeft);
+      expect(line.paddingRight).toBe(column.paddingRight);
+      expect(line.maxWidth).toBe(column.maxWidth);
+      expect(offlineLine().getBoundingClientRect().left).toBeCloseTo(page().getBoundingClientRect().left, 1);
+      expect(offlineLine().getBoundingClientRect().right).toBeCloseTo(page().getBoundingClientRect().right, 1);
+    });
+
+    it('takes no room while it has nothing to say, and stands off the header by the page\'s own padding once it does', () => {
+      at([DESKTOP]);
+      expect(offlineLine().getBoundingClientRect().height).withContext('online').toBe(0);
+
+      offlineLine().classList.add('offline-line-shown');
+
+      expect(getComputedStyle(offlineLine()).paddingTop).toBe(getComputedStyle(page()).paddingTop);
+      expect(getComputedStyle(offlineLine()).paddingBottom).toBe('0px');
+    });
+  });
+
   it('docks the sidebar on desktop and opens no modal drawer', () => {
     fixture.detectChanges();
 

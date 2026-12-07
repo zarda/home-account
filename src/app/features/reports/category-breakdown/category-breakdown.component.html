@@ -34,6 +34,9 @@
       [headingLevel]="2"
       [title]="selectedType() === 'expense' ? ('reports.noExpenses' | translate) : ('reports.noIncome' | translate)"
       [description]="(selectedType() === 'expense' ? 'reports.noExpenseTransactionsForPeriod' : 'reports.noIncomeTransactionsForPeriod') | translate"
+      [actionLabel]="'transactions.addTransaction' | translate"
+      actionIcon="add"
+      (action)="addTransaction()"
     />
   } @else {
     <app-spending-chart

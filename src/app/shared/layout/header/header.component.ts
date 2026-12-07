@@ -6,20 +6,18 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../../core/services/auth.service';
 import { PendingDeleteService } from '../../../core/services/pending-delete.service';
+import { SmartSearchOpenerService } from '../../../core/services/smart-search-opener.service';
 import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcut.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { accountDisplayName } from '../../../core/utils/person-name.utils';
 import { APP_BREAKPOINTS } from '../../../core/layout/breakpoints';
-import { AiSearchDialogComponent } from '../../components/ai-search-dialog/ai-search-dialog.component';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 import { FitTextDirective } from '../../directives/fit-text.directive';
 import { filter, map, Subscription } from 'rxjs';
-import { dialogSize } from '../../../core/config/dialog.config';
 
 /** localStorage key: the '?' hint was retired on this device. */
 const SHORTCUTS_HINT_KEY = 'homeaccount.shortcuts-hint-dismissed';
@@ -59,7 +57,7 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private ngZone = inject(NgZone);
   private breakpointObserver = inject(BreakpointObserver);
-  private dialog = inject(MatDialog);
+  private smartSearch = inject(SmartSearchOpenerService);
   private keyboardShortcuts = inject(KeyboardShortcutService);
   private translation = inject(TranslationService);
   private lastScrollY = 0;
@@ -243,9 +241,7 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   openSearchDialog(): void {
-    this.dialog.open(AiSearchDialogComponent, {
-      ...dialogSize('roomy'),
-    });
+    this.smartSearch.open();
   }
 
   async logout(): Promise<void> {

@@ -1,4 +1,4 @@
-import { Injectable, inject, EnvironmentInjector, runInInjectionContext } from '@angular/core';
+import { Injectable, inject, signal, untracked, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import {
   Firestore,
   collection,
@@ -38,7 +38,8 @@ import {
   runTransaction,
   Transaction as FirestoreTransaction
 } from '@angular/fire/firestore';
-import { Observable } from 'rxjs';
+import { Observable, Subscriber } from 'rxjs';
+import { errorCode } from '../utils/firebase-error.utils';
 
 export interface QueryOptions {
   where?: { field: string; op: WhereFilterOp; value: unknown }[];
@@ -166,10 +167,38 @@ export function aggregateTotalsOf(fields: AggregateFields, data: AggregateTotals
   };
 }
 
+/**
+ * What a listener ends with when it is asked of a client known to have shut
+ * down: an error carrying the SDK's own code for a terminated client.
+ */
+function clientShutDown(): Error {
+  return Object.assign(new Error('The Firestore client has shut down; reload the page to read again.'), {
+    code: 'failed-precondition'
+  });
+}
+
 @Injectable({ providedIn: 'root' })
 export class FirestoreService {
   private firestore = inject(Firestore);
   private injector = inject(EnvironmentInjector);
+  private gone = signal(false);
+
+  /**
+   * True once this page's Firestore client has shut down, as it does when
+   * the site's storage is cleared under the open page (#594). Learned from
+   * the two signs the SDK gives: an open listener ending `aborted`, which
+   * only the shutdown causes, and a listener refused as it opens with
+   * `failed-precondition`, the SDK's "client has already been terminated".
+   * The SDK gives the second sign only for a client that was terminated: on
+   * one whose storage was cleared, a listener opened afterwards neither
+   * answers nor fails. So once this is true the four `subscribeTo*` reads
+   * no longer ask the SDK and end at once with `failed-precondition`
+   * instead, and both shutdowns look the same to every page: its own
+   * failed state, never a spinner. One-shot reads and writes are not
+   * guarded here. It never turns false again: only a reload brings a new
+   * client.
+   */
+  readonly clientGone = this.gone.asReadonly();
 
   /** The collection at `path`, cast to `T` with nothing checked. */
   getCollectionRef<T = DocumentData>(path: string): CollectionReference<T> {
@@ -322,58 +351,82 @@ export class FirestoreService {
     return aggregateTotalsOf(fields, snapshot.data());
   }
 
+  /**
+   * One live listener as an Observable. `open` attaches it and answers with
+   * the SDK's unsubscribe; it hands a failure to `stopped`, which ends the
+   * stream with it. Both ways a listener can show that the client has shut
+   * down set `clientGone` before the stream errors, so a subscriber's error
+   * callback already reads it true: `stopped` on `aborted`, and a refusal to
+   * open at all, thrown as `failed-precondition`. The throw is passed on,
+   * and the Observable delivers it as the stream's error.
+   *
+   * On a client already known gone `open` is never called: the SDK would
+   * leave the listener unanswered for good when the shutdown was the
+   * storage being cleared. The stream ends instead with a
+   * `failed-precondition` of this helper's own, thrown from the same place
+   * and so delivered the same way as the SDK's refusal on a terminated
+   * client, before the subscribe returns.
+   */
+  private listener<T>(
+    open: (subscriber: Subscriber<T>, stopped: (error: unknown) => void) => () => void
+  ): Observable<T> {
+    return new Observable<T>((subscriber) => {
+      if (untracked(this.gone)) throw clientShutDown();
+      return runInInjectionContext(this.injector, () => {
+        try {
+          const unsubscribe = open(subscriber, (error) => {
+            if (errorCode(error) === 'aborted') this.gone.set(true);
+            subscriber.error(error);
+          });
+          return () => unsubscribe();
+        } catch (error) {
+          if (errorCode(error) === 'failed-precondition') this.gone.set(true);
+          throw error;
+        }
+      });
+    });
+  }
+
   /** Real-time subscription to a collection */
   subscribeToCollection<T>(
     collectionPath: string,
     options?: QueryOptions
   ): Observable<T[]> {
-    return new Observable<T[]>((subscriber) => {
-      return runInInjectionContext(this.injector, () => {
-        const collectionRef = collection(this.firestore, collectionPath);
-        const constraints = this.buildQueryConstraints(options);
-        const q = query(collectionRef, ...constraints);
+    return this.listener<T[]>((subscriber, stopped) => {
+      const collectionRef = collection(this.firestore, collectionPath);
+      const constraints = this.buildQueryConstraints(options);
+      const q = query(collectionRef, ...constraints);
 
-        const unsubscribe = onSnapshot(
-          q,
-          (snapshot: QuerySnapshot) => {
-            const data = snapshot.docs.map(doc => ({
-              id: doc.id,
-              ...doc.data()
-            })) as T[];
-            subscriber.next(data);
-          },
-          (error) => {
-            subscriber.error(error);
-          }
-        );
-
-        return () => unsubscribe();
-      });
+      return onSnapshot(
+        q,
+        (snapshot: QuerySnapshot) => {
+          const data = snapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+          })) as T[];
+          subscriber.next(data);
+        },
+        stopped
+      );
     });
   }
 
   /** Real-time subscription to a single document */
   subscribeToDocument<T>(path: string): Observable<T | null> {
-    return new Observable<T | null>((subscriber) => {
-      return runInInjectionContext(this.injector, () => {
-        const docRef = doc(this.firestore, path);
+    return this.listener<T | null>((subscriber, stopped) => {
+      const docRef = doc(this.firestore, path);
 
-        const unsubscribe = onSnapshot(
-          docRef,
-          (snapshot) => {
-            if (snapshot.exists()) {
-              subscriber.next({ id: snapshot.id, ...snapshot.data() } as T);
-            } else {
-              subscriber.next(null);
-            }
-          },
-          (error) => {
-            subscriber.error(error);
+      return onSnapshot(
+        docRef,
+        (snapshot) => {
+          if (snapshot.exists()) {
+            subscriber.next({ id: snapshot.id, ...snapshot.data() } as T);
+          } else {
+            subscriber.next(null);
           }
-        );
-
-        return () => unsubscribe();
-      });
+        },
+        stopped
+      );
     });
   }
 
@@ -389,27 +442,21 @@ export class FirestoreService {
    * unchanged.
    */
   subscribeToDocumentWithMetadata<T>(path: string): Observable<DocumentWithMetadata<T>> {
-    return new Observable<DocumentWithMetadata<T>>((subscriber) => {
-      return runInInjectionContext(this.injector, () => {
-        const docRef = doc(this.firestore, path);
+    return this.listener<DocumentWithMetadata<T>>((subscriber, stopped) => {
+      const docRef = doc(this.firestore, path);
 
-        const unsubscribe = onSnapshot(
-          docRef,
-          { includeMetadataChanges: true },
-          (snapshot) => {
-            subscriber.next({
-              data: snapshot.exists() ? ({ id: snapshot.id, ...snapshot.data() } as T) : null,
-              fromCache: snapshot.metadata.fromCache,
-              hasPendingWrites: snapshot.metadata.hasPendingWrites
-            });
-          },
-          (error) => {
-            subscriber.error(error);
-          }
-        );
-
-        return () => unsubscribe();
-      });
+      return onSnapshot(
+        docRef,
+        { includeMetadataChanges: true },
+        (snapshot) => {
+          subscriber.next({
+            data: snapshot.exists() ? ({ id: snapshot.id, ...snapshot.data() } as T) : null,
+            fromCache: snapshot.metadata.fromCache,
+            hasPendingWrites: snapshot.metadata.hasPendingWrites
+          });
+        },
+        stopped
+      );
     });
   }
 
@@ -427,27 +474,21 @@ export class FirestoreService {
     collectionPath: string,
     options?: QueryOptions
   ): Observable<CollectionWithMetadata<T>> {
-    return new Observable<CollectionWithMetadata<T>>((subscriber) => {
-      return runInInjectionContext(this.injector, () => {
-        const q = query(collection(this.firestore, collectionPath), ...this.buildQueryConstraints(options));
+    return this.listener<CollectionWithMetadata<T>>((subscriber, stopped) => {
+      const q = query(collection(this.firestore, collectionPath), ...this.buildQueryConstraints(options));
 
-        const unsubscribe = onSnapshot(
-          q,
-          { includeMetadataChanges: true },
-          (snapshot: QuerySnapshot) => {
-            subscriber.next({
-              docs: snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as T[],
-              fromCache: snapshot.metadata.fromCache,
-              hasPendingWrites: snapshot.metadata.hasPendingWrites
-            });
-          },
-          (error) => {
-            subscriber.error(error);
-          }
-        );
-
-        return () => unsubscribe();
-      });
+      return onSnapshot(
+        q,
+        { includeMetadataChanges: true },
+        (snapshot: QuerySnapshot) => {
+          subscriber.next({
+            docs: snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as T[],
+            fromCache: snapshot.metadata.fromCache,
+            hasPendingWrites: snapshot.metadata.hasPendingWrites
+          });
+        },
+        stopped
+      );
     });
   }
 

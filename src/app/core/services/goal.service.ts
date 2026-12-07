@@ -3,7 +3,7 @@ import { deleteField } from '@angular/fire/firestore';
 import { EMPTY, Observable, catchError, map, of } from 'rxjs';
 import { FirestoreService, QueryOptions } from './firestore.service';
 import { AuthService } from './auth.service';
-import { listenerStopped } from '../utils/firebase-error.utils';
+import { listenerStopped, readFailed } from '../utils/firebase-error.utils';
 import { roundMoney } from '../utils/transaction-aggregation.utils';
 import { CreateGoalDTO, Goal, Transaction } from '../../models';
 
@@ -57,6 +57,21 @@ export class GoalService {
   }
 
   /**
+   * Whether the stop that last ended the goals read was a
+   * failure (readFailed), not a refusal or an abort. Many pages and dialogs
+   * open this read at once, each on a listener of its own, so this is one fact for all of them and holds
+   * only for an instant: a page reads it inside its own `complete` callback,
+   * which RxJS runs synchronously after the catch that set it, and only if
+   * its own subscription never got a `next`. Read anywhere else it may be
+   * another caller's stop. It is never cleared, and it is not a signal: no
+   * template reads it.
+   */
+  get lastStopFailed(): boolean {
+    return this.stopFailed;
+  }
+  private stopFailed = false;
+
+  /**
    * Live list; publishes the signal. Callers own the subscription (ADR 0009).
    * A listener that stops ends the stream as a completion (listenerStopped),
    * with the signal as it last stood and isLoading lowered; the next call
@@ -73,6 +88,7 @@ export class GoalService {
         catchError(error => {
           listenerStopped('Goals', 'goals')(error);
           this.isLoading.set(false);
+          this.stopFailed = readFailed(error);
           return EMPTY;
         }),
         map(goals => {

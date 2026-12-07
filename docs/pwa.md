@@ -22,7 +22,7 @@ which amends it again.
 
 | Member | What it answers | Read by |
 |---|---|---|
-| `isOnline` | Whether the connection carries traffic, not only whether the device has a network interface | Every caller that queues, defers or refuses work offline: the offline queue, the camera capture, the import and AI services, the households, the exchange-rate retry and more |
+| `isOnline` | Whether the connection carries traffic, not only whether the device has a network interface | Every caller that queues, defers or refuses work offline: the offline queue, the camera capture, the import and AI services, the households, the exchange-rate retry and more; the shell's offline line and a form's pending save, which only say it ([below](#the-shells-offline-line)) |
 | `refreshOnlineStatus()` | Probes now, and resolves to the answer | The service itself, on `online`, on a return to the tab and on its own retry; a caller about to do something expensive may await it first |
 | `isStandalone` | Whether the app is running installed | The camera capture, About |
 | `isIOS` | Whether the device is an iPhone, iPod or iPad, iPadOS included | The camera capture, About |
@@ -59,6 +59,51 @@ hotel portal, or on a connection throttled to nothing, it stays true, so
 - **While the probe alone says offline**, it retries on a backoff from 5 to
   60 seconds, and stops once anything says online. No timer runs while the
   connection is healthy.
+
+## The shell's offline line
+
+While `isOnline()` is false the shell says so once, above every page it
+frames (#588,
+[ADR 0215](ADR/0215-the-shell-says-offline-once-and-a-save-that-waits-says-so-and-may-be-closed.md)).
+`OfflineLineComponent` (`shared/layout/offline-line`) is the first element
+of the shell's scroller, `.main-container`, straight before the routed
+page, in the docked and the overlay layout alike:
+
+- Its paragraph, `p.offline-line`, carries `role="status"` and is **always
+  in the page**. Online it is empty and takes no room. Offline it holds a
+  `cloud_off` icon with `aria-hidden` and `shell.offline`: *You're offline.
+  What's shown may be out of date, and changes are saved when the
+  connection returns.* A screen reader announces what arrives in a region
+  it already knows, and can miss a region that arrives with its words in
+  it, so the words come and go inside the region.
+- The host carries `offline-line-shown` only while offline. The line's
+  look hangs on that class, and so does the shell's padding above it, so an
+  empty line adds no gap under the header.
+- It shares the routed page's column: the same inline padding, width cap
+  and centring ([layout.md](layout.md)).
+
+A page adds no offline line of its own. Two say something the shell's
+sentence does not, each in a status region of its own, and keep it:
+`/household` (`household.offline`, that household changes need a
+connection) and `/ai`, whose line under the provider cards
+(`aiPage.offlineWarning`) says a scanned image will be queued. `/ai`'s
+*Offline* badge is gone; its status line still reads *Offline* when
+nothing can read a receipt.
+
+### A save that waits
+
+Offline, Firestore queues a write and leaves its promise pending until the
+server answers, so a form that awaits its write stays open and submitting.
+`pendingSave()` (`core/utils/pending-save.ts`) reads `isOnline()` for the
+three forms that do, the budget form, the transaction form and the
+feedback dialog: the submit button stays enabled and focused, carries
+`aria-busy` and reads *Saving… waiting for a connection*
+(`common.savingWaiting`; the feedback dialog's own is *Sending… waiting for
+a connection*), the words are announced once, *Cancel* reads *Close*, and
+closing shows a notice that the save will land when the connection returns.
+The transaction form says *waiting* only once its row's write has been
+handed to Firestore. [page-states.md](page-states.md#a-save-that-waits) is
+the reference for a form that adopts it.
 
 ## Running installed
 
@@ -158,6 +203,16 @@ and on **Sync Now** on the AI settings page
 - In the browser, the card was driven with a dispatched
   `beforeinstallprompt` carrying a stubbed `prompt()`: one prompt, the card
   gone, focus on the feedback button.
+- The offline line: `offline-line.component.spec.ts` (the region empty
+  online, filled and emptied in en, ja and tc, the words wrapping in a
+  280px host at text size 1.3), `main-layout.component.spec.ts`'s *the
+  offline line* (its place in both layouts and its column), and
+  `app.smoke.spec.ts`, which reads the empty status region as the first
+  element of the scroller on every route it walks. The pending save:
+  `pending-save.spec.ts`, the three forms' *a save that waits for a
+  connection* describes, and `page-states.smoke.spec.ts`, which saves a
+  budget with the SDK's network disabled. Journey 144 in
+  [e2e.md](e2e.md) reads both in a browser.
 
 ## Known gaps
 
@@ -180,3 +235,10 @@ and on **Sync Now** on the AI settings page
 - **In the native app the probe only confirms.** It fetches a path relative
   to the page, which the app's bundled web server answers whatever the radio
   is doing, so there `isOnline` follows `navigator.onLine`.
+- **The offline line reads `isOnline`, not Firestore.** A connection the
+  probe reaches and Firestore cannot use shows no line, and a write can
+  still be waiting after `isOnline` has turned true again.
+- **Offline, `/household` shows two lines** that open with the same
+  sentence, the shell's and its own (ADR 0215).
+- **What a screen reader says as the line arrives was not heard.** The
+  region and its contents are read in the DOM.

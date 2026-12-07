@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 141.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 147.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -702,9 +702,12 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 141 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 147 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
-with them.
+with them. Journeys 142 to 147 write one budget and three transactions, add
+and delete a row on Robin's account, and skip the welcome for two accounts;
+journey 143 also deletes the origin's Firestore database in the browser,
+which the next load makes again.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -2469,7 +2472,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 141 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 147 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -3322,6 +3325,12 @@ here. Both are gitignored.
 | 139 | Dialogs: a phone's width, and a named cap above it (emulators; diagnostic-grade) | Ten dialog doors at left 0 and the window's width at 320 to 599px and at their named caps at 600 and 768px, the only proof of the phone rule's cascade; the amount over its currency with every label whole in the budget form and the goal form | in-pane only |
 | 140 | One page frame (emulators; diagnostic-grade) | Twelve routes' first block at the shell's edge and 280px wide at 320px, one title, the reading pages 800px wide and left-aligned at 1440px; the three totals in a row from a 712px strip; all 91 category names in the app's own face; a goal card's figures on the card | in-pane only |
 | 141 | Phone rows (emulators; diagnostic-grade) | The bottom bar at a true 320px and the largest text with *Add* 48px and round and every label whole, the period strip with 年 at 40px, and the four toggle groups inside their rows with whole words, in three languages in the app's own face | in-pane only |
+| 142 | A read that fails says so (emulators; diagnostic-grade) | With every collection listener made to end *unavailable*, a failed state with an alert and a described *Retry* on eight surfaces, no spinner, no empty state and no figure of zero; *Retry* loading each and handing focus on; nothing said over a refusal; the dashboard's Recent Transactions card with a failed state and a *Retry* of its own | in-pane only |
+| 143 | A client that shut down (emulators) | With the origin's Firestore database deleted under the page, the Spending Patterns tab offering *Reload page*, which reloads; a period changed on Reports drawing its tabs and a failed state, never a spinner; *Export* held | in-pane only |
+| 144 | Offline, and a save that waits (emulators) | One status line in the shell on eleven routes, empty online; `/household` keeping its own and `/ai` without its badge; a budget and a transaction saved with the SDK's network disabled reading *Saving… waiting for a connection*, closing on *Close* with a notice, and stored once the network returns | in-pane only |
+| 145 | A new account's words (emulators) | Robin's first dashboard greeting *Welcome, Robin* and Alex's after a reload *Welcome back, Alex*; `/transactions` reading *No transactions yet* in three languages, the adjust-filters words during a delete's Undo window and none yet after it | in-pane only |
+| 146 | Empty states, one shape (emulators) | Every empty state on a new account with a sentence-case title, a sentence that ends with its stop and a button that does what it says, in three languages at 320px and text size 1.3; the page headed *Budgets* | in-pane only |
+| 147 | Actions with nothing to act on (emulators) | On a new account `/data`'s *Transactions CSV*, *Manage receipt images* and *Delete All* and Reports' *Export* held with a reason each and still focusable, *Full Backup* offered; each offered once a row exists | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -10862,8 +10871,9 @@ through its `MatDatepickerInput`, whose field is private, as above.
    `mat-form-field-invalid`. **Pass:** *請輸入有效的日期。* and `true`: a day that does not exist is
    refused with the catalog's sentence in the account's language, where the
    browser's parser would have rolled it into March. Cancel the dialog.
-8. **A recurring rule's cleared start.** On `/budgets?tab=recurring`, open
-   **Add Recurring Transaction** and fill its name, amount and category, so
+8. **A recurring rule's cleared start.** On `/budgets?tab=recurring`, press
+   the tab's add button (`settings.addRecurringShort`, 新增定期), which opens
+   the *Add Recurring Transaction* form, and fill its name, amount and category, so
    that the start date is the one thing holding **建立**. Wrap
    `console.error` first, with
    `window.__errors101 = 0; const raise = console.error; console.error = (...args) => { window.__errors101++; raise(...args); };`.
@@ -14889,8 +14899,8 @@ const read = (selector, root = document) => [...root.querySelectorAll(selector)]
    [before, box.getAttribute('aria-label')];
    ```
 
-   **Pass:** `[['Search transactions', 'Search transactions...'], 'Search transactions']`:
-   named in the placeholder's words without its dots, and still named with
+   **Pass:** `[['Search transactions', 'Search transactions…'], 'Search transactions']`:
+   named in the placeholder's words without its ellipsis, and still named with
    the placeholder gone; *取引を検索* in Japanese, *搜尋交易* in Traditional
    Chinese. A reload puts the placeholder back. Type *Parking* into the box
    and click **Save search**, both real; flush, and with
@@ -17674,6 +17684,314 @@ label fitted by `appFitText` is read after a drawn frame.
 Not read: the transaction form's doubt flag, which no seeded transaction
 carries. That form does not take the narrow rule, and its type group read
 280px in its 280px row.
+
+**The first run of journeys 142 to 147, on 2026-12-06,** drove them in the
+desktop browser pane against the emulators without the functions emulator,
+on the household and audit seeds, as Robin and as Alex, in the order 145,
+146, 147, 142, 143, 144. The pane was shown. The run met three defects,
+and each was fixed with a spec that failed first:
+
+- **A period changed on Reports after the shutdown hung behind *Loading
+  report data…*,** the tab strip gone and Spending Patterns out of reach. A
+  listener opened on a client that shut down this way neither answered nor
+  failed. `FirestoreService` now ends every listener opened on a client it
+  knows gone at once, with `failed-precondition` (journey 143's step 3).
+- **The dashboard's Recent Transactions card read *No transactions yet*
+  over its own failed read,** and the period's *Retry* did not open that
+  read again. The card now has a failed state and a *Retry* of its own, and
+  the period's *Retry* opens both (journey 142's step 5).
+- **Three empty-state sentences ended without a full stop:** the
+  dashboard's recent card's, its donut's and the adjust-filters words. They
+  are fixed, and a spec now holds every empty-state sentence to a terminal
+  mark in three languages (journey 146's step 1).
+
+A second run the same day, in the same venue, on the tree with the three
+fixes, read each fix again and passed: journey 143's steps 2 and 3, and
+journey 142's step 5. It also ran the audit's probes
+([ledger-2026-11.md](ui-audit/ledger-2026-11.md#the-columns)) on the
+dashboard in its failed state with the offline line shown, in dark: P1 and
+P2 named nothing; P9 named nothing in dark, dark high contrast, light high
+contrast and light; P3 named three controls, none of them new: the
+header's palette button, a header button and the budget alert banner's
+*View* link.
+
+Neither run drove: the category manager's failed state, whose categories
+the shell has loaded before the page opens; the three loading lines of
+journey 146, gone on the emulators before they can be read; and a
+household member with no row of their own running *Delete All*, for which
+the seeds hold no account. The unit specs hold all three. The new surfaces
+were read at 320px and text size 1.3 in three languages; they were not
+read one by one at 375, 1024 and 1440px or in each theme beyond the probe
+run above.
+
+The runs wrote, into the emulators only: a budget named *Journey 144
+offline*; three transactions, two of them named *Journey 144 tx* and
+*Journey 144 tx two*; a row on Robin's account, added and deleted; and the
+welcome skipped for Robin and for Alex. The teardown cleared the origin,
+stopped the server and the emulators, and deleted the session records.
+
+### 142. A read that fails says so
+
+**Emulators**, as Alex, in English
+([ADR 0214](ADR/0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md)).
+No listener can be made to fail on the emulators by a setting, so the
+failure is a stand-in at the app's one door to a collection listener, and
+the readings are diagnostic-grade. The stand-in is put on the page's own
+`FirestoreService`, reached from the header:
+
+```js
+const store = ng.getComponent(document.querySelector('app-header'))
+  .authService.securityLog.firestoreService;
+window.__real142 = store.subscribeToCollection;
+window.__code142 = 'unavailable';
+const Stream = store.subscribeToCollection('users/none/none').constructor;
+store.subscribeToCollection = () => new Stream(subscriber => {
+  queueMicrotask(() => subscriber.error({ code: window.__code142 }));
+});
+```
+
+The first call only borrows the Observable class the app was built with:
+a listener is opened when its stream is subscribed, and this one never is.
+
+and lifted with
+
+```js
+const store = ng.getComponent(document.querySelector('app-header'))
+  .authService.securityLog.firestoreService;
+store.subscribeToCollection = window.__real142;
+```
+
+A page already open keeps the listeners it has; each surface is opened by
+the router after the stand-in is in place.
+
+1. **The failed state.** With the stand-in in place open, in turn,
+   `/budgets` and its *Recurring* and *Goals* tabs, `/reports` and its
+   *Forecast* tab, `/dashboard`, `/import/history` and `/search-history`.
+   **Pass:** each shows one sentence in a `role="alert"` element and a
+   *Retry* button whose `aria-describedby` is that element: *Couldn't load
+   budgets*, *Couldn't load recurring transactions*, *Couldn't load goals*,
+   *Couldn't load report data* on Reports and again under its *Forecast*
+   tab, *Couldn't load this period's figures*, *Couldn't load import
+   history* and *Couldn't load saved answers*. No spinner and no empty
+   state stands beside any, and the dashboard draws no total. The stand-in
+   fails the period's read with the rest, so the *Forecast* tab shows the
+   period's sentence and draws no forecast; *Couldn't load the forecast*
+   stands only where the rules read fails under a period that answered,
+   which this stand-in cannot arrange and `failed-reads.spec.ts` holds.
+2. **Retry.** Lift the stand-in, then press *Retry* on each. **Pass:** the
+   failed state is gone on all eight and the rows are drawn. Focus lands on
+   the first control of what loaded: on Budgets *More actions for Board
+   games*, on Recurring *More actions for Netflix*, on Goals *Edit Concert
+   tickets*, on Reports the selected tab's label, on Forecast a control of
+   the forecast the period's *Retry* brought back or the tab's own label,
+   on the dashboard the *This Month* toggle, on import history the
+   first row's *Delete*, and on search history the first answer.
+3. **A refusal is not a failure.** Set `window.__code142 =
+   'permission-denied'` with the stand-in in place and open the surfaces
+   of step 1 again. **Pass:** none shows a failed state.
+4. **A read that fails again.** With the stand-in back on `unavailable`,
+   press *Retry* on `/budgets`. **Pass:** the failed state stays and focus
+   is on *Retry*.
+5. **The dashboard's two reads.** With the stand-in in place open
+   `/dashboard`. **Pass:** where the totals stood, *Couldn't load this
+   period's figures* and *Retry*; under the *Recent Transactions* heading,
+   *Couldn't load recent transactions* and a *Retry* of its own, and no *No
+   transactions yet*. Lift the stand-in and press the card's *Retry*:
+   **Pass:** five rows, focus on the first. Put the stand-in back, reload
+   the route, lift it and press the period's *Retry*: **Pass:** both
+   failed states are gone, with three totals and five rows.
+
+Not read: the category manager's failed state, since the shell has loaded
+the categories before the page opens; `failed-reads.spec.ts` holds it.
+The run of 2026-12-06 read step 3 on six of the eight surfaces and did not
+record which. Step 4 was not part of either run and is the unit spec's.
+The stand-in above is written from the service's code; the run's own
+script was not kept. Steps 1 and 2 under the *Forecast* tab are written
+from the code as it stands since the period's failed state took the tab
+over: both runs of 2026-12-06 read *Couldn't load the forecast* there and
+focus on the *30 days* toggle, and neither clause has been read in a
+browser since.
+
+### 143. A client that shut down
+
+**Emulators**, as Alex, in English
+([ADR 0214](ADR/0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md)).
+The shutdown is real: deleting the origin's Firestore database under an
+open page makes the SDK shut its client down, as clearing the site's
+storage does.
+
+```js
+const names = (await indexedDB.databases()).map(each => each.name);
+names.filter(name => name.startsWith('firestore/'))
+  .forEach(name => indexedDB.deleteDatabase(name));
+```
+
+`clientGone` is read from the same service:
+
+```js
+ng.getComponent(document.querySelector('app-header'))
+  .authService.securityLog.firestoreService.clientGone()
+```
+
+1. **The tab, opened after.** On `/dashboard`, delete the database, then
+   open `/reports` and its *Spending Patterns* tab. **Pass:** `clientGone()`
+   is `true`; the tab reads *This page lost its connection to your data.
+   Reload to carry on.* with a *Reload page* button; pressing it loads the
+   page again.
+2. **The tab, open first.** Open *Spending Patterns* and let its cards
+   draw, then delete the database. **Pass:** the cards stay, their text
+   unchanged. Press the tab's refresh button: **Pass:** the tab reads the same
+   sentence with *Reload page*.
+3. **A period changed after the shutdown.** On `/reports`, with the
+   database deleted, pick another period. **Pass:** the five tabs are
+   drawn and no spinner stands; the tabs fed by the period read *Couldn't
+   load report data* with *Retry*; *Spending Patterns* shows *Reload
+   page*; *Export* is held, described by *Report data couldn't be loaded.*
+4. **Retry cannot mend it.** Press that *Retry*. **Pass:** the failed
+   state stays. Only a reload brings a new client, and outside the
+   *Spending Patterns* tab no page says so.
+
+Leave the journey by reloading the page.
+
+Not read: a device, where `PAGE_RELOAD` is null and the tab reads *This
+page lost its connection to your data. Close the app and open it again.*
+with no button; `insights-tab.component.spec.ts` holds it. Step 4 states
+what the code does and was not pressed in either run of 2026-12-06.
+
+### 144. Offline, and a save that waits
+
+**Emulators**, as Alex, in English unless a step names a language
+([ADR 0215](ADR/0215-the-shell-says-offline-once-and-a-save-that-waits-says-so-and-may-be-closed.md)).
+Steps 1 to 4 dispatch the browser's own event, `window.dispatchEvent(new
+Event('offline'))`, and end with `new Event('online')`. Steps 5 and 6 turn
+the SDK's network off for real, through the module the page itself loaded:
+
+```js
+const store = ng.getComponent(document.querySelector('app-header'))
+  .authService.securityLog.firestoreService;
+const url = performance.getEntriesByType('resource')
+  .map(entry => entry.name)
+  .find(name => name.includes('@angular_fire_firestore.js'));
+const sdk = await import(url);
+await sdk.disableNetwork(store.firestore);
+```
+
+and back on with `await sdk.enableNetwork(store.firestore)` and an
+`online` event. The app's own connectivity check reaches the emulator's
+host and can turn its online state back, so the `offline` event is
+dispatched straight before each submit.
+
+1. **One line, on every route.** Dispatch `offline` on `/dashboard`,
+   `/transactions`, `/budgets`, `/reports`, `/data`, `/settings`, `/about`,
+   `/ai`, `/import/file`, `/import/history` and `/search-history`.
+   **Pass:** on each, one `p.offline-line[role="status"]`, in the first
+   element of `.main-container`, reads *You're offline. What's shown may
+   be out of date, and changes are saved when the connection returns.*
+   Before the event and after `online` the same element is in the page,
+   empty and 0px tall.
+2. **At a phone's width.** At 320px and text size 1.3, in en, ja and tc.
+   **Pass:** the words wrap inside the page and nothing scrolls sideways.
+3. **The household's own line.** `/household`, offline. **Pass:** the
+   shell's line, and under it the page's own, *You're offline. What's shown
+   may be out of date, and household changes need a connection.*
+4. **`/ai`.** Offline. **Pass:** no *Offline* badge on the status card;
+   *You are offline. Images will be queued for processing when back
+   online.* in a `role="status"` element; the status line reads *Offline*.
+5. **A budget saved offline.** Disable the network, open *Add Budget* on
+   `/budgets`, fill it with the name *Journey 144 offline*, dispatch
+   `offline` and press *Create Budget*. **Pass:** the button reads
+   *Saving… waiting for a connection*, carries `aria-busy="true"`, is not
+   disabled and keeps focus; the live region holds those words once;
+   *Cancel* reads *Close*; a second press writes nothing more. Press
+   *Close*: **Pass:** the form closes and a notice reads *Your budget will
+   be saved when you're back online.* Enable the network: **Pass:** the
+   budget is on the server.
+6. **A transaction saved offline.** The same with *Add Transaction*, named
+   *Journey 144 tx*. **Pass:** the button is named *Saving…* until the
+   row's write is issued and then reads the waiting words; *Close* leaves
+   *Your transaction will be saved when you're back online.*; the row is
+   there after the network returns.
+
+Not read: the feedback dialog's *Sending… waiting for a connection*, which
+`feedback-dialog.component.spec.ts` holds; the transaction form's phone
+layout while it waits; and what a screen reader says as the line arrives.
+
+### 145. A new account's words
+
+**Emulators**, as Robin, who holds nothing but a first sign-in, and as
+Alex, in en, ja and tc
+([ADR 0216](ADR/0216-an-empty-state-is-a-sentence-case-title-one-sentence-and-a-button-and-a-new-account-is-not-told-to-adjust-filters-or-welcomed-back.md)).
+
+1. **The first greeting.** Sign in as Robin and read the dashboard behind
+   the first-run welcome. **Pass:** *Welcome, Robin*, ようこそ、Robinさん
+   and 歡迎，Robin, never *Welcome back*. Skip the welcome: the greeting
+   stays for that page load.
+2. **A return.** As Alex, skip the welcome and reload. **Pass:** *Welcome
+   back, Alex*.
+3. **None yet.** As Robin, `/transactions`. **Pass:** *No transactions
+   yet* over *Add your first transaction to get started.* and an *Add
+   Transaction* button, in the three languages (取引はまだありません,
+   還沒有交易紀錄); at 320px and text size 1.3 nothing scrolls sideways.
+4. **A first row, and its delete.** Add one transaction by the form.
+   **Pass:** the row, and a count of 1. Delete it from its row menu.
+   **Pass:** while *Undo* is offered the list reads *No transactions
+   found* and *Try adjusting your filters or add a new transaction.*; once
+   the window has run out it reads *No transactions yet*, with focus on
+   *Add Transaction*.
+5. **An account with rows.** As Alex, search `/transactions` for a word no
+   row holds. **Pass:** the adjust-filters words, in the three languages.
+
+### 146. Empty states, one shape
+
+**Emulators**, as Robin, in en, ja and tc, at 320px and text size 1.3
+([ADR 0216](ADR/0216-an-empty-state-is-a-sentence-case-title-one-sentence-and-a-button-and-a-new-account-is-not-told-to-adjust-filters-or-welcomed-back.md)).
+
+1. **Titles and sentences.** Read the empty state on the dashboard's
+   Recent Transactions, Upcoming Bills and donut, on Budgets, Recurring and
+   Goals, on Reports' Trends, Monthly and Forecast, on `/search-history`
+   and on `/import/history`. **Pass:** each title is in sentence case in
+   English (*No recurring transactions*, *No data available*); each
+   sentence under it ends with a full stop; nothing scrolls sideways on
+   any of the eleven shell routes walked in any of the three languages.
+2. **The page's name.** `/budgets`. **Pass:** the `h1` reads *Budgets*,
+   予算 and 預算.
+3. **Every button does what it says.** Press each empty state's button.
+   **Pass:** Upcoming Bills' and Forecast's *Add recurring* open
+   `/budgets` with the *Recurring* tab selected; the donut's, Trends' and
+   Monthly's *Add Transaction* open the add form; `/search-history`'s
+   *Open Smart Search* opens the Smart Search dialog; Budgets' *Add
+   Budget* opens *Create Budget*; Recurring's *Add recurring* opens *Add
+   Recurring Transaction*, and the tab's header button reads *Add
+   recurring* too. Close each by **Cancel**.
+
+Not read: *Loading budgets…*, *Loading recurring transactions…* and
+*Loading goals…*, each gone on the emulators before it can be read. The
+tabs' specs hold them.
+
+### 147. Actions with nothing to act on
+
+**Emulators**, as Robin, in en, ja and tc, at 320px and text size 1.3
+([ADR 0217](ADR/0217-an-action-with-nothing-to-act-on-is-disabled-with-its-reason-and-delete-all-stays-for-a-household-member.md)).
+
+1. **`/data` at zero.** **Pass:** *Transactions CSV*, *Manage receipt
+   images* and *Delete All* carry `aria-disabled="true"`, still take
+   focus, and each names a visible line as its description: *There are no
+   transactions to export yet.*, *There are no receipt images yet.* and
+   *There are no transactions to delete.* *Full Backup* is offered: the
+   account's first sign-in is a stored event. Nothing scrolls sideways in
+   the three languages.
+2. **Reports at zero.** `/reports`. **Pass:** *Export* is held, described
+   by *There are no transactions to export in this period.*, and a press
+   opens no dialog.
+3. **With one row.** Add a transaction dated today and open both pages
+   again. **Pass:** *Transactions CSV*, *Delete All* and *Export* are
+   enabled and carry no description.
+
+Not driven: a household member with no row of their own running *Delete
+All*, which stays offered there with *You have no transactions of your
+own. Delete All will remove your rows from your households.*; the seeds
+hold no such account, and `data-management.component.spec.ts` holds the
+run. Not measured: Reports' reason beside its button at a true 320px.
 
 ## Device journeys
 

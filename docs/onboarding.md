@@ -146,22 +146,77 @@ calls `show()` directly — see *Seeing it again* below.
 
 ## Empty states
 
-#83's other half. `EmptyStateComponent` has always accepted `actionLabel`,
-`actionIcon` and an `(action)` output; the transaction list and the goals list
-now pass them:
+#83's other half, finished by #577. `EmptyStateComponent` has always accepted
+`actionLabel`, `actionIcon` and an `(action)` output, and an empty state now
+passes them wherever the action exists:
 
 | Surface | Action |
 |---|---|
-| Transaction list (empty, **and** filters matching nothing) | Add a transaction, via `QuickAddService` |
-| Goals list | Add a goal, into the same form the page's add button opens |
+| Transaction list (empty, **and** filters matching nothing) | **Add Transaction**, via `QuickAddService` |
+| The dashboard's recent transactions | **Add Transaction**, by `/transactions?action=add` |
+| The dashboard's donut; Reports' Trends, Monthly and Category Breakdown | **Add Transaction**, via `QuickAddService` |
+| Budgets, Recurring and Goals | **Add Budget**, **Add recurring**, **Add Goal**: the word the tab's own header button carries, into the same form |
+| The dashboard's Upcoming Bills and Reports' Forecast | **Add recurring** (`settings.addRecurringShort`), which opens `/budgets?tab=recurring` |
+| `/search-history` | **Open Smart Search**, via `SmartSearchOpenerService`, the door the header's button uses |
+| Import history, the category manager | **Start Import**, **Add Category** |
 
 The transactions CTA is shown for both empty cases on purpose: when a filter
 matches nothing, adding a transaction is still the one action worth offering,
 and the filter controls are already on screen.
 
-Most of the remaining empty states are report and analysis surfaces saying
-"nothing fell in this period", where the useful control is the period selector
-rather than an add button.
+The two cases are worded apart (#578). An account that holds no transaction
+reads *No transactions yet* over *Add your first transaction to get
+started.* (`transactions.noneYet`, `transactions.noneYetHint`), whatever
+its filters hold; an account with rows and an empty list keeps *No
+transactions found* and the adjust-filters sentence. The page tells the two
+apart by its read of the oldest row
+([one-shot-reads.md](one-shot-reads.md#the-oldest-row-read-is-also-whether-the-account-holds-a-row)).
+The dashboard's Recent Transactions card takes the same title.
+
+The empty states left without a button have no action to offer where they
+stand: an offline or a failed read, a period or a month that holds nothing
+to count, and the insights that need more history.
+
+Every title is in sentence case in en (*No recurring transactions*, not *No
+Recurring Transactions*): `empty-state-titles.spec.ts` lists the keys the
+templates pass as a title and holds each to it, a name such as *AI* aside.
+The same spec holds the sentence under each title to a terminal mark in en,
+ja and tc, or to a colon for the one sentence that opens a list
+(`insights.gettingStartedBody`). A new empty state adds its keys to those
+lists.
+
+An empty state is one of five states a page can be in;
+[page-states.md](page-states.md) has the others, and
+[ADR 0216](ADR/0216-an-empty-state-is-a-sentence-case-title-one-sentence-and-a-button-and-a-new-account-is-not-told-to-adjust-filters-or-welcomed-back.md)
+the reasoning.
+
+Budgets, Recurring and Goals name what is loading on their spinner
+(`budget.loading`, `settings.loadingRecurring`, `goal.loading`), as the other
+pages do, and the Budgets page is headed with the word the nav gives it,
+*Budgets* (`budget.title`).
+
+## The greeting on a first visit
+
+The dashboard behind the welcome greets too, and a first visit is not
+welcomed *back*. The stored flag cannot tell the two apart: it is written as
+the welcome closes, and a degraded profile lacks it whatever the account's
+age. So `OnboardingService` keeps a latch for the page load:
+
+- `firstVisitFor`, a read-only signal: the uid `show()` opened the welcome
+  for *as a first run*, or `null`. `show()` reads `shouldShow` before it
+  marks the attempt, and latches only when that was true, so a replay from
+  About and a degraded session, where `shouldShow` is false, never set it.
+- `isFirstVisit`, a computed: the latch names the account signed in.
+
+`DashboardComponent.greeting` passes `isFirstVisit()` to `welcomeGreeting`
+([i18n.md](i18n.md#a-person-with-no-name)), which then reads
+`common.welcomeFirstNamed` (*Welcome, {{name}}*, ようこそ、{{name}}さん,
+歡迎，{{name}}) or `common.welcomeFirst` with no name, in place of
+`common.welcomeNamed` and `common.welcome`. The greeting stays *Welcome,
+Robin* for the rest of that page load, after the welcome has closed and the
+flag is written, and reads *Welcome back, Robin* from the next load on. A
+write that failed leaves the flag absent, so the next load is a first run
+again, greeting included.
 
 ## Seeing it again
 

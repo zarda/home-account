@@ -2,15 +2,21 @@
   @if (isLoading()) {
     <app-loading-spinner [message]="'insights.computing' | translate" />
   } @else if (hasFailed()) {
-    <app-empty-state
-      [headingLevel]="2"
-      icon="error_outline"
-      [title]="'insights.errorTitle' | translate"
-      [description]="'insights.errorBody' | translate"
-      [actionLabel]="'insights.retry' | translate"
-      actionIcon="refresh"
-      (action)="refresh()"
-    />
+    @if (!needsReload()) {
+      <app-load-failed
+        [message]="'insights.errorTitle' | translate"
+        [actionLabel]="'insights.retry' | translate"
+        (retry)="refresh()"
+      />
+    } @else if (canReload) {
+      <app-load-failed
+        [message]="'insights.clientGoneTitle' | translate"
+        [actionLabel]="'insights.reload' | translate"
+        (retry)="reload()"
+      />
+    } @else {
+      <app-load-failed [message]="'insights.clientGoneReopen' | translate" [showAction]="false" />
+    }
   } @else if (isOfflineWithoutData()) {
     <app-empty-state
       [headingLevel]="2"

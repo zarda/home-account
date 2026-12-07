@@ -12,6 +12,7 @@ import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcu
 import { HeaderComponent } from '../header/header.component';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
+import { OfflineLineComponent } from '../offline-line/offline-line.component';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 
 /** localStorage key for the user's docked-sidebar collapse preference. */
@@ -23,7 +24,15 @@ const BOTTOM_NAV_SHOWN = 'bottom-nav-shown';
 @Component({
   selector: 'app-main-layout',
   standalone: true,
-  imports: [RouterOutlet, A11yModule, HeaderComponent, SidebarComponent, BottomNavComponent, TranslatePipe],
+  imports: [
+    RouterOutlet,
+    A11yModule,
+    HeaderComponent,
+    SidebarComponent,
+    BottomNavComponent,
+    OfflineLineComponent,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './main-layout.component.html',
   styleUrl: './main-layout.component.scss',

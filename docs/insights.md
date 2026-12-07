@@ -270,6 +270,44 @@ refusal, and fails only a read that never answered* and *fails a read that
 answered when it then fails in a way other than a shutdown or a refusal*
 ([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)).
 
+**The failed state.** A failed tab draws the shared `app-load-failed`
+([page-states.md](page-states.md#failed)) with the tab's own words: the
+sentence `insights.errorTitle`, *Could not load your insights*, in an
+alert, and a button reading `insights.retry`, *Try again*, which calls
+`refresh()`. It has no heading of its own; the offline, young-account and
+empty-archive states beside it are still empty states with one.
+
+**After the client has shut down, a load fails at once and the tab offers
+a reload (#594).** A listener opened on a client whose storage was cleared
+neither answers nor fails, so a period change, the banner's refresh or
+*Try again* used to leave the tab on *Looking for patterns…* until the page
+was reloaded. `FirestoreService.clientGone` is true once the client is
+known gone, and the service reads it:
+
+- `load` and `refresh` with the client gone open no listener. They let go
+  of the one a load before the shutdown left open, clear the window's rows
+  and the computed state, lower `isLoading` and set `hasFailed`.
+- `needsReload` is a computed: the tab has failed and the client is gone.
+  A tab that loaded before the shutdown and is asked for nothing new keeps
+  its cards and `needsReload` stays false.
+- With `needsReload` true the tab draws `insights.clientGoneTitle`, *This
+  page lost its connection to your data. Reload to carry on.*, with
+  *Reload page* (`insights.reload`), which calls `PAGE_RELOAD`
+  (`core/services/page-reload.ts`).
+- On a device that token is null, the app having no page to reload. The tab
+  then draws `insights.clientGoneReopen`, *This page lost its connection to
+  your data. Close the app and open it again.*, with no button. An ordinary
+  failure there still offers *Try again*.
+
+Every other page's live read on a gone client ends at once too, at
+`FirestoreService`, and shows that page's own failed state with *Retry*;
+the tab is the one place that knows a reload is what helps.
+`insights.service.spec.ts`, *a load after the client shut down*, and
+`insights-tab.component.spec.ts`, *when the window could not be read*, hold
+it, in en, ja and tc; journey 143 in [e2e.md](e2e.md) reads it after a real
+shutdown
+([ADR 0214](ADR/0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md)).
+
 ## The insight chips on the transactions page
 
 The chips above the transactions list come from `InsightChipsService`, not

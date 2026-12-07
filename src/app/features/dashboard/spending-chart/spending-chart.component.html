@@ -11,6 +11,9 @@
           icon="pie_chart"
           [title]="'dashboard.noExpenses' | translate"
           [description]="'dashboard.addExpensesToSeeBreakdown' | translate"
+          [actionLabel]="'transactions.addTransaction' | translate"
+          actionIcon="add"
+          (action)="addTransaction()"
         />
       </div>
     } @else {

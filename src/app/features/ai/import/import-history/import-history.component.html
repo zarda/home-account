@@ -23,6 +23,8 @@
 
   @if (isLoading()) {
     <app-loading-spinner [message]="'import.loadingHistory' | translate" />
+  } @else if (loadFailed() && importHistory().length === 0) {
+    <app-load-failed [message]="'import.historyLoadFailed' | translate" (retry)="retry()" />
   } @else if (importHistory().length === 0) {
     <app-empty-state
       icon="history"

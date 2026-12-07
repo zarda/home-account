@@ -8,9 +8,12 @@ import {
   aggregateFieldEqual,
   count,
   getFirestore,
+  initializeFirestore,
   serverTimestamp,
-  sum
+  sum,
+  terminate
 } from '@angular/fire/firestore';
+import { Observable } from 'rxjs';
 import {
   FirestoreService,
   aggregateSpecOf,
@@ -511,5 +514,122 @@ describe('FirestoreService', () => {
       expect(countOnly).toEqual({ count: 3 });
       expect(Object.keys(countOnly)).toEqual(['count']);
     });
+  });
+
+  describe('clientGone', () => {
+    let clients = 0;
+    let client: Firestore;
+
+    /**
+     * The service over a client of its own, a database of its own on the
+     * file's app, since a case here terminates it and the shared client must
+     * outlive every other case. Its host is a closed local port, so a
+     * listener it opens reaches nothing and hears nothing until the client
+     * shuts down. Terminating takes the client off the app, and afterAll's
+     * deleteApp ends one that was left running.
+     */
+    function serviceOverOwnClient(): FirestoreService {
+      unconnectedFirestore();
+      client = initializeFirestore(app!, { host: '127.0.0.1:9', ssl: false }, `gone-${++clients}`);
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [FirestoreService, { provide: Firestore, useValue: client }]
+      });
+      return TestBed.inject(FirestoreService);
+    }
+
+    const LISTENERS: [string, (over: FirestoreService) => Observable<unknown>][] = [
+      ['subscribeToCollection', over => over.subscribeToCollection('users/u1/transactions')],
+      ['subscribeToDocument', over => over.subscribeToDocument('users/u1')],
+      ['subscribeToDocumentWithMetadata', over => over.subscribeToDocumentWithMetadata('users/u1')],
+      ['subscribeToCollectionWithMetadata', over => over.subscribeToCollectionWithMetadata('users/u1/transactions')]
+    ];
+
+    const MALFORMED: [string, (over: FirestoreService) => Observable<unknown>][] = [
+      ['subscribeToCollection', over => over.subscribeToCollection('users/u1/transactions', {
+        where: [{ field: 'categoryId', op: 'in', value: [] }]
+      })],
+      ['subscribeToDocument', over => over.subscribeToDocument('users/u1/transactions')],
+      ['subscribeToDocumentWithMetadata', over => over.subscribeToDocumentWithMetadata('users/u1/transactions')],
+      ['subscribeToCollectionWithMetadata', over => over.subscribeToCollectionWithMetadata('users/u1/transactions', {
+        where: [{ field: 'categoryId', op: 'in', value: [] }]
+      })]
+    ];
+
+    /** Opens the listener and answers with the error that ends it. */
+    function ended(stream: Observable<unknown>): Promise<unknown> {
+      return new Promise(resolve => stream.subscribe({ error: resolve }));
+    }
+
+    const codeOf = (error: unknown) => (error as { code?: string }).code;
+
+    it('is false on a client that is running', () => {
+      expect(service.clientGone()).toBeFalse();
+      expect(serviceOverOwnClient().clientGone()).toBeFalse();
+    });
+
+    for (const [name, open] of LISTENERS) {
+      it(`turns true when a ${name} listener ends aborted, as every open listener does when the client shuts down`, async () => {
+        const over = serviceOverOwnClient();
+        const error = ended(open(over));
+        expect(over.clientGone()).withContext('while the listener is open').toBeFalse();
+
+        await terminate(client);
+
+        expect(codeOf(await error)).withContext('what the listener ended with').toBe('aborted');
+        expect(over.clientGone()).toBeTrue();
+      });
+
+      it(`turns true when ${name} is opened on a terminated client, and the stream ends with the refusal`, async () => {
+        const over = serviceOverOwnClient();
+        await terminate(client);
+        expect(over.clientGone()).withContext('before anything was opened').toBeFalse();
+
+        const error = await ended(open(over));
+
+        expect(codeOf(error)).withContext('what the stream ended with').toBe('failed-precondition');
+        expect(over.clientGone()).toBeTrue();
+      });
+    }
+
+    /** The service over a client that shut down under an open listener, which is how it learned of it. */
+    async function serviceOverGoneClient(): Promise<FirestoreService> {
+      const over = serviceOverOwnClient();
+      const aborted = ended(over.subscribeToDocument('users/u1'));
+      await terminate(client);
+      await aborted;
+      expect(over.clientGone()).withContext('the client, known gone').toBeTrue();
+      return over;
+    }
+
+    for (const [name, open] of LISTENERS) {
+      it(`ends ${name} with the refusal at once, before the subscribe returns, on a client known gone`, async () => {
+        const over = await serviceOverGoneClient();
+        const heard: unknown[] = [];
+
+        open(over).subscribe({ error: error => heard.push(error) });
+
+        expect(heard.map(codeOf)).toEqual(['failed-precondition']);
+      });
+    }
+
+    for (const [name, open] of MALFORMED) {
+      it(`asks the SDK for nothing when ${name} is opened on a client known gone: a query it would refuse as malformed ends with the shutdown's refusal`, async () => {
+        const over = await serviceOverGoneClient();
+
+        const error = await ended(open(over));
+
+        expect(codeOf(error)).withContext('what the stream ended with').toBe('failed-precondition');
+      });
+    }
+
+    for (const [name, open] of MALFORMED) {
+      it(`stays false when ${name} ends with another code`, async () => {
+        const error = await ended(open(service));
+
+        expect(codeOf(error)).withContext('what the stream ended with').toBe('invalid-argument');
+        expect(service.clientGone()).toBeFalse();
+      });
+    }
   });
 });

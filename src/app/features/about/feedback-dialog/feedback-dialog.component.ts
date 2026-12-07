@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -12,6 +13,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { FeedbackService, MAX_FEEDBACK_MESSAGE_LENGTH } from '../../../core/services/feedback.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { TranslationService } from '../../../core/services/translation.service';
+import { pendingSave } from '../../../core/utils/pending-save';
 import { FeedbackCategory } from '../../../models';
 import { DialogHeaderComponent } from '../../../shared/components/dialog-header/dialog-header.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
@@ -28,6 +30,13 @@ export const FEEDBACK_CATEGORY_LABEL_KEYS: Record<FeedbackCategory, string> = {
  * ride along automatically (FeedbackService), and the dialog says so
  * instead of asking. A failed send keeps the dialog open with the text
  * intact — the message is the one thing that must not be lost.
+ *
+ * `FeedbackService.add` hands the entry to Firestore before its first await,
+ * so offline the entry is queued and the send stays pending until the
+ * connection returns. The dialog can be closed meanwhile, by Cancel (which
+ * then reads Close), the header's close, Escape or the backdrop, and each of
+ * them says the feedback will still be sent. The send then lands with the
+ * dialog gone: its thanks, or its failure, is still shown.
  */
 @Component({
   selector: 'app-feedback-dialog',
@@ -60,6 +69,29 @@ export class FeedbackDialogComponent {
   category: FeedbackCategory = 'bug';
   message = '';
   isSubmitting = signal(false);
+  /**
+   * The words for a send that waits for a connection. The send button stays
+   * enabled while it sends, so focus is not dropped from it, and a second
+   * press is turned away in `submit`.
+   */
+  readonly pending = pendingSave({
+    submitting: this.isSubmitting,
+    savingKey: 'about.feedback.sending',
+    waitingKey: 'about.feedback.sendingWaiting',
+  });
+
+  /**
+   * Every close but the one a landed send makes passes through here: the
+   * dialog is not opened with `disableClose`, so Escape and the backdrop
+   * close it without `cancel` being called.
+   */
+  constructor() {
+    this.dialogRef.beforeClosed().pipe(takeUntilDestroyed()).subscribe(result => {
+      if (result !== true) {
+        this.pending.closedWhileWaiting(this.translationService.t('about.feedback.sentWhenOnline'));
+      }
+    });
+  }
 
   categoryLabelKey(category: FeedbackCategory): string {
     return FEEDBACK_CATEGORY_LABEL_KEYS[category];

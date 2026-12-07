@@ -35,11 +35,13 @@ import { RecurringTransactionsComponent } from './recurring-transactions/recurri
 import { GoalsComponent } from './goals/goals.component';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner/loading-spinner.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { TabStripScrollDirective } from '../../shared/directives/tab-strip-scroll.directive';
 import { AccessibilityService } from '../../core/services/accessibility.service';
+import { readFailed } from '../../core/utils/firebase-error.utils';
 import { tabIndexFromParam } from '../../core/utils/tab-query-param.utils';
 import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-rendered';
 import { dialogSize } from '../../core/config/dialog.config';
@@ -62,6 +64,7 @@ export const BUDGET_TABS = ['budgets', 'recurring', 'goals'] as const;
     GoalsComponent,
     LoadingSpinnerComponent,
     EmptyStateComponent,
+    LoadFailedComponent,
     TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -92,6 +95,13 @@ export class BudgetsComponent implements OnInit, OnDestroy {
 
   budgets = this.budgetService.budgets;
   isLoading = signal(true);
+
+  /**
+   * Whether the page's read of the budgets failed before it answered (#564).
+   * The tab says so, with a Retry, only while it holds no budget to show:
+   * the list is the service's, and another page's read may have filled it.
+   */
+  readonly loadFailed = signal(false);
 
   categories = this.categoryService.categories;
 
@@ -175,15 +185,46 @@ export class BudgetsComponent implements OnInit, OnDestroy {
     this.categoriesSub?.unsubscribe();
   }
 
-  private loadBudgets(): void {
+  /**
+   * Opens the budgets read. A stop before its first answer that is a failure
+   * (readFailed) is owned up to; a refusal or an abort is not, and a stop
+   * after an answer leaves the page as it stood. `retried` marks the read a
+   * Retry opened, whose landing hands focus on.
+   */
+  private loadBudgets(retried = false): void {
+    let answered = false;
     this.isLoading.set(true);
     this.budgetsSub = this.budgetService.getBudgets().subscribe({
       next: () => {
+        const first = !answered;
+        answered = true;
         this.isLoading.set(false);
+        if (first && retried) this.focusAfterRetry();
       },
-      error: () => {
+      error: (error: unknown) => {
+        this.loadFailed.set(!answered && readFailed(error));
         this.isLoading.set(false);
+        if (!answered && retried) this.focusAfterRetry();
       }
+    });
+  }
+
+  /** Runs the budgets read again, on a new listener, as a first load runs. */
+  retry(): void {
+    this.loadFailed.set(false);
+    this.budgetsSub?.unsubscribe();
+    this.loadBudgets(true);
+  }
+
+  /**
+   * Once the read a Retry opened has landed, focus, dropped as the Retry
+   * left the page, goes to the first card's menu button; with no budget, to
+   * the empty state's Add Budget; and to the Retry again if the read
+   * failed again. Focus the reader has put anywhere else stays there.
+   */
+  private focusAfterRetry(): void {
+    focusWhenRendered(this.focus, ['.budget-grid .menu-btn', 'app-empty-state button', '.load-failed-retry'], {
+      onlyIfDropped: true,
     });
   }
 
@@ -234,7 +275,7 @@ export class BudgetsComponent implements OnInit, OnDestroy {
   /**
    * Hands focus on once a deleted budget's card has left the page: to the
    * menu button of the card now in its place, else of the card before it,
-   * else to the empty state's Create Budget. The confirm gives focus back to
+   * else to the empty state's Add Budget. The confirm gives focus back to
    * the card's own menu button, which leaves with the card and drops focus
    * to the document; only then does it move, and focus the reader has put
    * anywhere else stays there.

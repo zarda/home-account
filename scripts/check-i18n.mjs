@@ -73,6 +73,12 @@
  * their inline `template:` strings, comments are masked, and the line
  * reported is the comma's own.
  *
+ * And one catalog check, also without a number: a value must not write an
+ * ellipsis as three dots. Loading lines read *Loading...* on some pages and
+ * *Loading…* on others until #577; every catalog now writes the one
+ * character …, and a value in any locale that holds `...` fails, a plural's
+ * member included.
+ *
  * And one code check, also without a number: two sentences must not be
  * joined in code with a literal stop. ja and tc end a sentence with 。 and
  * put no space after it, so `${lead}. ${next}` reads as en on every locale;
@@ -335,6 +341,24 @@ function flatten(value, prefix = '', out = new Set()) {
       flatten(child, path, out);
     } else {
       out.add(path);
+    }
+  }
+  return out;
+}
+
+/**
+ * Every string in `catalog` that holds three ASCII dots, as `{ key, value }`:
+ * `key` the dotted path, a plural member's category included. The catalogs
+ * write an ellipsis as the one character …, so a loading line reads alike
+ * on every page and a screen reader meets one sign, never three stops.
+ */
+export function findThreeDotValues(value, prefix = '', out = []) {
+  for (const [key, child] of Object.entries(value)) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    if (typeof child === 'string') {
+      if (child.includes('...')) out.push({ key: path, value: child });
+    } else if (child && typeof child === 'object' && !Array.isArray(child)) {
+      findThreeDotValues(child, path, out);
     }
   }
   return out;
@@ -1686,6 +1710,10 @@ function run() {
     findSwiftDisplayLiterals(readFileSync(file, 'utf8'), sourceKeys).map(hit => ({ site: `${file}:${hit.line}`, ...hit }))
   );
 
+  const dotOffences = LOCALES.flatMap(locale =>
+    findThreeDotValues(catalogs[locale]).map(hit => ({ locale, ...hit }))
+  );
+
   const failures = [];
   for (const [key, sites] of [...referenced].sort(([a], [b]) => a.localeCompare(b))) {
     const missing = LOCALES.filter(locale => !defined[locale].has(key));
@@ -1699,6 +1727,7 @@ function run() {
       `(${dynamicCount} dynamic ${dynamicCount === 1 ? 'usage' : 'usages'} skipped) ` +
       `against ${LOCALES.map(l => `${l}:${defined[l].size}`).join(' ')}`
   );
+  console.log(`Checked ${LOCALES.length} catalogs for a value that writes an ellipsis as three dots.`);
   console.log(
     `Checked ${templatesScanned} templates for visible English text nodes ` +
       `(${PROPER_NOUNS.length} proper nouns allowed by name).`
@@ -1732,6 +1761,14 @@ function run() {
       for (const site of sites) console.error(`      ${site}`);
     }
     console.error('\nAdd the key to every locale under src/assets/i18n/ (see docs/i18n.md), or stop referencing it.');
+  }
+  if (dotOffences.length > 0) {
+    failed = true;
+    console.error(`\n${dotOffences.length} catalog value(s) writing an ellipsis as three dots:\n`);
+    for (const { locale, key, value } of dotOffences) {
+      console.error(`  ${locale}.json  ${key}  ${value.slice(0, 120)}`);
+    }
+    console.error('\nUse the one character … instead of ... (see docs/i18n.md).');
   }
   if (ariaOffences.length > 0) {
     failed = true;
@@ -1903,7 +1940,8 @@ function run() {
   if (failed) process.exit(1);
 
   console.log(
-    'Every literal translation key resolves in every locale, no template hard-codes an aria-label, ' +
+    'Every literal translation key resolves in every locale, no catalog value writes an ellipsis as ' +
+      'three dots, no template hard-codes an aria-label, ' +
       'alt text or English sentence or joins a translated fragment to a value by a comma, ' +
       'no code joins two sentences with a literal stop, ' +
       'no translated slot is filled with a raw description where it can be blank, ' +
@@ -1960,6 +1998,16 @@ function selfTest() {
   check('allows an interpolated alt', findStaticAltTexts(`<img alt="{{ 'k.x' | translate }}">`), []);
   check('allows an empty decorative alt', findStaticAltTexts('<img alt="">'), []);
   check('does not flag a suffixed attribute name', findStaticAltTexts('<img data-alt="x">'), []);
+
+  const dots = catalog => findThreeDotValues(catalog).map(hit => hit.key);
+  check('a value ending in three dots', dots({ common: { loading: 'Loading...' } }), ['common.loading']);
+  check(
+    'three dots in one member of a plural',
+    dots({ import: { more: { one: '...and {{count}} more', other: '…and {{count}} more' } } }),
+    ['import.more.one']
+  );
+  check('a value ending in an ellipsis', dots({ common: { loading: 'Loading…' } }), []);
+  check('two dots and a stop are not three dots', dots({ a: { b: 'See v1..2.', c: 'Done.' } }), []);
 
   PIPE_KEY.lastIndex = 0;
   check('reads a pipe key', PIPE_KEY.exec(`{{ 'common.save' | translate }}`)?.[1], 'common.save');
@@ -2279,9 +2327,9 @@ function selfTest() {
   check('an escape the parser does not read fails', strings(String.raw`"a.b" = "\q";`), { error: 1 });
 
   const CATALOGS = {
-    en: { app: { title: 'Home Account', loading: 'Loading...' }, n: { one: '{{n}} row', other: '{{n}} rows' } },
-    ja: { app: { title: '家計簿', loading: '読み込み中...' }, n: '{{n}} 件' },
-    tc: { app: { title: '家庭記帳', loading: '載入中...' }, n: '{{n}} 筆' },
+    en: { app: { title: 'Home Account', loading: 'Loading…' }, n: { one: '{{n}} row', other: '{{n}} rows' } },
+    ja: { app: { title: '家計簿', loading: '読み込み中…' }, n: '{{n}} 件' },
+    tc: { app: { title: '家庭記帳', loading: '載入中…' }, n: '{{n}} 筆' },
   };
   const TABLES = {
     en: '"app.title" = "Home Account";',
@@ -2304,15 +2352,15 @@ function selfTest() {
   check(
     'a table lacking a key the en table holds',
     native({
-      en: `${TABLES.en}\n"app.loading" = "Loading...";`,
+      en: `${TABLES.en}\n"app.loading" = "Loading…";`,
       ja: TABLES.ja,
-      'zh-Hant': `${TABLES['zh-Hant']}\n"app.loading" = "載入中...";`,
+      'zh-Hant': `${TABLES['zh-Hant']}\n"app.loading" = "載入中…";`,
     }),
     ['key set ja app.loading']
   );
   check(
     'a table holding a key the en table lacks',
-    native({ ...TABLES, ja: `${TABLES.ja}\n"app.loading" = "読み込み中...";` }),
+    native({ ...TABLES, ja: `${TABLES.ja}\n"app.loading" = "読み込み中…";` }),
     ['key set ja app.loading']
   );
   check(

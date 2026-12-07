@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { NgZone, signal } from '@angular/core';
 import { Timestamp } from '@angular/fire/firestore';
-import { Observable, Subscriber, of } from 'rxjs';
+import { of } from 'rxjs';
 import {
   MAX_RECENT_SEARCHES,
   SearchHistoryService
@@ -9,6 +9,7 @@ import {
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
 import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
+import { failingListener } from './testing/failing-listener';
 import { SavedSearch } from '../../models';
 
 const PATH = 'users/user123/savedSearches';
@@ -160,32 +161,9 @@ describe('SearchHistoryService', () => {
       expectEveryHeldLineRead(errors);
     });
 
-    /**
-     * A listener as AngularFire hands one to the service: it emits `rows` as
-     * it opens, and `fail` delivers an error inside the Angular zone, where
-     * ɵzoneWrap runs every callback, recording that it ran there.
-     */
-    function listener(rows: SavedSearch[]) {
-      const inAngularZone: boolean[] = [];
-      let opened: Subscriber<SavedSearch[]> | undefined;
-      const stream = new Observable<SavedSearch[]>(subscriber => {
-        opened = subscriber;
-        subscriber.next(rows);
-      });
-      const fail = (error: unknown): void => {
-        const subscriber = opened;
-        if (!subscriber) throw new Error('the listener was never opened');
-        TestBed.inject(NgZone).run(() => {
-          inAngularZone.push(NgZone.isInAngularZone());
-          subscriber.error(error);
-        });
-      };
-      return { stream, fail, inAngularZone };
-    }
-
     for (const code of ['unavailable', 'aborted', 'permission-denied']) {
       it(`a listener that fails completes quietly: ${code}`, async () => {
-        const live = listener([
+        const live = failingListener([
           entry('s1', 'coffee', { pinned: true, label: 'Coffee runs' }),
           entry('s2', 'gym', {}, 1),
         ]);
@@ -221,7 +199,7 @@ describe('SearchHistoryService', () => {
       const fault = new TypeError('the searches signal refused the write');
       const published = (service as unknown as { allSearches: { set(value: SavedSearch[]): void } }).allSearches;
       spyOn(published, 'set').and.throwError(fault);
-      const live = listener([entry('s1', 'coffee')]);
+      const live = failingListener([entry('s1', 'coffee')]);
       mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
       const heard = {
         next: jasmine.createSpy('next'),
@@ -243,8 +221,8 @@ describe('SearchHistoryService', () => {
         error: jasmine.createSpy('error'),
         complete: jasmine.createSpy('complete'),
       });
-      const first = listener([entry('s1', 'coffee')]);
-      const second = listener([entry('s2', 'gym'), entry('s1', 'coffee', {}, 1)]);
+      const first = failingListener([entry('s1', 'coffee')]);
+      const second = failingListener([entry('s2', 'gym'), entry('s1', 'coffee', {}, 1)]);
       mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
       const before = ear();
       service.loadSearches().subscribe(before);

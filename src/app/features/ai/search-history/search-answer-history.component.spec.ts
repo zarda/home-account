@@ -14,6 +14,7 @@ import { NlSearchService } from '../../../core/services/nl-search.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PendingFiltersService } from '../../../core/services/pending-filters.service';
 import { SearchAnswerHistoryService } from '../../../core/services/search-answer-history.service';
+import { SmartSearchOpenerService } from '../../../core/services/smart-search-opener.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { Category, SEARCH_ANSWER_SCHEMA_VERSION, SearchAnswerRecord } from '../../../models';
 import { dayKey } from '../../../core/utils/transaction-date.utils';
@@ -161,6 +162,21 @@ describe('SearchAnswerHistoryComponent', () => {
   it("heads the empty state one level under the page's own heading", () => {
     const outline = headingOutline(fixture.nativeElement);
     expect(outline).toEqual(['h1 aiSearch.historyPageTitle', 'h2 aiSearch.historyEmpty']);
+  });
+
+  it('offers Open Smart Search from the empty state, through the opener the header uses', () => {
+    const open = spyOn(TestBed.inject(SmartSearchOpenerService), 'open');
+    fixture.detectChanges();
+
+    const action = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement | null;
+    expect(action?.textContent?.replace('travel_explore', '').trim())
+      .withContext('its words')
+      .toBe('aiSearch.openSmartSearch');
+
+    action?.click();
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(matDialog.open).withContext('a dialog opened by the page itself').not.toHaveBeenCalled();
   });
 
   describe('before the first read of the saved answers lands', () => {
@@ -765,7 +781,7 @@ describe("SearchAnswerHistoryComponent, focus after a saved answer's delete, con
     expect(document.activeElement).withContext('the delete of the coffee row').toBe(deleteOf('coffee in August'));
   });
 
-  it('hands focus to the empty state, which names the list empty and holds no control, when the only row goes', async () => {
+  it('hands focus to the empty state, which names the list empty, when the only row goes', async () => {
     render([taxi]);
 
     await confirmDeleteOf('taxi rides this month', 'a-1');
@@ -773,7 +789,6 @@ describe("SearchAnswerHistoryComponent, focus after a saved answer's delete, con
 
     const empty = el().querySelector<HTMLElement>('app-empty-state');
     expect(empty?.textContent).withContext('the empty state').toContain('aiSearch.historyEmpty');
-    expect(empty?.querySelector('button')).withContext('a control in the empty state').toBeNull();
     expect(document.activeElement).withContext('the empty state').toBe(empty);
     expect(empty?.getAttribute('role')).withContext('a region, as the landing a screen reader meets').toBe('region');
     expect(accessibleName(empty!)).withContext('named by the title it shows').toBe('aiSearch.historyEmpty');
@@ -781,6 +796,29 @@ describe("SearchAnswerHistoryComponent, focus after a saved answer's delete, con
     expect(getComputedStyle(empty!).display)
       .withContext('a box round all it says, for the focus indicator to be drawn round')
       .toBe('block');
+  });
+
+  it("hands focus to the empty state's Open Smart Search when a retried read finds nothing saved", () => {
+    const history = TestBed.inject(SearchAnswerHistoryService) as unknown as { lastStopFailed: boolean };
+    fixture = TestBed.createComponent(SearchAnswerHistoryComponent);
+    fixture.detectChanges();
+    history.lastStopFailed = true;
+    feed.complete();
+    fixture.detectChanges();
+    const retry = el().querySelector<HTMLElement>('.load-failed-retry');
+    expect(retry).withContext('the Retry').not.toBeNull();
+
+    history.lastStopFailed = false;
+    feed = new Subject<SearchAnswerRecord[]>();
+    retry!.focus();
+    retry!.click();
+    fixture.detectChanges();
+    TestBed.tick();
+    answer([]);
+
+    const action = el().querySelector<HTMLElement>('app-empty-state button');
+    expect(action?.textContent).withContext("the empty state's button").toContain('aiSearch.openSmartSearch');
+    expect(document.activeElement).withContext("the empty state's Open Smart Search").toBe(action);
   });
 
   it('leaves focus the reader has moved on before the row goes where they put it', async () => {

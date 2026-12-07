@@ -38,6 +38,25 @@ export class OnboardingService {
   /** uid the welcome has already been opened for in this session. */
   private attemptedFor = signal<string | null>(null);
 
+  private firstVisit = signal<string | null>(null);
+
+  /**
+   * The uid the first-run welcome opened for in this page load, or null. The
+   * stored flag cannot say this: it is written as the welcome closes, and a
+   * degraded profile lacks it whatever the account's age. So `show()` latches
+   * the uid when it opens the welcome as a first run, and never for a replay
+   * from About or on a degraded profile, where `shouldShow` is false. The
+   * latch lasts the page load: the next one reads the stored flag and finds
+   * a return.
+   */
+  readonly firstVisitFor = this.firstVisit.asReadonly();
+
+  /** Whether the signed-in account is on the page load its first run opened in. */
+  readonly isFirstVisit = computed(() => {
+    const uid = this.auth.currentUser()?.id;
+    return uid !== undefined && this.firstVisit() === uid;
+  });
+
   /** Whether this launch should open the first-run welcome. */
   shouldShow = computed(() => {
     const user = this.auth.currentUser();
@@ -51,11 +70,13 @@ export class OnboardingService {
     const user = this.auth.currentUser();
     if (!user) return;
 
+    const firstRun = this.shouldShow();
     this.attemptedFor.set(user.id);
 
     const ref = this.dialog.open(OnboardingDialogComponent, {
       ...dialogSize('roomy'),
     });
+    if (firstRun) this.firstVisit.set(user.id);
 
     ref.afterClosed().subscribe((result?: OnboardingResult) => {
       void this.persistCompletion();

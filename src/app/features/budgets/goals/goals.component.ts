@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 
 import { Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import { GoalService } from '../../../core/services/goal.service';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -14,6 +15,7 @@ import { CreateGoalDTO, Goal } from '../../../models';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { GoalFormComponent, GoalFormDialogData } from './goal-form/goal-form.component';
 import {
@@ -22,6 +24,7 @@ import {
 } from './goal-contribute-dialog/goal-contribute-dialog.component';
 import { GoalProgressCardComponent } from './goal-progress-card/goal-progress-card.component';
 import { dialogSize } from '../../../core/config/dialog.config';
+import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 
 /**
  * The Goals tab on the Budgets page: savings goals and projects, each a
@@ -35,6 +38,7 @@ import { dialogSize } from '../../../core/config/dialog.config';
     MatButtonModule,
     MatIconModule,
     EmptyStateComponent,
+    LoadFailedComponent,
     LoadingSpinnerComponent,
     GoalProgressCardComponent,
     TranslatePipe
@@ -51,9 +55,22 @@ export class GoalsComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private pendingFilters = inject(PendingFiltersService);
   private router = inject(Router);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: this.destroyRef,
+  };
 
   goals = signal<Goal[]>([]);
   isLoading = signal(true);
+
+  /**
+   * Whether the goals read failed before it answered (#564): the tab says
+   * so, with a Retry, in place of the empty state.
+   */
+  readonly loadFailed = signal(false);
+
+  private goalsSub?: Subscription;
 
   private t(key: string, params?: Record<string, string | number>): string {
     return this.translationService.t(key, params);
@@ -64,18 +81,53 @@ export class GoalsComponent implements OnInit {
    * listener lives, so without the destroy hook a closed page would keep its
    * listener for the rest of the session. The spinner falls with the first
    * list, or with a completion that came before one (a listener that
-   * stopped).
+   * stopped). The service ends a stopped read as a completion, and says
+   * inside it whether the stop was a failure (lastStopFailed); one that came
+   * before the first list is owned up to. `retried` marks the read a Retry
+   * opened, whose landing hands focus on.
    */
-  ngOnInit(): void {
-    this.goalService.getGoals()
+  private loadGoals(retried = false): void {
+    let answered = false;
+    this.isLoading.set(true);
+    this.goalsSub = this.goalService.getGoals()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: goals => {
+          const first = !answered;
+          answered = true;
           this.goals.set(goals);
           this.isLoading.set(false);
+          if (first && retried) this.focusAfterRetry();
         },
-        complete: () => this.isLoading.set(false)
+        complete: () => {
+          this.loadFailed.set(!answered && !!this.goalService.lastStopFailed);
+          this.isLoading.set(false);
+          if (!answered && retried) this.focusAfterRetry();
+        }
       });
+  }
+
+  ngOnInit(): void {
+    this.loadGoals();
+  }
+
+  /** Runs the goals read again, on a new listener, as a first load runs. */
+  retry(): void {
+    this.loadFailed.set(false);
+    this.goalsSub?.unsubscribe();
+    this.loadGoals(true);
+  }
+
+  /**
+   * Once the read a Retry opened has landed, focus, dropped as the Retry
+   * left the tab, goes to the first card's first button; with no goal, to
+   * the empty state's Add goal; and to the Retry again if the read failed
+   * again. Focus the reader has put anywhere else stays there.
+   */
+  private focusAfterRetry(): void {
+    focusWhenRendered(this.focus, ['.goals-grid button', 'app-empty-state button', '.load-failed-retry'], {
+      onlyIfDropped: true,
+    });
   }
 
   openAddDialog(): void {

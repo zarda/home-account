@@ -16,6 +16,7 @@ import { Transaction } from '../../../models';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { StatCardComponent } from '../../../shared/components/stat-card/stat-card.component';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { QuickAddService } from '../../../core/services/quick-add.service';
 import { ChartThemeService, hexToRgba } from '../../../core/services/chart-theme.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
@@ -64,6 +65,7 @@ export class MonthlyComparisonComponent {
   private localeFormat = inject(LocaleFormatService);
   private chartTheme = inject(ChartThemeService);
   private breakpointObserver = inject(BreakpointObserver);
+  private quickAdd = inject(QuickAddService);
 
   @Input() set transactions(value: Transaction[]) {
     this._transactions.set(value);
@@ -394,4 +396,9 @@ export class MonthlyComparisonComponent {
   });
 
   hasData = computed(() => this._transactions().length > 0);
+
+  /** Opens the add form from the empty state, through the app's one quick-add seam. */
+  addTransaction(): void {
+    this.quickAdd.openAddTransaction();
+  }
 }

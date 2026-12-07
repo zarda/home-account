@@ -11,6 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { AuthService } from './auth.service';
 import { CurrencyService } from './currency.service';
+import { FirestoreService } from './firestore.service';
 import { PwaService } from './pwa.service';
 import { RecurringService } from './recurring.service';
 import { TransactionService } from './transaction.service';
@@ -98,6 +99,7 @@ export class InsightsService {
   private authService = inject(AuthService);
   private recurringService = inject(RecurringService);
   private pwa = inject(PwaService);
+  private firestore = inject(FirestoreService);
   private destroyRef = inject(DestroyRef);
 
   constructor() {
@@ -126,6 +128,13 @@ export class InsightsService {
 
   readonly isLoading = this.loading.asReadonly();
   readonly hasFailed = this.failed.asReadonly();
+  /**
+   * True when the tab failed and no retry on this page can mend it: the
+   * Firestore client has shut down (#594), so only a reload brings a client
+   * that answers. False while the tab still shows what it read before the
+   * shutdown.
+   */
+  readonly needsReload = computed(() => this.failed() && this.firestore.clientGone());
   readonly window = this.windowState.asReadonly();
   readonly facts = computed<InsightFacts | null>(() => this.state()?.facts ?? null);
   readonly drillDownIds = computed<Record<string, string[]>>(
@@ -188,6 +197,11 @@ export class InsightsService {
    * it was opened under has ended) keeps the patterns it showed and says
    * nothing, as the dashboard's period reads do. Only a read that never
    * answered, or one that fails another way, fails the tab.
+   *
+   * A load after that shutdown opens nothing and fails at once (#594): a
+   * listener opened on a client that has shut down neither answers nor
+   * fails, so the tab would compute for good. `needsReload` then tells the
+   * tab that trying again cannot help.
    */
   load(selection: PeriodSelection, now: Date = new Date()): void {
     const window = insightWindow(selection, now);
@@ -196,6 +210,14 @@ export class InsightsService {
     this.failed.set(false);
 
     this.loadSub?.unsubscribe();
+    if (this.firestore.clientGone()) {
+      this.loadSub = undefined;
+      this.windowTransactions.set([]);
+      this.state.set(null);
+      this.failed.set(true);
+      this.loading.set(false);
+      return;
+    }
     let answered = false;
     this.loadSub = this.transactionService.getTransactionsInRange(window.start, window.end)
       .pipe(takeUntilDestroyed(this.destroyRef))

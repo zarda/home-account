@@ -6,6 +6,7 @@ import { provideAppCharts } from '../../../core/config/chart.config';
 import { SpendingChartComponent } from './spending-chart.component';
 import { TranslationService } from '../../../core/services/translation.service';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { QuickAddService } from '../../../core/services/quick-add.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import {
@@ -421,6 +422,19 @@ describe('SpendingChartComponent', () => {
     });
 
     afterEach(() => realFixture.destroy());
+
+    it('offers Add Transaction from the empty state, through the quick-add seam', () => {
+      const open = spyOn(TestBed.inject(QuickAddService), 'openAddTransaction');
+      realFixture.componentRef.setInput('categoryTotals', []);
+      realFixture.detectChanges();
+
+      const action = (realFixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('app-empty-state button');
+      expect(action?.textContent?.replace('add', '').trim()).withContext('its words').toBe('transactions.addTransaction');
+
+      action?.click();
+
+      expect(open).toHaveBeenCalledTimes(1);
+    });
 
     it('projects the card actions into its header, on the title row', () => {
       mockTranslationService.t.and.callFake((key: string) =>

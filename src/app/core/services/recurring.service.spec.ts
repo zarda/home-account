@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { NgZone, signal } from '@angular/core';
 import { Timestamp, FieldValue, deleteField } from '@angular/fire/firestore';
-import { Observable, Subscriber, of } from 'rxjs';
+import { of } from 'rxjs';
 import {
   RecurringService,
   MAX_OCCURRENCES_PER_CLAIM,
@@ -16,6 +16,7 @@ import { BudgetService } from './budget.service';
 import { CurrencyService } from './currency.service';
 import { TranslationService } from './translation.service';
 import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
+import { failingListener } from './testing/failing-listener';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { findSerializationIssues } from '../utils/firestore-value.utils';
 import { addDays, dayKey, startOfDay } from '../utils/transaction-date.utils';
@@ -364,29 +365,6 @@ describe('RecurringService', () => {
       expectEveryHeldLineRead(errors);
     });
 
-    /**
-     * A listener as AngularFire hands one to the service: it emits `rows` as
-     * it opens, and `fail` delivers an error inside the Angular zone, where
-     * ɵzoneWrap runs every callback, recording that it ran there.
-     */
-    function listener(rows: RecurringTransaction[]) {
-      const inAngularZone: boolean[] = [];
-      let opened: Subscriber<RecurringTransaction[]> | undefined;
-      const stream = new Observable<RecurringTransaction[]>(subscriber => {
-        opened = subscriber;
-        subscriber.next(rows);
-      });
-      const fail = (error: unknown): void => {
-        const subscriber = opened;
-        if (!subscriber) throw new Error('the listener was never opened');
-        TestBed.inject(NgZone).run(() => {
-          inAngularZone.push(NgZone.isInAngularZone());
-          subscriber.error(error);
-        });
-      };
-      return { stream, fail, inAngularZone };
-    }
-
     /** What a subscription heard, as a page subscribes. */
     const ear = () => ({
       next: jasmine.createSpy('next'),
@@ -396,7 +374,7 @@ describe('RecurringService', () => {
 
     for (const code of ['unavailable', 'aborted', 'permission-denied']) {
       it(`a listener that fails completes quietly: ${code}`, async () => {
-        const live = listener([createRecurring({ id: 'rent' }), createRecurring({ id: 'gym' })]);
+        const live = failingListener([createRecurring({ id: 'rent' }), createRecurring({ id: 'gym' })]);
         mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
         const heard = ear();
         service.getRecurring().subscribe(heard);
@@ -420,8 +398,8 @@ describe('RecurringService', () => {
     }
 
     it('ends the occurrences and the upcoming schedule read on it quietly too', async () => {
-      const forOccurrences = listener([createRecurring({ id: 'rent' })]);
-      const forSchedule = listener([createRecurring({ id: 'rent' })]);
+      const forOccurrences = failingListener([createRecurring({ id: 'rent' })]);
+      const forSchedule = failingListener([createRecurring({ id: 'rent' })]);
       mockFirestoreService.subscribeToCollection.and.returnValues(forOccurrences.stream, forSchedule.stream);
       const occurrences = ear();
       const schedule = ear();
@@ -443,10 +421,44 @@ describe('RecurringService', () => {
         .toEqual([[STOPPED_LINE, error], [STOPPED_LINE, error]]);
     });
 
+    for (const [code, failed] of [['unavailable', true], ['aborted', false], ['permission-denied', false]] as const) {
+      it(`says, inside the subscriber's own complete, whether the stop was a failure: ${code}`, () => {
+        const live = failingListener([createRecurring({ id: 'rent' })]);
+        mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+        const read: boolean[] = [];
+        service.getRecurring().subscribe({ complete: () => read.push(service.lastStopFailed) });
+        const shown = service.recurringTransactions();
+
+        live.fail(failure(code));
+
+        expect(read).withContext('lastStopFailed, read in complete').toEqual([failed]);
+        expect(service.recurringTransactions()).withContext('the rows held').toBe(shown);
+        expect(consoleLines(warnings, '[Recurring]').length).withContext('warnings').toBe(failed ? 1 : 0);
+      });
+    }
+
+    it('lets each of two callers read its own stop: the first a failure, the second an abort', () => {
+      const first = failingListener([createRecurring({ id: 'rent' })]);
+      const second = failingListener([createRecurring({ id: 'rent' })]);
+      mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
+      const read: { first: boolean[]; second: boolean[] } = { first: [], second: [] };
+      service.getRecurring().subscribe({ complete: () => read.first.push(service.lastStopFailed) });
+      service.getRecurring().subscribe({ complete: () => read.second.push(service.lastStopFailed) });
+      const shown = service.recurringTransactions();
+
+      first.fail(failure('unavailable'));
+      expect(read).withContext('after the first listener failed').toEqual({ first: [true], second: [] });
+
+      second.fail(failure('aborted'));
+      expect(read).withContext('after the second listener was aborted').toEqual({ first: [true], second: [false] });
+      expect(service.recurringTransactions()).withContext('the rows held').toBe(shown);
+      expect(consoleLines(warnings, '[Recurring]').length).withContext('warnings').toBe(1);
+    });
+
     it('a fault in its own projection still reaches the subscriber, as a defect and not a stopped read', async () => {
       const fault = new TypeError('the rules signal refused the write');
       spyOn(service.recurringTransactions, 'set').and.throwError(fault);
-      const live = listener([createRecurring({ id: 'rent' })]);
+      const live = failingListener([createRecurring({ id: 'rent' })]);
       mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
       const heard = ear();
 
@@ -459,8 +471,8 @@ describe('RecurringService', () => {
     });
 
     it('opens a fresh listener when called again after one stopped', async () => {
-      const first = listener([createRecurring({ id: 'rent' })]);
-      const second = listener([createRecurring({ id: 'rent' }), createRecurring({ id: 'gym' })]);
+      const first = failingListener([createRecurring({ id: 'rent' })]);
+      const second = failingListener([createRecurring({ id: 'rent' }), createRecurring({ id: 'gym' })]);
       mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
       const before = ear();
       service.getRecurring().subscribe(before);

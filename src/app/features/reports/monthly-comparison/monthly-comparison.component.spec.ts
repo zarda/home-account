@@ -8,6 +8,7 @@ import { Chart } from 'chart.js';
 import { MonthlyComparisonComponent } from './monthly-comparison.component';
 import { Transaction } from '../../../models';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { QuickAddService } from '../../../core/services/quick-add.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { APP_BREAKPOINTS } from '../../../core/layout/breakpoints';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
@@ -557,7 +558,7 @@ describe('MonthlyComparisonComponent, through its own template', () => {
     const empty = el().querySelector('app-empty-state') as HTMLElement;
     expect(empty).not.toBeNull();
     expect(empty.textContent).toContain('reports.noDataAvailable');
-    expect(empty.textContent).toContain('reports.addTransactionsToSee');
+    expect(empty.textContent).toContain('reports.addTransactionsToCompare');
     expect(el().querySelector('.monthly-comparison')).toBeNull();
     expect(el().querySelector('canvas')).toBeNull();
   });
@@ -567,6 +568,20 @@ describe('MonthlyComparisonComponent, through its own template', () => {
 
     const outline = headingOutline(el());
     expect(outline).toEqual(['h2 reports.noDataAvailable']);
+  });
+
+  it('offers Add Transaction from the empty state, through the quick-add seam, in words of its own', () => {
+    const open = spyOn(TestBed.inject(QuickAddService), 'openAddTransaction');
+    render([]);
+
+    const empty = el().querySelector('app-empty-state');
+    const action = empty?.querySelector<HTMLButtonElement>('button');
+    expect(empty?.querySelector('p')?.textContent?.trim()).withContext('its sentence').toBe('reports.addTransactionsToCompare');
+    expect(action?.textContent?.replace('add', '').trim()).withContext('its words').toBe('transactions.addTransaction');
+
+    action?.click();
+
+    expect(open).toHaveBeenCalledTimes(1);
   });
 
   it("titles both cards as h2, one level under the page's own heading", () => {

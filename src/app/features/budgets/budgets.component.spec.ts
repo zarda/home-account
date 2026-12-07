@@ -25,6 +25,8 @@ import { BudgetFormComponent } from './budget-form/budget-form.component';
 import { BudgetOverviewComponent } from './budget-overview/budget-overview.component';
 import { Budget } from '../../models';
 import {
+  catalogTranslationStub,
+  catalogTranslator,
   channels,
   closeEveryDialog,
   computedAs,
@@ -437,7 +439,7 @@ describe('BudgetsComponent, through its own template, its three feature children
 
     const empty = el().querySelector('app-empty-state') as HTMLElement;
     expect(empty.textContent).toContain('budget.noBudgets');
-    expect(empty.textContent).toContain('budget.createBudget');
+    expect(empty.textContent).toContain('budget.addBudget');
 
     (empty.querySelector('button') as HTMLButtonElement).click();
 
@@ -453,6 +455,41 @@ describe('BudgetsComponent, through its own template, its three feature children
     const outline = headingOutline(el());
     expect(outline).toEqual(['h1 budget.title', 'h2 budget.noBudgets']);
   });
+
+  it('names the add one way: the header button and the empty state both say Add Budget', () => {
+    render();
+    component.isLoading.set(false);
+    budgets.set([]);
+    fixture.detectChanges();
+
+    const header = el().querySelector<HTMLElement>('.tab-header button');
+    const action = el().querySelector<HTMLElement>('app-empty-state button');
+    const words = (button: HTMLElement | null) => button?.textContent?.replace('add', '').trim();
+
+    expect(words(header)).withContext('the header button').toBe('budget.addBudget');
+    expect(words(action)).withContext("the empty state's button").toBe('budget.addBudget');
+  });
+
+  it('names what is loading on the spinner while the first read is open', () => {
+    render();
+    component.isLoading.set(true);
+    fixture.detectChanges();
+
+    const spinner = el().querySelector('app-loading-spinner mat-spinner');
+    expect(spinner?.getAttribute('aria-label')).withContext("the spinner's name").toBe('budget.loading');
+    expect(el().querySelector('app-loading-spinner')?.textContent?.trim())
+      .withContext('the words under the spinner')
+      .toBe('budget.loading');
+  });
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`heads the page with the word the nav gives it in ${locale}`, () => {
+      TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+      render();
+
+      expect(text('h1')).toBe(catalogTranslator(locale, { strict: true })('nav.budgets'));
+    });
+  }
 
   it('shows the budget grid once there is a budget', () => {
     render();
@@ -619,15 +656,15 @@ describe("BudgetsComponent, focus after a budget's Delete, confirmed in the app'
     expect(document.activeElement).withContext("the menu button of Coffee's card").toBe(menuButtonOf('Coffee'));
   });
 
-  it("hands focus to the empty state's Create Budget when the only card goes", async () => {
+  it("hands focus to the empty state's Add Budget when the only card goes", async () => {
     render([coffee]);
 
     await confirmDeleteOf('Coffee', 'coffee');
     answer([]);
 
     const create = el().querySelector<HTMLElement>('app-empty-state button');
-    expect(create?.textContent).withContext("the empty state's button").toContain('budget.createBudget');
-    expect(document.activeElement).withContext("the empty state's Create Budget").toBe(create);
+    expect(create?.textContent).withContext("the empty state's button").toContain('budget.addBudget');
+    expect(document.activeElement).withContext("the empty state's Add Budget").toBe(create);
   });
 
   it('leaves focus the reader has moved on before the card goes where they put it', async () => {

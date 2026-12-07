@@ -7,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { InsightsService } from '../../../core/services/insights.service';
 import { InsightSnapshotService } from '../../../core/services/insight-snapshot.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { PAGE_RELOAD } from '../../../core/services/page-reload';
 import { RecurringService } from '../../../core/services/recurring.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InsightCard, InsightSnapshot, SnapshotStaleness } from '../../../models';
@@ -21,6 +22,7 @@ import { DEFAULT_HABIT_RHYTHM_OPTIONS } from '../../../core/utils/habit-rhythm.u
 import { DEFAULT_CATEGORY_TREND_OPTIONS } from '../../../core/utils/category-trend.utils';
 import { parseMonthKey } from '../../../core/utils/transaction-date.utils';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import {
   PeriodSelection,
@@ -50,6 +52,7 @@ import { RecurringListComponent } from './recurring-list/recurring-list.componen
     MatExpansionModule,
     MatIconModule,
     EmptyStateComponent,
+    LoadFailedComponent,
     LoadingSpinnerComponent,
     TranslatePipe,
     InsightCardComponent,
@@ -71,12 +74,21 @@ export class InsightsTabComponent implements OnInit {
   private recurringService = inject(RecurringService);
   private dialog = inject(MatDialog);
   private destroyRef = inject(DestroyRef);
+  private reloadPage = inject(PAGE_RELOAD);
 
   period = input.required<PeriodSelection>();
   currency = input.required<string>();
 
   readonly isLoading = this.insights.isLoading;
   readonly hasFailed = this.insights.hasFailed;
+  /**
+   * The failed state when Firestore's client has shut down under the page
+   * (#594): no read here can answer again, so the tab offers a reload where
+   * it would offer *Try again*.
+   */
+  readonly needsReload = this.insights.needsReload;
+  /** False on a device: the app has no page to reload there, so the failed state says to open the app again. */
+  readonly canReload = this.reloadPage !== null;
   readonly liveCards = this.insights.cards;
   readonly facts = this.insights.facts;
   readonly drillDownIds = this.insights.drillDownIds;
@@ -261,5 +273,10 @@ export class InsightsTabComponent implements OnInit {
 
   refresh(): void {
     this.insights.refresh(this.period());
+  }
+
+  /** Reloads the page, which starts a new Firestore client. */
+  reload(): void {
+    this.reloadPage?.();
   }
 }

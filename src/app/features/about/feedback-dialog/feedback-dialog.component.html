@@ -37,18 +37,19 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <button mat-button (click)="cancel()" [disabled]="isSubmitting()">
-    {{ 'common.cancel' | translate }}
+  <button mat-button (click)="cancel()">
+    {{ pending.cancelLabel() }}
   </button>
   <button
     mat-flat-button
     color="primary"
     (click)="submit()"
-    [disabled]="!message.trim() || isSubmitting()"
+    [disabled]="!message.trim() && !isSubmitting()"
+    [attr.aria-busy]="isSubmitting()"
   >
     @if (isSubmitting()) {
       <mat-spinner diameter="20" class="btn-spinner" aria-hidden="true"></mat-spinner>
-      {{ 'about.feedback.sending' | translate }}
+      {{ pending.buttonLabel('') }}
     } @else {
       <ng-container>
         <mat-icon>send</mat-icon>

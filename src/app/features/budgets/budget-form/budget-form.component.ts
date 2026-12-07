@@ -21,6 +21,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { pendingSave } from '../../../core/utils/pending-save';
 import { Budget, CreateBudgetDTO, BudgetPeriod, baseCurrencyOf} from '../../../models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { CategoryGlyphPipe } from '../../../shared/pipes/category-glyph.pipe';
@@ -81,6 +82,12 @@ export class BudgetFormComponent implements OnInit {
 
   form!: FormGroup;
   isSubmitting = signal(false);
+  /**
+   * The words for a save whose write waits for a connection. The submit
+   * button stays enabled while it saves, so focus is not dropped from it, and
+   * a second press is turned away in `onSubmit`.
+   */
+  readonly pending = pendingSave({ submitting: this.isSubmitting });
   private categoryIdSignal = signal<string>('');
 
   currencies = this.currencyService.getSupportedCurrencies();
@@ -143,6 +150,11 @@ export class BudgetFormComponent implements OnInit {
   /**
    * Sends `budget_create` only once the new budget's write has resolved, so a budget that failed to
    * save is not counted as one the user created.
+   *
+   * Offline the write is queued and its promise stays pending, so the form may be closed before it
+   * resolves. The write then lands, or fails, with the form gone: closing it a second time does
+   * nothing, and a failure is still reported, since the budget the reader was told would be saved
+   * was not.
    */
   async onSubmit(): Promise<void> {
     if (this.form.invalid || this.isSubmitting()) return;
@@ -181,7 +193,12 @@ export class BudgetFormComponent implements OnInit {
     }
   }
 
+  /**
+   * Cancel and the header's close. Closing does not take back a write that is already queued, so
+   * while one waits for a connection the reader is told it will still be saved.
+   */
   onCancel(): void {
+    this.pending.closedWhileWaiting(this.translationService.t('budget.savedWhenOnline'));
     this.dialogRef.close(false);
   }
 }

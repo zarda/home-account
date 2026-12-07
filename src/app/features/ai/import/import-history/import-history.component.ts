@@ -40,6 +40,8 @@ import {
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
+import { LoadFailedComponent } from '../../../../shared/components/load-failed/load-failed.component';
+import { readFailed } from '../../../../core/utils/firebase-error.utils';
 import { LoadingSpinnerComponent } from '../../../../shared/components/loading-spinner/loading-spinner.component';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { LLM_PROVIDER_NAMES } from '../../../../core/config/llm-providers';
@@ -170,6 +172,7 @@ export function figuresUncounted(item: ImportHistory): boolean {
   imports: [
     LoadingSpinnerComponent,
     EmptyStateComponent,
+    LoadFailedComponent,
     PageHeaderComponent,
     CommonModule,
     MatCardModule,
@@ -207,6 +210,12 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
   importHistory = signal<ImportHistory[]>([]);
   isLoading = signal(true);
 
+  /**
+   * Whether the history read failed before it answered (#564): the page says
+   * so, with a Retry, in place of the empty state.
+   */
+  readonly loadFailed = signal(false);
+
   /** Bound as a field because the template cannot reach an imported function. */
   readonly figuresUncounted = figuresUncounted;
 
@@ -232,16 +241,47 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
     this.subscription?.unsubscribe();
   }
 
-  private loadHistory(): void {
+  /**
+   * Opens the history read. A stop before its first answer that is a failure
+   * (readFailed) is owned up to; a refusal or an abort is not, and a stop
+   * after an answer leaves the page as it stood. `retried` marks the read a
+   * Retry opened, whose landing hands focus on.
+   */
+  private loadHistory(retried = false): void {
+    let answered = false;
     this.isLoading.set(true);
     this.subscription = this.importHistoryService.getImportHistory().subscribe({
       next: (history) => {
+        const first = !answered;
+        answered = true;
         this.importHistory.set(history);
         this.isLoading.set(false);
+        if (first && retried) this.focusAfterRetry();
       },
-      error: () => {
+      error: (error: unknown) => {
+        this.loadFailed.set(!answered && readFailed(error));
         this.isLoading.set(false);
+        if (!answered && retried) this.focusAfterRetry();
       }
+    });
+  }
+
+  /** Runs the history read again, on a new listener, as a first load runs. */
+  retry(): void {
+    this.loadFailed.set(false);
+    this.subscription?.unsubscribe();
+    this.loadHistory(true);
+  }
+
+  /**
+   * Once the read a Retry opened has landed, focus, dropped as the Retry
+   * left the page, goes to the first card's first button; with no record, to
+   * the empty state's Start import; and to the Retry again if the read
+   * failed again. Focus the reader has put anywhere else stays there.
+   */
+  private focusAfterRetry(): void {
+    focusWhenRendered(this.focus, ['.history-list button', 'app-empty-state button', '.load-failed-retry'], {
+      onlyIfDropped: true,
     });
   }
 

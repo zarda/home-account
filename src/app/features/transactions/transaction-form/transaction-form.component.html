@@ -467,19 +467,22 @@
 
     <mat-dialog-actions class="dialog-actions">
       <button mat-stroked-button type="button" (click)="onCancel()" class="cancel-button">
-        {{ 'common.cancel' | translate }}
+        {{ pending.cancelLabel() }}
       </button>
       <button
         mat-flat-button
         color="primary"
         type="submit"
-        [disabled]="form.invalid || isSubmitting() || !canSubmit()"
+        [disabled]="(form.invalid || !canSubmit()) && !isSubmitting()"
         [attr.aria-busy]="isSubmitting()"
-        [attr.aria-label]="isSubmitting() ? (data.mode === 'add' ? ('transactions.addTransaction' | translate) : ('transactions.saveChanges' | translate)) : null"
+        [attr.aria-label]="isSubmitting() ? pending.buttonLabel('') : null"
         class="submit-button"
       >
         @if (isSubmitting()) {
           <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>
+          @if (pending.waiting()) {
+            {{ pending.buttonLabel('') }}
+          }
         } @else {
           <ng-container>
             <mat-icon>{{ data.mode === 'add' ? 'add' : 'save' }}</mat-icon>

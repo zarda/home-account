@@ -700,6 +700,129 @@ describe('TransactionService', () => {
       );
       expect(budgetUpdate).toBeUndefined();
     });
+
+    describe('its issued point', () => {
+      const plain = () => ({
+        type: 'expense' as const,
+        amount: 100,
+        currency: 'USD',
+        categoryId: 'food',
+        description: 'Groceries',
+        date: new Date()
+      });
+      const receipt = () => new File(['receipt'], 'receipt.jpg', { type: 'image/jpeg' });
+      let order: string[];
+
+      /** Records the rates load, each upload and the row write as each is called, and leaves the row write unanswered. */
+      function record(): void {
+        order = [];
+        (currencyService.ensureRatesLoaded as jasmine.Spy).and.callFake(async () => {
+          order.push('rates loaded');
+        });
+        const upload = mockStorage.uploadReceipt.bind(mockStorage);
+        spyOn(mockStorage, 'uploadReceipt').and.callFake(async (...args: Parameters<typeof upload>) => {
+          const url = await upload(...args);
+          order.push('receipt attached');
+          return url;
+        });
+        for (const method of ['addDocument', 'setDocument'] as const) {
+          spyOn(mockFirestore, method).and.callFake((() => {
+            order.push(`${method} issued`);
+            return new Promise<never>(() => undefined);
+          }) as never);
+        }
+      }
+
+      async function until(done: () => boolean): Promise<void> {
+        const deadline = Date.now() + 2000;
+        while (!done() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 5));
+      }
+
+      it('is reached once, after the rates are loaded and the row write is issued, before the answer', async () => {
+        record();
+        const onIssued = jasmine.createSpy('onIssued').and.callFake(() => order.push('issued'));
+        let answered = false;
+
+        void service.addTransaction(plain(), { onIssued }).then(() => {
+          answered = true;
+        });
+        await until(() => onIssued.calls.count() > 0);
+        await new Promise(resolve => setTimeout(resolve, 20));
+
+        expect(order).toEqual(['rates loaded', 'addDocument issued', 'issued']);
+        expect(onIssued).toHaveBeenCalledTimes(1);
+        expect(answered).withContext('the answer is still to come').toBeFalse();
+      });
+
+      it('is reached only after every receipt is attached', async () => {
+        record();
+        const onIssued = jasmine.createSpy('onIssued').and.callFake(() => order.push('issued'));
+
+        void service.addTransaction({ ...plain(), receiptFiles: [receipt(), receipt()] }, { onIssued });
+        await until(() => onIssued.calls.count() > 0);
+
+        expect(order).toEqual([
+          'rates loaded', 'receipt attached', 'receipt attached', 'setDocument issued', 'issued'
+        ]);
+        expect(onIssued).toHaveBeenCalledTimes(1);
+      });
+
+      it('is reached by a row written at an id its caller chose', async () => {
+        record();
+        const onIssued = jasmine.createSpy('onIssued').and.callFake(() => order.push('issued'));
+
+        void service.addTransaction(plain(), { id: 'chosen-1', onIssued });
+        await until(() => onIssued.calls.count() > 0);
+
+        expect(order).toEqual(['rates loaded', 'setDocument issued', 'issued']);
+      });
+
+      it('is never reached by a goal-linked add, which commits in a transaction', async () => {
+        mockFirestore.setMockDocument('users/test-user-123/goals/g1', {
+          id: 'g1',
+          userId: 'test-user-123',
+          kind: 'saving',
+          name: 'Emergency fund',
+          targetAmount: 1000,
+          contributedAmount: 0,
+          linkedAmount: 0,
+          currency: 'EUR',
+          isActive: true,
+          createdAt: Timestamp.now(),
+          updatedAt: Timestamp.now()
+        });
+        const onIssued = jasmine.createSpy('onIssued');
+
+        await service.addTransaction({ ...plain(), goalId: 'g1' }, { onIssued });
+        await service.addTransaction({ ...plain(), goalId: 'g1', receiptFiles: [receipt()] }, { onIssued });
+
+        expect(mockFirestore.runTransactionSpy.calls.length).withContext('both adds committed').toBe(2);
+        expect(onIssued).not.toHaveBeenCalled();
+      });
+
+      it('is never reached when a receipt fails to upload', async () => {
+        mockStorage.failFromSlot = 1;
+        const onIssued = jasmine.createSpy('onIssued');
+
+        await expectAsync(
+          service.addTransaction({ ...plain(), receiptFiles: [receipt(), receipt()] }, { onIssued })
+        ).toBeRejected();
+
+        expect(onIssued).not.toHaveBeenCalled();
+        expect(mockFirestore.addDocumentSpy.calls.length + mockFirestore.setDocumentSpy.calls.length)
+          .withContext('no row written')
+          .toBe(0);
+      });
+
+      it('is never reached when the rates fail to load', async () => {
+        (currencyService.ensureRatesLoaded as jasmine.Spy).and.rejectWith(new Error('offline'));
+        const onIssued = jasmine.createSpy('onIssued');
+
+        await expectAsync(service.addTransaction(plain(), { onIssued })).toBeRejected();
+
+        expect(onIssued).not.toHaveBeenCalled();
+      });
+    });
   });
 
   describe('hasTransaction', () => {
@@ -3577,6 +3700,43 @@ describe('TransactionService and the household copies', () => {
       expect((error as CopiesNotPurgedError).cause).toBe(unavailable);
     });
 
+    describe('whether the index names any household', () => {
+      it('answers true for an index that names a live and an ended membership', async () => {
+        expect(await service.hasIndexedHouseholds()).toBeTrue();
+      });
+
+      it('answers true for an index whose only membership has ended, which a wipe still purges', async () => {
+        mockFirestore.setMockCollection(INDEX, [
+          { id: 'h2', since: G1, role: 'member', name: 'Flat', joinedAt: G1, endedAt: G1 }
+        ]);
+        mockFirestore.setMockCollection(TX, []);
+        const purgeOwn = spyOn(ledger, 'purgeOwn').and.resolveTo(0);
+
+        expect(await service.hasIndexedHouseholds()).toBeTrue();
+
+        await service.wipeTransactions();
+        expect(purgeOwn.calls.allArgs()).withContext('the households the wipe itself walks').toEqual([['h2']]);
+      });
+
+      it('answers false for an empty index, and loads no sharing code to say so', async () => {
+        mockFirestore.setMockCollection(INDEX, []);
+
+        expect(await service.hasIndexedHouseholds()).toBeFalse();
+        expect(load).not.toHaveBeenCalled();
+      });
+
+      it('rejects when the index cannot be read, so a caller can tell unknown from none', async () => {
+        const unavailable = new Error('unavailable');
+        const serve = mockFirestore.getCollection.bind(mockFirestore);
+        spyOn(mockFirestore, 'getCollection').and.callFake(
+          <T>(path: string, options?: unknown): Promise<T[]> =>
+            path === INDEX ? Promise.reject(unavailable) : serve<T>(path, options)
+        );
+
+        await expectAsync(service.hasIndexedHouseholds()).toBeRejectedWith(unavailable);
+      });
+    });
+
     it('never loads the sharing code for a wipe of an account with no memberships', async () => {
       mockFirestore.setMockCollection(INDEX, []);
       mockFirestore.setMockCollection(TX, [createTransaction({ id: 'a' })]);
@@ -3745,6 +3905,26 @@ describe('TransactionService and the household copies', () => {
 
         expect(order).toEqual(['committed', 'issued']);
       });
+    });
+
+    it("addTransaction reaches its issued point once a shared row's write and its follow are issued, before the answer", async () => {
+      holdWrite('setDocument');
+      const issued: { followed: number; rowWritten: boolean }[] = [];
+      let answered = false;
+
+      void service.addTransaction(dto({ sharedWith: [H1] }), {
+        onIssued: () => issued.push({
+          followed: atFollow.length,
+          rowWritten: mockFirestore.callLog.some(call => call.method === 'setDocument' && !!call.path?.startsWith(`${TX}/`))
+        })
+      }).then(() => {
+        answered = true;
+      });
+      const deadline = Date.now() + 2000;
+      while (!issued.length && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 5));
+
+      expect(issued).toEqual([{ followed: 1, rowWritten: true }]);
+      expect(answered).withContext('the answer is still to come').toBeFalse();
     });
 
     it('loads the sharing code before it issues a shared row\'s write, never between the write and its follow', async () => {

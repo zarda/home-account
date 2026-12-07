@@ -7,6 +7,7 @@ import { SpendingAnalysisComponent } from './spending-analysis.component';
 import { provideAppCharts } from '../../../core/config/chart.config';
 import { Transaction, Category } from '../../../models';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { QuickAddService } from '../../../core/services/quick-add.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { ChartThemeService, hexToRgba } from '../../../core/services/chart-theme.service';
@@ -724,6 +725,20 @@ describe('SpendingAnalysisComponent', () => {
     it("heads the empty state one level under the page's own heading", async () => {
       const outline = headingOutline(await renderTab([]));
       expect(outline).toEqual(['h2 reports.noDataAvailable']);
+    });
+
+    it('offers Add Transaction from the empty state, through the quick-add seam', async () => {
+      const host = await renderTab([]);
+      const open = spyOn(TestBed.inject(QuickAddService), 'openAddTransaction');
+
+      const empty = host.querySelector('app-empty-state');
+      const action = empty?.querySelector<HTMLButtonElement>('button');
+      expect(empty?.querySelector('p')?.textContent?.trim()).withContext('its sentence').toBe('reports.addTransactionsToSee');
+      expect(action?.textContent?.replace('add', '').trim()).withContext('its words').toBe('transactions.addTransaction');
+
+      action?.click();
+
+      expect(open).toHaveBeenCalledTimes(1);
     });
 
     it("titles both cards as h2, one level under the page's own heading", async () => {

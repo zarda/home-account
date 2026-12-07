@@ -1,4 +1,17 @@
-import { ChangeDetectionStrategy, Component, Input, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  Input,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { BaseChartDirective } from 'ng2-charts';
 import { ChartConfiguration, ChartData } from 'chart.js';
@@ -14,6 +27,8 @@ import { ForecastSeries, buildForecastSeries } from '../../../core/utils/forecas
 import { parseDayKey, toDate } from '../../../core/utils/transaction-date.utils';
 import { RecurringOccurrence, Transaction } from '../../../models';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
+import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
 export type ForecastHorizon = 30 | 60 | 90;
@@ -38,6 +53,7 @@ export type ForecastHorizon = 30 | 60 | 90;
     MatButtonToggleModule,
     MatCardModule,
     EmptyStateComponent,
+    LoadFailedComponent,
     TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,6 +66,12 @@ export class ForecastComponent implements OnInit, OnDestroy {
   private chartTheme = inject(ChartThemeService);
   private translationService = inject(TranslationService);
   private localeFormat = inject(LocaleFormatService);
+  private router = inject(Router);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
 
   @Input() set transactions(value: Transaction[]) {
     this._transactions.set(value);
@@ -72,6 +94,13 @@ export class ForecastComponent implements OnInit, OnDestroy {
   private occurrences = signal<RecurringOccurrence[]>([]);
   private occurrenceSub: Subscription | null = null;
 
+  /**
+   * Whether the rules read behind the horizon shown failed before it
+   * answered (#564): the tab says so, with a Retry, in place of the empty
+   * state and of a projection that would add up to zero.
+   */
+  readonly loadFailed = signal(false);
+
   chartType = 'line' as const;
 
   /** Active rules arrive through the same listener the occurrences do. */
@@ -89,6 +118,11 @@ export class ForecastComponent implements OnInit, OnDestroy {
     this.occurrenceSub?.unsubscribe();
   }
 
+  /** Opens the Recurring tab of Budgets, where a rule is added. */
+  addRecurring(): void {
+    void this.router.navigate(['/budgets'], { queryParams: { tab: 'recurring' } });
+  }
+
   setHorizon(days: ForecastHorizon): void {
     if (this.horizon() === days) return;
     this.horizon.set(days);
@@ -99,12 +133,50 @@ export class ForecastComponent implements OnInit, OnDestroy {
    * The stream stays open while its listener lives (it is an onSnapshot under
    * the hood), so the previous subscription must be closed before a new
    * window opens — a horizon toggle must swap listeners, not stack them.
+   *
+   * The service ends a stopped read as a completion, and says inside it
+   * whether the stop was a failure (lastStopFailed); one that came before
+   * this window's first answer is owned up to, on a horizon change as on the
+   * first load. `retried` marks the read a Retry opened, whose landing hands
+   * focus on.
    */
-  private subscribeOccurrences(): void {
+  private subscribeOccurrences(retried = false): void {
+    let answered = false;
     this.occurrenceSub?.unsubscribe();
+    this.loadFailed.set(false);
     this.occurrenceSub = this.recurringService
       .getNextOccurrences(this.horizon())
-      .subscribe(occurrences => this.occurrences.set(occurrences));
+      .subscribe({
+        next: occurrences => {
+          const first = !answered;
+          answered = true;
+          this.occurrences.set(occurrences);
+          if (first && retried) this.focusAfterRetry();
+        },
+        complete: () => {
+          this.loadFailed.set(!answered && !!this.recurringService.lastStopFailed);
+          if (!answered && retried) this.focusAfterRetry();
+        },
+      });
+  }
+
+  /** Runs the rules read again for the horizon shown, on a new listener. */
+  retry(): void {
+    this.subscribeOccurrences(true);
+  }
+
+  /**
+   * Once the read a Retry opened has landed, focus, dropped as the Retry
+   * left the page, goes to the chosen horizon; with no rule to project, to
+   * the empty state's button where it has one; and to the Retry again if the
+   * read failed again. Focus the reader has put anywhere else stays there.
+   */
+  private focusAfterRetry(): void {
+    focusWhenRendered(
+      this.focus,
+      ['.horizon-toggle .mat-button-toggle-checked button', 'app-empty-state button', '.load-failed-retry'],
+      { onlyIfDropped: true }
+    );
   }
 
   /**

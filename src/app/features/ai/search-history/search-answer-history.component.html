@@ -3,6 +3,8 @@
 
   @if (isLoading() && history.answers().length === 0) {
     <app-loading-spinner [message]="'common.loading' | translate" />
+  } @else if (loadFailed() && history.answers().length === 0) {
+    <app-load-failed [message]="'aiSearch.historyLoadFailed' | translate" (retry)="retry()" />
   } @else if (history.answers().length === 0) {
     <app-empty-state
       tabindex="-1"
@@ -12,6 +14,9 @@
       [headingLevel]="2"
       [title]="emptyTitle()"
       [description]="emptyHint()"
+      [actionLabel]="'aiSearch.openSmartSearch' | translate"
+      actionIcon="travel_explore"
+      (action)="openSmartSearch()"
     />
   } @else {
     <ul class="history-list">

@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatSelect } from '@angular/material/select';
 import { MatTooltip } from '@angular/material/tooltip';
-import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
+import { NO_ERRORS_SCHEMA, WritableSignal, signal } from '@angular/core';
 import { Timestamp } from '@angular/fire/firestore';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { BudgetFormComponent, BudgetFormDialogData } from './budget-form.component';
@@ -13,6 +13,8 @@ import { CurrencyService } from '../../../core/services/currency.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { AnnouncerService } from '../../../core/services/announcer.service';
+import { PwaService } from '../../../core/services/pwa.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { Budget, Category, DEFAULT_FONT_SCALE, FONT_SCALES, User } from '../../../models';
 import { Subject, of } from 'rxjs';
@@ -889,6 +891,194 @@ describe('BudgetFormComponent', () => {
         expect(save.getBoundingClientRect().height)
           .withContext("Save, px, with Material's spinner rule loaded last, as the app loads it")
           .toBe(40);
+      });
+    }
+  });
+
+  describe('a save that waits for a connection (real template)', () => {
+    const LOCALES: readonly SupportedLocale[] = ['en', 'ja', 'tc'];
+    const WAITING = 'Saving… waiting for a connection';
+    const NOTICE = "Your budget will be saved when you're back online.";
+    /** The dialog's actions row in a 320 px window: Material pads it 24 px a side and lets it wrap. */
+    const PHONE_320_PX = 320;
+    let isOnline: WritableSignal<boolean>;
+    let announcer: jasmine.SpyObj<AnnouncerService>;
+    let notifications: jasmine.SpyObj<NotificationService>;
+    let land: (id: string) => void;
+    let dialogRules: HTMLStyleElement;
+
+    const el = () => fixture.nativeElement as HTMLElement;
+    const buttons = () => Array.from(el().querySelectorAll('mat-dialog-actions button')) as HTMLButtonElement[];
+    const cancel = () => buttons()[0];
+    const save = () => buttons()[1];
+
+    beforeEach(() => {
+      dialogRules = document.createElement('style');
+      dialogRules.textContent =
+        'mat-dialog-actions.mat-mdc-dialog-actions { flex-wrap: wrap; box-sizing: border-box; padding: 16px 24px; }';
+      document.body.appendChild(dialogRules);
+    });
+
+    afterEach(() => dialogRules.remove());
+
+    /** The add form, filled, its write held unanswered as Firestore holds one offline. */
+    async function open(online: boolean, locale: SupportedLocale = 'en'): Promise<void> {
+      await setupTestBed({ mode: 'add' });
+      mockTranslationService.t.and.callFake(catalogTranslator(locale));
+      isOnline = signal(online);
+      announcer = jasmine.createSpyObj<AnnouncerService>('AnnouncerService', ['announce']);
+      TestBed.overrideProvider(PwaService, { useValue: { isOnline } });
+      TestBed.overrideProvider(AnnouncerService, { useValue: announcer });
+      mockBudgetService.createBudget.and.returnValue(new Promise<string>(resolve => (land = resolve)));
+      notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+      fixture = TestBed.createComponent(BudgetFormComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      component.form.patchValue({ name: 'Groceries', categoryId: 'cat1', amount: 100 });
+      fixture.detectChanges();
+    }
+
+    function press(button: HTMLButtonElement): void {
+      button.click();
+      fixture.detectChanges();
+    }
+
+    it('names the pressed button by the waiting words, busy and still enabled, with focus left on it', async () => {
+      await open(false);
+      save().focus();
+
+      press(save());
+
+      expect(accessibleName(save())).toBe(WAITING);
+      expect(save().getAttribute('aria-busy')).toBe('true');
+      expect(save().hasAttribute('disabled')).withContext('disabled').toBeFalse();
+      expect(save().getAttribute('aria-disabled')).withContext('aria-disabled').not.toBe('true');
+      expect(save().querySelector('mat-spinner')?.getAttribute('aria-hidden')).toBe('true');
+      expect(document.activeElement).withContext('focus').toBe(save());
+    });
+
+    it('announces the waiting words once, politely', async () => {
+      await open(false);
+
+      press(save());
+      isOnline.set(true);
+      fixture.detectChanges();
+      isOnline.set(false);
+      fixture.detectChanges();
+
+      expect(announcer.announce.calls.allArgs()).toEqual([[WAITING]]);
+    });
+
+    it('starts no second write when the button is pressed again', async () => {
+      await open(false);
+
+      press(save());
+      press(save());
+
+      expect(mockBudgetService.createBudget).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads Close on Cancel, which closes the form and says once that the budget will be saved', async () => {
+      await open(false);
+      press(save());
+
+      expect(cancel().textContent?.trim()).toBe('Close');
+
+      press(cancel());
+      component.onCancel();
+
+      expect(mockDialogRef.close.calls.allArgs()).toEqual([[false], [false]]);
+      expect(notifications.info.calls.allArgs()).toEqual([[NOTICE]]);
+    });
+
+    it("says the same from the header's close", async () => {
+      await open(false);
+      press(save());
+
+      press(el().querySelector('app-dialog-header button') as HTMLButtonElement);
+
+      expect(mockDialogRef.close).toHaveBeenCalledOnceWith(false);
+      expect(notifications.info.calls.allArgs()).toEqual([[NOTICE]]);
+    });
+
+    it('online, reads the saving words alone: Cancel unchanged, nothing announced, no notice on closing', async () => {
+      await open(true);
+      save().focus();
+
+      press(save());
+
+      expect(accessibleName(save())).toBe('Saving…');
+      expect(save().getAttribute('aria-busy')).toBe('true');
+      expect(save().hasAttribute('disabled')).withContext('disabled').toBeFalse();
+      expect(document.activeElement).withContext('focus').toBe(save());
+      expect(cancel().textContent?.trim()).toBe('Cancel');
+
+      press(cancel());
+
+      expect(mockDialogRef.close).toHaveBeenCalledOnceWith(false);
+      expect(announcer.announce).not.toHaveBeenCalled();
+      expect(notifications.info).not.toHaveBeenCalled();
+    });
+
+    it('takes up the waiting words when the connection goes while the save is pending', async () => {
+      await open(true);
+      press(save());
+
+      isOnline.set(false);
+      fixture.detectChanges();
+
+      expect(accessibleName(save())).toBe(WAITING);
+      expect(cancel().textContent?.trim()).toBe('Close');
+      expect(announcer.announce.calls.allArgs()).toEqual([[WAITING]]);
+    });
+
+    it('closes with the result, and no notice, when the write lands with the form still open', async () => {
+      await open(false);
+      press(save());
+
+      land('budget-1');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(mockDialogRef.close).toHaveBeenCalledOnceWith(true);
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(save().getAttribute('aria-busy')).toBe('false');
+      expect(accessibleName(save())).toBe('Create Budget');
+      expect(cancel().textContent?.trim()).toBe('Cancel');
+    });
+
+    it('keeps an unfilled form locked, and not busy, before any save', async () => {
+      await open(false);
+      component.form.patchValue({ name: '' });
+      fixture.detectChanges();
+
+      expect(save().disabled).toBeTrue();
+      expect(save().getAttribute('aria-busy')).toBe('false');
+      expect(announcer.announce).not.toHaveBeenCalled();
+    });
+
+    for (const locale of LOCALES) {
+      it(`keeps the waiting words whole inside the actions row of a ${PHONE_320_PX} px dialog, in ${locale}`, async () => {
+        await open(false, locale);
+        const host = el();
+        host.style.display = 'block';
+        host.style.width = `${PHONE_320_PX}px`;
+        pinFace(host);
+        press(save());
+
+        const row = (host.querySelector('mat-dialog-actions') as HTMLElement).getBoundingClientRect();
+        const label = save().querySelector('.mdc-button__label') as HTMLElement;
+        expect(label.textContent?.trim()).toBe(catalogTranslator(locale, { strict: true })('common.savingWaiting'));
+        for (const button of [cancel(), save()]) {
+          const box = button.getBoundingClientRect();
+          expect(box.left).withContext(`${button.textContent?.trim()}: left, px`).toBeGreaterThanOrEqual(row.left + 24 - 0.5);
+          expect(box.right).withContext(`${button.textContent?.trim()}: right, px`).toBeLessThanOrEqual(row.right - 24 + 0.5);
+          const words = (button.querySelector('.mdc-button__label') as HTMLElement).getBoundingClientRect();
+          expect(words.left).withContext(`${button.textContent?.trim()}: words' left, px`).toBeGreaterThanOrEqual(box.left);
+          expect(words.right).withContext(`${button.textContent?.trim()}: words' right, px`).toBeLessThanOrEqual(box.right);
+          expect(words.top).withContext(`${button.textContent?.trim()}: words' top, px`).toBeGreaterThanOrEqual(box.top);
+          expect(words.bottom).withContext(`${button.textContent?.trim()}: words' bottom, px`).toBeLessThanOrEqual(box.bottom);
+        }
       });
     }
   });

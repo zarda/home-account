@@ -16,7 +16,7 @@ import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { Subscription, finalize } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { CategoryService } from '../../../core/services/category.service';
 import { CurrencyService } from '../../../core/services/currency.service';
@@ -25,6 +25,7 @@ import { NlSearchService } from '../../../core/services/nl-search.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PendingFiltersService } from '../../../core/services/pending-filters.service';
 import { SearchAnswerHistoryService } from '../../../core/services/search-answer-history.service';
+import { SmartSearchOpenerService } from '../../../core/services/smart-search-opener.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import {
   recordToAnswer,
@@ -38,6 +39,7 @@ import {
 } from '../../../models';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { NlAnswerCardComponent } from '../../../shared/components/nl-answer-card/nl-answer-card.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
@@ -55,6 +57,7 @@ import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-whe
   standalone: true,
   imports: [
     EmptyStateComponent,
+    LoadFailedComponent,
     LoadingSpinnerComponent,
     MatButtonModule,
     MatIconModule,
@@ -77,6 +80,7 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
   private translationService = inject(TranslationService);
   private dateFormatService = inject(DateFormatService);
   private notifications = inject(NotificationService);
+  private smartSearch = inject(SmartSearchOpenerService);
   private readonly focus: FocusContext = {
     host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
     injector: inject(Injector),
@@ -101,6 +105,14 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
    * visit show at once.
    */
   readonly isLoading = signal(true);
+
+  /**
+   * Whether the page's read of the saved answers failed before it answered
+   * (#564). The page says so, with a Retry, only while it holds no answer to
+   * show: the list is the service's, and the search dialog's read may have
+   * filled it.
+   */
+  readonly loadFailed = signal(false);
   private expandedId = signal<string | null>(null);
   private subscription?: Subscription;
   private categoriesSub?: Subscription;
@@ -126,10 +138,59 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.subscription = this.history.loadAnswers()
-      .pipe(finalize(() => this.isLoading.set(false)))
-      .subscribe(() => this.isLoading.set(false));
+    this.loadAnswers();
     this.categoriesSub = this.categoryService.loadCategories().subscribe();
+  }
+
+  /**
+   * Opens the saved answers read. The spinner falls with the first list, or
+   * with a completion that came before one: the service ends a stopped read
+   * as a completion, and says inside it whether the stop was a failure
+   * (lastStopFailed), which the page then owns up to. `retried` marks the
+   * read a Retry opened, whose landing hands focus on.
+   */
+  private loadAnswers(retried = false): void {
+    let answered = false;
+    this.isLoading.set(true);
+    this.subscription = this.history.loadAnswers().subscribe({
+      next: () => {
+        const first = !answered;
+        answered = true;
+        this.isLoading.set(false);
+        if (first && retried) this.focusAfterRetry();
+      },
+      complete: () => {
+        this.loadFailed.set(!answered && !!this.history.lastStopFailed);
+        this.isLoading.set(false);
+        if (!answered && retried) this.focusAfterRetry();
+      }
+    });
+  }
+
+  /** Runs the saved answers read again, on a new listener, as a first load runs. */
+  retry(): void {
+    this.loadFailed.set(false);
+    this.subscription?.unsubscribe();
+    this.loadAnswers(true);
+  }
+
+  /**
+   * Once the read a Retry opened has landed, focus, dropped as the Retry
+   * left the page, goes to the first row's own button; with no answer, to
+   * the empty state's Open Smart Search; and to the Retry again if the read
+   * failed again. Focus the reader has put anywhere else stays there.
+   */
+  private focusAfterRetry(): void {
+    focusWhenRendered(
+      this.focus,
+      ['.history-list .history-open', 'app-empty-state button', 'app-empty-state', '.load-failed-retry'],
+      { onlyIfDropped: true }
+    );
+  }
+
+  /** Opens Smart Search from the empty state, where an answer to keep is asked for. */
+  openSmartSearch(): void {
+    this.smartSearch.open();
   }
 
   ngOnDestroy(): void {
@@ -226,7 +287,7 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
   /**
    * Hands focus on once a deleted answer's row has left the list: to the
    * delete of the row now in its place, else of the row before it, else to
-   * the empty state, which holds no control and says the list is empty. The
+   * the empty state, which says the list is empty. The
    * confirm gives focus back to the row's own delete, which leaves with the
    * row and drops focus to the document; only then does it move, and focus
    * the reader has put anywhere else stays there.

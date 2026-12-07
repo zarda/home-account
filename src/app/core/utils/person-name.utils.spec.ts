@@ -102,11 +102,33 @@ describe('person-name.utils', () => {
       expect(t).toHaveBeenCalledOnceWith('common.welcomeNamed', { name: 'Ada' });
     });
 
+    it('greets a first visit without "back", by the first name or plainly', () => {
+      expect(welcomeGreeting('Robin Park', echoTranslation, true)).toBe('common.welcomeFirstNamed:{"name":"Robin"}');
+      expect(welcomeGreeting('山田　太郎', echoTranslation, true)).toBe('common.welcomeFirstNamed:{"name":"山田"}');
+      for (const missing of [null, undefined, '', '   ', '　']) {
+        const t = jasmine.createSpy('t').and.callFake(echoTranslation);
+
+        expect(welcomeGreeting(missing, t, true)).withContext(JSON.stringify(missing)).toBe('common.welcomeFirst');
+        expect(t).withContext(JSON.stringify(missing)).toHaveBeenCalledOnceWith('common.welcomeFirst');
+      }
+    });
+
+    it('welcomes back unless told the visit is the first', () => {
+      expect(welcomeGreeting('Robin Park', echoTranslation, false)).toBe('common.welcomeNamed:{"name":"Robin"}');
+      expect(welcomeGreeting('', echoTranslation, false)).toBe('common.welcome');
+      expect(welcomeGreeting('Robin Park', echoTranslation)).toBe('common.welcomeNamed:{"name":"Robin"}');
+    });
+
     describe('against the real catalogs', () => {
       const named = {
         en: 'Welcome back, Ada',
         ja: 'おかえりなさい、Adaさん',
         tc: '歡迎回來，Ada',
+      };
+      const first = {
+        en: { named: 'Welcome, Robin', plain: 'Welcome' },
+        ja: { named: 'ようこそ、Robinさん', plain: 'ようこそ' },
+        tc: { named: '歡迎，Robin', plain: '歡迎' },
       };
 
       for (const locale of LOCALES) {
@@ -119,6 +141,11 @@ describe('person-name.utils', () => {
 
           it('greets an account with no name by the plain welcome', () => {
             expect(welcomeGreeting('', t)).toBe(t('common.welcome'));
+          });
+
+          it('greets a first visit in words that do not welcome anybody back', () => {
+            expect(welcomeGreeting('Robin Park', t, true)).toBe(first[locale as keyof typeof first].named);
+            expect(welcomeGreeting('', t, true)).toBe(first[locale as keyof typeof first].plain);
           });
         });
       }

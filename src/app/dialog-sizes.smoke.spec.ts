@@ -316,6 +316,21 @@ describe('dialog sizes, through the doors of #567 (emulator smoke test)', () => 
           isRecurring: false
         });
       }
+      const today = Timestamp.now();
+      await addDoc(collection(firestore, `users/${uid}/transactions`), {
+        userId: uid,
+        type: 'expense',
+        categoryId: 'food_groceries',
+        amount: 4.5,
+        currency: 'USD',
+        amountInBaseCurrency: 4.5,
+        exchangeRate: 1,
+        description: 'Sized row, in the period Export opens over',
+        date: today,
+        createdAt: today,
+        updatedAt: today,
+        isRecurring: false
+      });
       const page = await open('/reports', 'app-page-header .export-btn');
 
       await expectDoor('Export', 'form', () => {
@@ -374,7 +389,22 @@ describe('dialog sizes, through the doors of #567 (emulator smoke test)', () => 
   it(
     "opens Delete all transactions' confirm at the default size, its confirm button filled in the error role",
     async () => {
-      await bringOnline('data');
+      const { firestore, uid } = await bringOnline('data');
+      const today = Timestamp.now();
+      await addDoc(collection(firestore, `users/${uid}/transactions`), {
+        userId: uid,
+        type: 'expense',
+        categoryId: 'entertainment',
+        amount: 12.99,
+        currency: 'USD',
+        amountInBaseCurrency: 12.99,
+        exchangeRate: 1,
+        description: 'Sized row',
+        date: today,
+        createdAt: today,
+        updatedAt: today,
+        isRecurring: false
+      });
       const page = await open('/data', 'app-data-management .danger-zone');
 
       const pane = await expectDoor('Delete all transactions', 'standard', () => {

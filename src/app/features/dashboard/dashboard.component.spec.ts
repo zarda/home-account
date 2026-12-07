@@ -37,6 +37,7 @@ import { PendingFiltersService } from '../../core/services/pending-filters.servi
 import { WidgetSnapshotService } from '../../core/services/widget-snapshot.service';
 import { CloudLLMProviderService } from '../../core/services/cloud-llm-provider.service';
 import { RecapStatus, WeeklyRecapService } from '../../core/services/weekly-recap.service';
+import { OnboardingService } from '../../core/services/onboarding.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { ReminderService } from '../../core/services/reminder.service';
 import { RecapFigures } from '../../core/utils/weekly-recap.utils';
@@ -52,6 +53,7 @@ import {
   User,
 } from '../../models';
 import {
+  catalogTranslator,
   createTransaction,
   createCategory,
   createUser,
@@ -3087,6 +3089,43 @@ describe('DashboardComponent', () => {
       it('joins nothing to the sentence: no comma of the template follows the welcome', () => {
         expect(greetingFor('Ada Lovelace')).not.toContain(',');
         expect(greetingFor('')).not.toContain(',');
+      });
+
+      describe('on a first visit', () => {
+        let firstVisit: ReturnType<typeof signal<boolean>>;
+
+        const greetingIn = (locale: 'en' | 'ja' | 'tc', displayName = 'Robin Park'): string => {
+          translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+          return greetingFor(displayName);
+        };
+
+        beforeEach(() => {
+          firstVisit = signal(true);
+          TestBed.overrideProvider(OnboardingService, { useValue: { isFirstVisit: firstVisit } });
+        });
+
+        it('asks for the first-visit sentence, by the first name or plainly', () => {
+          expect(greetingFor('Robin Park')).toBe('common.welcomeFirstNamed:{"name":"Robin"}');
+          expect(greetingFor('')).toBe('common.welcomeFirst');
+        });
+
+        for (const [locale, words] of [['en', 'Welcome, Robin'], ['ja', 'ようこそ、Robinさん'], ['tc', '歡迎，Robin']] as const) {
+          it(`greets "${words}" in ${locale}, and welcomes nobody back`, () => {
+            expect(greetingIn(locale)).toBe(words);
+          });
+        }
+
+        for (const [locale, words] of [
+          ['en', 'Welcome back, Robin'],
+          ['ja', 'おかえりなさい、Robinさん'],
+          ['tc', '歡迎回來，Robin'],
+        ] as const) {
+          it(`greets "${words}" in ${locale} on any visit after it`, () => {
+            firstVisit.set(false);
+
+            expect(greetingIn(locale)).toBe(words);
+          });
+        }
       });
 
       it('says it again in the new language when the language switches (pin)', () => {

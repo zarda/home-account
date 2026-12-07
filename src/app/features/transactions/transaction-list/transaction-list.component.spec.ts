@@ -34,6 +34,7 @@ import { provideAppDialogs } from '../../../core/config/dialog.config';
 import {
   PALETTES,
   accessibleName,
+  catalogTranslationStub,
   catalogTranslator,
   closeEveryDialog,
   createTransaction,
@@ -4311,5 +4312,106 @@ describe('TransactionListComponent colours', () => {
         expectPainted(line, '--text-muted', `${theme} failed-load line`);
       });
     }
+  });
+});
+
+describe('TransactionListComponent an empty list, in the words a reader sees (real template)', () => {
+  let fixture: ComponentFixture<TransactionListComponent>;
+  let host: HTMLElement;
+  let windowSource: ReturnType<typeof createMockWindowSource>;
+  let quickAdd: jasmine.SpyObj<QuickAddService>;
+
+  async function render(locale: 'en' | 'ja' | 'tc', accountHasRows: boolean): Promise<void> {
+    await TestBed.configureTestingModule({
+      imports: [TransactionListComponent],
+      providers: [
+        { provide: TransactionWindowService, useValue: windowSource },
+        { provide: BreakpointObserver, useValue: { observe: () => of({ matches: false, breakpoints: {} }) } },
+        {
+          provide: CurrencyService,
+          useValue: { formatCurrency: (a: number, c: string) => `${c} ${a}`, amountInBase: (t: { amount: number }) => t.amount },
+        },
+        { provide: AuthService, useValue: { currentUser: signal(createUser()) } },
+        { provide: DateFormatService, useValue: { formatDate: () => 'date', formatRelativeDate: () => 'rel' } },
+        {
+          provide: CategoryHelperService,
+          useValue: { getCategoryName: () => 'Cat', getCategoryIcon: () => 'icon', getCategoryColor: () => '#000' },
+        },
+        { provide: TranslationService, useValue: catalogTranslationStub(locale) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: QuickAddService, useValue: quickAdd },
+        { provide: FirestoreService, useValue: NO_HOUSEHOLDS },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TransactionListComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('transactions', []);
+    fixture.componentRef.setInput('accountHasRows', accountHasRows);
+    fixture.detectChanges();
+  }
+
+  const shown = (selector: string): string =>
+    host.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+  beforeEach(() => {
+    windowSource = createMockWindowSource();
+    quickAdd = jasmine.createSpyObj('QuickAddService', ['openAddTransaction']);
+  });
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    const say = catalogTranslator(locale, { strict: true });
+
+    it(`tells an account with no rows that it has none yet and offers Add Transaction, with no word of filters, in ${locale}`, async () => {
+      await render(locale, false);
+
+      expect(shown('app-empty-state h2')).withContext('the title').toBe(say('transactions.noneYet'));
+      expect(shown('app-empty-state')).withContext('the sentence under it').toContain(say('transactions.noneYetHint'));
+      expect(shown('app-empty-state')).withContext('the adjust-filters sentence').not.toContain(say('transactions.adjustFilters'));
+      expect(shown('app-empty-state')).withContext('the not-found title').not.toContain(say('transactions.noTransactions'));
+
+      const add = host.querySelector<HTMLButtonElement>('app-empty-state button');
+      expect(add?.textContent).withContext('the action').toContain(say('transactions.addTransaction'));
+      add?.click();
+      expect(quickAdd.openAddTransaction).withContext('Add Transaction, through the quick-add seam').toHaveBeenCalledTimes(1);
+    });
+
+    it(`tells an account whose filters match nothing to adjust them, as before, in ${locale}`, async () => {
+      await render(locale, true);
+
+      expect(shown('app-empty-state h2')).withContext('the title').toBe(say('transactions.noTransactions'));
+      expect(shown('app-empty-state')).withContext('the sentence under it').toContain(say('transactions.adjustFilters'));
+      expect(shown('app-empty-state')).withContext('the none-yet title').not.toContain(say('transactions.noneYet'));
+      expect(shown('app-empty-state')).withContext('the none-yet sentence').not.toContain(say('transactions.noneYetHint'));
+
+      const add = host.querySelector<HTMLButtonElement>('app-empty-state button');
+      expect(add?.textContent).withContext('the action').toContain(say('transactions.addTransaction'));
+      add?.click();
+      expect(quickAdd.openAddTransaction).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  for (const accountHasRows of [false, true]) {
+    it(`shows the failed first load, and neither empty state, with accountHasRows ${accountHasRows}`, async () => {
+      windowSource.loadError.set('initial');
+      await render('en', accountHasRows);
+
+      expect(host.querySelector('.initial-error')).withContext('the failed-load line and its Retry').not.toBeNull();
+      expect(host.querySelector('app-empty-state')).withContext('an empty state over a list that never loaded').toBeNull();
+    });
+  }
+
+  it('reads the adjust-filters words until it is told the account has no rows', async () => {
+    await render('en', true);
+    const say = catalogTranslator('en', { strict: true });
+
+    fixture.componentRef.setInput('accountHasRows', false);
+    fixture.detectChanges();
+    expect(shown('app-empty-state h2')).toBe(say('transactions.noneYet'));
+
+    fixture.componentRef.setInput('accountHasRows', true);
+    fixture.detectChanges();
+    expect(shown('app-empty-state h2')).toBe(say('transactions.noTransactions'));
   });
 });

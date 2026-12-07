@@ -7,6 +7,7 @@ import { ChartConfiguration, ChartData } from 'chart.js';
 import { CATEGORY_FALLBACK_COLOR, Category, baseCurrencyOf} from '../../../models';
 import { TranslationService } from '../../../core/services/translation.service';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { QuickAddService } from '../../../core/services/quick-add.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ChartThemeService } from '../../../core/services/chart-theme.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
@@ -33,6 +34,7 @@ export class SpendingChartComponent {
   private currencyService = inject(CurrencyService);
   private authService = inject(AuthService);
   private chartTheme = inject(ChartThemeService);
+  private quickAdd = inject(QuickAddService);
 
   /** Modern Angular 21: signal-based inputs */
   categoryTotals = input<CategoryTotal[]>([]);
@@ -158,5 +160,10 @@ export class SpendingChartComponent {
   formatAmount(amount: number): string {
     const baseCurrency = baseCurrencyOf(this.authService.currentUser());
     return this.currencyService.formatCurrency(amount, baseCurrency);
+  }
+
+  /** Opens the add form from the empty state, through the app's one quick-add seam. */
+  addTransaction(): void {
+    this.quickAdd.openAddTransaction();
   }
 }

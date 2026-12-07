@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
 import { RuleFocusOutcome, UpcomingBillsComponent } from './upcoming-bills.component';
@@ -144,6 +144,18 @@ describe('UpcomingBillsComponent', () => {
       occurrence({ recurringId: 'r3', date: new Date(2026, 8, 4, 8, 0) }),
     ]);
     expect(outline()).toEqual(['h2 dashboard.upcomingBills', 'h3 day 1', 'h3 day 4']);
+  });
+
+  it('offers Add recurring from the empty state, which opens the Recurring tab of Budgets', () => {
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    render([]);
+
+    const action = fixture.nativeElement.querySelector('app-empty-state button') as HTMLButtonElement | null;
+    expect(action?.textContent?.replace('add', '').trim()).withContext('its words').toBe('settings.addRecurringShort');
+
+    action?.click();
+
+    expect(navigate).toHaveBeenCalledOnceWith(['/budgets'], { queryParams: { tab: 'recurring' } });
   });
 
   it('groups occurrences by local day, keeping the order they arrive in', () => {

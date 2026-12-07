@@ -41,7 +41,7 @@ import { Router } from '@angular/router';
 import { CategoryService } from '../../../core/services/category.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { TranslationService } from '../../../core/services/translation.service';
+import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { AIStrategyService, ProcessingResult, ProcessedTransaction } from '../../../core/services/ai-strategy.service';
@@ -1109,7 +1109,8 @@ describe('TransactionFormComponent', () => {
         await component.onSubmit();
 
         expect(transactionService.addTransaction).toHaveBeenCalledWith(
-          jasmine.objectContaining({ sharedWith: ['households/h1', 'households/h2'] })
+          jasmine.objectContaining({ sharedWith: ['households/h1', 'households/h2'] }),
+          { onIssued: jasmine.any(Function) }
         );
         expect(ledger.share).not.toHaveBeenCalled();
         expect(dialogRef.close).toHaveBeenCalledWith(true);
@@ -3581,7 +3582,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     expect(el().querySelector('.suggestion-chip')).toBeNull();
   });
 
-  it('hides the submit spinner behind aria-busy and the idle label as aria-label', () => {
+  it('hides the submit spinner behind aria-busy and the saving words as aria-label, the button left enabled', () => {
     render();
     component.isSubmitting.set(true);
     fixture.detectChanges();
@@ -3589,7 +3590,8 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     const button = submit();
     expect(button.querySelector('mat-spinner')?.getAttribute('aria-hidden')).toBe('true');
     expect(button.getAttribute('aria-busy')).toBe('true');
-    expect(button.getAttribute('aria-label')).toBe('transactions.addTransaction');
+    expect(button.getAttribute('aria-label')).toBe('common.saving');
+    expect(button.disabled).toBeFalse();
   });
 
   it("hides the locate spinner behind the button's own aria-label", () => {
@@ -3599,6 +3601,266 @@ describe('TransactionFormComponent, through its own template, its note lens and 
 
     const locate = el().querySelector('button[aria-label="transactions.useMyLocation"]') as HTMLElement;
     expect(locate.querySelector('mat-spinner')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  describe('a save that waits for a connection', () => {
+    const WAITING = 'Saving… waiting for a connection';
+    const NOTICE = "Your transaction will be saved when you're back online.";
+    let announcer: jasmine.SpyObj<AnnouncerService>;
+    let notifications: jasmine.SpyObj<NotificationService>;
+    let issue: () => void;
+    let land: () => void;
+    let dialogRules: HTMLStyleElement;
+
+    const cancel = () => el().querySelector('.cancel-button') as HTMLButtonElement;
+
+    beforeEach(() => {
+      dialogRules = document.createElement('style');
+      dialogRules.textContent = 'mat-dialog-actions.mat-mdc-dialog-actions { flex-wrap: wrap; box-sizing: border-box; }';
+      document.body.appendChild(dialogRules);
+    });
+
+    afterEach(() => dialogRules.remove());
+
+    /**
+     * The form, filled, in en's words. Its write is held the way the service
+     * holds one: `issue` hands the row to Firestore, and `land` is the
+     * server's answer.
+     */
+    function open(
+      isOnline: boolean,
+      data: { mode: 'add' | 'edit'; transaction?: Transaction } = { mode: 'add' },
+      locale: SupportedLocale = 'en'
+    ): void {
+      TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+      online.set(isOnline);
+      const held = (options?: { onIssued?: () => void }) => {
+        issue = () => options?.onIssued?.();
+        return new Promise<never>(resolve => (land = () => resolve(undefined as never)));
+      };
+      transactionsSpy.addTransaction.and.callFake((_dto, options) => held(options));
+      transactionsSpy.updateTransaction.and.callFake((_id, _dto, options) => held(options));
+      render(data);
+      announcer = TestBed.inject(AnnouncerService) as jasmine.SpyObj<AnnouncerService>;
+      notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+      if (data.mode === 'add') {
+        type('amount', '12.5');
+        type('description', 'Groceries');
+        component.form.get('categoryId')?.setValue('food');
+        fixture.detectChanges();
+      }
+    }
+
+    function press(button: HTMLButtonElement): void {
+      button.click();
+      fixture.detectChanges();
+    }
+
+    function issueWrite(): void {
+      issue();
+      fixture.detectChanges();
+    }
+
+    it('names the pressed button by the waiting words once the write is issued, busy and still enabled, with focus left on it', () => {
+      open(false);
+      submit().focus();
+
+      press(submit());
+      issueWrite();
+
+      expect(accessibleName(submit())).toBe(WAITING);
+      expect(submit().textContent?.trim()).withContext('the words shown').toBe(WAITING);
+      expect(submit().getAttribute('aria-busy')).toBe('true');
+      expect(submit().hasAttribute('disabled')).withContext('disabled').toBeFalse();
+      expect(submit().getAttribute('aria-disabled')).withContext('aria-disabled').not.toBe('true');
+      expect(submit().querySelector('mat-spinner')?.getAttribute('aria-hidden')).toBe('true');
+      expect(document.activeElement).withContext('focus').toBe(submit());
+    });
+
+    it('announces the waiting words once, politely', () => {
+      open(false);
+
+      press(submit());
+      issueWrite();
+      online.set(true);
+      fixture.detectChanges();
+      online.set(false);
+      fixture.detectChanges();
+
+      expect(announcer.announce.calls.allArgs()).toEqual([[WAITING]]);
+    });
+
+    it('starts no second write when the button is pressed again', () => {
+      open(false);
+
+      press(submit());
+      press(submit());
+      issueWrite();
+      press(submit());
+
+      expect(transactionsSpy.addTransaction).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads Close on Cancel, which closes the form and says once that the transaction will be saved', () => {
+      open(false);
+      press(submit());
+      issueWrite();
+
+      expect(cancel().textContent?.trim()).toBe('Close');
+
+      press(cancel());
+      component.onCancel();
+
+      expect(dialogRefSpy.close.calls.allArgs()).toEqual([[false], [false]]);
+      expect(notifications.info.calls.allArgs()).toEqual([[NOTICE]]);
+    });
+
+    it("says the same from the header's close", () => {
+      open(false);
+      press(submit());
+      issueWrite();
+
+      press(el().querySelector('app-dialog-header button') as HTMLButtonElement);
+
+      expect(dialogRefSpy.close).toHaveBeenCalledOnceWith(false);
+      expect(notifications.info.calls.allArgs()).toEqual([[NOTICE]]);
+    });
+
+    it('offline and not yet issued, reads the saving words alone: Cancel unchanged, nothing announced, no notice on closing', () => {
+      open(false);
+      submit().focus();
+
+      press(submit());
+
+      expect(accessibleName(submit())).toBe('Saving…');
+      expect(submit().getAttribute('aria-busy')).toBe('true');
+      expect(submit().hasAttribute('disabled')).withContext('disabled').toBeFalse();
+      expect(document.activeElement).withContext('focus').toBe(submit());
+      expect(cancel().textContent?.trim()).toBe('Cancel');
+      expect(announcer.announce).not.toHaveBeenCalled();
+
+      press(cancel());
+
+      expect(dialogRefSpy.close).toHaveBeenCalledOnceWith(false);
+      expect(notifications.info).not.toHaveBeenCalled();
+
+      issueWrite();
+
+      expect(accessibleName(submit())).toBe(WAITING);
+      expect(cancel().textContent?.trim()).toBe('Close');
+      expect(announcer.announce.calls.allArgs()).toEqual([[WAITING]]);
+    });
+
+    it('online and issued, reads the saving words alone: Cancel unchanged, nothing announced, no notice on closing', () => {
+      open(true);
+
+      press(submit());
+      issueWrite();
+
+      expect(accessibleName(submit())).toBe('Saving…');
+      expect(submit().getAttribute('aria-busy')).toBe('true');
+      expect(cancel().textContent?.trim()).toBe('Cancel');
+
+      press(cancel());
+
+      expect(dialogRefSpy.close).toHaveBeenCalledOnceWith(false);
+      expect(announcer.announce).not.toHaveBeenCalled();
+      expect(notifications.info).not.toHaveBeenCalled();
+    });
+
+    it('closes with the result, and no notice, when the write lands with the form still open', async () => {
+      open(false);
+      press(submit());
+      issueWrite();
+
+      land();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(dialogRefSpy.close).toHaveBeenCalledOnceWith(true);
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(submit().getAttribute('aria-busy')).toBe('false');
+      expect(accessibleName(submit())).toBe('Add Transaction');
+      expect(cancel().textContent?.trim()).toBe('Cancel');
+    });
+
+    it('forgets the last save when the next one starts: not waiting again until its own write is issued', async () => {
+      open(false);
+      press(submit());
+      issueWrite();
+      land();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      press(submit());
+
+      expect(accessibleName(submit())).toBe('Saving…');
+      expect(cancel().textContent?.trim()).toBe('Cancel');
+
+      issueWrite();
+
+      expect(accessibleName(submit())).toBe(WAITING);
+      expect(announcer.announce).toHaveBeenCalledTimes(2);
+    });
+
+    it('says the same for an edit once its write is issued', async () => {
+      open(false, { mode: 'edit', transaction: createTransaction({ description: 'Coffee', amount: 4.5, categoryId: 'food' }) });
+
+      press(submit());
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(transactionsSpy.updateTransaction).toHaveBeenCalledTimes(1);
+      expect(accessibleName(submit())).toBe('Saving…');
+      expect(cancel().textContent?.trim()).toBe('Cancel');
+
+      issueWrite();
+
+      expect(accessibleName(submit())).toBe(WAITING);
+      expect(announcer.announce.calls.allArgs()).toEqual([[WAITING]]);
+
+      press(cancel());
+
+      expect(notifications.info.calls.allArgs()).toEqual([[NOTICE]]);
+    });
+
+    it('never waits for a split, which is refused offline before any write', () => {
+      open(false);
+      component.splitParts.set([{ amount: 2, categoryId: 'food' }]);
+      fixture.detectChanges();
+
+      press(submit());
+
+      expect(transactionsSpy.addSplitTransaction).not.toHaveBeenCalled();
+      expect(submit().getAttribute('aria-busy')).toBe('false');
+      expect(announcer.announce).not.toHaveBeenCalled();
+    });
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`keeps the waiting words whole inside the actions row of a 320 px dialog, in ${locale}`, () => {
+        open(false, { mode: 'add' }, locale);
+        const host = el();
+        host.style.display = 'block';
+        host.style.width = '320px';
+        host.style.fontFamily = "Verdana, 'DejaVu Sans', sans-serif";
+        host.style.setProperty('--mat-sys-label-large-font', "Verdana, 'DejaVu Sans', sans-serif");
+        press(submit());
+        issueWrite();
+
+        const row = (host.querySelector('mat-dialog-actions') as HTMLElement).getBoundingClientRect();
+        expect(submit().textContent?.trim()).toBe(catalogTranslator(locale, { strict: true })('common.savingWaiting'));
+        for (const button of [cancel(), submit()]) {
+          const box = button.getBoundingClientRect();
+          expect(box.left).withContext(`${button.textContent?.trim()}: left, px`).toBeGreaterThanOrEqual(row.left + 24 - 0.5);
+          expect(box.right).withContext(`${button.textContent?.trim()}: right, px`).toBeLessThanOrEqual(row.right - 24 + 0.5);
+          const words = (button.querySelector('.mdc-button__label') as HTMLElement).getBoundingClientRect();
+          expect(words.left).withContext(`${button.textContent?.trim()}: words' left, px`).toBeGreaterThanOrEqual(box.left);
+          expect(words.right).withContext(`${button.textContent?.trim()}: words' right, px`).toBeLessThanOrEqual(box.right);
+          expect(words.top).withContext(`${button.textContent?.trim()}: words' top, px`).toBeGreaterThanOrEqual(box.top);
+          expect(words.bottom).withContext(`${button.textContent?.trim()}: words' bottom, px`).toBeLessThanOrEqual(box.bottom);
+        }
+      });
+    }
   });
 
   describe('the type toggle when the scan doubts the type', () => {

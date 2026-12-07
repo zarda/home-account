@@ -31,16 +31,24 @@
       />
     }
 
-    <app-financial-summary
-      [income]="totalIncome()"
-      [expenses]="totalExpenses()"
-      [balance]="balance()"
-      [currency]="baseCurrency()"
-      [previousIncome]="previousPeriodData()?.income ?? null"
-      [previousExpenses]="previousPeriodData()?.expense ?? null"
-    />
+    @if (periodReadFailed()) {
+      <app-load-failed
+        class="period-load-failed"
+        [message]="'dashboard.loadFailed' | translate"
+        (retry)="retryPeriod()"
+      />
+    } @else {
+      <app-financial-summary
+        [income]="totalIncome()"
+        [expenses]="totalExpenses()"
+        [balance]="balance()"
+        [currency]="baseCurrency()"
+        [previousIncome]="previousPeriodData()?.income ?? null"
+        [previousExpenses]="previousPeriodData()?.expense ?? null"
+      />
+    }
 
-    @if (arrangedCards().length > 0) {
+    @if (arrangedCards().length > 0 || periodReadFailed()) {
       <div class="dashboard-grid" [style.--dashboard-areas]="gridAreas()">
         @for (card of arrangedCards(); track card) {
           @switch (card) {
@@ -86,6 +94,8 @@
                 class="area-recent"
                 [transactions]="recentTransactions()"
                 [categories]="categoriesMap()"
+                [loadFailed]="recentReadFailed()"
+                (retry)="retryRecent()"
               >
                 <app-dashboard-card-menu
                   card-actions

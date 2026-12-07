@@ -1,11 +1,15 @@
+import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialogRef } from '@angular/material/dialog';
+import { NEVER, Subject } from 'rxjs';
 
 import { FeedbackDialogComponent } from './feedback-dialog.component';
 import { FeedbackService } from '../../../core/services/feedback.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { provideNoMotion } from '../../../core/services/testing';
+import { AnnouncerService } from '../../../core/services/announcer.service';
+import { PwaService } from '../../../core/services/pwa.service';
+import { accessibleName, catalogTranslationStub, provideNoMotion } from '../../../core/services/testing';
 
 describe('FeedbackDialogComponent', () => {
   let component: FeedbackDialogComponent;
@@ -23,8 +27,9 @@ describe('FeedbackDialogComponent', () => {
       'success', 'error', 'info'
     ]);
     mockDialogRef = jasmine.createSpyObj<MatDialogRef<FeedbackDialogComponent>>('MatDialogRef', [
-      'close'
+      'close', 'beforeClosed'
     ]);
+    mockDialogRef.beforeClosed.and.returnValue(NEVER);
 
     await TestBed.configureTestingModule({
       imports: [FeedbackDialogComponent],
@@ -108,5 +113,174 @@ describe('FeedbackDialogComponent', () => {
 
     expect(mockDialogRef.close).toHaveBeenCalledWith(false);
     expect(mockFeedback.add).not.toHaveBeenCalled();
+  });
+});
+
+describe('FeedbackDialogComponent, a send that waits for a connection', () => {
+  const WAITING = 'Sending… waiting for a connection';
+  const NOTICE = "Your feedback will be sent when you're back online.";
+  let fixture: ComponentFixture<FeedbackDialogComponent>;
+  let component: FeedbackDialogComponent;
+  let feedback: jasmine.SpyObj<FeedbackService>;
+  let notifications: jasmine.SpyObj<NotificationService>;
+  let announcer: jasmine.SpyObj<AnnouncerService>;
+  let dialogRef: jasmine.SpyObj<MatDialogRef<FeedbackDialogComponent>>;
+  let closing: Subject<boolean | undefined>;
+  let isOnline: WritableSignal<boolean>;
+  let land: (id: string) => void;
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const buttons = () => Array.from(el().querySelectorAll('mat-dialog-actions button')) as HTMLButtonElement[];
+  const cancel = () => buttons()[0];
+  const send = () => buttons()[1];
+
+  /** The dialog with a message typed, its write held unanswered as Firestore holds one offline. */
+  async function open(online: boolean): Promise<void> {
+    isOnline = signal(online);
+    feedback = jasmine.createSpyObj<FeedbackService>('FeedbackService', ['add']);
+    feedback.add.and.returnValue(new Promise<string>(resolve => (land = resolve)));
+    notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'info']);
+    announcer = jasmine.createSpyObj<AnnouncerService>('AnnouncerService', ['announce']);
+    closing = new Subject<boolean | undefined>();
+    dialogRef = jasmine.createSpyObj<MatDialogRef<FeedbackDialogComponent>>('MatDialogRef', ['close', 'beforeClosed']);
+    dialogRef.beforeClosed.and.returnValue(closing);
+    dialogRef.close.and.callFake(result => closing.next(result));
+
+    await TestBed.configureTestingModule({
+      imports: [FeedbackDialogComponent],
+      providers: [
+        { provide: FeedbackService, useValue: feedback },
+        { provide: NotificationService, useValue: notifications },
+        { provide: AnnouncerService, useValue: announcer },
+        { provide: MatDialogRef, useValue: dialogRef },
+        { provide: TranslationService, useValue: catalogTranslationStub('en') },
+        { provide: PwaService, useValue: { isOnline } },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(FeedbackDialogComponent);
+    component = fixture.componentInstance;
+    component.message = 'a widget would be nice';
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function press(button: HTMLButtonElement): void {
+    button.click();
+    fixture.detectChanges();
+  }
+
+  it('names the pressed button by the waiting words, busy and still enabled, with focus left on it', async () => {
+    await open(false);
+    send().focus();
+
+    press(send());
+
+    expect(accessibleName(send())).toBe(WAITING);
+    expect(send().getAttribute('aria-busy')).toBe('true');
+    expect(send().hasAttribute('disabled')).withContext('disabled').toBeFalse();
+    expect(send().getAttribute('aria-disabled')).withContext('aria-disabled').not.toBe('true');
+    expect(send().querySelector('mat-spinner')?.getAttribute('aria-hidden')).toBe('true');
+    expect(document.activeElement).withContext('focus').toBe(send());
+  });
+
+  it('announces the waiting words once, politely', async () => {
+    await open(false);
+
+    press(send());
+    isOnline.set(true);
+    fixture.detectChanges();
+    isOnline.set(false);
+    fixture.detectChanges();
+
+    expect(announcer.announce.calls.allArgs()).toEqual([[WAITING]]);
+  });
+
+  it('starts no second write when the button is pressed again', async () => {
+    await open(false);
+
+    press(send());
+    press(send());
+
+    expect(feedback.add).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves Cancel enabled and reading Close, which closes the dialog and says once that the feedback will be sent', async () => {
+    await open(false);
+    press(send());
+
+    expect(cancel().textContent?.trim()).toBe('Close');
+    expect(cancel().disabled).toBeFalse();
+
+    press(cancel());
+    component.cancel();
+
+    expect(dialogRef.close.calls.allArgs()).toEqual([[false], [false]]);
+    expect(notifications.info.calls.allArgs()).toEqual([[NOTICE]]);
+  });
+
+  it("says the same from the header's close", async () => {
+    await open(false);
+    press(send());
+
+    press(el().querySelector('app-dialog-header button') as HTMLButtonElement);
+
+    expect(dialogRef.close).toHaveBeenCalledOnceWith(false);
+    expect(notifications.info.calls.allArgs()).toEqual([[NOTICE]]);
+  });
+
+  it('says the same when Escape or the backdrop closes the dialog with no result', async () => {
+    await open(false);
+    press(send());
+
+    closing.next(undefined);
+
+    expect(notifications.info.calls.allArgs()).toEqual([[NOTICE]]);
+  });
+
+  it('online, reads the sending words alone: Cancel unchanged and enabled, nothing announced, no notice on closing', async () => {
+    await open(true);
+    send().focus();
+
+    press(send());
+
+    expect(accessibleName(send())).toBe('Sending…');
+    expect(send().getAttribute('aria-busy')).toBe('true');
+    expect(send().hasAttribute('disabled')).withContext('disabled').toBeFalse();
+    expect(document.activeElement).withContext('focus').toBe(send());
+    expect(cancel().textContent?.trim()).toBe('Cancel');
+    expect(cancel().disabled).toBeFalse();
+
+    press(cancel());
+
+    expect(dialogRef.close).toHaveBeenCalledOnceWith(false);
+    expect(announcer.announce).not.toHaveBeenCalled();
+    expect(notifications.info).not.toHaveBeenCalled();
+  });
+
+  it('closes with the result and its thanks, and no notice, when the write lands with the dialog still open', async () => {
+    await open(false);
+    press(send());
+
+    land('entry-1');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialogRef.close).toHaveBeenCalledOnceWith(true);
+    expect(notifications.success).toHaveBeenCalledOnceWith('Thanks — your feedback was sent.');
+    expect(notifications.info).not.toHaveBeenCalled();
+  });
+
+  it('keeps an empty message locked, and not busy, before any send', async () => {
+    await open(false);
+    const message = el().querySelector('textarea') as HTMLTextAreaElement;
+    message.value = '   ';
+    message.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(send().disabled).toBeTrue();
+    expect(send().getAttribute('aria-busy')).toBe('false');
   });
 });
