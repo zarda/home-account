@@ -1,9 +1,12 @@
 import { ChangeDetectionStrategy, Component, Type, reflectComponentType } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Route, Router, provideRouter } from '@angular/router';
+import { signal } from '@angular/core';
+import { Route, Router, RouterOutlet, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
 import { authGuard } from './core/guards';
+import { AuthService } from './core/services/auth.service';
+import { AppLockService } from './core/services/app-lock.service';
 import { routedHouseholdId } from './features/household/household-route';
 
 /** Stands in for the household page, whose own spec renders it: here the question is only which instance a URL reaches. */
@@ -14,6 +17,28 @@ import { routedHouseholdId } from './features/household/household-route';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 class StubPage {}
+
+/** Stands in for the shell, keeping only the outlet a move between its pages renders into. */
+@Component({
+  selector: 'app-shell-stub',
+  standalone: true,
+  imports: [RouterOutlet],
+  template: '<router-outlet />',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+class StubShell {}
+
+/** The real table with every page swapped for a stub, every guard and redirect kept. */
+function withStubPages(table: Route[], shell: Route | undefined): Route[] {
+  return table.map(route => {
+    const { loadComponent, component, children, ...rest } = route;
+    const stubbed: Route = { ...rest };
+    if (children) stubbed.children = withStubPages(children, shell);
+    if (route === shell) stubbed.component = StubShell;
+    else if (loadComponent || component) stubbed.component = StubPage;
+    return stubbed;
+  });
+}
 
 describe('the route table', () => {
   /**
@@ -31,6 +56,84 @@ describe('the route table', () => {
       return [{ route, path }, ...everyRoute(route.children ?? [], path)];
     });
   }
+
+  describe('a move between shell pages', () => {
+    let harness: RouterTestingHarness;
+    let router: Router;
+    const signedIn = signal(true);
+    const locked = signal(false);
+    let checks: number;
+    let rememberRedirect: jasmine.Spy;
+
+    beforeEach(async () => {
+      signedIn.set(true);
+      locked.set(false);
+      checks = 0;
+      rememberRedirect = jasmine.createSpy('rememberRedirect');
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter(withStubPages(routes, layout())),
+          {
+            provide: AuthService,
+            useValue: {
+              isLoading: signal(false),
+              isAuthenticated: () => {
+                checks += 1;
+                return signedIn();
+              }
+            }
+          },
+          {
+            provide: AppLockService,
+            useValue: { isLocked: locked, rememberRedirect, consumeRedirect: () => '/dashboard' }
+          }
+        ]
+      });
+      router = TestBed.inject(Router);
+      harness = await RouterTestingHarness.create();
+    });
+
+    it('holds authGuard on the shell for its children as well as for entering it', () => {
+      expect(layout()?.canActivateChild).toEqual([authGuard]);
+    });
+
+    it('lands a reader signed out since the last page on /login', async () => {
+      await harness.navigateByUrl('/dashboard');
+      signedIn.set(false);
+
+      await harness.navigateByUrl('/budgets');
+
+      expect(router.url).toBe('/login');
+    });
+
+    it('lets a signed-in, unlocked reader through', async () => {
+      await harness.navigateByUrl('/dashboard');
+
+      await harness.navigateByUrl('/budgets');
+
+      expect(router.url).toBe('/budgets');
+    });
+
+    it('sends a locked reader to /lock with the page they asked for remembered', async () => {
+      await harness.navigateByUrl('/dashboard');
+      locked.set(true);
+
+      await harness.navigateByUrl('/budgets');
+
+      expect(router.url).toBe('/lock');
+      expect(rememberRedirect).toHaveBeenCalledWith('/budgets');
+    });
+
+    it('runs no guard on a change of the query alone', async () => {
+      await harness.navigateByUrl('/budgets');
+      const before = checks;
+
+      await harness.navigateByUrl('/budgets?tab=2');
+
+      expect(router.url).toBe('/budgets?tab=2');
+      expect(checks).toBe(before);
+    });
+  });
 
   it('has one guarded layout route holding the signed-in pages', () => {
     expect(layout()).withContext('the empty-path route carrying authGuard').toBeDefined();

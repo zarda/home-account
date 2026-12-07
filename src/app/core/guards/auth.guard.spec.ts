@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
+import { ActivatedRouteSnapshot, CanActivateChildFn, Router, RouterStateSnapshot } from '@angular/router';
 import { signal } from '@angular/core';
 import { authGuard, lockGuard, publicGuard } from './auth.guard';
 import { AuthService } from '../services/auth.service';
@@ -98,6 +98,18 @@ describe('Auth Guards', () => {
       }, 60);
 
       const result = await resultPromise;
+
+      expect(result).toBe(false);
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/login']);
+    });
+  });
+
+  describe('authGuard as a child guard', () => {
+    it('answers as a CanActivateChildFn on a move between children', () => {
+      const asChild: CanActivateChildFn = authGuard;
+      mockAuthService.isAuthenticated.set(false);
+
+      const result = TestBed.runInInjectionContext(() => asChild(mockRoute, mockState));
 
       expect(result).toBe(false);
       expect(mockRouter.navigate).toHaveBeenCalledWith(['/login']);
