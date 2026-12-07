@@ -1,10 +1,12 @@
 import { Route } from '@angular/router';
 
+import en from '../../../assets/i18n/en.json';
 import { routes } from '../../app.routes';
 import {
   ANALYTICS_CONSENT_DEFAULTS,
   ANALYTICS_GTAG_CONFIG,
   isConfiguredMeasurementId,
+  PAGE_TITLES,
   pageFields,
 } from './analytics.config';
 
@@ -118,5 +120,43 @@ describe('pageFields', () => {
 
       expect(pageFields(location).page_title).withContext(pathname).toBe('HomeAccount');
     }
+  });
+
+  describe('PAGE_TITLES against the route table and the English catalog', () => {
+    interface Titled {
+      path: string;
+      title: string | undefined;
+    }
+
+    const routed = (table: Route[], prefix = '', inherited?: string): Titled[] =>
+      table.flatMap(route => {
+        if (route.redirectTo !== undefined || route.path === '**') {
+          return [];
+        }
+        const path = [prefix, route.path ?? ''].filter(Boolean).join('/');
+        const title = typeof route.title === 'string' ? route.title : inherited;
+        const own: Titled[] = route.path ? [{ path: `/${path}`, title }] : [];
+        return [...own, ...routed(route.children ?? [], path, title)];
+      });
+    const catalog = (key: string): string => {
+      const value = key
+        .split('.')
+        .reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], en);
+      return typeof value === 'string' ? value : `missing from en.json: ${key}`;
+    };
+
+    it('should name every routed path, and only routed paths', () => {
+      const paths = routed(routes).map(entry => entry.path);
+
+      expect(paths.length).withContext('routed paths to check').toBeGreaterThan(0);
+      expect(Object.keys(PAGE_TITLES).sort()).toEqual([...paths].sort());
+    });
+
+    it("should equal en.json's value for each route's title key", () => {
+      for (const { path, title } of routed(routes)) {
+        expect(title).withContext(`${path} has a title key`).toBeDefined();
+        expect(PAGE_TITLES[path]).withContext(path).toBe(catalog(title ?? ''));
+      }
+    });
   });
 });
