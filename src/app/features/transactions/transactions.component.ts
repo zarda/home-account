@@ -6,11 +6,13 @@ import {
   Injector,
   OnDestroy,
   OnInit,
+  afterNextRender,
   computed,
   effect,
   inject,
   signal,
-  untracked
+  untracked,
+  viewChild
 } from '@angular/core';
 
 import { DOCUMENT } from '@angular/common';
@@ -48,6 +50,11 @@ import { NotificationService } from '../../core/services/notification.service';
 import { AnnouncerService } from '../../core/services/announcer.service';
 import { PendingDeleteService } from '../../core/services/pending-delete.service';
 import { dialogSize } from '../../core/config/dialog.config';
+import { PageArrivalService } from '../../core/services/page-arrival.service';
+import { sectionFromParam } from '../../core/utils/tab-query-param.utils';
+
+/** The sections a `?section=` link can land on, which the data hub's rows name. */
+export const TRANSACTIONS_SECTIONS = ['saved-searches'] as const;
 
 /** One header money figure: a catalog label over a formatted amount. */
 export interface HeaderFigure {
@@ -118,6 +125,8 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private injector = inject(Injector);
   private destroyRef = inject(DestroyRef);
+  private arrival = inject(PageArrivalService);
+  private readonly filtersPanel = viewChild(TransactionFiltersComponent);
   private readonly focus: FocusContext = {
     host: this.host.nativeElement,
     injector: this.injector,
@@ -358,7 +367,9 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Reads the page's query params and starts the category load and the pickers' floor read. It loads
+   * Reads the page's query params and starts the category load and the pickers' floor read. A
+   * `?section=saved-searches` link claims the arrival and, once the filters panel has rendered,
+   * opens its search field; the parameter is read once and left in the address. It loads
    * no transactions: the filters panel emits its first filter set right after init and
    * onFiltersChanged seeds the window from it, while the window's isInitialLoading, true from the
    * start, keeps the spinner up in between.
@@ -388,6 +399,11 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     this.categoriesSub = this.categoryService.loadCategories().subscribe();
 
     this.loadPickerFloor();
+
+    if (sectionFromParam(this.route.snapshot.queryParamMap.get('section'), TRANSACTIONS_SECTIONS)) {
+      this.arrival.claim();
+      afterNextRender(() => this.filtersPanel()?.openSearch(), { injector: this.injector });
+    }
 
     this.route.queryParams.subscribe(params => {
       if (params['action'] === 'add') {

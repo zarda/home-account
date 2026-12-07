@@ -4,6 +4,8 @@ import { ABOUT_SECTIONS } from '../../features/about/about.component';
 import { BUDGET_TABS } from '../../features/budgets/budgets.component';
 import { REPORT_TABS } from '../../features/reports/reports.component';
 import { SETTINGS_SECTIONS } from '../../features/settings/settings.component';
+import { AI_SECTIONS } from '../../features/settings/ai-settings-page/ai-settings-page.component';
+import { TRANSACTIONS_SECTIONS } from '../../features/transactions/transactions.component';
 import { DELETION_STEPS } from './account-deletion.service';
 import { AuthService } from './auth.service';
 import { FirestoreService } from './firestore.service';
@@ -128,7 +130,9 @@ describe('StoredDataService', () => {
     it('names sections the target page actually has', () => {
       const known: Record<string, readonly string[]> = {
         '/settings': SETTINGS_SECTIONS,
-        '/about': ABOUT_SECTIONS
+        '/about': ABOUT_SECTIONS,
+        '/ai': AI_SECTIONS,
+        '/transactions': TRANSACTIONS_SECTIONS
       };
 
       for (const kind of STORED_DATA_KINDS) {

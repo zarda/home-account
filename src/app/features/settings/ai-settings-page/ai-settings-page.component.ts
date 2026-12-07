@@ -37,6 +37,19 @@ import { LLM_PROVIDERS } from '../../../core/config/llm-providers';
 import { NotificationService } from '../../../core/services/notification.service';
 import { CategoryMemoryService } from '../../../core/services/category-memory.service';
 import { TagMemoryService } from '../../../core/services/tag-memory.service';
+import { PageArrivalService } from '../../../core/services/page-arrival.service';
+import { sectionFromParam } from '../../../core/utils/tab-query-param.utils';
+import { landOnSection } from '../../../shared/utils/land-on-section';
+
+/** The sections a `?section=` link can land on, which the data hub's rows name. */
+export const AI_SECTIONS = ['category-memory', 'tag-memory', 'api-keys'] as const;
+
+/** The heading each section's link lands on. */
+const AI_SECTION_HEADINGS: Record<(typeof AI_SECTIONS)[number], string> = {
+  'category-memory': '#category-memory-title',
+  'tag-memory': '#tag-memory-title',
+  'api-keys': '#cloud-ai-providers-title',
+};
 
 /**
  * The AI settings page. Where a card's avatar tile is its `mat-icon` itself,
@@ -79,6 +92,7 @@ export class AiSettingsPageComponent implements OnInit {
   private openrouterConnect = inject(OpenRouterConnectService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private arrival = inject(PageArrivalService);
   private readonly focus: FocusContext = {
     host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
     injector: inject(Injector),
@@ -216,9 +230,20 @@ export class AiSettingsPageComponent implements OnInit {
     return this.translationService.t('aiPage.configureRequired');
   });
 
+  /**
+   * A `?section=` link claims the arrival at once and lands on its heading
+   * only after the keys have loaded (or failed to), since the key fields
+   * filling in above the memory cards would push a section landed on earlier
+   * down out of view.
+   */
   ngOnInit(): void {
     this.loadPreferences();
-    void this.loadApiKeys().then(() => this.completeOpenrouterReturn());
+    const section = sectionFromParam(this.route.snapshot.queryParamMap.get('section'), AI_SECTIONS);
+    if (section) this.arrival.claim();
+    void this.loadApiKeys().then(() => {
+      if (section) landOnSection(this.focus, AI_SECTION_HEADINGS[section]);
+      return this.completeOpenrouterReturn();
+    });
     this.loadModelSelection();
   }
 
