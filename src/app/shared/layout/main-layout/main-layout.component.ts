@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 
 import { RouterOutlet } from '@angular/router';
@@ -14,6 +24,7 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { OfflineLineComponent } from '../offline-line/offline-line.component';
 import { TranslatePipe } from '../../pipes/translate.pipe';
+import { FocusContext, focusWhenRendered } from '../../utils/focus-when-rendered';
 
 /** localStorage key for the user's docked-sidebar collapse preference. */
 const SIDEBAR_COLLAPSED_KEY = 'homeaccount.sidebar-collapsed';
@@ -51,6 +62,11 @@ export class MainLayoutComponent {
   private breakpointObserver = inject(BreakpointObserver);
   private onboarding = inject(OnboardingService);
   private keyboardShortcuts = inject(KeyboardShortcutService);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
 
   /**
    * Overlay-drawer open state (tablet/mobile only). Never auto-opens:
@@ -70,7 +86,7 @@ export class MainLayoutComponent {
 
     effect(() => {
       if (this.onboarding.shouldShow()) {
-        this.onboarding.show();
+        this.showWelcome();
       }
     });
 
@@ -114,6 +130,19 @@ export class MainLayoutComponent {
 
   /** Whether any sidebar surface is currently visible (drives the header icon). */
   sidebarVisible = computed(() => this.showDockedSidebar() || this.sidebarOpen());
+
+  /**
+   * Opens the first-run welcome. It opens over a page with nothing focused,
+   * so the dialog has nothing to give focus back to as it closes, and focus
+   * would rest on the document; when it has dropped by the time the close
+   * has rendered, it goes to the page's heading. Focus the close left
+   * anywhere else stays.
+   */
+  private showWelcome(): void {
+    this.onboarding.show()?.afterClosed().subscribe(() => {
+      focusWhenRendered(this.focus, 'h1.page-title', { onlyIfDropped: true });
+    });
+  }
 
   toggleSidebar(): void {
     if (this.isOverlayMode()) {

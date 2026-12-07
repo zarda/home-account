@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 
 import { AuthService } from './auth.service';
 import { QuickAddService } from './quick-add.service';
@@ -66,9 +66,13 @@ export class OnboardingService {
     return this.attemptedFor() !== user.id;
   });
 
-  show(): void {
+  /**
+   * Opens the welcome, and hands back its dialog so the caller can see it
+   * close; nothing when no one is signed in.
+   */
+  show(): MatDialogRef<OnboardingDialogComponent, OnboardingResult> | undefined {
     const user = this.auth.currentUser();
-    if (!user) return;
+    if (!user) return undefined;
 
     const firstRun = this.shouldShow();
     this.attemptedFor.set(user.id);
@@ -87,6 +91,7 @@ export class OnboardingService {
         this.quickAdd.openScanReceipt();
       }
     });
+    return ref;
   }
 
   /**
