@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import en from '../../../assets/i18n/en.json';
+import { ABOUT_SECTIONS } from '../../features/about/about.component';
 import { BUDGET_TABS } from '../../features/budgets/budgets.component';
 import { REPORT_TABS } from '../../features/reports/reports.component';
+import { SETTINGS_SECTIONS } from '../../features/settings/settings.component';
 import { DELETION_STEPS } from './account-deletion.service';
 import { AuthService } from './auth.service';
 import { FirestoreService } from './firestore.service';
@@ -121,6 +123,40 @@ describe('StoredDataService', () => {
           .withContext(`${kind.id} asks ${kind.route} for a "${tab}" tab`)
           .toContain(tab);
       }
+    });
+
+    it('names sections the target page actually has', () => {
+      const known: Record<string, readonly string[]> = {
+        '/settings': SETTINGS_SECTIONS,
+        '/about': ABOUT_SECTIONS
+      };
+
+      for (const kind of STORED_DATA_KINDS) {
+        const section = kind.queryParams?.['section'];
+        if (!section) continue;
+
+        expect(known[kind.route])
+          .withContext(`${kind.id} lands on a section of ${kind.route}, which declares no sections`)
+          .toBeTruthy();
+        expect(known[kind.route])
+          .withContext(`${kind.id} asks ${kind.route} for a "${section}" section`)
+          .toContain(section);
+      }
+    });
+
+    it('names the section each settings and about row lands on', () => {
+      const sections = Object.fromEntries(
+        STORED_DATA_KINDS.filter(kind => kind.route === '/settings' || kind.route === '/about').map(kind => [
+          kind.id,
+          kind.queryParams?.['section'] ?? null
+        ])
+      );
+
+      expect(sections).toEqual({
+        categories: null,
+        securityEvents: 'security-activity',
+        feedback: 'feedback'
+      });
     });
 
     it('names panels the settings page actually has', () => {

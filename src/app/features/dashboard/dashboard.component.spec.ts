@@ -1684,6 +1684,62 @@ describe('DashboardComponent', () => {
         expect(router.navigate).toHaveBeenCalledOnceWith(...strip());
       });
     });
+
+    describe("the page's arrival", () => {
+      it('claims it when a ?bill= link is followed, so the heading does not take focus from the row', () => {
+        open({ bill: 'r1' });
+
+        build().detectChanges();
+
+        expect(arrival.claim).toHaveBeenCalledTimes(1);
+      });
+
+      it('makes no claim when a ?recap= link is followed and the recap shows', () => {
+        recap.visible.set(true);
+        open({ recap: '2026-09-21' });
+
+        build().detectChanges();
+
+        expect(arrival.claim).not.toHaveBeenCalled();
+      });
+
+      it('makes no claim when a ?recap= link is followed and the recap does not show', async () => {
+        open({ recap: '2026-09-14' });
+
+        build().detectChanges();
+        await settle();
+
+        expect(arrival.claim).not.toHaveBeenCalled();
+      });
+
+      it('leaves it to the heading on an arrival with no link to follow', () => {
+        build().detectChanges();
+
+        expect(arrival.claim).not.toHaveBeenCalled();
+      });
+
+      it('leaves it to the heading when a ?bill= link is sent on to the recurring rules', async () => {
+        setPreferences({ ...hiding('upcoming'), enableWeeklyRecap: true });
+        recurringService.getUpcomingSchedule.and.returnValue(new Subject<UpcomingSchedule>());
+        open({ bill: 'r1' });
+
+        build().detectChanges();
+        await settle();
+
+        expect(router.navigate).toHaveBeenCalledOnceWith(...TO_RECURRING);
+        expect(arrival.claim).not.toHaveBeenCalled();
+      });
+
+      it('claims nothing when the stripped URL comes back with no link', () => {
+        open({ bill: 'r1' });
+        build().detectChanges();
+        arrival.claim.calls.reset();
+
+        open({});
+
+        expect(arrival.claim).not.toHaveBeenCalled();
+      });
+    });
   });
 
   describe('budget alerts', () => {

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { CommonModule } from '@angular/common';
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatExpansionModule } from '@angular/material/expansion';
@@ -11,7 +11,13 @@ import { of } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 
 import { SettingsComponent } from './settings.component';
+import { SecurityActivityComponent } from './security-activity/security-activity.component';
+import { AccessibilityService } from '../../core/services/accessibility.service';
 import { AuthService } from '../../core/services/auth.service';
+import { DateFormatService } from '../../core/services/date-format.service';
+import { LocaleFormatService } from '../../core/services/locale-format.service';
+import { PageArrivalService } from '../../core/services/page-arrival.service';
+import { SecurityLogService } from '../../core/services/security-log.service';
 import { PendingDeleteService } from '../../core/services/pending-delete.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { TranslationService } from '../../core/services/translation.service';
@@ -560,4 +566,117 @@ describe('SettingsComponent', () => {
       expect(component.dashboardExpanded).toBe(false);
     });
   });
+
+  describe('?section=', () => {
+    let claim: jasmine.Spy;
+    let scroll: jasmine.Spy;
+
+    /**
+     * The page on its real template, with Preferences' body standing in for
+     * the profile settings by the one child the section lands in, the real
+     * Security activity card. Rendered, with its render hooks run.
+     */
+    const build = async (params: Record<string, string>): Promise<ComponentFixture<SettingsComponent>> => {
+      TestBed.resetTestingModule();
+      claim = jasmine.createSpy('claim');
+      await TestBed.configureTestingModule({
+        imports: [SettingsComponent],
+        providers: [
+          provideRouter([]),
+          { provide: AuthService, useValue: { ...mockAuthService, userId: () => 'user-1' } },
+          { provide: PendingDeleteService, useValue: pendingDelete },
+          { provide: MatDialog, useValue: mockDialog },
+          { provide: TranslationService, useValue: mockTranslationService },
+          { provide: SecurityLogService, useValue: { watchRecent: () => of([]) } },
+          { provide: DateFormatService, useValue: {} },
+          { provide: LocaleFormatService, useValue: {} },
+          { provide: AccessibilityService, useValue: { reducedMotion: signal(false) } },
+          { provide: PageArrivalService, useValue: { claim } },
+          { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(params) } } },
+          provideNoMotion()
+        ],
+        schemas: [NO_ERRORS_SCHEMA]
+      })
+        .overrideComponent(SettingsComponent, {
+          set: {
+            imports: [
+              CommonModule,
+              MatButtonModule,
+              MatExpansionModule,
+              MatIconModule,
+              PageHeaderComponent,
+              RouterLink,
+              TranslatePipe,
+              ProfileSettingsStubComponent
+            ],
+            schemas: [NO_ERRORS_SCHEMA]
+          }
+        })
+        .compileComponents();
+
+      scroll = spyOn(HTMLElement.prototype, 'scrollIntoView');
+      const built = TestBed.createComponent(SettingsComponent);
+      document.body.appendChild(built.nativeElement);
+      built.detectChanges();
+      TestBed.tick();
+      return built;
+    };
+
+    const heading = (built: ComponentFixture<SettingsComponent>): HTMLElement | null =>
+      (built.nativeElement as HTMLElement).querySelector<HTMLElement>('#security-activity-label');
+
+    const preferencesOpen = (built: ComponentFixture<SettingsComponent>): boolean =>
+      (built.nativeElement as HTMLElement)
+        .querySelector('mat-expansion-panel')!
+        .classList.contains('mat-expanded');
+
+    afterEach(() => {
+      fixture?.destroy();
+      (fixture?.nativeElement as HTMLElement | undefined)?.remove();
+    });
+
+    it('lands on the Security activity heading, scrolled to the top of the view and holding focus', async () => {
+      fixture = await build({ section: 'security-activity' });
+      const target = heading(fixture);
+
+      expect(target).withContext('the heading renders inside Preferences').not.toBeNull();
+      expect(document.activeElement).toBe(target);
+      expect(scroll.calls.mostRecent()?.object as HTMLElement | null | undefined).toBe(target);
+      expect(scroll.calls.mostRecent()?.args).toEqual([{ block: 'start', behavior: 'smooth' }]);
+    });
+
+    it('claims the arrival so the page heading does not take focus back', async () => {
+      fixture = await build({ section: 'security-activity' });
+
+      expect(claim).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens Preferences even when the link also asks for the categories panel', async () => {
+      fixture = await build({ panel: 'categories', section: 'security-activity' });
+
+      expect(fixture.componentInstance.preferencesExpanded).toBe(true);
+      expect(preferencesOpen(fixture)).toBe(true);
+      expect(document.activeElement).toBe(heading(fixture));
+    });
+
+    it('opens the default shape, claims nothing and lands nowhere for a section it does not have', async () => {
+      fixture = await build({ section: 'nonsense' });
+
+      expect(fixture.componentInstance.preferencesExpanded).toBe(true);
+      expect(fixture.componentInstance.categoriesExpanded).toBe(false);
+      expect(fixture.componentInstance.dashboardExpanded).toBe(false);
+      expect(claim).not.toHaveBeenCalled();
+      expect(scroll).not.toHaveBeenCalled();
+      expect(document.activeElement).not.toBe(heading(fixture));
+    });
+  });
 });
+
+/** Preferences' body cut down to the card a `?section=` link lands in. */
+@Component({
+  selector: 'app-profile-settings',
+  standalone: true,
+  imports: [SecurityActivityComponent],
+  template: '<app-security-activity />'
+})
+class ProfileSettingsStubComponent {}
