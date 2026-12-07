@@ -12,7 +12,7 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, ParamMap, Router, convertToParamMap } from '@angular/router';
-import { BehaviorSubject, firstValueFrom, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { BUDGET_TABS, BudgetsComponent } from './budgets.component';
 import { BudgetService } from '../../core/services/budget.service';
 import { CategoryService } from '../../core/services/category.service';
@@ -720,5 +720,85 @@ describe("BudgetsComponent, focus after a budget's Delete, confirmed in the app'
     answer([books, travel]);
 
     expect(document.activeElement).withContext('Add Budget, where the reader put focus').toBe(add);
+  });
+  describe('a first budget added from the empty state', () => {
+    let closed: Subject<unknown>;
+    let standIn: HTMLButtonElement | null;
+
+    function openFormFromEmptyState(): void {
+      closed = new Subject<unknown>();
+      spyOn(TestBed.inject(MatDialog), 'open').and.returnValue({ afterClosed: () => closed } as never);
+      const create = el().querySelector<HTMLElement>('app-empty-state button')!;
+      create.focus();
+      create.click();
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    function holdFocusInTheForm(): void {
+      standIn = document.createElement('button');
+      document.body.appendChild(standIn);
+      standIn.focus();
+    }
+
+    function closeTheForm(): void {
+      standIn?.remove();
+      standIn = null;
+      closed.next(undefined);
+      closed.complete();
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    afterEach(() => standIn?.remove());
+
+    it("hands focus to the new budget's menu button once the budget has arrived after the form closed", () => {
+      render([]);
+      openFormFromEmptyState();
+      holdFocusInTheForm();
+      closeTheForm();
+      expect(document.activeElement).withContext('nothing yet to land on').toBe(document.body);
+
+      answer([books]);
+
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toBe(menuButtonOf('Books'));
+    });
+
+    it('waits for the form to close when the budget arrives while it is still open', () => {
+      render([]);
+      openFormFromEmptyState();
+      holdFocusInTheForm();
+      const insideForm = document.activeElement;
+
+      answer([books]);
+      expect(document.activeElement).withContext('focus in the open form').toBe(insideForm);
+
+      closeTheForm();
+
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toBe(menuButtonOf('Books'));
+    });
+
+    it('moves nothing when the budgets were already there on a first load', () => {
+      render([books]);
+      const before = document.activeElement;
+
+      answer([books, coffee]);
+
+      expect(document.activeElement).toBe(before);
+    });
+
+    it('leaves focus the reader has put elsewhere where it is', () => {
+      render([]);
+      openFormFromEmptyState();
+      closeTheForm();
+      const add = el().querySelector<HTMLElement>('.tab-header button')!;
+      add.focus();
+
+      answer([books]);
+
+      expect(document.activeElement).toBe(add);
+    });
   });
 });
