@@ -418,6 +418,55 @@ describe('BudgetsComponent, through its own template, its three feature children
       expect(activeTab()).withContext('the tab the link opened').toBe(1);
       expect(document.activeElement).withContext('focus after the link').toBe(heading);
     });
+
+    describe('with focus inside the body of the tab the link leaves', () => {
+      const addBudget = () =>
+        Array.from(el().querySelectorAll<HTMLElement>('.tab-header button'))
+          .find(button => button.textContent?.includes('budget.addBudget')) as HTMLElement;
+
+      async function settle(): Promise<void> {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        TestBed.tick();
+        fixture.detectChanges();
+      }
+
+      it('hands focus to the tab the link opens, never to the page', async () => {
+        render();
+        addBudget().focus();
+        expect(document.activeElement).withContext("precondition: focus on the Budgets tab's Add Budget").toBe(addBudget());
+
+        await follow('goals');
+        await settle();
+
+        expect(activeTab()).withContext('the tab the link opened').toBe(2);
+        expect(document.activeElement).not.toBe(document.body);
+        expect(document.activeElement).withContext('focus after the link').toBe(tabHeaders()[2]);
+      });
+
+      it('moves no focus that rested on the page before the link', async () => {
+        render();
+        (document.activeElement as HTMLElement | null)?.blur();
+        expect(document.activeElement).withContext('precondition: focus on the page').toBe(document.body);
+
+        await follow('goals');
+        await settle();
+
+        expect(activeTab()).withContext('the tab the link opened').toBe(2);
+        expect(document.activeElement).withContext('focus after the link').toBe(document.body);
+      });
+
+      it('moves nothing when the link names the tab already shown', async () => {
+        render();
+        addBudget().focus();
+
+        await follow('budgets');
+        await settle();
+
+        expect(activeTab()).toBe(0);
+        expect(document.activeElement).withContext('focus after the link').toBe(addBudget());
+      });
+    });
   });
 
   it('offers all three tabs, labelled and in order', () => {

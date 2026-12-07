@@ -913,6 +913,62 @@ describe('ReportsComponent, through its own template, its seven feature children
       expect(activeTab()).withContext('the tab the link opened').toBe(insights);
       expect(document.activeElement).withContext('focus after the link').toBe(exportButton);
     });
+
+    describe('with focus inside the body of the tab the link leaves', () => {
+      /** The Forecast panel's own content, made focusable as a control of the left-unresolved child would be. */
+      function focusInForecast(): HTMLElement {
+        const inside = el().querySelector('.mat-mdc-tab-body-active app-forecast') as HTMLElement;
+        inside.tabIndex = -1;
+        inside.focus();
+        return inside;
+      }
+
+      async function settle(): Promise<void> {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        TestBed.tick();
+        fixture.detectChanges();
+      }
+
+      it('hands focus to the tab the link opens, never to the page', async () => {
+        render();
+        await choose(forecast);
+        const inside = focusInForecast();
+        expect(document.activeElement).withContext("precondition: focus inside the Forecast tab's body").toBe(inside);
+
+        await follow('insights');
+        await settle();
+
+        expect(activeTab()).withContext('the tab the link opened').toBe(insights);
+        expect(document.activeElement).not.toBe(document.body);
+        expect(document.activeElement).withContext('focus after the link').toBe(tabHeaders()[insights]);
+      });
+
+      it('moves no focus that rested on the page before the link', async () => {
+        render();
+        await choose(forecast);
+        (document.activeElement as HTMLElement | null)?.blur();
+        expect(document.activeElement).withContext('precondition: focus on the page').toBe(document.body);
+
+        await follow('insights');
+        await settle();
+
+        expect(activeTab()).withContext('the tab the link opened').toBe(insights);
+        expect(document.activeElement).withContext('focus after the link').toBe(document.body);
+      });
+
+      it('moves nothing when the link names the tab already shown', async () => {
+        render();
+        await choose(forecast);
+        const inside = focusInForecast();
+
+        await follow('forecast');
+        await settle();
+
+        expect(activeTab()).toBe(forecast);
+        expect(document.activeElement).withContext('focus after the link').toBe(inside);
+      });
+    });
   });
 
   it('opens on the tab the query parameter names', () => {
