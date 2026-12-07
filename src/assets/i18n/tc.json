@@ -948,7 +948,7 @@
     "signInWithGoogle": "使用 Google 登入",
     "signOut": "登出",
     "tagline": "個人理財管家",
-    "termsNotice": "登入即表示您同意我們的服務條款與私隱政策。",
+    "signInNotice": "您的紀錄儲存在您自己的帳戶中，絕不出售或分享。免費方案包含匿名使用統計。",
     "welcome": "歡迎",
     "signInRequired": "請登入以繼續",
     "signInCancelled": "登入已取消。請重試。",
