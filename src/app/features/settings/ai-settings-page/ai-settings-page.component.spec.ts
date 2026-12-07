@@ -36,6 +36,7 @@ import { DEFAULT_LLM_PROVIDER_PREFERENCES, ProviderSecrets } from '../../../mode
 import { LLM_PROVIDERS } from '../../../core/config/llm-providers';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { OpenRouterConnectService } from '../../../core/services/openrouter-connect.service';
+import { PageArrivalService } from '../../../core/services/page-arrival.service';
 
 @Component({
   standalone: true,
@@ -1845,6 +1846,101 @@ describe('AiSettingsPageComponent', () => {
           expect(dark).withContext(mark).toEqual(light);
         }
       });
+    });
+  });
+
+  describe('a link that names one of its sections (real template)', () => {
+    let claim: jasmine.Spy;
+    let scroll: jasmine.Spy;
+    let page: ComponentFixture<AiSettingsPageComponent> | undefined;
+    let releaseKeys: (secrets: ProviderSecrets) => void;
+
+    const HEADINGS: Record<string, string> = {
+      'category-memory': 'aiPage.categoryMemoryTitle',
+      'tag-memory': 'aiPage.tagMemoryTitle',
+      'api-keys': 'settings.cloudAiProviders',
+    };
+
+    async function openOn(section: string): Promise<ComponentFixture<AiSettingsPageComponent>> {
+      await fixture.whenStable();
+      claim = spyOn(TestBed.inject(PageArrivalService), 'claim');
+      scroll = spyOn(HTMLElement.prototype, 'scrollIntoView');
+      providerKeysMock.resolve.and.returnValue(new Promise<ProviderSecrets>((resolve) => { releaseKeys = resolve; }));
+      const route = TestBed.inject(ActivatedRoute);
+      route.snapshot = { queryParamMap: convertToParamMap({ section }) } as ActivatedRoute['snapshot'];
+      page = TestBed.createComponent(AiSettingsPageComponent);
+      document.body.appendChild(page.nativeElement);
+      page.detectChanges();
+      TestBed.tick();
+      return page;
+    }
+
+    async function loadKeys(opened: ComponentFixture<AiSettingsPageComponent>): Promise<void> {
+      releaseKeys({});
+      await opened.whenStable();
+      await Promise.resolve();
+      opened.detectChanges();
+      TestBed.tick();
+    }
+
+    function headingOf(opened: ComponentFixture<AiSettingsPageComponent>, key: string): HTMLElement {
+      const found = Array.from((opened.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('h2'))
+        .find((h) => h.textContent?.trim() === key);
+      expect(found).withContext(`the h2 reading ${key}`).toBeDefined();
+      return found!;
+    }
+
+    afterEach(() => {
+      if (page) {
+        page.destroy();
+        (page.nativeElement as HTMLElement).remove();
+        page = undefined;
+      }
+    });
+
+    for (const section of ['category-memory', 'tag-memory', 'api-keys']) {
+      it(`claims the arrival on ?section=${section} before its keys have loaded`, async () => {
+        await openOn(section);
+
+        expect(claim).toHaveBeenCalledTimes(1);
+      });
+
+      it(`lands nowhere on ?section=${section} while its keys are still loading`, async () => {
+        const opened = await openOn(section);
+
+        expect(scroll).not.toHaveBeenCalled();
+        expect(document.activeElement).not.toBe(headingOf(opened, HEADINGS[section]));
+      });
+
+      it(`brings ?section=${section}'s heading to the top of the view and focuses it once the keys have loaded`, async () => {
+        const opened = await openOn(section);
+        await loadKeys(opened);
+        const heading = headingOf(opened, HEADINGS[section]);
+
+        expect(heading.getAttribute('tabindex')).toBe('-1');
+        expect(document.activeElement).toBe(heading);
+        expect(scroll.calls.mostRecent()?.object as HTMLElement | null | undefined).toBe(heading);
+        expect(scroll.calls.mostRecent()?.args).toEqual([jasmine.objectContaining({ block: 'start' })]);
+      });
+    }
+
+    it('lands even when the keys cannot be read, since the page still shows its sections', async () => {
+      const opened = await openOn('tag-memory');
+      providerKeysLoadFailed.set(true);
+      await loadKeys(opened);
+
+      expect(document.activeElement).toBe(headingOf(opened, HEADINGS['tag-memory']));
+    });
+
+    it('opens in its usual shape, claims nothing and lands nowhere for a section it does not have', async () => {
+      const opened = await openOn('nonsense');
+      await loadKeys(opened);
+
+      expect(claim).not.toHaveBeenCalled();
+      expect(scroll).not.toHaveBeenCalled();
+      for (const key of Object.values(HEADINGS)) {
+        expect(document.activeElement).withContext(key).not.toBe(headingOf(opened, key));
+      }
     });
   });
 });

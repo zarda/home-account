@@ -163,6 +163,23 @@ describe('StoredDataService', () => {
       });
     });
 
+    it('names the section each AI and transactions row lands on', () => {
+      const sections = Object.fromEntries(
+        STORED_DATA_KINDS.filter(kind => kind.route === '/ai' || kind.route === '/transactions').map(kind => [
+          kind.id,
+          kind.queryParams?.['section'] ?? null
+        ])
+      );
+
+      expect(sections).toEqual({
+        transactions: null,
+        savedSearches: 'saved-searches',
+        categoryMemory: 'category-memory',
+        tagMemory: 'tag-memory',
+        secrets: 'api-keys'
+      });
+    });
+
     it('names panels the settings page actually has', () => {
       const panels = STORED_DATA_KINDS.filter(kind => kind.queryParams?.['panel']).map(
         kind => kind.queryParams?.['panel']

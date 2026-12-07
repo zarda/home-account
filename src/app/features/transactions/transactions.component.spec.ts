@@ -30,7 +30,7 @@ import { AnnouncerService } from '../../core/services/announcer.service';
 import { QuickAddService } from '../../core/services/quick-add.service';
 import { TransactionFormComponent } from './transaction-form/transaction-form.component';
 import { TransactionListComponent } from './transaction-list/transaction-list.component';
-import { Category, Transaction, TransactionFilters, User } from '../../models';
+import { Category, SavedSearch, Transaction, TransactionFilters, User } from '../../models';
 import { TypeTotals } from '../../core/utils/transaction-aggregation.utils';
 import {
   FakeNotice,
@@ -41,10 +41,17 @@ import {
   createTransaction,
   createCategory,
   createTranslationStub,
+  createMockUser,
   keepThePageWhereFound,
   pressKey,
+  provideAppDatepickerForTests,
   provideNoMotion,
 } from '../../core/services/testing';
+import { PageArrivalService } from '../../core/services/page-arrival.service';
+import { SearchHistoryService } from '../../core/services/search-history.service';
+import { GoalService } from '../../core/services/goal.service';
+import { AnalyticsService } from '../../core/services/analytics.service';
+import { TransactionFiltersComponent } from './transaction-filters/transaction-filters.component';
 
 function createMockWindowSource() {
   return {
@@ -2056,4 +2063,198 @@ describe('TransactionsComponent, through its own template', () => {
     items[1].click();
     expect(quickAddSpy.openScanReceipt).toHaveBeenCalled();
   });
+});
+
+describe('TransactionsComponent, a link to its saved searches (real template and filters)', () => {
+  let fixture: ComponentFixture<TransactionsComponent>;
+  let claim: jasmine.Spy;
+  let router: jasmine.SpyObj<Router>;
+  let snapshotParams: Record<string, string>;
+  let queryParams$: Subject<Record<string, string>>;
+  let savedSearches: ReturnType<typeof signal<SavedSearch[]>>;
+
+  const searchField = (): HTMLInputElement | null =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('app-transaction-filters .search-input');
+
+  function open(params: Record<string, string>): void {
+    snapshotParams = params;
+    fixture = TestBed.createComponent(TransactionsComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+  }
+
+  afterEach(() => {
+    fixture?.destroy();
+    (fixture?.nativeElement as HTMLElement | undefined)?.remove();
+  });
+
+  beforeEach(async () => {
+    claim = jasmine.createSpy('claim');
+    router = jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY });
+    router.navigate.and.resolveTo(true);
+    snapshotParams = {};
+    queryParams$ = new Subject<Record<string, string>>();
+    savedSearches = signal<SavedSearch[]>([]);
+    const userId = signal<string | null>('user-1');
+    const user = createMockUser('user-1');
+
+    await TestBed.configureTestingModule({
+      imports: [TransactionsComponent],
+      providers: [
+        provideAppDatepickerForTests(),
+        {
+          provide: TransactionService,
+          useValue: {
+            transactions: signal<Transaction[]>([]),
+            isLoading: signal(false),
+            lastMutation: signal<TransactionMutation | null>(null),
+            deleteTransaction: jasmine.createSpy('deleteTransaction').and.resolveTo(undefined),
+            getTransactionOnce: jasmine.createSpy('getTransactionOnce').and.resolveTo(null),
+            getEarliestTransactionDateFromServer: jasmine.createSpy('getEarliest').and.resolveTo(null),
+            getTransactionDatesForMonth: jasmine.createSpy('getTransactionDatesForMonth').and.returnValue(of([])),
+          },
+        },
+        {
+          provide: CategoryService,
+          useValue: {
+            expenseCategories: signal<unknown[]>([]),
+            incomeCategories: signal<unknown[]>([]),
+            categories: signal([createCategory({ id: 'c1' })]),
+            loadCategories: jasmine.createSpy('loadCategories').and.returnValue(of([])),
+          },
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal<User | null>({ ...user, preferences: { ...user.preferences, baseCurrency: 'USD' } }),
+            isLoading: signal(false),
+            userId,
+            stillSignedInAs: (uid: string) => userId() === uid,
+          },
+        },
+        {
+          provide: CurrencyService,
+          useValue: {
+            formatCurrency: (value: number, code: string) => `${code} ${value}`,
+            getSupportedCurrencies: () => [{ code: 'USD', nameKey: 'currencies.usd', symbol: '$' }],
+          },
+        },
+        {
+          provide: LocaleFormatService,
+          useValue: { formatRange: jasmine.createSpy('formatRange').and.returnValue('RANGE') },
+        },
+        {
+          provide: NotificationService,
+          useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info', 'withAction']),
+        },
+        { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
+        {
+          provide: MatDialog,
+          useValue: jasmine.createSpyObj(
+            'MatDialog',
+            { open: { afterClosed: () => of(undefined) } },
+            { openDialogs: [], afterOpened: EMPTY, afterAllClosed: EMPTY }
+          ),
+        },
+        {
+          provide: QuickAddService,
+          useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction', 'openScanReceipt', 'openImportPhotos']),
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap: { get: (k: string) => snapshotParams[k] ?? null } },
+            queryParams: queryParams$.asObservable(),
+          },
+        },
+        { provide: Router, useValue: router },
+        { provide: PageArrivalService, useValue: { claim } },
+        {
+          provide: SearchHistoryService,
+          useValue: {
+            savedSearches,
+            recentSearches: signal<SavedSearch[]>([]),
+            loadSearches: () => of([]),
+            recordRecent: () => Promise.resolve(),
+            saveSearch: () => Promise.resolve('saved-id'),
+            touch: () => Promise.resolve(),
+            deleteSearch: () => Promise.resolve(),
+          },
+        },
+        { provide: GoalService, useValue: { goals: signal([]), activeGoals: signal([]), getGoals: () => of([]) } },
+        { provide: AnalyticsService, useValue: jasmine.createSpyObj('AnalyticsService', ['trackTransactionSearch']) },
+        provideNoMotion(),
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+    })
+      .overrideComponent(TransactionsComponent, {
+        set: {
+          imports: [
+            PageHeaderComponent,
+            MatButtonModule,
+            MatIconModule,
+            MatMenuModule,
+            LoadingSpinnerComponent,
+            FitTextDirective,
+            TranslatePipe,
+            TransactionFiltersComponent,
+            InsightChipsStubComponent,
+            TransactionListStubComponent,
+          ],
+          schemas: [NO_ERRORS_SCHEMA],
+          providers: [
+            { provide: TransactionWindowService, useValue: createMockWindowSource() },
+            { provide: PeriodTotalsService, useValue: createMockPeriodTotals() },
+          ],
+        },
+      })
+      .compileComponents();
+  });
+
+  it('claims the arrival and ends with focus in the filters\' search field', () => {
+    open({ section: 'saved-searches' });
+
+    expect(claim).toHaveBeenCalledTimes(1);
+    expect(searchField()).withContext('the search field, which the filters panel shows only open').not.toBeNull();
+    expect(document.activeElement).toBe(searchField());
+  });
+
+  it('shows the saved searches under the field it focused', () => {
+    savedSearches.set([{
+      id: 's1',
+      userId: 'user-1',
+      query: 'utilities',
+      label: 'Bills',
+      pinned: false,
+      lastUsedAt: Timestamp.fromMillis(1_800_000_000_000),
+    }]);
+    open({ section: 'saved-searches' });
+
+    expect(Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.search-suggestions .suggestion-text'),
+      row => row.textContent?.trim()
+    )).toEqual(['Bills']);
+  });
+
+  it('opens in its usual shape, claims nothing and focuses no search for a section it does not have', () => {
+    open({ section: 'nonsense' });
+
+    expect(claim).not.toHaveBeenCalled();
+    expect(searchField()).withContext('the filters panel, left closed').toBeNull();
+  });
+
+  it('leaves section in the address when it strips a consumed action', fakeAsync(() => {
+    open({ section: 'saved-searches' });
+    queryParams$.next({ action: 'add', section: 'saved-searches' });
+    tick(100);
+
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+    const extras = router.navigate.calls.mostRecent().args[1]!;
+    expect(extras.queryParamsHandling).toBe('merge');
+    expect(Object.keys(extras.queryParams ?? {})).not.toContain('section');
+  }));
 });

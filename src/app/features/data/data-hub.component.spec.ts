@@ -138,7 +138,14 @@ describe('DataHubComponent', () => {
     expect(recurring).withContext('the recurring row deep-links into the budgets tab').toBeTruthy();
   });
 
-  for (const href of ['/settings?section=security-activity', '/about?section=feedback']) {
+  for (const href of [
+    '/settings?section=security-activity',
+    '/about?section=feedback',
+    '/ai?section=category-memory',
+    '/ai?section=tag-memory',
+    '/ai?section=api-keys',
+    '/transactions?section=saved-searches',
+  ]) {
     it(`links a row at ${href}, the section that row names`, () => {
       const row = fixture.debugElement
         .queryAll(By.directive(RouterLink))

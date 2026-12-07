@@ -3341,4 +3341,44 @@ describe('TransactionFiltersComponent', () => {
       flush();
     }));
   });
+
+  describe('openSearch(), which a link to the saved searches calls (real template)', () => {
+    let root: HTMLElement;
+
+    function open(): void {
+      root = fixture.nativeElement as HTMLElement;
+      document.body.appendChild(root);
+      component.openSearch();
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+    }
+
+    afterEach(() => {
+      root?.remove();
+    });
+
+    it('opens the panel and focuses the search field', () => {
+      open();
+
+      expect(component.expanded()).toBeTrue();
+      expect(document.activeElement).toBe(root.querySelector('.search-input'));
+    });
+
+    it('shows the saved searches under the field when the account has some', () => {
+      mockSearchHistory.savedSearches.set([savedSearch('s1', 'utilities', { label: 'Bills' })]);
+      open();
+
+      expect(document.activeElement).toBe(root.querySelector('.search-input'));
+      expect(Array.from(root.querySelectorAll('.search-suggestions .suggestion-text'), el => el.textContent?.trim()))
+        .toEqual(['Bills']);
+    });
+
+    it('shows no list under the focused field when the account has no searches', () => {
+      open();
+
+      expect(document.activeElement).toBe(root.querySelector('.search-input'));
+      expect(root.querySelector('.search-suggestions')).toBeNull();
+    });
+  });
 });
