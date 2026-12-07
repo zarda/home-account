@@ -21,7 +21,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDialog } from '@angular/material/dialog';
-import { Subscription } from 'rxjs';
+import { Subscription, take } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TransactionService, TransactionMutation } from '../../core/services/transaction.service';
 import { TransactionWindowService, WindowSortDirection } from '../../core/services/transaction-window.service';
 import { PeriodTotalsService } from '../../core/services/period-totals.service';
@@ -127,6 +128,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   private destroyRef = inject(DestroyRef);
   private arrival = inject(PageArrivalService);
   private readonly filtersPanel = viewChild(TransactionFiltersComponent);
+  private readonly list = viewChild(TransactionListComponent);
   private readonly focus: FocusContext = {
     host: this.host.nativeElement,
     injector: this.injector,
@@ -568,6 +570,25 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     if (kind !== 'delete') {
       this.windowSource.requestScrollTo(id);
     }
+
+    if (kind === 'add') this.handFocusToAdded(id);
+  }
+
+  /**
+   * An add is published while its form is still open, and the form gives
+   * focus back as it closes: to the page heading after an `?action=add`
+   * arrival, or to nothing once the empty state's button that opened it has
+   * gone with the new row, which drops it to the document. So once the
+   * refresh has drawn the row and every dialog has closed (afterAllClosed
+   * answers at once when none is open), the list is asked to hand focus to
+   * the new row, with the heading counted as dropped (TransactionListComponent.rowAdded).
+   * A page gone by then takes the hand-off with it.
+   */
+  private handFocusToAdded(id: string): void {
+    if (this.destroyRef.destroyed) return;
+    this.dialog.afterAllClosed.pipe(take(1), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.list()?.rowAdded(id, this.host.nativeElement.querySelector('h1.page-title'));
+    });
   }
 
   /**
