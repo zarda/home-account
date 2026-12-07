@@ -183,8 +183,13 @@ export class BudgetsComponent implements OnInit, OnDestroy {
    * Focus on one of the strip's tabs goes to the tab the link opens, as on
    * Reports, so the focus indicator, Enter and the arrow keys start where the
    * strip now is: the strip's render moves its key manager to the opened tab
-   * without moving focus, so focus moves before that render. Focus outside
-   * the strip is not moved.
+   * without moving focus, so focus moves before that render. Focus inside
+   * the body of the tab the link leaves would go with that body, which the
+   * strip takes out of the page, so a link that changes the tab hands it to
+   * the opened tab once the render has settled, if it has dropped by then.
+   * Where focus was is read before the switch. Focus elsewhere, the page
+   * itself included, is not moved, and a link to the tab already shown
+   * moves nothing.
    */
   private followTabLink(params: ParamMap): void {
     if (!params.has('tab')) return;
@@ -192,8 +197,16 @@ export class BudgetsComponent implements OnInit, OnDestroy {
     this.selectedTabIndex = index;
     const strip = this.tabStrip();
     if (strip) {
+      const group = this.tabStripElement()?.nativeElement ?? null;
+      const leavesBody = index !== strip.selectedIndex && !this.focusIsOnATab() && this.focusIsIn(group);
       strip.selectedIndex = index;
       if (this.focusIsOnATab()) strip.focusTab(index);
+      if (leavesBody) {
+        focusWhenRendered(this.focus, '.budget-tabs > mat-tab-header [role="tab"][aria-selected="true"]', {
+          onlyIfDropped: true,
+          from: group,
+        });
+      }
     }
     this.cdr.markForCheck();
     void this.router.navigate([], {
@@ -202,6 +215,12 @@ export class BudgetsComponent implements OnInit, OnDestroy {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  /** Whether focus is on `region` or inside it. */
+  private focusIsIn(region: Element | null): boolean {
+    const active = this.document.activeElement;
+    return !!region && !!active && region.contains(active);
   }
 
   /** Whether focus is on a tab of this page's strip, not on a tab of any other strip. */
