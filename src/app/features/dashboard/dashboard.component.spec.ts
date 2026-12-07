@@ -33,6 +33,7 @@ import { RecurringService } from '../../core/services/recurring.service';
 import { InsightSnapshotService } from '../../core/services/insight-snapshot.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { AnnouncerService } from '../../core/services/announcer.service';
+import { PageArrivalService } from '../../core/services/page-arrival.service';
 import { PendingFiltersService } from '../../core/services/pending-filters.service';
 import { WidgetSnapshotService } from '../../core/services/widget-snapshot.service';
 import { CloudLLMProviderService } from '../../core/services/cloud-llm-provider.service';
@@ -170,6 +171,7 @@ describe('DashboardComponent', () => {
   let widgetSnapshots: jasmine.SpyObj<WidgetSnapshotService>;
   let cloudLLM: { hasAnyCloudProvider: ReturnType<typeof signal<boolean>> };
   let activatedRoute: { queryParamMap: BehaviorSubject<ParamMap> };
+  let arrival: jasmine.SpyObj<PageArrivalService>;
   let recap: {
     load: jasmine.Spy<() => Promise<void>>;
     weekKey: ReturnType<typeof signal<string>>;
@@ -296,6 +298,7 @@ describe('DashboardComponent', () => {
     widgetSnapshots = jasmine.createSpyObj('WidgetSnapshotService', ['publish']);
     cloudLLM = { hasAnyCloudProvider: signal(false) };
     activatedRoute = { queryParamMap: new BehaviorSubject<ParamMap>(convertToParamMap({})) };
+    arrival = jasmine.createSpyObj('PageArrivalService', ['claim']);
     recap = {
       load: jasmine.createSpy('load').and.resolveTo(),
       weekKey: signal('2026-09-21'),
@@ -322,6 +325,7 @@ describe('DashboardComponent', () => {
         { provide: WidgetSnapshotService, useValue: widgetSnapshots },
         { provide: CloudLLMProviderService, useValue: cloudLLM },
         { provide: WeeklyRecapService, useValue: recap },
+        { provide: PageArrivalService, useValue: arrival },
       ],
     })
       .overrideComponent(DashboardComponent, { set: { imports: [], template: '' } })

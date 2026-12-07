@@ -135,6 +135,7 @@ export const STORED_DATA_KINDS: readonly StoredDataKind[] = [
     descriptionKey: 'data.kinds.securityEvents.description',
     icon: 'security',
     route: '/settings',
+    queryParams: { section: 'security-activity' },
     subcollection: 'securityEvents'
   },
   {
@@ -143,6 +144,7 @@ export const STORED_DATA_KINDS: readonly StoredDataKind[] = [
     descriptionKey: 'data.kinds.feedback.description',
     icon: 'feedback',
     route: '/about',
+    queryParams: { section: 'feedback' },
     subcollection: 'feedback'
   }
 ];

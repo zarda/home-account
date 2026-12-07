@@ -13,6 +13,7 @@ import {
   untracked,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { ActivatedRoute } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
 import { Subscription } from 'rxjs';
 
@@ -32,9 +33,12 @@ import { AuthService } from '../../core/services/auth.service';
 import { DateFormatService } from '../../core/services/date-format.service';
 import { FeedbackService } from '../../core/services/feedback.service';
 import { OnboardingService } from '../../core/services/onboarding.service';
+import { PageArrivalService } from '../../core/services/page-arrival.service';
 import { PwaService } from '../../core/services/pwa.service';
 import { TranslationService } from '../../core/services/translation.service';
+import { sectionFromParam } from '../../core/utils/tab-query-param.utils';
 import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-rendered';
+import { landOnSection } from '../../shared/utils/land-on-section';
 import { FeedbackCategory, FeedbackEntry } from '../../models';
 import { environment } from '../../../environments/environment';
 import packageJson from '../../../../package.json';
@@ -42,6 +46,9 @@ import {
   FEEDBACK_CATEGORY_LABEL_KEYS,
   FeedbackDialogComponent,
 } from './feedback-dialog/feedback-dialog.component';
+
+/** The sections a `?section=` link can land on, which the data hub's rows name. */
+export const ABOUT_SECTIONS = ['feedback'] as const;
 
 @Component({
   selector: 'app-about',
@@ -116,7 +123,21 @@ export class AboutComponent implements OnInit, OnDestroy {
 
   private feedbackSubscription?: Subscription;
 
+  /**
+   * A ?section=feedback link lands on the feedback card's Send feedback, read
+   * once at arrival and left in the URL. A value the page does not list leaves
+   * the page in its usual shape, with its heading focused.
+   */
   constructor() {
+    const section = sectionFromParam(
+      inject(ActivatedRoute).snapshot.queryParamMap.get('section'),
+      ABOUT_SECTIONS
+    );
+    if (section === 'feedback') {
+      inject(PageArrivalService).claim();
+      landOnSection(this.focus, '.feedback-button');
+    }
+
     effect(() => {
       const leaving = this.leaving();
       if (!leaving || this.feedbackEntries().some(entry => entry.id === leaving.id)) return;

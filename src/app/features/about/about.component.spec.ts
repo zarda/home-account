@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Capacitor } from '@capacitor/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Timestamp } from '@angular/fire/firestore';
+import { provideRouter } from '@angular/router';
 import { Subject, firstValueFrom, of } from 'rxjs';
 import { AboutComponent } from './about.component';
 import { FeedbackDialogComponent } from './feedback-dialog/feedback-dialog.component';
@@ -85,6 +86,7 @@ describe('AboutComponent', () => {
         { provide: OnboardingService, useValue: mockOnboarding },
         { provide: AuthService, useValue: { userId: () => 'user-1' } },
         { provide: PwaService, useValue: mockPwa },
+        provideRouter([]),
         provideNoMotion(),
       ],
     }).compileComponents();
@@ -654,6 +656,7 @@ describe("AboutComponent, focus after a sent entry's delete, confirmed in the ap
           },
         },
         provideAppDialogs(),
+        provideRouter([]),
         provideNoMotion(),
       ],
     }).compileComponents();

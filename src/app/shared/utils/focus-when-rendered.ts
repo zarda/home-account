@@ -31,6 +31,13 @@ export interface FocusOptions {
    * claims its own arrival calls off the heading's.
    */
   unless?: () => boolean;
+  /**
+   * Scrolls the target into view this way before it is focused, and focuses
+   * it with `preventScroll`, or the focus would jump to it at once and a
+   * smooth scroll would never be seen. For a landing that places the target
+   * somewhere the focus's own scroll would not, as landOnSection does.
+   */
+  scroll?: ScrollIntoViewOptions;
 }
 
 /**
@@ -52,7 +59,7 @@ export interface FocusOptions {
 export function focusWhenRendered(
   { host, injector, destroyRef }: FocusContext,
   selectors: string | readonly string[],
-  { onlyIfDropped = false, from = null, unless }: FocusOptions = {}
+  { onlyIfDropped = false, from = null, unless, scroll }: FocusOptions = {}
 ): void {
   if (destroyRef.destroyed) return;
   const landings = typeof selectors === 'string' ? [selectors] : selectors;
@@ -63,7 +70,12 @@ export function focusWhenRendered(
       for (const selector of landings) {
         const target = host.querySelector<HTMLElement>(selector);
         if (target) {
-          target.focus();
+          if (scroll) {
+            target.scrollIntoView(scroll);
+            target.focus({ preventScroll: true });
+          } else {
+            target.focus();
+          }
           dropHeldRepeats(host.ownerDocument, destroyRef);
           return;
         }
