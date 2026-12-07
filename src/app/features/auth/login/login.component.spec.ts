@@ -14,6 +14,7 @@ import {
 } from '../../../core/services/testing/painted-contrast';
 import {
   AUDIT_SCHEMES,
+  CATALOGS,
   catalogTranslator,
   consoleLines,
   expectContrastScored,
@@ -533,6 +534,38 @@ describe('LoginComponent', () => {
       expect(inKarmasOrder)
         .withContext("Karma's sheet order, the global sheet last, beside the app's: the same margin, display and padding, and each box, read from the card's corner so its entrance slide is left out, where it was")
         .toEqual(app);
+    });
+  });
+
+  describe("its notice, which names no document the app does not show (real template)", () => {
+    const NAMED_DOCUMENTS = ['Terms of Service', 'Privacy Policy', '利用規約', 'プライバシーポリシー', '服務條款', '私隱政策'];
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`reads the ${locale} catalog's sign-in notice and names no document`, () => {
+        mockTranslationService.t.and.callFake(catalogTranslator(locale));
+        fixture = TestBed.createComponent(LoginComponent);
+        fixture.detectChanges();
+
+        const footer = (fixture.nativeElement as HTMLElement).querySelector('mat-card-footer');
+        const notice = (CATALOGS[locale].auth as Record<string, string>)['signInNotice'];
+        expect(notice).withContext(`${locale}'s auth.signInNotice`).toBeTruthy();
+        expect(footer?.textContent?.trim()).withContext(`the footer in ${locale}`).toBe(notice);
+        for (const document of NAMED_DOCUMENTS) {
+          expect(footer?.textContent).withContext(`the footer in ${locale} names ${document}`).not.toContain(document);
+        }
+      });
+    }
+
+    it('keeps no auth.termsNotice in any catalog', () => {
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        expect(Object.keys(CATALOGS[locale].auth)).withContext(`${locale}'s auth keys`).not.toContain('termsNotice');
+      }
+    });
+
+    it('has exactly one control, the Google sign-in button', () => {
+      const controls = (fixture.nativeElement as HTMLElement).querySelectorAll('button, a[href], input, select, textarea, [tabindex]');
+      expect(controls.length).withContext('the controls on the sign-in page').toBe(1);
+      expect(controls[0]?.classList.contains('google-btn')).withContext('the one control').toBe(true);
     });
   });
 
