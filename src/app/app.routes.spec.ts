@@ -1,6 +1,5 @@
-import { ChangeDetectionStrategy, Component, Type, reflectComponentType } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Type, reflectComponentType, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
 import { Route, Router, RouterOutlet, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
