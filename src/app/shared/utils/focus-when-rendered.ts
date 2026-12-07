@@ -24,6 +24,13 @@ export interface FocusOptions {
    * document does. Read only with `onlyIfDropped`.
    */
   from?: Element | null;
+  /**
+   * Asked once, as the render settles and before anything else: when it
+   * answers true, focus stays where it is. For a hand-off armed before the
+   * render that something done in that render can call off, as a page that
+   * claims its own arrival calls off the heading's.
+   */
+  unless?: () => boolean;
 }
 
 /**
@@ -45,12 +52,13 @@ export interface FocusOptions {
 export function focusWhenRendered(
   { host, injector, destroyRef }: FocusContext,
   selectors: string | readonly string[],
-  { onlyIfDropped = false, from = null }: FocusOptions = {}
+  { onlyIfDropped = false, from = null, unless }: FocusOptions = {}
 ): void {
   if (destroyRef.destroyed) return;
   const landings = typeof selectors === 'string' ? [selectors] : selectors;
   afterNextRender(
     () => {
+      if (unless?.()) return;
       if (onlyIfDropped && !focusDropped() && !holdsFocus(from)) return;
       for (const selector of landings) {
         const target = host.querySelector<HTMLElement>(selector);

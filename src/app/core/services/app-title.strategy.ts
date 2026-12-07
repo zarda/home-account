@@ -1,6 +1,15 @@
-import { Injectable, Provider, effect, inject, signal } from '@angular/core';
+import {
+  EnvironmentProviders,
+  Injectable,
+  Provider,
+  effect,
+  inject,
+  provideAppInitializer,
+  signal
+} from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterStateSnapshot, TitleStrategy } from '@angular/router';
+import { PageArrivalService } from './page-arrival.service';
 import { TranslationService } from './translation.service';
 
 /**
@@ -32,7 +41,16 @@ export class AppTitleStrategy extends TitleStrategy {
   }
 }
 
-/** The router's own providers beyond `provideRouter(routes)`: the title strategy. */
-export function provideAppRouting(): Provider[] {
-  return [{ provide: TitleStrategy, useExisting: AppTitleStrategy }];
+/**
+ * The router's own providers beyond `provideRouter(routes)`: the title
+ * strategy, and the page arrival, started with the app so it sees every
+ * navigation from the first.
+ */
+export function provideAppRouting(): (Provider | EnvironmentProviders)[] {
+  return [
+    { provide: TitleStrategy, useExisting: AppTitleStrategy },
+    provideAppInitializer(() => {
+      inject(PageArrivalService);
+    })
+  ];
 }
