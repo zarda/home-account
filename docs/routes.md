@@ -167,7 +167,8 @@ Focus stays where it is, and the name is still said, when:
 - the page has claimed the arrival.
 
 When the first-run welcome dialog closes with no opener to give focus back
-to, focus goes to the page's `h1`.
+to, focus goes to the page's `h1` once every dialog has closed, the add form
+or the camera its *Add* and *Scan* exits open included.
 
 ### A page that claims its arrival
 
@@ -345,7 +346,8 @@ history or reaches a reload
 - `tab-query-param.utils.spec.ts`, `land-on-section.spec.ts`,
   `stored-data.service.spec.ts` and each page's spec: the parameters.
 - `routes-arrival.smoke.spec.ts`, on the emulators: the guard after a real
-  sign-out, the twelve arrivals in English and four in Japanese, and the six
-  section links with Back. `app.smoke.spec.ts` walks the routes and checks
+  sign-out, the twelve arrivals in English and the twelve in Japanese, one
+  case a language, each signing in on `/login`, and the six section links
+  with Back. `app.smoke.spec.ts` walks the routes and checks
   `page_title` on each.
 - Journeys 148 to 151 in [e2e.md](e2e.md).

@@ -128,7 +128,9 @@ The service focuses that heading and no other, so:
   focus stays where it is; the name is still said. After a first sign-in the
   welcome dialog opens in the same turn as the dashboard's arrival.
 - When the welcome dialog closes with no opener to give focus back to, focus
-  goes to the page's `h1` rather than to `<body>`.
+  goes to the page's `h1` rather than to `<body>`, once every dialog has
+  closed: its *Add* and *Scan* exits open the add form or the camera from
+  the same close, and the heading is not focused under either.
 
 ### A page that lands on a section claims the arrival
 
@@ -184,13 +186,18 @@ not read. It is a web-only field: the native transport sends no page fields.
   sets the templated page fields before a household page's `screen_view`.
   `app.smoke.spec.ts` checks `page_title` against the English words of the
   route's key on every address it walks.
-- **On the emulators.** `routes-arrival.smoke.spec.ts`, *titles, announces
-  and focuses the heading of each of the twelve shell pages on arrival, in
-  English and again after a switch to Japanese*: the first page titled and
-  not announced, then each of the twelve arrived at with one `h1`, focused,
-  the tab reading its words and the app's name, and the name announced once,
-  polite and queued; the switch to Japanese retitles the dashboard with no
-  navigation, and four arrivals are read again in Japanese.
+- **On the emulators.** `routes-arrival.smoke.spec.ts`, one case a
+  language, each starting signed out on `/login`, where the sign-in page is
+  titled and nothing is announced, and signing in through the page's own
+  button, so the dashboard it opens is an arrival. *Titles, announces and
+  focuses the heading of each of the twelve shell pages on arrival in
+  English, the first reached by signing in on /login* walks the twelve in
+  English. *Titles, announces and focuses the heading of each of the twelve
+  shell pages on arrival in Japanese, after a switch on the dashboard
+  reached by signing in on /login retitles it with no navigation* switches
+  on the dashboard and walks the twelve in Japanese, the dashboard last.
+  Every arrival has one `h1`, focused, the tab reading its words and the
+  app's name, and the name announced once, polite and queued.
 - **In a browser.** Journey 149 in [../e2e.md](../e2e.md).
 
 ## What was rejected
@@ -270,7 +277,7 @@ contrast, in three languages:
   page still Tabs through the header and the sidebar.
 - **`page_title` is web only.** The native transport sends no page fields,
   so the app's own screen views carry none.
-- **The smoke reads four pages again in Japanese,** not all twelve, and no
-  page in Traditional Chinese; the unit spec reads every title in all three.
+- **The smoke reads no page in Traditional Chinese;** the unit spec reads
+  every title in all three languages.
 - **Not heard on a screen reader.** The run read the live region and the
   focused element, not what VoiceOver or NVDA said.

@@ -1383,7 +1383,7 @@ had three such places
 Each goes through `focusWhenRendered` (`shared/utils/focus-when-rendered.ts`),
 the one helper for a hand-off made once a render has settled
 ([ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md)).
-Twenty-eight components call it today: the upload area, the review card,
+Thirty-five components call it today: the upload area, the review card,
 the household pages, the dashboard layout settings, a split's parts, the
 receipt viewer, the note translation lens and the transaction list, as
 before; the dashboard's card menu after a move, the dashboard after a hide
@@ -1530,9 +1530,10 @@ each spec holds it, *hands focus to the menu button of the card now in its
 place* in the budgets' and the recurring rules', and its kin in the other
 four.
 
-**Five more actions hand focus on** (#576). Four took away the control that
-held focus and moved nothing, so focus fell to the page; the fifth left focus
-on a tab Enter could no longer choose. Each goes through `focusWhenRendered`
+**Six more actions hand focus on** (#576). Five took away the control that
+held focus and moved nothing, so focus fell to the page; the sixth, a tab
+link, left focus on a tab Enter could no longer choose, or let it fall with
+the tab body it took away. Each goes through `focusWhenRendered`
 with `onlyIfDropped`, so focus the reader has put anywhere else stays:
 
 - **A first transaction** added from an empty state lands on the new row's
@@ -1568,9 +1569,11 @@ with `onlyIfDropped`, so focus the reader has put anywhere else stays:
 **The welcome's close lands on the heading.** The first-run welcome opens on
 a full load over a page with nothing focused, so it has no control to give
 focus back to, and its close used to leave focus on the page. Now, once the
-close has rendered and only if focus has dropped, the shell hands it to the
-page's `h1` (`MainLayoutComponent`); focus the close left anywhere else
-stays.
+close has rendered and every dialog has closed, the add form or the camera
+its *Add* and *Scan* exits open included, and only if focus has dropped by
+then, the shell hands it to the page's `h1` (`MainLayoutComponent`); focus
+the close left anywhere else stays, and nothing is focused under a dialog
+still open.
 
 Pinned through the real templates in `transactions.component.spec.ts` (*the new
 row after an add*), `budgets.component.spec.ts`,
@@ -2916,10 +2919,10 @@ so 11 are left, four of them drag states.
   focus change, so this is the assertion that would fail first if the
   correction were dropped. Both opted-in pages have their own case for a
   `?tab=` deep link opening on its tab in view, and Reports follows a tab
-  link while it is open, moving focus to the opened tab only when focus was
-  on one of the strip's tabs (*a tab link that arrives while focus is on a
-  tab moves focus to the tab it opens, so Enter and the arrows start from
-  there*,
+  link while it is open, moving focus to the opened tab when focus was on
+  one of the strip's tabs, or inside the tab body the link takes away (*a
+  tab link that arrives while focus is on a tab moves focus to the tab it
+  opens, so Enter and the arrows start from there*,
   [ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
   Once the strip has opened,
   the directive spec's cases under *when the labels change after the strip

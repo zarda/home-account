@@ -301,8 +301,9 @@ to [ADR 0220](ADR/0220-a-link-to-a-section-names-it-with-section-and-the-page-br
   drawn.
 - **Titles and arrival**, on the real `TranslationService` and the real
   `AuthService`, the catalogs served through `HttpTestingController` and
-  `AnnouncerService.announce` spied through. The walk starts signed out on
-  `/login`, which is titled *Sign in · Home Account* and, as the app's first
+  `AnnouncerService.announce` spied through, in two cases, one a language,
+  so neither runs long enough without reporting to near Karma's
+  no-activity limit. Each walk starts signed out on `/login`, which is titled *Sign in · Home Account* and, as the app's first
   page, announced by nothing. It signs in through the sign-in page's own
   button, with only Google's popup, which cannot open under Karma, stood in
   for by a custom-token sign-in of the same account (`emulatorCustomToken`),
@@ -311,10 +312,11 @@ to [ADR 0220](ADR/0220-a-link-to-a-section-names-it-with-section-and-the-page-br
   `document.title` reading *<that span> · <app's name>*, and the name
   announced politely and queued, counted once the announcer has been quiet
   for longer than its own delay and gap, so a second saying a turn later is
-  caught, with focus still on the heading then. The walk covers the twelve
-  shell pages in English; a switch to Japanese moves the dashboard's title
-  and heading with no navigation, and the twelve are walked again in
-  Japanese.
+  caught, with focus still on the heading then. The English case walks the
+  twelve shell pages in English. The Japanese case switches to Japanese on
+  the dashboard it signed in to, which moves the dashboard's title and
+  heading with no navigation, and walks the twelve in Japanese, the
+  dashboard last. Traditional Chinese is not walked.
 - **Section links**, one case for each data hub row that names a section:
   the row's link is focused and clicked on `/data`, the address carries its
   `?section=`, the target ends up focused, and its top lies below the

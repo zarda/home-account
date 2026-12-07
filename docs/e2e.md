@@ -18029,7 +18029,9 @@ branch with a spec:
   step 3).
 - **The first-run welcome, closed with Escape on a full load,** left focus
   on `<body>`: it opens with no control behind it to give focus back to.
-  When it closes with no opener, focus now goes to the page's `h1`
+  When it closes with no opener, focus now goes to the page's `h1` once
+  every dialog has closed, so its *Add* and *Scan* exits, which open the add
+  form or the camera from the same close, do not focus it under them
   (journey 152's step 6).
 
 Diagnostic-grade: the relock of journey 149's step 7, staged by a
