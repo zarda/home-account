@@ -186,8 +186,9 @@ export class BudgetsComponent implements OnInit, OnDestroy {
    * without moving focus, so focus moves before that render. Focus inside
    * the body of the tab the link leaves would go with that body, which the
    * strip takes out of the page, so a link that changes the tab hands it to
-   * the opened tab once the render has settled, if it has dropped by then.
-   * Where focus was is read before the switch. Focus elsewhere, the page
+   * the opened tab once the render has settled, if it has dropped by then
+   * or is still inside the strip, in the leaving body Material keeps while
+   * its move animates. Where focus was is read before the switch. Focus elsewhere, the page
    * itself included, is not moved, and a link to the tab already shown
    * moves nothing.
    */
