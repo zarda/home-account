@@ -105,11 +105,12 @@ describe('OnboardingService', () => {
   });
 
   describe('show', () => {
-    it('opens the welcome at the house dialog size', () => {
-      service.show();
+    it('opens the welcome at the house dialog size, and hands back its dialog', () => {
+      const ref = service.show();
       expect(dialog.open).toHaveBeenCalledWith(OnboardingDialogComponent, {
         ...dialogSize('roomy'),
       });
+      expect<unknown>(ref).toBe(dialog.open.calls.mostRecent().returnValue);
     });
 
     it('does nothing without a signed-in user', () => {

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { NO_ERRORS_SCHEMA, WritableSignal, signal } from '@angular/core';
+import { Component, NO_ERRORS_SCHEMA, WritableSignal, signal } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { A11yModule } from '@angular/cdk/a11y';
 import { BehaviorSubject, Subject, of } from 'rxjs';
 import { BreakpointObserver, BreakpointState, Breakpoints } from '@angular/cdk/layout';
@@ -27,6 +28,10 @@ function state(active: string[]): BreakpointState {
   }
   return { matches: active.length > 0, breakpoints };
 }
+
+/** A dialog that opens as the welcome closes, as the add form and the camera do. */
+@Component({ selector: 'app-stand-in-dialog', template: '<button type="button">Save</button>' })
+class StandInDialogComponent {}
 
 describe('MainLayoutComponent', () => {
   let component: MainLayoutComponent;
@@ -681,6 +686,32 @@ describe('MainLayoutComponent, through its own template, its header, sidebar, bo
         opener.remove();
       }
     });
+
+    it('waits for a dialog the close opened to close before handing dropped focus to the heading', async () => {
+      const dialog = TestBed.inject(MatDialog);
+      const next = dialog.open(StandInDialogComponent, { autoFocus: false });
+      try {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        TestBed.tick();
+        (document.activeElement as HTMLElement | null)?.blur();
+        expect(document.activeElement).withContext('precondition: focus on the document, as it is before an opening dialog takes it').toBe(document.body);
+
+        await close();
+
+        expect(document.activeElement).withContext('nothing under the open dialog').toBe(document.body);
+
+        next.close();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        TestBed.tick();
+
+        expect(dialog.openDialogs.length).withContext('precondition: every dialog closed').toBe(0);
+        expect(document.activeElement).withContext("the page's heading, once every dialog has closed").toBe(heading);
+      } finally {
+        dialog.closeAll();
+      }
+    });
   });
 });
 
@@ -804,6 +835,5 @@ describe('MainLayoutComponent, its real bottom nav under a notice on a phone', (
       document.documentElement.style.removeProperty('--safe-bottom');
     }
   });
-
 });
 
