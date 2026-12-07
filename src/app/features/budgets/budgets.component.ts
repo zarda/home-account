@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CommonModule } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -133,6 +133,11 @@ export class BudgetsComponent implements OnInit, OnDestroy {
 
   private tabStrip = viewChild(MatTabGroup);
 
+  /** The strip's own element, to tell whether focus is on one of its tabs. */
+  private tabStripElement = viewChild(MatTabGroup, { read: ElementRef<HTMLElement> });
+
+  private document = inject(DOCUMENT);
+
   private budgetsSub?: Subscription;
   private categoriesSub?: Subscription;
 
@@ -156,13 +161,22 @@ export class BudgetsComponent implements OnInit, OnDestroy {
    * only a value that differs from the last it wrote, and a link that lands
    * before the strip has reported the reader's own choice finds the field
    * unchanged. The stripped URL comes back through here and does nothing.
+   *
+   * Focus on one of the strip's tabs goes to the tab the link opens, as on
+   * Reports, so the focus indicator, Enter and the arrow keys start where the
+   * strip now is: the strip's render moves its key manager to the opened tab
+   * without moving focus, so focus moves before that render. Focus outside
+   * the strip is not moved.
    */
   private followTabLink(params: ParamMap): void {
     if (!params.has('tab')) return;
     const index = tabIndexFromParam(params.get('tab'), BUDGET_TABS);
     this.selectedTabIndex = index;
     const strip = this.tabStrip();
-    if (strip) strip.selectedIndex = index;
+    if (strip) {
+      strip.selectedIndex = index;
+      if (this.focusIsOnATab()) strip.focusTab(index);
+    }
     this.cdr.markForCheck();
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -170,6 +184,12 @@ export class BudgetsComponent implements OnInit, OnDestroy {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  /** Whether focus is on a tab of this page's strip, not on a tab of any other strip. */
+  private focusIsOnATab(): boolean {
+    const tab = this.document.activeElement?.closest('[role="tab"]');
+    return !!tab && tab.closest('mat-tab-group') === this.tabStripElement()?.nativeElement;
   }
 
   ngOnInit(): void {

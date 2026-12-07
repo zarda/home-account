@@ -1,6 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
   OnInit,
   computed,
   effect,
@@ -26,6 +29,11 @@ import { roundMoney } from '../../../core/utils/transaction-aggregation.utils';
 import { addDays, endOfDay, startOfDay } from '../../../core/utils/transaction-date.utils';
 import { AmountDisplayComponent } from '../../../shared/components/amount-display/amount-display.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
+import { afterElement } from '../../../shared/utils/next-tab-stop';
+
+/** The first Tab stop after the recap among what follows it in its parent. */
+const AFTER_THE_RECAP = afterElement('app-weekly-recap');
 
 /**
  * How far ahead the card looks for bills, today included. The recap is a
@@ -82,6 +90,9 @@ export class WeeklyRecapComponent implements OnInit {
   private pendingFilters = inject(PendingFiltersService);
   private reminders = inject(ReminderService);
   private router = inject(Router);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private injector = inject(Injector);
+  private destroyRef = inject(DestroyRef);
 
   private announced = false;
 
@@ -216,11 +227,25 @@ export class WeeklyRecapComponent implements OnInit {
    * Puts the week away on this device, then sweeps, since only a sweep
    * retires a Monday nudge already booked for it. The sweep reads the
    * dismissed week back out of storage, so it runs after the write.
+   *
+   * The dismissal goes with the card, and focus would fall to the page, so
+   * once the card has gone, and only if focus did fall, it goes to the first
+   * Tab stop after the recap in its parent, as the budget alert's close does,
+   * or, with nothing there to take it, to the page's heading. The host stays
+   * in the page with nothing in it, so the stop is read from beside it.
    */
   dismiss(): void {
     this.recap.dismiss();
 
     void this.reminders.sweep();
+
+    const page = this.host.nativeElement.parentElement;
+    if (!page) return;
+    focusWhenRendered(
+      { host: page, injector: this.injector, destroyRef: this.destroyRef },
+      [AFTER_THE_RECAP, 'h1.page-title'],
+      { onlyIfDropped: true }
+    );
   }
 
   categoryName(categoryId: string): string {
