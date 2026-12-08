@@ -207,6 +207,12 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
    */
   private readonly leaving = signal<{ id: string; index: number } | null>(null);
 
+  /**
+   * Set by a confirmed Clear history that went through, until the list has
+   * come back empty and focus has been handed to the empty state.
+   */
+  private readonly cleared = signal(false);
+
   importHistory = signal<ImportHistory[]>([]);
   isLoading = signal(true);
 
@@ -230,6 +236,14 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
       const leaving = this.leaving();
       if (!leaving || this.importHistory().some(item => item.id === leaving.id)) return;
       untracked(() => this.focusPastDeleted(leaving.index));
+    });
+
+    effect(() => {
+      if (!this.cleared() || this.importHistory().length > 0) return;
+      untracked(() => {
+        this.cleared.set(false);
+        focusWhenRendered(this.focus, ['app-empty-state button'], { onlyIfDropped: true });
+      });
     });
   }
 
@@ -525,6 +539,7 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
         try {
           await this.importHistoryService.clearImportHistory();
           this.notifications.success(this.t('import.historyCleared'));
+          this.cleared.set(true);
         } catch {
           this.notifications.error(this.t('import.clearHistoryFailed'));
         }

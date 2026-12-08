@@ -162,7 +162,7 @@ describe('WebAnalyticsTransport page fields on the hits gtag logs by itself', ()
   const hid = 'abc123';
   const templated = () => ({
     page_location: `${window.location.origin}/household/:hid`,
-    page_title: 'HomeAccount',
+    page_title: 'Household',
   });
 
   let originalUrl: string;

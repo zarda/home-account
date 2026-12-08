@@ -240,9 +240,13 @@ export class ReportsComponent implements OnInit, OnDestroy {
    * the arrow keys move from the opened tab, not from the one that shows
    * focus. Focus moves before that render, because once the key manager is
    * on the opened tab `focusTab` finds it there and moves nothing. Focus
-   * outside the strip is not moved; focus inside the panel the link leaves
-   * goes with that panel's content, which the strip takes out of the page
-   * when the move ends.
+   * inside the panel the link leaves would go with that panel's content,
+   * which the strip takes out of the page when the move ends, so a link
+   * that changes the tab hands it to the opened tab once the render has
+   * settled, if it has dropped by then or is still inside the strip, in
+   * the leaving panel Material keeps while its move animates. Where focus
+   * was is read before the switch. Focus elsewhere, the page itself included, is not moved, and a
+   * link to the tab already shown moves nothing.
    */
   private followTabLink(params: ParamMap): void {
     if (!params.has('tab')) return;
@@ -250,8 +254,16 @@ export class ReportsComponent implements OnInit, OnDestroy {
     this.selectedTabIndex = index;
     const strip = this.tabStrip();
     if (strip) {
+      const group = this.tabStripElement()?.nativeElement ?? null;
+      const leavesBody = index !== strip.selectedIndex && !this.focusIsOnATab() && this.focusIsIn(group);
       strip.selectedIndex = index;
       if (this.focusIsOnATab()) strip.focusTab(index);
+      if (leavesBody) {
+        focusWhenRendered(this.focus, '.reports-tabs > mat-tab-header [role="tab"][aria-selected="true"]', {
+          onlyIfDropped: true,
+          from: group,
+        });
+      }
     }
     this.cdr.markForCheck();
     void this.router.navigate([], {
@@ -260,6 +272,12 @@ export class ReportsComponent implements OnInit, OnDestroy {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  /** Whether focus is on `region` or inside it. */
+  private focusIsIn(region: Element | null): boolean {
+    const active = this.document.activeElement;
+    return !!region && !!active && region.contains(active);
   }
 
   /** Whether focus is on a tab of this page's strip, not on a tab of any other strip. */

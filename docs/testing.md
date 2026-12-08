@@ -285,6 +285,82 @@ server, over REST and behind the client, and leaves those memberships live.
 - **Not in production.** There an index entry is deleted only once its
   membership has ended, so the rules refuse a stale household's writes.
 
+## The route table, on the emulators
+
+`routes-arrival.smoke.spec.ts` drives the real route table, `provideRouter(routes)`
+with `provideAppRouting()`, through `RouterTestingHarness`, each case on an
+anonymous account and a client of its own that `afterEach` deletes, as
+`page-states.smoke.spec.ts` does. It holds what [routes.md](routes.md)
+describes ([ADR 0218](ADR/0218-the-sign-in-guard-runs-on-every-page-change-inside-the-shell.md)
+to [ADR 0220](ADR/0220-a-link-to-a-section-names-it-with-section-and-the-page-brings-it-into-view-and-hands-it-focus.md)):
+
+- **The guard**, on the real `AuthService`: signed in with a stored profile,
+  the case opens `/dashboard`, waits for the month's snapshots to finish
+  writing, signs out (the router stays on `/dashboard`, since `signOut()`
+  moves nobody), moves to `/budgets`, and finds `/login` with no Budgets
+  drawn.
+- **Titles and arrival**, on the real `TranslationService` and the real
+  `AuthService`, the catalogs served through `HttpTestingController` and
+  `AnnouncerService.announce` spied through, in two cases, one a language,
+  so neither runs long enough without reporting to near Karma's
+  no-activity limit. Each walk starts signed out on `/login`, which is titled *Sign in · Home Account* and, as the app's first
+  page, announced by nothing. It signs in through the sign-in page's own
+  button, with only Google's popup, which cannot open under Karma, stood in
+  for by a custom-token sign-in of the same account (`emulatorCustomToken`),
+  so the dashboard it lands on is an arrival too. Each arrival finds one
+  `h1.page-title`, focused, whose first span is the route key's words,
+  `document.title` reading *<that span> · <app's name>*, and the name
+  announced politely and queued, counted once the announcer has been quiet
+  for longer than its own delay and gap, so a second saying a turn later is
+  caught, with focus still on the heading then. The English case walks the
+  twelve shell pages in English. The Japanese case switches to Japanese on
+  the dashboard it signed in to, which moves the dashboard's title and
+  heading with no navigation, and walks the twelve in Japanese, the
+  dashboard last. Traditional Chinese is not walked.
+- **Section links**, one case for each data hub row that names a section:
+  the row's link is focused and clicked on `/data`, the address carries its
+  `?section=`, the target ends up focused, and its top lies below the
+  header's bottom and above the scroll container's; Back returns to `/data`.
+- **A first transaction and a first budget** on a new account: focus ends on
+  the menu button of the row that holds the description typed, and on the
+  new budget card's.
+
+The other cases use `MockAuthService` with onboarding complete, and the
+two on the real service store a profile with onboarding complete, so the
+welcome never opens; every case provides a `PAGE_RELOAD` spy. Its
+`waitFor` calls `harness.detectChanges()` and `TestBed.tick()` on each poll,
+so the render hooks behind `focusWhenRendered` run. `afterEach` puts back
+`<html lang>` and `document.title`, which the title strategy writes.
+
+Three things the harness does that a page in a browser does not need:
+
+- **Back needs the router to listen.** `Location.back()` moves nothing under
+  TestBed until `router.setUpLocationChangeListener()` has run, which the
+  app's bootstrap does and TestBed, booting no app, does not. The section
+  cases call it before Back.
+- **A synthetic click moves no focus.** A case that presses a button whose
+  dialog will give focus back must focus the button first, or the dialog
+  hands focus to whatever held it, the arrival's heading, and nothing
+  counts as dropped. The first-add case focuses each empty state's button
+  before its `click()`.
+- **Geometry is real under Karma** (*Karma's frame is 413 px tall*, below):
+  the container shows 64 to 413px, and with `scrollIntoView` removed four of
+  the six targets sat 880 to 2026px down. The providers heading and the
+  search field stand near the top of their pages, so for those two the
+  check holds only that they are in view, not that anything scrolled.
+
+Each case was seen to fail with the code it holds taken out: the guard's
+`canActivateChild`, the arrival, `landOnSection`, the new row's hand-off,
+the first budget's and `openSearch`. On the base commit the file does not
+build, since `provideAppRouting` does not exist there.
+
+`app.smoke.spec.ts`'s `expectScreenName` reads `page_title` too: for every
+URL its walk visits, `pageFields` on the router's path must give the English
+catalog words of the title key on the route the router stands on, the
+leaf's or its nearest titled ancestor's, so `/household/<id>` reads
+`household.title`. A route added or renamed without its row in
+`PAGE_TITLES` reports `HomeAccount` and fails there.
+
 ## The receipt parser is measured as well as pinned
 
 `receipt-text-parser.spec.ts` pins the readings someone wrote down, and
@@ -571,7 +647,7 @@ exclusion the config holds*).
 | `runRefusingSkips(context, options)`, `skippedOnError(results)`, `settleAnimations(doc)` | `axe.ts` | A pass that skipped no rule. axe files a rule that throws under `incomplete` with its error and runs on, so a pass read from its violations reads clean where the rule never ran. Every run in `axe.ts`, the shared pass, the contrast sweep and the heading runs, goes through `runRefusingSkips`, which throws `axe skipped <id> (<message>) on an error` instead, each rule `skippedOnError` finds named in turn; a case that runs axe with options of its own calls it too, as `monthly-comparison.component.spec.ts` does. `settleAnimations` jumps every running transition and finite animation to its end before a pass reads colours, and leaves an endless one running. `axe.spec.ts` holds the refusal (*refuses a pass in which axe skipped a rule on an error*; *refuses color-contrast thrown on a page pinned above the viewport*). |
 | `standOnThePage(host)`, `expectEachContrastScored(parts)`, `expectContrastScored(el, label)`, `contrastUnscored(parts)` | `axe.ts` | Contrast that was really scored (*Karma's frame is 413 px tall*, below). |
 | `tokenValue`, `computedAs`, `paintedVerdict`, `expectPainted`, `expectToken`, `PALETTES`, `inPalette`, `selectorsOf(list)` | `painted-contrast.ts` | A node held to a token as painted, in each palette (*Colour, as painted*, below). `expectToken` holds a value with no ratio to hold, an edge's colour say, to a token; `computedAs` reads what a raw value computes to. `selectorsOf` splits a selector list at its top-level commas and leaves `:is(a, b)` whole, for a case that looks a rule up in the CSSOM; the focus indicator's and the upload area's specs read it. |
-| `keepTheThemeWhereFound()` | `painted-contrast.ts` | Called first in a describe's body: its `beforeEach` records `<html>`'s app classes (the two theme classes, high contrast and reduced motion) and its font scale before any other hook of the describe runs, and its `afterEach` puts them back after every other one. For a describe whose module outlives its cases (`teardown: { destroyAfterEach: false }`) and builds `ThemeService` or `AccessibilityService`: each stamps on `<html>` what it resolves to, and a module kept alive never lets its injector go, so neither puts back what it found. Thirteen smoke specs call it, and `painted-contrast.spec.ts` holds it (*The page guard*, below). |
+| `keepTheThemeWhereFound()` | `painted-contrast.ts` | Called first in a describe's body: its `beforeEach` records `<html>`'s app classes (the two theme classes, high contrast and reduced motion) and its font scale before any other hook of the describe runs, and its `afterEach` puts them back after every other one. For a describe whose module outlives its cases (`teardown: { destroyAfterEach: false }`) and builds `ThemeService` or `AccessibilityService`: each stamps on `<html>` what it resolves to, and a module kept alive never lets its injector go, so neither puts back what it found. Eighteen smoke specs call it, and `painted-contrast.spec.ts` holds it (*The page guard*, below). |
 | `readIndicator(control, parts?)`, `buttonIndicatorParts`, `chipIndicatorParts`, `chipRemoveIndicatorParts`, `expectIndicatorInEveryPalette(control, label, { colourToken, parts })` | `focus-indicator.ts` | A Material control's focus indicator, read off the CSSOM without focusing the control, and held in each palette to the design (*A focus indicator, from the CSSOM*, below). A button's parts are the default; a chip, a chip's remove, or another control's own parts are handed in. |
 | `rulesUnder(media, selector)`, `expectOneRule`, `withInlineStyle`, `underRule` | `style-rules.ts` | A phone rule Karma's 756px window never applies. `rulesUnder` finds the rules under a media query whose selector matches, by a pattern or a test of the caller's own; `expectOneRule` fails unless there is one, however many copies the CSSOM holds; `withInlineStyle` lays a style on nodes while a callback runs and puts each node's own back after, passed, failed or thrown; `underRule` lays a found rule through it, and fails the case when the rule or its nodes are missing. |
 | `placeholderWidthPx(input)`, `contentWidthPx(input, clip?)` | `placeholder-width.ts` | A placeholder's width, and the room it is drawn in. It sits on its input's one line and the input's `scrollWidth` does not count it, so `placeholderWidthPx` lays it out in a hidden probe beside the input, in the input's font. `contentWidthPx` is the input's content box, inside its borders and padding, ending at `clip`'s right edge where that comes sooner: a chip list's input runs past its field's infix, and the infix is what cuts the hint. The review card's split hint, the Tags hint in the filter panel and in the transaction form, and the budget dialog's start date hint read both. |
@@ -750,7 +826,7 @@ on an account change it did not start ([auth.md](auth.md#an-account-change-this-
 ADR 0163), from inside the auth-state listener, which fires whenever the SDK
 calls back, not when a spec chooses. So the reload sits behind a root token,
 `PAGE_RELOAD` (`core/services/page-reload.ts`), and **every TestBed that
-builds the real `AuthService` provides a double for it**. Six suites do
+builds the real `AuthService` provides a double for it**. Seven suites do
 today:
 
 - `auth.service.spec.ts`: a `reload` spy in the outer providers, and `null`
@@ -769,9 +845,11 @@ today:
   sign-out the page did not start, sends nothing, and makes it at the next
   sign-in*, the one case that builds the real service, in an injector over
   the case's own client.
+- `routes-arrival.smoke.spec.ts`: a spy in `configure()`, for every case,
+  though only the guard's and the walk's build the real service.
 
 Every other suite provides an `AuthService` double and never builds the
-listener. A seventh that builds the real one must provide the token too.
+listener. An eighth that builds the real one must provide the token too.
 `page-reload.spec.ts` hands the factory a fake location, and never calls the
 function the root injector resolves.
 

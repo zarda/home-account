@@ -2,7 +2,7 @@
   <div class="page-header-main">
     <ng-content select="[header-leading]" />
     <div class="page-header-text">
-      <h1 class="page-title">
+      <h1 class="page-title" tabindex="-1">
         <span>{{ titleKey() | translate }}</span>
         <ng-content select="[header-title-suffix]" />
       </h1>

@@ -485,6 +485,70 @@ describe('AiSearchDialogComponent', () => {
       expect(answerHistory.deleteAnswer).toHaveBeenCalledWith('a-1');
     });
 
+    describe('focus after a preview delete, through the real rows', () => {
+      const ids = ['a-1', 'a-2', 'a-3'];
+
+      const deleteOf = (id: string): HTMLButtonElement => {
+        const rows = Array.from(fixture.nativeElement.querySelectorAll('.history-row')) as HTMLElement[];
+        const row = rows.find(each => each.textContent?.includes(`question ${id}`))!;
+        return row.querySelector('.history-delete') as HTMLButtonElement;
+      };
+
+      const searchBox = (): HTMLInputElement => fixture.nativeElement.querySelector('input[matInput]');
+
+      function list(keep: string[]): void {
+        storedAnswers.set(keep.map((id, i) => rec(id, 1_000_000 - i)));
+        fixture.detectChanges();
+        TestBed.tick();
+      }
+
+      function deleteWith(id: string): void {
+        const button = deleteOf(id);
+        button.focus();
+        button.click();
+        fixture.detectChanges();
+        TestBed.tick();
+      }
+
+      beforeEach(() => list(ids));
+
+      it('lands on the next record\'s delete when the first goes', () => {
+        deleteWith('a-1');
+        expect(answerHistory.deleteAnswer).toHaveBeenCalledWith('a-1');
+        list(['a-2', 'a-3']);
+
+        expect(document.activeElement).not.toBe(document.body);
+        expect(document.activeElement).toBe(deleteOf('a-2'));
+      });
+
+      it('lands on the delete before when the last goes', () => {
+        deleteWith('a-3');
+        list(['a-1', 'a-2']);
+
+        expect(document.activeElement).not.toBe(document.body);
+        expect(document.activeElement).toBe(deleteOf('a-2'));
+      });
+
+      it('lands on the search box when the only record goes', () => {
+        list(['a-1']);
+        deleteWith('a-1');
+        list([]);
+
+        expect(document.activeElement).not.toBe(document.body);
+        expect(document.activeElement).toBe(searchBox());
+      });
+
+      it('moves nothing when the confirm is cancelled', () => {
+        matDialog.open.and.returnValue({ afterClosed: () => of(false) } as MatDialogRef<unknown>);
+        const button = deleteOf('a-2');
+        deleteWith('a-2');
+
+        expect(answerHistory.deleteAnswer).not.toHaveBeenCalled();
+        list(ids);
+        expect(document.activeElement).toBe(button);
+      });
+    });
+
     for (const locale of ['en', 'ja', 'tc'] as const) {
       it(`names each row's pin and delete by its question and day in ${locale}`, () => {
         const t = catalogTranslator(locale, { strict: true });

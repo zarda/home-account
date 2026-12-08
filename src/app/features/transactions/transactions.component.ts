@@ -6,11 +6,13 @@ import {
   Injector,
   OnDestroy,
   OnInit,
+  afterNextRender,
   computed,
   effect,
   inject,
   signal,
-  untracked
+  untracked,
+  viewChild
 } from '@angular/core';
 
 import { DOCUMENT } from '@angular/common';
@@ -19,7 +21,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDialog } from '@angular/material/dialog';
-import { Subscription } from 'rxjs';
+import { Subscription, take } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TransactionService, TransactionMutation } from '../../core/services/transaction.service';
 import { TransactionWindowService, WindowSortDirection } from '../../core/services/transaction-window.service';
 import { PeriodTotalsService } from '../../core/services/period-totals.service';
@@ -48,6 +51,11 @@ import { NotificationService } from '../../core/services/notification.service';
 import { AnnouncerService } from '../../core/services/announcer.service';
 import { PendingDeleteService } from '../../core/services/pending-delete.service';
 import { dialogSize } from '../../core/config/dialog.config';
+import { PageArrivalService } from '../../core/services/page-arrival.service';
+import { sectionFromParam } from '../../core/utils/tab-query-param.utils';
+
+/** The sections a `?section=` link can land on, which the data hub's rows name. */
+export const TRANSACTIONS_SECTIONS = ['saved-searches'] as const;
 
 /** One header money figure: a catalog label over a formatted amount. */
 export interface HeaderFigure {
@@ -118,6 +126,9 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private injector = inject(Injector);
   private destroyRef = inject(DestroyRef);
+  private arrival = inject(PageArrivalService);
+  private readonly filtersPanel = viewChild(TransactionFiltersComponent);
+  private readonly list = viewChild(TransactionListComponent);
   private readonly focus: FocusContext = {
     host: this.host.nativeElement,
     injector: this.injector,
@@ -358,7 +369,9 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Reads the page's query params and starts the category load and the pickers' floor read. It loads
+   * Reads the page's query params and starts the category load and the pickers' floor read. A
+   * `?section=saved-searches` link claims the arrival and, once the filters panel has rendered,
+   * opens its search field; the parameter is read once and left in the address. It loads
    * no transactions: the filters panel emits its first filter set right after init and
    * onFiltersChanged seeds the window from it, while the window's isInitialLoading, true from the
    * start, keeps the spinner up in between.
@@ -388,6 +401,11 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     this.categoriesSub = this.categoryService.loadCategories().subscribe();
 
     this.loadPickerFloor();
+
+    if (sectionFromParam(this.route.snapshot.queryParamMap.get('section'), TRANSACTIONS_SECTIONS)) {
+      this.arrival.claim();
+      afterNextRender(() => this.filtersPanel()?.openSearch(), { injector: this.injector });
+    }
 
     this.route.queryParams.subscribe(params => {
       if (params['action'] === 'add') {
@@ -552,6 +570,25 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     if (kind !== 'delete') {
       this.windowSource.requestScrollTo(id);
     }
+
+    if (kind === 'add') this.handFocusToAdded(id);
+  }
+
+  /**
+   * An add is published while its form is still open, and the form gives
+   * focus back as it closes: to the page heading after an `?action=add`
+   * arrival, or to nothing once the empty state's button that opened it has
+   * gone with the new row, which drops it to the document. So once the
+   * refresh has drawn the row and every dialog has closed (afterAllClosed
+   * answers at once when none is open), the list is asked to hand focus to
+   * the new row, with the heading counted as dropped (TransactionListComponent.rowAdded).
+   * A page gone by then takes the hand-off with it.
+   */
+  private handFocusToAdded(id: string): void {
+    if (this.destroyRef.destroyed) return;
+    this.dialog.afterAllClosed.pipe(take(1), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.list()?.rowAdded(id, this.host.nativeElement.querySelector('h1.page-title'));
+    });
   }
 
   /**

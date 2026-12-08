@@ -3,13 +3,16 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Capacitor } from '@capacitor/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Timestamp } from '@angular/fire/firestore';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { Subject, firstValueFrom, of } from 'rxjs';
 import { AboutComponent } from './about.component';
 import { FeedbackDialogComponent } from './feedback-dialog/feedback-dialog.component';
+import { AccessibilityService } from '../../core/services/accessibility.service';
 import { AuthService } from '../../core/services/auth.service';
 import { DateFormatService } from '../../core/services/date-format.service';
 import { FeedbackService } from '../../core/services/feedback.service';
 import { OnboardingService } from '../../core/services/onboarding.service';
+import { PageArrivalService } from '../../core/services/page-arrival.service';
 import { PwaService } from '../../core/services/pwa.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { TranslationService } from '../../core/services/translation.service';
@@ -85,6 +88,7 @@ describe('AboutComponent', () => {
         { provide: OnboardingService, useValue: mockOnboarding },
         { provide: AuthService, useValue: { userId: () => 'user-1' } },
         { provide: PwaService, useValue: mockPwa },
+        provideRouter([]),
         provideNoMotion(),
       ],
     }).compileComponents();
@@ -654,6 +658,7 @@ describe("AboutComponent, focus after a sent entry's delete, confirmed in the ap
           },
         },
         provideAppDialogs(),
+        provideRouter([]),
         provideNoMotion(),
       ],
     }).compileComponents();
@@ -698,5 +703,74 @@ describe("AboutComponent, focus after a sent entry's delete, confirmed in the ap
     answer([chart, dates]);
 
     expect(document.activeElement).withContext('Send feedback, where the reader put focus').toBe(send);
+  });
+});
+
+describe('AboutComponent, a link that names the feedback card (real template)', () => {
+  let fixture: ComponentFixture<AboutComponent>;
+  let claim: jasmine.Spy;
+  let scroll: jasmine.Spy;
+
+  const build = async (params: Record<string, string>): Promise<void> => {
+    claim = jasmine.createSpy('claim');
+    await TestBed.configureTestingModule({
+      imports: [AboutComponent],
+      providers: [
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: FeedbackService, useValue: { watchOwn: () => of([]), delete: () => Promise.resolve() } },
+        { provide: DateFormatService, useValue: { formatDate: () => '2026-08-15' } },
+        { provide: OnboardingService, useValue: { show: () => undefined } },
+        { provide: AuthService, useValue: { userId: () => 'user-1' } },
+        {
+          provide: PwaService,
+          useValue: {
+            canPromptInstall: signal(false),
+            isIOS: signal(false),
+            isStandalone: signal(false),
+            promptInstall: () => Promise.resolve(),
+          },
+        },
+        { provide: AccessibilityService, useValue: { reducedMotion: signal(false) } },
+        { provide: PageArrivalService, useValue: { claim } },
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(params) } } },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+
+    scroll = spyOn(HTMLElement.prototype, 'scrollIntoView');
+    fixture = TestBed.createComponent(AboutComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    TestBed.tick();
+  };
+
+  const sendFeedback = (): HTMLElement =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.feedback-button')!;
+
+  afterEach(() => {
+    fixture.destroy();
+    (fixture.nativeElement as HTMLElement).remove();
+  });
+
+  it("lands on the card's Send feedback, scrolled to the top of the view and holding focus", async () => {
+    await build({ section: 'feedback' });
+
+    expect(document.activeElement).toBe(sendFeedback());
+    expect(scroll.calls.mostRecent()?.object as HTMLElement | null | undefined).toBe(sendFeedback());
+    expect(scroll.calls.mostRecent()?.args).toEqual([{ block: 'start', behavior: 'smooth' }]);
+  });
+
+  it('claims the arrival so the page heading does not take focus back', async () => {
+    await build({ section: 'feedback' });
+
+    expect(claim).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens in its usual shape, claims nothing and lands nowhere for a section it does not have', async () => {
+    await build({ section: 'nonsense' });
+
+    expect(claim).not.toHaveBeenCalled();
+    expect(scroll).not.toHaveBeenCalled();
+    expect(document.activeElement).not.toBe(sendFeedback());
   });
 });

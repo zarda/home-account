@@ -35,6 +35,7 @@ import { WidgetSnapshotService } from '../../core/services/widget-snapshot.servi
 import { CloudLLMProviderService } from '../../core/services/cloud-llm-provider.service';
 import { WeeklyRecapService } from '../../core/services/weekly-recap.service';
 import { AnnouncerService } from '../../core/services/announcer.service';
+import { PageArrivalService } from '../../core/services/page-arrival.service';
 import {
   Transaction,
   Category,
@@ -151,6 +152,7 @@ export class DashboardComponent implements OnInit {
   private announcer = inject(AnnouncerService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  private arrival = inject(PageArrivalService);
   private destroyRef = inject(DestroyRef);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private injector = inject(Injector);
@@ -730,7 +732,11 @@ export class DashboardComponent implements OnInit {
    * view on the upcoming card, `?recap=<week key>` the weekly recap. Each
    * names something to do once, so both leave the URL as soon as they are
    * read (ADR 0082); the stripped URL comes back through here and does
-   * nothing.
+   * nothing. A followed bill link claims the arrival, so the page heading does
+   * not take focus from the row. A recap link makes no claim: it places focus
+   * only once the recap has loaded and shows, so the heading takes focus first
+   * and the recap takes it from the heading, and when the recap does not show
+   * (another week, switched off, a failed load) the heading keeps it.
    */
   private followLink(params: ParamMap): void {
     if (!params.has('bill') && !params.has('recap')) return;
@@ -743,6 +749,7 @@ export class DashboardComponent implements OnInit {
       return;
     }
 
+    if (bill) this.arrival.claim();
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { bill: null, recap: null },
@@ -834,7 +841,8 @@ export class DashboardComponent implements OnInit {
   /**
    * The card's own load is the same single-flight composition, so this waits
    * for it rather than starting another. A link to another week, or to a week
-   * the card does not show, has nothing to bring into view.
+   * the card does not show, has nothing to bring into view. The link does not
+   * claim the arrival, so this focus is only ever taken from the page heading.
    */
   private async focusRecap(week: string): Promise<void> {
     await this.recap.load();

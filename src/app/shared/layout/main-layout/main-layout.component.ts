@@ -1,11 +1,22 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 
 import { RouterOutlet } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { A11yModule } from '@angular/cdk/a11y';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { map } from 'rxjs/operators';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { MatDialog } from '@angular/material/dialog';
+import { map, take } from 'rxjs/operators';
 import { APP_BREAKPOINTS } from '../../../core/layout/breakpoints';
 import { OnboardingService } from '../../../core/services/onboarding.service';
 import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcut.service';
@@ -14,6 +25,7 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { OfflineLineComponent } from '../offline-line/offline-line.component';
 import { TranslatePipe } from '../../pipes/translate.pipe';
+import { FocusContext, focusWhenRendered } from '../../utils/focus-when-rendered';
 
 /** localStorage key for the user's docked-sidebar collapse preference. */
 const SIDEBAR_COLLAPSED_KEY = 'homeaccount.sidebar-collapsed';
@@ -50,7 +62,13 @@ const BOTTOM_NAV_SHOWN = 'bottom-nav-shown';
 export class MainLayoutComponent {
   private breakpointObserver = inject(BreakpointObserver);
   private onboarding = inject(OnboardingService);
+  private dialog = inject(MatDialog);
   private keyboardShortcuts = inject(KeyboardShortcutService);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
 
   /**
    * Overlay-drawer open state (tablet/mobile only). Never auto-opens:
@@ -70,7 +88,7 @@ export class MainLayoutComponent {
 
     effect(() => {
       if (this.onboarding.shouldShow()) {
-        this.onboarding.show();
+        this.showWelcome();
       }
     });
 
@@ -114,6 +132,23 @@ export class MainLayoutComponent {
 
   /** Whether any sidebar surface is currently visible (drives the header icon). */
   sidebarVisible = computed(() => this.showDockedSidebar() || this.sidebarOpen());
+
+  /**
+   * Opens the first-run welcome. It opens over a page with nothing focused,
+   * so the dialog has nothing to give focus back to as it closes, and focus
+   * would rest on the document. Its add and scan exits open another dialog
+   * from the same close, so the hand-off waits until every dialog has closed
+   * (afterAllClosed answers at once when none is open); when focus has
+   * dropped by the render after that, it goes to the page's heading. Focus
+   * left anywhere else stays.
+   */
+  private showWelcome(): void {
+    this.onboarding.show()?.afterClosed().subscribe(() => {
+      this.dialog.afterAllClosed.pipe(take(1), takeUntilDestroyed(this.focus.destroyRef)).subscribe(() => {
+        focusWhenRendered(this.focus, 'h1.page-title', { onlyIfDropped: true });
+      });
+    });
+  }
 
   toggleSidebar(): void {
     if (this.isOverlayMode()) {

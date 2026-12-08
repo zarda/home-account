@@ -78,6 +78,7 @@ export const STORED_DATA_KINDS: readonly StoredDataKind[] = [
     descriptionKey: 'data.kinds.savedSearches.description',
     icon: 'bookmark',
     route: '/transactions',
+    queryParams: { section: 'saved-searches' },
     subcollection: 'savedSearches'
   },
   {
@@ -94,6 +95,7 @@ export const STORED_DATA_KINDS: readonly StoredDataKind[] = [
     descriptionKey: 'data.kinds.categoryMemory.description',
     icon: 'psychology',
     route: '/ai',
+    queryParams: { section: 'category-memory' },
     subcollection: 'categoryMemory'
   },
   {
@@ -102,6 +104,7 @@ export const STORED_DATA_KINDS: readonly StoredDataKind[] = [
     descriptionKey: 'data.kinds.tagMemory.description',
     icon: 'label',
     route: '/ai',
+    queryParams: { section: 'tag-memory' },
     subcollection: 'tagMemory'
   },
   {
@@ -127,6 +130,7 @@ export const STORED_DATA_KINDS: readonly StoredDataKind[] = [
     descriptionKey: 'data.kinds.secrets.description',
     icon: 'key',
     route: '/ai',
+    queryParams: { section: 'api-keys' },
     subcollection: null
   },
   {
@@ -135,6 +139,7 @@ export const STORED_DATA_KINDS: readonly StoredDataKind[] = [
     descriptionKey: 'data.kinds.securityEvents.description',
     icon: 'security',
     route: '/settings',
+    queryParams: { section: 'security-activity' },
     subcollection: 'securityEvents'
   },
   {
@@ -143,6 +148,7 @@ export const STORED_DATA_KINDS: readonly StoredDataKind[] = [
     descriptionKey: 'data.kinds.feedback.description',
     icon: 'feedback',
     route: '/about',
+    queryParams: { section: 'feedback' },
     subcollection: 'feedback'
   }
 ];

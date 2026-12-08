@@ -20,29 +20,10 @@ import { AnalyticsService } from '../../../core/services/analytics.service';
 import { BudgetAlertSeverity } from '../../../models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
+import { afterElement } from '../../../shared/utils/next-tab-stop';
 
-/**
- * What a Tab stops on: a link, an enabled field or button, or what a tabindex
- * of 0 or more puts in the order. A tabindex below 0 takes any of them out.
- */
-const TAB_STOP = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled]):not([type="hidden"])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]',
-]
-  .map(candidate => `${candidate}:not([tabindex^="-"])`)
-  .join(', ');
-
-/**
- * The first Tab stop after the banner among what follows it in its parent,
- * read from that parent: a following element that is one, or one inside it,
- * whichever comes first in the page.
- */
-const AFTER_THE_BANNER =
-  `:scope > app-budget-alert-banner ~ :is(${TAB_STOP}), :scope > app-budget-alert-banner ~ * :is(${TAB_STOP})`;
+/** The first Tab stop after the banner among what follows it in its parent. */
+const AFTER_THE_BANNER = afterElement('app-budget-alert-banner');
 
 /**
  * Dismissible inline banner for budget threshold alerts. Replaces the
@@ -124,7 +105,9 @@ export class BudgetAlertBannerComponent {
    * if focus did fall, it goes to the control a Tab from the close would have
    * reached: the first Tab stop after the banner in the page, which on the
    * dashboard is in the recap or the cards below. The banner knows nothing
-   * of what follows it, so the stop is read from its parent's markup.
+   * of what follows it, so the stop is read from its parent's markup. When
+   * the recap shows, the close lands on the recap's own dismissal, the next
+   * Tab stop, and that is by choice, not an oversight.
    */
   dismiss(): void {
     this.dismissed.set(true);

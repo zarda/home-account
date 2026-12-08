@@ -1,4 +1,4 @@
-import { tabIndexFromParam } from './tab-query-param.utils';
+import { sectionFromParam, tabIndexFromParam } from './tab-query-param.utils';
 
 describe('tabIndexFromParam', () => {
   const TABS = ['budgets', 'recurring', 'goals'];
@@ -21,5 +21,25 @@ describe('tabIndexFromParam', () => {
   it('matches exactly rather than loosely', () => {
     expect(tabIndexFromParam('Recurring', TABS)).toBe(0);
     expect(tabIndexFromParam('recur', TABS)).toBe(0);
+  });
+});
+
+describe('sectionFromParam', () => {
+  const SECTIONS = ['category-memory', 'tag-memory'] as const;
+
+  it('answers a section the page has', () => {
+    expect(sectionFromParam('tag-memory', SECTIONS)).toBe('tag-memory');
+  });
+
+  it('answers null when no value was given', () => {
+    expect(sectionFromParam(null, SECTIONS)).toBeNull();
+    expect(sectionFromParam(undefined, SECTIONS)).toBeNull();
+    expect(sectionFromParam('', SECTIONS)).toBeNull();
+  });
+
+  it('answers null for a value that names no section, matching exactly', () => {
+    expect(sectionFromParam('nope', SECTIONS)).toBeNull();
+    expect(sectionFromParam('Tag-Memory', SECTIONS)).toBeNull();
+    expect(sectionFromParam('tag', SECTIONS)).toBeNull();
   });
 });

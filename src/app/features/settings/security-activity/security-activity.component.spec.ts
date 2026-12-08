@@ -87,6 +87,14 @@ describe('SecurityActivityComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('lets a link that names the card focus its heading, which Tab never stops on', async () => {
+    await setup();
+    fixture.detectChanges();
+
+    const heading = (fixture.nativeElement as HTMLElement).querySelector('h2#security-activity-label');
+    expect(heading?.getAttribute('tabindex')).toBe('-1');
+  });
+
   it('subscribes to the signed-in user log', async () => {
     await setup();
     fixture.detectChanges();

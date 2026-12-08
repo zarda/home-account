@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 147.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 152.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -258,7 +258,11 @@ the delete that outlives its page, the reads that end quietly and what #554
 changed it is the served catalog once more:
 `(await fetch('/assets/i18n/en.json').then(r => r.json())).transactions.deletedWithUndoFor`
 reads *Deleted {{description}}. {{action}} is available for {{length}}.* on
-this branch and `undefined` on `6933ef86`. For
+this branch and `undefined` on `6933ef86`. For the guard, the titles and
+arrival, the section links, the sign-in notice and the focus hand-offs of
+journeys 148 to 152 it is the served catalog once more:
+`(await fetch('/assets/i18n/en.json').then(r => r.json())).auth.signInNotice`
+is defined on this branch and `undefined` on `40136390`. For
 another branch it is whatever that branch added. A
 stale `.angular/cache`, or a server started before the checkout switched,
 shows yesterday's app with today's confidence.
@@ -702,12 +706,16 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 147 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 152 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
 journey 143 also deletes the origin's Firestore database in the browser,
 which the next load makes again.
+Journeys 148 to 152 switch the weekly recap on Alex's account, set a test
+PIN and remove it, switch the language and the theme and put both back,
+clear Alex's import history and delete three of his saved answers, and add
+Robin's first transaction and first budget.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -2472,7 +2480,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 147 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 152 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -3331,6 +3339,11 @@ here. Both are gitignored.
 | 145 | A new account's words (emulators) | Robin's first dashboard greeting *Welcome, Robin* and Alex's after a reload *Welcome back, Alex*; `/transactions` reading *No transactions yet* in three languages, the adjust-filters words during a delete's Undo window and none yet after it | in-pane only |
 | 146 | Empty states, one shape (emulators) | Every empty state on a new account with a sentence-case title, a sentence that ends with its stop and a button that does what it says, in three languages at 320px and text size 1.3; the page headed *Budgets* | in-pane only |
 | 147 | Actions with nothing to act on (emulators) | On a new account `/data`'s *Transactions CSV*, *Manage receipt images* and *Delete All* and Reports' *Export* held with a reason each and still focusable, *Full Backup* offered; each offered once a row exists | in-pane only |
+| 148 | The guard (emulators; diagnostic-grade) | Settings' and the header's Sign Out landing on `/login` titled *Sign in* with focus on no heading; a session ended under an open page reloading to `/login` before a page change can draw anything; a relock moving to `/lock` and back to its target | in-pane only |
+| 149 | Titles and arrival (emulators; diagnostic-grade) | Every shell page's tab title, its name said once and its heading focused with a ring, by real keys at 1024 and 375px, in en, ja and tc and across a switch with no navigation; the ring in four palettes; the lock screen keeping its PIN field | in-pane only |
+| 150 | Section links (emulators) | Six data hub rows landing on their section below the fixed header, in focus, at 1024 and 320px, Back returning to the hub; an unknown section opening the page as usual | in-pane only |
+| 151 | The sign-in notice (emulators; diagnostic-grade) | The new words whole at 320px and, by swapped text, in three languages at text size 1.3 | in-pane only |
+| 152 | Focus hand-offs (emulators) | Focus handed on after the recap's dismiss, the alert's close, a Budgets tab link, Clear history, a Past answers delete, the welcome's close, a first transaction and a first budget | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -17992,6 +18005,264 @@ All*, which stays offered there with *You have no transactions of your
 own. Delete All will remove your rows from your households.*; the seeds
 hold no such account, and `data-management.component.spec.ts` holds the
 run. Not measured: Reports' reason beside its button at a true 320px.
+
+**The first run of journeys 148 to 152, on 2026-12-07,** drove them in the
+desktop browser pane against the emulators, served on port 4300 from this
+branch's checkout, restarted and seeded with the household and audit seeds,
+on an origin cleared first (one worker registration and five IndexedDB
+databases), at 1024 × 768 in light and English unless a step names another
+width, palette or language. The served catalog carried `auth.signInNotice`.
+It drove 149, 150 and 152 as Alex, then 148 and 151, then 152's first adds
+as Robin in dark. The run met three defects, and each was fixed on this
+branch with a spec:
+
+- **On a full load the tab's title read the raw key `app.title`**, seen
+  twice in the tab strip, until the catalog had loaded. `AppTitleStrategy`
+  now writes nothing until both the app's name and the page's name
+  translate, so the tab keeps `index.html`'s own title until then (journey
+  149's step 1).
+- **A Budgets tab link that arrived while focus was inside the tab body it
+  took away** (on *Add Goal*, say) dropped focus to `<body>`:
+  `followTabLink` moved focus only when it stood on a tab. On Budgets and
+  Reports such a link now hands focus to the tab it opens; focus on a tab
+  still moves to the opened tab, and focus elsewhere is left (journey 152's
+  step 3).
+- **The first-run welcome, closed with Escape on a full load,** left focus
+  on `<body>`: it opens with no control behind it to give focus back to.
+  When it closes with no opener, focus now goes to the page's `h1` once
+  every dialog has closed, so its *Add* and *Scan* exits, which open the add
+  form or the camera from the same close, do not focus it under them
+  (journey 152's step 6).
+
+Diagnostic-grade: the relock of journey 149's step 7, staged by a
+`visibilitychange` with the clock moved on; the two session ends of journey
+148's step 3, made in the page; and journey 151's Japanese, Traditional
+Chinese and text size 1.3 on `/login`, read by swapping the served
+catalogs' text into the notice and setting `--app-font-scale` by hand,
+since a signed-out page has no language or size of its own to switch.
+
+Not read: `/transactions`' own empty-state first add, as against the
+dashboard's; a first transaction the filters hide; Reports' tab link from
+inside a tab's body; text size 1.3 on the shell's pages; a session ended
+under the iOS app; and what a screen reader says on any arrival, which was
+read in the live region's text, not listened to. High contrast was read in
+both palettes through the app's own switch.
+
+The run wrote, into the emulators only: the weekly recap switched on for
+Alex; a test PIN set and removed; the language switched to Traditional
+Chinese and Japanese and back, and the theme to dark and back; Alex's two
+import records cleared and three saved answers deleted; and Robin's first
+transaction, *Noodle lunch*, and first budget, *Lunches*. The venue, server
+and emulators, was stopped after this first pass for the fixes.
+
+**The second reading, the same day,** was of the final tree, `15f345cd`,
+after the full ladder: the emulators restarted and seeded again, the origin
+cleaned, the pane shown, 1024px wide, in English. It read the three fixes and
+one screen of each journey.
+
+- **The welcome's close.** As Robin, on the first sign-in's load, Escape left
+  focus on the dashboard's `h1`. As Alex, *Add a transaction* on the last
+  step opened the add form with focus inside it through eight readings 60ms
+  apart, never on the heading under it, and closing the form left focus on
+  the `h1`. Escape did not close the add form; its Close button did.
+- **A tab link from inside a tab's body.** On Budgets, with focus on *Add
+  Goal* in the Goals tab, a link to `?tab=budgets` left focus on the Budgets
+  tab. Reports' first tab has no control to stand on, so its link was read
+  only with focus on the heading, which it left alone; the from-the-body case
+  there stays with its spec.
+- **The title on a full load.** Neither load showed the raw key in the tab;
+  each settled on *Dashboard · Home Account*.
+- **148, 151.** The header menu's Sign Out landed on `/login`, titled *Sign
+  in · Home Account*, said *Sign in*, with the notice and one control.
+- **149.** The sidebar's Budgets with Enter: said once, focus on the `h1`.
+- **150.** The data hub's *Security activity* row with Enter: focus on the
+  section's heading, its top at 161px under the header's 64px, *Settings*
+  said once; Back returned to `/data`.
+- **152.** Read through the two fixes above.
+
+One thing it met and left: *See all* in Smart Search closes the dialog and
+moves to `/search-history`, which is said, but focus returns to the header's
+Smart Search button, the dialog's opener, not to the new page's `h1`. Focus
+is never lost, and it is drafted as a follow-up.
+
+Torn down after it: the server and the emulators stopped, the origin
+cleared (service worker, caches, storage and databases), the session
+records deleted, and the ports check printing nothing.
+
+### 148. The guard
+
+**Emulators**, as Alex, in English
+([ADR 0218](ADR/0218-the-sign-in-guard-runs-on-every-page-change-inside-the-shell.md)).
+
+1. **Settings' Sign Out.** On `/settings` press *Sign Out*, and confirm by
+   a real Enter. **Pass:** the router is on `/login`; the tab reads *Sign
+   in · Home Account*; *Sign in* is announced; focus is on `<body>`, since
+   sign-in focuses no heading; the session's key is gone from local
+   storage.
+2. **The header menu's Sign Out.** Sign in again and sign out from the
+   header's user menu. **Pass:** `/login`.
+3. **A session that ends under an open page.** Diagnostic-grade, both made
+   in the page. (a) Remove the session's `firebase:authUser:` key from
+   local storage and dispatch a `storage` event for it, as another tab's
+   sign-out does. (b) Call the SDK's own `signOut` on the page's `Auth`,
+   through the `@angular_fire_auth.js` module the page loaded, and in the
+   same moment ask the router for `/budgets`. **Pass:** each time the page
+   reloads at once (the reload of
+   [ADR 0163](ADR/0163-a-page-reloads-on-an-account-change-it-did-not-start-and-the-web-keeps-the-session-in-local-storage.md))
+   and lands on `/login`; in (b) Budgets is never drawn: the page reported
+   the sign-out on `/dashboard` and the move to `/budgets`, then unloaded,
+   then stood on `/login`.
+4. **A locked move.** With a PIN set and required, relock the app as
+   journey 149's step 7 does from `/budgets`. **Pass:** the relock itself
+   moves to `/lock` at once; after the unlock the page returns to
+   `/budgets`.
+
+On the web the guard's own move between pages cannot be reached by hand:
+the page reloads to `/login` before a page change can run it. The emulator
+smoke (`routes-arrival.smoke.spec.ts`) and `app.routes.spec.ts` hold it.
+Not read: a session the SDK ends inside the iOS app, where nothing reloads
+and the next page change is what lands on `/login`.
+
+### 149. Titles and arrival
+
+**Emulators**, as Alex, in en, ja and tc, at 1024px and 375px
+([ADR 0219](ADR/0219-every-route-has-a-title-in-the-readers-language-and-arrival-says-the-pages-name-and-focuses-its-heading.md)).
+The announcements are read from the announcer's live region, and focus
+from `document.activeElement`.
+
+1. **A full load.** Load `/dashboard`. **Pass:** the tab reads *Dashboard ·
+   Home Account*, never the key `app.title`; nothing is announced; the
+   first-run welcome holds focus on its close button.
+2. **Every page by its link.** Skip the welcome, then move through the
+   sidebar's nine pages by a real Enter on each link, and reach
+   `/import/file`, `/import/history` and `/search-history`, which no nav
+   link opens, by a `pushState` and a `popstate`. **Pass:** on each the tab
+   reads *<the page's `h1`> · Home Account*; the page's name is announced
+   once (on `/transactions` the name first and the count line after it, on
+   `/dashboard` the name and then the budget alert); focus is on
+   `h1.page-title`, matching `:focus-visible`, with a solid 2px ring in
+   `rgb(63, 81, 181)`. A Tab from the dashboard's heading lands on the
+   period's *This Month*.
+3. **Back to the hub.** Follow one of `/data`'s section links (journey 150)
+   and go Back. **Pass:** focus on `/data`'s heading.
+4. **At a phone's width.** At 375px use the bottom bar's *Budgets*,
+   *Transactions* and *Dashboard* and the dashboard's *View budgets* link,
+   each by a real Enter. **Pass:** the name announced once, focus on the
+   heading, its ring drawn.
+5. **Two more languages.** Switch to Traditional Chinese on `/settings`.
+   **Pass:** with no navigation the tab reads *設定 · 家庭記帳* and `<html
+   lang>` is `zh-Hant`; each of the twelve pages reads *<name> · 家庭記帳*.
+   The same in Japanese: *<name> · 家計簿* on all twelve. Switch back to
+   English.
+6. **The ring in each palette.** Through the app's own theme and
+   high-contrast switches. **Pass:** dark, a 2px ring in `rgb(121, 134,
+   203)` on `rgb(18, 18, 18)`; dark high contrast, 3px in the same colour;
+   light high contrast, 3px in `rgb(63, 81, 181)`. Put the theme back.
+7. **The lock keeps its PIN field.** Set a PIN in Settings and turn on
+   *Require a PIN*. On `/budgets`, diagnostic-grade, make `document.hidden`
+   read true and dispatch `visibilitychange`, move `Date.now` an hour on,
+   make it read false and dispatch again. **Pass:** `/lock`, the tab reads
+   *App Locked · Home Account*, *App Locked* is announced, and focus is on
+   the PIN field (`input[name="pin"]`). Unlock by real keys. **Pass:** back
+   on `/budgets`, *Budgets* announced, focus on its heading. Remove the
+   PIN: **Pass:** focus on *Set a PIN*.
+
+The run of 2026-12-07 saw the raw key in step 1's tab before the fix, and
+read the rest as written. In step 7, Enter in the PIN form's confirm field
+did not save; that predates the branch and is drafted for filing. Not read:
+the shell's pages at text size 1.3.
+
+### 150. Section links
+
+**Emulators**, as Alex and as Robin, in English, at 1024px and 320px
+([ADR 0220](ADR/0220-a-link-to-a-section-names-it-with-section-and-the-page-brings-it-into-view-and-hands-it-focus.md)).
+The header is 64px tall; a landing's top is read with
+`getBoundingClientRect()`, and the page's scroll from `.main-container`'s
+`scrollTop`.
+
+1. **Each row from `/data`.** As Alex at 1024px, follow each of the six
+   rows that name a section, and go Back after each. **Pass:** the address
+   carries `?section=`; the page's name is announced; focus is on the
+   section and the section is in view below the header; Back returns to
+   `/data`. The run read:
+   - *Security activity*: `h2#security-activity-label`, top 161, scrolled
+     1786; *Settings* announced.
+   - *Category memory*: `h2#category-memory-title`, top 206, scrolled 1406.
+   - *Tag memory*: `h2#tag-memory-title`, top 474, scrolled 1406.
+   - *API keys*: `h2#cloud-ai-providers-title`, top 64, flush under the
+     header, scrolled 215.
+   - *Feedback*: *Send feedback* (`button.feedback-button`), top 129,
+     scrolled 674.
+   - *Saved searches*: the filters' `input.search-input`, with its
+     suggestions open: *Coffee runs* under saved and *hardware* under
+     recent.
+2. **A section a page does not have.** `?section=nope` on `/settings`,
+   `/ai`, `/about` and `/transactions`. **Pass:** each page in its default
+   shape, its name announced and its heading focused.
+3. **A panel and a section together.**
+   `/settings?panel=categories&section=security-activity`. **Pass:** both
+   panels open, focus on the *Security activity* heading.
+4. **At 320px.** The six rows again. **Pass:** each lands, and nothing
+   scrolls sideways. The run read Settings' smooth scroll ending about four
+   seconds after the arrival with the heading's top at 64 (scrolled 2480 of
+   2702); *Category memory* at 64 with the header hidden by the scroll;
+   *Tag memory* at the end of the page's scroll, top 149; *API keys* and
+   *Feedback* at 64; the search field at 302.
+5. **An account with no saved search.** As Robin, the *Saved searches*
+   row. **Pass:** the search field focused, and no suggestions shown.
+
+### 151. The sign-in notice
+
+**Emulators**, signed out, in en, ja and tc, at 320px and text size 1.3
+([ADR 0221](ADR/0221-the-sign-in-page-names-no-document-the-app-does-not-show.md)).
+
+1. **The words, at a phone's width.** `/login` at 320px in English.
+   **Pass:** the notice reads *Your records are kept in your own account
+   and are never sold or shared. Anonymous usage statistics are part of the
+   free plan.*, 12px, from 17 to 303px across, with nothing scrolling
+   sideways; the card's one control is *Sign in with Google*.
+2. **Every language at the largest text.** Diagnostic-grade: set
+   `--app-font-scale` to 1.3 on `<html>` by hand and put each served
+   catalog's `auth.signInNotice` into the notice in turn. **Pass:** 15.6px,
+   from 22 to 298px across; 126, 126 and 105px tall in en, ja and tc; no
+   overflow and nothing clipped, the card's bottom at or above 603 of the
+   window's 700.
+3. **The old key is gone.** **Pass:** no served catalog holds
+   `auth.termsNotice`.
+
+### 152. Focus hand-offs
+
+**Emulators**, as Alex in light and as Robin in dark, in English, at
+1024px ([accessibility.md](accessibility.md), #576).
+
+1. **The alert's close beside the recap.** With the recap showing on the
+   dashboard, press *Dismiss budget alerts*. **Pass:** focus on *Dismiss
+   last week's recap*, left that way by choice.
+2. **The recap's dismiss.** Press *Dismiss last week's recap*. **Pass:**
+   focus on *View All Recent Transactions*, the next Tab stop in the page's
+   order.
+3. **A Budgets tab link.** On `/budgets` with focus on a tab, dispatch the
+   worker's `notification-route` message for `/budgets?tab=goals` in the
+   page. **Pass:** focus on the *Goals* tab, and ArrowLeft moves it to
+   *Recurring*. Then, with focus inside a tab's body (*Add Goal*), the
+   same. **Pass:** focus on the tab the link opens; the run of 2026-12-07
+   found it on `<body>` before the fix.
+4. **Clear history.** `/import/history` with two records, *Clear All*,
+   confirmed. **Pass:** focus on the empty state's *Start Import*.
+5. **A Past answers delete.** In Smart Search's dialog with three saved
+   answers, delete the middle one, then the last, then the only one left.
+   **Pass:** focus on the next answer's delete, then on the one before,
+   then on the search box.
+6. **The welcome's close.** Sign in as Robin, whose first sign-in opens the
+   welcome on the load. **Pass:** the welcome holds focus on its close
+   button. Close it with Escape. **Pass:** focus on the dashboard's
+   heading; the run of 2026-12-07 found it on `<body>` before the fix.
+7. **A first transaction.** From Recent Transactions' empty state, by a
+   real Enter, which opens the form on `/transactions`; add *Noodle lunch*.
+   **Pass:** no dialog open, and focus on *More actions for Noodle lunch*
+   in the new row (the desktop table's `.action-btn`).
+8. **A first budget.** From Budgets' empty state, create *Lunches*.
+   **Pass:** focus on *More actions for Lunches* in `.budget-grid`.
 
 ## Device journeys
 

@@ -33,6 +33,7 @@ import { RecurringService } from '../../core/services/recurring.service';
 import { InsightSnapshotService } from '../../core/services/insight-snapshot.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { AnnouncerService } from '../../core/services/announcer.service';
+import { PageArrivalService } from '../../core/services/page-arrival.service';
 import { PendingFiltersService } from '../../core/services/pending-filters.service';
 import { WidgetSnapshotService } from '../../core/services/widget-snapshot.service';
 import { CloudLLMProviderService } from '../../core/services/cloud-llm-provider.service';
@@ -170,6 +171,7 @@ describe('DashboardComponent', () => {
   let widgetSnapshots: jasmine.SpyObj<WidgetSnapshotService>;
   let cloudLLM: { hasAnyCloudProvider: ReturnType<typeof signal<boolean>> };
   let activatedRoute: { queryParamMap: BehaviorSubject<ParamMap> };
+  let arrival: jasmine.SpyObj<PageArrivalService>;
   let recap: {
     load: jasmine.Spy<() => Promise<void>>;
     weekKey: ReturnType<typeof signal<string>>;
@@ -296,6 +298,7 @@ describe('DashboardComponent', () => {
     widgetSnapshots = jasmine.createSpyObj('WidgetSnapshotService', ['publish']);
     cloudLLM = { hasAnyCloudProvider: signal(false) };
     activatedRoute = { queryParamMap: new BehaviorSubject<ParamMap>(convertToParamMap({})) };
+    arrival = jasmine.createSpyObj('PageArrivalService', ['claim']);
     recap = {
       load: jasmine.createSpy('load').and.resolveTo(),
       weekKey: signal('2026-09-21'),
@@ -322,6 +325,7 @@ describe('DashboardComponent', () => {
         { provide: WidgetSnapshotService, useValue: widgetSnapshots },
         { provide: CloudLLMProviderService, useValue: cloudLLM },
         { provide: WeeklyRecapService, useValue: recap },
+        { provide: PageArrivalService, useValue: arrival },
       ],
     })
       .overrideComponent(DashboardComponent, { set: { imports: [], template: '' } })
@@ -1678,6 +1682,62 @@ describe('DashboardComponent', () => {
         expect(recap.load).toHaveBeenCalled();
         expect(document.activeElement).not.toBe(region);
         expect(router.navigate).toHaveBeenCalledOnceWith(...strip());
+      });
+    });
+
+    describe("the page's arrival", () => {
+      it('claims it when a ?bill= link is followed, so the heading does not take focus from the row', () => {
+        open({ bill: 'r1' });
+
+        build().detectChanges();
+
+        expect(arrival.claim).toHaveBeenCalledTimes(1);
+      });
+
+      it('makes no claim when a ?recap= link is followed and the recap shows', () => {
+        recap.visible.set(true);
+        open({ recap: '2026-09-21' });
+
+        build().detectChanges();
+
+        expect(arrival.claim).not.toHaveBeenCalled();
+      });
+
+      it('makes no claim when a ?recap= link is followed and the recap does not show', async () => {
+        open({ recap: '2026-09-14' });
+
+        build().detectChanges();
+        await settle();
+
+        expect(arrival.claim).not.toHaveBeenCalled();
+      });
+
+      it('leaves it to the heading on an arrival with no link to follow', () => {
+        build().detectChanges();
+
+        expect(arrival.claim).not.toHaveBeenCalled();
+      });
+
+      it('leaves it to the heading when a ?bill= link is sent on to the recurring rules', async () => {
+        setPreferences({ ...hiding('upcoming'), enableWeeklyRecap: true });
+        recurringService.getUpcomingSchedule.and.returnValue(new Subject<UpcomingSchedule>());
+        open({ bill: 'r1' });
+
+        build().detectChanges();
+        await settle();
+
+        expect(router.navigate).toHaveBeenCalledOnceWith(...TO_RECURRING);
+        expect(arrival.claim).not.toHaveBeenCalled();
+      });
+
+      it('claims nothing when the stripped URL comes back with no link', () => {
+        open({ bill: 'r1' });
+        build().detectChanges();
+        arrival.claim.calls.reset();
+
+        open({});
+
+        expect(arrival.claim).not.toHaveBeenCalled();
       });
     });
   });
@@ -3317,6 +3377,25 @@ describe('DashboardComponent', () => {
       expect(recapHost.getBoundingClientRect().height).withContext('the recap height').toBeGreaterThan(0);
       expect(distance(header, recapHost)).withContext('header to recap').toBeCloseTo(24, 1);
       expect(distance(recapHost, summary)).withContext('recap to summary').toBeCloseTo(24, 1);
+    });
+
+    it("hands focus on to a control on the page once the recap's dismissal takes the card away, never to the document", () => {
+      week.visible.set(true);
+      week.dismiss.and.callFake(() => week.visible.set(false));
+      const fixture = build();
+      fixture.detectChanges();
+      const page = fixture.nativeElement as HTMLElement;
+      const dismissal = part(page, '.recap-dismiss');
+      dismissal.focus();
+      expect(document.activeElement).withContext('precondition: focus on the dismissal').toBe(dismissal);
+
+      dismissal.click();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(page.querySelector('.recap-dismiss')).withContext('the card has gone').toBeNull();
+      expect(document.activeElement).withContext('focus after the dismissal').not.toBe(document.body);
+      expect(page.contains(document.activeElement)).withContext('focus is on the page').toBeTrue();
     });
   });
 });

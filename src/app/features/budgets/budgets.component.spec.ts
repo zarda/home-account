@@ -12,7 +12,7 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, ParamMap, Router, convertToParamMap } from '@angular/router';
-import { BehaviorSubject, firstValueFrom, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { BUDGET_TABS, BudgetsComponent } from './budgets.component';
 import { BudgetService } from '../../core/services/budget.service';
 import { CategoryService } from '../../core/services/category.service';
@@ -36,6 +36,7 @@ import {
   headingOutline,
   paintedBackground,
   paintedColor,
+  pressKey,
   pressMenuEntry,
   provideNoMotion,
   ratio,
@@ -374,6 +375,98 @@ describe('BudgetsComponent, through its own template, its three feature children
       expect(activeTab()).toBe(2);
       expect(navigate).toHaveBeenCalledTimes(1);
     });
+
+    it('a tab link that arrives while focus is on a tab moves focus to the tab it opens, so Enter and the arrows start from there', async () => {
+      render();
+      await choose(2);
+      tabHeaders()[2].focus();
+      expect(document.activeElement).withContext('precondition: focus on the Goals tab').toBe(tabHeaders()[2]);
+
+      await follow('recurring');
+
+      expect(activeTab()).withContext('the tab the link opened').toBe(1);
+      expect(document.activeElement).withContext('focus after the link').toBe(tabHeaders()[1]);
+      expect(tabHeaders()[1].getAttribute('tabindex')).withContext("the strip's tab stop").toBe('0');
+
+      async function press(key: () => void): Promise<void> {
+        key();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+
+      await press(() => pressKey(document.activeElement!, 'Enter', { legacyKeyCode: true }));
+      expect(activeTab()).withContext('Enter on the focused tab leaves it chosen').toBe(1);
+
+      await press(() => document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowLeft', keyCode: 37, bubbles: true, cancelable: true })));
+      expect(document.activeElement).withContext('focus after ArrowLeft from the focused tab').toBe(tabHeaders()[0]);
+
+      await press(() => pressKey(document.activeElement!, 'Enter', { legacyKeyCode: true }));
+      expect(activeTab()).withContext('the tab Enter chose, the one before the focused tab').toBe(0);
+    });
+
+    it('a tab link moves no focus that was outside the strip', async () => {
+      render();
+      await choose(2);
+      const heading = el().querySelector('h1.page-title') as HTMLElement;
+      heading.focus();
+      expect(document.activeElement).withContext('precondition: focus on the heading, outside the strip').toBe(heading);
+
+      await follow('recurring');
+
+      expect(activeTab()).withContext('the tab the link opened').toBe(1);
+      expect(document.activeElement).withContext('focus after the link').toBe(heading);
+    });
+
+    describe('with focus inside the body of the tab the link leaves', () => {
+      const addBudget = () =>
+        Array.from(el().querySelectorAll<HTMLElement>('.tab-header button'))
+          .find(button => button.textContent?.includes('budget.addBudget')) as HTMLElement;
+
+      async function settle(): Promise<void> {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        TestBed.tick();
+        fixture.detectChanges();
+      }
+
+      it('hands focus to the tab the link opens, never to the page', async () => {
+        render();
+        addBudget().focus();
+        expect(document.activeElement).withContext("precondition: focus on the Budgets tab's Add Budget").toBe(addBudget());
+
+        await follow('goals');
+        await settle();
+
+        expect(activeTab()).withContext('the tab the link opened').toBe(2);
+        expect(document.activeElement).not.toBe(document.body);
+        expect(document.activeElement).withContext('focus after the link').toBe(tabHeaders()[2]);
+      });
+
+      it('moves no focus that rested on the page before the link', async () => {
+        render();
+        (document.activeElement as HTMLElement | null)?.blur();
+        expect(document.activeElement).withContext('precondition: focus on the page').toBe(document.body);
+
+        await follow('goals');
+        await settle();
+
+        expect(activeTab()).withContext('the tab the link opened').toBe(2);
+        expect(document.activeElement).withContext('focus after the link').toBe(document.body);
+      });
+
+      it('moves nothing when the link names the tab already shown', async () => {
+        render();
+        addBudget().focus();
+
+        await follow('budgets');
+        await settle();
+
+        expect(activeTab()).toBe(0);
+        expect(document.activeElement).withContext('focus after the link').toBe(addBudget());
+      });
+    });
   });
 
   it('offers all three tabs, labelled and in order', () => {
@@ -676,5 +769,85 @@ describe("BudgetsComponent, focus after a budget's Delete, confirmed in the app'
     answer([books, travel]);
 
     expect(document.activeElement).withContext('Add Budget, where the reader put focus').toBe(add);
+  });
+  describe('a first budget added from the empty state', () => {
+    let closed: Subject<unknown>;
+    let standIn: HTMLButtonElement | null;
+
+    function openFormFromEmptyState(): void {
+      closed = new Subject<unknown>();
+      spyOn(TestBed.inject(MatDialog), 'open').and.returnValue({ afterClosed: () => closed } as never);
+      const create = el().querySelector<HTMLElement>('app-empty-state button')!;
+      create.focus();
+      create.click();
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    function holdFocusInTheForm(): void {
+      standIn = document.createElement('button');
+      document.body.appendChild(standIn);
+      standIn.focus();
+    }
+
+    function closeTheForm(): void {
+      standIn?.remove();
+      standIn = null;
+      closed.next(undefined);
+      closed.complete();
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    afterEach(() => standIn?.remove());
+
+    it("hands focus to the new budget's menu button once the budget has arrived after the form closed", () => {
+      render([]);
+      openFormFromEmptyState();
+      holdFocusInTheForm();
+      closeTheForm();
+      expect(document.activeElement).withContext('nothing yet to land on').toBe(document.body);
+
+      answer([books]);
+
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toBe(menuButtonOf('Books'));
+    });
+
+    it('waits for the form to close when the budget arrives while it is still open', () => {
+      render([]);
+      openFormFromEmptyState();
+      holdFocusInTheForm();
+      const insideForm = document.activeElement;
+
+      answer([books]);
+      expect(document.activeElement).withContext('focus in the open form').toBe(insideForm);
+
+      closeTheForm();
+
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toBe(menuButtonOf('Books'));
+    });
+
+    it('moves nothing when the budgets were already there on a first load', () => {
+      render([books]);
+      const before = document.activeElement;
+
+      answer([books, coffee]);
+
+      expect(document.activeElement).toBe(before);
+    });
+
+    it('leaves focus the reader has put elsewhere where it is', () => {
+      render([]);
+      openFormFromEmptyState();
+      closeTheForm();
+      const add = el().querySelector<HTMLElement>('.tab-header button')!;
+      add.focus();
+
+      answer([books]);
+
+      expect(document.activeElement).toBe(add);
+    });
   });
 });

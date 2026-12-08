@@ -13,3 +13,16 @@ export function tabIndexFromParam(param: string | null | undefined, tabs: readon
   const index = tabs.indexOf(param);
   return index === -1 ? 0 : index;
 }
+
+/**
+ * Resolve a `?section=` value against the sections a page lists, as
+ * `SETTINGS_SECTIONS` does. A value the page does not list answers null, and
+ * the page opens in its default shape with its heading focused, so a stale
+ * link lands somewhere rather than nowhere.
+ */
+export function sectionFromParam<T extends string>(
+  param: string | null | undefined,
+  sections: readonly T[]
+): T | null {
+  return sections.find(section => section === param) ?? null;
+}

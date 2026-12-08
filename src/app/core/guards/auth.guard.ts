@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateChildFn, CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { AppLockService } from '../services/app-lock.service';
 
@@ -31,9 +31,11 @@ function waitForAuthLoading(
 
 /**
  * Guard that protects routes requiring authentication.
- * Redirects unauthenticated users to /login.
+ * Redirects unauthenticated users to /login. Typed for both a route's
+ * canActivate, which runs on entering it, and its canActivateChild, which runs
+ * on every move between its children.
  */
-export const authGuard: CanActivateFn = (_route, state) => {
+export const authGuard: CanActivateFn & CanActivateChildFn = (_route, state) => {
   const authService = inject(AuthService);
   const appLock = inject(AppLockService);
   const router = inject(Router);

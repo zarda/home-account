@@ -904,6 +904,23 @@ export class TransactionListComponent {
   }
 
   /**
+   * The page's word that row `id` was just added and its form has closed.
+   * A row is not focusable, so focus goes to its menu button, in either
+   * view; with the row hidden by the filters it never renders, and focus
+   * goes to the empty state's button when that is up instead. Only focus
+   * that dropped to the document, or was given back to `heading`, the page
+   * heading an `?action=add` arrival focused before the form opened, moves:
+   * focus the form gave back to a control still on screen, such as the add
+   * button that opened it, stays there.
+   */
+  rowAdded(id: string, heading: Element | null): void {
+    focusWhenRendered(this.focus, [...this.menuButtonsOf(id), 'app-empty-state button'], {
+      onlyIfDropped: true,
+      from: heading,
+    });
+  }
+
+  /**
    * A row whose delete was confirmed is listed again: the page hid it the
    * moment the confirm closed, and it is back. It is followed no more; it is
    * scrolled to, and focus goes to its menu button if focus dropped, or was

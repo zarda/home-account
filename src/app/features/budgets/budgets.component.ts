@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CommonModule } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -93,6 +93,16 @@ export class BudgetsComponent implements OnInit, OnDestroy {
    */
   private readonly leaving = signal<{ id: string; index: number } | null>(null);
 
+  /**
+   * Set when this page opens the add form on an empty list, until the list
+   * holds a budget and the form is out of the way, so that the first budget's
+   * arrival, before or after the form closes, is the only thing that moves
+   * focus here.
+   */
+  private readonly awaitingFirst = signal(false);
+
+  private readonly addFormOpen = signal(false);
+
   budgets = this.budgetService.budgets;
   isLoading = signal(true);
 
@@ -133,6 +143,11 @@ export class BudgetsComponent implements OnInit, OnDestroy {
 
   private tabStrip = viewChild(MatTabGroup);
 
+  /** The strip's own element, to tell whether focus is on one of its tabs. */
+  private tabStripElement = viewChild(MatTabGroup, { read: ElementRef<HTMLElement> });
+
+  private document = inject(DOCUMENT);
+
   private budgetsSub?: Subscription;
   private categoriesSub?: Subscription;
 
@@ -143,6 +158,14 @@ export class BudgetsComponent implements OnInit, OnDestroy {
       const leaving = this.leaving();
       if (!leaving || this.budgets().some(budget => budget.id === leaving.id)) return;
       untracked(() => this.focusPastDeleted(leaving.index));
+    });
+
+    effect(() => {
+      if (!this.awaitingFirst() || this.addFormOpen() || this.budgets().length === 0) return;
+      untracked(() => {
+        this.awaitingFirst.set(false);
+        focusWhenRendered(this.focus, ['.budget-grid .menu-btn'], { onlyIfDropped: true });
+      });
     });
   }
 
@@ -156,13 +179,36 @@ export class BudgetsComponent implements OnInit, OnDestroy {
    * only a value that differs from the last it wrote, and a link that lands
    * before the strip has reported the reader's own choice finds the field
    * unchanged. The stripped URL comes back through here and does nothing.
+   *
+   * Focus on one of the strip's tabs goes to the tab the link opens, as on
+   * Reports, so the focus indicator, Enter and the arrow keys start where the
+   * strip now is: the strip's render moves its key manager to the opened tab
+   * without moving focus, so focus moves before that render. Focus inside
+   * the body of the tab the link leaves would go with that body, which the
+   * strip takes out of the page, so a link that changes the tab hands it to
+   * the opened tab once the render has settled, if it has dropped by then
+   * or is still inside the strip, in the leaving body Material keeps while
+   * its move animates. Where focus was is read before the switch. Focus elsewhere, the page
+   * itself included, is not moved, and a link to the tab already shown
+   * moves nothing.
    */
   private followTabLink(params: ParamMap): void {
     if (!params.has('tab')) return;
     const index = tabIndexFromParam(params.get('tab'), BUDGET_TABS);
     this.selectedTabIndex = index;
     const strip = this.tabStrip();
-    if (strip) strip.selectedIndex = index;
+    if (strip) {
+      const group = this.tabStripElement()?.nativeElement ?? null;
+      const leavesBody = index !== strip.selectedIndex && !this.focusIsOnATab() && this.focusIsIn(group);
+      strip.selectedIndex = index;
+      if (this.focusIsOnATab()) strip.focusTab(index);
+      if (leavesBody) {
+        focusWhenRendered(this.focus, '.budget-tabs > mat-tab-header [role="tab"][aria-selected="true"]', {
+          onlyIfDropped: true,
+          from: group,
+        });
+      }
+    }
     this.cdr.markForCheck();
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -170,6 +216,18 @@ export class BudgetsComponent implements OnInit, OnDestroy {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  /** Whether focus is on `region` or inside it. */
+  private focusIsIn(region: Element | null): boolean {
+    const active = this.document.activeElement;
+    return !!region && !!active && region.contains(active);
+  }
+
+  /** Whether focus is on a tab of this page's strip, not on a tab of any other strip. */
+  private focusIsOnATab(): boolean {
+    const tab = this.document.activeElement?.closest('[role="tab"]');
+    return !!tab && tab.closest('mat-tab-group') === this.tabStripElement()?.nativeElement;
   }
 
   ngOnInit(): void {
@@ -234,7 +292,9 @@ export class BudgetsComponent implements OnInit, OnDestroy {
       data: { mode: 'add' } as BudgetFormDialogData,
     });
 
-    dialogRef.afterClosed().subscribe();
+    if (this.budgets().length === 0) this.awaitingFirst.set(true);
+    this.addFormOpen.set(true);
+    dialogRef.afterClosed().subscribe(() => this.addFormOpen.set(false));
   }
 
   openEditDialog(budget: Budget): void {

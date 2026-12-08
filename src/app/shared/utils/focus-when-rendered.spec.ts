@@ -206,6 +206,41 @@ describe('focusWhenRendered', () => {
     });
   });
 
+  describe('unless', () => {
+    it('moves nothing, and stands no guard, when its condition holds as the render settles', () => {
+      let holds = false;
+      find('.pressed').focus();
+      focusWhenRendered(probe.context, '.fallback', { unless: () => holds });
+
+      holds = true;
+      render();
+
+      expect(document.activeElement).withContext('focus, where it was').toBe(find('.pressed'));
+      expect(keydown('Enter', true).defaultPrevented).withContext('a repeat, after no hand-off').toBeFalse();
+    });
+
+    it('moves focus when its condition held as the hand-off was asked for and no longer does', () => {
+      let holds = true;
+      find('.pressed').focus();
+      focusWhenRendered(probe.context, '.fallback', { unless: () => holds });
+
+      holds = false;
+      render();
+
+      expect(document.activeElement).toBe(find('.fallback'));
+    });
+
+    it('is asked once, as the render settles, and not before', () => {
+      const unless = jasmine.createSpy('unless').and.returnValue(false);
+      focusWhenRendered(probe.context, '.fallback', { unless });
+      expect(unless).withContext('before the render').not.toHaveBeenCalled();
+
+      render();
+
+      expect(unless).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('a key held through the hand-off', () => {
     it('cancels the repeats of an Enter or a Space, ahead of the control\'s own listeners', () => {
       const fallback = handOff();

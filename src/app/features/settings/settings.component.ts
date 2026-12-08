@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  computed,
+  inject,
+  linkedSignal,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
@@ -8,15 +17,21 @@ import { MatExpansionModule } from '@angular/material/expansion';
 import { MatDialog } from '@angular/material/dialog';
 
 import { AuthService } from '../../core/services/auth.service';
+import { PageArrivalService } from '../../core/services/page-arrival.service';
 import { PendingDeleteService } from '../../core/services/pending-delete.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { accountDisplayName } from '../../core/utils/person-name.utils';
+import { sectionFromParam } from '../../core/utils/tab-query-param.utils';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../shared/components/confirm-dialog/confirm-dialog.component';
+import { landOnSection } from '../../shared/utils/land-on-section';
 import { ProfileSettingsComponent } from './profile-settings/profile-settings.component';
 import { CategoryManagerComponent } from './category-manager/category-manager.component';
 import { DashboardLayoutSettingsComponent } from './dashboard-layout-settings/dashboard-layout-settings.component';
+
+/** The sections a `?section=` link can land on, which the data hub's rows name. */
+export const SETTINGS_SECTIONS = ['security-activity'] as const;
 
 @Component({
   selector: 'app-settings',
@@ -65,11 +80,35 @@ export class SettingsComponent {
    * Any other value leaves the page in its default shape rather than opening
    * nothing, so a stale link still shows something useful.
    */
-  private panel = inject(ActivatedRoute).snapshot.queryParamMap.get('panel');
+  private query = inject(ActivatedRoute).snapshot.queryParamMap;
+  private panel = this.query.get('panel');
+
+  /**
+   * The section a ?section= link lands on, read once at arrival and left in
+   * the URL, as ?panel= is. Security activity stands in Preferences, so it
+   * opens that panel whatever ?panel= asks for; a value the page does not list
+   * is null, and the page keeps its default shape.
+   */
+  private section = sectionFromParam(this.query.get('section'), SETTINGS_SECTIONS);
 
   readonly categoriesExpanded = this.panel === 'categories';
   readonly dashboardExpanded = this.panel === 'dashboard';
-  readonly preferencesExpanded = !this.categoriesExpanded && !this.dashboardExpanded;
+  readonly preferencesExpanded =
+    this.section === 'security-activity' || (!this.categoriesExpanded && !this.dashboardExpanded);
+
+  constructor() {
+    if (this.section === 'security-activity') {
+      inject(PageArrivalService).claim();
+      landOnSection(
+        {
+          host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+          injector: inject(Injector),
+          destroyRef: inject(DestroyRef),
+        },
+        '#security-activity-label'
+      );
+    }
+  }
 
   /**
    * Sign Out lives on the profile card (and the header user menu), no longer
@@ -92,8 +131,8 @@ export class SettingsComponent {
   /**
    * Makes a waiting delete real, signs out, and then goes to the sign-in page, as the header menu's
    * Sign Out does, since a guard runs only on a navigation and nothing else moves a signed-out reader.
-   * The shell's guard standing on its parent route alone explains only why a link followed from a
-   * signed-out Settings still opened the page it named.
+   * The shell's guard now also runs on every move between its pages, so a link followed from a
+   * signed-out Settings lands on the sign-in page too.
    */
   private async signOutConfirmed(): Promise<void> {
     await this.pendingDelete.flushBeforeSignOut();

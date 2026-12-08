@@ -401,6 +401,16 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   }
 
   /**
+   * Opens the panel and focuses the search field, for a link to the saved
+   * searches. The field's own focus handler then opens the suggestions
+   * under it when the account has any.
+   */
+  openSearch(): void {
+    this.expanded.set(true);
+    focusWhenRendered(this.focus, '.search-input');
+  }
+
+  /**
    * Fired on the whole search wrapper: focus moving between the input and the
    * suggestion buttons keeps the panel alive (Tab is how keyboard users reach
    * it); leaving the area closes it and commits the query.

@@ -28,6 +28,24 @@ Three pieces of the page are not part of the arrangement and never move:
 | The weekly recap | `app-weekly-recap` | Its window is always last week, never the selected period — a peer of the period-following cards it is not ([weekly-recap.md](weekly-recap.md)) |
 | The budget alert banner | `app-budget-alert-banner` | A threshold notice, dismissible on its own terms; folding it into the arrangement would let an account hide the one card that exists to interrupt it |
 
+**Where focus goes when a fixed part is put away.** The recap's dismiss
+takes its card, and the button with it, so once the card has gone, and only if
+focus fell to the page, focus goes to the first Tab stop after the recap,
+read from beside its host, which stays in the page empty; with nothing after
+it, to the page's heading. The budget alert's close lands the same way, on the
+first Tab stop after the banner, and when the recap shows that is the recap's
+own dismiss: left that way by choice (#576,
+[accessibility.md](accessibility.md)). The browser run of 2026-12-07 found
+the recap's dismiss landing on *View All Recent Transactions*, and the alert's
+close on *Dismiss last week's recap* with the recap showing.
+
+**A first transaction from the empty state.** Recent Transactions' empty
+state does not open the add form in place: it goes to
+`/transactions?action=add`, which opens the form there. Once the form has
+saved and closed, `/transactions` hands focus to the new row's menu button
+([accessibility.md](accessibility.md)); read in the browser on 2026-12-07 on
+the demo account that holds nothing.
+
 Below those, `arrangedCards()` renders the account's own order over exactly
 five ids — `DashboardCardId = 'recent' | 'upcoming' | 'chart' | 'insights' |
 'budgets'` — as one `@for` loop, one DOM tree for every breakpoint.
@@ -453,6 +471,17 @@ once, so the page takes both off the URL as it reads them, with
 [ADR 0082](ADR/0082-one-shot-query-params-leave-the-url-once-consumed.md)
 gave the transactions page. The stripped URL comes back through the same
 subscription and does nothing.
+
+**The arrival.** A move to the dashboard says its name and focuses its
+heading, as a move to any page does ([accessibility.md](accessibility.md)).
+A followed `?bill` link claims that arrival (`PageArrivalService.claim()`),
+so the heading does not take focus from the bill row; the claim is made only
+when the dashboard keeps the link, not when it sends the reader to
+`/budgets?tab=recurring` for a hidden Upcoming Bills. A `?recap` link makes
+no claim: the heading takes focus first, and the recap takes it from the
+heading once it has loaded and shows; when it does not show (another week,
+the recap switched off, a failed load), the heading keeps it. Pinned in
+`dashboard.component.spec.ts`, *the page's arrival*.
 
 **`?bill`**
 

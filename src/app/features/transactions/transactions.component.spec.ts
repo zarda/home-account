@@ -12,9 +12,9 @@ import { FitTextDirective } from '../../shared/directives/fit-text.directive';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
 import { Timestamp } from '@angular/fire/firestore';
-import { of, Subject, BehaviorSubject, EMPTY } from 'rxjs';
+import { of, Subject, BehaviorSubject, EMPTY, firstValueFrom } from 'rxjs';
 import { TransactionsComponent } from './transactions.component';
 import { TransactionService, TransactionMutation } from '../../core/services/transaction.service';
 import { CountBasis, TransactionWindowService, WindowLoadError } from '../../core/services/transaction-window.service';
@@ -30,21 +30,33 @@ import { AnnouncerService } from '../../core/services/announcer.service';
 import { QuickAddService } from '../../core/services/quick-add.service';
 import { TransactionFormComponent } from './transaction-form/transaction-form.component';
 import { TransactionListComponent } from './transaction-list/transaction-list.component';
-import { Category, Transaction, TransactionFilters, User } from '../../models';
+import { Category, SavedSearch, Transaction, TransactionFilters, User } from '../../models';
 import { TypeTotals } from '../../core/utils/transaction-aggregation.utils';
 import {
   FakeNotice,
   accessibleName,
   catalogTranslationStub,
   catalogTranslator,
+  closeEveryDialog,
   holdsShownWords,
   createTransaction,
   createCategory,
   createTranslationStub,
+  createMockUser,
   keepThePageWhereFound,
   pressKey,
+  provideAppDatepickerForTests,
   provideNoMotion,
 } from '../../core/services/testing';
+import { PageArrivalService } from '../../core/services/page-arrival.service';
+import { SearchHistoryService } from '../../core/services/search-history.service';
+import { GoalService } from '../../core/services/goal.service';
+import { AnalyticsService } from '../../core/services/analytics.service';
+import { TransactionFiltersComponent } from './transaction-filters/transaction-filters.component';
+import { DateFormatService } from '../../core/services/date-format.service';
+import { CategoryHelperService } from '../../core/services/category-helper.service';
+import { FirestoreService } from '../../core/services/firestore.service';
+import { provideAppDialogs } from '../../core/config/dialog.config';
 
 function createMockWindowSource() {
   return {
@@ -2055,5 +2067,494 @@ describe('TransactionsComponent, through its own template', () => {
 
     items[1].click();
     expect(quickAddSpy.openScanReceipt).toHaveBeenCalled();
+  });
+});
+
+describe('TransactionsComponent, a link to its saved searches (real template and filters)', () => {
+  let fixture: ComponentFixture<TransactionsComponent>;
+  let claim: jasmine.Spy;
+  let router: jasmine.SpyObj<Router>;
+  let snapshotParams: Record<string, string>;
+  let queryParams$: Subject<Record<string, string>>;
+  let savedSearches: ReturnType<typeof signal<SavedSearch[]>>;
+
+  const searchField = (): HTMLInputElement | null =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('app-transaction-filters .search-input');
+
+  function open(params: Record<string, string>): void {
+    snapshotParams = params;
+    fixture = TestBed.createComponent(TransactionsComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+  }
+
+  afterEach(() => {
+    fixture?.destroy();
+    (fixture?.nativeElement as HTMLElement | undefined)?.remove();
+  });
+
+  beforeEach(async () => {
+    claim = jasmine.createSpy('claim');
+    router = jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY });
+    router.navigate.and.resolveTo(true);
+    snapshotParams = {};
+    queryParams$ = new Subject<Record<string, string>>();
+    savedSearches = signal<SavedSearch[]>([]);
+    const userId = signal<string | null>('user-1');
+    const user = createMockUser('user-1');
+
+    await TestBed.configureTestingModule({
+      imports: [TransactionsComponent],
+      providers: [
+        provideAppDatepickerForTests(),
+        {
+          provide: TransactionService,
+          useValue: {
+            transactions: signal<Transaction[]>([]),
+            isLoading: signal(false),
+            lastMutation: signal<TransactionMutation | null>(null),
+            deleteTransaction: jasmine.createSpy('deleteTransaction').and.resolveTo(undefined),
+            getTransactionOnce: jasmine.createSpy('getTransactionOnce').and.resolveTo(null),
+            getEarliestTransactionDateFromServer: jasmine.createSpy('getEarliest').and.resolveTo(null),
+            getTransactionDatesForMonth: jasmine.createSpy('getTransactionDatesForMonth').and.returnValue(of([])),
+          },
+        },
+        {
+          provide: CategoryService,
+          useValue: {
+            expenseCategories: signal<unknown[]>([]),
+            incomeCategories: signal<unknown[]>([]),
+            categories: signal([createCategory({ id: 'c1' })]),
+            loadCategories: jasmine.createSpy('loadCategories').and.returnValue(of([])),
+          },
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal<User | null>({ ...user, preferences: { ...user.preferences, baseCurrency: 'USD' } }),
+            isLoading: signal(false),
+            userId,
+            stillSignedInAs: (uid: string) => userId() === uid,
+          },
+        },
+        {
+          provide: CurrencyService,
+          useValue: {
+            formatCurrency: (value: number, code: string) => `${code} ${value}`,
+            getSupportedCurrencies: () => [{ code: 'USD', nameKey: 'currencies.usd', symbol: '$' }],
+          },
+        },
+        {
+          provide: LocaleFormatService,
+          useValue: { formatRange: jasmine.createSpy('formatRange').and.returnValue('RANGE') },
+        },
+        {
+          provide: NotificationService,
+          useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info', 'withAction']),
+        },
+        { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
+        {
+          provide: MatDialog,
+          useValue: jasmine.createSpyObj(
+            'MatDialog',
+            { open: { afterClosed: () => of(undefined) } },
+            { openDialogs: [], afterOpened: EMPTY, afterAllClosed: EMPTY }
+          ),
+        },
+        {
+          provide: QuickAddService,
+          useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction', 'openScanReceipt', 'openImportPhotos']),
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap: { get: (k: string) => snapshotParams[k] ?? null } },
+            queryParams: queryParams$.asObservable(),
+          },
+        },
+        { provide: Router, useValue: router },
+        { provide: PageArrivalService, useValue: { claim } },
+        {
+          provide: SearchHistoryService,
+          useValue: {
+            savedSearches,
+            recentSearches: signal<SavedSearch[]>([]),
+            loadSearches: () => of([]),
+            recordRecent: () => Promise.resolve(),
+            saveSearch: () => Promise.resolve('saved-id'),
+            touch: () => Promise.resolve(),
+            deleteSearch: () => Promise.resolve(),
+          },
+        },
+        { provide: GoalService, useValue: { goals: signal([]), activeGoals: signal([]), getGoals: () => of([]) } },
+        { provide: AnalyticsService, useValue: jasmine.createSpyObj('AnalyticsService', ['trackTransactionSearch']) },
+        provideNoMotion(),
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+    })
+      .overrideComponent(TransactionsComponent, {
+        set: {
+          imports: [
+            PageHeaderComponent,
+            MatButtonModule,
+            MatIconModule,
+            MatMenuModule,
+            LoadingSpinnerComponent,
+            FitTextDirective,
+            TranslatePipe,
+            TransactionFiltersComponent,
+            InsightChipsStubComponent,
+            TransactionListStubComponent,
+          ],
+          schemas: [NO_ERRORS_SCHEMA],
+          providers: [
+            { provide: TransactionWindowService, useValue: createMockWindowSource() },
+            { provide: PeriodTotalsService, useValue: createMockPeriodTotals() },
+          ],
+        },
+      })
+      .compileComponents();
+  });
+
+  it('claims the arrival and ends with focus in the filters\' search field', () => {
+    open({ section: 'saved-searches' });
+
+    expect(claim).toHaveBeenCalledTimes(1);
+    expect(searchField()).withContext('the search field, which the filters panel shows only open').not.toBeNull();
+    expect(document.activeElement).toBe(searchField());
+  });
+
+  it('shows the saved searches under the field it focused', () => {
+    savedSearches.set([{
+      id: 's1',
+      userId: 'user-1',
+      query: 'utilities',
+      label: 'Bills',
+      pinned: false,
+      lastUsedAt: Timestamp.fromMillis(1_800_000_000_000),
+    }]);
+    open({ section: 'saved-searches' });
+
+    expect(Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.search-suggestions .suggestion-text'),
+      row => row.textContent?.trim()
+    )).toEqual(['Bills']);
+  });
+
+  it('opens in its usual shape, claims nothing and focuses no search for a section it does not have', () => {
+    open({ section: 'nonsense' });
+
+    expect(claim).not.toHaveBeenCalled();
+    expect(searchField()).withContext('the filters panel, left closed').toBeNull();
+  });
+
+  it('leaves section in the address when it strips a consumed action', fakeAsync(() => {
+    open({ section: 'saved-searches' });
+    queryParams$.next({ action: 'add', section: 'saved-searches' });
+    tick(100);
+
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+    const extras = router.navigate.calls.mostRecent().args[1]!;
+    expect(extras.queryParamsHandling).toBe('merge');
+    expect(Object.keys(extras.queryParams ?? {})).not.toContain('section');
+  }));
+});
+
+/** The add form in the describe below: a dialog with one control, so focus has somewhere to go while it is open. */
+@Component({ selector: 'app-add-form-stand-in', standalone: true, template: '<button type="button">Save</button>' })
+class AddFormStandInComponent {}
+
+describe('TransactionsComponent, the new row after an add (real template, list and dialog)', () => {
+  let fixture: ComponentFixture<TransactionsComponent>;
+  let windowSource: ReturnType<typeof createMockWindowSource> & {
+    scrollTarget: ReturnType<typeof signal<{ id: string; seq: number } | null>>;
+  };
+  let lastMutation: ReturnType<typeof signal<TransactionMutation | null>>;
+  let mutationSeq: number;
+
+  const added = createTransaction({ id: 'new', description: 'Lunch' });
+  const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const heading = (): HTMLElement => el().querySelector<HTMLElement>('h1.page-title')!;
+  const emptyStateButton = (): HTMLElement | null => el().querySelector<HTMLElement>('app-empty-state button');
+  const newRowMenu = (): HTMLElement | null =>
+    el().querySelector<HTMLElement>('[data-tx-id="new"] .action-btn, [data-tx-id="new"] .row-menu-btn');
+
+  function render(): void {
+    fixture = TestBed.createComponent(TransactionsComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  /** Every queued task and microtask run, then a render, so the page's effects and render hooks have run. */
+  async function settle(): Promise<void> {
+    for (let pass = 0; pass < 3; pass++) {
+      await new Promise(resolve => setTimeout(resolve));
+      TestBed.tick();
+    }
+  }
+
+  /** The add form opened from wherever focus is, with focus then inside it, as its focus trap puts it. */
+  async function openForm(): Promise<MatDialogRef<AddFormStandInComponent>> {
+    const ref = TestBed.inject(MatDialog).open(AddFormStandInComponent);
+    TestBed.tick();
+    await settle();
+    expect(ref.componentInstance).withContext('the form, open').toBeTruthy();
+    expect(document.querySelector('.cdk-overlay-container')?.contains(document.activeElement))
+      .withContext('focus, inside the form').toBeTrue();
+    return ref;
+  }
+
+  async function closeForm(ref: MatDialogRef<AddFormStandInComponent>): Promise<void> {
+    const closed = firstValueFrom(ref.afterClosed());
+    ref.close(true);
+    TestBed.tick();
+    await closed;
+    await settle();
+  }
+
+  /** The form's save, as the service publishes it: the new id, while the form is still open. */
+  function publishAdd(): void {
+    lastMutation.set({ kind: 'add', id: added.id, seq: ++mutationSeq });
+    TestBed.tick();
+  }
+
+  /** The refresh the add starts, drawing the rows the server answers with. */
+  function refreshAnswers(rows: Transaction[]): void {
+    windowSource.refresh.and.callFake(async () => {
+      windowSource.window.set(rows);
+      windowSource.visibleWindow.set(rows);
+    });
+  }
+
+  afterEach(async () => {
+    await closeEveryDialog();
+    fixture?.destroy();
+    (fixture?.nativeElement as HTMLElement | undefined)?.remove();
+    document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+  });
+
+  beforeEach(async () => {
+    mutationSeq = 0;
+    lastMutation = signal<TransactionMutation | null>(null);
+    const scrollTarget = signal<{ id: string; seq: number } | null>(null);
+    windowSource = {
+      ...createMockWindowSource(),
+      scrollTarget,
+      fetchingEdge: signal<'next' | 'prev' | null>(null),
+      isFetching: signal(false),
+      fetchNext: jasmine.createSpy('fetchNext').and.resolveTo(0),
+      fetchPrev: jasmine.createSpy('fetchPrev').and.resolveTo(0),
+      retry: jasmine.createSpy('retry').and.resolveTo(undefined),
+      clearScrollTarget: jasmine.createSpy('clearScrollTarget'),
+    } as typeof windowSource;
+    const userId = signal<string | null>('user-1');
+    const user = createMockUser('user-1');
+    const categoryHelper = jasmine.createSpyObj('CategoryHelperService', [
+      'getCategoryName', 'getCategoryIcon', 'getCategoryColor',
+    ]);
+    categoryHelper.getCategoryName.and.returnValue('Cat');
+    categoryHelper.getCategoryIcon.and.returnValue('icon');
+    categoryHelper.getCategoryColor.and.returnValue('#000');
+    const dateFormat = jasmine.createSpyObj('DateFormatService', ['formatDate', 'formatRelativeDate']);
+    dateFormat.formatDate.and.returnValue('date');
+    dateFormat.formatRelativeDate.and.returnValue('rel');
+
+    await TestBed.configureTestingModule({
+      imports: [TransactionsComponent],
+      providers: [
+        provideAppDialogs(),
+        {
+          provide: TransactionService,
+          useValue: {
+            transactions: signal<Transaction[]>([]),
+            isLoading: signal(false),
+            lastMutation,
+            deleteTransaction: jasmine.createSpy('deleteTransaction').and.resolveTo(undefined),
+            getTransactionOnce: jasmine.createSpy('getTransactionOnce').and.resolveTo(null),
+            getEarliestTransactionDateFromServer: jasmine.createSpy('getEarliest').and.resolveTo(null),
+          },
+        },
+        {
+          provide: CategoryService,
+          useValue: {
+            expenseCategories: signal<unknown[]>([]),
+            incomeCategories: signal<unknown[]>([]),
+            categories: signal([createCategory({ id: 'c1' })]),
+            loadCategories: jasmine.createSpy('loadCategories').and.returnValue(of([])),
+          },
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal<User | null>({ ...user, preferences: { ...user.preferences, baseCurrency: 'USD' } }),
+            isLoading: signal(false),
+            userId,
+            stillSignedInAs: (uid: string) => userId() === uid,
+          },
+        },
+        {
+          provide: CurrencyService,
+          useValue: {
+            formatCurrency: (value: number, code: string) => `${code} ${value}`,
+            amountInBase: (row: { amount: number; amountInBaseCurrency?: number }) => row.amountInBaseCurrency ?? row.amount,
+          },
+        },
+        {
+          provide: LocaleFormatService,
+          useValue: { formatRange: jasmine.createSpy('formatRange').and.returnValue('RANGE') },
+        },
+        { provide: DateFormatService, useValue: dateFormat },
+        { provide: CategoryHelperService, useValue: categoryHelper },
+        { provide: FirestoreService, useValue: { subscribeToCollection: () => of([]) } },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        {
+          provide: NotificationService,
+          useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info', 'withAction']),
+        },
+        { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
+        {
+          provide: QuickAddService,
+          useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction', 'openScanReceipt', 'openImportPhotos']),
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap: { get: () => null } },
+            queryParams: new Subject<Record<string, string>>().asObservable(),
+          },
+        },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY }) },
+        { provide: BreakpointObserver, useValue: { observe: () => of({ matches: false, breakpoints: {} }) } },
+        provideNoMotion(),
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+    })
+      .overrideComponent(TransactionsComponent, {
+        set: {
+          imports: [
+            PageHeaderComponent,
+            MatButtonModule,
+            MatIconModule,
+            MatMenuModule,
+            LoadingSpinnerComponent,
+            FitTextDirective,
+            TranslatePipe,
+            TransactionFiltersStubComponent,
+            InsightChipsStubComponent,
+            TransactionListComponent,
+          ],
+          schemas: [NO_ERRORS_SCHEMA],
+          providers: [
+            { provide: TransactionWindowService, useValue: windowSource },
+            { provide: PeriodTotalsService, useValue: createMockPeriodTotals() },
+          ],
+        },
+      })
+      .compileComponents();
+  });
+
+  it('lands on the new row\'s menu once the form closes back to the heading an ?action=add arrival focused', async () => {
+    render();
+    refreshAnswers([added]);
+    heading().focus();
+    const form = await openForm();
+
+    publishAdd();
+    await settle();
+    expect(newRowMenu()).withContext('the new row, drawn while the form is open').not.toBeNull();
+    expect(document.activeElement).withContext('focus, left in the open form').not.toBe(newRowMenu());
+
+    await closeForm(form);
+
+    expect(document.activeElement).toBe(newRowMenu());
+  });
+
+  it('lands on the new row\'s menu when the empty state\'s button that opened the form has gone', async () => {
+    render();
+    refreshAnswers([added]);
+    emptyStateButton()!.focus();
+    const form = await openForm();
+
+    publishAdd();
+    await settle();
+    expect(emptyStateButton()).withContext('the empty state, gone with the new row').toBeNull();
+
+    await closeForm(form);
+
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(newRowMenu());
+  });
+
+  it('lands on the new row\'s menu when its row is drawn only after the form has closed', async () => {
+    render();
+    let answer!: () => void;
+    windowSource.refresh.and.callFake(() => new Promise<void>(resolve => {
+      answer = () => {
+        windowSource.window.set([added]);
+        windowSource.visibleWindow.set([added]);
+        resolve();
+      };
+    }));
+    emptyStateButton()!.focus();
+    const form = await openForm();
+
+    publishAdd();
+    await settle();
+    await closeForm(form);
+    expect(newRowMenu()).withContext('the new row, not drawn yet').toBeNull();
+
+    answer();
+    await settle();
+
+    expect(document.activeElement).toBe(newRowMenu());
+  });
+
+  it('lands on the empty state\'s button when the filters hide the new row, never on the page', async () => {
+    render();
+    refreshAnswers([]);
+    heading().focus();
+    const form = await openForm();
+
+    publishAdd();
+    await settle();
+    await closeForm(form);
+
+    expect(newRowMenu()).withContext('the new row, hidden by the filters').toBeNull();
+    expect(emptyStateButton()).withContext('the empty state, still up').not.toBeNull();
+    expect(document.activeElement).toBe(emptyStateButton());
+  });
+
+  it('leaves focus on another control the form closed back to', async () => {
+    render();
+    refreshAnswers([added]);
+    const fab = el().querySelector<HTMLElement>('.add-fab')!;
+    fab.focus();
+    const form = await openForm();
+
+    publishAdd();
+    await settle();
+    await closeForm(form);
+
+    expect(document.activeElement).toBe(fab);
+  });
+
+  it('moves no focus and throws nothing when the page goes before the form closes', async () => {
+    render();
+    refreshAnswers([added]);
+    heading().focus();
+    const form = await openForm();
+    publishAdd();
+    await settle();
+
+    fixture.destroy();
+    (fixture.nativeElement as HTMLElement).remove();
+    await closeForm(form);
+
+    expect(document.activeElement).toBe(document.body);
   });
 });

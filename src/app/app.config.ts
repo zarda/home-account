@@ -35,6 +35,7 @@ import { Capacitor } from '@capacitor/core';
 import { routes } from './app.routes';
 import { environment } from '../environments/environment';
 import { EMULATOR_HOSTS, type EmulatorHosts } from '../environments/emulators';
+import { provideAppRouting } from './core/services/app-title.strategy';
 import { TranslationService } from './core/services/translation.service';
 import { ThemeService } from './core/services/theme.service';
 import { AccessibilityService } from './core/services/accessibility.service';
@@ -569,6 +570,7 @@ export const appConfig: ApplicationConfig = {
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
+    provideAppRouting(),
     provideAppDatepicker(),
     provideHttpClient(),
     provideFirebaseApp(() => initializeApp(environment.firebase)),

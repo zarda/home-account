@@ -1850,6 +1850,121 @@ describe("ImportHistoryComponent, focus after a record's Delete, confirmed in th
   });
 });
 
+describe('ImportHistoryComponent, focus after Clear history, confirmed in the app\'s own confirm, takes the list and the button focus went back to (real template)', () => {
+  let fixture: ComponentFixture<ImportHistoryComponent>;
+  let records: Subject<ImportHistory[]>;
+  let clearImportHistory: jasmine.Spy;
+
+  const entry: ImportHistory = {
+    id: 'import1',
+    userId: 'user1',
+    importedAt: { toDate: () => new Date(2026, 10, 19, 11, 23) } as Timestamp,
+    source: 'csv',
+    fileType: 'generic_csv',
+    fileName: 'march.csv',
+    fileSize: 2048,
+    transactionCount: 2,
+    successCount: 2,
+    skippedCount: 0,
+    errorCount: 0,
+    totalIncome: 0,
+    totalExpenses: 10,
+    duplicatesSkipped: 0,
+    status: 'completed',
+  };
+
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  function clearButton(): HTMLElement {
+    return Array.from(el().querySelectorAll<HTMLElement>('button'))
+      .find(each => each.textContent?.includes('import.clearHistory'))!;
+  }
+
+  function answer(list: ImportHistory[]): void {
+    records.next(list);
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  async function press(confirmIndex: number): Promise<void> {
+    const dialog = TestBed.inject(MatDialog);
+    const trigger = clearButton();
+    trigger.focus();
+    trigger.click();
+    fixture.detectChanges();
+    TestBed.tick();
+    const ref = dialog.openDialogs[dialog.openDialogs.length - 1];
+    await firstValueFrom(ref.afterOpened());
+    const closed = firstValueFrom(ref.afterClosed());
+    document.getElementById(ref.id)!.querySelectorAll<HTMLElement>('mat-dialog-actions button')[confirmIndex].click();
+    TestBed.tick();
+    await closed;
+    await fixture.whenStable();
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  beforeEach(async () => {
+    records = new Subject<ImportHistory[]>();
+    clearImportHistory = jasmine.createSpy('clearImportHistory').and.resolveTo();
+
+    await TestBed.configureTestingModule({
+      imports: [ImportHistoryComponent],
+      providers: [
+        {
+          provide: ImportHistoryService,
+          useValue: { getImportHistory: () => records.asObservable(), clearImportHistory },
+        },
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY }) },
+        { provide: CurrencyService, useValue: currencyStub },
+        { provide: AuthService, useValue: authStub },
+        provideAppDialogs(),
+        provideNoMotion()
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ImportHistoryComponent);
+    fixture.detectChanges();
+    answer([entry]);
+  });
+
+  afterEach(closeEveryDialog);
+
+  it("hands focus to the empty state's Start import once the list has emptied", async () => {
+    await press(1);
+    expect(clearImportHistory).toHaveBeenCalledTimes(1);
+
+    answer([]);
+
+    const start = el().querySelector<HTMLElement>('app-empty-state button');
+    expect(start?.textContent).toContain('import.startImport');
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(start);
+  });
+
+  it('moves nothing when the clear fails', async () => {
+    clearImportHistory.and.rejectWith(new Error('fail'));
+    const button = clearButton();
+
+    await press(1);
+
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('moves nothing when the confirm is cancelled', async () => {
+    const button = clearButton();
+
+    await press(0);
+
+    expect(clearImportHistory).not.toHaveBeenCalled();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(button);
+  });
+});
+
 /** A dotted catalog key's value in one catalog tree, or undefined. */
 function leafValue(tree: object, key: string): unknown {
   return key.split('.').reduce<unknown>((node, segment) => {
