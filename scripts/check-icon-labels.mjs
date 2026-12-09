@@ -296,6 +296,15 @@
  *     renders on two cards and stays repeated, and a group holding a bodiless
  *     `@default`, before a case or after one, is that `@default` and lifts
  *     nothing. The fourth rule reads every `@for` as repeating, as before.
+ *   - **A field named by its `<mat-label>` alone is read by that label.** A
+ *     form field whose control carries no `aria-label` takes its name from
+ *     its label, and a label of bare keys gives every copy stamped once per
+ *     item the same one, as the goal form's checklist rows and the split
+ *     parts' rows did: Item, Amount, Item, Amount down the list. Such a
+ *     field hits, reported at its label, as the ninth rule reads the fields
+ *     rendered once. The fix keeps the label and adds a slotted `aria-label`
+ *     on the control that holds the label's words (itemlessFieldHint), which
+ *     the eleventh rule then holds to them.
  *   - **A menu trigger the fourth rule reports is reported there**, once.
  *   - **What it found and could not fix is frozen** in ITEMLESS_FROZEN, by
  *     file and key with how many controls carry that key there (ADR 0145's
@@ -310,12 +319,7 @@
  * such a name is its component spec's, which renders it and reads two
  * items' names apart (the eleventh rule's limits say which of those specs
  * hold it to the words its control shows); a ternary with a branch
- * that is not a quoted key; a field named by its `<mat-label>`, which the
- * ninth rule reads among the fields rendered once and this one does not, so
- * a field stamped once per item under a label of bare keys passes here
- * (perItemReads), as the goal form's item rows and the split parts' rows
- * do, a Known gap the run counts and does not fail (scanItemlessAcross's
- * `unread`); a component stamped through an outlet or a
+ * that is not a quoted key; a component stamped through an outlet or a
  * dialog rather than by its selector, as the fourth rule cannot; an item the
  * list holds twice, whose `@case` then renders twice; a name that comes
  * from `aria-labelledby`; text whose bare keys sit beside a component or an
@@ -2207,8 +2211,9 @@ function readFieldLabels(source, texts) {
  * marked `menuItemless`: the fourth rule reports the ones stamped per item,
  * so the sixth leaves them all to it, and the ninth reads the ones rendered
  * once. A field named by its `<mat-label>` alone (readFieldLabels) is read
- * `via: 'field'`, `line` being the label's: the ninth rule sets it beside the
- * other fields of its template, and the sixth does not read it.
+ * `via: 'field'`, `line` being the label's: the sixth rule reads the ones
+ * stamped once per item, and the ninth sets the ones rendered once beside
+ * the other fields of their template.
  */
 function readHeldApart(source, selectors = null) {
   const controls = [];
@@ -2275,9 +2280,6 @@ function innermostCases(cases) {
   return cases.filter(({ forAt, switchAt }) => innermost.get(forAt) === switchAt);
 }
 
-/** The controls of readHeldApart's that the sixth rule reads: all but a field named by its `<mat-label>`. */
-const perItemReads = (controls) => controls.filter((control) => control.via !== 'field');
-
 /**
  * The one exception to the hold-apart. A held-apart `@case` reaches what it
  * writes and what every component it stamps reaches, to any depth: their
@@ -2300,7 +2302,7 @@ export function heldApartAcross(templates) {
   const reachOf = new Map();
   for (const { key } of templates) {
     const found = { selectors: new Set(), keys: new Map() };
-    for (const control of perItemReads(reads.get(key).controls)) {
+    for (const control of reads.get(key).controls) {
       for (const label of keysOf(control.key)) {
         if (!found.keys.has(label)) found.keys.set(label, new Set());
         found.keys.get(label).add(key);
@@ -2345,7 +2347,7 @@ export function heldApartAcross(templates) {
       tally.get(slot).cases.add(caseAt);
       for (const holder of holders) tally.get(slot).holders.add(holder);
     };
-    for (const control of perItemReads(controls)) {
+    for (const control of controls) {
       for (const { forAt, caseAt } of innermostCases(control.cases)) {
         for (const label of keysOf(control.key)) reached(forAt, caseAt, 'key', label);
       }
@@ -2386,15 +2388,17 @@ export function heldApartAcross(templates) {
  * cases elsewhere reach through what they stamp, and `slots`, each
  * `forAt key` that two cases lifting one of its own `@for`s reach. Without
  * it, this template is read alone. A control with no `aria-label` is read by
- * its own text (readOwnTexts) and judged the same way. `line` is where a finding is
- * reported: the label's own line for a control named by its label, the
- * opening tag's for one named by its text. A menu trigger named by
- * `common.moreActions` is left to the fourth rule, and a field named by its
- * `<mat-label>` is not read (perItemReads). Returns `{ line, tag, key, via }`
- * for each, `via` being `'label'` or `'text'`.
+ * its own text (readOwnTexts) and judged the same way, and so is a form
+ * field's control with neither, read by a `<mat-label>` of bare keys
+ * (readFieldLabels). `line` is where a finding is reported: the label's own
+ * line for a control named by its label, the opening tag's for one named by
+ * its text, the `<mat-label>`'s for a field. A menu trigger named by
+ * `common.moreActions` is left to the fourth rule. Returns
+ * `{ line, tag, key, via }` for each, `via` being `'label'`, `'text'` or
+ * `'field'`.
  */
 export function scanItemlessLabels(source, componentRepeated = false, across = null) {
-  return perItemReads(readPerItem(source, componentRepeated, across))
+  return readPerItem(source, componentRepeated, across)
     .filter((control) => control.perItem && !control.menuItemless)
     .map(({ line, tag, key, via }) => ({ line, tag, key, via }));
 }
@@ -2830,6 +2834,29 @@ export function itemlessTextHint() {
   return (
     'keep the visible words, add the item: bind [attr.aria-label] to a key whose sentence holds ' +
     `the control's own text and a slot for the item, as ${ITEMLESS_TEXT_MODEL}`
+  );
+}
+
+/**
+ * The binding the sixth rule's hint for a field named by its `<mat-label>`
+ * gives as its model: the goal form's checklist amount, which shows "Amount"
+ * and is named "Amount of item" and its place. The self-test holds it to the
+ * goal form's template, as it holds ITEMLESS_MODEL to the upload area's.
+ */
+export const ITEMLESS_FIELD_MODEL = "'goal.itemAmountLabel' | translate: { position: i + 1 }";
+
+/**
+ * The fix the sixth rule prints under a field named by its `<mat-label>`
+ * alone, ITEMLESS_FIELD_MODEL its example. The label stays, since it is what
+ * a sighted user reads, and the name that adds the item holds the label's
+ * words, so a speech user can say them (WCAG 2.5.3); the eleventh rule holds
+ * the one to the other. A `mat-select` takes the name through Material's
+ * `[aria-label]` input, which its host binding would otherwise overwrite.
+ */
+export function itemlessFieldHint() {
+  return (
+    'keep the mat-label, add the item: bind [attr.aria-label] on the field\'s control, or [aria-label] on a ' +
+    `mat-select, to a key whose sentence holds the label's words and a slot for the item, as ${ITEMLESS_FIELD_MODEL}`
   );
 }
 
@@ -4317,14 +4344,12 @@ export function repeatedTemplates(templates, { casesApart = false, apart = null 
  * each template's controls scanned with its component's verdict and the keys
  * two held-apart cases lifting one `@for` reach in it (heldApartAcross,
  * scanItemlessLabels). `templates` is a list of
- * `{ key, selector, source, offset }`. Returns `{ hits, keys, apart, unread }`:
+ * `{ key, selector, source, offset }`. Returns `{ hits, keys, apart }`:
  * each hit as `{ site, tag, key, via }`, `site` the template's key and the
- * hit's line in its file (the label's, or the opening tag's for a control
- * named by its text), `keys` the set of repeated templates, `apart`
- * heldApartAcross's verdict, which scanSiblingsAcross reads too, and `unread`
- * the fields stamped once per item this rule leaves out (unreadFields), each
- * as `{ site, tag, key }` at its label, so the run says how many it does not
- * judge.
+ * hit's line in its file (the label's, the opening tag's for a control
+ * named by its text, or the `<mat-label>`'s for a field), `keys` the set of
+ * repeated templates, and `apart` heldApartAcross's verdict, which
+ * scanSiblingsAcross reads too.
  */
 export function scanItemlessAcross(templates) {
   const apart = heldApartAcross(templates);
@@ -4335,28 +4360,7 @@ export function scanItemlessAcross(templates) {
       hits.push({ site: `${template.key}:${hit.line + template.offset}`, tag: hit.tag, key: hit.key, via: hit.via });
     }
   }
-  const unread = templates.flatMap((template) =>
-    unreadFields(template.source, keys.has(template.key), acrossOf(apart, template.key)).map((field) => ({
-      site: `${template.key}:${field.line + template.offset}`,
-      tag: field.tag,
-      key: field.key,
-    }))
-  );
-  return { hits, keys, apart, unread };
-}
-
-/**
- * The fields of one template stamped once per item, each named by its
- * `<mat-label>` alone with a label of bare keys (readHeldApart's
- * `via: 'field'`), that the sixth rule does not read (perItemReads) and the
- * ninth leaves to it as repeated. Each gives every copy one name, so it is
- * counted rather than passed in silence. Returns `{ line, tag, key }` for
- * each, `line` the label's.
- */
-function unreadFields(source, componentRepeated, across) {
-  return readPerItem(source, componentRepeated, across)
-    .filter((control) => control.perItem && control.via === 'field')
-    .map(({ line, tag, key }) => ({ line, tag, key }));
+  return { hits, keys, apart };
 }
 
 /** heldApartAcross's verdict for one template, as scanItemlessLabels takes it. */
@@ -4680,7 +4684,7 @@ function run() {
     }
   }
 
-  const { hits: itemless, keys: itemlessKeys, apart, unread: unreadPerItem } = scanItemlessAcross(sources);
+  const { hits: itemless, keys: itemlessKeys, apart } = scanItemlessAcross(sources);
   const { fresh, drift } = againstFrozen(itemless, ITEMLESS_FROZEN);
   for (const hit of fresh) findings.push({ rule: 'itemless', site: hit.site, tag: hit.tag, key: hit.key, via: hit.via });
   for (const row of drift) findings.push({ rule: 'itemless-drift', site: row.file, ...row });
@@ -4808,12 +4812,13 @@ function run() {
       `or are stamped through an ng-template.`
   );
   const itemlessByText = itemless.filter((hit) => hit.via === 'text').length;
+  const itemlessByField = itemless.filter((hit) => hit.via === 'field').length;
   console.log(
     `Checked the controls stamped once per item across ${sources.length} template(s): ` +
       `${itemless.length} take their name from a key with no parameters ` +
-      `(${itemless.length - itemlessByText} by their aria-label, ${itemlessByText} by their own text), ` +
+      `(${itemless.length - itemlessByText - itemlessByField} by their aria-label, ${itemlessByText} by their own text, ` +
+      `${itemlessByField} as a field by its mat-label), ` +
       `${ITEMLESS_FROZEN.reduce((sum, row) => sum + row.count, 0)} frozen by name; ` +
-      `${unreadPerItem.length} field(s) take theirs from a mat-label of bare keys and are not read (perItemReads); ` +
       `${itemlessKeys.size} template(s) belong to a component another template stamps once per item.`
   );
   const siblingCount = siblingCounts(siblings.hits);
@@ -4970,6 +4975,9 @@ function run() {
         if (finding.via === 'text') {
           console.error(`  ${finding.site}  <${finding.tag}> text {{ '${finding.key}' | translate }}`);
           console.error(`    → ${itemlessTextHint()}\n`);
+        } else if (finding.via === 'field') {
+          console.error(`  ${finding.site}  <${finding.tag}> <mat-label>{{ '${finding.key}' | translate }}</mat-label>`);
+          console.error(`    → ${itemlessFieldHint()}\n`);
         } else {
           console.error(`  ${finding.site}  <${finding.tag}> '${finding.key}' | translate`);
           console.error(`    → ${itemlessHint()}\n`);
@@ -4977,7 +4985,8 @@ function run() {
       }
       console.error(
         `A control stamped once per item takes its whole name from its aria-label,\n` +
-          `or from its own text when it has none, and a key with no parameters gives\n` +
+          `or from its own text when it has none, or as a form field from its\n` +
+          `mat-label, and a key with no parameters gives\n` +
           `every copy the same one: a screen reader moving down the list hears the\n` +
           `same button again and nothing that says which item it acts on. Name the\n` +
           `item through the key's parameters, as the upload area's photo arrows do,\n` +
@@ -4985,7 +4994,9 @@ function run() {
           `image.jpg, so those name the photo's place among the photos too). A control\n` +
           `named by its text keeps the words it shows inside the name that adds the\n` +
           `item, so a speech user can say what they see: the goal card's View\n` +
-          `Transactions reads "View Transactions for" and the goal. A control repeated\n` +
+          `Transactions reads "View Transactions for" and the goal. A field keeps its\n` +
+          `mat-label and takes an aria-label that holds the label's words and the\n` +
+          `item, as each row of the goal form's checklist does. A control repeated\n` +
           `by its parent counts: the goal card is one per goal. A site that cannot be\n` +
           `fixed in the same change is frozen in ITEMLESS_FROZEN with its reason\n` +
           `(ADR 0145).\n` +
@@ -5255,7 +5266,7 @@ function run() {
       `carries a name or is hidden inside the control that already announces it, ` +
       `every option icon sits beside its option's name, every repeated menu ` +
       `button names its item, every tooltip icon takes focus, every control ` +
-      `stamped once per item and named by its aria-label or by its own text ` +
+      `stamped once per item and named by its aria-label, by its own text or as a field by its mat-label ` +
       `names its item, or is frozen by name, no two controls of one template, or of two components ` +
       `one page stamps once, that can show together and do two things share a bare key as their ` +
       `aria-label or their own text, nor two fields as their mat-label, every id ` +
@@ -8506,15 +8517,15 @@ function selfTest() {
     [[], [], []]
   );
   check(
-    'a field stamped once per item, named by a bare mat-label, is no sibling, and the per-item rule does not read it, a limit the header lists: the goal form\'s item rows and the split parts\' rows',
+    'a field stamped once per item, named by a bare mat-label, is no sibling, and the per-item rule reads it at its label, as the goal form\'s item rows and the split parts\' rows were',
     (() => {
       const source = `@for (p of parts; track p.id) {\n  ${FIELD('x.amount')}\n}`;
-      return [siblingLines(source), itemlessLines(source)];
+      return [siblingLines(source), scanItemlessLabels(source)];
     })(),
-    [[], []]
+    [[], [{ line: 3, tag: 'input', key: 'x.amount', via: 'field' }]]
   );
   check(
-    'the per-item rule says which fields stamped once per item it leaves unread, at the label, by its own repeat or another template\'s, and none rendered once',
+    'the per-item rule fails a field stamped once per item under a bare mat-label, at the label, by its own repeat or another template\'s, and passes one rendered once and one its own slotted aria-label names, an input by the attribute and a select by Material\'s input',
     [
       [{ key: 'form', selector: null, source: `@for (p of parts; track p.id) {\n  ${FIELD('x.amount')}\n}`, offset: 0 }],
       [
@@ -8522,15 +8533,43 @@ function selfTest() {
         { key: 'row', selector: 'app-row', source: FIELD('x.amount', '<mat-select></mat-select>'), offset: 10 },
       ],
       [{ key: 'page', selector: null, source: FIELD('x.amount'), offset: 0 }],
+      [
+        {
+          key: 'form',
+          selector: null,
+          source:
+            `@for (p of parts; track p.id; let i = $index) {\n` +
+            `  ${FIELD('x.amount', `<input matInput [attr.aria-label]="'x.amountOf' | translate: { position: i + 1 }">`)}\n` +
+            `  ${FIELD('x.kind', `<mat-select [aria-label]="'x.kindOf' | translate: { position: i + 1 }"></mat-select>`)}\n}`,
+          offset: 0,
+        },
+      ],
     ].map((templates) => {
-      const { hits, unread } = scanItemlessAcross(templates);
-      return { itemless: hits.map((hit) => hit.site), unread };
+      const found = scanItemlessAcross(templates);
+      return { itemless: found.hits, unread: 'unread' in found };
     }),
     [
-      { itemless: [], unread: [{ site: 'form:3', tag: 'input', key: 'x.amount' }] },
-      { itemless: [], unread: [{ site: 'row:12', tag: 'mat-select', key: 'x.amount' }] },
-      { itemless: [], unread: [] },
+      { itemless: [{ site: 'form:3', tag: 'input', key: 'x.amount', via: 'field' }], unread: false },
+      { itemless: [{ site: 'row:12', tag: 'mat-select', key: 'x.amount', via: 'field' }], unread: false },
+      { itemless: [], unread: false },
+      { itemless: [], unread: false },
     ]
+  );
+  const GOAL_FORM_TEMPLATE = join(SOURCE_DIR, 'features/budgets/goals/goal-form/goal-form.component.html');
+  check(
+    'the field hint\'s model is a binding the goal form carries; if it left the goal form, update ITEMLESS_FIELD_MODEL',
+    existsSync(GOAL_FORM_TEMPLATE) &&
+      readFileSync(GOAL_FORM_TEMPLATE, 'utf8').includes(`[attr.aria-label]="${ITEMLESS_FIELD_MODEL}"`),
+    true
+  );
+  check(
+    'the field hint keeps the label, adds a slotted aria-label that holds its words, and quotes its model',
+    [
+      itemlessFieldHint().startsWith('keep the mat-label, add the item'),
+      itemlessFieldHint().includes('[attr.aria-label]'),
+      itemlessFieldHint().includes(ITEMLESS_FIELD_MODEL),
+    ],
+    [true, true, true]
   );
 
   const siblingsAcross = (templates) => {
