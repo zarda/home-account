@@ -33,7 +33,8 @@
         [matMenuTriggerFor]="periodMenu"
         [class.active]="isCustomPeriod()"
         class="picker-btn"
-        [attr.aria-label]="'dashboard.selectMonth' | translate"
+        [attr.aria-label]="'dashboard.choosePeriod' | translate"
+        [attr.aria-describedby]="isCustomPeriod() ? periodLabelId : null"
       >
         <mat-icon>calendar_month</mat-icon>
       </button>
@@ -66,7 +67,7 @@
 
     @if (isCustomPeriod()) {
       <div class="period-chip">
-        <span>{{ customPeriodLabel() }}</span>
+        <span [id]="periodLabelId">{{ customPeriodLabel() }}</span>
         <button
           #clearButton
           mat-icon-button

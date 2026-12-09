@@ -127,6 +127,7 @@
     "last3MonthsShort": "3M",
     "thisYear": "This Year",
     "thisYearShort": "Year",
+    "choosePeriod": "Choose a month or year",
     "selectMonth": "Select Month",
     "selectYear": "Select Year",
     "clearPeriod": "Clear {{period}}",

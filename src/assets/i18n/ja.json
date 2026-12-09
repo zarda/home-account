@@ -127,6 +127,7 @@
     "last3MonthsShort": "3ヶ月",
     "thisYear": "今年",
     "thisYearShort": "年",
+    "choosePeriod": "月または年を選択",
     "selectMonth": "月を選択",
     "selectYear": "年を選択",
     "clearPeriod": "{{period}}をクリア",

@@ -127,6 +127,7 @@
     "last3MonthsShort": "3個月",
     "thisYear": "今年",
     "thisYearShort": "年",
+    "choosePeriod": "選擇月份或年份",
     "selectMonth": "選擇月份",
     "selectYear": "選擇年份",
     "clearPeriod": "清除 {{period}}",

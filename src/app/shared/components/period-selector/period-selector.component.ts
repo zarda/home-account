@@ -28,6 +28,9 @@ import { periodWindow, pickerBounds } from '../../../core/utils/transaction-date
 
 export type { CustomPeriod, PeriodOption, PeriodSelection };
 
+/** Numbers each selector's chip label, so two selectors on one page describe their own buttons. */
+let nextPeriodLabelId = 0;
+
 /**
  * The selection every consumer starts from ('This Month', calendar
  * bounds). The selector emits only on user interaction, so parents seed
@@ -107,6 +110,14 @@ export class PeriodSelectorComponent {
       year: 'numeric',
     });
   });
+
+  /**
+   * The id of the chip's label, which the calendar button takes as its
+   * description while a month or a year is chosen: its name says what it
+   * opens, in every state, and the chip is no live region, so a user sent
+   * back to the button after a pick would otherwise not hear what was picked.
+   */
+  readonly periodLabelId = `period-selector-chosen-${nextPeriodLabelId++}`;
 
   @ViewChild('monthPicker') monthPicker!: MatDatepicker<Date>;
   @ViewChild('yearPicker') yearPicker!: MatDatepicker<Date>;
