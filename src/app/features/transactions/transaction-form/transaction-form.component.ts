@@ -126,6 +126,13 @@ const OTHER_CURRENCY = 'other-currency';
  * characters, on as many lines as the name takes, from the 40px target floor,
  * and never cuts it (docs/ui-overflow.md G3): Material's chip label cuts its
  * text unless told to wrap.
+ *
+ * The Tags input stands after its chip grid, not in it, so the grid holds
+ * rows alone, as its role requires. Material sets a chip input beside the
+ * chips only while it is their flex sibling, so the stylesheet makes the Tags
+ * field's infix a wrapping row: the input shares the last chip's line where
+ * the field has room for it and takes the next line where it has not, never
+ * wider than the field.
  */
 @Component({
   selector: 'app-transaction-form',

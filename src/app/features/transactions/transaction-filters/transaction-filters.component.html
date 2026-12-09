@@ -346,13 +346,13 @@
                 </button>
               </mat-chip-row>
             }
-            <input
-              [placeholder]="'transactions.tagsPlaceholderShort' | translate"
-              [matChipInputFor]="tagFilterGrid"
-              [matChipInputSeparatorKeyCodes]="tagSeparatorKeys"
-              (matChipInputTokenEnd)="addTagFilter($event)"
-            />
           </mat-chip-grid>
+          <input
+            [placeholder]="'transactions.tagsPlaceholderShort' | translate"
+            [matChipInputFor]="tagFilterGrid"
+            [matChipInputSeparatorKeyCodes]="tagSeparatorKeys"
+            (matChipInputTokenEnd)="addTagFilter($event)"
+          />
           <mat-hint>{{ 'transactions.tagFilterHint' | translate }}</mat-hint>
         </mat-form-field>
       </div>

@@ -62,6 +62,13 @@ let nextSaveNameId = 0;
  * the datepicker renders in an overlay, and each lies over the foot of its
  * date's circle: stacked under the date, it needed row height the popup does
  * not have, and fell out of view.
+ *
+ * The Tags input stands after its chip grid, not in it, so the grid holds
+ * rows alone, as its role requires. Material sets a chip input beside the
+ * chips only while it is their flex sibling, so the stylesheet makes the Tags
+ * field's infix a wrapping row: the input shares the last chip's line where
+ * the field has room for it and takes the next line where it has not, never
+ * wider than the field.
  */
 @Component({
   selector: 'app-transaction-filters',
