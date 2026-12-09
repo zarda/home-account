@@ -304,7 +304,8 @@ location, and drops them from a survivor with no location.
   currencies print different amounts and are not alike.
 - **The split parts were not read by the probe.** No seeded account holds
   a split purchase; the component spec reads the names through the real
-  template.
+  template, and the browser run read them by name on a split made in the
+  add form.
 
 ## What the browser runs found
 
@@ -337,5 +338,4 @@ was met.
 - **A place the import proposed and the reviewer renamed reads *added*.**
   The whole chip is called the reviewer's once its name is; its country may
   still be the import's.
-- **Nothing was heard on a screen reader**, and the split parts' names were
-  read in specs alone.
+- **Nothing was heard on a screen reader.**
