@@ -226,6 +226,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0219](0219-every-route-has-a-title-in-the-readers-language-and-arrival-says-the-pages-name-and-focuses-its-heading.md) | Every route has a title in the reader's language, and arrival says the page's name and focuses its heading | Accepted; builds on 0055 and 0202; applies 0201 | 2026-12-07 |
 | [0220](0220-a-link-to-a-section-names-it-with-section-and-the-page-brings-it-into-view-and-hands-it-focus.md) | A link to a section names it with `?section=`, and the page brings it into view and hands it focus | Accepted; claims the arrival of 0219; applies 0201 | 2026-12-07 |
 | [0221](0221-the-sign-in-page-names-no-document-the-app-does-not-show.md) | The sign-in page names no document the app does not show | Accepted | 2026-12-07 |
+| [0222](0222-a-save-or-a-delete-that-lands-says-so-and-one-that-fails-says-that.md) | A save or a delete that lands says so, and one that fails says that | Accepted; follows 0149; applies 0197, 0203 and 0215 | 2026-12-09 |
 
 ## What belongs here
 
