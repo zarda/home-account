@@ -102,6 +102,10 @@ describe *on every entry, not the first alone*, through the real template:
 
 The cases of 0191 and 0206 beside them still hold a first entry.
 
+- **On the emulators.** `app.smoke.spec.ts`: a second entry into *From*
+  reads no reason before its blur.
+- **In a browser.** Journey 156 in [../e2e.md](../e2e.md).
+
 ## What was rejected
 
 - **Hiding the refusal while the field holds focus.** #615's own example.
@@ -127,6 +131,15 @@ The cases of 0191 and 0206 beside them still hold a first entry.
 - **Two cases more than the plan's.** A day picked, and a language
   switched, while refused text is being typed: each is held to leave no
   hold behind for the next entry.
+
+## What the browser runs found
+
+Two readings on 2026-12-09 against the emulators (journey 156 in
+[../e2e.md](../e2e.md)), on *From* in English and on *To* in Japanese at
+375px: the reason came at the first blur, stayed when the field was
+focused again, went at the first key of the second entry with
+`aria-invalid` back to `false`, and came back at the next blur. No defect
+was met.
 
 ## Known gaps
 

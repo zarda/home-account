@@ -103,6 +103,9 @@ bound. A case in each spec holds that the rule reports no violation there.
   the input inside the field in the three grids, in en, ja and tc; the
   input on the chip line on a 375px phone; and with no tag, the input
   starting where the field starts, as wide as the field.
+- **On the emulators.** `app.smoke.spec.ts`: the filters' axe pass with a
+  tag set and with text typed and no tag.
+- **In a browser.** Journey 155 in [../e2e.md](../e2e.md).
 
 ## What was rejected
 
@@ -141,6 +144,17 @@ bound. A case in each spec holds that the rule reports no violation there.
   so a line is 48px; the markup on main measures the same 88px and 64px
   outlines, and the cases now derive the line from the chip's height and
   margins.
+
+## What the browser runs found
+
+Two readings on 2026-12-09 against the emulators (journey 155 in
+[../e2e.md](../e2e.md)): axe-core reported no violation on either tags
+field with a tag in it, at 1024, 375 and 320px; Enter and a comma added a
+tag, Backspace in the empty input moved to the last chip and removed it at
+the next press, and Shift+Tab went to a chip by tab order. Where the chips
+left less than the input's own width on their line the input stood on the
+next; with five chips over two lines in the 444px form field it took a
+third, the field 152px tall. No defect was met.
 
 ## Known gaps
 

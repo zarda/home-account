@@ -209,6 +209,11 @@ after it.
   success once the delete has landed, the error and no success on a
   rejection, nothing on a declined confirm, in en, ja and tc.
 - **The catalogs.** `npm run i18n:check` resolves each key in all three.
+- **On the emulators.** `page-states.smoke.spec.ts`,
+  `transaction-form.smoke.spec.ts` and
+  `search-answer-history.component.smoke.spec.ts`: the notices raised by
+  the real write paths, after the write has landed.
+- **In a browser.** Journey 153 in [../e2e.md](../e2e.md).
 
 ## What was rejected
 
@@ -269,6 +274,15 @@ after it.
   the message alone, so a screen reader was told a transaction was added and
   not that it could be opened. `transactions.savedActionOpens` came in a
   second pair of commits.
+
+## What the browser runs found
+
+Two readings on 2026-12-09 against the emulators (journey 153 in
+[../e2e.md](../e2e.md)), in English at 1024px and in Japanese at 375px:
+each save and delete raised its notice once and put the same
+words in the live region; *View* opened the saved transaction's form and
+left the address clean; a save made while an Undo notice stood took its
+place, and the deleted row stayed gone. No defect was met.
 
 ## Known gaps
 

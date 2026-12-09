@@ -254,6 +254,7 @@ location, and drops them from a survivor with no location.
   names in en, ja and tc; `import-review.utils.spec.ts`, *a place the
   reviewer added on the card*, for a split and a merge;
   `import-dto.utils.spec.ts`, *writes no review-step mark of the card's*.
+- **In a browser.** Journeys 154 and 157 in [../e2e.md](../e2e.md).
 
 ## What was rejected
 
@@ -304,6 +305,18 @@ location, and drops them from a survivor with no location.
 - **The split parts were not read by the probe.** No seeded account holds
   a split purchase; the component spec reads the names through the real
   template.
+
+## What the browser runs found
+
+One reading on 2026-12-09 against the emulators (journeys 154 and 157 in
+[../e2e.md](../e2e.md)): a goal's three items, a split's three parts and
+two receipts of one shop, day and amount each read names that differ; the
+period button read *Choose a month or year* and, with November picked, was
+described by *Nov 2026*; Spending Patterns' headings differed in en, ja and
+tc; and the review card called a place from the file *suggested* and one
+typed or renamed on the card *added*. The seeded account raises no trend
+or recurring item card, so a joined heading was not read there. No defect
+was met.
 
 ## Known gaps
 
