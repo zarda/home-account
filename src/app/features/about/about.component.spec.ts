@@ -431,6 +431,79 @@ describe('AboutComponent', () => {
       expect(data.message).toBe('about.feedback.deleteMessage');
     });
 
+    describe('saying what was deleted', () => {
+      const WORDS = {
+        en: { dated: 'Feedback of 2026-08-15 deleted', undated: 'Feedback deleted', failed: "Couldn't delete your feedback" },
+        ja: {
+          dated: '2026-08-15のフィードバックを削除しました。',
+          undated: 'フィードバックを削除しました。',
+          failed: 'フィードバックを削除できませんでした。',
+        },
+        tc: { dated: '已刪除2026-08-15的意見回饋。', undated: '已刪除意見回饋。', failed: '無法刪除意見回饋。' },
+      } as const;
+
+      /** Renders `listed`, presses its first delete with the confirm answered, and lets the delete settle. */
+      async function deleteFirst(listed: FeedbackEntry, confirmed = true): Promise<void> {
+        mockFeedback.watchOwn.and.returnValue(of([listed]));
+        fixture = TestBed.createComponent(AboutComponent);
+        fixture.detectChanges();
+        answerConfirm(confirmed);
+        (fixture.nativeElement.querySelector('.feedback-item-delete') as HTMLElement).click();
+        await fixture.whenStable();
+      }
+
+      it('a confirmed delete raises one success with the day the entry was sent, and only once it has landed', async () => {
+        let land!: () => void;
+        mockFeedback.delete.and.returnValue(new Promise<void>(resolve => (land = resolve)));
+        await deleteFirst(entry);
+        expect(notifications.success).withContext('while the delete is out').not.toHaveBeenCalled();
+
+        land();
+        await fixture.whenStable();
+
+        expect(notifications.success).toHaveBeenCalledOnceWith(echoTranslation('about.feedback.deleted', { date: '2026-08-15' }));
+        expect(notifications.error).not.toHaveBeenCalled();
+      });
+
+      it('an entry not yet stamped is said to be deleted with no day', async () => {
+        await deleteFirst({ ...entry, createdAt: undefined });
+
+        expect(notifications.success).toHaveBeenCalledOnceWith('about.feedback.deletedUndated');
+      });
+
+      it('a delete that fails raises the error and no success', async () => {
+        mockFeedback.delete.and.rejectWith(new Error('permission-denied'));
+
+        await deleteFirst(entry);
+
+        expect(notifications.error).toHaveBeenCalledOnceWith('about.feedback.deleteFailed');
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+
+      it('a declined confirm raises nothing', async () => {
+        await deleteFirst(entry, false);
+
+        expect(notifications.success).not.toHaveBeenCalled();
+        expect(notifications.error).not.toHaveBeenCalled();
+      });
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`reads the three notices from the catalog, in ${locale}`, async () => {
+          const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+          translation.t.and.callFake(catalogTranslator(locale));
+          await deleteFirst(entry);
+          fixture.componentInstance.deleteFeedback({ ...entry, createdAt: undefined });
+          await fixture.whenStable();
+          mockFeedback.delete.and.rejectWith(new Error('permission-denied'));
+          fixture.componentInstance.deleteFeedback(entry);
+          await fixture.whenStable();
+
+          expect(notifications.success.calls.allArgs()).toEqual([[WORDS[locale].dated], [WORDS[locale].undated]]);
+          expect(notifications.error.calls.allArgs()).toEqual([[WORDS[locale].failed]]);
+        });
+      }
+    });
+
     for (const locale of ['en', 'ja', 'tc'] as const) {
       it(`names each delete by its entry's place and category in ${locale}`, () => {
         const t = catalogTranslator(locale, { strict: true });
