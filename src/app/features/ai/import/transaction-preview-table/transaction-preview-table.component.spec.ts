@@ -4236,6 +4236,19 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
         expect(accessibleName(remove()!)).withContext('the country picked after the name').toBe(addedName);
       });
 
+      it('reads added once a proposed name is emptied over a country the reviewer gave the row', () => {
+        draw(makeRow({ location: { name: 'Myeongdong' } }));
+        component.setCountry(current(), 'KR');
+        fixture.detectChanges();
+        expect(accessibleName(remove()!)).withContext('a proposed name with a picked country').toBe(proposedName);
+
+        rename('');
+
+        expect(current().location).toEqual({ country: 'KR' });
+        expect(current().placeAddedOnCard).withContext('only the picked country is left').toBeTrue();
+        expect(accessibleName(remove()!)).toBe(addedName);
+      });
+
       it('forgets that the country was picked on the card when it is withdrawn or the place removed', () => {
         draw(makeRow());
         addPlace('Market hall');
