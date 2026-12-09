@@ -1,3 +1,4 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { FocusMonitor } from '@angular/cdk/a11y';
@@ -11,6 +12,7 @@ import {
 } from './period-selector.component';
 import { INTL_LOCALES, TranslationService } from '../../../core/services/translation.service';
 import {
+  accessibleDescription,
   accessibleName,
   catalogTranslator,
   expectIndicatorInEveryPalette,
@@ -20,6 +22,14 @@ import {
   pressKey,
   provideNoMotion,
 } from '../../../core/services/testing';
+
+/** Two selectors on one page, as nothing stops a page from holding. */
+@Component({
+  standalone: true,
+  imports: [PeriodSelectorComponent],
+  template: '<app-period-selector /><app-period-selector />',
+})
+class TwoPeriodSelectorsComponent {}
 
 describe('PeriodSelectorComponent', () => {
   let fixture: ComponentFixture<PeriodSelectorComponent>;
@@ -235,6 +245,103 @@ describe('PeriodSelectorComponent', () => {
         expectTapsWithin(clear, 40);
       });
     });
+  });
+
+  describe('the calendar button says what it opens, and the period chosen as its description (real template)', () => {
+    /**
+     * Each case builds its selector after it has set the language: the
+     * translate pipe keeps the words it first gave a key, and the selector
+     * built before each case was given the keys themselves.
+     */
+    const pinned = {
+      en: { name: 'Choose a month or year', month: 'Oct 2026', year: '2025' },
+      ja: { name: '月または年を選択', month: '2026年10月', year: '2025年' },
+      tc: { name: '選擇月份或年份', month: '2026年10月', year: '2025年' },
+    } as const;
+    const calendarOf = (each: ComponentFixture<PeriodSelectorComponent>) =>
+      (each.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.picker-btn')!;
+    const chipLabelOf = (each: ComponentFixture<PeriodSelectorComponent>) =>
+      (each.nativeElement as HTMLElement).querySelector<HTMLElement>('.period-chip > span');
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`is named for its menu with no period, described by the chip after a month and after a year, and by nothing once the chip is cleared, in ${locale}`, () => {
+        const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+        translation.t.and.callFake(catalogTranslator(locale));
+        translation.getIntlLocale.and.returnValue(INTL_LOCALES[locale]);
+        const t = catalogTranslator(locale, { strict: true });
+        fixture = TestBed.createComponent(PeriodSelectorComponent);
+        component = fixture.componentInstance;
+        fixture.detectChanges();
+        const calendar = calendarOf(fixture);
+
+        const named = (when: string) => {
+          expect(accessibleName(calendar)).withContext(`the name ${when}`).toBe(t('dashboard.choosePeriod'));
+          expect(accessibleName(calendar)).withContext(`the name ${when}, pinned`).toBe(pinned[locale].name);
+          expect(accessibleName(calendar)).withContext(`the name ${when} is not its menu's first entry`)
+            .not.toBe(t('dashboard.selectMonth'));
+        };
+        const undescribed = (when: string) => {
+          expect(calendar.hasAttribute('aria-describedby')).withContext(`an aria-describedby ${when}`).toBeFalse();
+          expect(accessibleDescription(calendar)).withContext(`a description ${when}`).toBe('');
+        };
+        const described = (chosen: 'month' | 'year') => {
+          fixture.detectChanges();
+          const label = chipLabelOf(fixture);
+          expect(label).withContext(`the ${chosen}'s chip label`).not.toBeNull();
+          expect(label!.id).withContext(`the ${chosen}'s chip label has an id`).not.toBe('');
+          expect(calendar.getAttribute('aria-describedby')).withContext(`with a ${chosen}, points at the chip's label`)
+            .toBe(label!.id);
+          expect(accessibleDescription(calendar)).withContext(`with a ${chosen}, the chip's words`)
+            .toBe(label!.textContent!.trim());
+          expect(accessibleDescription(calendar)).withContext(`with a ${chosen}, pinned`).toBe(pinned[locale][chosen]);
+          named(`with a ${chosen}`);
+        };
+
+        named('with no period');
+        undescribed('with no period');
+
+        component.onMonthSelected(new Date(2026, 9, 15), fakePicker);
+        described('month');
+        component.onYearSelected(new Date(2025, 6, 1), fakePicker);
+        described('year');
+
+        (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.period-chip .clear-btn')!.click();
+        fixture.detectChanges();
+        expect(chipLabelOf(fixture)).withContext('the chip, cleared').toBeNull();
+        named('once cleared');
+        undescribed('once cleared');
+
+        component.onMonthSelected(new Date(2026, 9, 15), fakePicker);
+        fixture.detectChanges();
+        component.onToggleChange('lastMonth');
+        fixture.detectChanges();
+        undescribed('once a quick range took the period over');
+      });
+
+      it(`describes each of two selectors on one page by its own chip, in ${locale}`, () => {
+        const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+        translation.t.and.callFake(catalogTranslator(locale));
+        translation.getIntlLocale.and.returnValue(INTL_LOCALES[locale]);
+        const page = TestBed.createComponent(TwoPeriodSelectorsComponent);
+        page.detectChanges();
+        const [first, second] = page.debugElement.queryAll(By.directive(PeriodSelectorComponent));
+        (first.componentInstance as PeriodSelectorComponent).onMonthSelected(new Date(2026, 9, 15), fakePicker);
+        (second.componentInstance as PeriodSelectorComponent).onYearSelected(new Date(2025, 6, 1), fakePicker);
+        page.detectChanges();
+
+        const calendar = (each: typeof first) => (each.nativeElement as HTMLElement).querySelector('.picker-btn')!;
+        const ids = [first, second]
+          .map(each => (each.nativeElement as HTMLElement).querySelector('.period-chip > span')?.id);
+        expect(ids.every(id => !!id)).withContext(`both chip labels have ids: ${ids}`).toBeTrue();
+        expect(ids[0]).withContext('the two ids differ').not.toBe(ids[1]);
+        expect(ids.map(id => document.querySelectorAll(`[id="${id}"]`).length))
+          .withContext('each id is on the page once').toEqual([1, 1]);
+        expect([first, second].map(each => calendar(each).getAttribute('aria-describedby')))
+          .withContext('each button points at its own chip').toEqual(ids as string[]);
+        expect(accessibleDescription(calendar(first))).withContext('the first, its month').toBe(pinned[locale].month);
+        expect(accessibleDescription(calendar(second))).withContext('the second, its year').toBe(pinned[locale].year);
+      });
+    }
   });
 
   describe('the focus indicator of the quick ranges (real template)', () => {
