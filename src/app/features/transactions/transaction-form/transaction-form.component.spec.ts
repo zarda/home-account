@@ -1095,9 +1095,18 @@ describe('TransactionFormComponent', () => {
 
       for (const locale of ['en', 'ja', 'tc'] as const) {
         const words = {
-          en: { added: 'Added Lunch', saved: 'Saved Lunch', view: 'View' },
-          ja: { added: 'Lunchを追加しました。', saved: 'Lunchを保存しました。', view: '表示' },
-          tc: { added: '已新增「Lunch」。', saved: '已儲存「Lunch」。', view: '查看' },
+          en: {
+            added: 'Added Lunch', saved: 'Saved Lunch', view: 'View',
+            addedAloud: 'Added Lunch. View opens it.', savedAloud: 'Saved Lunch. View opens it.',
+          },
+          ja: {
+            added: 'Lunchを追加しました。', saved: 'Lunchを保存しました。', view: '表示',
+            addedAloud: 'Lunchを追加しました。「表示」で開けます。', savedAloud: 'Lunchを保存しました。「表示」で開けます。',
+          },
+          tc: {
+            added: '已新增「Lunch」。', saved: '已儲存「Lunch」。', view: '查看',
+            addedAloud: '已新增「Lunch」。按「查看」即可開啟。', savedAloud: '已儲存「Lunch」。按「查看」即可開啟。',
+          },
         }[locale];
 
         it(`reads an add's notice and its action from the catalog, the name in the reader's own marks, in ${locale}`, async () => {
@@ -1122,6 +1131,31 @@ describe('TransactionFormComponent', () => {
 
           expect(notifications.withAction.calls.allArgs().map(([message, action]) => [message, action]))
             .toEqual([[words.saved, words.view]]);
+        });
+
+        it(`says an add's action aloud after the words shown, which stay as they were, in ${locale}`, async () => {
+          translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+          const component = build().componentInstance;
+          validForm(component);
+
+          await component.onSubmit();
+
+          const [message, action, options] = notifications.withAction.calls.mostRecent().args;
+          expect([message, action]).withContext('the words and the action shown').toEqual([words.added, words.view]);
+          expect(options?.announcement).withContext('what a screen reader hears').toBe(words.addedAloud);
+          expect(options?.announcement).withContext('the action, named as its button names it').toContain(words.view);
+        });
+
+        it(`says an edit's action aloud after the words shown, which stay as they were, in ${locale}`, async () => {
+          translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+          const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1' }) }).componentInstance;
+          validForm(component);
+
+          await component.onSubmit();
+
+          const [message, action, options] = notifications.withAction.calls.mostRecent().args;
+          expect([message, action]).withContext('the words and the action shown').toEqual([words.saved, words.view]);
+          expect(options?.announcement).withContext('what a screen reader hears').toBe(words.savedAloud);
         });
 
         it(`names an untitled transaction by the catalog's words, bare, in ${locale}`, async () => {
