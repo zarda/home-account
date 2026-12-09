@@ -3521,9 +3521,22 @@ describe('TransactionFiltersComponent', () => {
     /** A 375 px phone's one-column grid, wide enough for a chip and the input on one line. */
     const PHONE_GRID_PX = 312;
 
-    const CHIP_LINE_PX = 40;
     const INPUT_LINE_PX = 24;
     const FIELD_PADDING_PX = 16;
+
+    /**
+     * The line a chip takes, px: its own height and the margins Material sets
+     * over and under it. It is read off the chip rather than written down, so
+     * a Material release that moves those margins moves what is expected with
+     * it; the 22.2 one made the line 48 px where it had been 40.
+     */
+    function chipLinePx(): number {
+      const chip = chips()[0];
+      const margins = getComputedStyle(chip);
+      const line = chip.getBoundingClientRect().height + parseFloat(margins.marginTop) + parseFloat(margins.marginBottom);
+      expect(line).withContext("a chip's line, px: taller than the chip").toBeGreaterThan(chip.getBoundingClientRect().height);
+      return line;
+    }
 
     for (const l of ['en', 'ja', 'tc'] as const) {
       it(`with a tag, keeps the Tags outline at a chip line and an input line, the input inside the field and every other outline 40 px, in a 688 px grid, a 944 px grid and the narrowest two-column grid, in ${l}`, fakeAsync(() => {
@@ -3539,7 +3552,7 @@ describe('TransactionFiltersComponent', () => {
           const box = input.getBoundingClientRect();
           expect(tags.querySelector<HTMLElement>('.mdc-notched-outline')!.getBoundingClientRect().height)
             .withContext(`in a ${width} px grid: the Tags outline, px`)
-            .toBeCloseTo(CHIP_LINE_PX + INPUT_LINE_PX + FIELD_PADDING_PX, 0);
+            .toBeCloseTo(chipLinePx() + INPUT_LINE_PX + FIELD_PADDING_PX, 0);
           expect(chip.left).withContext(`in a ${width} px grid: the chip's start, px, at the field's`).toBeCloseTo(infix.left, 0);
           expect(box.top).withContext(`in a ${width} px grid: the input's top, px, under the chip`).toBeGreaterThanOrEqual(chip.bottom);
           expect(box.left).withContext(`in a ${width} px grid: the input's start, px, at the field's`).toBeCloseTo(infix.left, 0);
@@ -3567,7 +3580,7 @@ describe('TransactionFiltersComponent', () => {
 
       expect(tags.querySelector<HTMLElement>('.mdc-notched-outline')!.getBoundingClientRect().height)
         .withContext('the Tags outline, px: one chip line')
-        .toBeCloseTo(CHIP_LINE_PX + FIELD_PADDING_PX, 0);
+        .toBeCloseTo(chipLinePx() + FIELD_PADDING_PX, 0);
       expect(box.top).withContext("the input's top, px, against the chip's bottom").toBeLessThan(chip.bottom);
       expect(box.left).withContext("the input's start, px, 8 px after the chip").toBeCloseTo(chip.right + 8, 0);
       expect(box.right).withContext("the input's end, px, at the field's").toBeCloseTo(infix.right, 0);
