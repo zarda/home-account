@@ -1,6 +1,7 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
 import {
@@ -23,13 +24,14 @@ import { CloudLLMProviderService } from '../../../core/services/cloud-llm-provid
 import { CurrencyService } from '../../../core/services/currency.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
 import { FirestoreService } from '../../../core/services/firestore.service';
+import { NotificationService } from '../../../core/services/notification.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import { SearchHistoryService } from '../../../core/services/search-history.service';
 import { StorageService } from '../../../core/services/storage.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { dayKey } from '../../../core/utils/transaction-date.utils';
 import { Transaction } from '../../../models';
-import { accessibleName, echoTranslation } from '../../../core/services/testing';
+import { accessibleName, echoTranslation, getDocumentAsOwner } from '../../../core/services/testing';
 import { silenceFirebaseWarnings } from '../../../core/services/testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
@@ -139,6 +141,10 @@ describe('SearchAnswerHistoryComponent (emulator smoke test)', () => {
     fixture.detectChanges();
   });
 
+  afterEach(() => {
+    TestBed.inject(MatSnackBar).dismiss();
+  });
+
   async function waitFor(condition: () => boolean, what: string): Promise<void> {
     for (let i = 0; i < 150; i++) {
       fixture.detectChanges();
@@ -183,12 +189,31 @@ describe('SearchAnswerHistoryComponent (emulator smoke test)', () => {
     expect(refreshed?.['query']).toBe('how much on food in august');
     expect(refreshed?.['scope']).toEqual({ startDate: '2026-08-01', endDate: '2026-08-31' });
 
+    const notifications = TestBed.inject(NotificationService);
+    const success = spyOn(notifications, 'success').and.callThrough();
+    const error = spyOn(notifications, 'error').and.callThrough();
     (fixture.nativeElement.querySelector('.history-delete') as HTMLButtonElement).click();
     await waitFor(
       () => fixture.componentInstance.history.answers().length === 0,
       'the record to disappear');
+    let stored: Awaited<ReturnType<typeof getDocumentAsOwner>> | undefined;
+    for (let i = 0; i < 150 && stored !== null; i++) {
+      stored = await getDocumentAsOwner(`users/${uid}/searchAnswers/ans-1`);
+      if (stored !== null) await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    expect(stored).withContext('the answer on the emulator, read past the client and its rules').toBeNull();
     const remaining = await getDocs(collection(firestore, `users/${uid}/searchAnswers`));
     expect(remaining.size).toBe(0);
+    await waitFor(() => success.calls.count() > 0, 'the notice that the answer was deleted');
+    expect(success.calls.allArgs().map(args => args[0]))
+      .withContext('the one success notice, raised once the answer was gone, naming it by its question')
+      .toEqual([echoTranslation('aiSearch.historyDeleted', { query: 'how much on food in august' })]);
+    expect(error.calls.count()).withContext('failure notices').toBe(0);
+    const shown = (): string =>
+      document.querySelector('.mat-mdc-snack-bar-container .mat-mdc-simple-snack-bar > .mat-mdc-snack-bar-label')?.textContent?.trim() ?? '';
+    await waitFor(
+      () => shown() === echoTranslation('aiSearch.historyDeleted', { query: 'how much on food in august' }),
+      'the notice on screen, in place of the one Refresh raised');
     expect((fixture.nativeElement.textContent as string)).toContain('aiSearch.historyEmpty');
   }, 30000);
 });

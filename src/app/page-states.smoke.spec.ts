@@ -13,7 +13,10 @@
  * they have (#589). The budget form, with the client's network off and the
  * app told it is offline, says its save waits for a connection, closes on
  * *Close* with word that the budget will be saved, and the budget reaches
- * the server once the connection is back (#588).
+ * the server once the connection is back (#588), with no second notice as it
+ * lands. Online, the same form says the budget was created once the write
+ * has landed, and a confirmed delete says it was deleted once the budget is
+ * gone from the server (#574).
  *
  * No catalog is served here, so every word read is its catalog key.
  *
@@ -24,6 +27,7 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
 import {
@@ -42,6 +46,7 @@ import { provideAppCharts } from './core/config/chart.config';
 import { provideAppDatepicker } from './core/config/datepicker.config';
 import { provideAppDialogs } from './core/config/dialog.config';
 import { AuthService } from './core/services/auth.service';
+import { BudgetFormComponent } from './features/budgets/budget-form/budget-form.component';
 import { BudgetService } from './core/services/budget.service';
 import { CurrencyService } from './core/services/currency.service';
 import { keptDeletesKey } from './core/services/pending-delete-store';
@@ -65,7 +70,7 @@ import { stripProviderKeys } from './core/services/testing/provider-keys';
 silenceFirebaseWarnings();
 stripProviderKeys();
 
-describe("a new account's pages: none yet, actions held at zero and a save that waits (emulator smoke test)", () => {
+describe("a new account's pages: none yet, actions held at zero, a save that waits and saves that say so (emulator smoke test)", () => {
   keepTheThemeWhereFound();
 
   const AUTH_URL = 'http://127.0.0.1:9099';
@@ -218,6 +223,30 @@ describe("a new account's pages: none yet, actions held at zero and a save that 
     input.dispatchEvent(new Event('blur'));
   }
 
+  const budgetForm = (): HTMLElement | null => document.querySelector<HTMLElement>('mat-dialog-container app-budget-form');
+  const budgetSubmit = (): HTMLButtonElement | null =>
+    budgetForm()?.querySelector<HTMLButtonElement>('mat-dialog-actions button[type="submit"]') ?? null;
+  const budgetCancel = (): HTMLButtonElement | null =>
+    budgetForm()?.querySelector<HTMLButtonElement>('mat-dialog-actions button[type="button"]') ?? null;
+  const notice = (): string => squeezed(document.querySelector('.mat-mdc-snack-bar-container'));
+
+  /**
+   * Opens the budget form from the open tab's Add Budget and fills it until
+   * its submit is enabled: `name`, the first category offered and `amount`.
+   */
+  async function fillNewBudget(page: HTMLElement, name: string, amount: string): Promise<void> {
+    page.querySelector<HTMLElement>('app-budgets .mat-mdc-tab-body-active .tab-header button')?.click();
+    await waitFor('the budget form, drawn with its submit', () => squeezed(budgetSubmit()) === 'budget.createBudget');
+    const form = budgetForm()!;
+    typeInto(form.querySelector<HTMLInputElement>('input[formcontrolname="name"]'), name);
+    form.querySelector<HTMLElement>('mat-select[formcontrolname="categoryId"] .mat-mdc-select-trigger')?.click();
+    await waitFor('the category options', () => !!document.querySelector('.mat-mdc-select-panel mat-option'));
+    document.querySelector<HTMLElement>('.mat-mdc-select-panel mat-option')!.click();
+    await waitFor('the category options, closed', () => !document.querySelector('.mat-mdc-select-panel mat-option'));
+    typeInto(form.querySelector<HTMLInputElement>('input[formcontrolname="amount"]'), amount);
+    await waitFor('the form valid, its submit enabled', () => budgetSubmit()?.disabled === false);
+  }
+
   beforeAll(() => {
     localStorage.setItem(
       RATES_CACHE_KEY,
@@ -246,6 +275,7 @@ describe("a new account's pages: none yet, actions held at zero and a save that 
       }
       if (page) {
         if (TestBed.inject(MatDialog).openDialogs.length > 0) await closeEveryDialog();
+        TestBed.inject(MatSnackBar).dismiss();
         await TestBed.inject(PendingDeleteService).flushBeforeSignOut();
         await TestBed.inject(CurrencyService).ensureRatesLoaded();
         await new Promise(resolve => setTimeout(resolve, 500));
@@ -427,24 +457,14 @@ describe("a new account's pages: none yet, actions held at zero and a save that 
       await waitFor("the shell's offline line, with its words", () => line().includes('shell.offline'));
       expect(pwa.isOnline()).withContext('the app, told it is offline by the window event').toBeFalse();
 
-      page.querySelector<HTMLElement>('app-budgets .mat-mdc-tab-body-active .tab-header button')?.click();
-      const formOf = (): HTMLElement | null => document.querySelector<HTMLElement>('mat-dialog-container app-budget-form');
-      const submit = (): HTMLButtonElement | null =>
-        formOf()?.querySelector<HTMLButtonElement>('mat-dialog-actions button[type="submit"]') ?? null;
-      const cancel = (): HTMLButtonElement | null =>
-        formOf()?.querySelector<HTMLButtonElement>('mat-dialog-actions button[type="button"]') ?? null;
-      await waitFor('the budget form, drawn with its submit', () => squeezed(submit()) === 'budget.createBudget');
-      const form = formOf()!;
+      const opened = spyOn(TestBed.inject(MatSnackBar), 'open').and.callThrough();
+      const messages = (): string[] => opened.calls.allArgs().map(args => args[0]);
+      await fillNewBudget(page, 'Offline groceries', '120');
+      const submit = budgetSubmit;
+      const cancel = budgetCancel;
+      const saving = TestBed.inject(MatDialog).openDialogs[0].componentInstance as BudgetFormComponent;
       expect(squeezed(cancel())).withContext('Cancel before a save').toBe('common.cancel');
       expect(submit()?.getAttribute('aria-busy')).withContext("the submit's aria-busy before a save").toBe('false');
-
-      typeInto(form.querySelector<HTMLInputElement>('input[formcontrolname="name"]'), 'Offline groceries');
-      form.querySelector<HTMLElement>('mat-select[formcontrolname="categoryId"] .mat-mdc-select-trigger')?.click();
-      await waitFor('the category options', () => !!document.querySelector('.mat-mdc-select-panel mat-option'));
-      document.querySelector<HTMLElement>('.mat-mdc-select-panel mat-option')!.click();
-      await waitFor('the category options, closed', () => !document.querySelector('.mat-mdc-select-panel mat-option'));
-      typeInto(form.querySelector<HTMLInputElement>('input[formcontrolname="amount"]'), '120');
-      await waitFor('the form valid, its submit enabled', () => submit()?.disabled === false);
 
       submit()!.click();
       await waitFor('the submit saying the save waits', () => squeezed(submit()) === 'common.savingWaiting', 15000, () => `"${squeezed(submit())}"`);
@@ -456,9 +476,9 @@ describe("a new account's pages: none yet, actions held at zero and a save that 
 
       cancel()!.click();
       await waitFor('the form, closed by Close', () => !document.querySelector('mat-dialog-container'));
-      await waitFor('the notice that the budget will be saved', () =>
-        squeezed(document.querySelector('.mat-mdc-snack-bar-container')).includes('budget.savedWhenOnline')
-      );
+      await waitFor('the notice that the budget will be saved', () => notice().includes('budget.savedWhenOnline'));
+      expect(messages()).withContext('the notices raised by the time the form has closed').toEqual(['budget.savedWhenOnline']);
+      expect(saving.isSubmitting()).withContext("the closed form's save, still waiting on its write").toBeTrue();
       expect(await listDocumentIdsAsOwner(budgetsPath)).withContext('budgets on the server once the form has closed, still offline').toEqual([]);
 
       await enableNetwork(firestore);
@@ -477,6 +497,87 @@ describe("a new account's pages: none yet, actions held at zero and a save that 
         .toBe(120);
       await waitFor("the shell's offline line, empty again", () => line() === '');
       await waitFor("the form's save, settled", () => !TestBed.inject(BudgetService).isLoading());
+      await waitFor("the closed form's own save, run to its end past where a save says what it saved", () => !saving.isSubmitting());
+      expect(messages())
+        .withContext('every notice of the case, once the write has landed with the form closed: the one Close raised, and no second one saying created')
+        .toEqual(['budget.savedWhenOnline']);
+      expect(notice()).withContext('the notice on screen, if one is still up').not.toContain('budget.created');
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    'says a budget was created once its write has landed, and deleted once a confirmed delete has taken it from the server',
+    async () => {
+      const { uid } = await bringOnline('budget-notices');
+      const budgetsPath = `users/${uid}/budgets`;
+      const page = await open('/budgets', 'app-budgets .mat-mdc-tab-body-active app-empty-state');
+      const budgets = TestBed.inject(BudgetService);
+      const order: string[] = [];
+      const snackBar = TestBed.inject(MatSnackBar);
+      const raise = snackBar.open.bind(snackBar);
+      spyOn(snackBar, 'open').and.callFake((...args: Parameters<MatSnackBar['open']>) => {
+        order.push(args[0]);
+        return raise(...args);
+      });
+      const create = budgets.createBudget.bind(budgets);
+      spyOn(budgets, 'createBudget').and.callFake(async (...args: Parameters<BudgetService['createBudget']>) => {
+        const id = await create(...args);
+        order.push('create resolved');
+        return id;
+      });
+      const remove = budgets.deleteBudget.bind(budgets);
+      spyOn(budgets, 'deleteBudget').and.callFake(async (...args: Parameters<BudgetService['deleteBudget']>) => {
+        await remove(...args);
+        order.push('delete resolved');
+      });
+
+      await fillNewBudget(page, 'Notice groceries', '80');
+      expect(await listDocumentIdsAsOwner(budgetsPath)).withContext('budgets on the server before the save').toEqual([]);
+      expect(order).withContext('notices before the save').toEqual([]);
+      budgetSubmit()!.click();
+      let ids: string[] = [];
+      await waitFor('the budget on the server', async () => {
+        ids = await listDocumentIdsAsOwner(budgetsPath);
+        return ids.length === 1;
+      });
+      const budgetPath = `${budgetsPath}/${ids[0]}`;
+      expect((await getDocumentAsOwner(budgetPath))?.['name']?.['stringValue']).withContext("the stored budget's name").toBe('Notice groceries');
+      await waitFor('the notice that the budget was created', () => notice().includes('budget.created'), 15000, notice);
+      expect(order).withContext('the write resolved, then its one notice').toEqual(['create resolved', 'budget.created']);
+      await waitFor('the form, closed by its save', () => !document.querySelector('mat-dialog-container'));
+
+      const menu = (): HTMLButtonElement | null => page.querySelector<HTMLButtonElement>('app-budget-progress-card .menu-btn');
+      await waitFor("the created budget's card, with its menu", () =>
+        squeezed(page.querySelector('app-budget-progress-card .budget-name')) === 'Notice groceries' && !!menu()
+      );
+      const trigger = menu()!;
+      trigger.focus();
+      pressKey(trigger, 'Enter', { legacyKeyCode: true });
+      await waitFor("the card's menu, open with focus in it", () =>
+        trigger.getAttribute('aria-expanded') === 'true' && !!document.activeElement?.closest('.mat-mdc-menu-panel')
+      );
+      const entry = document.querySelector<HTMLElement>('.mat-mdc-menu-panel .menu-item-destructive');
+      if (!entry) throw new Error("No Delete in the card's menu");
+      entry.focus();
+      pressKey(entry, 'Enter', { legacyKeyCode: true });
+      await waitFor('the confirm Delete, open', () => !!document.querySelector('mat-dialog-container mat-dialog-actions button'));
+      const answers = Array.from(document.querySelectorAll<HTMLButtonElement>('mat-dialog-container mat-dialog-actions button'));
+      expect(answers.map(button => button.textContent?.trim())).withContext("the confirm's two answers").toEqual(['common.cancel', 'common.delete']);
+      expect(await getDocumentAsOwner(budgetPath)).withContext('the budget, still stored while its delete is unconfirmed').not.toBeNull();
+      expect(order).withContext('notices while the delete is unconfirmed').toEqual(['create resolved', 'budget.created']);
+      answers[1].focus();
+      pressKey(answers[1], 'Enter', { legacyKeyCode: true });
+
+      await waitFor('the budget gone from the server', async () => (await getDocumentAsOwner(budgetPath)) === null);
+      await waitFor('the notice that the budget was deleted', () => notice().includes('budget.deleted'), 15000, notice);
+      expect(order)
+        .withContext('each write resolved, then its one notice')
+        .toEqual(['create resolved', 'budget.created', 'delete resolved', 'budget.deleted']);
+      expect(await listDocumentIdsAsOwner(budgetsPath)).withContext('budgets on the server once the delete has landed').toEqual([]);
+      await waitFor('the empty state again, the card gone', () =>
+        !!page.querySelector('app-budgets .mat-mdc-tab-body-active app-empty-state') && !page.querySelector('app-budget-progress-card')
+      );
     },
     CASE_TIMEOUT
   );
