@@ -58,6 +58,7 @@ import { MAX_RECEIPTS_PER_TRANSACTION } from '../../../core/services/storage.ser
 import { Transaction, Category, Goal, User } from '../../../models';
 import {
   AUDIT_SCHEMES,
+  FakeNotice,
   GLYPH_PROBE_COLOURS,
   accessibleName,
   catalogTranslationStub,
@@ -101,6 +102,17 @@ function attemptStub() {
   const service = jasmine.createSpyObj<ReceiptAttemptService>('ReceiptAttemptService', ['begin']);
   service.begin.and.returnValue(handle);
   return { service, handle };
+}
+
+/**
+ * The notification double both describes build the form over: the three
+ * tones, and a notice with an action that hands back a FakeNotice, as a save
+ * that closes the form raises one.
+ */
+function notificationsDouble(): jasmine.SpyObj<NotificationService> {
+  const double = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'info', 'withAction']);
+  double.withAction.and.callFake((message: string, action: string) => new FakeNotice(message, action));
+  return double;
 }
 
 /** Waits, a short while at most, for a condition a promise chain settles. */
@@ -217,7 +229,7 @@ describe('TransactionFormComponent', () => {
     ]);
     aiImport = jasmine.createSpyObj('AIImportService', ['importFromMultipleImages']);
     router = jasmine.createSpyObj('Router', ['navigate']);
-    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']);
+    notifications = notificationsDouble();
     strategy.hasAnyEngine.and.returnValue(true);
     strategy.canProcessNow.and.returnValue(true);
     strategy.canUseCloud.and.returnValue(true);
@@ -3106,7 +3118,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     await TestBed.configureTestingModule({
       imports: [TransactionFormComponent, ReactiveFormsModule],
       providers: [
-        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: NotificationService, useValue: notificationsDouble() },
         { provide: TransactionService, useValue: transactions },
         {
           provide: CategoryService,

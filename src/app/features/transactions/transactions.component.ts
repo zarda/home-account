@@ -285,6 +285,12 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * must not replay it.
    */
   private pendingOpenTxId: string | null = null;
+  /**
+   * The ?tx= the page was built with, until the route's first answer has
+   * carried it: that one is opened after the first window seed, and every
+   * ?tx= after it is opened where the page stands (see ngOnInit).
+   */
+  private arrivalTxId: string | null = null;
 
   initialDate = signal<Date | undefined>(undefined);
   showAll = signal<boolean>(false);
@@ -375,9 +381,14 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * no transactions: the filters panel emits its first filter set right after init and
    * onFiltersChanged seeds the window from it, while the window's isInitialLoading, true from the
    * start, keeps the spinner up in between.
+   *
+   * A `?tx=` that arrives while the page is already up, as a saved transaction's View sends from
+   * the notice when the reader is on this page, is opened in place: the window is seeded by then,
+   * so nothing waits for onFiltersChanged, and the parameter is stripped as the first one is.
    */
   ngOnInit(): void {
     this.pendingOpenTxId = this.route.snapshot.queryParamMap.get('tx');
+    this.arrivalTxId = this.pendingOpenTxId;
     if (this.pendingOpenTxId) {
       this.showAll.set(true);
       this.stripConsumedParams();
@@ -412,6 +423,15 @@ export class TransactionsComponent implements OnInit, OnDestroy {
         setTimeout(() => this.openAddDialog(), 100);
         this.stripConsumedParams();
       }
+      const tx = params['tx'];
+      if (!tx) return;
+      if (tx === this.arrivalTxId) {
+        this.arrivalTxId = null;
+        return;
+      }
+      this.stripConsumedParams();
+      void this.openLinkedTransaction(tx)
+        .catch(() => this.notifications.error(this.translationService.t('common.error')));
     });
   }
 
