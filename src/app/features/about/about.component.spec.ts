@@ -431,6 +431,47 @@ describe('AboutComponent', () => {
       expect(data.message).toBe('about.feedback.deleteMessage');
     });
 
+    describe('two entries of one category', () => {
+      const NAMES = {
+        en: ['Delete feedback 1 (Bug, 2026-08-15)', 'Delete feedback 2 (Bug, 2026-08-09)', 'Delete feedback 3 (Bug)'],
+        ja: [
+          '1番目のフィードバック（不具合、2026-08-15）を削除',
+          '2番目のフィードバック（不具合、2026-08-09）を削除',
+          '3番目のフィードバック（不具合）を削除',
+        ],
+        tc: ['刪除第 1 則意見回饋（錯誤回報，2026-08-15）', '刪除第 2 則意見回饋（錯誤回報，2026-08-09）', '刪除第 3 則意見回饋（錯誤回報）'],
+      } as const;
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`name their deletes apart by the day each was sent, and one not yet stamped by its place and category alone, in ${locale}`, () => {
+          const t = catalogTranslator(locale, { strict: true });
+          const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+          translation.t.and.callFake(catalogTranslator(locale));
+          const dateFormat = TestBed.inject(DateFormatService) as jasmine.SpyObj<DateFormatService>;
+          dateFormat.formatDate.and.callFake(stamp => (stamp as Timestamp).toDate().toISOString().slice(0, 10));
+          const sentOn = (day: number) => Timestamp.fromDate(new Date(Date.UTC(2026, 7, day, 12)));
+          mockFeedback.watchOwn.and.returnValue(of([
+            { ...entry, id: 'f1', createdAt: sentOn(15) },
+            { ...entry, id: 'f2', createdAt: sentOn(9) },
+            { ...entry, id: 'f3', createdAt: undefined },
+          ]));
+          fixture = TestBed.createComponent(AboutComponent);
+          fixture.detectChanges();
+
+          const names = Array.from(fixture.nativeElement.querySelectorAll('.feedback-item-delete'))
+            .map(button => accessibleName(button as HTMLElement));
+          const category = t('about.feedback.categoryBug');
+          expect(names).toEqual([
+            t('about.feedback.deleteLabelDated', { position: 1, category, date: '2026-08-15' }),
+            t('about.feedback.deleteLabelDated', { position: 2, category, date: '2026-08-09' }),
+            t('about.feedback.deleteLabel', { position: 3, category }),
+          ]);
+          expect(names).withContext('the words a reader hears').toEqual([...NAMES[locale]]);
+          expect(new Set(names).size).withContext('no two alike').toBe(3);
+        });
+      }
+    });
+
     describe('saying what was deleted', () => {
       const WORDS = {
         en: { dated: 'Feedback of 2026-08-15 deleted', undated: 'Feedback deleted', failed: "Couldn't delete your feedback" },
