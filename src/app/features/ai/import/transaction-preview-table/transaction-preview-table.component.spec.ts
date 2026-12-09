@@ -4184,6 +4184,75 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
         expect(accessibleName(remove()!)).withContext("what is left is the receipt's own country").toBe(proposedName);
       });
 
+      /** Opens the place's name and commits it as `text`, empty to take the name off. */
+      function rename(text: string): void {
+        nameTrigger()!.click();
+        fixture.detectChanges();
+        type(text);
+      }
+
+      it('reads suggested again once a name typed over a proposed place is emptied and the proposed country is what is left', () => {
+        draw(makeRow({ location: { name: 'Myeongdong', country: 'KR' } }));
+        rename('Insadong');
+        expect(accessibleName(remove()!)).withContext('renamed').toBe(addedName);
+
+        rename('');
+
+        expect(current().location).toEqual({ country: 'KR' });
+        expect(current().placeAddedOnCard).withContext('the typed name gone, the proposed country left').toBeUndefined();
+        expect(accessibleName(remove()!)).toBe(proposedName);
+      });
+
+      it('reads suggested once a typed name is emptied over a country that replaced a proposed one', () => {
+        draw(makeRow({ receiptCountry: 'KR' }));
+        rename('Market hall');
+        component.setCountry(current(), 'JP');
+        fixture.detectChanges();
+        expect(current().location).toEqual({ name: 'Market hall', country: 'JP' });
+
+        rename('');
+
+        expect(current().location).toEqual({ country: 'JP' });
+        expect(accessibleName(remove()!))
+          .withContext('a country changed from a proposed one stays suggested, as it does with no name typed')
+          .toBe(proposedName);
+      });
+
+      it('keeps the added name when a typed name is emptied over a country the reviewer gave the row, picked before the name or after it', () => {
+        draw(makeRow());
+        component.setCountry(current(), 'JP');
+        fixture.detectChanges();
+        rename('Market hall');
+        rename('');
+        expect(current().location).withContext('the country picked first').toEqual({ country: 'JP' });
+        expect(accessibleName(remove()!)).withContext('the country picked first').toBe(addedName);
+
+        draw(makeRow());
+        addPlace('Market hall');
+        component.setCountry(current(), 'JP');
+        fixture.detectChanges();
+        rename('');
+        expect(current().location).withContext('the country picked after the name').toEqual({ country: 'JP' });
+        expect(accessibleName(remove()!)).withContext('the country picked after the name').toBe(addedName);
+      });
+
+      it('forgets that the country was picked on the card when it is withdrawn or the place removed', () => {
+        draw(makeRow());
+        addPlace('Market hall');
+        component.setCountry(current(), 'JP');
+        fixture.detectChanges();
+        expect(current().countryPickedOnCard).withContext('picked').toBeTrue();
+        component.setCountry(current(), null);
+        fixture.detectChanges();
+        expect(current().countryPickedOnCard).withContext('withdrawn').toBeUndefined();
+
+        component.setCountry(current(), 'JP');
+        fixture.detectChanges();
+        remove()!.click();
+        fixture.detectChanges();
+        expect(current().countryPickedOnCard).withContext('the place removed').toBeUndefined();
+      });
+
       it("reads a merge's survivor by the row that gave it its place", () => {
         const typed = makeRow({ id: 'typed', description: 'Snacks', location: { name: 'Market hall' }, placeAddedOnCard: true });
         const bare = makeRow({ id: 'bare' });

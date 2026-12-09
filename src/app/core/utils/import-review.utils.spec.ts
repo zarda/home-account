@@ -1319,6 +1319,18 @@ describe('import-review.utils', () => {
         expect('placeAddedOnCard' in merged).toBeFalse();
       });
 
+      it("takes the mark of a country picked on the card with the place it is part of, and leaves it with a place left behind", () => {
+        const picked = { location: { name: 'Market hall', country: 'JP' }, placeAddedOnCard: true, countryPickedOnCard: true } as const;
+
+        const kept = mergeImportRows(target(), source(picked))!;
+        expect(kept.location).toEqual({ name: 'Market hall', country: 'JP' });
+        expect(kept.countryPickedOnCard).toBeTrue();
+
+        const left = mergeImportRows(target(proposed), source(picked))!;
+        expect(left.location).toEqual({ name: 'Myeongdong', country: 'KR' });
+        expect('countryPickedOnCard' in left).toBeFalse();
+      });
+
       it('carries no mark onto a survivor with no location, a receipt country alone under it', () => {
         const merged = mergeImportRows(target(), source({ receiptCountry: 'KR', placeAddedOnCard: true }))!;
 
