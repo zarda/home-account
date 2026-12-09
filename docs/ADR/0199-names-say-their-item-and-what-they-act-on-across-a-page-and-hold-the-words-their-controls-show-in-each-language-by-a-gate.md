@@ -750,6 +750,11 @@ them:
   it; the audit's
   [F53](../ui-audit/ledger-2026-11.md#f53-a-goals-checklist-fields-and-a-split-parts-fields-are-named-alike-on-every-row)
   drafts it, from the goal form as journey 132 read it on 28 November.
+  *Closed by
+  [0223](0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md):
+  each row's fields take a slotted `aria-label` that holds the label's words
+  and the row's place, and the sixth rule reads a field named by its
+  `<mat-label>` and fails a bare one.*
 - **The review card's type toggle names no item** (`typeToggleLabel`: the type
   alone), nor do its place and country buttons while unset (*Add a place
   name*, *Set country*), on every card alike. Each name is built in
@@ -762,6 +767,10 @@ them:
   {{description}}* would hold it.
 - **Two receipts of one shop, one day and one amount** still share their
   controls' names in the receipt manager (the audit's F29).
+  *Closed by
+  [0223](0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md):
+  rows of one shop, day, amount and currency add their place among those
+  rows to each control's name.*
 - **The chart legend's name joins its runs with an ASCII comma** in ja and tc
   too, as the audit's F16 records.
 

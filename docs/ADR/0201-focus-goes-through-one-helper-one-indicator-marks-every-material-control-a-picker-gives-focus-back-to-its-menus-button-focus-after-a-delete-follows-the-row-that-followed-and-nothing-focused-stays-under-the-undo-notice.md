@@ -936,6 +936,10 @@ and the calendar button still named *Select Month* with *Oct 2026* chosen
 - **The period selector's calendar button names no chosen period.** Focus
   returns to a button named *Select Month* with *Oct 2026* chosen: filed as
   [F36 of the audit ledger](../ui-audit/ledger-2026-11.md#f36-the-period-selectors-calendar-button-names-no-chosen-period).
+  *Closed by
+  [0223](0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md):
+  the button is named for what it opens, *Choose a month or year*, and is
+  described by the chip while a period is chosen.*
 - **The filters' Custom pickers hang from hidden inputs**, as the period
   selector's did before the audit moved them: filed as
   [F32](../ui-audit/ledger-2026-11.md#f32-the-filters-custom-pickers-hang-from-a-hidden-input).
