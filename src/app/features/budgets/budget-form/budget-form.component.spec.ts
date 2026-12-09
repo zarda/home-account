@@ -28,6 +28,7 @@ import {
   chooseOption,
   contentWidthPx,
   eachOptionState,
+  echoTranslation,
   expectPainted,
   expectToken,
   iconBox,
@@ -590,6 +591,105 @@ describe('BudgetFormComponent', () => {
     });
   });
 
+  describe('saying what was saved', () => {
+    const LOCALES: readonly SupportedLocale[] = ['en', 'ja', 'tc'];
+    const WORDS = {
+      en: { created: 'Budget Groceries created', saved: 'Budget Groceries saved' },
+      ja: { created: '予算「Groceries」を作成しました。', saved: '予算「Groceries」を保存しました。' },
+      tc: { created: '已建立預算「Groceries」。', saved: '已儲存預算「Groceries」。' },
+    } as const;
+    let notifications: jasmine.SpyObj<NotificationService>;
+
+    async function open(data: BudgetFormDialogData, locale?: SupportedLocale): Promise<void> {
+      await setupTestBed(data);
+      if (locale) mockTranslationService.t.and.callFake(catalogTranslator(locale));
+      else mockTranslationService.t.and.callFake(echoTranslation);
+      notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+      fixture = TestBed.createComponent(BudgetFormComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      component.form.patchValue({ name: '  Groceries ', categoryId: 'cat1', amount: 100 });
+    }
+
+    it("an add that closes the form raises one success, Created with the budget's own name, trimmed", async () => {
+      await open({ mode: 'add' });
+
+      await component.onSubmit();
+
+      expect(notifications.success).toHaveBeenCalledOnceWith(echoTranslation('budget.created', { name: 'Groceries' }));
+      expect(mockDialogRef.close).toHaveBeenCalledBefore(notifications.success);
+      expect(notifications.error).not.toHaveBeenCalled();
+    });
+
+    it('an edit raises Saved with the name as it now reads, not the name it had', async () => {
+      await open({ mode: 'edit', budget: createMockBudget() });
+
+      await component.onSubmit();
+
+      expect(notifications.success).toHaveBeenCalledOnceWith(echoTranslation('budget.saved', { name: 'Groceries' }));
+    });
+
+    for (const locale of LOCALES) {
+      it(`reads an add's notice from the catalog, in ${locale}`, async () => {
+        await open({ mode: 'add' }, locale);
+
+        await component.onSubmit();
+
+        expect(notifications.success.calls.allArgs()).toEqual([[WORDS[locale].created]]);
+      });
+
+      it(`reads an edit's notice from the catalog, in ${locale}`, async () => {
+        await open({ mode: 'edit', budget: createMockBudget() }, locale);
+
+        await component.onSubmit();
+
+        expect(notifications.success.calls.allArgs()).toEqual([[WORDS[locale].saved]]);
+      });
+    }
+
+    it('a failed save raises the error alone', async () => {
+      await open({ mode: 'add' });
+      mockBudgetService.createBudget.and.rejectWith(new Error('permission-denied'));
+      spyOn(console, 'error');
+
+      await component.onSubmit();
+
+      expect(notifications.error).toHaveBeenCalledOnceWith('common.error');
+      expect(notifications.success).not.toHaveBeenCalled();
+    });
+
+    it('Cancel raises no success', async () => {
+      await open({ mode: 'add' });
+
+      component.onCancel();
+
+      expect(notifications.success).not.toHaveBeenCalled();
+    });
+
+    it('a save that lands after Cancel closed the waiting form raises nothing more', async () => {
+      await setupTestBed({ mode: 'add' });
+      mockTranslationService.t.and.callFake(echoTranslation);
+      TestBed.overrideProvider(PwaService, { useValue: { isOnline: signal(false) } });
+      let land!: (id: string) => void;
+      mockBudgetService.createBudget.and.returnValue(new Promise<string>(resolve => (land = resolve)));
+      notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+      fixture = TestBed.createComponent(BudgetFormComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      component.form.patchValue({ name: 'Groceries', categoryId: 'cat1', amount: 100 });
+      const saving = component.onSubmit();
+      fixture.detectChanges();
+
+      component.onCancel();
+      land('budget-1');
+      await saving;
+
+      expect(notifications.info).toHaveBeenCalledOnceWith('budget.savedWhenOnline');
+      expect(notifications.success).not.toHaveBeenCalled();
+      expect(mockDialogRef.close.calls.allArgs()).toEqual([[false], [true]]);
+    });
+  });
+
   describe('onCancel', () => {
     beforeEach(async () => {
       await setupTestBed({ mode: 'add' });
@@ -1032,7 +1132,7 @@ describe('BudgetFormComponent', () => {
       expect(announcer.announce.calls.allArgs()).toEqual([[WAITING]]);
     });
 
-    it('closes with the result, and no notice, when the write lands with the form still open', async () => {
+    it('closes with the result, saying what was saved and nothing of waiting, when the write lands with the form still open', async () => {
       await open(false);
       press(save());
 
@@ -1042,6 +1142,7 @@ describe('BudgetFormComponent', () => {
 
       expect(mockDialogRef.close).toHaveBeenCalledOnceWith(true);
       expect(notifications.info).not.toHaveBeenCalled();
+      expect(notifications.success).toHaveBeenCalledOnceWith('Budget Groceries created');
       expect(save().getAttribute('aria-busy')).toBe('false');
       expect(accessibleName(save())).toBe('Create Budget');
       expect(cancel().textContent?.trim()).toBe('Cancel');

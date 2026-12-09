@@ -490,6 +490,61 @@ describe('TransactionsComponent', () => {
         .toHaveBeenCalledWith('tx-42');
     }));
 
+    it('opens a tx that arrives with the page already up where the page stands, and strips it', fakeAsync(() => {
+      const txn = createTransaction({ id: 'tx-7' });
+      transactionService.getTransactionOnce.and.resolveTo(txn);
+      windowSource.isInLoadedRange.and.returnValue(true);
+      const fixture = build();
+      fixture.detectChanges();
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+
+      expect(windowSource.requestScrollTo).toHaveBeenCalledWith('tx-7');
+      expect(dialog.open).toHaveBeenCalledWith(TransactionFormComponent, jasmine.objectContaining({
+        data: { mode: 'edit', transaction: txn },
+      }));
+      expect(router.navigate).toHaveBeenCalledOnceWith([], jasmine.objectContaining({
+        queryParams: { tx: null, action: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      }));
+    }));
+
+    it("leaves the arrival's tx to the first window seed when the route's first answer carries it, and opens it again when it arrives later", fakeAsync(() => {
+      const txn = createTransaction({ id: 'tx-9' });
+      transactionService.getTransactionOnce.and.resolveTo(txn);
+      routeSnapshotParams = { tx: 'tx-9' };
+      const fixture = build();
+      fixture.detectChanges();
+
+      queryParams$.next({ tx: 'tx-9' });
+      tick();
+      expect(transactionService.getTransactionOnce).withContext('before the window is seeded').not.toHaveBeenCalled();
+      expect(router.navigate).toHaveBeenCalledTimes(1);
+
+      fixture.componentInstance.onFiltersChanged({});
+      tick();
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+
+      queryParams$.next({});
+      queryParams$.next({ tx: 'tx-9' });
+      tick();
+      expect(dialog.open).withContext('the same row, asked for again').toHaveBeenCalledTimes(2);
+    }));
+
+    it('says so when a tx that arrives later cannot be read', fakeAsync(() => {
+      transactionService.getTransactionOnce.and.rejectWith(new Error('offline'));
+      const fixture = build();
+      fixture.detectChanges();
+
+      queryParams$.next({ tx: 'tx-err' });
+      tick();
+
+      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(dialog.open).not.toHaveBeenCalled();
+    }));
+
     it('widens to all dates when arriving with a tx target', () => {
       routeSnapshotParams = { tx: 'tx-9' };
       const fixture = build();

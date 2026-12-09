@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Component, EnvironmentInjector, NgZone, createEnvironmentInjector, signal } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { PendingDeleteOutcome, PendingDeleteService, SIGN_OUT_WAIT_MS, UNDO_WINDOW_MS } from './pending-delete.service';
 import { NotificationService } from './notification.service';
 import { TransactionService } from './transaction.service';
@@ -1298,6 +1299,60 @@ describe('PendingDeleteService', () => {
       await expectAsync(outcome).toBeResolvedTo('undone');
       expect(await heldBy(false)).withContext('taken back').toBeFalse();
     });
+  });
+});
+
+describe("PendingDeleteService, under the real notices: a saved transaction's notice in the Undo's place", () => {
+  let deleteTransaction: jasmine.Spy<(id: string) => Promise<void>>;
+
+  beforeEach(() => {
+    localStorage.removeItem(keptDeletesKey('user-1'));
+    deleteTransaction = jasmine.createSpy('deleteTransaction').and.resolveTo();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: TransactionService, useValue: { deleteTransaction } },
+        {
+          provide: AuthService,
+          useValue: { userId: signal<string | null>('user-1'), currentUser: signal<User | null>(null), stillSignedInAs: () => true },
+        },
+        { provide: AnnouncerService, useValue: { announce: jasmine.createSpy('announce') } },
+        { provide: TranslationService, useValue: { t } },
+        { provide: LOCK_MANAGER, useValue: null },
+        provideNoMotion(),
+      ],
+    });
+  });
+
+  afterEach(async () => {
+    TestBed.inject(MatSnackBar).dismiss();
+    await nextTask();
+    localStorage.removeItem(keptDeletesKey('user-1'));
+  });
+
+  const notices = (): string[] =>
+    Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-snack-bar-container [matSnackBarLabel]'))
+      .map(label => label.textContent?.trim() ?? '');
+
+  /** Waits, a short while at most, for a condition the snack bar's hand-over settles. */
+  async function until(done: () => boolean): Promise<void> {
+    const deadline = Date.now() + 2000;
+    while (!done() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 5));
+  }
+
+  it('shows in place of the Undo, and the delete the Undo held is made final, never taken back', async () => {
+    const service = TestBed.inject(PendingDeleteService);
+    const outcome = service.defer(createTransaction({ id: 'txn-coffee', description: 'Coffee' }));
+    await until(() => notices().length === 1);
+    expect(deleteTransaction).withContext('while the Undo is up').not.toHaveBeenCalled();
+
+    TestBed.inject(NotificationService).withAction('Added Lunch', 'View', { durationMs: 3000 });
+    await until(() => deleteTransaction.calls.count() > 0);
+
+    expect(deleteTransaction).toHaveBeenCalledOnceWith('txn-coffee');
+    await expectAsync(outcome).toBeResolvedTo('deleted');
+    await until(() => notices().length === 1 && notices()[0] === 'Added Lunch');
+    expect(notices()).toEqual(['Added Lunch']);
+    expect(service.undoWaiting()).withContext('nothing is left to take back').toBeFalse();
   });
 });
 
