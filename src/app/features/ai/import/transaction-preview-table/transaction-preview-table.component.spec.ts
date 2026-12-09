@@ -4036,6 +4036,207 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
 
       expect(addTrigger()).toBeNull();
     });
+
+    describe("the chip's remove says whose place it takes away", () => {
+      const remove = () => fixture.nativeElement.querySelector('.extra-chip .extra-remove') as HTMLButtonElement | null;
+      const proposedName = 'import.removeLocation:{"description":"Coffee Shop"}';
+      const addedName = 'import.removeTypedLocation:{"description":"Coffee Shop"}';
+      const current = () => component.transactions[0];
+
+      /** Hands the rows in as the wizard does, and each edit's rows back in, so a direct call redraws too. */
+      function draw(...rows: CategorizedImportTransaction[]): void {
+        component.categories = [];
+        fixture.componentRef.setInput('transactions', rows);
+        fixture.detectChanges();
+      }
+
+      beforeEach(() => {
+        component.transactionsUpdated.subscribe(next => fixture.componentRef.setInput('transactions', next));
+      });
+
+      function addPlace(text: string): void {
+        addTrigger()!.click();
+        fixture.detectChanges();
+        type(text);
+      }
+
+      it('names a place typed through Add location as the one the reviewer added, by its row', () => {
+        draw(makeRow());
+        expect(remove()).withContext('a row with no place has no chip').toBeNull();
+
+        addPlace('Market hall');
+
+        expect(current().location).toEqual({ name: 'Market hall' });
+        expect(current().placeAddedOnCard).toBeTrue();
+        expect(accessibleName(remove()!)).toBe(addedName);
+      });
+
+      it('keeps the suggested name on a place the import proposed, and on a receipt country alone', () => {
+        draw(makeRow({ location: { name: 'Myeongdong', country: 'KR' } }));
+        expect(accessibleName(remove()!)).withContext('a proposed place').toBe(proposedName);
+
+        draw(makeRow({ receiptCountry: 'KR' }));
+        expect(accessibleName(remove()!)).withContext('a receipt country').toBe(proposedName);
+      });
+
+      it('switches to the added name once a proposed place is renamed', () => {
+        draw(makeRow({ location: { name: 'Myeongdong', country: 'KR' } }));
+
+        nameTrigger()!.click();
+        fixture.detectChanges();
+        type('Insadong');
+
+        expect(current().location).toEqual({ name: 'Insadong', country: 'KR' });
+        expect(current().placeAddedOnCard).toBeTrue();
+        expect(accessibleName(remove()!)).toBe(addedName);
+      });
+
+      it('leaves a proposed place proposed when its name is opened and committed unchanged', () => {
+        draw(makeRow({ location: { name: 'Myeongdong', country: 'KR' } }));
+
+        nameTrigger()!.click();
+        fixture.detectChanges();
+        type('Myeongdong');
+
+        expect('placeAddedOnCard' in current()).toBeFalse();
+        expect(accessibleName(remove()!)).toBe(proposedName);
+      });
+
+      it('forgets the mark when the place is removed, and reads added again for a place added after', () => {
+        draw(makeRow({ location: { name: 'Myeongdong', country: 'KR' } }));
+
+        remove()!.click();
+        fixture.detectChanges();
+        expect(current().placeAddedOnCard).withContext('nothing added on a row with no place').toBeUndefined();
+        addPlace('Market hall');
+        expect(accessibleName(remove()!)).withContext('removed, then added').toBe(addedName);
+
+        remove()!.click();
+        fixture.detectChanges();
+        expect(current().location).toBeUndefined();
+        expect(current().placeAddedOnCard).withContext('the mark goes with the place it marked').toBeUndefined();
+      });
+
+      it('reads added for a country given to a row with no place and no receipt country', () => {
+        const row = makeRow();
+        draw(row);
+
+        component.setCountry(row, 'JP');
+        fixture.detectChanges();
+
+        expect(current().location).toEqual({ country: 'JP' });
+        expect(current().placeAddedOnCard).toBeTrue();
+        expect(accessibleName(remove()!)).toBe(addedName);
+      });
+
+      it('stays suggested when only the country changes, under a receipt country or on a proposed place', () => {
+        const concluded = makeRow({ receiptCountry: 'KR' });
+        draw(concluded);
+        component.setCountry(concluded, 'JP');
+        fixture.detectChanges();
+        expect(current().location).toEqual({ country: 'JP' });
+        expect('placeAddedOnCard' in current()).withContext('a receipt country replaced').toBeFalse();
+        expect(accessibleName(remove()!)).withContext('a receipt country replaced').toBe(proposedName);
+
+        const placed = makeRow({ location: { name: 'Myeongdong', country: 'KR' } });
+        draw(placed);
+        component.setCountry(placed, 'JP');
+        fixture.detectChanges();
+        expect(current().location).toEqual({ name: 'Myeongdong', country: 'JP' });
+        expect('placeAddedOnCard' in current()).withContext("a proposed place's country changed").toBeFalse();
+        expect(accessibleName(remove()!)).withContext("a proposed place's country changed").toBe(proposedName);
+      });
+
+      it('keeps the added name while the added place stands, through a country picked and withdrawn', () => {
+        draw(makeRow());
+        addPlace('Market hall');
+
+        component.setCountry(current(), 'JP');
+        fixture.detectChanges();
+        expect(accessibleName(remove()!)).withContext('a country picked under it').toBe(addedName);
+
+        component.setCountry(current(), null);
+        fixture.detectChanges();
+        expect(current().location?.name).toBe('Market hall');
+        expect(accessibleName(remove()!)).withContext('the country withdrawn').toBe(addedName);
+      });
+
+      it('forgets the mark when a withdrawal or an emptied name takes the location off the row', () => {
+        const row = makeRow();
+        draw(row);
+        component.setCountry(row, 'JP');
+        fixture.detectChanges();
+        component.setCountry(current(), null);
+        fixture.detectChanges();
+        expect(current().location).withContext('the hand-given country withdrawn').toBeUndefined();
+        expect(current().placeAddedOnCard).withContext('the hand-given country withdrawn').toBeUndefined();
+
+        draw(makeRow({ receiptCountry: 'KR' }));
+        nameTrigger()!.click();
+        fixture.detectChanges();
+        type('Market hall');
+        expect(accessibleName(remove()!)).withContext('a name typed over a receipt country').toBe(addedName);
+        nameTrigger()!.click();
+        fixture.detectChanges();
+        type('');
+        expect(current().location).withContext('the name emptied').toBeUndefined();
+        expect(current().receiptCountry).withContext('the receipt country stands').toBe('KR');
+        expect(accessibleName(remove()!)).withContext("what is left is the receipt's own country").toBe(proposedName);
+      });
+
+      it("reads a merge's survivor by the row that gave it its place", () => {
+        const typed = makeRow({ id: 'typed', description: 'Snacks', location: { name: 'Market hall' }, placeAddedOnCard: true });
+        const bare = makeRow({ id: 'bare' });
+        draw(typed, bare);
+
+        component.mergeInto(typed, bare);
+        fixture.detectChanges();
+
+        expect(component.transactions.map(t => t.id)).toEqual(['bare']);
+        expect(current().location).toEqual({ name: 'Market hall' });
+        expect(accessibleName(remove()!)).withContext("the source's added place").toBe(addedName);
+
+        const proposed = makeRow({ id: 'proposed', location: { name: 'Myeongdong', country: 'KR' } });
+        const other = makeRow({ id: 'other', description: 'Snacks', location: { name: 'Market hall' }, placeAddedOnCard: true });
+        draw(proposed, other);
+
+        component.mergeInto(other, proposed);
+        fixture.detectChanges();
+
+        expect(current().location).toEqual({ name: 'Myeongdong', country: 'KR' });
+        expect(accessibleName(remove()!)).withContext("the target's proposed place kept").toBe(proposedName);
+      });
+
+      const names = {
+        en: ['Remove the location you added from Coffee Shop', 'Remove the suggested location from Coffee Shop'],
+        ja: ['Coffee Shopから追加した場所を削除', 'Coffee Shopから提案された場所を削除'],
+        tc: ['從「Coffee Shop」移除您新增的地點', '從「Coffee Shop」移除建議的地點'],
+      } as const;
+      const suggested = { en: 'suggested', ja: '提案', tc: '建議' } as const;
+      for (const l of ['en', 'ja', 'tc'] as const) {
+        it(`names an added place's remove and a proposed place's apart, each by its row, in ${l}`, () => {
+          const words = catalogTranslator(l, { strict: true });
+          const translation = TestBed.inject(TranslationService);
+          spyOn(translation, 't').and.callFake(catalogTranslator(l));
+          Object.assign(translation, { getIntlLocale: () => INTL_LOCALES[l] });
+          draw(makeRow());
+
+          addPlace('Market hall');
+          const added = accessibleName(remove()!);
+          draw(makeRow({ location: { name: 'Myeongdong', country: 'KR' } }));
+          const proposed = accessibleName(remove()!);
+
+          expect([added, proposed]).withContext('pinned').toEqual([...names[l]]);
+          const description = words('common.quotedName', { name: 'Coffee Shop' });
+          expect([added, proposed]).toEqual([
+            words('import.removeTypedLocation', { description }),
+            words('import.removeLocation', { description }),
+          ]);
+          expect(added).withContext('an added place is not called suggested').not.toContain(suggested[l]);
+          expect(proposed).withContext('a proposed place still is').toContain(suggested[l]);
+        });
+      }
+    });
   });
 
   describe('adding a row by hand', () => {
