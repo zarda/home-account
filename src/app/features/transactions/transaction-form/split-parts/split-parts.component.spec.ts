@@ -11,9 +11,13 @@ import { Category, SplitPart } from '../../../../models';
 import {
   AUDIT_SCHEMES,
   GLYPH_PROBE_COLOURS,
+  accessibleName,
+  catalogTranslationStub,
+  catalogTranslator,
   chooseOption,
   createCategory,
   eachOptionState,
+  holdsShownWords,
   paintedBackground,
   paintedColor,
   ratio,
@@ -204,6 +208,66 @@ describe('SplitPartsComponent', () => {
         }
       });
     }
+  });
+
+  describe("a part's two fields", () => {
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`are named by the label each shows and the part's place, six names apart, in ${locale}`, () => {
+        const words = catalogTranslator(locale, { strict: true });
+        TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+        render();
+        host.parts.set([
+          { categoryId: 'cat-food', amount: 30 },
+          { categoryId: 'cat-home', amount: 20 },
+          { categoryId: '', amount: 0 },
+        ]);
+        fixture.detectChanges();
+        const fields = rows().map(row =>
+          Array.from(row.querySelectorAll<HTMLElement>('mat-form-field')).map(field => ({
+            name: accessibleName(field.querySelector('mat-select, input')!),
+            shown: field.querySelector('.mdc-floating-label')?.textContent?.trim() ?? '',
+          }))
+        );
+
+        expect(fields.map(row => row.map(field => field.shown)))
+          .withContext('the labels the three rows show')
+          .toEqual([1, 2, 3].map(() => [words('transactions.splitPartCategory'), words('transactions.splitPartAmount')]));
+        expect(fields.map(row => row.map(field => field.name)))
+          .withContext('the names the three rows read')
+          .toEqual([1, 2, 3].map(position => [
+            words('transactions.splitPartCategoryLabel', { position }),
+            words('transactions.splitPartAmountLabel', { position }),
+          ]));
+        expect(new Set(fields.flat().map(field => field.name)).size).withContext('names that differ').toBe(6);
+        fields.forEach((row, index) => {
+          for (const { name, shown } of row) {
+            expect(holdsShownWords(name, shown, locale)).withContext(`"${name}" holds "${shown}" whole`).toBeTrue();
+            expect(name).withContext(`"${name}" says its place`).toContain(String(index + 1));
+          }
+        });
+      });
+    }
+
+    it('names the category select on its combobox, which no longer points at the label and the value', () => {
+      render();
+      host.parts.set([
+        { categoryId: 'cat-food', amount: 30 },
+        { categoryId: 'cat-home', amount: 20 },
+      ]);
+      fixture.detectChanges();
+      const selects = rows().map(row => row.querySelector<HTMLElement>('mat-select')!);
+
+      expect(selects.map(el => el.getAttribute('role'))).toEqual(['combobox', 'combobox']);
+      expect(selects.map(el => el.getAttribute('aria-label'))).toEqual([
+        'transactions.splitPartCategoryLabel{"position":1}',
+        'transactions.splitPartCategoryLabel{"position":2}',
+      ]);
+      expect(selects.map(el => el.hasAttribute('aria-labelledby'))).toEqual([false, false]);
+      expect([0, 1].map(index => amountInput(index).getAttribute('aria-label'))).toEqual([
+        'transactions.splitPartAmountLabel{"position":1}',
+        'transactions.splitPartAmountLabel{"position":2}',
+      ]);
+    });
   });
 
   describe('removing a part', () => {
