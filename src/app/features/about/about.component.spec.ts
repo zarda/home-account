@@ -11,6 +11,7 @@ import { AccessibilityService } from '../../core/services/accessibility.service'
 import { AuthService } from '../../core/services/auth.service';
 import { DateFormatService } from '../../core/services/date-format.service';
 import { FeedbackService } from '../../core/services/feedback.service';
+import { NotificationService } from '../../core/services/notification.service';
 import { OnboardingService } from '../../core/services/onboarding.service';
 import { PageArrivalService } from '../../core/services/page-arrival.service';
 import { PwaService } from '../../core/services/pwa.service';
@@ -53,6 +54,7 @@ describe('AboutComponent', () => {
   let fixture: ComponentFixture<AboutComponent>;
   let mockDialog: jasmine.SpyObj<MatDialog>;
   let mockFeedback: jasmine.SpyObj<FeedbackService>;
+  let notifications: jasmine.SpyObj<NotificationService>;
   let mockOnboarding: jasmine.SpyObj<OnboardingService>;
   let mockPwa: PwaStub;
 
@@ -67,6 +69,7 @@ describe('AboutComponent', () => {
     ]);
     mockFeedback.watchOwn.and.returnValue(of([]));
     mockFeedback.delete.and.resolveTo();
+    notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'info']);
     const dateFormat = jasmine.createSpyObj<DateFormatService>('DateFormatService', ['formatDate']);
     dateFormat.formatDate.and.returnValue('2026-08-15');
     mockOnboarding = jasmine.createSpyObj<OnboardingService>('OnboardingService', ['show']);
@@ -84,6 +87,7 @@ describe('AboutComponent', () => {
         { provide: TranslationService, useValue: translation },
         { provide: MatDialog, useValue: mockDialog },
         { provide: FeedbackService, useValue: mockFeedback },
+        { provide: NotificationService, useValue: notifications },
         { provide: DateFormatService, useValue: dateFormat },
         { provide: OnboardingService, useValue: mockOnboarding },
         { provide: AuthService, useValue: { userId: () => 'user-1' } },
@@ -645,6 +649,10 @@ describe("AboutComponent, focus after a sent entry's delete, confirmed in the ap
       providers: [
         { provide: TranslationService, useValue: createTranslationStub() },
         { provide: FeedbackService, useValue: { watchOwn: () => sent.asObservable(), delete: deleteEntry } },
+        {
+          provide: NotificationService,
+          useValue: jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'info']),
+        },
         { provide: DateFormatService, useValue: dateFormat },
         { provide: OnboardingService, useValue: jasmine.createSpyObj<OnboardingService>('OnboardingService', ['show']) },
         { provide: AuthService, useValue: { userId: () => 'user-1' } },
@@ -718,6 +726,10 @@ describe('AboutComponent, a link that names the feedback card (real template)', 
       providers: [
         { provide: TranslationService, useValue: createTranslationStub() },
         { provide: FeedbackService, useValue: { watchOwn: () => of([]), delete: () => Promise.resolve() } },
+        {
+          provide: NotificationService,
+          useValue: jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'info']),
+        },
         { provide: DateFormatService, useValue: { formatDate: () => '2026-08-15' } },
         { provide: OnboardingService, useValue: { show: () => undefined } },
         { provide: AuthService, useValue: { userId: () => 'user-1' } },

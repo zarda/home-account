@@ -392,6 +392,7 @@
     "savedWhenOnline": "Your budget will be saved when you're back online.",
     "created": "Budget {{name}} created",
     "saved": "Budget {{name}} saved",
+    "deleted": "Budget {{name}} deleted",
     "deleteBudget": "Delete Budget",
     "deleteConfirmMessage": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone.",
     "noBudgets": "No budgets set",
@@ -1287,6 +1288,8 @@
     "historyDeleteTitle": "Delete this answer?",
     "historyDeleteMessage": "This removes the stored answer only — no transactions are affected.",
     "historyDeleteLabel": "Delete {{query}} ({{date}})",
+    "historyDeleted": "Deleted {{query}}",
+    "historyDeleteFailed": "Couldn't delete {{query}}",
     "historyRefreshLabel": "Refresh {{query}} ({{date}})",
     "historyPageTitle": "Smart Search history",
     "historyEmpty": "No saved answers yet",
@@ -1802,6 +1805,9 @@
       "deleteLabel": "Delete feedback {{position}} ({{category}})",
       "deleteTitle": "Delete this feedback?",
       "deleteMessage": "This removes your stored copy. The message was already emailed to the developer and cannot be unsent.",
+      "deleted": "Feedback of {{date}} deleted",
+      "deletedUndated": "Feedback deleted",
+      "deleteFailed": "Couldn't delete your feedback",
       "loadFailed": "Your sent feedback could not be loaded."
     }
   },

@@ -350,6 +350,7 @@
     "savedWhenOnline": "予算は接続が戻ると保存されます。",
     "created": "予算「{{name}}」を作成しました。",
     "saved": "予算「{{name}}」を保存しました。",
+    "deleted": "予算「{{name}}」を削除しました。",
     "deleteBudget": "予算を削除",
     "deleteConfirmMessage": "「{{name}}」を削除してもよろしいですか？この操作は取り消せません。",
     "noBudgets": "予算が設定されていません",
@@ -1194,6 +1195,8 @@
     "historyDeleteTitle": "この回答を削除しますか？",
     "historyDeleteMessage": "保存された回答のみ削除されます。取引には影響しません。",
     "historyDeleteLabel": "「{{query}}」（{{date}}）を削除",
+    "historyDeleted": "「{{query}}」を削除しました。",
+    "historyDeleteFailed": "「{{query}}」を削除できませんでした。",
     "historyRefreshLabel": "「{{query}}」（{{date}}）を更新",
     "historyPageTitle": "スマート検索の履歴",
     "historyEmpty": "保存された回答はまだありません",
@@ -1661,6 +1664,9 @@
       "deleteLabel": "{{position}}番目のフィードバック（{{category}}）を削除",
       "deleteTitle": "このフィードバックを削除しますか？",
       "deleteMessage": "保存されている控えを削除します。メッセージは開発者にすでにメールで送信されており、取り消すことはできません。",
+      "deleted": "{{date}}のフィードバックを削除しました。",
+      "deletedUndated": "フィードバックを削除しました。",
+      "deleteFailed": "フィードバックを削除できませんでした。",
       "loadFailed": "送信済みのフィードバックを読み込めませんでした。"
     }
   },

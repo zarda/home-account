@@ -32,6 +32,7 @@ import {
 import { AuthService } from '../../core/services/auth.service';
 import { DateFormatService } from '../../core/services/date-format.service';
 import { FeedbackService } from '../../core/services/feedback.service';
+import { NotificationService } from '../../core/services/notification.service';
 import { OnboardingService } from '../../core/services/onboarding.service';
 import { PageArrivalService } from '../../core/services/page-arrival.service';
 import { PwaService } from '../../core/services/pwa.service';
@@ -69,6 +70,7 @@ export const ABOUT_SECTIONS = ['feedback'] as const;
 export class AboutComponent implements OnInit, OnDestroy {
   private dialog = inject(MatDialog);
   private feedbackService = inject(FeedbackService);
+  private notifications = inject(NotificationService);
   private authService = inject(AuthService);
   private dateFormat = inject(DateFormatService);
   private translationService = inject(TranslationService);
@@ -191,6 +193,12 @@ export class AboutComponent implements OnInit, OnDestroy {
    *
    * No local list surgery — `watchOwn` is live, so the row leaves on its own
    * once the document does.
+   *
+   * Once the delete has landed a notice says the entry went, by the day it
+   * was sent, which its row shows, or with no day for an entry not yet
+   * stamped; a delete that fails says so. The row is marked as leaving before
+   * the delete is awaited, so focus is handed on as the row goes, whichever
+   * comes first.
    */
   deleteFeedback(entry: FeedbackEntry): void {
     const data: ConfirmDialogData = {
@@ -205,11 +213,21 @@ export class AboutComponent implements OnInit, OnDestroy {
     this.dialog
       .open(ConfirmDialogComponent, { data })
       .afterClosed()
-      .subscribe(confirmed => {
+      .subscribe(async confirmed => {
         if (!confirmed) return;
         const index = this.feedbackEntries().findIndex(listed => listed.id === entry.id);
         this.leaving.set({ id: entry.id, index });
-        void this.feedbackService.delete(entry.id);
+        try {
+          await this.feedbackService.delete(entry.id);
+          const date = this.feedbackSentOn(entry);
+          this.notifications.success(
+            date
+              ? this.translationService.t('about.feedback.deleted', { date })
+              : this.translationService.t('about.feedback.deletedUndated')
+          );
+        } catch {
+          this.notifications.error(this.translationService.t('about.feedback.deleteFailed'));
+        }
       });
   }
 

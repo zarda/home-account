@@ -350,6 +350,7 @@
     "savedWhenOnline": "您的預算會在連線恢復後儲存。",
     "created": "已建立預算「{{name}}」。",
     "saved": "已儲存預算「{{name}}」。",
+    "deleted": "已刪除預算「{{name}}」。",
     "deleteBudget": "刪除預算",
     "deleteConfirmMessage": "確定要刪除「{{name}}」嗎？此操作無法復原。",
     "noBudgets": "尚未設定預算",
@@ -1194,6 +1195,8 @@
     "historyDeleteTitle": "刪除此答案？",
     "historyDeleteMessage": "只會移除儲存的答案，不影響任何交易。",
     "historyDeleteLabel": "刪除「{{query}}」（{{date}}）",
+    "historyDeleted": "已刪除「{{query}}」。",
+    "historyDeleteFailed": "無法刪除「{{query}}」。",
     "historyRefreshLabel": "重新整理「{{query}}」（{{date}}）",
     "historyPageTitle": "智慧搜尋紀錄",
     "historyEmpty": "尚無儲存的答案",
@@ -1661,6 +1664,9 @@
       "deleteLabel": "刪除第 {{position}} 則意見回饋（{{category}}）",
       "deleteTitle": "要刪除這則意見回饋嗎？",
       "deleteMessage": "這會移除你儲存的副本。訊息已經以電子郵件寄給開發者，無法收回。",
+      "deleted": "已刪除{{date}}的意見回饋。",
+      "deletedUndated": "已刪除意見回饋。",
+      "deleteFailed": "無法刪除意見回饋。",
       "loadFailed": "無法載入已傳送的意見回饋。"
     }
   },
