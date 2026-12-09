@@ -134,6 +134,12 @@ const EDITED_ON_CARD = { editedOnCard: true, importFailure: undefined } as const
 const PLACE_ADDED_ON_CARD = { placeAddedOnCard: true } as const;
 
 /**
+ * What a country picked for a row that had none writes beside it, so a
+ * place name typed and then emptied leaves that country the reviewer's.
+ */
+const COUNTRY_PICKED_ON_CARD = { countryPickedOnCard: true } as const;
+
+/**
  * Cancels the Enter a field on the card commits on, so no keypress follows
  * it. The commit hands focus back to the trigger the field replaced
  * (closeEdit), and a button presses itself on the keypress that follows
@@ -794,14 +800,16 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
    * its place — the same landing setCountry names — or the bare editor when
    * the row's own place editor was open.
    *
-   * `placeAddedOnCard` goes with the place it marked, so a place the import
-   * proposes on this row later is not read as the reviewer's.
+   * `placeAddedOnCard` and `countryPickedOnCard` go with the place they
+   * marked, so a place the import proposes on this row later is not read as
+   * the reviewer's.
    */
   removeLocation(transaction: CategorizedImportTransaction): void {
     this.replaceRow(transaction, {
       location: undefined,
       receiptCountry: undefined,
       placeAddedOnCard: undefined,
+      countryPickedOnCard: undefined,
       ...EDITED_ON_CARD,
     });
     this.announcer.announce(
@@ -888,10 +896,17 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
    * under a proposed place or over a receipt country leaves the row as it
    * was marked, and a withdrawal that takes the location off takes the mark
    * with it.
+   *
+   * A country picked for a row that had none, in a location or from the
+   * receipt, is marked `countryPickedOnCard` whether or not a name stands
+   * over it, and stays marked while it is changed for another; a country
+   * picked in place of a proposed one is not, and a withdrawal takes the
+   * mark off. `commitPlaceName` reads it when a typed name is emptied.
    */
   setCountry(row: CategorizedImportTransaction, code: string | null): void {
     if (code === (this.effectiveCountry(row) ?? null)) return;
     const location = row.location;
+    const hadCountry = !!this.effectiveCountry(row);
     const next = code
       ? { ...(location ?? {}), country: code }
       : location?.name
@@ -903,6 +918,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
       ...(!next
         ? { placeAddedOnCard: undefined }
         : !location && !row.receiptCountry ? PLACE_ADDED_ON_CARD : {}),
+      ...(!code ? { countryPickedOnCard: undefined } : hadCountry ? {} : COUNTRY_PICKED_ON_CARD),
       ...EDITED_ON_CARD,
     });
     if (!code) {
@@ -1360,8 +1376,11 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
    *
    * A name committed here is the reviewer's, on a row with no place and over
    * a proposed one alike, so the row is marked `placeAddedOnCard`. An
-   * emptied name that takes the location off takes the mark with it; one
-   * that leaves a country under it leaves the mark as it was.
+   * emptied name that takes the location off takes the mark with it. One
+   * that leaves a country under it keeps the mark only where that country
+   * is the reviewer's too (`countryPickedOnCard`): over a country the import
+   * proposed, or one picked in place of a proposed one, the name was all the
+   * reviewer had added, and the chip is the proposed place again.
    */
   commitPlaceName(row: CategorizedImportTransaction, event: Event): void {
     if (!this.editing.has(row.id)) return;
@@ -1375,7 +1394,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
       delete location.name;
       this.replaceRow(row, {
         location: location.country ? location : undefined,
-        ...(location.country ? {} : { placeAddedOnCard: undefined }),
+        ...(location.country && row.countryPickedOnCard ? {} : { placeAddedOnCard: undefined }),
         ...EDITED_ON_CARD,
       });
       return;
