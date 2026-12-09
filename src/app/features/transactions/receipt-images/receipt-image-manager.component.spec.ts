@@ -36,15 +36,23 @@ import {
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 
+/**
+ * One moment for every row a case does not date itself: the dialog lists
+ * newest first and rows of one moment by id, so rows stamped a millisecond
+ * apart as they were built would not stay in the order they are written in.
+ */
+const managedAt = createTimestamp();
+
 const managedTransactions = [
   createTransaction({
     id: 't1',
+    date: managedAt,
     description: 'Cafe',
     receiptUrl: 'https://x/1a.jpg',
     receiptUrls: ['https://x/1a.jpg', 'https://x/1b.jpg'],
     receiptCount: 2,
   }),
-  createTransaction({ id: 't2', description: 'Market', receiptUrl: 'https://x/2.jpg' }),
+  createTransaction({ id: 't2', date: managedAt, description: 'Market', receiptUrl: 'https://x/2.jpg' }),
 ];
 
 describe('ReceiptImageManagerComponent', () => {
@@ -57,12 +65,13 @@ describe('ReceiptImageManagerComponent', () => {
   const transactions = [
     createTransaction({
       id: 't1',
+      date: managedAt,
       description: 'Cafe',
       receiptUrl: 'https://x/1a.jpg',
       receiptUrls: ['https://x/1a.jpg', 'https://x/1b.jpg'],
       receiptCount: 2,
     }),
-    createTransaction({ id: 't2', description: 'Market', receiptUrl: 'https://x/2.jpg' }),
+    createTransaction({ id: 't2', date: managedAt, description: 'Market', receiptUrl: 'https://x/2.jpg' }),
   ];
 
   function build() {
@@ -352,8 +361,8 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
 
   it("writes each row's amount in its currency through the app's formatter, as the other screens print it, not a code and a bare number", async () => {
     transactionsSpy.getTransactionsWithReceiptsOnce.and.resolveTo([
-      createTransaction({ id: 't5', description: 'Ace Hardware', amount: 27.3, currency: 'USD', receiptUrl: 'https://x/5.jpg' }),
-      createTransaction({ id: 't6', description: 'Corner shop', amount: 42, currency: 'EUR', receiptUrl: 'https://x/6.jpg' }),
+      createTransaction({ id: 't5', date: managedAt, description: 'Ace Hardware', amount: 27.3, currency: 'USD', receiptUrl: 'https://x/5.jpg' }),
+      createTransaction({ id: 't6', date: managedAt, description: 'Corner shop', amount: 42, currency: 'EUR', receiptUrl: 'https://x/6.jpg' }),
     ]);
     await render();
 
@@ -400,6 +409,7 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
   describe('every image control names its image and its transaction', () => {
     const untitled = createTransaction({
       id: 't3',
+      date: managedAt,
       description: '',
       receiptUrl: 'https://x/3a.jpg',
       receiptUrls: ['https://x/3a.jpg', 'https://x/3b.jpg'],
@@ -407,6 +417,7 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
     });
     const gapped = createTransaction({
       id: 't4',
+      date: managedAt,
       description: 'Bakery',
       receiptUrl: 'https://x/4c.jpg',
       receiptUrls: ['', '', 'https://x/4c.jpg', '', '', 'https://x/4f.jpg'],
@@ -495,6 +506,7 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
           ...managedTransactions,
           createTransaction({
             id: 't3',
+            date: managedAt,
             description: blank,
             receiptUrl: 'https://x/3a.jpg',
             receiptUrls: ['https://x/3a.jpg', 'https://x/3b.jpg'],

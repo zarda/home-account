@@ -1718,6 +1718,7 @@
     "countBadge": "画像 {{count}} 枚",
     "removeAllImages": "すべての画像を削除",
     "removeAllImagesOf": "{{description}}（{{date}}、{{amount}}）の画像をすべて削除",
+    "amongAlike": "{{name}}、{{count}}件中{{place}}件目のレシート",
     "removeAllConfirmTitle": "すべてのレシート画像を削除しますか？",
     "removeAllConfirmMessage": "{{count}} 枚の画像がすべて完全に削除されます。取引自体は残ります。",
     "removedAll": "レシート画像 {{count}} 枚を削除しました"

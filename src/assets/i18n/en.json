@@ -1859,6 +1859,7 @@
     "countBadge": "{{count}} images",
     "removeAllImages": "Remove all images",
     "removeAllImagesOf": "Remove all images of {{description}} ({{date}}, {{amount}})",
+    "amongAlike": "{{name}}, receipt {{place}} of {{count}}",
     "removeAllConfirmTitle": "Remove all receipt images?",
     "removeAllConfirmMessage": "All {{count}} images are deleted permanently. The transaction itself is kept.",
     "removedAll": "{{count}} receipt images removed"
