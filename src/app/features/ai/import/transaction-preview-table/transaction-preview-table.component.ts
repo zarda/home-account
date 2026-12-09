@@ -1377,10 +1377,12 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
    * A name committed here is the reviewer's, on a row with no place and over
    * a proposed one alike, so the row is marked `placeAddedOnCard`. An
    * emptied name that takes the location off takes the mark with it. One
-   * that leaves a country under it keeps the mark only where that country
-   * is the reviewer's too (`countryPickedOnCard`): over a country the import
-   * proposed, or one picked in place of a proposed one, the name was all the
-   * reviewer had added, and the chip is the proposed place again.
+   * that leaves a country under it leaves the mark where that country is
+   * the reviewer's too (`countryPickedOnCard`), whether the name taken off
+   * was typed or proposed, since nothing of the import's is left: over a
+   * country the import proposed, or one picked in place of a proposed one,
+   * the name was all the reviewer had added, and the chip is the proposed
+   * place again.
    */
   commitPlaceName(row: CategorizedImportTransaction, event: Event): void {
     if (!this.editing.has(row.id)) return;
@@ -1394,7 +1396,7 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
       delete location.name;
       this.replaceRow(row, {
         location: location.country ? location : undefined,
-        ...(location.country && row.countryPickedOnCard ? {} : { placeAddedOnCard: undefined }),
+        ...(location.country && row.countryPickedOnCard ? PLACE_ADDED_ON_CARD : { placeAddedOnCard: undefined }),
         ...EDITED_ON_CARD,
       });
       return;
