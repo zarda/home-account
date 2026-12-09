@@ -228,6 +228,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0221](0221-the-sign-in-page-names-no-document-the-app-does-not-show.md) | The sign-in page names no document the app does not show | Accepted | 2026-12-07 |
 | [0222](0222-a-save-or-a-delete-that-lands-says-so-and-one-that-fails-says-that.md) | A save or a delete that lands says so, and one that fails says that | Accepted; follows 0149; applies 0197, 0203 and 0215 | 2026-12-09 |
 | [0223](0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md) | A control repeated per row names what tells its row apart, and the gate reads a field named by its label | Accepted; closes two gaps of 0199, one of 0201 and one of 0202; extends the gate of 0192 and 0199 | 2026-12-09 |
+| [0224](0224-the-chip-input-stands-after-its-grid.md) | The chip input stands after its grid | Accepted; keeps the empty freeze of 0151 | 2026-12-09 |
 
 ## What belongs here
 
