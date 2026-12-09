@@ -104,6 +104,15 @@ export interface InsightCard {
   /** Optional sparkline. Omitted entirely when absent — never set to undefined. */
   series?: number[];
   seriesMonths?: string[];
+  /**
+   * A recurring payment's own name: the detector's label for its group, the
+   * most recent occurrence's description, trimmed. It leads the card's
+   * heading and its actions' names, so two payments of one category and
+   * amount read apart. Omitted when that description is blank, and absent
+   * from a card stored before the field existed; such a card reads its
+   * category and its figure alone.
+   */
+  merchant?: string;
 }
 
 /**

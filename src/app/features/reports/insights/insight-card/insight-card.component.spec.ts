@@ -317,14 +317,17 @@ describe('InsightCardComponent, through its own template', () => {
     render(insight());
 
     expect(text('.card-icon')).toBe('show_chart');
-    expect(text('.mat-mdc-card-title')).toBe('insights.trendRisingTitle');
+    expect(text('.mat-mdc-card-title')).toBe(
+      'insights.titleWithDetail:{"title":"insights.trendRisingTitle","detail":"categoryNames.groceries"}');
     expect(text('.card-body')).toContain('insights.trendRisingBody');
   });
 
   it("titles the card as an h2, one level under the Reports page's own heading", () => {
     render(insight());
 
-    expect(headingOutline(el())).toEqual(['h2 insights.trendRisingTitle']);
+    expect(headingOutline(el())).toEqual([
+      'h2 insights.titleWithDetail:{"title":"insights.trendRisingTitle","detail":"categoryNames.groceries"}',
+    ]);
   });
 
   it("keeps its title's own size, weight and line height on the h2 that carries it, in both themes", () => {
@@ -426,8 +429,8 @@ describe('InsightCardComponent, through its own template', () => {
    * payment or A recurring payment went up. So a card's View transactions and
    * its show and hide toggle name the insight by its title and by what tells
    * it from the others of its kind: the category it is about, and for a
-   * recurring payment its figure per month as well, since two can share a
-   * category. A card the tab shows once, a habit's, is named by its title.
+   * recurring payment its merchant before it and its figure per month after,
+   * since two can share a category and an amount. A card the tab shows once, a habit's, is named by its title.
    * Each name holds the words its button shows at that moment (WCAG 2.5.3),
    * read without regard to case in the reader's own locale: the toggle's name
    * follows its words from Show to Hide, and aria-expanded says which. The
@@ -488,29 +491,29 @@ describe('InsightCardComponent, through its own template', () => {
   /**
    * The tab's own repeats, one card after another: two Rising trends, one per
    * category, and two new recurring payments in one category at different
-   * figures. No two of them may share a name.
+   * figures, each led by its merchant. No two of them may share a name.
    */
   const twinNames = {
     en: [
       'View transactions: Rising (Groceries)',
       'View transactions: Rising (Restaurants)',
-      'Show transactions: A new recurring payment (Subscriptions, USD 15.99 per month)',
-      'Show transactions: A new recurring payment (Subscriptions, USD 9.99 per month)',
-      'Hide transactions: A new recurring payment (Subscriptions, USD 9.99 per month)',
+      'Show transactions: A new recurring payment (Tunebox, Subscriptions, USD 15.99 per month)',
+      'Show transactions: A new recurring payment (Reelhouse, Subscriptions, USD 9.99 per month)',
+      'Hide transactions: A new recurring payment (Reelhouse, Subscriptions, USD 9.99 per month)',
     ],
     ja: [
       '「増加傾向」（食料品）の取引を表示',
       '「増加傾向」（レストラン）の取引を表示',
-      '「新しい定期的な支払い」（サブスクリプション、1か月あたりUSD 15.99）の取引を表示',
-      '「新しい定期的な支払い」（サブスクリプション、1か月あたりUSD 9.99）の取引を表示',
-      '「新しい定期的な支払い」（サブスクリプション、1か月あたりUSD 9.99）の取引を隠す',
+      '「新しい定期的な支払い」（Tunebox、サブスクリプション、1か月あたりUSD 15.99）の取引を表示',
+      '「新しい定期的な支払い」（Reelhouse、サブスクリプション、1か月あたりUSD 9.99）の取引を表示',
+      '「新しい定期的な支払い」（Reelhouse、サブスクリプション、1か月あたりUSD 9.99）の取引を隠す',
     ],
     tc: [
       '查看交易：「上升中」（雜貨）',
       '查看交易：「上升中」（餐廳）',
-      '顯示交易：「新的定期支出」（訂閱服務，每月 USD 15.99）',
-      '顯示交易：「新的定期支出」（訂閱服務，每月 USD 9.99）',
-      '隱藏交易：「新的定期支出」（訂閱服務，每月 USD 9.99）',
+      '顯示交易：「新的定期支出」（Tunebox，訂閱服務，每月 USD 15.99）',
+      '顯示交易：「新的定期支出」（Reelhouse，訂閱服務，每月 USD 9.99）',
+      '隱藏交易：「新的定期支出」（Reelhouse，訂閱服務，每月 USD 9.99）',
     ],
   } as const;
   for (const locale of ['en', 'ja', 'tc'] as const) {
@@ -533,7 +536,7 @@ describe('InsightCardComponent, through its own template', () => {
             filters: { type: 'expense', categoryId, startDate: '2026-01-01', endDate: '2026-06-30' },
           },
         });
-      const recurring = (key: string, monthlyEquivalent: number) =>
+      const recurring = (key: string, merchant: string, monthlyEquivalent: number) =>
         insight({
           id: `recurringItem:${key}`,
           kind: 'recurringItem',
@@ -544,6 +547,7 @@ describe('InsightCardComponent, through its own template', () => {
           categoryIds: ['subscriptions'],
           transactionCount: 3,
           drillDown: { mode: 'inline', transactionIds: [`${key}-1`], truncated: false },
+          merchant,
         });
       const actionOf = (card: ComponentFixture<InsightCardComponent>) => {
         const buttons = (card.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.card-actions button');
@@ -565,8 +569,8 @@ describe('InsightCardComponent, through its own template', () => {
       };
       readCard(trend('food_groceries'), 'insights.viewTransactions');
       readCard(trend('restaurants'), 'insights.viewTransactions');
-      readCard(recurring('music', 15.99), 'insights.showTransactions');
-      const video = readCard(recurring('video', 9.99), 'insights.showTransactions');
+      readCard(recurring('music', 'Tunebox', 15.99), 'insights.showTransactions');
+      const video = readCard(recurring('video', 'Reelhouse', 9.99), 'insights.showTransactions');
 
       expect(new Set(read).size).withContext(`no two of ${JSON.stringify(read)} alike`).toBe(4);
       expect(read[0]).withContext('the first trend names its category').toContain(t('categoryNames.groceries'));
@@ -579,14 +583,14 @@ describe('InsightCardComponent, through its own template', () => {
       read.push(expectHolds(actionOf(video), 'insights.hideTransactions'));
 
       expect(read).withContext('pinned').toEqual([...twinNames[locale]]);
-      const payment = (amount: string) =>
-        t('insights.recurringItemDetail', { category: t('categoryNames.subscriptions'), amount });
+      const payment = (merchant: string, amount: string) =>
+        t('insights.recurringItemDetailWithMerchant', { merchant, category: t('categoryNames.subscriptions'), amount });
       expect(read).toEqual([
         t('insights.viewTransactionsNamedWith', { name: t('insights.trendRisingTitle'), detail: t('categoryNames.groceries') }),
         t('insights.viewTransactionsNamedWith', { name: t('insights.trendRisingTitle'), detail: t('categoryNames.restaurants') }),
-        t('insights.showTransactionsNamedWith', { name: t('insights.recurringNewTitle'), detail: payment('USD 15.99') }),
-        t('insights.showTransactionsNamedWith', { name: t('insights.recurringNewTitle'), detail: payment('USD 9.99') }),
-        t('insights.hideTransactionsNamedWith', { name: t('insights.recurringNewTitle'), detail: payment('USD 9.99') }),
+        t('insights.showTransactionsNamedWith', { name: t('insights.recurringNewTitle'), detail: payment('Tunebox', 'USD 15.99') }),
+        t('insights.showTransactionsNamedWith', { name: t('insights.recurringNewTitle'), detail: payment('Reelhouse', 'USD 9.99') }),
+        t('insights.hideTransactionsNamedWith', { name: t('insights.recurringNewTitle'), detail: payment('Reelhouse', 'USD 9.99') }),
       ]);
     });
   }

@@ -95,6 +95,18 @@ export class InsightCardComponent {
   readonly title = computed(() => this.translation.t(this.card().titleKey));
 
   /**
+   * The card's heading: its title, joined to what tells it from another card
+   * of its kind when there is such a thing, so no two headings on the tab
+   * read alike. The actions' names take the title and the detail apart, in a
+   * sentence of their own.
+   */
+  readonly heading = computed(() => {
+    const title = this.title();
+    const detail = this.itemDetail();
+    return detail ? this.translation.t('insights.titleWithDetail', { title, detail }) : title;
+  });
+
+  /**
    * Body text with the values the card deliberately did not store: the category
    * name and the cadence word, both locale-dependent.
    */
@@ -134,22 +146,27 @@ export class InsightCardComponent {
    * What tells this card's actions from those of another card of its kind,
    * or '' when its title does. The tab shows up to three category trends
    * under three titles and up to three recurring payments under two, so a
-   * card about one category names it, and a recurring payment adds the
-   * figure it features per month, since two can share a category. A card
-   * without exactly one category is the only one of its kind on the tab: a
-   * habit, the portfolio, the small purchases.
+   * card about one category names it, and a recurring payment leads with
+   * its merchant and adds the figure it features per month, since two can
+   * share a category and an amount. A card that carries no merchant, one
+   * stored before cards did or one whose payment has a blank description,
+   * reads its category and figure alone. A card without exactly one
+   * category is the only one of its kind on the tab, a habit or the small
+   * purchases, and so is the portfolio, which stands for every payment
+   * whether they share one category or not.
    */
   readonly itemDetail = computed(() => {
     const card = this.card();
-    if (card.categoryIds.length !== 1) return '';
+    if (card.kind === 'recurringPortfolio' || card.categoryIds.length !== 1) return '';
     const [category] = this.categoryNames();
     const figure = card.kind === 'recurringItem' ? this.headline() : null;
     if (!figure) return category;
     const currency = this.currency();
-    return this.translation.t('insights.recurringItemDetail', {
-      category,
-      amount: this.currencyService.formatCurrency(snapDisplayZero(figure.value, currency), currency),
-    });
+    const amount = this.currencyService.formatCurrency(snapDisplayZero(figure.value, currency), currency);
+    const merchant = card.merchant?.trim();
+    return merchant
+      ? this.translation.t('insights.recurringItemDetailWithMerchant', { merchant, category, amount })
+      : this.translation.t('insights.recurringItemDetail', { category, amount });
   });
 
   readonly canOpenFilters = computed(() => this.card().drillDown.mode === 'filters');
