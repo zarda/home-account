@@ -1072,7 +1072,7 @@ describe('TransactionFormComponent', () => {
         expect(notifications.withAction).toHaveBeenCalledOnceWith(
           echoTranslation('transactions.added', { description: 'Lunch' }),
           'common.view',
-          { durationMs: NOTIFICATION_DURATION_MS.success }
+          jasmine.objectContaining({ durationMs: NOTIFICATION_DURATION_MS.success })
         );
         expect(notifications.success).not.toHaveBeenCalled();
         expect(dialogRef.close).toHaveBeenCalledBefore(notifications.withAction);
@@ -1089,7 +1089,7 @@ describe('TransactionFormComponent', () => {
         expect(notifications.withAction).toHaveBeenCalledOnceWith(
           echoTranslation('transactions.saved', { description: 'Lunch' }),
           'common.view',
-          { durationMs: NOTIFICATION_DURATION_MS.success }
+          jasmine.objectContaining({ durationMs: NOTIFICATION_DURATION_MS.success })
         );
       });
 

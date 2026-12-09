@@ -282,6 +282,7 @@
     "untitledRow": "名前のない取引",
     "added": "{{description}}を追加しました。",
     "saved": "{{description}}を保存しました。",
+    "savedActionOpens": "「{{action}}」で開けます。",
     "deleted": "{{description}}を削除しました。",
     "deletedWithUndoFor": "{{description}}を削除しました。{{length}}間は「{{action}}」で削除を取り消せます。",
     "deletedWithUndoUntilLeft": "{{description}}を削除しました。このページを開いて画面に表示している間は「{{action}}」で削除を取り消せます。",

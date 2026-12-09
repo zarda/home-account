@@ -291,6 +291,7 @@
     "untitledRow": "an untitled transaction",
     "added": "Added {{description}}",
     "saved": "Saved {{description}}",
+    "savedActionOpens": "{{action}} opens it.",
     "deleted": "Deleted {{description}}",
     "deletedWithUndoFor": "Deleted {{description}}. {{action}} is available for {{length}}.",
     "deletedWithUndoUntilLeft": "Deleted {{description}}. {{action}} stays available while this page is open and on screen.",

@@ -1037,17 +1037,21 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
    * by its first row. The notice takes the place of any notice up, a deleted
    * row's Undo included, whose delete is then final, as it is for any Undo
    * that leaves other than by its action (PendingDeleteService). It leaves
-   * after a success notice's length, held while hovered or focused.
+   * after a success notice's length, held while hovered or focused. What is
+   * announced is the words shown and a sentence after them that names the
+   * action, since the action's button is not part of what a screen reader is
+   * read, as a deleted row's notice names its Undo.
    */
   private saySaved(description: string, id: string | undefined): void {
     const t = (key: string, params?: Record<string, string | number>) => this.translationService.t(key, params);
-    const notice = this.notifications.withAction(
-      t(this.data.mode === 'add' ? 'transactions.added' : 'transactions.saved', {
-        description: quotedTransactionName(description, t),
-      }),
-      t('common.view'),
-      { durationMs: NOTIFICATION_DURATION_MS.success }
-    );
+    const message = t(this.data.mode === 'add' ? 'transactions.added' : 'transactions.saved', {
+      description: quotedTransactionName(description, t),
+    });
+    const view = t('common.view');
+    const notice = this.notifications.withAction(message, view, {
+      durationMs: NOTIFICATION_DURATION_MS.success,
+      announcement: joinSentences(t, message, t('transactions.savedActionOpens', { action: view })),
+    });
     notice.onAction(() => {
       if (id) void this.router.navigate(['/transactions'], { queryParams: { tx: id } });
     });

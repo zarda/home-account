@@ -282,6 +282,7 @@
     "untitledRow": "未命名的交易",
     "added": "已新增{{description}}。",
     "saved": "已儲存{{description}}。",
+    "savedActionOpens": "按「{{action}}」即可開啟。",
     "deleted": "已刪除{{description}}。",
     "deletedWithUndoFor": "已刪除{{description}}。{{length}}內仍可按「{{action}}」取消刪除。",
     "deletedWithUndoUntilLeft": "已刪除{{description}}。此頁面保持開啟並顯示在螢幕上時，仍可按「{{action}}」取消刪除。",
