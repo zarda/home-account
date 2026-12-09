@@ -1662,6 +1662,7 @@
       "historyTitle": "送信済みのフィードバック",
       "historyEmpty": "まだ送信していません。",
       "deleteLabel": "{{position}}番目のフィードバック（{{category}}）を削除",
+      "deleteLabelDated": "{{position}}番目のフィードバック（{{category}}、{{date}}）を削除",
       "deleteTitle": "このフィードバックを削除しますか？",
       "deleteMessage": "保存されている控えを削除します。メッセージは開発者にすでにメールで送信されており、取り消すことはできません。",
       "deleted": "{{date}}のフィードバックを削除しました。",

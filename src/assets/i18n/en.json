@@ -1803,6 +1803,7 @@
       "historyTitle": "Your sent feedback",
       "historyEmpty": "Nothing sent yet.",
       "deleteLabel": "Delete feedback {{position}} ({{category}})",
+      "deleteLabelDated": "Delete feedback {{position}} ({{category}}, {{date}})",
       "deleteTitle": "Delete this feedback?",
       "deleteMessage": "This removes your stored copy. The message was already emailed to the developer and cannot be unsent.",
       "deleted": "Feedback of {{date}} deleted",

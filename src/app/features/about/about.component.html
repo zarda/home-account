@@ -140,10 +140,16 @@
                     mat-icon-button
                     class="feedback-item-delete"
                     [attr.aria-label]="
-                      'about.feedback.deleteLabel' | translate: {
-                        position: $index + 1,
-                        category: (feedbackCategoryKey(entry.category) | translate)
-                      }
+                      feedbackSentOn(entry)
+                        ? ('about.feedback.deleteLabelDated' | translate: {
+                            position: $index + 1,
+                            category: (feedbackCategoryKey(entry.category) | translate),
+                            date: feedbackSentOn(entry)
+                          })
+                        : ('about.feedback.deleteLabel' | translate: {
+                            position: $index + 1,
+                            category: (feedbackCategoryKey(entry.category) | translate)
+                          })
                     "
                     (click)="deleteFeedback(entry)"
                   >

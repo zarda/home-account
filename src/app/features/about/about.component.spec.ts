@@ -400,7 +400,7 @@ describe('AboutComponent', () => {
       const button = fixture.nativeElement.querySelector('.feedback-item-delete');
       expect(button).toBeTruthy();
       expect(button.getAttribute('aria-label'))
-        .toBe('about.feedback.deleteLabel:{"position":1,"category":"about.feedback.categoryBug"}');
+        .toBe('about.feedback.deleteLabelDated:{"position":1,"category":"about.feedback.categoryBug","date":"2026-08-15"}');
     });
 
     it('deletes the entry once the confirm is accepted', () => {
@@ -505,7 +505,7 @@ describe('AboutComponent', () => {
     });
 
     for (const locale of ['en', 'ja', 'tc'] as const) {
-      it(`names each delete by its entry's place and category in ${locale}`, () => {
+      it(`names each delete by its entry's place, category and day in ${locale}`, () => {
         const t = catalogTranslator(locale, { strict: true });
         const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
         translation.t.and.callFake(catalogTranslator(locale));
@@ -516,8 +516,8 @@ describe('AboutComponent', () => {
         const names = Array.from(fixture.nativeElement.querySelectorAll('.feedback-item-delete'))
           .map(button => accessibleName(button as HTMLElement));
         expect(names).toEqual([
-          t('about.feedback.deleteLabel', { position: 1, category: t('about.feedback.categoryBug') }),
-          t('about.feedback.deleteLabel', { position: 2, category: t('about.feedback.categoryIdea') }),
+          t('about.feedback.deleteLabelDated', { position: 1, category: t('about.feedback.categoryBug'), date: '2026-08-15' }),
+          t('about.feedback.deleteLabelDated', { position: 2, category: t('about.feedback.categoryIdea'), date: '2026-08-15' }),
         ]);
       });
     }
