@@ -237,10 +237,13 @@
             [(ngModel)]="filters.startDate"
             #startModel="ngModel"
             [aria-describedby]="startDateErrorId"
+            [errorStateMatcher]="startRefused"
+            (input)="startEditing.set(true)"
+            (blur)="startEditing.set(false)"
             (dateChange)="onFilterChange()"
           >
           <span class="date-error" [id]="startDateErrorId" aria-live="polite">
-            @if (startModel.touched && startModel.hasError('matDatepickerParse')) {
+            @if (startRefused.isErrorState(startModel.control, null) && startModel.hasError('matDatepickerParse')) {
               {{ 'datepicker.dateInvalid' | translate }}
             }
           </span>
@@ -265,10 +268,13 @@
             [(ngModel)]="filters.endDate"
             #endModel="ngModel"
             [aria-describedby]="endDateErrorId"
+            [errorStateMatcher]="endRefused"
+            (input)="endEditing.set(true)"
+            (blur)="endEditing.set(false)"
             (dateChange)="onFilterChange()"
           >
           <span class="date-error" [id]="endDateErrorId" aria-live="polite">
-            @if (endModel.touched && endModel.hasError('matDatepickerParse')) {
+            @if (endRefused.isErrorState(endModel.control, null) && endModel.hasError('matDatepickerParse')) {
               {{ 'datepicker.dateInvalid' | translate }}
             }
           </span>

@@ -4,6 +4,7 @@ import { COMMA, ENTER } from '@angular/cdk/keycodes';
 import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
+import { ErrorStateMatcher } from '@angular/material/core';
 import { MatInputModule } from '@angular/material/input';
 import { MatDatepicker, MatDatepickerInput, MatDatepickerToggle } from '@angular/material/datepicker';
 import { RelabelOpenCalendarDirective } from '../../../shared/directives/relabel-open-calendar.directive';
@@ -98,6 +99,29 @@ export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy
   readonly endDateErrorId = `filters-to-error-${nextDateErrorId++}`;
   /** The save-search box's id, which its label's `for` names. */
   readonly saveNameId = `filters-save-name-${nextSaveNameId++}`;
+
+  /**
+   * Whether the reader is typing in From or in To: set by the input's own
+   * `input` event and cleared when the field is left. Coming back to a field
+   * sets nothing, so one that still holds refused text keeps its reason until
+   * a key changes it.
+   */
+  readonly startEditing = signal(false);
+  readonly endEditing = signal(false);
+
+  /**
+   * When From and To show as refused, outline and reason together: once the
+   * field has been left holding text that is no date, and not while that
+   * text is being typed again. Material's own rule follows `touched` alone,
+   * which stays set after the first blur, so it refused every later entry at
+   * its first keystroke.
+   */
+  readonly startRefused: ErrorStateMatcher = {
+    isErrorState: control => !!control?.invalid && !!control.touched && !this.startEditing(),
+  };
+  readonly endRefused: ErrorStateMatcher = {
+    isErrorState: control => !!control?.invalid && !!control.touched && !this.endEditing(),
+  };
 
   private transactionService = inject(TransactionService);
   private cdr = inject(ChangeDetectorRef);
