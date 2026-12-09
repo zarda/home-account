@@ -204,10 +204,13 @@ describe('SearchAnswerHistoryComponent (emulator smoke test)', () => {
     expect(stored).withContext('the answer on the emulator, read past the client and its rules').toBeNull();
     const remaining = await getDocs(collection(firestore, `users/${uid}/searchAnswers`));
     expect(remaining.size).toBe(0);
-    await waitFor(() => success.calls.count() > 0, 'the notice that the answer was deleted');
-    expect(success.calls.allArgs().map(args => args[0]))
-      .withContext('the one success notice, raised once the answer was gone, naming it by its question')
-      .toEqual([echoTranslation('aiSearch.historyDeleted', { query: 'how much on food in august' })]);
+    const deletedWords = echoTranslation('aiSearch.historyDeleted', { query: 'how much on food in august' });
+    const refreshedWords = echoTranslation('aiSearch.historyRefreshed');
+    const raised = (): unknown[] => success.calls.allArgs().map(args => args[0]);
+    await waitFor(() => raised().includes(deletedWords), 'the notice that the answer was deleted');
+    expect(raised().filter(words => words !== refreshedWords))
+      .withContext("the one delete notice, raised once the answer was gone, naming it by its question; the refresh's own notice may land after the spy is set and is not counted")
+      .toEqual([deletedWords]);
     expect(error.calls.count()).withContext('failure notices').toBe(0);
     const shown = (): string =>
       document.querySelector('.mat-mdc-snack-bar-container .mat-mdc-simple-snack-bar > .mat-mdc-snack-bar-label')?.textContent?.trim() ?? '';
