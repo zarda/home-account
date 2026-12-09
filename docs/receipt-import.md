@@ -831,6 +831,44 @@ Emptying a place name withdraws the name only, keeping a country under it;
 withdrawing the country from a location with no name drops the location whole,
 because a bare coordinate pair is a shape the write refuses.
 
+**The chip's remove says whose place it takes away.** Its name was *Remove
+the suggested location from {description}* on every chip, a place typed a
+moment before through **Add location** included. It now has two names:
+
+| The place | The remove's name |
+|---|---|
+| one the import proposed, or a receipt country alone | `import.removeLocation`, *Remove the suggested location from {description}* |
+| one the reviewer made on the card | `import.removeTypedLocation`, *Remove the location you added from {description}* |
+
+Two review-step marks on the row tell them apart. Neither is written to a
+transaction or to the import history
+([import-fields.md](import-fields.md)):
+
+- **`placeAddedOnCard`**: the place is the reviewer's. Set when a place name
+  is committed on the card, on a row with no place and over a proposed one
+  alike, and when a country is picked for a row that had neither a location
+  nor a receipt country. A proposed place whose country alone is changed
+  stays proposed, and so does one whose name is opened and committed
+  unchanged. **Remove** on the chip clears it, and so does a withdrawal or
+  an emptied name that takes the location off the row, so a place the
+  import proposes on that row later is not read as the reviewer's.
+- **`countryPickedOnCard`**: the country is one the reviewer picked for a
+  row that had none, in a location or from the receipt. It stays while that
+  country is changed for another, and a country picked in place of a
+  proposed one is not marked. It is read at one point, when a typed name is
+  emptied and a country is left under it: the row stays *added* if the
+  country was the reviewer's too, and reads *suggested* again if the
+  country is the import's, since the name was all the reviewer had given.
+
+A split carries both marks on both halves. A merge takes them from
+whichever row gave the survivor its location, and a survivor with no
+location carries neither. Pinned in
+`transaction-preview-table.component.spec.ts`, *the chip's remove says
+whose place it takes away*, with the two names read apart in en, ja and tc,
+and in `import-review.utils.spec.ts`, *a place the reviewer added on the
+card*
+([ADR 0223](ADR/0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md)).
+
 **Add tag** and **Add location** are stamped once per card, so each names its
 row around the words it shows — *Add tag to {description}* and *Add location
 to {description}* in en — and two cards' buttons read apart, while the words

@@ -261,18 +261,20 @@ row shows, and a control that shows words keeps them whole inside its name
 
 | Where | Named by | For instance |
 |---|---|---|
-| The review card's fields and its three buttons | the row's description, in 「」 in tc, or *an untitled row*, never quoted (`announceDescription`) | *Amount of {description}*, *Not a duplicate — import {description}*, *Remove the suggested location from {description}* |
+| The review card's fields and its three buttons | the row's description, in 「」 in tc, or *an untitled row*, never quoted (`announceDescription`) | *Amount of {description}*, *Not a duplicate — import {description}*, and the location chip's remove under two names: *Remove the suggested location from {description}* for a place the import proposed, *Remove the location you added from {description}* for one the reviewer made on the card (below) |
 | The review card's *Add location*, *Add tag* and *Notes* | the row's description, as the card's other controls; *Notes* reads its field's own label, `import.notesLabel` | *Add location to {description}*, *Add tag to {description}*, *Notes for {description}* |
 | A receipt image's controls | its number, the one its thumbnail's alt says, and, where the list holds several transactions, the transaction, its day and its amount | *Move image {index} up* in the camera, *Remove image {index} of {description} ({date}, {amount})* in the receipt manager, *Remove new image {index}* and *Remove stored image {index}* on the transaction form |
 | The receipt manager's thumbnails, each a button named by its image's alt | the image's number, the transaction, its day and its amount (`receiptImages.imageNumberOf`) | *Receipt image {index} of {total} for {description} ({date}, {amount})* |
+| The receipt manager's rows of one shop, day, amount and currency | each of the row's four names, and after it the row's place among the rows alike (`receiptImages.amongAlike`); a row that is alone keeps its names as they are | *Remove all images of {description} ({date}, {amount}), receipt 1 of 2* |
 | The upload area's rows | a photo's number among the photos, or a file's among the other files, and its name | *Move photo 2 (image.jpg) up*, *Remove file 1 (rows.csv)* (below) |
-| About's feedback list | the entry's place and its category | *Delete feedback {position} ({category})* |
+| About's feedback list | the entry's place, its category and the day it was sent, which its row shows; an entry not yet stamped, by its place and category | *Delete feedback {position} ({category}, {date})*, *Delete feedback {position} ({category})* |
 | The saved answers, in the search history and the search dialog | the question and the date the row shows | *Delete {query} ({date})*, *Pin {query} ({date})*, and in the history *Refresh {query} ({date})* |
 | An answer card's *View matching transactions* | the answer and its period, or a count answer's period alone, since its label already says what the button says | *View matching transactions ({answer}, {period})* |
-| The goal form's items | the item's place, since its name is a field being typed | *Delete item {position}* |
+| The goal form's items | the item's place, since its name is a field being typed; each of the row's two fields keeps its shown label and takes a name that holds it | *Item {position}*, *Amount of item {position}*, *Delete item {position}* |
+| A split purchase's parts | the part's place; the category select and the amount keep their shown labels and take a name that holds them | *Category of part {position}*, *Amount of part {position}*, *Remove part {position}* |
 | The goal card's Edit, Delete, *View Transactions* and *Contribute* | the goal's name | *Edit {name}*, *Delete {name}*, *View Transactions for {name}*, *Contribute to {name}* |
 | The recurring groups | the group's label | *Track {name} as recurring*, *Show transactions for {name}* |
-| An insight card's *View transactions* and its show or hide toggle | the insight's title, and what tells it from another card of its kind: its category, and a recurring payment's figure a month | *View transactions: {name} ({detail})*, *Show transactions: {name}* |
+| An insight card's *View transactions* and its show or hide toggle | the insight's title, and what tells it from another card of its kind: its category, and a recurring payment's merchant and its figure a month | *View transactions: {name} ({detail})*, *Show transactions: {name}* |
 | An import record's *View transaction*, *View transactions* and *Delete* | the file's name and when it came in, since two photos can share a file name and two records a count | *View transactions ({count}) from {name} ({date})*, *Delete {name} ({date}) from import history* |
 | The dashboard's two *View All* links | the card's title | *View All {name}* |
 | The filter panel's suggestions | the saved search's label or else its query, and the recent query | *Remove saved search {name}*, *Remove recent search {query}* |
@@ -291,6 +293,33 @@ transaction's images and keep `receiptImages.imageNumber`, *Receipt image
 {index} of {total}*. A thumbnail's tooltip, *View image*, describes it
 without saying the transaction again, and is held to the catalog's words in
 en, ja and tc.
+
+Two receipts of one shop, one day, one amount and one currency would still
+share every one of those names, so each such row adds its place among the
+rows alike, *…, receipt 1 of 2*, in the list's order, which the dialog
+holds steady by sorting its rows newest first and then by id. A row that
+is alone gains nothing
+([ADR 0223](ADR/0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md)).
+
+A heading repeated per card is held to the same rule. An insight card's
+`h2` joins its title to what the card is about, *Falling: Groceries*, and a
+recurring payment's to its merchant, its category and its figure a month,
+through `insights.titleWithDetail`; the portfolio card keeps *Recurring
+payments* and the recurring list under it is titled *All recurring
+payments*, so no two headings on the Spending Patterns tab share their
+words ([insights.md](insights.md#a-cards-heading-says-what-it-is-about),
+[ADR 0223](ADR/0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md)).
+
+A field stamped once per row is named as a button is. The goal form's
+checklist and a split purchase's parts show *Item* and *Amount*, *Category*
+and *Amount* on every row, so each field keeps that `<mat-label>` and takes
+an `aria-label` from a slotted key that holds the label's words and the
+row's place; the split part's `mat-select` takes it through Material's
+`[aria-label]` input. The review card's location chip has two names for its
+remove because a place has two sources: the card marks a row whose place
+the reviewer typed or picked (`placeAddedOnCard`), and only a place the
+import proposed is called *suggested*
+([receipt-import.md](receipt-import.md)).
 
 A transaction with no description is *an untitled transaction* wherever a
 control or a dialog names it, through `transactionDisplayName(description, t)`
@@ -638,21 +667,28 @@ list it keeps is empty:
   head, a group holding a bodiless `@default` being that `@default`. An
   `@default`, an `@switch` on something the item holds and an outer `@for`
   around the switch still repeat. Only this rule holds cases apart; the
-  fourth reads every `@for` as repeating. A field stamped once per item and
-  named by a `<mat-label>` of bare keys is not read here
-  (`perItemReads`): the run counts four, the goal form's item rows and the
-  split parts' rows, and fails none (*Known gaps*). Its freeze,
+  fourth reads every `@for` as repeating. A form field whose control
+  carries no `aria-label` is read by its `<mat-label>`, and one stamped once
+  per item under a label of bare keys fails, reported at the label: the goal
+  form's item rows and the split parts' rows were the four such fields, and
+  each now takes a slotted `aria-label` that holds its label's words and its
+  row's place. The hint under the hit says to keep the label and add that
+  name, on the control or through a `mat-select`'s `[aria-label]` input,
+  with the goal form's checklist amount as its model (`itemlessFieldHint`,
+  `ITEMLESS_FIELD_MODEL`, which the self-test holds to the goal form's
+  template)
+  ([ADR 0223](ADR/0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md)). Its freeze,
   `ITEMLESS_FROZEN`, is empty and stays so, as
   [ADR 0151](ADR/0151-the-frozen-accessibility-findings-are-fixed-and-the-freezes-stay-empty.md)
   keeps an emptied freeze: the 28 controls it froze when it landed all name
   their item now, and so do the ten more the text pass found when it
   landed and the household's six the exemption had hidden, so a new hit
   fails. The run reads *Checked the controls stamped once per item across
-  103 template(s): 0 take their name from a key with no parameters (0 by
-  their aria-label, 0 by their own text), 0 frozen by name; 4 field(s) take
-  theirs from a mat-label of bare keys and are not read (perItemReads); 14
-  template(s) belong to a component another template stamps once per item*,
-  14 where the fourth rule counts 19, since the five dashboard cards are
+  105 template(s): 0 take their name from a key with no parameters (0 by
+  their aria-label, 0 by their own text, 0 as a field by its mat-label), 0
+  frozen by name; 14 template(s) belong to a component another template
+  stamps once per item*, 14 where the fourth rule counts 20, since the five
+  dashboard cards are
   lifted by their `@case`
   ([ADR 0187](ADR/0187-repeated-controls-name-their-item-the-upload-area-has-one-button-and-numbers-photos-among-photos-resting-text-is-a-token-sentences-end-in-the-readers-stop-and-a-spec-that-expects-nothing-fails.md),
   [ADR 0192](ADR/0192-a-control-repeated-per-item-names-its-item-in-its-own-text-too-a-button-is-named-in-every-branch-and-an-unlabelled-switch-fails-the-axe-pass.md),
@@ -833,15 +869,16 @@ list it keeps is empty:
   what the name lacks, in which language and plural category, and asks for
   that language's keys to hold the shown words, or, for a pointer that fails
   everywhere, to point at the words the control shows. Its freeze,
-  `LABEL_IN_NAME_FROZEN`, is empty. The run reads *Checked 39 name(s) of
+  `LABEL_IN_NAME_FROZEN`, is empty. The run reads *Checked 42 name(s) of
   catalog keys set beside the catalog keys their control shows, 3 of them
-  given by a literal aria-labelledby and read where it points, across 103
-  template(s), 42 pair(s) of a name's key and a shown key that can show
+  given by a literal aria-labelledby and read where it points, across 105
+  template(s), 46 pair(s) of a name's key and a shown key that can show
   together, each in en, ja, tc: 0 name(s) do not hold the words their
   control shows in some language, 0 hit(s) frozen by name*. Run over the
-  tree as it stood before the rule, it reads 29 names and 32 pairs; the ten
-  more are the household's six buttons, the three Retries and the
-  single-key shortcuts switch
+  tree as it stood before the rule, it reads 29 names and 32 pairs; the
+  names since are the household's six buttons, the three Retries, the
+  single-key shortcuts switch, and the four fields of the goal form's items
+  and the split parts' rows, each held to its `<mat-label>`
   ([ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md));
 - an `<input>` whose literal `type` is `file` and that declares a
   reference, `#ref` or `ref-ref`, stands inside no open element, at any
@@ -970,8 +1007,8 @@ on the page. After Escape or a pick, focus is on *Custom* or on the period
 selector's calendar button, not on the chip's clear a pick reveals, since a
 dialog gives focus back to what opened it
 ([ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)).
-The calendar button still reads *Select Month* with a month chosen
-(*Known gaps*).
+The calendar button says what it opens and is described by the period
+chosen (*The calendar button says what it opens, and the period chosen*).
 
 Pinned in `dialog-header.component.spec.ts`, `dialog.config.spec.ts`,
 `app.config.spec.ts`, for the menu's button
@@ -1316,12 +1353,54 @@ field reads as a date, *Enter a valid date.* once the reader has left it
 holding a parse error, and announced politely as it appears. It is filled
 when the outline is drawn, not on the first keystroke, since every first
 keystroke of a date is text that is no date
-([ADR 0191](ADR/0191-sorts-reminders-the-filter-dates-and-an-open-calendar-follow-the-readers-language-the-taxonomy-declares-only-what-is-sent-and-the-budgets-page-follows-its-tab-while-open.md)). Pinned in `transaction-filters.component.spec.ts` and, on the routed
+([ADR 0191](ADR/0191-sorts-reminders-the-filter-dates-and-an-open-calendar-follow-the-readers-language-the-taxonomy-declares-only-what-is-sent-and-the-budgets-page-follows-its-tab-while-open.md)).
+
+That holds on every entry, not the first alone. A control stays `touched`
+after its first blur, and Material's error state follows `touched`, so a
+field left once before was refused, outline, `aria-invalid` and reason
+together, at the first keystroke of a new entry. Each field now keeps a
+signal that its text is being typed, set by the input's own `input` event
+and cleared on `blur`, and an `ErrorStateMatcher` of its own
+(`startRefused`, `endRefused`) that shows the field as refused when it is
+invalid and touched and not being typed in; the reason's `@if` asks the
+same matcher. While the reader types, the description is empty,
+`aria-invalid` is `"false"` and no outline is drawn; leaving the field with
+text that is no date says why, each time. Typing holds the refusal back,
+not focus: a reader who Tabs back to a field that still holds refused text
+keeps the reason until a key changes it, and a day picked from the calendar
+clears it
+([ADR 0225](ADR/0225-a-filter-dates-refusal-waits-out-every-entry.md)). Pinned in `transaction-filters.component.spec.ts`, under *text that
+is no date* and its describe *on every entry, not the first alone*, for
+From and To in en, ja and tc, and, on the routed
 page with an axe pass, in `app.smoke.spec.ts`. A change of language or of
 date format revalidates every date field with a calendar, so a parse error
 read under the old format is read again under the new one, and a reason
 left standing is said in the new language
 ([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
+
+## A tag grid holds only its rows
+
+A `mat-chip-grid` with a chip in it has the `grid` role, which may hold
+only rows. The Tags field of the transaction form and of the filters kept
+its text input inside the grid, after the chip rows, and axe reported
+`aria-required-children` on each as soon as it held a tag: *Element has
+children which are not allowed: input*. The input now stands directly after
+the grid, inside the same form field and still bound by `matChipInputFor`,
+which Material allows, and the field's infix is a wrapping flex row
+(`.tags-field`), so the input shares the last chip's line where the field
+has room and takes the next where it has not, as before
+([ADR 0224](ADR/0224-the-chip-input-stands-after-its-grid.md)).
+
+Enter and a comma still add a tag, a chip's remove takes it away, and
+Backspace in the empty input moves focus to the last chip. The field's
+label still points at the input, and a click on the field focuses the
+input with no tag and a chip once there are tags. Shift+Tab from the input
+follows the Tab order; inside the grid it jumped to the last chip (*Known
+gaps*). With text typed and no tag yet the grid has its role and no row,
+which axe files as incomplete, not as a violation. Pinned in
+`transaction-form.component.spec.ts` and
+`transaction-filters.component.spec.ts`, each under *the Tags input, which
+stands after its chip grid (real template)*.
 
 ## The filter panel's text boxes say what they are for
 
@@ -1666,6 +1745,25 @@ bottom, and over the label's last 10px, where a tap clears the period,
 accepted: a span that stopped short of the label would be 28px at most
 ([ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)).
 
+## The calendar button says what it opens, and the period chosen
+
+The period selector's calendar button opens a menu of two entries, *Select
+Month* and *Select Year*, and a pick, or Escape, hands focus back to it. It
+was named *Select Month*, its first entry's words, with a period chosen or
+not, and the chip beside it is no live region, so a reader sent back to it
+after picking *Oct 2026* heard nothing of the pick. The button is now named
+for what it opens in every state, `dashboard.choosePeriod`: *Choose a month
+or year*, *月または年を選択*, *選擇月份或年份*. While a month or a year is
+chosen it is described by the chip's label, through `aria-describedby` to
+the label's span, whose id is the selector's own
+(`period-selector-chosen-N`), so two selectors on one page each describe
+their own button; with no period chosen the attribute is absent. The name
+does not change with the period, so the button reads as one control. Pinned
+in `period-selector.component.spec.ts`, under *the calendar button says
+what it opens, and the period chosen as its description (real template)*,
+in en, ja and tc
+([ADR 0223](ADR/0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md)).
+
 ## Announcements
 
 A live-region announcement made before a write settles is a claim, and a
@@ -1693,9 +1791,50 @@ save settles, and a failed save is followed by where the card really is
 snackbar it shows, so a change a snackbar reports is never announced a second
 time beside it.
 
+**A save or a delete that lands says so, and one that fails says that.**
+Saving a transaction or a budget, and deleting a budget, a feedback entry
+or a saved answer, said nothing, to the eye or to a screen reader. Each now
+raises a notice, and the notice is its one voice
+([ADR 0222](ADR/0222-a-save-or-a-delete-that-lands-says-so-and-one-that-fails-says-that.md)):
+
+| What | The notice | A failure |
+|---|---|---|
+| A transaction added or edited | *Added {description}* or *Saved {description}* (`transactions.added`, `transactions.saved`), beside one action, **View** | the form's own error, as before |
+| A budget created or edited | *Budget {name} created*, *Budget {name} saved* (`budget.created`, `budget.saved`) | `common.error` |
+| A budget deleted | *Budget {name} deleted* (`budget.deleted`) | `common.error` |
+| A feedback entry deleted | *Feedback of {date} deleted*, or *Feedback deleted* for an entry not yet stamped (`about.feedback.deleted`, `deletedUndated`) | *Couldn't delete your feedback* (`about.feedback.deleteFailed`) |
+| A saved answer deleted, in the search history or the search dialog | *Deleted {query}* (`aiSearch.historyDeleted`) | *Couldn't delete {query}* (`aiSearch.historyDeleteFailed`) |
+
+The two saves are said in the forms, beside the close, since the add form
+opens from more than ten places; the deletes once the delete has landed,
+with the row already marked as leaving, so focus is handed on as before. A
+transaction's name goes through `quotedTransactionName`, and ja and tc set
+a budget's name and a saved answer's question in 「」 in the key.
+
+A saved transaction's notice is a notice with an action. **View** goes to
+`/transactions?tx=` with the saved row's id, which brings the row into view
+and opens it, and the page answers that parameter while it is already open
+([routes.md](routes.md#tx-action-date-and-showall)). What is heard names the
+action, since the button is no part of what is read: the words shown, then
+*View opens it.* (`transactions.savedActionOpens`, joined by
+`joinSentences`). The notice leaves after three seconds, the length of a
+success notice, on a clock the service runs, which stands still while the
+notice is hovered or holds focus and starts over once it is let go
+(`ActionNoticeOptions.durationMs`). It takes the place of an Undo notice
+that is up, and that delete is then final, as it is whenever another notice
+takes the Undo's place; the owner chose the save's notice over the Undo.
+
+A save that lands after its waiting form was closed says nothing more:
+offline, Cancel has already said the save will land
+([page-states.md](page-states.md)), and by then the reader may be on any
+page. A save that lands with the waiting form still open closes it and says
+what was saved.
+
 **A notice with an action is heard once, and names its action and its
-length.** A deleted transaction's notice carries *Undo* in place of Close,
-and stays while its delete waits out its window
+length.** Two notices carry an action in place of Close: a deleted
+transaction's *Undo*, described here, and a saved transaction's *View*,
+above. A deleted transaction's notice stays while its delete waits out its
+window
 ([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md)).
 The window is the reader's (WCAG 2.2.1): Settings' *Time to undo a delete*
 offers *10 seconds*, the default, *30 seconds*, *2 minutes* and *Until I
@@ -3052,6 +3191,40 @@ so 11 are left, four of them drag states.
   name, and `accessibleDescription` reads nothing after it. The keep-date
   and offer names are read in en, ja and tc under *a chip that asks is
   named first by the words it shows*.
+- The names a row's controls take beside their row
+  ([ADR 0223](ADR/0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md)): `goal-form.component.spec.ts` (*names each item's two fields
+  by the label each shows and the item's place, six names apart*) and
+  `split-parts.component.spec.ts` (*a part's two fields*);
+  `receipt-image-manager.component.spec.ts` (*receipts of one shop, day,
+  amount and currency, each control naming its row's place among them*);
+  `insight-card.component.spec.ts` (*heads each card with its title and what
+  it is about, no two alike*) and `insights-tab.component.spec.ts` (*reads
+  every h2 on the tab in words of its own*);
+  `period-selector.component.spec.ts` (*the calendar button says what it
+  opens, and the period chosen as its description*);
+  `transaction-preview-table.component.spec.ts` (*the chip's remove says
+  whose place it takes away*); and `about.component.spec.ts` (*two entries
+  of one category*). Each reads the real template in en, ja and tc.
+- The notices of a save and a delete
+  ([ADR 0222](ADR/0222-a-save-or-a-delete-that-lands-says-so-and-one-that-fails-says-that.md)): the *saying what was saved* describes of
+  `transaction-form.component.spec.ts` and `budget-form.component.spec.ts`,
+  the *saying what was deleted* describes of `budgets.component.spec.ts`,
+  `about.component.spec.ts`, `search-answer-history.component.spec.ts` and
+  `ai-search-dialog.component.spec.ts`, each in en, ja and tc;
+  `notification.service.spec.ts`, *given a length to stay*;
+  `pending-delete.service.spec.ts`, *a saved transaction's notice in the
+  Undo's place*; and `transactions.component.spec.ts`, *opens a tx that
+  arrives with the page already up where the page stands, and strips it*.
+- The tag grids: axe's `aria-required-children` is run on each grid with a
+  tag in it, and with text typed and no tag, under *the Tags input, which
+  stands after its chip grid (real template)* in
+  `transaction-form.component.spec.ts` and
+  `transaction-filters.component.spec.ts`, beside the keys, the label, the
+  click and the field's measurements
+  ([ADR 0224](ADR/0224-the-chip-input-stands-after-its-grid.md)).
+- The filter dates: `transaction-filters.component.spec.ts`, *on every
+  entry, not the first alone*, for From and To in en, ja and tc
+  ([ADR 0225](ADR/0225-a-filter-dates-refusal-waits-out-every-entry.md)).
 - The dialogs: `dialog-header.component.spec.ts` opens a dialog drawn with
   the shared header under the app's options, titled as the note, the
   receipt viewer and the share dialog are, and reads each dialog's name as
@@ -3156,10 +3329,19 @@ turn it off and a dialog that let it run out under it
 The sweeps that stood below Karma's body and the colour probes outside the
 shared helpers are narrowed, not closed
 ([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)),
-below.
+below. Four more are gone since: the four fields stamped once per item
+under a bare `<mat-label>`, two receipts of one shop, day and amount
+sharing their names, the calendar button that named no chosen period, and
+the two pairs of insight headings that read alike
+([ADR 0223](ADR/0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md)).
 
 ### The sweeps and the gates
 
+- **No gate holds a chip grid to hold only rows.** The two tag grids are
+  held by their own specs' axe cases; a third built with its input inside
+  would pass until a spec ran axe on it with a chip. A grid with text typed
+  and no chip is left to axe's review, and the empty grid's gap is taken
+  back with `:has()` (ADR 0224).
 - **The automated pass is a phone audit of nine routes and `/login`.**
   `app.smoke.spec.ts` runs axe-core (WCAG 2.0 A and AA, axe's `wcag2a` and
   `wcag2aa` tags, `color-contrast` included) inside `expectPage`, so every
@@ -3322,14 +3504,18 @@ below.
   *Decline*, which slot the household's name and nothing else; the inviter
   in the sentence would close it
   ([ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md)).
-- **Four fields stamped once per item are named by a bare `<mat-label>`**:
-  the goal form's item rows (`goal.itemName`, `goal.itemAmount`) and the
-  split parts' rows (`transactions.splitPartCategory`,
-  `transactions.splitPartAmount`) read alike from row to row. The sixth rule
-  counts them and fails none; a slotted `aria-label` per row, and a reading
-  of such fields, would close it. The audit's
-  [F53](ui-audit/ledger-2026-11.md#f53-a-goals-checklist-fields-and-a-split-parts-fields-are-named-alike-on-every-row)
-  drafts it.
+- **Two feedback entries of one category sent on one day read alike**, on
+  their deletes and in the notice that says one went, *Feedback of {date}
+  deleted* (ADR 0222).
+- **Two receipts whose amounts differ by less than a cent** print one
+  amount and are not counted alike, so they still share their names; and a
+  receipt's place among the rows alike moves when a newer such row arrives
+  (ADR 0223).
+- **Two declared recurring rules of one description, category and amount**
+  still head their insight cards alike, and so can two recurring cards
+  stored before a card carried its merchant (ADR 0223).
+- **A proposed place the reviewer renamed reads *added*** on the review
+  card, though its country may still be the import's (ADR 0223).
 - **The review card's type toggle names no item** (`typeToggleLabel`, the
   type alone), nor do its place and country buttons while unset (*Add a
   place name*, *Set country*), on every card alike. Each name is built in
@@ -3339,15 +3525,9 @@ below.
   {description}* while it shows *Split amount*; ja and tc hold theirs, and
   no language's name holds the notes box's *Items, details, or notes…*. A
   placeholder is no shown words to the eleventh rule, so neither fails.
-- **Two receipts of one shop, one day and one amount** still share their
-  controls' names in the receipt manager, and the spending chart's legend
-  joins its runs with an ASCII comma in ja and tc too
-  ([F29](ui-audit/ledger-2026-11.md#f29-two-receipts-of-one-shop-one-day-and-one-amount-still-share-their-controls-names),
-  [F16](ui-audit/ledger-2026-11.md#f16-lists-and-dates-are-formatted-outside-the-locales-own-rules)).
-- **The period selector's calendar button names no chosen period.** Focus
-  returns to a button named *Select Month* with a month chosen, the same
-  words as its menu's first entry, and the chip beside it is no live region
-  ([F36](ui-audit/ledger-2026-11.md#f36-the-period-selectors-calendar-button-names-no-chosen-period)).
+- **The spending chart's legend joins its runs with an ASCII comma** in ja
+  and tc too
+  ([F16](ui-audit/ledger-2026-11.md#f16-lists-and-dates-are-formatted-outside-the-locales-own-rules)).
 - **A tooltip is held to its control's name on the review card and the
   receipt manager's thumbnails alone.**
   `receipt-image-manager.component.spec.ts` reads each thumbnail's
@@ -3387,11 +3567,6 @@ below.
 
 ### Headings
 
-- **Two pairs of insight headings read alike.** On Spending Patterns the
-  portfolio card and the recurring list are both *Recurring payments*, and
-  two trend cards are both *Falling*; what tells them apart is in their
-  bodies
-  ([F28](ui-audit/ledger-2026-11.md#f28-two-pairs-of-insight-headings-read-alike)).
 - **An import record's heading can read in English.** A record made from
   several images is named in English when it is written, *3 images*, with
   the first file's name after it from the import service, and its `h2`
@@ -3419,6 +3594,10 @@ below.
 
 ### Focus
 
+- **Shift+Tab from a Tags input no longer jumps to the last chip.** The
+  input stands after its chip grid, so the grid's own key handler does not
+  see the key, and focus follows the Tab order. Backspace in the empty
+  input still reaches the last chip (ADR 0224).
 - **No real key has been held through a hand-off.** The browser pane and the
   simulator cannot hold one; the browser run read the guard by a synthetic
   repeat with the real keyup held back, diagnostic-grade, and WebKit's
@@ -3546,8 +3725,14 @@ below.
   makes the delete when a notice opened from inside the dialog takes the
   Undo notice's place, the window timed or off* pins it.
 - **Every window ends early** when the page is hidden, when another notice
-  takes its place, or when another row is deleted. The hint and the untimed
-  sentence say the first; the timed sentences say none of them.
+  takes its place, a saved transaction's among them, or when another row is
+  deleted. The hint and the untimed sentence say the first; the timed
+  sentences say none of them, and the save's notice says nothing of the
+  delete it made final (ADR 0222).
+- **View stays three seconds.** Hover or focus holds a saved transaction's
+  notice, but a keyboard reader has to reach its action in that time, and
+  nothing lengthens it as *Time to undo a delete* lengthens Undo. The row
+  is in the list either way (ADR 0222).
 - **Undo is last in the Tab order**, and under a modal dialog neither a
   pointer nor Tab reaches it; the hold keeps the delete waiting there, and
   the chord stands down too. Safari's own Cmd+Z outside a field, which
@@ -3586,6 +3771,19 @@ below.
   ([ADR 0149](ADR/0149-the-review-step-says-what-it-changed.md)), for every
   notice but the one with an action, whose region is off
   ([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md)).
+- **Only the filters' dates wait out every entry.** The dates of the app's
+  forms keep Material's default error state, which follows `touched`;
+  whether a second entry there is refused at its first keystroke was not
+  driven. In the filters, text that reaches a touched field with no `input`
+  event is refused at once (ADR 0225).
+- **Saving or removing a typed AI key says nothing**, on the three cards
+  that take one; it is drafted as a follow-up
+  ([ADR 0208](ADR/0208-a-fourth-provider-reaches-the-app-through-openrouter-and-every-provider-is-named-in-one-list.md),
+  ADR 0222).
+- **A save closed while it waited lands without a word.** Cancel said it
+  would be saved; nothing says when it has been (ADR 0222).
+- **The notices of a save and a delete were not heard on a screen reader.**
+  The specs read what is handed to the announcer and the notice's own words.
 - **The confirm dialog is a `dialog`, not an `alertdialog`,** and its
   message is not wired as its description. Twenty-eight call sites open it,
   and no shared opener sets either once.

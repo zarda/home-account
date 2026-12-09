@@ -91,6 +91,13 @@ a flip, a merge's net or the catalogue's arrival — which a flip back
 restores; a pick forgets it, a split carries it to both halves, a merge on
 one side keeps the target's, and a merge across sides drops it, the re-file
 writing a fresh one where it moves the category),
+`placeAddedOnCard` and `countryPickedOnCard` (the place on the row, or the
+country under it, is one the reviewer gave on the card and not one the
+import proposed, which is what the location chip's remove reads to say
+*the location you added* in place of *suggested*; cleared with the
+location, carried to both halves of a split and, in a merge, taken from
+whichever row gave the survivor its place — see
+[ADR 0223](ADR/0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md)),
 `typeFlaggedAs` (the type the reader flagged, filed by the flip that
 answered the flag, since the flip drops the type grade that was the only
 record of it; the first verdict stands through a second flip, and the batch
@@ -103,9 +110,9 @@ set by `convertStrategyResultToCategories` from the row's `source`, and
 carried through a split and a merge's target — see
 [ADR 0186](ADR/0186-a-date-stops-at-a-currency-sign-and-a-line-break-a-total-read-past-an-aside-or-under-a-count-is-flagged-and-a-shared-file-lands-in-the-upload-area.md)). None of them
 reaches the mapper — it names its fields, and its spec pins that `fileRate`,
-`importFailure`, `importAttempts`, `editedOnCard`, `movedCategory`,
-`typeFlaggedAs`, `readOnDevice`, `categorySource` and `fieldDoubt` never come
-out of it —
+`importFailure`, `importAttempts`, `editedOnCard`, `placeAddedOnCard`,
+`movedCategory`, `typeFlaggedAs`, `readOnDevice`, `categorySource` and
+`fieldDoubt` never come out of it —
 and none of them is ever written to a transaction as itself: `fileRate`
 reaches the write only as the snapshot the confirm step computes from it,
 over the amount actually being written.

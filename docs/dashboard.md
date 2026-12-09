@@ -76,8 +76,22 @@ is accepted, since the label stands 2px from the box and a span that
 stopped short of it would be 28px at most. A month or year picked from the
 calendar button's menu hands focus back to the calendar button as the
 picker closes, by Escape or by a pick, and each picker opens under the
-button, from its left edge. `period-selector.component.spec.ts` pins the
-three names, both hand-offs and the held key (*keeps a held Enter's repeats,
+button, from its left edge.
+
+The calendar button is named for what it opens, in every state:
+`dashboard.choosePeriod`, *Choose a month or year*, ja *月または年を選択*,
+tc *選擇月份或年份*. It read *Select Month*, its menu's first entry, with a
+period chosen or not, so a reader handed back to it after a pick heard
+nothing of the pick. While a month or a year is chosen the button is
+described by the chip's label, through `aria-describedby` to the label's
+span (`period-selector-chosen-N`, numbered per selector, so two on one
+page never share an id); with none chosen it has no description.
+The menu's entries keep *Select Month* and *Select Year*
+([ADR 0223](ADR/0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md)).
+
+`period-selector.component.spec.ts` pins the
+names, the button's description before and after a pick and after the
+clear, both hand-offs and the held key (*keeps a held Enter's repeats,
 as Chrome sends them, from This Month's toggle once the clear has handed it
 focus*), the tap (*the chip's clear, a 24px box, takes a tap 20px from its
 centre each way, in a phone page's 16px gutter*), the picker's hand-back
@@ -867,14 +881,6 @@ buttons on 2026-12-06.
 - **No case drives a refusal under an open page.** The emulator case shuts
   Firestore down; a sign-out under the page, and every code other than
   `aborted`, are held over fakes in the unit specs (ADR 0204).
-- **The calendar button names no chosen period.** It is named *Select Month*
-  (`dashboard.selectMonth`), the words of its menu's first entry, with a
-  period chosen or not, and the chip beside it is no live region, so a
-  reader focus lands on after a pick hears nothing of the period. Naming what
-  it opens needs a key in each catalog and the owner's words; drafted for
-  filing as the audit's
-  [F36](ui-audit/ledger-2026-11.md#f36-the-period-selectors-calendar-button-names-no-chosen-period)
-  (ADR 0201).
 - **Under high contrast the cards come in two looks.** The totals are
   bordered white cards and the content cards borderless Material cards
   whose fill reads 1.02:1 on the page; drafted for filing as the audit's

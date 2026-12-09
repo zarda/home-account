@@ -205,7 +205,7 @@ the table says otherwise.
 | `section` | `/settings`, `/ai`, `/about`, `/transactions` | see [below](#section) | no | the section |
 | `bill` | `/dashboard` | a recurring rule's id | yes, with `recap` | the rule's row on Upcoming Bills |
 | `recap` | `/dashboard` | a week key | yes, with `bill` | the page's `h1`, then the weekly recap |
-| `tx` | `/transactions` | a transaction's id | yes, with `action` | the transaction's edit dialog |
+| `tx` | `/transactions` | a transaction's id; followed while the page is open | yes, with `action` | the transaction's edit dialog |
 | `action` | `/transactions` | `add` | yes, with `tx` | the add dialog |
 | `date` | `/transactions` | a day key, `YYYY-MM-DD` | no | the page's `h1` |
 | `showAll` | `/transactions` | `true` | no | the page's `h1` |
@@ -285,11 +285,20 @@ dashboard follows either while open and strips both.
 
 ### `tx`, `action`, `date` and `showAll`
 
-- **`tx`** names a transaction, from the import history's link. The page
-  widens its filters to all dates, strips the parameter, and once the list
-  has loaded the window that holds the row, scrolls to it and opens its edit
-  dialog. A transaction since deleted is said in a notice instead
+- **`tx`** names a transaction, from the import history's link and from
+  **View** on the notice a saved transaction raises. The page widens its
+  filters to all dates, strips the parameter, and once the list has loaded
+  the window that holds the row, scrolls to it and opens its edit dialog. A
+  transaction since deleted is said in a notice instead
   (`import.linkedTransactionGone`). When `tx` is present `date` is not read.
+  It is followed while the page is open as well: View pressed on
+  `/transactions` itself changes the query alone, so the page's
+  `queryParams` subscription strips a `tx` that arrives after the page was
+  built and opens it where the page stands, the window being seeded by
+  then, with no change to the filters. The `tx` the page was built with is
+  still opened once, after the first window seed, and one that arrives later
+  and cannot be read raises `common.error`
+  ([ADR 0222](ADR/0222-a-save-or-a-delete-that-lands-says-so-and-one-that-fails-says-that.md)).
 - **`action=add`** opens the add form, from the empty state of the
   dashboard's Recent Transactions, and is followed while the page is open. Focus
   returns to the `h1` as the form closes, and once a transaction is added

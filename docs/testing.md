@@ -642,7 +642,7 @@ exclusion the config holds*).
 |---|---|---|
 | `catalogTranslator(locale, { strict })`, `catalogTranslationStub(locale)`, `CATALOGS` | `catalog-translator.ts` | The words a reader sees. `CATALOGS` holds en, ja and tc, imported, since Karma serves no `/assets/i18n`. The translator reads a catalog through the app's own `translateFrom`, plurals and params included, and gives a missing key back as the key, or throws with `strict: true`. The stub is the translation stub with those words and `currentLocale` set to match, for a spec that reads or measures text. A spec that checks a key's raw leaf still reads the JSON, since the translator picks one plural member and gives an empty leaf back as `''`. |
 | `accessibleName(el)`, `accessibleDescription(el)` | `axe.ts` | A control's name and description as axe computes them for its own rules: a `display:none` label gives none, a clipped one keeps its words, `aria-labelledby` and `aria-label` win over the content, and a description is the text of the nodes `aria-describedby` names, in order, hidden or not. Each read builds axe's tree for itself, and refuses while a pass is still running. A spec that checks a name reads it this way, never off `textContent`. |
-| `holdsShownWords(name, shown, locale)`, `shownRuns(control)` | `axe.ts` | Whether a name holds the words its control shows whole, so a voice user can say what they see (WCAG 2.5.3, Label in Name): both read without regard to case in the reader's locale, by `INTL_LOCALES`, with a run of white space read as one space. The words must stand as words in the name, with no letter or digit beside them: *Edit* inside *Credit card* is not held. Beside a Han or kana character the edge is not read, since Japanese and Chinese put no space between words. It throws for a control that shows no words, which every name would hold. `shownRuns` gives each run of words a control shows, as a voice user sees them: its text nodes in order, each with its white space read as one space, past a `mat-icon`'s ligature and whatever an `aria-hidden` element holds. A name built in TypeScript, which no gate reads, is held run by run: each run `shownRuns` gives, through `holdsShownWords`, in each language. Twenty-four component specs read `holdsShownWords` (`git grep -l 'holdsShownWords(' -- 'src/**/*.spec.ts'` lists them beside `axe.spec.ts`); the review card's, the spending chart's, the transaction form's, the AI page's and the sign-in page's specs read `shownRuns`, and `axe.spec.ts` holds both. |
+| `holdsShownWords(name, shown, locale)`, `shownRuns(control)` | `axe.ts` | Whether a name holds the words its control shows whole, so a voice user can say what they see (WCAG 2.5.3, Label in Name): both read without regard to case in the reader's locale, by `INTL_LOCALES`, with a run of white space read as one space. The words must stand as words in the name, with no letter or digit beside them: *Edit* inside *Credit card* is not held. Beside a Han or kana character the edge is not read, since Japanese and Chinese put no space between words. It throws for a control that shows no words, which every name would hold. `shownRuns` gives each run of words a control shows, as a voice user sees them: its text nodes in order, each with its white space read as one space, past a `mat-icon`'s ligature and whatever an `aria-hidden` element holds. A name built in TypeScript, which no gate reads, is held run by run: each run `shownRuns` gives, through `holdsShownWords`, in each language. Twenty-six component specs read `holdsShownWords` (`git grep -l 'holdsShownWords(' -- 'src/**/*.spec.ts'` lists them beside `axe.spec.ts`); the review card's, the spending chart's, the transaction form's, the AI page's and the sign-in page's specs read `shownRuns`, and `axe.spec.ts` holds both. |
 | `headingsOutOfOrder(root)`, `expectHeadingsInOrder(root, where?)`, `pageHeadingsOutOfOrder(root)`, `expectPageHeadingsInOrder(root, where?)`, `headingOutline(root)` | `axe.ts` | `heading-order` alone over `root`, with a line that says so when it found no heading to order (*What the shared axe pass runs*, below); the import wizard's upload step reads it over its own markup. The page pair reads a root that stands for a whole page: the same lines, and one more, `heading-order: the page opens at h2, not h1`, when the first heading a reader reaches (drawn, not `visibility: hidden`, under no `inert` or `aria-hidden="true"` element, the first one `heading-order` itself orders) is not an `h1`. The walkthrough runs it on every page and Reports tab it opens, and the sign-in page's spec over its page. `headingOutline` lists every h1 to h6 under `root`, in order, reached or not, each as its tag and its trimmed text, `h2 Budget Progress`, so a spec holds the outline whole; it reads a heading's text, an icon's ligature included, not the name a reader moving by heading hears. The outline cases read it, the empty state's (`h3 No data`) among them, but for three specs that keep a reader of their own: the welcome's, which reads each heading by its accessible name, since its title's text carries its icon's ligature (ADR 0202), the household plans', which reads a heading's text without its icon or a member's initial, and the household members', which reads the last two headings as `H3:` and their text. |
 | `runRefusingSkips(context, options)`, `skippedOnError(results)`, `settleAnimations(doc)` | `axe.ts` | A pass that skipped no rule. axe files a rule that throws under `incomplete` with its error and runs on, so a pass read from its violations reads clean where the rule never ran. Every run in `axe.ts`, the shared pass, the contrast sweep and the heading runs, goes through `runRefusingSkips`, which throws `axe skipped <id> (<message>) on an error` instead, each rule `skippedOnError` finds named in turn; a case that runs axe with options of its own calls it too, as `monthly-comparison.component.spec.ts` does. `settleAnimations` jumps every running transition and finite animation to its end before a pass reads colours, and leaves an endless one running. `axe.spec.ts` holds the refusal (*refuses a pass in which axe skipped a rule on an error*; *refuses color-contrast thrown on a page pinned above the viewport*). |
 | `standOnThePage(host)`, `expectEachContrastScored(parts)`, `expectContrastScored(el, label)`, `contrastUnscored(parts)` | `axe.ts` | Contrast that was really scored (*Karma's frame is 413 px tall*, below). |
@@ -1145,6 +1145,50 @@ own throw on the page *A dialog audited on a scrolled page* describes
 jumps every running transition and finite animation to its end first, so
 `color-contrast` scores the colours the page rests on
 ([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)).
+
+**A state no sweep opens is run by a case of its own.** The shared pass
+audits what a page shows when it is swept, and the walkthrough opens no
+form with a tag in it and sets no tag filter, so axe's
+`aria-required-children` on the two tag grids, each a `grid` that held its
+text input beside its rows, was met first in a browser. Each grid now has
+its cases in its component's spec, under *the Tags input, which stands
+after its chip grid (real template)* in
+`transaction-form.component.spec.ts` and
+`transaction-filters.component.spec.ts`: `runAxe` over the Tags field
+alone, `summarizeViolations`' lines kept where they start with the rule's
+id, and none expected, once with tags in the grid (*holds nothing in the
+grid but its rows, so axe's children rule passes with two tags*) and once
+with text typed and no tag, where the grid has its role and no row
+(*passes axe's children rule with text typed and no tag yet, the grid
+empty*; axe files that under `incomplete`, which is not an error and so is
+not refused). The first also reads the DOM for what the rule stands on: no
+`input` inside `mat-chip-grid`, and the input still inside the field. The
+cases beside them hold what the move must not cost, Enter, a comma, the
+remove, Backspace, the label and the field's measurements. The filters'
+height cases read a chip line off the chip, its height and its margins,
+where they had 40px written down: Material 22.2 sets 8px over and under a
+chip
+([ADR 0224](ADR/0224-the-chip-input-stands-after-its-grid.md)).
+
+**A name repeated per row is held twice, by a gate and by a spec.** The
+sixth rule of `npm run icon-labels:check` fails a control stamped once per
+item whose name is a key with no parameters. It reads a name three ways: an
+`aria-label`, the control's own text, and, since the goal form's and the
+split parts' fields, the `<mat-label>` of a form field whose control has no
+`aria-label`. The script's `--self-test` holds the third in both
+directions: *the per-item rule fails a field stamped once per item under a
+bare mat-label, at the label, by its own repeat or another template's, and
+passes one rendered once and one its own slotted aria-label names, an input
+by the attribute and a select by Material's input*. The gate reads keys,
+not words, so each such name is also read in its component's spec through
+the real template and the real catalogs
+(`catalogTranslator(locale, { strict: true })`): `accessibleName` of each
+row's control, every name different, each holding its shown label whole
+(`holdsShownWords`) and its row's place, in en, ja and tc.
+`goal-form.component.spec.ts` and `split-parts.component.spec.ts` are the
+model; a `mat-select` named through `[aria-label]` is read on its combobox
+([accessibility.md](accessibility.md#accessible-names-come-from-the-catalog),
+[ADR 0223](ADR/0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md)).
 
 **`button-name` runs without `explicit-label`.** That check names a button
 by any `<label for>` that points at it, and passes outright when the label

@@ -320,6 +320,21 @@ The budget form, the transaction form and the feedback dialog use it. A
 form that closes at once and hands its write to its page (goal, recurring,
 category) has nothing pending to say.
 
+**A save that lands says so, once.** The transaction form and the budget
+form raise a notice when a save closes them: *Added {description}* or
+*Saved {description}* beside **View**, and *Budget {name} created* or
+*Budget {name} saved*
+([accessibility.md](accessibility.md#announcements)). A save that was
+waiting when the form was closed has already been spoken for by
+`closedWhileWaiting`, and when it lands the reader may be on any page, so
+each form keeps a `closedUnsaved` flag, set by Cancel and the header's
+close (and, in the transaction form, by its hand-offs to the long-receipt
+capture and to the import page), and a save that finds it set raises no
+notice of its own. A failure is still reported, since the save the reader
+was told would land did not. A save that lands while the waiting form is
+still open closes it and says what was saved, and nothing of waiting
+([ADR 0222](ADR/0222-a-save-or-a-delete-that-lands-says-so-and-one-that-fails-says-that.md)).
+
 ## Nothing to act on
 
 An action whose subject is known to count 0 is disabled, stays reachable,

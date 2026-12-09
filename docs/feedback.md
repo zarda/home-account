@@ -52,6 +52,17 @@ Each row in the list carries a delete, behind the shared confirm dialog
 (`FeedbackService.delete(id)`). The list is live, so the row leaves on its
 own once the document does — no local list surgery.
 
+The delete is named by the entry's place, its category and the day it was
+sent, the date its row shows: *Delete feedback {position} ({category},
+{date})* (`about.feedback.deleteLabelDated`). An entry whose local write is
+still queued has no date yet and keeps *Delete feedback {position}
+({category})*. Once the delete has landed a notice says so, *Feedback of
+{date} deleted*, or *Feedback deleted* for an entry with no date, and a
+delete that fails says *Couldn't delete your feedback*; the delete was
+discarded with `void` before, so a rejection said nothing. Two entries of
+one category sent on one day still read alike
+([ADR 0222](ADR/0222-a-save-or-a-delete-that-lands-says-so-and-one-that-fails-says-that.md)).
+
 **The confirm says the mailed copy is not recalled**, and that wording is
 load-bearing rather than boilerplate. The operator was sent the message on
 create, the trigger is `onDocumentCreated` only, and a user reaching for
