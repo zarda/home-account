@@ -2962,6 +2962,133 @@ describe('TransactionFiltersComponent', () => {
         expect(describedBy(from)).withContext('no reason left to say').toBe('');
       }));
 
+      describe('on every entry, not the first alone', () => {
+        /** Opens the panel in a language, the catalog's own words for the reason. */
+        function renderIn(l: SupportedLocale): void {
+          mockTranslationService.t.and.callFake(catalogTranslator(l));
+          locale.set(l);
+          TestBed.inject(TranslationService).translationsVersion.update(version => version + 1);
+          render();
+        }
+
+        /** The reader comes back to a field, by Tab or a click, and has typed nothing yet. */
+        function comeBackTo(input: HTMLInputElement): void {
+          input.dispatchEvent(new Event('focus'));
+          fixture.detectChanges();
+          tick();
+          fixture.detectChanges();
+        }
+
+        const refusedIn = (l: SupportedLocale) => catalogTranslator(l, { strict: true })('datepicker.dateInvalid');
+        const marked = (input: HTMLInputElement) =>
+          input.closest('mat-form-field')!.classList.contains('mat-form-field-invalid');
+
+        for (const l of ['en', 'ja', 'tc'] as const) {
+          for (const [which, index] of [['From', 0], ['To', 1]] as const) {
+            it(`${which}, refused once and left: a new keystroke says nothing and marks nothing, and leaving again says why, in ${l}`, fakeAsync(() => {
+              renderIn(l);
+              const input = dateInputs()[index];
+              type(input, 'next tuesday');
+              expect(describedBy(input)).withContext('precondition: refused at the first blur').toBe(refusedIn(l));
+              expect(input.getAttribute('aria-invalid')).withContext('precondition: aria-invalid').toBe('true');
+
+              type(input, '1', false);
+
+              expect(describedBy(input)).withContext('the description at the keystroke').toBe('');
+              expect(input.getAttribute('aria-invalid')).withContext('aria-invalid at the keystroke').toBe('false');
+              expect(marked(input)).withContext('the outline marked at the keystroke').toBeFalse();
+
+              type(input, '1x', false);
+
+              expect(describedBy(input)).withContext('the description at the next keystroke').toBe('');
+              expect(input.getAttribute('aria-invalid')).withContext('aria-invalid at the next keystroke').toBe('false');
+
+              input.dispatchEvent(new Event('blur'));
+              fixture.detectChanges();
+
+              expect(describedBy(input)).withContext('the description on the second blur itself').toBe(refusedIn(l));
+              expect(input.getAttribute('aria-invalid')).withContext('aria-invalid on the second blur').toBe('true');
+              expect(marked(input)).withContext('the outline marked on the second blur').toBeTrue();
+            }));
+
+            it(`${which}, come back to while it still holds the refused text: keeps the reason and the outline before any key, in ${l}`, fakeAsync(() => {
+              renderIn(l);
+              const input = dateInputs()[index];
+              type(input, 'next tuesday');
+
+              comeBackTo(input);
+
+              expect(describedBy(input)).toBe(refusedIn(l));
+              expect(input.getAttribute('aria-invalid')).withContext('aria-invalid').toBe('true');
+              expect(marked(input)).withContext('the outline marked').toBeTrue();
+            }));
+
+            it(`${which}, refused: a day picked from the calendar takes the reason and the outline away, in ${l}`, fakeAsync(() => {
+              renderIn(l);
+              const input = dateInputs()[index];
+              const other = dateInputs()[1 - index];
+              type(input, 'next tuesday');
+              expect(describedBy(input)).withContext('precondition').toBe(refusedIn(l));
+
+              (index === 0 ? component.startPicker : component.endPicker).select(new Date(2026, 9, 20));
+              fixture.detectChanges();
+              tick();
+              fixture.detectChanges();
+
+              expect(input.value).withContext('the picked day, written in').not.toBe('next tuesday');
+              expect(describedBy(input)).toBe('');
+              expect(input.getAttribute('aria-invalid')).withContext('aria-invalid').toBe('false');
+              expect(marked(input)).withContext('the outline marked').toBeFalse();
+              expect(describedBy(other)).withContext('the other field').toBe('');
+            }));
+          }
+        }
+
+        it('a day picked while refused text is still being typed leaves nothing held back for the next entry', fakeAsync(() => {
+          renderIn('en');
+          const [from] = dateInputs();
+          type(from, 'next tuesday');
+          type(from, 'next', false);
+
+          component.startPicker.select(new Date(2026, 9, 20));
+          fixture.detectChanges();
+          tick();
+          fixture.detectChanges();
+          expect(describedBy(from)).withContext('after the pick').toBe('');
+
+          from.dispatchEvent(new Event('blur'));
+          fixture.detectChanges();
+          expect(describedBy(from)).withContext('left holding the picked day').toBe('');
+
+          type(from, 'soon');
+          expect(describedBy(from)).withContext('refused text typed and left after the pick').toBe(refusedIn('en'));
+        }));
+
+        it("a language switch while From's refused text is being typed again leaves no reason and none held back", fakeAsync(() => {
+          renderIn('en');
+          const [from] = dateInputs();
+          type(from, 'next tuesday');
+          type(from, 'next', false);
+
+          mockTranslationService.t.and.callFake(catalogTranslator('ja'));
+          locale.set('ja');
+          fixture.detectChanges();
+          tick();
+          fixture.detectChanges();
+
+          expect(from.value).withContext('the text, cleared as From is written again in Japanese').toBe('');
+          expect(describedBy(from)).withContext('after the switch').toBe('');
+          expect(marked(from)).withContext('the outline marked after the switch').toBeFalse();
+
+          from.dispatchEvent(new Event('blur'));
+          fixture.detectChanges();
+          expect(describedBy(from)).withContext('left empty').toBe('');
+
+          type(from, 'あした');
+          expect(describedBy(from)).withContext('refused text typed and left in Japanese').toBe(refusedIn('ja'));
+        }));
+      });
+
       it('keeps the reason off the screen and in the accessibility tree', fakeAsync(() => {
         render();
         const [from] = dateInputs();
