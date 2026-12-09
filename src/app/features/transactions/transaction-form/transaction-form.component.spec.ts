@@ -83,8 +83,10 @@ import {
   paintedColor,
   placeholderWidthPx,
   ratio,
+  runAxe,
   settleAnimations,
   shownRuns,
+  summarizeViolations,
   tokenValue,
   withScheme,
   withTheme,
@@ -4534,6 +4536,150 @@ describe('TransactionFormComponent, through its own template, its note lens and 
         expect(hint).withContext(`"${input.placeholder}", px, against its room`).toBeLessThanOrEqual(room);
       });
     }
+  });
+
+  describe('the Tags input, which stands after its chip grid (real template)', () => {
+    const ENTER_KEY = 13;
+    const COMMA_KEY = 188;
+    const BACKSPACE_KEY = 8;
+
+    const tagsField = () => el().querySelector<HTMLElement>('mat-form-field:has(mat-chip-grid)')!;
+    const tagsInput = () => tagsField().querySelector<HTMLInputElement>('input.mat-mdc-chip-input')!;
+    const chips = () => Array.from(tagsField().querySelectorAll<HTMLElement>('mat-chip-row'));
+
+    /** Opens the form with these tags already on it. */
+    function renderWith(tags: string[]): void {
+      render();
+      component.tags.set(tags);
+      fixture.detectChanges();
+    }
+
+    /** A keydown as Chrome sends it, with the legacy `keyCode` Material's chip input reads. */
+    function keydown(target: Element, keyCode: number): void {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'keyCode', { value: keyCode });
+      target.dispatchEvent(event);
+      fixture.detectChanges();
+    }
+
+    /** Types `text` into the Tags input and ends it with a key. */
+    function typeTag(text: string, keyCode: number): void {
+      const input = tagsInput();
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      keydown(input, keyCode);
+    }
+
+    /** What axe's rule on a role's children says of the Tags field, one line per violation. */
+    async function childrenViolations(): Promise<string[]> {
+      return summarizeViolations(await runAxe(tagsField())).filter(line => line.startsWith('aria-required-children'));
+    }
+
+    it("holds nothing in the grid but its rows, so axe's children rule passes with two tags", async () => {
+      renderWith(['coffee', 'travel']);
+
+      const grid = tagsField().querySelector<HTMLElement>('mat-chip-grid')!;
+      expect(grid.querySelector('input')).withContext('an input inside the grid').toBeNull();
+      expect(tagsInput().closest('mat-form-field')).withContext("the input's form field").toBe(tagsField());
+      expect(await childrenViolations()).toEqual([]);
+    });
+
+    it("passes axe's children rule with text typed and no tag yet, the grid empty", async () => {
+      renderWith([]);
+      const input = tagsInput();
+      input.value = 'cof';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(await childrenViolations()).toEqual([]);
+    });
+
+    it('adds a tag on Enter and on a comma, and empties the input each time', () => {
+      renderWith([]);
+
+      typeTag('Coffee', ENTER_KEY);
+      expect(component.tags()).withContext('after Enter').toEqual(['coffee']);
+      expect(tagsInput().value).withContext('the input after Enter').toBe('');
+
+      typeTag('travel', COMMA_KEY);
+      expect(component.tags()).withContext('after a comma').toEqual(['coffee', 'travel']);
+      expect(tagsInput().value).withContext('the input after a comma').toBe('');
+      expect(chips().length).withContext('chips shown').toBe(2);
+    });
+
+    it("removes a tag by its chip's remove", () => {
+      renderWith(['coffee', 'travel']);
+
+      chips()[0].querySelector<HTMLButtonElement>('button[matChipRemove]')!.click();
+      fixture.detectChanges();
+
+      expect(component.tags()).toEqual(['travel']);
+      expect(chips().length).withContext('chips shown').toBe(1);
+    });
+
+    it('Backspace in the empty input moves focus to the last chip', () => {
+      renderWith(['coffee', 'travel']);
+      const input = tagsInput();
+      input.focus();
+
+      keydown(input, BACKSPACE_KEY);
+
+      const last = chips()[1];
+      expect(last.contains(document.activeElement)).withContext('focus inside the last chip').toBeTrue();
+      expect(component.tags()).withContext('nothing removed by the key').toEqual(['coffee', 'travel']);
+    });
+
+    it("the field's label still points at the input, which it names", () => {
+      renderWith(['coffee']);
+      const input = tagsInput();
+      const label = tagsField().querySelector<HTMLLabelElement>('label')!;
+
+      expect(input.id).withContext("the input's id").not.toBe('');
+      expect(label.htmlFor).withContext("the label's for").toBe(input.id);
+      expect(accessibleName(input)).toBe('transactions.tags');
+    });
+
+    it('a click on the field focuses the input while there is no tag', fakeAsync(() => {
+      renderWith([]);
+
+      tagsField().querySelector<HTMLElement>('.mat-mdc-text-field-wrapper')!.click();
+      flushMicrotasks();
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(tagsInput());
+    }));
+
+    it('a click on the field focuses a chip once there are tags, as the chip grid rules', fakeAsync(() => {
+      renderWith(['coffee', 'travel']);
+
+      tagsField().querySelector<HTMLElement>('.mat-mdc-text-field-wrapper')!.click();
+      flushMicrotasks();
+      fixture.detectChanges();
+
+      expect(chips()[0].contains(document.activeElement)).withContext('focus inside the first chip').toBeTrue();
+    }));
+
+    it('with a tag, keeps the input on the chip line and inside the field, on a 375 px phone', () => {
+      const PHONE_FIELD_PX = 375 * 0.95 - 2 * 16;
+      const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+      renderWith(['coffee']);
+      el().style.display = 'block';
+      el().style.fontFamily = FACE;
+      for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
+        el().style.setProperty(token, FACE);
+      }
+      settleAnimations(document);
+      const chrome = el().getBoundingClientRect().width - tagsField().getBoundingClientRect().width;
+      el().style.width = `${PHONE_FIELD_PX + chrome}px`;
+      expect(tagsField().getBoundingClientRect().width).withContext('the field, px').toBeCloseTo(PHONE_FIELD_PX, 1);
+
+      const chip = chips()[0].getBoundingClientRect();
+      const infix = tagsField().querySelector<HTMLElement>('.mat-mdc-form-field-infix')!.getBoundingClientRect();
+      const box = tagsInput().getBoundingClientRect();
+      expect(box.top).withContext("the input's top, px, against the chip's bottom").toBeLessThan(chip.bottom);
+      expect(box.left).withContext("the input's start, px, 8 px after the chip").toBeCloseTo(chip.right + 8, 0);
+      expect(box.right).withContext("the input's end, px, at the field's").toBeCloseTo(infix.right, 0);
+    });
   });
 
   describe('every receipt image control names its image', () => {
