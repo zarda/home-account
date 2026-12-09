@@ -385,7 +385,7 @@
                     }
                   </ng-template>
                 </mat-menu>
-                <button type="button" class="extra-remove" [attr.aria-label]="'import.removeLocation' | translate: { description: announceDescription(row) }" (click)="removeLocation(row)">
+                <button type="button" class="extra-remove" [attr.aria-label]="(row.placeAddedOnCard ? 'import.removeTypedLocation' : 'import.removeLocation') | translate: { description: announceDescription(row) }" (click)="removeLocation(row)">
                   <mat-icon>close</mat-icon>
                 </button>
               </span>

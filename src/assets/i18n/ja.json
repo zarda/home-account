@@ -1456,6 +1456,7 @@
     "setCurrency": "通貨を変更（現在 {{currency}}）",
     "setCurrencyForSelected": "選択した行の通貨",
     "removeLocation": "{{description}}から提案された場所を削除",
+    "removeTypedLocation": "{{description}}から追加した場所を削除",
     "announceLocationRemoved": "{{description}}から場所を削除しました",
     "currencyFromCountry": "{{country}}のレシートのようです。{{currency}} にしますか？",
     "currencySuggested": "{{currency}} にしますか？",

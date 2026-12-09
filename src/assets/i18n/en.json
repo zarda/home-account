@@ -1594,6 +1594,7 @@
     "setCurrency": "Change currency (currently {{currency}})",
     "setCurrencyForSelected": "Currency for selected",
     "removeLocation": "Remove the suggested location from {{description}}",
+    "removeTypedLocation": "Remove the location you added from {{description}}",
     "announceLocationRemoved": "Location removed from {{description}}",
     "currencyFromCountry": "Looks like {{country}} — use {{currency}}?",
     "currencySuggested": "Use {{currency}}?",

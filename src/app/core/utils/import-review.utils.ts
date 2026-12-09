@@ -787,6 +787,8 @@ export function mergeImportRows(
     delete merged.movedCategory;
     delete merged.typeFlaggedAs;
   }
+  if ((target.location ? target : source).placeAddedOnCard && merged.location) merged.placeAddedOnCard = true;
+  else delete merged.placeAddedOnCard;
   if (imageMetadata) merged.imageMetadata = imageMetadata;
   else delete merged.imageMetadata;
   if (tags.length) merged.tags = tags;
