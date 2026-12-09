@@ -594,4 +594,138 @@ describe('InsightCardComponent, through its own template', () => {
       ]);
     });
   }
+
+  /**
+   * The tab's headings, one card after another. A card's h2 joins its title
+   * to what tells it from the others of its kind, in each language's own
+   * join, so a reader moving by heading meets no two alike: a trend names
+   * its category, a recurring payment its merchant, its category and its
+   * figure per month. A card the tab shows once keeps its bare title, the
+   * portfolio too when every payment it counts is of one category, and a
+   * recurring card that carries no merchant keeps the category and figure
+   * it read before.
+   */
+  const headings = {
+    en: [
+      'Falling: Groceries',
+      'Falling: Restaurants',
+      'Month-end spike',
+      'A new recurring payment: Tunebox, Subscriptions, USD 9.99 per month',
+      'A new recurring payment: Reelhouse, Subscriptions, USD 9.99 per month',
+      'A new recurring payment: Subscriptions, USD 9.99 per month',
+      'Recurring payments',
+    ],
+    ja: [
+      '減少傾向：食料品',
+      '減少傾向：レストラン',
+      '月末に増える傾向',
+      '新しい定期的な支払い：Tunebox、サブスクリプション、1か月あたりUSD 9.99',
+      '新しい定期的な支払い：Reelhouse、サブスクリプション、1か月あたりUSD 9.99',
+      '新しい定期的な支払い：サブスクリプション、1か月あたりUSD 9.99',
+      '定期的な支払い',
+    ],
+    tc: [
+      '下降中：雜貨',
+      '下降中：餐廳',
+      '月底出現高峰',
+      '新的定期支出：Tunebox，訂閱服務，每月 USD 9.99',
+      '新的定期支出：Reelhouse，訂閱服務，每月 USD 9.99',
+      '新的定期支出：訂閱服務，每月 USD 9.99',
+      '定期支出',
+    ],
+  } as const;
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`heads each card with its title and what it is about, no two alike, in ${locale}`, () => {
+      const t = catalogTranslator(locale, { strict: true });
+      Object.assign(translation, catalogTranslationStub(locale));
+      const stamp = (input: InsightCard): HTMLElement => {
+        const copy = TestBed.createComponent(InsightCardComponent);
+        copy.componentRef.setInput('card', input);
+        copy.componentRef.setInput('currency', 'USD');
+        copy.detectChanges();
+        return copy.nativeElement as HTMLElement;
+      };
+      const falling = (categoryId: string) =>
+        insight({
+          id: `categoryTrend:${categoryId}`,
+          titleKey: 'insights.trendFallingTitle',
+          bodyKey: 'insights.trendFallingBody',
+          categoryIds: [categoryId],
+        });
+      const recurring = (key: string, merchant?: string) =>
+        insight({
+          id: `recurringItem:${key}`,
+          kind: 'recurringItem',
+          titleKey: 'insights.recurringNewTitle',
+          bodyKey: 'insights.recurringNewBody',
+          params: { cadence: 'monthly', occurrences: 3 },
+          metrics: { medianAmount: 9.99, monthlyEquivalent: 9.99 },
+          categoryIds: ['subscriptions'],
+          transactionCount: 3,
+          drillDown: { mode: 'inline', transactionIds: [`${key}-1`], truncated: false },
+          ...(merchant === undefined ? {} : { merchant }),
+        });
+      const cards = [
+        stamp(falling('food_groceries')),
+        stamp(falling('restaurants')),
+        stamp(insight({
+          id: 'habitMonthEnd',
+          kind: 'habitMonthEnd',
+          titleKey: 'insights.monthEndTitle',
+          bodyKey: 'insights.monthEndBody',
+          categoryIds: [],
+          drillDown: { mode: 'inline', transactionIds: ['t1'], truncated: false },
+        })),
+        stamp(recurring('music', 'Tunebox')),
+        stamp(recurring('video', ' Reelhouse ')),
+        stamp(recurring('stored-before-merchants')),
+        stamp(insight({
+          id: 'recurringPortfolio',
+          kind: 'recurringPortfolio',
+          titleKey: 'insights.recurringPortfolioTitle',
+          bodyKey: 'insights.recurringPortfolioBody',
+          params: { count: 2, declared: 0, detected: 2 },
+          metrics: { totalMonthlyEquivalent: 19.98 },
+          categoryIds: ['subscriptions'],
+          drillDown: { mode: 'none' },
+        })),
+      ];
+      const read = cards.map(card => headingOutline(card));
+
+      expect(read.map(outline => outline.length)).withContext('one heading a card').toEqual([1, 1, 1, 1, 1, 1, 1]);
+      expect(read.flat()).withContext('pinned').toEqual(headings[locale].map(words => `h2 ${words}`));
+      expect(new Set(read.flat()).size).withContext(`no two of ${JSON.stringify(read.flat())} alike`).toBe(7);
+      const subscriptions = t('categoryNames.subscriptions');
+      const joined = (titleKey: string, detail: string) =>
+        `h2 ${t('insights.titleWithDetail', { title: t(titleKey), detail })}`;
+      expect(read.flat()).toEqual([
+        joined('insights.trendFallingTitle', t('categoryNames.groceries')),
+        joined('insights.trendFallingTitle', t('categoryNames.restaurants')),
+        `h2 ${t('insights.monthEndTitle')}`,
+        joined('insights.recurringNewTitle', t('insights.recurringItemDetailWithMerchant', {
+          merchant: 'Tunebox', category: subscriptions, amount: 'USD 9.99',
+        })),
+        joined('insights.recurringNewTitle', t('insights.recurringItemDetailWithMerchant', {
+          merchant: 'Reelhouse', category: subscriptions, amount: 'USD 9.99',
+        })),
+        joined('insights.recurringNewTitle', t('insights.recurringItemDetail', {
+          category: subscriptions, amount: 'USD 9.99',
+        })),
+        `h2 ${t('insights.recurringPortfolioTitle')}`,
+      ]);
+
+      const blank = stamp(recurring('blank', '   '));
+      expect(headingOutline(blank)).withContext('a blank merchant reads as none').toEqual([read[5][0]]);
+
+      const toggle = stamp(recurring('music', 'Tunebox')).querySelector<HTMLButtonElement>('.card-actions button')!;
+      expect(accessibleName(toggle))
+        .withContext("an action's name keeps the bare title, and adds the detail in its own sentence")
+        .toBe(t('insights.showTransactionsNamedWith', {
+          name: t('insights.recurringNewTitle'),
+          detail: t('insights.recurringItemDetailWithMerchant', {
+            merchant: 'Tunebox', category: subscriptions, amount: 'USD 9.99',
+          }),
+        }));
+    });
+  }
 });

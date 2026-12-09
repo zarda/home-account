@@ -15,8 +15,12 @@ import { SupportedLocale, TranslationService } from '../../../core/services/tran
 import { NotificationService } from '../../../core/services/notification.service';
 import { RecurringService } from '../../../core/services/recurring.service';
 import { MatDialog } from '@angular/material/dialog';
-import { InsightSnapshot, Transaction, User } from '../../../models';
-import { createTimestamp, createTransaction, createUser } from '../../../core/services/testing/test-data';
+import { Router } from '@angular/router';
+import { InsightFacts, InsightSnapshot, StorableRecurringGroup, Transaction, User } from '../../../models';
+import { buildInsightCards } from '../../../core/utils/insight-card.utils';
+import { InsightCardComponent } from './insight-card/insight-card.component';
+import { RecurringListComponent } from './recurring-list/recurring-list.component';
+import { createCategory, createTimestamp, createTransaction, createUser } from '../../../core/services/testing/test-data';
 import {
   PeriodSelection,
 } from '../../../shared/components/period-selector/period-selector.component';
@@ -29,6 +33,7 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import {
   type TranslationStub,
+  catalogTranslationStub,
   catalogTranslator,
   createTranslationStub,
   headingOutline,
@@ -904,4 +909,216 @@ describe('InsightsTabComponent, through its own template, its five feature child
       });
     }
   });
+});
+
+describe('InsightsTabComponent, with its cards and its recurring list drawn', () => {
+  let translation: TranslationStub & { getIntlLocale: () => string };
+
+  const windowPeriod: PeriodSelection = {
+    option: 'lastMonth',
+    start: new Date(2026, 5, 1),
+    end: new Date(2026, 5, 30, 23, 59, 59, 999),
+    label: 'June 2026',
+  };
+
+  function payment(slug: string, label: string): StorableRecurringGroup {
+    return {
+      key: `rec:detected:subscriptions:${slug}`,
+      source: 'detected',
+      categoryId: 'subscriptions',
+      label,
+      cadence: 'monthly',
+      medianIntervalDays: 30,
+      occurrenceCount: 3,
+      medianAmount: 9.99,
+      monthlyEquivalent: 9.99,
+      firstSeen: '2026-05-05',
+      lastSeen: '2026-06-28',
+      priceIncreased: false,
+      userFlaggedCount: 0,
+    };
+  }
+
+  function fallingTrend(categoryId: string): InsightFacts['trends'][number] {
+    return {
+      categoryId,
+      direction: 'falling',
+      changeRatio: -0.2,
+      windowShare: 0.3,
+      firstHalfMean: 100,
+      secondHalfMean: 80,
+      meanMonthly: 90,
+      slopePerMonth: -4,
+      relativeSlope: -0.04,
+      activeMonths: 6,
+      transactionCount: 12,
+      series: [100, 100, 100, 80, 80, 80],
+    };
+  }
+
+  /**
+   * What made pairs of the tab's headings read alike, in one fact bundle:
+   * two falling trends, two new recurring payments of one category and
+   * amount, and a portfolio over the same payments the list shows. The
+   * cards come from it through the card builder, and they and the list are
+   * drawn by their own templates, as a reader moving by heading meets them.
+   */
+  function factBundle(): InsightFacts {
+    const groups = [payment('tunebox', 'Tunebox'), payment('reelhouse', 'Reelhouse')];
+    return {
+      detectorVersion: 1,
+      window: { start: '2026-01-01', end: '2026-06-30', months: ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'] },
+      baseCurrency: 'USD',
+      timeZone: 'UTC',
+      totals: { income: 0, expense: 600, balance: -600, count: 60 },
+      byCategory: [],
+      recurring: {
+        groups,
+        groupCount: 2,
+        declaredGroupCount: 0,
+        detectedGroupCount: 2,
+        totalMonthlyEquivalent: 19.98,
+        declaredMonthlyEquivalent: 0,
+        detectedMonthlyEquivalent: 19.98,
+        newGroupCount: 2,
+        increasedGroupCount: 0,
+      },
+      trends: [fallingTrend('food_groceries'), fallingTrend('restaurants')],
+      rhythms: { hasEnoughData: false },
+      drip: { isNotable: false },
+    } as unknown as InsightFacts;
+  }
+
+  beforeEach(async () => {
+    sessionStorage.clear();
+    translation = { ...createTranslationStub(), getIntlLocale: () => 'en-US' };
+    const facts = factBundle();
+    const snapshots = jasmine.createSpyObj<InsightSnapshotService>(
+      'InsightSnapshotService',
+      ['generateClosedMonths', 'watch', 'get', 'staleness', 'regenerate'],
+      { snapshots: signal<InsightSnapshot[]>([]) });
+    snapshots.generateClosedMonths.and.resolveTo([]);
+    snapshots.watch.and.returnValue(of([]));
+    snapshots.get.and.returnValue(null);
+
+    await TestBed.configureTestingModule({
+      imports: [InsightsTabComponent],
+      providers: [
+        { provide: InsightSnapshotService, useValue: snapshots },
+        { provide: PAGE_RELOAD, useValue: null },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: Router, useValue: jasmine.createSpyObj<Router>('Router', ['navigate']) },
+        {
+          provide: RecurringService,
+          useValue: {
+            recurringTransactions: signal([]),
+            getRecurring: () => of([]),
+            createRecurring: () => Promise.resolve('id'),
+          },
+        },
+        {
+          provide: CurrencyService,
+          useValue: { formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}` },
+        },
+        {
+          provide: CategoryService,
+          useValue: {
+            categories: signal([
+              createCategory({ id: 'food_groceries', name: 'categoryNames.groceries' }),
+              createCategory({ id: 'restaurants', name: 'categoryNames.restaurants' }),
+              createCategory({ id: 'subscriptions', name: 'categoryNames.subscriptions' }),
+            ]),
+          },
+        },
+        { provide: TranslationService, useValue: translation },
+        provideNoMotion(),
+      ],
+    })
+      .overrideComponent(InsightsTabComponent, {
+        set: {
+          imports: [
+            MatButtonModule,
+            MatExpansionModule,
+            MatIconModule,
+            EmptyStateComponent,
+            LoadFailedComponent,
+            LoadingSpinnerComponent,
+            TranslatePipe,
+            InsightCardComponent,
+            RecurringListComponent,
+          ],
+          schemas: [NO_ERRORS_SCHEMA],
+        },
+      })
+      .overrideProvider(InsightsService, {
+        useValue: {
+          isLoading: signal(false),
+          hasFailed: signal(false),
+          needsReload: signal(false),
+          window: signal(null),
+          facts: signal(facts),
+          cards: signal(buildInsightCards(facts)),
+          drillDownIds: signal({}),
+          transactionLookup: signal(new Map()),
+          windowTransactionCount: signal(60),
+          isOfflineWithoutData: signal(false),
+          load: () => undefined,
+          refresh: () => undefined,
+        },
+      })
+      .compileComponents();
+  });
+
+  afterEach(() => sessionStorage.clear());
+
+  const tabHeadings = {
+    en: [
+      'Recurring payments',
+      'A new recurring payment: Reelhouse, Subscriptions, USD 9.99 per month',
+      'A new recurring payment: Tunebox, Subscriptions, USD 9.99 per month',
+      'Falling: Groceries',
+      'Falling: Restaurants',
+      'All recurring payments',
+    ],
+    ja: [
+      '定期的な支払い',
+      '新しい定期的な支払い：Reelhouse、サブスクリプション、1か月あたりUSD 9.99',
+      '新しい定期的な支払い：Tunebox、サブスクリプション、1か月あたりUSD 9.99',
+      '減少傾向：食料品',
+      '減少傾向：レストラン',
+      'すべての定期的な支払い',
+    ],
+    tc: [
+      '定期支出',
+      '新的定期支出：Reelhouse，訂閱服務，每月 USD 9.99',
+      '新的定期支出：Tunebox，訂閱服務，每月 USD 9.99',
+      '下降中：雜貨',
+      '下降中：餐廳',
+      '所有定期支出',
+    ],
+  } as const;
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`reads every h2 on the tab in words of its own in ${locale}`, () => {
+      const t = catalogTranslator(locale, { strict: true });
+      Object.assign(translation, catalogTranslationStub(locale));
+      const fixture = TestBed.createComponent(InsightsTabComponent);
+      fixture.componentRef.setInput('period', windowPeriod);
+      fixture.componentRef.setInput('currency', 'USD');
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelectorAll('app-insight-card mat-card').length).withContext('the cards drawn').toBe(5);
+      expect(el.querySelectorAll('app-recurring-list mat-card').length).withContext('the list drawn').toBe(1);
+      const read = headingOutline(el).filter(line => line.startsWith('h2 ')).map(line => line.slice(3));
+
+      expect(read).withContext('pinned').toEqual([...tabHeadings[locale]]);
+      expect(new Set(read).size).withContext(`no two of ${JSON.stringify(read)} alike`).toBe(read.length);
+      expect(read[0]).withContext('the portfolio card keeps its title').toBe(t('insights.recurringPortfolioTitle'));
+      expect(read[5]).withContext("the list's title").toBe(t('insights.recurringListTitle'));
+      expect(read[1].replace('Reelhouse', 'Tunebox'))
+        .withContext('two payments of one kind, category and amount differ by their merchants alone')
+        .toBe(read[2]);
+    });
+  }
 });
