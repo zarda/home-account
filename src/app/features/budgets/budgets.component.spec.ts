@@ -33,6 +33,7 @@ import {
   createBudget,
   createCategory,
   createTranslationStub,
+  echoTranslation,
   headingOutline,
   paintedBackground,
   paintedColor,
@@ -189,6 +190,68 @@ describe('BudgetsComponent', () => {
     expect(notifications.error).toHaveBeenCalledWith('common.error');
     expect(console.error).toHaveBeenCalled();
   }));
+
+  describe('saying what was deleted', () => {
+    const notifications = () => TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+    const WORDS = {
+      en: 'Budget Coffee deleted',
+      ja: '予算「Coffee」を削除しました。',
+      tc: '已刪除預算「Coffee」。',
+    } as const;
+
+    it("a confirmed delete raises one success with the budget's own name, and only once the delete has landed", fakeAsync(() => {
+      const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+      translation.t.and.callFake(echoTranslation);
+      let land!: () => void;
+      budgetService.deleteBudget.and.returnValue(new Promise<void>(resolve => (land = resolve)));
+      dialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+
+      build().componentInstance.confirmDelete(createBudget({ id: 'b7', name: 'Coffee' }));
+      tick();
+      expect(notifications().success).withContext('while the delete is out').not.toHaveBeenCalled();
+
+      land();
+      tick();
+
+      expect(notifications().success).toHaveBeenCalledOnceWith(echoTranslation('budget.deleted', { name: 'Coffee' }));
+      expect(notifications().error).not.toHaveBeenCalled();
+    }));
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`reads the notice from the catalog, in ${locale}`, fakeAsync(() => {
+        const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+        translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+        dialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+
+        build().componentInstance.confirmDelete(createBudget({ id: 'b7', name: 'Coffee' }));
+        tick();
+
+        expect(notifications().success.calls.allArgs()).toEqual([[WORDS[locale]]]);
+      }));
+    }
+
+    it('a delete that fails raises the error and no success', fakeAsync(() => {
+      dialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+      budgetService.deleteBudget.and.rejectWith(new Error('fail'));
+      spyOn(console, 'error');
+
+      build().componentInstance.confirmDelete(createBudget());
+      tick();
+
+      expect(notifications().error).toHaveBeenCalledOnceWith('common.error');
+      expect(notifications().success).not.toHaveBeenCalled();
+    }));
+
+    it('a declined confirm raises nothing', fakeAsync(() => {
+      dialog.open.and.returnValue({ afterClosed: () => of(false) } as never);
+
+      build().componentInstance.confirmDelete(createBudget());
+      tick();
+
+      expect(notifications().success).not.toHaveBeenCalled();
+      expect(notifications().error).not.toHaveBeenCalled();
+    }));
+  });
 
   it('ngOnDestroy cleans up', () => {
     const fixture = build();
@@ -737,6 +800,17 @@ describe("BudgetsComponent, focus after a budget's Delete, confirmed in the app'
     await confirmDeleteOf('Coffee', 'coffee');
     answer([books, travel]);
 
+    expect(document.activeElement).withContext("the menu button of Travel's card").toBe(menuButtonOf('Travel'));
+  });
+
+  it('says which budget went, and still hands focus on', async () => {
+    render([books, coffee, travel]);
+
+    await confirmDeleteOf('Coffee', 'coffee');
+    answer([books, travel]);
+
+    const notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+    expect(notifications.success).toHaveBeenCalledOnceWith(echoTranslation('budget.deleted', { name: 'Coffee' }));
     expect(document.activeElement).withContext("the menu button of Travel's card").toBe(menuButtonOf('Travel'));
   });
 

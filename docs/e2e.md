@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 152.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 157.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -262,7 +262,13 @@ this branch and `undefined` on `6933ef86`. For the guard, the titles and
 arrival, the section links, the sign-in notice and the focus hand-offs of
 journeys 148 to 152 it is the served catalog once more:
 `(await fetch('/assets/i18n/en.json').then(r => r.json())).auth.signInNotice`
-is defined on this branch and `undefined` on `40136390`. For
+is defined on this branch and `undefined` on `40136390`. For the save and
+delete notices, the row names, the tag grids, the date refusal and the
+place added by hand of journeys 153 to 157 it is the served catalog once
+more:
+`(await fetch('/assets/i18n/en.json').then(r => r.json())).transactions.added`
+reads *Added {{description}}* on this branch and is `undefined` on
+`7be59659`. For
 another branch it is whatever that branch added. A
 stale `.angular/cache`, or a server started before the checkout switched,
 shows yesterday's app with today's confidence.
@@ -706,7 +712,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 152 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 157 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -716,6 +722,11 @@ Journeys 148 to 152 switch the weekly recap on Alex's account, set a test
 PIN and remove it, switch the language and the theme and put both back,
 clear Alex's import history and delete three of his saved answers, and add
 Robin's first transaction and first budget.
+Journeys 153 to 157 add, edit and delete transactions on Robin's and Alex's
+accounts, make and delete a budget of Robin's, delete one of Alex's
+feedback entries and two of his saved answers, give one of his receipt
+rows another's shop, day and amount past the rules, and switch his
+language and put it back; their import is reviewed and never pressed.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -2480,7 +2491,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 152 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 157 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -3344,6 +3355,11 @@ here. Both are gitignored.
 | 150 | Section links (emulators) | Six data hub rows landing on their section below the fixed header, in focus, at 1024 and 320px, Back returning to the hub; an unknown section opening the page as usual | in-pane only |
 | 151 | The sign-in notice (emulators; diagnostic-grade) | The new words whole at 320px and, by swapped text, in three languages at text size 1.3 | in-pane only |
 | 152 | Focus hand-offs (emulators) | Focus handed on after the recap's dismiss, the alert's close, a Budgets tab link, Clear history, a Past answers delete, the welcome's close, a first transaction and a first budget | in-pane only |
+| 153 | Saves and deletes say so (emulators) | A notice, and the same words in the live region, for a transaction added and edited, a budget made, saved and deleted, a feedback entry deleted and a saved answer deleted from the history and from Smart Search; *View* opening the saved transaction; a save taking an Undo notice's place | in-pane only |
+| 154 | Rows told apart (emulators) | A goal's item fields, a split's part fields and two alike receipts' controls each named apart; the period button named for what it opens and described by the period chosen; Spending Patterns' headings all different in three languages | in-pane only |
+| 155 | The tag grids (emulators) | axe's children rule passing on both tag grids with a tag in them; Enter, comma, Backspace and Shift+Tab; the field's height and the input's line at three widths | in-pane only |
+| 156 | A date's second entry (emulators) | A refused filter date saying nothing from the first key of a second entry until the field is left, on From in English and on To in Japanese | in-pane only |
+| 157 | A place added by hand (emulators) | The review card's remove naming a place the import proposed as suggested and one typed or renamed on the card as added | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -18263,6 +18279,217 @@ The header is 64px tall; a landing's top is read with
    in the new row (the desktop table's `.action-btn`).
 8. **A first budget.** From Budgets' empty state, create *Lunches*.
    **Pass:** focus on *More actions for Lunches* in `.budget-grid`.
+
+**The first reading of journeys 153 to 157, on 2026-12-09,** drove them in
+the desktop browser pane against the emulators, served on port 4300 from
+this branch's checkout (`f362c761`), seeded with the household and audit
+seeds, on an origin cleared first (five IndexedDB databases and the exchange
+rates key), with the pane shown, at 1024 × 768 in English: 153 as Robin in
+dark for its transaction and budget, then as Alex in light for the rest and
+for 154 to 157. The served catalog carried `transactions.added`. Every step
+passed and the run met no defect.
+
+**The second reading, the same day and in the same venue,** was of the same
+tree, which no fix had changed, in Japanese at 375 × 812 and 320 × 568 by
+the pane's emulation, as Alex in light: journey 153's add, journey 155's
+two grids and journey 156 on *To*; then, back at 1024 in English, journey
+153's step 7 again. Every step passed.
+
+Diagnostic-grade: the comma of journey 155's step 3, dispatched in the page
+as a `keydown` with key code 188, since the pane's key tool delivers a
+comma as text with no key code and the chip input reads the code; the
+names of journey 154, read as each control's `aria-label` or the text its
+`aria-labelledby` points at, not through axe's own name computation; the
+three languages of journey 154's step 6, switched through the page's own
+preference write; and every step at 375 and 320, where the pane's pointer
+stalls and each control was focused from the console and pressed by a real
+key.
+
+Not read: journey 153's step 7 at the first reading, where the Undo notice
+was already gone when the add form opened (the page ends a pending delete
+when it is hidden, and nothing recorded whether the pane was); the second
+reading drove it with a `visibilitychange` listener in the page, which
+stayed silent. A trend card and a recurring item card in Spending Patterns,
+which Alex's seeded rows do not raise: `insight-card.component.spec.ts` and
+`insights-tab.component.spec.ts` hold their headings. The household
+overview's period button. 1440, 768 and 600px and text size 1.15 for the
+tag grids. The review card at 320px. The dark palette at 375px: the pane's
+palette emulation does not move an account whose theme is set. What a
+screen reader says, which was read in the live region's text and not
+listened to.
+
+The runs wrote, into the emulators only: on Robin's account *Corner
+bakery*, renamed *Corner bakery rolls*, deleted, restored by Undo and
+deleted for good, *Tea shop*, and the budget *Eating out*, made, edited and
+deleted; on Alex's, his feedback entry of 12/03/2026 and the saved answers
+*taxi rides this month* and *how many times did I eat out last year*
+deleted, the receipt row `audit-py-00-groceries` given
+`audit-py-00-dinner`'s shop, day and amount past the rules, *パン屋* added
+with the tag *asa* and deleted, *Kiosk* added, and the language switched to
+Japanese, Traditional Chinese and back to English. The welcome was skipped
+for both accounts. The [teardown](#teardown) followed: the origin cleared,
+the 4300 server, the emulators and the static server on 4399 that served
+axe-core stopped, the sessions file and the logs deleted.
+
+### 153. Saves and deletes say so
+
+**Emulators**, as Robin for steps 1 to 4 and 7 and as Alex for 5 and 6, in
+English at 1024px. Before each step arm a log in the page that records the
+snackbar's text and `.cdk-live-announcer-element`'s text as they change
+([accessibility.md](accessibility.md), #574,
+[ADR 0222](ADR/0222-a-save-or-a-delete-that-lands-says-so-and-one-that-fails-says-that.md)).
+
+1. **A transaction added.** On `/transactions`, *Add Transaction*, 12.50,
+   the first category, *Corner bakery*, Enter. **Pass:** the form closes;
+   a notice reads *Added Corner bakery* with the action *View*; the live
+   region reads *Added Corner bakery. View opens it.*; the row is in the
+   list.
+2. **The same transaction edited.** *Edit* from the row's menu, the
+   description retyped *Corner bakery rolls*, Enter. **Pass:** *Saved
+   Corner bakery rolls* with *View*, and *Saved Corner bakery rolls. View
+   opens it.* in the live region.
+3. **View.** Focus the notice's *View* before the notice leaves and press
+   Enter. **Pass:** *Edit Transaction* opens on *Corner bakery rolls* with
+   focus on its close button, and the address is `/transactions` with no
+   `tx`. The form does not close on Escape, as before this branch
+   (`disableClose`); leave it by its close button.
+4. **A budget made, saved and deleted.** On `/budgets`, *Add Budget*,
+   *Eating out*, the first category, 120, Enter; then *Edit* from its menu,
+   150, Enter; then *Delete*, confirmed. **Pass:** *Budget Eating out
+   created*, *Budget Eating out saved* and *Budget Eating out deleted*,
+   each once in the notice and once in the live region, and after the
+   delete focus on *Add Budget*.
+5. **A feedback entry deleted.** As Alex on `/about`, whose two entries'
+   deletes are named *Delete feedback 1 (Idea, 12/07/2026)* and *Delete
+   feedback 2 (Bug, 12/03/2026)*; delete the second, confirmed. **Pass:**
+   *Feedback of 12/03/2026 deleted*, and focus on the first entry's delete.
+6. **A saved answer deleted, at both doors.** On `/search-history`, delete
+   *taxi rides this month*, confirmed; then in Smart Search's dialog delete
+   *how many times did I eat out last year*, confirmed. **Pass:** *Deleted
+   taxi rides this month*, then *Deleted how many times did I eat out last
+   year*, each with focus handed to a neighbouring answer's delete, and the
+   search dialog still open.
+7. **A save while Undo is showing.** Delete a row, confirmed: *Deleted …*
+   with *Undo*. With that notice up, open *Add Transaction* by keys, add
+   *Kiosk*, Enter. **Pass:** the Undo notice is still up when Enter is
+   pressed; *Added Kiosk* with *View* takes its place; *Kiosk* is in the
+   list and the deleted row is not.
+8. **In Japanese at 375px.** Add *パン屋* by keys. **Pass:** the notice
+   reads *パン屋を追加しました。* with *表示*, the live region
+   *パン屋を追加しました。「表示」で開けます。*, the notice stands inside
+   the view (44 to 331 of 375) and the page does not scroll sideways.
+
+### 154. Rows told apart
+
+**Emulators**, as Alex in English at 1024px
+([ADR 0223](ADR/0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md),
+#616, #592, #599, #591).
+
+1. **A goal's items.** `/budgets?tab=goals`, *Edit Kitchen renovation*,
+   which has three items. **Pass:** the fields are named *Item 1*, *Amount
+   of item 1*, and so on to 3, beside *Delete item 1* to *3*; no two
+   controls of the dialog share a name.
+2. **A split's parts.** `/transactions?action=add`, *Split across
+   categories* until there are three parts. **Pass:** *Category of part 1*,
+   *Amount of part 1*, *Remove part 1*, and so on to 3. Cancel the form.
+3. **Two alike receipts.** With the row `audit-py-00-groceries` given
+   `audit-py-00-dinner`'s description, date, amount and currency through
+   the emulator's REST API, `/data`, *Manage receipt images*. **Pass:**
+   both rows' controls and image names end *, receipt 1 of 2* and *,
+   receipt 2 of 2* (*Remove all images of Ramen Nagi (Dec 9, 2025,
+   $42.00), receipt 1 of 2*), and no other row's name carries a place.
+4. **The period button, nothing chosen.** On `/dashboard` and `/reports`.
+   **Pass:** the calendar button is named *Choose a month or year* and has
+   no `aria-describedby`; its menu's entries are still *Select Month* and
+   *Select Year*.
+5. **The period button, a month chosen.** On `/dashboard`, the button,
+   Enter, *Select Month*, ArrowLeft, Enter. **Pass:** focus back on the
+   button, still named *Choose a month or year*, its `aria-describedby`
+   resolving to the chip's *Nov 2026*.
+6. **Spending Patterns' headings.** `/reports`, the *Spending Patterns*
+   tab. **Pass:** every `h2` differs: *Recurring payments*, *Weekdays cost
+   more*, *All recurring payments*; in Japanese *定期的な支払い*,
+   *平日の支出が多めです*, *すべての定期的な支払い*; in Traditional
+   Chinese *定期支出*, *平日花費較高*, *所有定期支出*; and the period
+   button reads *月または年を選択* and *選擇月份或年份*.
+
+### 155. The tag grids
+
+**Emulators**, as Alex, with axe-core loaded into the page from a static
+server of `node_modules/axe-core` on port 4399 and run over the tags field
+alone
+([ADR 0224](ADR/0224-the-chip-input-stands-after-its-grid.md), #608).
+
+1. **The form's grid, four tags.** *Edit* on *Q3 retainer* at 1024px.
+   **Pass:** no violation; the input is not inside `mat-chip-grid`; the
+   label *Tags (Optional)* points at the input; the four chips share a line
+   and the input, 412px of the field's 444, stands on the next, inside the
+   field.
+2. **Enter and Backspace.** In the input, *audit*, Enter: a fifth chip.
+   Backspace in the empty input. **Pass:** focus on the last chip;
+   Backspace again removes it and focus moves to the chip before it.
+3. **A comma.** *paid* and a comma (see the run's note on the pane's key
+   tool). **Pass:** a chip *paid*, the input empty.
+4. **Shift+Tab.** From the input. **Pass:** focus on a chip of the grid,
+   the first, by tab order. Cancel the form.
+5. **The filters' grid.** Open the filters, type a tag, Enter. **Pass:**
+   no violation; the hint *Shows only transactions carrying every selected
+   tag* describes the input; the list narrows to the tagged rows; at 1024
+   the outline is 88px, a chip line and an input line; at 375 the same in
+   a 152px field; at 320 it is 64px with the chip and the input on one
+   line; no sideways scroll at either phone width.
+6. **The form's grid on a phone.** At 375px, one tag in the add form.
+   **Pass:** no violation, the chip and the input on one line, the input
+   229px wide inside the 335px field.
+
+### 156. A date's second entry
+
+**Emulators**, as Alex, the filters open
+([ADR 0225](ADR/0225-a-filter-dates-refusal-waits-out-every-entry.md),
+#615).
+
+1. **A first entry.** Type text that is no date into *From*. **Pass:**
+   while typing, no description, `aria-invalid` `false`, no
+   `mat-form-field-invalid`. Tab. **Pass:** the description *Enter a valid
+   date.*, `aria-invalid` `true`, the field marked invalid.
+2. **Back in the field, before a key.** Focus *From* again. **Pass:** the
+   reason still stands.
+3. **A second entry.** Type one more character. **Pass:** at that key the
+   description is empty, `aria-invalid` `false` and the field unmarked,
+   and the live region says nothing of the date. Tab. **Pass:** the reason
+   and `true` again.
+4. **To, in Japanese at 375px.** The same on *To*. **Pass:** the same, the
+   reason reading *正しい日付を入力してください。*.
+
+### 157. A place added by hand
+
+**Emulators**, as Alex in English at 1024px, on `/import/file`, with
+journey 126's hand-off and a CSV whose second row names a place, so the
+import proposes one without a provider
+([ADR 0223](ADR/0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md),
+[receipt-import.md](receipt-import.md), #612). Import is never pressed.
+
+```js
+const d = new Date().toLocaleDateString('en-CA');
+const dt = new DataTransfer();
+dt.items.add(new File([`date,description,amount,location\n${d},e2e-157 groceries,-23.40,\n${d},e2e-157 tram,-3.20,Central Station\n`], 'rows.csv', { type: 'text/csv' }));
+const input = document.querySelector('app-file-dropzone input[type=file]');
+input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+'handed';
+```
+
+1. **A proposed place.** *Process with AI*, *Continue*. **Pass:** the
+   second card's remove is named *Remove the suggested location from
+   e2e-157 tram*.
+2. **A place typed.** On the first card *Add location to e2e-157
+   groceries*, Enter, wait for focus in *Place name for e2e-157 groceries*,
+   *Market hall*, Enter. **Pass:** the remove is named *Remove the location
+   you added from e2e-157 groceries*, and focus is on *Edit place name
+   (Market hall)*.
+3. **A proposed place renamed.** On the second card *Edit place name
+   (Central Station)*, Enter, the name retyped *Tram stop*, Enter.
+   **Pass:** its remove now reads *Remove the location you added from
+   e2e-157 tram*.
 
 ## Device journeys
 

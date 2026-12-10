@@ -25,6 +25,7 @@ import {
   catalogTranslator,
   closeEveryDialog,
   createTranslationStub,
+  echoTranslation,
   expectIndicatorInEveryPalette,
   headingOutline,
   holdsShownWords,
@@ -401,6 +402,74 @@ describe('SearchAnswerHistoryComponent', () => {
 
     expect(matDialog.open).toHaveBeenCalled();
     expect(answerHistory.deleteAnswer).toHaveBeenCalledWith('a-1');
+  });
+
+  describe('saying what was deleted', () => {
+    const WORDS = {
+      en: { deleted: 'Deleted coffee in August', failed: "Couldn't delete coffee in August" },
+      ja: { deleted: '「coffee in August」を削除しました。', failed: '「coffee in August」を削除できませんでした。' },
+      tc: { deleted: '已刪除「coffee in August」。', failed: '無法刪除「coffee in August」。' },
+    } as const;
+
+    /** Lists one saved answer and presses its delete, the confirm answered as the describe's dialog answers. */
+    async function deleteTheAnswer(): Promise<void> {
+      storedAnswers.set([rec('a-1', 2_000, { query: 'coffee in August' })]);
+      fixture.detectChanges();
+      (fixture.nativeElement.querySelector('.history-delete') as HTMLButtonElement).click();
+      await fixture.whenStable();
+    }
+
+    it('a confirmed delete raises one success with the question, and only once it has landed', async () => {
+      const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+      translation.t.and.callFake(echoTranslation);
+      let land!: () => void;
+      answerHistory.deleteAnswer.and.returnValue(new Promise<void>(resolve => (land = resolve)));
+      await deleteTheAnswer();
+      expect(notifications.success).withContext('while the delete is out').not.toHaveBeenCalled();
+
+      land();
+      await fixture.whenStable();
+
+      expect(notifications.success)
+        .toHaveBeenCalledOnceWith(echoTranslation('aiSearch.historyDeleted', { query: 'coffee in August' }));
+      expect(notifications.error).not.toHaveBeenCalled();
+    });
+
+    it('a delete that fails raises the error with the question, and no success', async () => {
+      const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+      translation.t.and.callFake(echoTranslation);
+      answerHistory.deleteAnswer.and.rejectWith(new Error('permission-denied'));
+
+      await deleteTheAnswer();
+
+      expect(notifications.error)
+        .toHaveBeenCalledOnceWith(echoTranslation('aiSearch.historyDeleteFailed', { query: 'coffee in August' }));
+      expect(notifications.success).not.toHaveBeenCalled();
+    });
+
+    it('a declined confirm raises nothing', async () => {
+      matDialog.open.and.returnValue({ afterClosed: () => of(false) } as MatDialogRef<unknown>);
+
+      await deleteTheAnswer();
+
+      expect(answerHistory.deleteAnswer).not.toHaveBeenCalled();
+      expect(notifications.success).not.toHaveBeenCalled();
+      expect(notifications.error).not.toHaveBeenCalled();
+    });
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`reads both notices from the catalog, in ${locale}`, async () => {
+        const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+        translation.t.and.callFake(catalogTranslator(locale));
+        await deleteTheAnswer();
+        answerHistory.deleteAnswer.and.rejectWith(new Error('permission-denied'));
+        (fixture.nativeElement.querySelector('.history-delete') as HTMLButtonElement).click();
+        await fixture.whenStable();
+
+        expect(notifications.success.calls.allArgs()).toEqual([[WORDS[locale].deleted]]);
+        expect(notifications.error.calls.allArgs()).toEqual([[WORDS[locale].failed]]);
+      });
+    }
   });
 
   for (const locale of ['en', 'ja', 'tc'] as const) {

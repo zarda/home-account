@@ -36,15 +36,23 @@ import {
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 
+/**
+ * One moment for every row a case does not date itself: the dialog lists
+ * newest first and rows of one moment by id, so rows stamped a millisecond
+ * apart as they were built would not stay in the order they are written in.
+ */
+const managedAt = createTimestamp();
+
 const managedTransactions = [
   createTransaction({
     id: 't1',
+    date: managedAt,
     description: 'Cafe',
     receiptUrl: 'https://x/1a.jpg',
     receiptUrls: ['https://x/1a.jpg', 'https://x/1b.jpg'],
     receiptCount: 2,
   }),
-  createTransaction({ id: 't2', description: 'Market', receiptUrl: 'https://x/2.jpg' }),
+  createTransaction({ id: 't2', date: managedAt, description: 'Market', receiptUrl: 'https://x/2.jpg' }),
 ];
 
 describe('ReceiptImageManagerComponent', () => {
@@ -57,12 +65,13 @@ describe('ReceiptImageManagerComponent', () => {
   const transactions = [
     createTransaction({
       id: 't1',
+      date: managedAt,
       description: 'Cafe',
       receiptUrl: 'https://x/1a.jpg',
       receiptUrls: ['https://x/1a.jpg', 'https://x/1b.jpg'],
       receiptCount: 2,
     }),
-    createTransaction({ id: 't2', description: 'Market', receiptUrl: 'https://x/2.jpg' }),
+    createTransaction({ id: 't2', date: managedAt, description: 'Market', receiptUrl: 'https://x/2.jpg' }),
   ];
 
   function build() {
@@ -352,8 +361,8 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
 
   it("writes each row's amount in its currency through the app's formatter, as the other screens print it, not a code and a bare number", async () => {
     transactionsSpy.getTransactionsWithReceiptsOnce.and.resolveTo([
-      createTransaction({ id: 't5', description: 'Ace Hardware', amount: 27.3, currency: 'USD', receiptUrl: 'https://x/5.jpg' }),
-      createTransaction({ id: 't6', description: 'Corner shop', amount: 42, currency: 'EUR', receiptUrl: 'https://x/6.jpg' }),
+      createTransaction({ id: 't5', date: managedAt, description: 'Ace Hardware', amount: 27.3, currency: 'USD', receiptUrl: 'https://x/5.jpg' }),
+      createTransaction({ id: 't6', date: managedAt, description: 'Corner shop', amount: 42, currency: 'EUR', receiptUrl: 'https://x/6.jpg' }),
     ]);
     await render();
 
@@ -400,6 +409,7 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
   describe('every image control names its image and its transaction', () => {
     const untitled = createTransaction({
       id: 't3',
+      date: managedAt,
       description: '',
       receiptUrl: 'https://x/3a.jpg',
       receiptUrls: ['https://x/3a.jpg', 'https://x/3b.jpg'],
@@ -407,6 +417,7 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
     });
     const gapped = createTransaction({
       id: 't4',
+      date: managedAt,
       description: 'Bakery',
       receiptUrl: 'https://x/4c.jpg',
       receiptUrls: ['', '', 'https://x/4c.jpg', '', '', 'https://x/4f.jpg'],
@@ -495,6 +506,7 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
           ...managedTransactions,
           createTransaction({
             id: 't3',
+            date: managedAt,
             description: blank,
             receiptUrl: 'https://x/3a.jpg',
             receiptUrls: ['https://x/3a.jpg', 'https://x/3b.jpg'],
@@ -580,6 +592,123 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
         }
       });
     }
+  });
+
+  describe('receipts of one shop, day, amount and currency, each control naming its row\'s place among them', () => {
+    const receipt = (id: string, at: Date, amount: number, currency = 'USD') => createTransaction({
+      id,
+      description: 'Ace Hardware',
+      date: createTimestamp(at),
+      amount,
+      currency,
+      receiptUrl: `https://x/${id}a.jpg`,
+      receiptUrls: [`https://x/${id}a.jpg`, `https://x/${id}b.jpg`],
+      receiptCount: 2,
+    });
+    const noon = new Date(2025, 10, 23, 12);
+    const controls = (group: HTMLElement) =>
+      Array.from(group.querySelectorAll('.remove-all-btn, .thumbnail-link, .tile-actions button'));
+    const names = (group: HTMLElement) => controls(group).map(control => accessibleName(control));
+    const ids = () => component.groups().map(group => group.transaction.id);
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      const t = catalogTranslator(locale, { strict: true });
+      const plain = (amount: string, images: number) => {
+        const description = t('common.quotedName', { name: 'Ace Hardware' });
+        const date = createLocaleFormatStub().formatDate(createTimestamp(noon));
+        return [
+          ...(images > 1 ? [t('receiptImages.removeAllImagesOf', { description, date, amount })] : []),
+          ...Array.from({ length: images }, (_, i) => i + 1).flatMap(index => [
+            t('receiptImages.imageNumberOf', { index, total: images, description, date, amount }),
+            t('receiptImages.convertImageOf', { index, description, date, amount }),
+            t('receiptImages.removeImageOf', { index, description, date, amount }),
+          ]),
+        ];
+      };
+      const placed = (amount: string, images: number, place: number, count: number) =>
+        plain(amount, images).map(name => t('receiptImages.amongAlike', { name, place, count }));
+
+      it(`gives two alike rows different alts, remove-all, convert and remove names, and leaves a row of another amount its names as they were, in ${locale}`, async () => {
+        TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+        transactionsSpy.getTransactionsWithReceiptsOnce.and.resolveTo([
+          receipt('t-a', noon, 27.3), receipt('t-b', noon, 27.3), receipt('t-c', noon, 4.5),
+        ]);
+        await render();
+
+        expect(ids()).withContext('three rows of one moment, in the order of their ids').toEqual(['t-a', 't-b', 't-c']);
+        expect(names(groups()[0])).withContext('the first of the two alike').toEqual(placed('$27.30', 2, 1, 2));
+        expect(names(groups()[1])).withContext('the second of the two alike').toEqual(placed('$27.30', 2, 2, 2));
+        expect(names(groups()[2])).withContext('the row of another amount, byte for byte').toEqual(plain('$4.50', 2));
+        const all = groups().flatMap(names);
+        expect(all.length).withContext('remove-all and two images\' thumbnail, convert and remove, per row').toBe(21);
+        expect(all.filter((name, n) => all.indexOf(name) !== n)).withContext('names read twice in the dialog').toEqual([]);
+        const alts = Array.from(groups()[0].querySelectorAll('img')).map(image => image.alt);
+        expect(alts).withContext('the alts are the thumbnails\' names')
+          .toEqual(placed('$27.30', 2, 1, 2).filter((_, n) => n % 3 === 1));
+      });
+
+      it(`keeps two rows of one moment in one order, and so in their places, whichever way they were read and after one is converted, in ${locale}`, async () => {
+        TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+        transactionsSpy.getTransactionsWithReceiptsOnce.and.resolveTo([
+          receipt('t-b', noon, 27.3), receipt('t-a', noon, 27.3),
+        ]);
+        await render();
+
+        expect(ids()).withContext('read b then a, shown a then b').toEqual(['t-a', 't-b']);
+        expect(names(groups()[0])).withContext('a is the first').toEqual(placed('$27.30', 2, 1, 2));
+        expect(names(groups()[1])).withContext('b is the second').toEqual(placed('$27.30', 2, 2, 2));
+
+        await component.convertToNote(component.groups()[1], component.groups()[1].images[0]);
+        fixture.detectChanges();
+
+        expect(ids()).withContext('after b\'s first image became a note').toEqual(['t-a', 't-b']);
+        expect(names(groups()[0])).withContext('a is still the first').toEqual(placed('$27.30', 2, 1, 2));
+        expect(names(groups()[1])).withContext('b, one image left, is still the second')
+          .toEqual(placed('$27.30', 1, 2, 2));
+      });
+
+      it(`counts two rows of one day at two hours as alike, the later first, and a row in another currency apart, in ${locale}`, async () => {
+        TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+        transactionsSpy.getTransactionsWithReceiptsOnce.and.resolveTo([
+          receipt('t-am', new Date(2025, 10, 23, 9), 27.3),
+          receipt('t-eur', noon, 27.3, 'EUR'),
+          receipt('t-pm', new Date(2025, 10, 23, 17), 27.3),
+        ]);
+        await render();
+
+        expect(ids()).withContext('newest first').toEqual(['t-pm', 't-eur', 't-am']);
+        expect(names(groups()[0])).withContext('the evening row').toEqual(placed('$27.30', 2, 1, 2));
+        expect(names(groups()[1])).withContext('the row in euros').toEqual(plain('€27.30', 2));
+        expect(names(groups()[2])).withContext('the morning row').toEqual(placed('$27.30', 2, 2, 2));
+      });
+
+      it(`gives a row its plain names back once the row it was alike with has left, in ${locale}`, async () => {
+        TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+        transactionsSpy.getTransactionsWithReceiptsOnce.and.resolveTo([
+          receipt('t-a', noon, 27.3), receipt('t-b', noon, 27.3),
+        ]);
+        await render();
+
+        await component.convertToNote(component.groups()[0], component.groups()[0].images[0]);
+        await component.convertToNote(component.groups()[0], component.groups()[0].images[0]);
+        fixture.detectChanges();
+
+        expect(ids()).toEqual(['t-b']);
+        expect(names(groups()[0])).withContext('alone again').toEqual(plain('$27.30', 2));
+      });
+    }
+
+    it('reads, in en, Remove all images of Ace Hardware with its day and amount, then receipt 1 of 2', async () => {
+      TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub('en') });
+      transactionsSpy.getTransactionsWithReceiptsOnce.and.resolveTo([
+        receipt('t-a', noon, 27.3), receipt('t-b', noon, 27.3),
+      ]);
+      await render();
+
+      const date = createLocaleFormatStub().formatDate(createTimestamp(noon));
+      expect(accessibleName(groups()[0].querySelector('.remove-all-btn') as Element))
+        .toBe(`Remove all images of Ace Hardware (${date}, $27.30), receipt 1 of 2`);
+    });
   });
 
   it('replaces one busy slot\'s actions with a spinner, leaving its neighbour alone', async () => {

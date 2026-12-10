@@ -57,6 +57,14 @@ export interface ActionNoticeOptions {
    * told the action is there.
    */
   announcement?: string;
+  /**
+   * How long the notice stays up before it takes itself down, for a notice
+   * whose caller runs no window of its own. The clock stands still while the
+   * notice is held, by the pointer over it or focus inside it, and starts
+   * over, for the whole length, once it is let go. Left out, the notice stays
+   * until its caller takes it down.
+   */
+  durationMs?: number;
 }
 
 /**
@@ -91,9 +99,11 @@ export interface ActionNotice {
  * must persist (e.g. budget alerts) belongs in inline UI, not here.
  *
  * One exception: the notice with an action (`withAction`), which a deleted
- * transaction's Undo uses. It has no duration of its own and stays until its
- * caller takes it down, because the caller runs the window itself and holds
- * it while the notice is hovered or focused.
+ * transaction's Undo and a saved transaction's View use. Material is given no
+ * duration for it, since Material's would run out under the pointer or with
+ * focus on the action. It stays until its caller takes it down, as the Undo's
+ * does, whose caller runs the window itself; or for the length its caller
+ * names, held while the notice is hovered or focused.
  *
  * Messages are passed already translated; the Close action is localized
  * here, and the one action a notice carries, with what a screen reader hears
@@ -143,7 +153,10 @@ export class NotificationService {
   /**
    * A neutral notice with one action, in place of Close. Material is given
    * no duration: the notice stays until the caller takes it down through
-   * the handle it returns. It is announced once, politely, through the
+   * the handle it returns, or, given `options.durationMs`, until that long
+   * has passed with neither the pointer over it nor focus inside it; that
+   * clock runs outside Angular, so it holds back no page waiting to be
+   * stable. It is announced once, politely, through the
    * queue, as `options.announcement` when the caller gives one (which names
    * the action) and as the message otherwise; the snack bar's own live
    * region is turned off for it, so a screen reader does not hear it a
@@ -199,6 +212,30 @@ export class NotificationService {
     this.zone.runOutsideAngular(() => {
       for (const [type, listener] of listeners) element.addEventListener(type, listener);
     });
+    const dismiss = (): void => {
+      if (down) return;
+      down = true;
+      ref.dismiss();
+    };
+    const stay = options?.durationMs;
+    let leaving: ReturnType<typeof setTimeout> | null = null;
+    const hold = (): void => {
+      if (leaving !== null) clearTimeout(leaving);
+      leaving = null;
+    };
+    const wait = (): void => {
+      if (!stay || down) return;
+      leaving = this.zone.runOutsideAngular(() => setTimeout(() => this.zone.run(dismiss), stay));
+    };
+    holdHandlers.push(nowHeld => {
+      hold();
+      if (!nowHeld) wait();
+    });
+    ref.onAction().subscribe(() => {
+      down = true;
+      hold();
+    });
+    wait();
 
     const doc = this.document;
     const mark = {};
@@ -261,6 +298,7 @@ export class NotificationService {
 
     ref.afterDismissed().subscribe(() => {
       down = true;
+      hold();
       for (const [type, listener] of listeners) element.removeEventListener(type, listener);
       end();
     });
@@ -275,11 +313,7 @@ export class NotificationService {
       onHold: handler => {
         holdHandlers.push(handler);
       },
-      dismiss: () => {
-        if (down) return;
-        down = true;
-        ref.dismiss();
-      },
+      dismiss,
     };
   }
 

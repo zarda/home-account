@@ -127,6 +127,19 @@ type EditField = keyof typeof EDITORS;
 const EDITED_ON_CARD = { editedOnCard: true, importFailure: undefined } as const;
 
 /**
+ * What a handler that gives a row a place of the reviewer's own writes
+ * beside it, so the location chip's remove does not call that place
+ * suggested.
+ */
+const PLACE_ADDED_ON_CARD = { placeAddedOnCard: true } as const;
+
+/**
+ * What a country picked for a row that had none writes beside it, so a
+ * place name typed and then emptied leaves that country the reviewer's.
+ */
+const COUNTRY_PICKED_ON_CARD = { countryPickedOnCard: true } as const;
+
+/**
  * Cancels the Enter a field on the card commits on, so no keypress follows
  * it. The commit hands focus back to the trigger the field replaced
  * (closeEdit), and a button presses itself on the keypress that follows
@@ -786,9 +799,19 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
    * The chip leaves with its button, and the add trigger is what stands in
    * its place — the same landing setCountry names — or the bare editor when
    * the row's own place editor was open.
+   *
+   * `placeAddedOnCard` and `countryPickedOnCard` go with the place they
+   * marked, so a place the import proposes on this row later is not read as
+   * the reviewer's.
    */
   removeLocation(transaction: CategorizedImportTransaction): void {
-    this.replaceRow(transaction, { location: undefined, receiptCountry: undefined, ...EDITED_ON_CARD });
+    this.replaceRow(transaction, {
+      location: undefined,
+      receiptCountry: undefined,
+      placeAddedOnCard: undefined,
+      countryPickedOnCard: undefined,
+      ...EDITED_ON_CARD,
+    });
     this.announcer.announce(
       this.translationService.t('import.announceLocationRemoved', { description: this.announceDescription(transaction) })
     );
@@ -867,17 +890,35 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
    * from the very menu open in front of the reviewer, but withdrawing one
    * can take the chip — and the country with it — off a row they may have
    * moved on from already (#430).
+   *
+   * A country picked on a row with no location and no receipt country makes
+   * a place the reviewer added (`placeAddedOnCard`). Changing the country
+   * under a proposed place or over a receipt country leaves the row as it
+   * was marked, and a withdrawal that takes the location off takes the mark
+   * with it.
+   *
+   * A country picked for a row that had none, in a location or from the
+   * receipt, is marked `countryPickedOnCard` whether or not a name stands
+   * over it, and stays marked while it is changed for another; a country
+   * picked in place of a proposed one is not, and a withdrawal takes the
+   * mark off. `commitPlaceName` reads it when a typed name is emptied.
    */
   setCountry(row: CategorizedImportTransaction, code: string | null): void {
     if (code === (this.effectiveCountry(row) ?? null)) return;
     const location = row.location;
+    const hadCountry = !!this.effectiveCountry(row);
+    const next = code
+      ? { ...(location ?? {}), country: code }
+      : location?.name
+        ? { ...location, country: undefined }
+        : undefined;
     this.replaceRow(row, {
-      location: code
-        ? { ...(location ?? {}), country: code }
-        : location?.name
-          ? { ...location, country: undefined }
-          : undefined,
+      location: next,
       receiptCountry: undefined,
+      ...(!next
+        ? { placeAddedOnCard: undefined }
+        : !location && !row.receiptCountry ? PLACE_ADDED_ON_CARD : {}),
+      ...(!code ? { countryPickedOnCard: undefined } : hadCountry ? {} : COUNTRY_PICKED_ON_CARD),
       ...EDITED_ON_CARD,
     });
     if (!code) {
@@ -1332,6 +1373,16 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
    * of. The one case where dropping them is right is a location left with no
    * country at all: `locationSlot` refuses a bare coordinate pair, so
    * nothing would remain to write.
+   *
+   * A name committed here is the reviewer's, on a row with no place and over
+   * a proposed one alike, so the row is marked `placeAddedOnCard`. An
+   * emptied name that takes the location off takes the mark with it. One
+   * that leaves a country under it leaves the mark where that country is
+   * the reviewer's too (`countryPickedOnCard`), whether the name taken off
+   * was typed or proposed, since nothing of the import's is left: over a
+   * country the import proposed, or one picked in place of a proposed one,
+   * the name was all the reviewer had added, and the chip is the proposed
+   * place again.
    */
   commitPlaceName(row: CategorizedImportTransaction, event: Event): void {
     if (!this.editing.has(row.id)) return;
@@ -1343,10 +1394,14 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
     if (!name) {
       const location = { ...row.location };
       delete location.name;
-      this.replaceRow(row, { location: location.country ? location : undefined, ...EDITED_ON_CARD });
+      this.replaceRow(row, {
+        location: location.country ? location : undefined,
+        ...(location.country && row.countryPickedOnCard ? PLACE_ADDED_ON_CARD : { placeAddedOnCard: undefined }),
+        ...EDITED_ON_CARD,
+      });
       return;
     }
-    this.replaceRow(row, { location: { ...row.location, name }, ...EDITED_ON_CARD });
+    this.replaceRow(row, { location: { ...row.location, name }, ...PLACE_ADDED_ON_CARD, ...EDITED_ON_CARD });
   }
 
   /**

@@ -130,6 +130,12 @@ error, and is empty otherwise. It is bound through `MatInput`'s own
 attribute bound directly would be overwritten. The text appears when the
 outline does, once the reader has left the field, and is polite.
 
+*Amended by
+[0225](0225-a-filter-dates-refusal-waits-out-every-entry.md):
+`touched` stays set after the first blur, so a second entry was refused at
+its first keystroke. The reason, the outline and `aria-invalid` now also
+wait while the field's text is being typed, on every entry.*
+
 ### An open calendar is relabelled in place
 
 `RelabelOpenCalendarDirective`, whose selector is `mat-datepicker`, listens to

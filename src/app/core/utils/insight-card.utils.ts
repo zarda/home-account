@@ -116,11 +116,17 @@ function inlineDrillDown(ids: string[] | undefined, truncated: boolean): Insight
     : { mode: 'none' };
 }
 
+/**
+ * A notable recurring payment's card. It carries the group's label as its
+ * merchant, by a conditional spread: a blank label leaves the key out, since
+ * Firestore rejects an undefined field and a blank name tells nothing apart.
+ */
 function recurringItemCard(
   group: StorableRecurringGroup,
   ids: Record<string, string[]>,
 ): InsightCard {
   const increased = group.priceIncreased;
+  const merchant = group.label.trim();
   return {
     id: `recurringItem:${group.key}`,
     kind: 'recurringItem',
@@ -135,6 +141,7 @@ function recurringItemCard(
     transactionCount: group.occurrenceCount,
     drillDown: inlineDrillDown(ids[`recurring:${group.key}`], false),
     weight: WEIGHTS.recurringItem + (increased ? 5 : 0),
+    ...(merchant ? { merchant } : {}),
   };
 }
 

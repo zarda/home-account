@@ -40,8 +40,10 @@ import {
   provideNoMotion,
   ratio,
   readIndicator,
+  runAxe,
   settleAnimations,
   styleRules,
+  summarizeViolations,
   tokenValue,
   withTheme,
 } from '../../../core/services/testing';
@@ -2960,6 +2962,133 @@ describe('TransactionFiltersComponent', () => {
         expect(describedBy(from)).withContext('no reason left to say').toBe('');
       }));
 
+      describe('on every entry, not the first alone', () => {
+        /** Opens the panel in a language, the catalog's own words for the reason. */
+        function renderIn(l: SupportedLocale): void {
+          mockTranslationService.t.and.callFake(catalogTranslator(l));
+          locale.set(l);
+          TestBed.inject(TranslationService).translationsVersion.update(version => version + 1);
+          render();
+        }
+
+        /** The reader comes back to a field, by Tab or a click, and has typed nothing yet. */
+        function comeBackTo(input: HTMLInputElement): void {
+          input.dispatchEvent(new Event('focus'));
+          fixture.detectChanges();
+          tick();
+          fixture.detectChanges();
+        }
+
+        const refusedIn = (l: SupportedLocale) => catalogTranslator(l, { strict: true })('datepicker.dateInvalid');
+        const marked = (input: HTMLInputElement) =>
+          input.closest('mat-form-field')!.classList.contains('mat-form-field-invalid');
+
+        for (const l of ['en', 'ja', 'tc'] as const) {
+          for (const [which, index] of [['From', 0], ['To', 1]] as const) {
+            it(`${which}, refused once and left: a new keystroke says nothing and marks nothing, and leaving again says why, in ${l}`, fakeAsync(() => {
+              renderIn(l);
+              const input = dateInputs()[index];
+              type(input, 'next tuesday');
+              expect(describedBy(input)).withContext('precondition: refused at the first blur').toBe(refusedIn(l));
+              expect(input.getAttribute('aria-invalid')).withContext('precondition: aria-invalid').toBe('true');
+
+              type(input, '1', false);
+
+              expect(describedBy(input)).withContext('the description at the keystroke').toBe('');
+              expect(input.getAttribute('aria-invalid')).withContext('aria-invalid at the keystroke').toBe('false');
+              expect(marked(input)).withContext('the outline marked at the keystroke').toBeFalse();
+
+              type(input, '1x', false);
+
+              expect(describedBy(input)).withContext('the description at the next keystroke').toBe('');
+              expect(input.getAttribute('aria-invalid')).withContext('aria-invalid at the next keystroke').toBe('false');
+
+              input.dispatchEvent(new Event('blur'));
+              fixture.detectChanges();
+
+              expect(describedBy(input)).withContext('the description on the second blur itself').toBe(refusedIn(l));
+              expect(input.getAttribute('aria-invalid')).withContext('aria-invalid on the second blur').toBe('true');
+              expect(marked(input)).withContext('the outline marked on the second blur').toBeTrue();
+            }));
+
+            it(`${which}, come back to while it still holds the refused text: keeps the reason and the outline before any key, in ${l}`, fakeAsync(() => {
+              renderIn(l);
+              const input = dateInputs()[index];
+              type(input, 'next tuesday');
+
+              comeBackTo(input);
+
+              expect(describedBy(input)).toBe(refusedIn(l));
+              expect(input.getAttribute('aria-invalid')).withContext('aria-invalid').toBe('true');
+              expect(marked(input)).withContext('the outline marked').toBeTrue();
+            }));
+
+            it(`${which}, refused: a day picked from the calendar takes the reason and the outline away, in ${l}`, fakeAsync(() => {
+              renderIn(l);
+              const input = dateInputs()[index];
+              const other = dateInputs()[1 - index];
+              type(input, 'next tuesday');
+              expect(describedBy(input)).withContext('precondition').toBe(refusedIn(l));
+
+              (index === 0 ? component.startPicker : component.endPicker).select(new Date(2026, 9, 20));
+              fixture.detectChanges();
+              tick();
+              fixture.detectChanges();
+
+              expect(input.value).withContext('the picked day, written in').not.toBe('next tuesday');
+              expect(describedBy(input)).toBe('');
+              expect(input.getAttribute('aria-invalid')).withContext('aria-invalid').toBe('false');
+              expect(marked(input)).withContext('the outline marked').toBeFalse();
+              expect(describedBy(other)).withContext('the other field').toBe('');
+            }));
+          }
+        }
+
+        it('a day picked while refused text is still being typed leaves nothing held back for the next entry', fakeAsync(() => {
+          renderIn('en');
+          const [from] = dateInputs();
+          type(from, 'next tuesday');
+          type(from, 'next', false);
+
+          component.startPicker.select(new Date(2026, 9, 20));
+          fixture.detectChanges();
+          tick();
+          fixture.detectChanges();
+          expect(describedBy(from)).withContext('after the pick').toBe('');
+
+          from.dispatchEvent(new Event('blur'));
+          fixture.detectChanges();
+          expect(describedBy(from)).withContext('left holding the picked day').toBe('');
+
+          type(from, 'soon');
+          expect(describedBy(from)).withContext('refused text typed and left after the pick').toBe(refusedIn('en'));
+        }));
+
+        it("a language switch while From's refused text is being typed again leaves no reason and none held back", fakeAsync(() => {
+          renderIn('en');
+          const [from] = dateInputs();
+          type(from, 'next tuesday');
+          type(from, 'next', false);
+
+          mockTranslationService.t.and.callFake(catalogTranslator('ja'));
+          locale.set('ja');
+          fixture.detectChanges();
+          tick();
+          fixture.detectChanges();
+
+          expect(from.value).withContext('the text, cleared as From is written again in Japanese').toBe('');
+          expect(describedBy(from)).withContext('after the switch').toBe('');
+          expect(marked(from)).withContext('the outline marked after the switch').toBeFalse();
+
+          from.dispatchEvent(new Event('blur'));
+          fixture.detectChanges();
+          expect(describedBy(from)).withContext('left empty').toBe('');
+
+          type(from, 'あした');
+          expect(describedBy(from)).withContext('refused text typed and left in Japanese').toBe(refusedIn('ja'));
+        }));
+      });
+
       it('keeps the reason off the screen and in the accessibility tree', fakeAsync(() => {
         render();
         const [from] = dateInputs();
@@ -3242,6 +3371,230 @@ describe('TransactionFiltersComponent', () => {
         }
       }));
     }
+  });
+
+  describe('the Tags input, which stands after its chip grid (real template)', () => {
+    const ENTER_KEY = 13;
+    const COMMA_KEY = 188;
+    const BACKSPACE_KEY = 8;
+
+    const host = () => fixture.nativeElement as HTMLElement;
+    const tagsField = () => host().querySelector<HTMLElement>('mat-form-field.tags-field')!;
+    const tagsInput = () => tagsField().querySelector<HTMLInputElement>('input.mat-mdc-chip-input')!;
+    const chips = () => Array.from(tagsField().querySelectorAll<HTMLElement>('mat-chip-row'));
+
+    /** Opens the panel in a language with these tags filtered by, the face pinned. */
+    function render(tags: string[], l: SupportedLocale = 'en'): void {
+      mockGoalService.activeGoals.set([goal('g1')]);
+      mockTranslationService.t.and.callFake(catalogTranslator(l));
+      locale.set(l);
+      TestBed.inject(TranslationService).translationsVersion.update(version => version + 1);
+      host().style.display = 'block';
+      pinFieldFace();
+      if (tags.length > 0) component.filters.tags = tags;
+      component.expanded.set(true);
+      fixture.detectChanges();
+      flush();
+      fixture.detectChanges();
+      settleAnimations(document);
+    }
+
+    /** A keydown as Chrome sends it, with the legacy `keyCode` Material's chip input reads. */
+    function keydown(target: Element, keyCode: number): void {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'keyCode', { value: keyCode });
+      target.dispatchEvent(event);
+      fixture.detectChanges();
+    }
+
+    /** Types `text` into the Tags input and ends it with a key. */
+    function typeTag(text: string, keyCode: number): void {
+      const input = tagsInput();
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      keydown(input, keyCode);
+    }
+
+    /** What axe's rule on a role's children says of the Tags field, one line per violation. */
+    async function childrenViolations(): Promise<string[]> {
+      return summarizeViolations(await runAxe(tagsField())).filter(line => line.startsWith('aria-required-children'));
+    }
+
+    it("holds nothing in the grid but its rows, so axe's children rule passes with a tag filtered by", async () => {
+      fakeAsync(() => render(['travel', 'reimbursable']))();
+
+      const grid = tagsField().querySelector<HTMLElement>('mat-chip-grid')!;
+      expect(grid.querySelector('input')).withContext('an input inside the grid').toBeNull();
+      expect(tagsInput().closest('mat-form-field')).withContext("the input's form field").toBe(tagsField());
+      expect(await childrenViolations()).toEqual([]);
+    });
+
+    it("passes axe's children rule with text typed and no tag yet, the grid empty", async () => {
+      fakeAsync(() => render([]))();
+      const input = tagsInput();
+      input.value = 'tra';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(await childrenViolations()).toEqual([]);
+    });
+
+    it('adds a tag on Enter and on a comma, and empties the input each time', fakeAsync(() => {
+      render([]);
+      const emitted = spyOn(component.filtersChanged, 'emit');
+
+      typeTag('Travel', ENTER_KEY);
+      expect(component.filters.tags).withContext('after Enter').toEqual(['travel']);
+      expect(tagsInput().value).withContext('the input after Enter').toBe('');
+
+      typeTag('reimbursable', COMMA_KEY);
+      expect(component.filters.tags).withContext('after a comma').toEqual(['travel', 'reimbursable']);
+      expect(tagsInput().value).withContext('the input after a comma').toBe('');
+      expect(chips().length).withContext('chips shown').toBe(2);
+      expect(emitted).withContext('filters emitted, once a tag').toHaveBeenCalledTimes(2);
+    }));
+
+    it("removes a tag by its chip's remove", fakeAsync(() => {
+      render(['travel', 'reimbursable']);
+
+      chips()[0].querySelector<HTMLButtonElement>('button[matChipRemove]')!.click();
+      fixture.detectChanges();
+
+      expect(component.filters.tags).toEqual(['reimbursable']);
+      expect(chips().length).withContext('chips shown').toBe(1);
+    }));
+
+    it('Backspace in the empty input moves focus to the last chip', fakeAsync(() => {
+      render(['travel', 'reimbursable']);
+      const input = tagsInput();
+      input.focus();
+
+      keydown(input, BACKSPACE_KEY);
+
+      expect(chips()[1].contains(document.activeElement)).withContext('focus inside the last chip').toBeTrue();
+      expect(component.filters.tags).withContext('nothing removed by the key').toEqual(['travel', 'reimbursable']);
+    }));
+
+    for (const l of ['en', 'ja', 'tc'] as const) {
+      it(`the field's label still points at the input and its words under it still describe it, with a tag, in ${l}`, fakeAsync(() => {
+        render(['travel'], l);
+        const words = catalogTranslator(l, { strict: true });
+        const input = tagsInput();
+        const label = tagsField().querySelector<HTMLLabelElement>('label')!;
+
+        expect(input.id).withContext("the input's id").not.toBe('');
+        expect(label.htmlFor).withContext("the label's for").toBe(input.id);
+        expect(accessibleName(input)).withContext('what the input is named by').toBe(words('transactions.tags'));
+        expect(accessibleDescription(input))
+          .withContext('what the input is described by')
+          .toBe(words('transactions.tagFilterHint'));
+      }));
+    }
+
+    it('a click on the field focuses the input while there is no tag', fakeAsync(() => {
+      render([]);
+
+      tagsField().querySelector<HTMLElement>('.mat-mdc-text-field-wrapper')!.click();
+      flush();
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(tagsInput());
+    }));
+
+    it('a click on the field focuses a chip once there are tags, as the chip grid rules', fakeAsync(() => {
+      render(['travel', 'reimbursable']);
+
+      tagsField().querySelector<HTMLElement>('.mat-mdc-text-field-wrapper')!.click();
+      flush();
+      fixture.detectChanges();
+
+      expect(chips()[0].contains(document.activeElement)).withContext('focus inside the first chip').toBeTrue();
+    }));
+
+    /**
+     * The grids a 1024 px and a 1280 px pane leave, where a track is too narrow
+     * for a chip and the input's 150 px side by side, so the input takes the
+     * line under the chip, as it did inside the grid.
+     */
+    const NARROW_TRACK_GRIDS_PX = [688, 944] as const;
+
+    /** A 375 px phone's one-column grid, wide enough for a chip and the input on one line. */
+    const PHONE_GRID_PX = 312;
+
+    const INPUT_LINE_PX = 24;
+    const FIELD_PADDING_PX = 16;
+
+    /**
+     * The line a chip takes, px: its own height and the margins Material sets
+     * over and under it. It is read off the chip rather than written down, so
+     * a Material release that moves those margins moves what is expected with
+     * it; the 22.2 one made the line 48 px where it had been 40.
+     */
+    function chipLinePx(): number {
+      const chip = chips()[0];
+      const margins = getComputedStyle(chip);
+      const line = chip.getBoundingClientRect().height + parseFloat(margins.marginTop) + parseFloat(margins.marginBottom);
+      expect(line).withContext("a chip's line, px: taller than the chip").toBeGreaterThan(chip.getBoundingClientRect().height);
+      return line;
+    }
+
+    for (const l of ['en', 'ja', 'tc'] as const) {
+      it(`with a tag, keeps the Tags outline at a chip line and an input line, the input inside the field and every other outline 40 px, in a 688 px grid, a 944 px grid and the narrowest two-column grid, in ${l}`, fakeAsync(() => {
+        render(['travel'], l);
+        const fields = Array.from(host().querySelectorAll<HTMLElement>('.filter-grid mat-form-field'));
+        const tags = tagsField();
+        const input = tagsInput();
+
+        for (const width of [...NARROW_TRACK_GRIDS_PX, layOutNarrowestTwoColumnGrid()]) {
+          layOutGrid(width);
+          const chip = chips()[0].getBoundingClientRect();
+          const infix = tags.querySelector<HTMLElement>('.mat-mdc-form-field-infix')!.getBoundingClientRect();
+          const box = input.getBoundingClientRect();
+          expect(tags.querySelector<HTMLElement>('.mdc-notched-outline')!.getBoundingClientRect().height)
+            .withContext(`in a ${width} px grid: the Tags outline, px`)
+            .toBeCloseTo(chipLinePx() + INPUT_LINE_PX + FIELD_PADDING_PX, 0);
+          expect(chip.left).withContext(`in a ${width} px grid: the chip's start, px, at the field's`).toBeCloseTo(infix.left, 0);
+          expect(box.top).withContext(`in a ${width} px grid: the input's top, px, under the chip`).toBeGreaterThanOrEqual(chip.bottom);
+          expect(box.left).withContext(`in a ${width} px grid: the input's start, px, at the field's`).toBeCloseTo(infix.left, 0);
+          expect(box.right)
+            .withContext(`in a ${width} px grid: the input's end, px, against the field's`)
+            .toBeLessThanOrEqual(infix.right + 0.5);
+
+          for (const field of fields.filter(each => each !== tags)) {
+            const name = field.querySelector('mat-label')?.textContent?.trim();
+            expect(field.querySelector<HTMLElement>('.mdc-notched-outline')!.getBoundingClientRect().height)
+              .withContext(`in a ${width} px grid: ${name}'s outline, px`)
+              .toBeCloseTo(40, 0);
+          }
+        }
+      }));
+    }
+
+    it('with a tag, keeps the input on the chip line where the field has the room, on a 375 px phone', fakeAsync(() => {
+      render(['travel']);
+      layOutGrid(PHONE_GRID_PX);
+      const tags = tagsField();
+      const chip = chips()[0].getBoundingClientRect();
+      const infix = tags.querySelector<HTMLElement>('.mat-mdc-form-field-infix')!.getBoundingClientRect();
+      const box = tagsInput().getBoundingClientRect();
+
+      expect(tags.querySelector<HTMLElement>('.mdc-notched-outline')!.getBoundingClientRect().height)
+        .withContext('the Tags outline, px: one chip line')
+        .toBeCloseTo(chipLinePx() + FIELD_PADDING_PX, 0);
+      expect(box.top).withContext("the input's top, px, against the chip's bottom").toBeLessThan(chip.bottom);
+      expect(box.left).withContext("the input's start, px, 8 px after the chip").toBeCloseTo(chip.right + 8, 0);
+      expect(box.right).withContext("the input's end, px, at the field's").toBeCloseTo(infix.right, 0);
+    }));
+
+    it('with no tag, starts the input where the field starts, as wide as the field', fakeAsync(() => {
+      render([]);
+      layOutGrid(PHONE_GRID_PX);
+      const infix = tagsField().querySelector<HTMLElement>('.mat-mdc-form-field-infix')!.getBoundingClientRect();
+      const box = tagsInput().getBoundingClientRect();
+
+      expect(box.left).withContext("the input's start, px").toBeCloseTo(infix.left, 0);
+      expect(box.right).withContext("the input's end, px").toBeCloseTo(infix.right, 0);
+    }));
   });
 
   describe('grid tracks (#450)', () => {

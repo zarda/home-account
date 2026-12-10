@@ -2,7 +2,10 @@
  * The transaction form's tags and location, and its one scan that reaches Firestore, against the
  * emulators with firestore.rules live: the unit spec mocks TransactionService, so only here is the
  * form → DTO → Firestore → rules chain shown to accept tags and location, and a scanned on-device
- * refund stored as income on the category the user picks, the reader's grades left out. The last
+ * refund stored as income on the category the user picks, the reader's grades left out. A save
+ * through the same path raises its one notice, *Added* with View, through the real
+ * NotificationService once the row is stored (#574); no catalog is served, so its words are their
+ * keys, and afterEach takes down whatever notice a case left up. The last
  * case deletes the Firebase app while its injector lives, and no case's module is torn down, since
  * the library @angular/fire routes Firestore's late callbacks through the injector of the call, and a
  * destroyed one fails afterAll with NG0205; so the cases run in declaration order.
@@ -11,6 +14,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideAppDatepicker } from '../../core/config/datepicker.config';
 import { MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { of } from 'rxjs';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
@@ -43,6 +47,7 @@ import { CategoryService } from '../../core/services/category.service';
 import { ReceiptAttemptService } from '../../core/services/receipt-attempt.service';
 import { TagSuggestionService } from '../../core/services/tag-suggestion.service';
 import { GroundingHistoryService } from '../../core/services/grounding-history.service';
+import { NOTIFICATION_DURATION_MS, NotificationService } from '../../core/services/notification.service';
 import { Transaction } from '../../models';
 import { silenceFirebaseWarnings } from '../../core/services/testing/silence-firebase-warnings';
 import { provideNoMotion } from '../../core/services/testing';
@@ -165,6 +170,15 @@ describe('TransactionFormComponent tags and location (emulator smoke test)', () 
       .compileComponents();
   });
 
+  afterEach(async () => {
+    const snackBar = TestBed.inject(MatSnackBar);
+    const up = snackBar._openedSnackBarRef;
+    if (!up) return;
+    const gone = new Promise<void>(resolve => up.afterDismissed().subscribe(() => resolve()));
+    snackBar.dismiss();
+    await Promise.race([gone, new Promise(resolve => setTimeout(resolve, 2000))]);
+  });
+
   const readBack = async (description: string): Promise<Record<string, unknown>> => {
     const snapshot = await getDocs(
       query(
@@ -205,6 +219,65 @@ describe('TransactionFormComponent tags and location (emulator smoke test)', () 
     expect(row['location']).toEqual({
       name: 'Aoyama Market', lat: 35.66, lng: 139.71, country: 'JP',
     });
+
+    fixture.destroy();
+  }, 20000);
+
+  it('raises one notice, Added with View, once the real write path has stored the row', async () => {
+    const description = `smoke-save-notice-${Date.now()}`;
+    createdDescriptions.push(description);
+
+    const notifications = TestBed.inject(NotificationService);
+    const withAction = spyOn(notifications, 'withAction').and.callThrough();
+    const plain = [
+      spyOn(notifications, 'success').and.callThrough(),
+      spyOn(notifications, 'info').and.callThrough(),
+      spyOn(notifications, 'error').and.callThrough(),
+    ];
+    const transactions = TestBed.inject(TransactionService);
+    const order: string[] = [];
+    const add = transactions.addTransaction.bind(transactions);
+    spyOn(transactions, 'addTransaction').and.callFake(async (...args: Parameters<TransactionService['addTransaction']>) => {
+      const id = await add(...args);
+      order.push(`stored, ${withAction.calls.count()} notices raised before it`);
+      return id;
+    });
+
+    const fixture = TestBed.createComponent(TransactionFormComponent);
+    const component = fixture.componentInstance;
+    component.ngOnInit();
+    component.form.patchValue({
+      type: 'expense',
+      amount: '4.2',
+      currency: 'USD',
+      categoryId: 'food_groceries',
+      description,
+      date: new Date()
+    });
+
+    await component.onSubmit();
+
+    const row = await readBack(description);
+    expect(row['amount']).withContext("the stored row's amount").toBe(4.2);
+    expect(order).withContext('the write, resolved with no notice yet raised').toEqual(['stored, 0 notices raised before it']);
+    expect(withAction.calls.count()).withContext('notices with an action raised by the save').toBe(1);
+    const [message, action, options] = withAction.calls.mostRecent().args;
+    expect(message).withContext("the notice's words, the key here").toBe('transactions.added');
+    expect(action).withContext("the notice's action, the key here").toBe('common.view');
+    expect(options?.durationMs).withContext('how long the notice stays').toBe(NOTIFICATION_DURATION_MS.success);
+    expect(plain.map(spy => spy.calls.count())).withContext('success, info and error notices beside it').toEqual([0, 0, 0]);
+
+    const shown = (): HTMLElement | null => document.querySelector<HTMLElement>('.mat-mdc-snack-bar-container');
+    const deadline = Date.now() + 2000;
+    while (!shown()?.querySelector('.mat-mdc-snack-bar-action') && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    expect(shown()?.querySelector('.mat-mdc-simple-snack-bar > .mat-mdc-snack-bar-label')?.textContent?.trim())
+      .withContext('the words of the notice on screen')
+      .toBe('transactions.added');
+    expect(shown()?.querySelector('.mat-mdc-snack-bar-action')?.textContent?.trim())
+      .withContext('the action of the notice on screen')
+      .toBe('common.view');
 
     fixture.destroy();
   }, 20000);

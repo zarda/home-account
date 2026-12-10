@@ -11,6 +11,7 @@ import { AccessibilityService } from '../../core/services/accessibility.service'
 import { AuthService } from '../../core/services/auth.service';
 import { DateFormatService } from '../../core/services/date-format.service';
 import { FeedbackService } from '../../core/services/feedback.service';
+import { NotificationService } from '../../core/services/notification.service';
 import { OnboardingService } from '../../core/services/onboarding.service';
 import { PageArrivalService } from '../../core/services/page-arrival.service';
 import { PwaService } from '../../core/services/pwa.service';
@@ -53,6 +54,7 @@ describe('AboutComponent', () => {
   let fixture: ComponentFixture<AboutComponent>;
   let mockDialog: jasmine.SpyObj<MatDialog>;
   let mockFeedback: jasmine.SpyObj<FeedbackService>;
+  let notifications: jasmine.SpyObj<NotificationService>;
   let mockOnboarding: jasmine.SpyObj<OnboardingService>;
   let mockPwa: PwaStub;
 
@@ -67,6 +69,7 @@ describe('AboutComponent', () => {
     ]);
     mockFeedback.watchOwn.and.returnValue(of([]));
     mockFeedback.delete.and.resolveTo();
+    notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'info']);
     const dateFormat = jasmine.createSpyObj<DateFormatService>('DateFormatService', ['formatDate']);
     dateFormat.formatDate.and.returnValue('2026-08-15');
     mockOnboarding = jasmine.createSpyObj<OnboardingService>('OnboardingService', ['show']);
@@ -84,6 +87,7 @@ describe('AboutComponent', () => {
         { provide: TranslationService, useValue: translation },
         { provide: MatDialog, useValue: mockDialog },
         { provide: FeedbackService, useValue: mockFeedback },
+        { provide: NotificationService, useValue: notifications },
         { provide: DateFormatService, useValue: dateFormat },
         { provide: OnboardingService, useValue: mockOnboarding },
         { provide: AuthService, useValue: { userId: () => 'user-1' } },
@@ -396,7 +400,7 @@ describe('AboutComponent', () => {
       const button = fixture.nativeElement.querySelector('.feedback-item-delete');
       expect(button).toBeTruthy();
       expect(button.getAttribute('aria-label'))
-        .toBe('about.feedback.deleteLabel:{"position":1,"category":"about.feedback.categoryBug"}');
+        .toBe('about.feedback.deleteLabelDated:{"position":1,"category":"about.feedback.categoryBug","date":"2026-08-15"}');
     });
 
     it('deletes the entry once the confirm is accepted', () => {
@@ -427,8 +431,122 @@ describe('AboutComponent', () => {
       expect(data.message).toBe('about.feedback.deleteMessage');
     });
 
+    describe('two entries of one category', () => {
+      const NAMES = {
+        en: ['Delete feedback 1 (Bug, 2026-08-15)', 'Delete feedback 2 (Bug, 2026-08-09)', 'Delete feedback 3 (Bug)'],
+        ja: [
+          '1番目のフィードバック（不具合、2026-08-15）を削除',
+          '2番目のフィードバック（不具合、2026-08-09）を削除',
+          '3番目のフィードバック（不具合）を削除',
+        ],
+        tc: ['刪除第 1 則意見回饋（錯誤回報，2026-08-15）', '刪除第 2 則意見回饋（錯誤回報，2026-08-09）', '刪除第 3 則意見回饋（錯誤回報）'],
+      } as const;
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`name their deletes apart by the day each was sent, and one not yet stamped by its place and category alone, in ${locale}`, () => {
+          const t = catalogTranslator(locale, { strict: true });
+          const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+          translation.t.and.callFake(catalogTranslator(locale));
+          const dateFormat = TestBed.inject(DateFormatService) as jasmine.SpyObj<DateFormatService>;
+          dateFormat.formatDate.and.callFake(stamp => (stamp as Timestamp).toDate().toISOString().slice(0, 10));
+          const sentOn = (day: number) => Timestamp.fromDate(new Date(Date.UTC(2026, 7, day, 12)));
+          mockFeedback.watchOwn.and.returnValue(of([
+            { ...entry, id: 'f1', createdAt: sentOn(15) },
+            { ...entry, id: 'f2', createdAt: sentOn(9) },
+            { ...entry, id: 'f3', createdAt: undefined },
+          ]));
+          fixture = TestBed.createComponent(AboutComponent);
+          fixture.detectChanges();
+
+          const names = Array.from(fixture.nativeElement.querySelectorAll('.feedback-item-delete'))
+            .map(button => accessibleName(button as HTMLElement));
+          const category = t('about.feedback.categoryBug');
+          expect(names).toEqual([
+            t('about.feedback.deleteLabelDated', { position: 1, category, date: '2026-08-15' }),
+            t('about.feedback.deleteLabelDated', { position: 2, category, date: '2026-08-09' }),
+            t('about.feedback.deleteLabel', { position: 3, category }),
+          ]);
+          expect(names).withContext('the words a reader hears').toEqual([...NAMES[locale]]);
+          expect(new Set(names).size).withContext('no two alike').toBe(3);
+        });
+      }
+    });
+
+    describe('saying what was deleted', () => {
+      const WORDS = {
+        en: { dated: 'Feedback of 2026-08-15 deleted', undated: 'Feedback deleted', failed: "Couldn't delete your feedback" },
+        ja: {
+          dated: '2026-08-15のフィードバックを削除しました。',
+          undated: 'フィードバックを削除しました。',
+          failed: 'フィードバックを削除できませんでした。',
+        },
+        tc: { dated: '已刪除2026-08-15的意見回饋。', undated: '已刪除意見回饋。', failed: '無法刪除意見回饋。' },
+      } as const;
+
+      /** Renders `listed`, presses its first delete with the confirm answered, and lets the delete settle. */
+      async function deleteFirst(listed: FeedbackEntry, confirmed = true): Promise<void> {
+        mockFeedback.watchOwn.and.returnValue(of([listed]));
+        fixture = TestBed.createComponent(AboutComponent);
+        fixture.detectChanges();
+        answerConfirm(confirmed);
+        (fixture.nativeElement.querySelector('.feedback-item-delete') as HTMLElement).click();
+        await fixture.whenStable();
+      }
+
+      it('a confirmed delete raises one success with the day the entry was sent, and only once it has landed', async () => {
+        let land!: () => void;
+        mockFeedback.delete.and.returnValue(new Promise<void>(resolve => (land = resolve)));
+        await deleteFirst(entry);
+        expect(notifications.success).withContext('while the delete is out').not.toHaveBeenCalled();
+
+        land();
+        await fixture.whenStable();
+
+        expect(notifications.success).toHaveBeenCalledOnceWith(echoTranslation('about.feedback.deleted', { date: '2026-08-15' }));
+        expect(notifications.error).not.toHaveBeenCalled();
+      });
+
+      it('an entry not yet stamped is said to be deleted with no day', async () => {
+        await deleteFirst({ ...entry, createdAt: undefined });
+
+        expect(notifications.success).toHaveBeenCalledOnceWith('about.feedback.deletedUndated');
+      });
+
+      it('a delete that fails raises the error and no success', async () => {
+        mockFeedback.delete.and.rejectWith(new Error('permission-denied'));
+
+        await deleteFirst(entry);
+
+        expect(notifications.error).toHaveBeenCalledOnceWith('about.feedback.deleteFailed');
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+
+      it('a declined confirm raises nothing', async () => {
+        await deleteFirst(entry, false);
+
+        expect(notifications.success).not.toHaveBeenCalled();
+        expect(notifications.error).not.toHaveBeenCalled();
+      });
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`reads the three notices from the catalog, in ${locale}`, async () => {
+          const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+          translation.t.and.callFake(catalogTranslator(locale));
+          await deleteFirst(entry);
+          fixture.componentInstance.deleteFeedback({ ...entry, createdAt: undefined });
+          await fixture.whenStable();
+          mockFeedback.delete.and.rejectWith(new Error('permission-denied'));
+          fixture.componentInstance.deleteFeedback(entry);
+          await fixture.whenStable();
+
+          expect(notifications.success.calls.allArgs()).toEqual([[WORDS[locale].dated], [WORDS[locale].undated]]);
+          expect(notifications.error.calls.allArgs()).toEqual([[WORDS[locale].failed]]);
+        });
+      }
+    });
+
     for (const locale of ['en', 'ja', 'tc'] as const) {
-      it(`names each delete by its entry's place and category in ${locale}`, () => {
+      it(`names each delete by its entry's place, category and day in ${locale}`, () => {
         const t = catalogTranslator(locale, { strict: true });
         const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
         translation.t.and.callFake(catalogTranslator(locale));
@@ -439,8 +557,8 @@ describe('AboutComponent', () => {
         const names = Array.from(fixture.nativeElement.querySelectorAll('.feedback-item-delete'))
           .map(button => accessibleName(button as HTMLElement));
         expect(names).toEqual([
-          t('about.feedback.deleteLabel', { position: 1, category: t('about.feedback.categoryBug') }),
-          t('about.feedback.deleteLabel', { position: 2, category: t('about.feedback.categoryIdea') }),
+          t('about.feedback.deleteLabelDated', { position: 1, category: t('about.feedback.categoryBug'), date: '2026-08-15' }),
+          t('about.feedback.deleteLabelDated', { position: 2, category: t('about.feedback.categoryIdea'), date: '2026-08-15' }),
         ]);
       });
     }
@@ -645,6 +763,10 @@ describe("AboutComponent, focus after a sent entry's delete, confirmed in the ap
       providers: [
         { provide: TranslationService, useValue: createTranslationStub() },
         { provide: FeedbackService, useValue: { watchOwn: () => sent.asObservable(), delete: deleteEntry } },
+        {
+          provide: NotificationService,
+          useValue: jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'info']),
+        },
         { provide: DateFormatService, useValue: dateFormat },
         { provide: OnboardingService, useValue: jasmine.createSpyObj<OnboardingService>('OnboardingService', ['show']) },
         { provide: AuthService, useValue: { userId: () => 'user-1' } },
@@ -718,6 +840,10 @@ describe('AboutComponent, a link that names the feedback card (real template)', 
       providers: [
         { provide: TranslationService, useValue: createTranslationStub() },
         { provide: FeedbackService, useValue: { watchOwn: () => of([]), delete: () => Promise.resolve() } },
+        {
+          provide: NotificationService,
+          useValue: jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'info']),
+        },
         { provide: DateFormatService, useValue: { formatDate: () => '2026-08-15' } },
         { provide: OnboardingService, useValue: { show: () => undefined } },
         { provide: AuthService, useValue: { userId: () => 'user-1' } },

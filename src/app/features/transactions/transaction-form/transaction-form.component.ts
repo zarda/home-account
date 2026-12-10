@@ -75,6 +75,7 @@ import { CameraCaptureComponent } from '../camera-capture/camera-capture.compone
 import { compressImage } from '../../../shared/utils/image-compression';
 import { countryForCoordinates, currencyForCountry } from '../../../core/utils/country-bounds';
 import { locationSlot } from '../../../core/utils/import-dto.utils';
+import { quotedTransactionName } from '../../../core/utils/transaction-display.utils';
 import { countryDisplayName, currencyReasonKey, localeRegion, suggestCurrency } from '../../../core/utils/currency-suggestion.utils';
 import { readCountryCode } from '../../../core/utils/receipt-extraction.utils';
 import { countTypeAnswers, datedToday, fieldDoubtSentence, joinSentences, readerFlaggedType, withoutFieldConfidence } from '../../../core/utils/import-review.utils';
@@ -87,7 +88,7 @@ import {
   MAX_RECEIPTS_PER_TRANSACTION,
 } from '../../../core/services/storage.service';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
-import { NotificationService } from '../../../core/services/notification.service';
+import { NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import { splitRemainder } from '../../../core/utils/split-purchase.utils';
@@ -125,6 +126,13 @@ const OTHER_CURRENCY = 'other-currency';
  * characters, on as many lines as the name takes, from the 40px target floor,
  * and never cuts it (docs/ui-overflow.md G3): Material's chip label cuts its
  * text unless told to wrap.
+ *
+ * The Tags input stands after its chip grid, not in it, so the grid holds
+ * rows alone, as its role requires. Material sets a chip input beside the
+ * chips only while it is their flex sibling, so the stylesheet makes the Tags
+ * field's infix a wrapping row: the input shares the last chip's line where
+ * the field has room for it and takes the next line where it has not, never
+ * wider than the field.
  */
 @Component({
   selector: 'app-transaction-form',
@@ -215,6 +223,12 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
    * `onSubmit`.
    */
   readonly pending = pendingSave({ submitting: this.isSubmitting, issued: this.issued });
+  /**
+   * True once the form has been closed by anything but a save: Cancel, the
+   * header's close, or a hand-off to the capture or the import page. A save
+   * still out then lands with the form gone, and raises no notice of its own.
+   */
+  private closedUnsaved = false;
   transactionType = signal<'expense' | 'income'>('expense');
   private categoryIdSignal = signal<string>('');
 
@@ -877,6 +891,11 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
    * so every part is shared as the purchase now is. A refused share leaves the
    * dialog open with a message, since the edit has landed and the chips are
    * still there to correct.
+   *
+   * A save that closes the form says what was saved (`saidSaved`). One that
+   * lands after the form was closed some other way says nothing more: offline
+   * the write waits, Cancel has already said it will be saved, and by the
+   * time it lands the reader may be on any page.
    */
   async onSubmit(): Promise<void> {
     if (this.form.invalid || this.isSubmitting()) return;
@@ -930,11 +949,12 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
         ...(this.data.mode === 'add' ? this.sharedWithField() : {}),
       };
 
+      let savedId: string | undefined;
       if (this.data.mode === 'add') {
         if (splitParts.length) {
-          await this.transactionService.addSplitTransaction(transactionData, splitParts);
+          [savedId] = await this.transactionService.addSplitTransaction(transactionData, splitParts);
         } else {
-          await this.transactionService.addTransaction(transactionData, {
+          savedId = await this.transactionService.addTransaction(transactionData, {
             onIssued: () => this.issued.set(true),
           });
         }
@@ -968,6 +988,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
         }
       } else if (this.data.transaction) {
         const txId = this.data.transaction.id;
+        savedId = txId;
         if (!(await this.applyShares(txId, 'unshare'))) {
           return;
         }
@@ -989,6 +1010,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       }
 
       this.dialogRef.close(true);
+      if (!this.closedUnsaved) this.saySaved(transactionData.description ?? '', savedId);
     } catch (error) {
       if (error instanceof Error && error.message === RECEIPT_IMAGE_LIMIT_ERROR) {
         this.openLimitDialog();
@@ -1005,6 +1027,34 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     } finally {
       this.isSubmitting.set(false);
     }
+  }
+
+  /**
+   * The notice a save that closed the form raises: *Added* or *Saved* with
+   * the transaction's name, and one action, View, which goes to
+   * `/transactions?tx=` with the saved row's id, the page's landing for one
+   * row: it brings the row into view and opens it. A split purchase is named
+   * by its first row. The notice takes the place of any notice up, a deleted
+   * row's Undo included, whose delete is then final, as it is for any Undo
+   * that leaves other than by its action (PendingDeleteService). It leaves
+   * after a success notice's length, held while hovered or focused. What is
+   * announced is the words shown and a sentence after them that names the
+   * action, since the action's button is not part of what a screen reader is
+   * read, as a deleted row's notice names its Undo.
+   */
+  private saySaved(description: string, id: string | undefined): void {
+    const t = (key: string, params?: Record<string, string | number>) => this.translationService.t(key, params);
+    const message = t(this.data.mode === 'add' ? 'transactions.added' : 'transactions.saved', {
+      description: quotedTransactionName(description, t),
+    });
+    const view = t('common.view');
+    const notice = this.notifications.withAction(message, view, {
+      durationMs: NOTIFICATION_DURATION_MS.success,
+      announcement: joinSentences(t, message, t('transactions.savedActionOpens', { action: view })),
+    });
+    notice.onAction(() => {
+      if (id) void this.router.navigate(['/transactions'], { queryParams: { tx: id } });
+    });
   }
 
   /**
@@ -1103,6 +1153,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
    */
   onCancel(): void {
     this.pending.closedWhileWaiting(this.translationService.t('transactions.savedWhenOnline'));
+    this.closedUnsaved = true;
     this.dialogRef.close(false);
   }
 
@@ -1117,6 +1168,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
         ...dialogSize('form'),
       });
     });
+    this.closedUnsaved = true;
     this.dialogRef.close(false);
   }
 
@@ -1631,6 +1683,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       } else {
         attempt.failed('nothing_extracted');
       }
+      this.closedUnsaved = true;
       this.dialogRef.close(false);
       this.router.navigate(['/import/file'], {
         state: { importResult, fromCamera: true, door: 'form', multiImage: false },

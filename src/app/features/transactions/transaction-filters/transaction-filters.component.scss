@@ -287,6 +287,25 @@
   @include a11y.visually-hidden;
 }
 
+::ng-deep .tags-field .mat-mdc-form-field-infix {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+
+::ng-deep .tags-field .mat-mdc-chip-grid {
+  max-width: 100%;
+}
+
+::ng-deep .tags-field .mat-mdc-chip-grid:not(:has(.mat-mdc-chip-row)) {
+  margin-inline-end: -8px;
+}
+
+::ng-deep .tags-field input.mat-mdc-chip-input {
+  min-width: 0;
+  max-width: 100%;
+}
+
 ::ng-deep .compact-field .mat-mdc-text-field-wrapper {
   padding: 0 12px !important;
 }

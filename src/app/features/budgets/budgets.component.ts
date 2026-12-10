@@ -324,6 +324,7 @@ export class BudgetsComponent implements OnInit, OnDestroy {
         this.leaving.set({ id: budget.id, index: this.budgets().findIndex(each => each.id === budget.id) });
         try {
           await this.budgetService.deleteBudget(budget.id);
+          this.notifications.success(this.translationService.t('budget.deleted', { name: budget.name }));
         } catch (error) {
           console.error('[Budgets] Delete failed:', error);
           this.notifications.error(this.translationService.t('common.error'));

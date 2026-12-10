@@ -74,6 +74,7 @@ import {
   inPalette,
   keepTheThemeWhereFound,
   PALETTES,
+  pressKey,
   runAxe,
   styleRules,
   tokenValue,
@@ -849,6 +850,50 @@ describe('App routes (emulator smoke test)', () => {
           .toBeTrue();
         expect(toggleIntl.openCalendarLabel).withContext("the root's label, the key here").toBe('datepicker.openCalendar');
         await expectNoAxeViolationsInView('/transactions', '.filter-grid');
+        /**
+         * The Tags filter's chip grid, audited in the two states the pass
+         * above cannot reach (#608): with a tag set, where the grid takes
+         * role="grid" and may hold rows alone, so the text input stands after
+         * it; and with text typed and no tag, where the grid is empty.
+         */
+        const tagGrid = (): HTMLElement | null =>
+          harness.routeNativeElement?.querySelector<HTMLElement>('.filter-grid .tags-field mat-chip-grid') ?? null;
+        const tagInput = (): HTMLInputElement | null =>
+          harness.routeNativeElement?.querySelector<HTMLInputElement>('.filter-grid .tags-field input') ?? null;
+        const tagRows = (): string[] =>
+          Array.from(tagGrid()?.querySelectorAll('mat-chip-row') ?? []).map(
+            row => row.querySelector('.mdc-evolution-chip__text-label')?.textContent?.trim() ?? ''
+          );
+        const typeTag = (text: string): void => {
+          const input = tagInput();
+          if (!input) throw new Error('No Tags input in the filter grid');
+          input.value = text;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          harness.detectChanges();
+        };
+        expect(tagRows()).withContext('tags set as the filters open').toEqual([]);
+        typeTag('smoke');
+        expect(tagRows()).withContext('tags set while text is only typed').toEqual([]);
+        expect(tagInput()?.value).withContext('the text typed in the Tags input').toBe('smoke');
+        await expectNoAxeViolationsInView('/transactions', '.filter-grid');
+        pressKey(tagInput()!, 'Enter', { legacyKeyCode: true });
+        await waitForDom('the typed tag, set as a row of the grid', () => tagRows().join() === 'smoke');
+        expect(tagGrid()?.getAttribute('role')).withContext("the chip grid's role with a tag set").toBe('grid');
+        expect(Array.from(tagGrid()?.querySelectorAll('input') ?? []).length)
+          .withContext('text inputs inside the grid, which may hold rows alone')
+          .toBe(0);
+        expect(
+          Array.from(tagGrid()?.querySelectorAll('[role]:not([role="presentation"]):not([role="none"])') ?? [])
+            .filter(node => node.closest('[role="row"]') === null)
+            .map(node => `${node.tagName.toLowerCase()}[role="${node.getAttribute('role')}"]`)
+        )
+          .withContext('nodes with a role of their own inside the grid and outside its rows')
+          .toEqual([]);
+        expect(tagInput()?.value).withContext('the Tags input, cleared once its text became a tag').toBe('');
+        await expectNoAxeViolationsInView('/transactions', '.filter-grid');
+        tagGrid()?.querySelector<HTMLElement>('mat-chip-row [matChipRemove]')?.click();
+        await waitForDom('the tag removed, the grid empty again', () => tagRows().length === 0);
+        await waitForDom('the list unfiltered again', () => pageText().includes('Blue Bottle Coffee'));
         const from = fromInput.nativeElement as HTMLInputElement;
         /**
          * The words of what describes `input`. The grid takes Material's
@@ -873,12 +918,25 @@ describe('App routes (emulator smoke test)', () => {
         typeIntoFrom('next tuesday');
         await waitForDom('the reason From is refused', () => describedBy(from) === 'datepicker.dateInvalid');
         await expectNoAxeViolationsInView('/transactions', '.filter-grid');
+        const fromMarkedRefused = (): boolean =>
+          !!from.closest('mat-form-field')?.classList.contains('mat-form-field-invalid');
+        expect(from.getAttribute('aria-invalid')).withContext("From's aria-invalid once its first entry is refused").toBe('true');
+        from.value = 'next wednesday';
+        from.dispatchEvent(new Event('input'));
+        await waitForDom(
+          'From, typed into a second time and not yet left, described by nothing and not marked invalid though its text is still no date (#615)',
+          () => describedBy(from) === '' && from.getAttribute('aria-invalid') === 'false' && !fromMarkedRefused()
+        );
+        expect(from.value).withContext("From's second entry, still no date").toBe('next wednesday');
+        from.dispatchEvent(new Event('blur'));
+        await waitForDom(
+          "From's second entry refused once it is left",
+          () => describedBy(from) === 'datepicker.dateInvalid' && from.getAttribute('aria-invalid') === 'true' && fromMarkedRefused()
+        );
         const withDateFormat = (dateFormat: string): void => {
           mockAuth.setMockUser({ ...user, preferences: { ...user.preferences, dateFormat } });
           harness.detectChanges();
         };
-        const fromMarkedRefused = (): boolean =>
-          !!from.closest('mat-form-field')?.classList.contains('mat-form-field-invalid');
         withDateFormat('DD/MM/YYYY');
         await waitForDom(
           'From, its refused text cleared by a change of date format, neither marked as refused nor described by why',

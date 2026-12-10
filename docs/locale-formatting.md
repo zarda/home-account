@@ -261,7 +261,12 @@ off the screen: a text of its own for each, named by `aria-describedby`
 through `MatInput`'s own input (which the form field merges with its other
 ids; the attribute bound directly would be overwritten), filled once the
 reader has left the field and it holds a parse error, and announced politely
-([ADR 0191](ADR/0191-sorts-reminders-the-filter-dates-and-an-open-calendar-follow-the-readers-language-the-taxonomy-declares-only-what-is-sent-and-the-budgets-page-follows-its-tab-while-open.md)). (The period
+([ADR 0191](ADR/0191-sorts-reminders-the-filter-dates-and-an-open-calendar-follow-the-readers-language-the-taxonomy-declares-only-what-is-sent-and-the-budgets-page-follows-its-tab-while-open.md)).
+It waits for the field to be left on every entry, not the first alone: while
+the reader types, the description is empty and the field is not marked
+invalid, however often it was left before
+([ADR 0225](ADR/0225-a-filter-dates-refusal-waits-out-every-entry.md);
+[accessibility.md](accessibility.md#a-filter-date-says-why-it-is-refused)). (The period
 selector's and the import review's pickers have hidden inputs and take a
 date only from the calendar.) An emptied field is no date and no error. A
 value handed to an input as a date-only string is read as its local day.

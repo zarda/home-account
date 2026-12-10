@@ -285,6 +285,82 @@ describe('NotificationService: a notice with an action', () => {
     expect(held.calls.allArgs()).toEqual([[true], [false]]);
   });
 
+  describe('given a length to stay', () => {
+    beforeEach(() => jasmine.clock().install());
+    afterEach(() => jasmine.clock().uninstall());
+
+    /** Whether the notice has been taken down: Material told to dismiss it, read through its handle. */
+    function watched(notice: ActionNotice): jasmine.Spy {
+      const left = jasmine.createSpy('afterDismissed');
+      notice.afterDismissed(left);
+      return spyOn(open.calls.mostRecent().returnValue as MatSnackBarRef<TextOnlySnackBar>, 'dismiss').and.callThrough();
+    }
+
+    it('still gives Material no duration, and takes itself down once that long has passed', () => {
+      const takenDown = watched(service.withAction('Added Coffee', 'View', { durationMs: 3000 }));
+
+      expect(open.calls.mostRecent().args[2].duration).toBeUndefined();
+      jasmine.clock().tick(2999);
+      expect(takenDown).not.toHaveBeenCalled();
+
+      jasmine.clock().tick(1);
+      expect(takenDown).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays while the pointer is over it or focus is in it, and for its whole length again once let go', () => {
+      const takenDown = watched(service.withAction('Added Coffee', 'View', { durationMs: 3000 }));
+      const container = containers()[0];
+      const button = actionButton(container);
+
+      jasmine.clock().tick(2000);
+      container.dispatchEvent(new PointerEvent('pointerenter'));
+      jasmine.clock().tick(60_000);
+      expect(takenDown).withContext('hovered').not.toHaveBeenCalled();
+
+      button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      container.dispatchEvent(new PointerEvent('pointerleave'));
+      jasmine.clock().tick(60_000);
+      expect(takenDown).withContext('focused').not.toHaveBeenCalled();
+
+      button.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body }));
+      jasmine.clock().tick(2999);
+      expect(takenDown).withContext('let go, a moment short of its length').not.toHaveBeenCalled();
+      jasmine.clock().tick(1);
+      expect(takenDown).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks Material nothing more once its action, its handle or a notice in its place has taken it down', () => {
+      const pressed = service.withAction('Added Coffee', 'View', { durationMs: 3000 });
+      const first = watched(pressed);
+      actionButton(containers()[0]).click();
+      const byAction = first.calls.count();
+      jasmine.clock().tick(3000);
+      expect(first.calls.count()).withContext('after its action').toBe(byAction);
+
+      const handled = service.withAction('Added Tea', 'View', { durationMs: 3000 });
+      const second = watched(handled);
+      handled.dismiss();
+      jasmine.clock().tick(3000);
+      expect(second).withContext('after dismiss()').toHaveBeenCalledTimes(1);
+    });
+
+    it('with no length given stays until it is taken down, hours on', () => {
+      const takenDown = watched(service.withAction('Deleted Coffee', 'Undo'));
+
+      jasmine.clock().tick(3 * 60 * 60 * 1000);
+
+      expect(takenDown).not.toHaveBeenCalled();
+    });
+  });
+
+  it('runs the clock of a length to stay outside Angular, so a page waiting to be stable does not wait it out', async () => {
+    service.withAction('Added Coffee', 'View', { durationMs: 60_000 });
+
+    await shown();
+
+    expect(containers().length).toBe(1);
+  });
+
   it('binds every handler to its own notice', async () => {
     const first = service.withAction('Deleted Coffee', 'Undo');
     const firstPressed = jasmine.createSpy('first onAction');

@@ -249,11 +249,16 @@ export class AiSearchDialogComponent implements OnInit, OnDestroy {
         confirmColor: 'warn',
       },
     });
-    confirmRef.afterClosed().subscribe(confirmed => {
+    confirmRef.afterClosed().subscribe(async confirmed => {
       if (confirmed) {
         const index = this.historyPreview().findIndex(listed => listed.id === record.id);
         this.leaving.set({ id: record.id, index });
-        void this.answerHistory.deleteAnswer(record.id);
+        try {
+          await this.answerHistory.deleteAnswer(record.id);
+          this.notifications.success(this.translationService.t('aiSearch.historyDeleted', { query: record.query }));
+        } catch {
+          this.notifications.error(this.translationService.t('aiSearch.historyDeleteFailed', { query: record.query }));
+        }
       }
     });
   }

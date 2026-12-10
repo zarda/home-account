@@ -25,7 +25,7 @@ const LABELS: Record<string, string> = {
   'dashboard.last3Months': '3 Months',
   'dashboard.thisYearShort': 'Year',
   'dashboard.thisYear': 'This Year',
-  'dashboard.selectMonth': 'Select Month',
+  'dashboard.choosePeriod': 'Choose a month or year',
 };
 
 /** The narrow-phone group width #452 was measured on. */

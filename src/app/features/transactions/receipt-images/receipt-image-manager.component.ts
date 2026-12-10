@@ -39,6 +39,23 @@ interface ReceiptGroup {
   images: ReceiptImage[];
 }
 
+/** Where a row stands among the rows its names would be shared with. */
+interface PlaceAmongAlike {
+  place: number;
+  count: number;
+}
+
+/**
+ * Newest first, and two rows of one moment by their ids: the service sorts
+ * by date alone over a query ordered by receiptUrl, which a convert rewrites,
+ * so without the tie-break two such rows could change places between two
+ * openings and each would take the other's place in its names.
+ */
+function byDateThenId(a: ReceiptGroup, b: ReceiptGroup): number {
+  return b.transaction.date.toMillis() - a.transaction.date.toMillis()
+    || (a.transaction.id < b.transaction.id ? -1 : a.transaction.id > b.transaction.id ? 1 : 0);
+}
+
 /**
  * Lists every stored receipt image, grouped by transaction, so the user can
  * free up quota one image at a time: view an image, remove it, or convert it
@@ -94,16 +111,39 @@ export class ReceiptImageManagerComponent implements OnInit {
     });
   });
 
+  /**
+   * Each row that shares its name, the day it shows, its amount and its
+   * currency with another, by transaction id: its place among them in the
+   * list's order, and how many they are. Those rows' controls would
+   * otherwise read alike. A row that is alone is not in it.
+   */
+  private placesAmongAlike = computed(() => {
+    const alike = new Map<string, string[]>();
+    for (const group of this.groups()) {
+      const { id, amount, currency } = group.transaction;
+      const day = this.dateOf(group);
+      const key = JSON.stringify([
+        this.quotedName(group), day.getFullYear(), day.getMonth(), day.getDate(), amount, currency,
+      ]);
+      alike.set(key, [...(alike.get(key) ?? []), id]);
+    }
+    const places = new Map<string, PlaceAmongAlike>();
+    for (const ids of alike.values()) {
+      if (ids.length < 2) continue;
+      ids.forEach((id, index) => places.set(id, { place: index + 1, count: ids.length }));
+    }
+    return places;
+  });
+
   async ngOnInit(): Promise<void> {
     try {
       const [transactions] = await Promise.all([
         this.transactionService.getTransactionsWithReceiptsOnce(),
         this.quota.refreshCount().catch(() => null),
       ]);
-      this.groups.set(transactions.map(transaction => ({
-        transaction,
-        images: receiptImageSlots(transaction),
-      })));
+      this.groups.set(transactions
+        .map(transaction => ({ transaction, images: receiptImageSlots(transaction) }))
+        .sort(byDateThenId));
     } catch {
       this.notifications.error(this.translationService.t('common.error'));
     } finally {
@@ -130,6 +170,15 @@ export class ReceiptImageManagerComponent implements OnInit {
    */
   protected quotedName(group: ReceiptGroup): string {
     return quotedTransactionName(group.transaction.description, (key, params) => this.translationService.t(key, params));
+  }
+
+  /**
+   * A control's or an image's name, followed by its row's place among the
+   * rows that would share it; a row that is alone keeps the name as it is.
+   */
+  protected nameAmongAlike(group: ReceiptGroup, name: string): string {
+    const among = this.placesAmongAlike().get(group.transaction.id);
+    return among ? this.translationService.t('receiptImages.amongAlike', { name, ...among }) : name;
   }
 
   /** Open the in-app viewer on one image, at the slot its thumbnail sits in. */

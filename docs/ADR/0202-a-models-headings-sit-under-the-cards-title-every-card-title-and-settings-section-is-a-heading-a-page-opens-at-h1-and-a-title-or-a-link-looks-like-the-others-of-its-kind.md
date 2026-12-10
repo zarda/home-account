@@ -735,6 +735,11 @@ to
   three catalogs), and two trend cards are both *Falling*. Words for what
   each heading is about, in three languages, would close it; F28 in
   [the audit's ledger](../ui-audit/ledger-2026-11.md) drafts it.
+  *Closed by
+  [0223](0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md):
+  a card's heading joins its title to what it is about, a recurring
+  payment's card carries its merchant, and the list is titled *All
+  recurring payments*.*
 - **An import record's heading can read in English.** A record made from
   several images is named in English when it is written: *3 images* by the
   camera capture, and the same words with the first file's name after them

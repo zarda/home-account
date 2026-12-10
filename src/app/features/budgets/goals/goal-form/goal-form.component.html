@@ -91,11 +91,22 @@
           <div class="item-row" [formGroupName]="i">
             <mat-form-field appearance="outline" class="flex-1 min-w-0">
               <mat-label>{{ 'goal.itemName' | translate }}</mat-label>
-              <input matInput formControlName="name">
+              <input
+                matInput
+                formControlName="name"
+                [attr.aria-label]="'goal.itemNameLabel' | translate: { position: i + 1 }"
+              >
             </mat-form-field>
             <mat-form-field appearance="outline" class="w-28">
               <mat-label>{{ 'goal.itemAmount' | translate }}</mat-label>
-              <input matInput type="number" formControlName="amount" step="0.01" min="0">
+              <input
+                matInput
+                type="number"
+                formControlName="amount"
+                step="0.01"
+                min="0"
+                [attr.aria-label]="'goal.itemAmountLabel' | translate: { position: i + 1 }"
+              >
             </mat-form-field>
             <button
               mat-icon-button

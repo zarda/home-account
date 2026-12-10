@@ -352,6 +352,36 @@ export interface CategorizedImportTransaction {
    */
   editedOnCard?: true;
   /**
+   * A review-step mark, never written: the place on this row is one the
+   * reviewer gave it on the card, not one the import proposed. Set when a
+   * place name is committed on the card, a proposed place renamed included,
+   * and when a country is picked on a row that had neither a location nor a
+   * receipt country; a proposed place whose country alone is changed stays
+   * proposed. Cleared when the location is removed or leaves the row with
+   * its last fact, and when a typed name is emptied over a country the
+   * reviewer did not pick (`countryPickedOnCard`). The location chip's remove reads it to say which place
+   * it takes away (`import.removeTypedLocation`, else
+   * `import.removeLocation`). A split carries it on both halves, and a
+   * merge takes it from whichever row gave the survivor its location
+   * (`mergeImportRows`).
+   */
+  placeAddedOnCard?: true;
+  /**
+   * A review-step mark, never written: the country in this row's location
+   * is one the reviewer picked on the card for a row that had no country,
+   * neither in a location nor from the receipt. A country picked in place of
+   * a proposed one is not marked, as a proposed place whose country alone is
+   * changed stays proposed. Cleared when the country is withdrawn or the
+   * location removed. Read at one point only: when a typed place name is
+   * emptied and a country is left under it, `placeAddedOnCard` stays if this
+   * mark stands and goes if it does not, since the name was the only part of
+   * a proposed place the reviewer had given. Without it a name typed over a
+   * proposed country could not be told from one typed over a picked one once
+   * both are marked `placeAddedOnCard`. A split carries it on both halves
+   * and a merge takes it with the location (`mergeImportRows`).
+   */
+  countryPickedOnCard?: true;
+  /**
    * A review-step mark, never written: the category a change of side moved
    * off this row, with the grade it held there and that grade's source. A flip that finds the
    * row's category on the wrong side files the row on the new side's

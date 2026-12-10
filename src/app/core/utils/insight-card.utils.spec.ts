@@ -279,6 +279,74 @@ describe('insight-card.utils', () => {
     });
   });
 
+  describe("a recurring card's merchant", () => {
+    const start = new Date(2026, 4, 15);
+
+    function weeklySince(description: string, firstDay: Date, amount: number): Transaction[] {
+      const sessions: Transaction[] = [];
+      for (let d = new Date(firstDay); d <= window.end; d = new Date(d.getTime() + 7 * 86400000)) {
+        sessions.push(expense(new Date(d), amount, { description, categoryId: 'health_fitness' }));
+      }
+      return sessions;
+    }
+
+    function itemsFor(transactions: Transaction[]): InsightCard[] {
+      return cardsFor(transactions).filter(c => c.kind === 'recurringItem');
+    }
+
+    it("carries its payment's merchant, the detector's label for the group", () => {
+      const items = itemsFor(weeklySince('Iron Temple Gym', start, 55));
+
+      expect(items.length).toBe(1);
+      expect(items[0].merchant).toBe('Iron Temple Gym');
+    });
+
+    it('gives two payments of one kind, category and amount each its own merchant', () => {
+      const items = itemsFor([
+        ...weeklySince('Iron Temple Gym', start, 55),
+        ...weeklySince('Harbour Swim Club', new Date(2026, 4, 16), 55),
+      ]);
+
+      expect(items.map(item => [item.titleKey, item.categoryIds[0], item.metrics['monthlyEquivalent']]))
+        .withContext('alike in all but the merchant')
+        .toEqual([
+          ['insights.recurringNewTitle', 'health_fitness', items[0].metrics['monthlyEquivalent']],
+          ['insights.recurringNewTitle', 'health_fitness', items[0].metrics['monthlyEquivalent']],
+        ]);
+      expect(items.map(item => item.merchant).sort()).toEqual(['Harbour Swim Club', 'Iron Temple Gym']);
+    });
+
+    it('trims the merchant, and leaves the key out for a blank label rather than setting it undefined', () => {
+      const { facts, drillDownIds, dripTruncated } = computeInsightFacts({
+        transactions: weeklySince('Iron Temple Gym', start, 55), toBase, window, months,
+        baseCurrency: 'USD', timeZone: 'Asia/Taipei',
+      });
+      const relabelled = (label: string): InsightFacts => ({
+        ...facts,
+        recurring: { ...facts.recurring, groups: facts.recurring.groups.map(group => ({ ...group, label })) },
+      });
+      const item = (label: string) =>
+        buildInsightCards(relabelled(label), drillDownIds, dripTruncated).find(c => c.kind === 'recurringItem')!;
+
+      expect(item('  Iron Temple Gym ').merchant).toBe('Iron Temple Gym');
+      expect('merchant' in item('   ')).toBeFalse();
+      expect(findSerializationIssues([item('   '), item('Iron Temple Gym')])).toEqual([]);
+    });
+
+    it('puts no merchant on a card of any other kind', () => {
+      const others = cardsFor(richHistory()).filter(c => c.kind !== 'recurringItem');
+
+      expect(others.length).toBeGreaterThan(0);
+      expect(others.filter(c => 'merchant' in c)).toEqual([]);
+    });
+
+    it('keeps the merchant on the card a snapshot stores', () => {
+      const [item] = itemsFor(weeklySince('Iron Temple Gym', start, 55));
+
+      expect(toStorableCards([item])[0].merchant).toBe('Iron Temple Gym');
+    });
+  });
+
   describe('from-zero trends', () => {
     function startedMidWindow(): Transaction[] {
       const transactions: Transaction[] = [];

@@ -15,6 +15,7 @@ import {
   expectGroupHeldToRow,
   catalogTranslator,
   createTranslationStub,
+  holdsShownWords,
   paintedBackground,
   paintedColor,
   pinToggleFace,
@@ -378,6 +379,40 @@ describe('GoalFormComponent, through its own template', () => {
       expect(deletes().map(accessibleName)).withContext('once the first item is gone').toEqual([
         t('goal.deleteItemLabel', { position: 1 }),
       ]);
+    });
+  }
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`names each item's two fields by the label each shows and the item's place, six names apart, in ${locale}`, async () => {
+      const t = catalogTranslator(locale, { strict: true });
+      const goal: Goal = {
+        ...savedGoalFixture,
+        items: [...(savedGoalFixture.items ?? []), { name: 'Rail pass', amount: 300, done: false }],
+      };
+      await render({ mode: 'edit', goal }, catalogTranslationStub(locale));
+      const fields = (Array.from(el().querySelectorAll('.item-row')) as HTMLElement[]).map(row =>
+        (Array.from(row.querySelectorAll('mat-form-field')) as HTMLElement[]).map(field => ({
+          name: accessibleName(field.querySelector('input')!),
+          shown: field.querySelector('.mdc-floating-label')?.textContent?.trim() ?? '',
+        }))
+      );
+
+      expect(fields.map(row => row.map(field => field.shown)))
+        .withContext('the labels the three rows show')
+        .toEqual([1, 2, 3].map(() => [t('goal.itemName'), t('goal.itemAmount')]));
+      expect(fields.map(row => row.map(field => field.name)))
+        .withContext('the names the three rows read')
+        .toEqual([1, 2, 3].map(position => [
+          t('goal.itemNameLabel', { position }),
+          t('goal.itemAmountLabel', { position }),
+        ]));
+      expect(new Set(fields.flat().map(field => field.name)).size).withContext('names that differ').toBe(6);
+      fields.forEach((row, index) => {
+        for (const { name, shown } of row) {
+          expect(holdsShownWords(name, shown, locale)).withContext(`"${name}" holds "${shown}" whole`).toBeTrue();
+          expect(name).withContext(`"${name}" says its place`).toContain(String(index + 1));
+        }
+      });
     });
   }
 

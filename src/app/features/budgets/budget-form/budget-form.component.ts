@@ -88,6 +88,8 @@ export class BudgetFormComponent implements OnInit {
    * a second press is turned away in `onSubmit`.
    */
   readonly pending = pendingSave({ submitting: this.isSubmitting });
+  /** True once Cancel or the header's close has closed the form; a save still out then raises no notice. */
+  private closedUnsaved = false;
   private categoryIdSignal = signal<string>('');
 
   currencies = this.currencyService.getSupportedCurrencies();
@@ -154,7 +156,8 @@ export class BudgetFormComponent implements OnInit {
    * Offline the write is queued and its promise stays pending, so the form may be closed before it
    * resolves. The write then lands, or fails, with the form gone: closing it a second time does
    * nothing, and a failure is still reported, since the budget the reader was told would be saved
-   * was not.
+   * was not. A save that closes the form says what was saved, by the budget's own name; one that
+   * lands after Cancel closed the form says nothing more, Cancel having said it would be saved.
    */
   async onSubmit(): Promise<void> {
     if (this.form.invalid || this.isSubmitting()) return;
@@ -185,6 +188,11 @@ export class BudgetFormComponent implements OnInit {
       }
 
       this.dialogRef.close(true);
+      if (!this.closedUnsaved) {
+        this.notifications.success(
+          this.translationService.t(this.data.mode === 'add' ? 'budget.created' : 'budget.saved', { name: budgetData.name })
+        );
+      }
     } catch (error) {
       console.error('[BudgetForm] Save failed:', error);
       this.notifications.error(this.translationService.t('common.error'));
@@ -199,6 +207,7 @@ export class BudgetFormComponent implements OnInit {
    */
   onCancel(): void {
     this.pending.closedWhileWaiting(this.translationService.t('budget.savedWhenOnline'));
+    this.closedUnsaved = true;
     this.dialogRef.close(false);
   }
 }

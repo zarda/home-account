@@ -219,10 +219,52 @@ One shape covers every detector; see `InsightCard` in the model.
   read years later.
 - **Category names and cadence words are not stored either** — the card carries
   ids and enum values, and the renderer resolves them.
+- **A recurring payment's card carries its `merchant`**, the one string on a
+  card that a person typed: the detector's label for the group, which is the
+  most recent occurrence's description, trimmed. It is left out for a blank
+  label, by a conditional spread, and absent from a card stored before the
+  field existed. The snapshot's recurring facts already stored each group's
+  label; the card now carries it as well, so two payments of one category
+  and amount read apart
+  ([ADR 0223](ADR/0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md)).
 - **A frozen month renders in its own `fingerprint.baseCurrency`**, not today's.
 - **`InsightCardComponent` falls back to a generic rendering for an unknown
   `kind`**, because a document written by a newer build can name one this version
   has never heard of.
+
+### A card's heading says what it is about
+
+A card's `h2` is `InsightCardComponent.heading`: the card's title, joined
+through `insights.titleWithDetail` to its `itemDetail`, what tells it from
+another card of its kind, when it has one. The join is *{{title}}:
+{{detail}}* in en and takes a full-width colon in ja and tc.
+
+| Card | Its detail | Its heading, in en |
+|---|---|---|
+| A category trend | its one category | *Falling: Groceries* |
+| A recurring payment with a merchant | merchant, category and figure a month (`insights.recurringItemDetailWithMerchant`) | *A new recurring payment: Reelhouse, Subscriptions, USD 9.99 per month* |
+| A recurring payment with none, stored before cards carried one or with a blank description | category and figure a month (`insights.recurringItemDetail`) | *A new recurring payment: Subscriptions, USD 9.99 per month* |
+| Small purchases in one category | that category | *Small purchases add up: {category}* |
+| The recurring portfolio | none, whatever its categories: it stands for every payment | *Recurring payments* |
+| A habit, or small purchases over several categories | none: the only card of its kind on the tab | its title |
+
+The card's action names take the same title and detail apart, in a sentence
+of their own, *View transactions: {{name}} ({{detail}})*
+([accessibility.md](accessibility.md#accessible-names-come-from-the-catalog)).
+The recurring list under the cards is titled *All recurring payments*
+(`insights.recurringListTitle`; *すべての定期的な支払い*, *所有定期支出*),
+so it does not share the portfolio card's *Recurring payments*. Neither key
+is one a stored card points at. `insights-tab.component.spec.ts`, *reads
+every h2 on the tab in words of its own*, draws the portfolio card, two new
+payments of one category and amount, two falling trends and the list
+together and reads six different headings in en, ja and tc; two declared
+rules of one description, category and amount would still head their cards
+alike
+([ADR 0223](ADR/0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md)).
+
+Neither `INSIGHT_DETECTOR_VERSION` nor `INSIGHT_SNAPSHOT_SCHEMA_VERSION`
+moved for the merchant: the field is optional, no detector's output
+changed, and a card without it renders as it did.
 
 ### i18n keys referenced by a stored card are permanent
 
@@ -399,7 +441,11 @@ screen; the cached entry is left standing rather than cleared.
 ## What not to put in a snapshot
 
 - **Anything a person typed** — descriptions, notes, merchant strings. Aggregates
-  and detector output only.
+  and detector output only. The one exception is a recurring group's label,
+  the description its most recent occurrence carries, which the recurring
+  facts store and a recurring payment's card repeats as `merchant` (*The
+  card contract*). It stays on the device and in the account: the narrative's
+  allowlist is built from the facts and names no label.
 - **Transaction ids.** Those rows may not exist when an old snapshot is opened.
 - **Model prose.** See above.
 - **Formatted money or translated text.** Both freeze a locale into a permanent

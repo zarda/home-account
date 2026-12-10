@@ -62,6 +62,21 @@ describe('toCreateTransactionDTO', () => {
     expect(JSON.stringify(dto)).not.toContain('households/');
   });
 
+  it("writes no review-step mark of the card's: a place the reviewer added lands as its location alone", () => {
+    const row: ImportRowFields & { placeAddedOnCard: true; editedOnCard: true } = {
+      type: 'expense', amount: 5, date, location: { name: 'Market hall' },
+      placeAddedOnCard: true, editedOnCard: true,
+    };
+
+    const dto = toCreateTransactionDTO(row, 'USD');
+
+    expect('placeAddedOnCard' in dto).toBeFalse();
+    expect('editedOnCard' in dto).toBeFalse();
+    expect(dto.location).toEqual({ name: 'Market hall' });
+    expect(Object.keys(dto.location ?? {})).toEqual(['name']);
+    expect(JSON.stringify(dto)).not.toContain('OnCard');
+  });
+
   it('derives the type from the sign when the row has none', () => {
     const dto = toCreateTransactionDTO({ amount: -3, date }, 'USD');
 

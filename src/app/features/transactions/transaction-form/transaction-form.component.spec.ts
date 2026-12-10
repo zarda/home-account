@@ -58,6 +58,7 @@ import { MAX_RECEIPTS_PER_TRANSACTION } from '../../../core/services/storage.ser
 import { Transaction, Category, Goal, User } from '../../../models';
 import {
   AUDIT_SCHEMES,
+  FakeNotice,
   GLYPH_PROBE_COLOURS,
   accessibleName,
   catalogTranslationStub,
@@ -71,6 +72,7 @@ import {
   createTranslationStub,
   eachOptionState,
   echoKey,
+  echoTranslation,
   expectPainted,
   expectTapsWithin,
   expectToken,
@@ -81,8 +83,10 @@ import {
   paintedColor,
   placeholderWidthPx,
   ratio,
+  runAxe,
   settleAnimations,
   shownRuns,
+  summarizeViolations,
   tokenValue,
   withScheme,
   withTheme,
@@ -94,13 +98,25 @@ import { CategoryGlyphPipe } from '../../../shared/pipes/category-glyph.pipe';
 
 const renderExpenseCategory = createCategory({ id: 'food', type: 'expense', name: 'food' });
 const renderIncomeCategory = createCategory({ id: 'salary', type: 'income', name: 'salary' });
-import { NotificationService } from '../../../core/services/notification.service';
+import { NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
+import { quotedTransactionName } from '../../../core/utils/transaction-display.utils';
 
 function attemptStub() {
   const handle = jasmine.createSpyObj<ReceiptAttempt>('ReceiptAttempt', ['succeeded', 'failed', 'queued']);
   const service = jasmine.createSpyObj<ReceiptAttemptService>('ReceiptAttemptService', ['begin']);
   service.begin.and.returnValue(handle);
   return { service, handle };
+}
+
+/**
+ * The notification double both describes build the form over: the three
+ * tones, and a notice with an action that hands back a FakeNotice, as a save
+ * that closes the form raises one.
+ */
+function notificationsDouble(): jasmine.SpyObj<NotificationService> {
+  const double = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'info', 'withAction']);
+  double.withAction.and.callFake((message: string, action: string) => new FakeNotice(message, action));
+  return double;
 }
 
 /** Waits, a short while at most, for a condition a promise chain settles. */
@@ -217,7 +233,7 @@ describe('TransactionFormComponent', () => {
     ]);
     aiImport = jasmine.createSpyObj('AIImportService', ['importFromMultipleImages']);
     router = jasmine.createSpyObj('Router', ['navigate']);
-    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']);
+    notifications = notificationsDouble();
     strategy.hasAnyEngine.and.returnValue(true);
     strategy.canProcessNow.and.returnValue(true);
     strategy.canUseCloud.and.returnValue(true);
@@ -1040,6 +1056,254 @@ describe('TransactionFormComponent', () => {
       validForm(component);
       await component.onSubmit();
       expect(transactionService.updateTransaction).toHaveBeenCalledWith('e1', jasmine.any(Object), jasmine.any(Object));
+    });
+
+    describe('saying what was saved', () => {
+      /** The one notice with an action the form raised, as the double handed it back. */
+      const raised = (): FakeNotice => notifications.withAction.calls.mostRecent().returnValue as FakeNotice;
+
+      it('an add that closes the form raises one notice, Added with the quoted name, and no plain success', async () => {
+        translation.t.and.callFake(echoTranslation);
+        const component = build().componentInstance;
+        validForm(component);
+
+        await component.onSubmit();
+
+        expect(notifications.withAction).toHaveBeenCalledOnceWith(
+          echoTranslation('transactions.added', { description: 'Lunch' }),
+          'common.view',
+          jasmine.objectContaining({ durationMs: NOTIFICATION_DURATION_MS.success })
+        );
+        expect(notifications.success).not.toHaveBeenCalled();
+        expect(dialogRef.close).toHaveBeenCalledBefore(notifications.withAction);
+      });
+
+      it('an edit raises Saved with the name as it now reads', async () => {
+        translation.t.and.callFake(echoTranslation);
+        const txn = createTransaction({ id: 'e1', description: 'Dinner' });
+        const component = build({ mode: 'edit', transaction: txn }).componentInstance;
+        validForm(component);
+
+        await component.onSubmit();
+
+        expect(notifications.withAction).toHaveBeenCalledOnceWith(
+          echoTranslation('transactions.saved', { description: 'Lunch' }),
+          'common.view',
+          jasmine.objectContaining({ durationMs: NOTIFICATION_DURATION_MS.success })
+        );
+      });
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        const words = {
+          en: {
+            added: 'Added Lunch', saved: 'Saved Lunch', view: 'View',
+            addedAloud: 'Added Lunch. View opens it.', savedAloud: 'Saved Lunch. View opens it.',
+          },
+          ja: {
+            added: 'Lunchを追加しました。', saved: 'Lunchを保存しました。', view: '表示',
+            addedAloud: 'Lunchを追加しました。「表示」で開けます。', savedAloud: 'Lunchを保存しました。「表示」で開けます。',
+          },
+          tc: {
+            added: '已新增「Lunch」。', saved: '已儲存「Lunch」。', view: '查看',
+            addedAloud: '已新增「Lunch」。按「查看」即可開啟。', savedAloud: '已儲存「Lunch」。按「查看」即可開啟。',
+          },
+        }[locale];
+
+        it(`reads an add's notice and its action from the catalog, the name in the reader's own marks, in ${locale}`, async () => {
+          const t = catalogTranslator(locale, { strict: true });
+          translation.t.and.callFake(t);
+          const component = build().componentInstance;
+          validForm(component);
+
+          await component.onSubmit();
+
+          expect(notifications.withAction.calls.allArgs().map(([message, action]) => [message, action]))
+            .toEqual([[words.added, words.view]]);
+          expect(words.added).toBe(t('transactions.added', { description: quotedTransactionName('Lunch', t) }));
+        });
+
+        it(`reads an edit's notice and its action from the catalog, in ${locale}`, async () => {
+          translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+          const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1' }) }).componentInstance;
+          validForm(component);
+
+          await component.onSubmit();
+
+          expect(notifications.withAction.calls.allArgs().map(([message, action]) => [message, action]))
+            .toEqual([[words.saved, words.view]]);
+        });
+
+        it(`says an add's action aloud after the words shown, which stay as they were, in ${locale}`, async () => {
+          translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+          const component = build().componentInstance;
+          validForm(component);
+
+          await component.onSubmit();
+
+          const [message, action, options] = notifications.withAction.calls.mostRecent().args;
+          expect([message, action]).withContext('the words and the action shown').toEqual([words.added, words.view]);
+          expect(options?.announcement).withContext('what a screen reader hears').toBe(words.addedAloud);
+          expect(options?.announcement).withContext('the action, named as its button names it').toContain(words.view);
+        });
+
+        it(`says an edit's action aloud after the words shown, which stay as they were, in ${locale}`, async () => {
+          translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+          const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1' }) }).componentInstance;
+          validForm(component);
+
+          await component.onSubmit();
+
+          const [message, action, options] = notifications.withAction.calls.mostRecent().args;
+          expect([message, action]).withContext('the words and the action shown').toEqual([words.saved, words.view]);
+          expect(options?.announcement).withContext('what a screen reader hears').toBe(words.savedAloud);
+        });
+
+        it(`names an untitled transaction by the catalog's words, bare, in ${locale}`, async () => {
+          const t = catalogTranslator(locale, { strict: true });
+          translation.t.and.callFake(t);
+          const component = build().componentInstance;
+          validForm(component);
+          component.form.get('description')?.clearValidators();
+          component.form.patchValue({ description: '   ' });
+          component.form.get('description')?.updateValueAndValidity();
+
+          await component.onSubmit();
+
+          expect(notifications.withAction.calls.mostRecent().args[0])
+            .toBe(t('transactions.added', { description: t('transactions.untitledRow') }));
+        });
+      }
+
+      it("View goes to the transactions page's landing for the row an add wrote", async () => {
+        const component = build().componentInstance;
+        validForm(component);
+        await component.onSubmit();
+        expect(router.navigate).not.toHaveBeenCalled();
+
+        raised().press();
+
+        expect(router.navigate).toHaveBeenCalledOnceWith(['/transactions'], { queryParams: { tx: 'new-id' } });
+      });
+
+      it("View goes to a split purchase's first row", async () => {
+        const component = build().componentInstance;
+        validForm(component);
+        component.splitParts.set([{ categoryId: 'salary', amount: 5 }]);
+        await component.onSubmit();
+
+        raised().press();
+
+        expect(router.navigate).toHaveBeenCalledOnceWith(['/transactions'], { queryParams: { tx: 'new-id' } });
+      });
+
+      it('View goes to the row an edit saved', async () => {
+        const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1' }) }).componentInstance;
+        validForm(component);
+        await component.onSubmit();
+
+        raised().press();
+
+        expect(router.navigate).toHaveBeenCalledOnceWith(['/transactions'], { queryParams: { tx: 'e1' } });
+      });
+
+      it('a failed save raises no notice of a save', async () => {
+        transactionService.addTransaction.and.rejectWith(new Error('permission-denied'));
+        spyOn(console, 'error');
+        const component = build().componentInstance;
+        validForm(component);
+
+        await component.onSubmit();
+
+        expect(notifications.withAction).not.toHaveBeenCalled();
+        expect(notifications.success).not.toHaveBeenCalled();
+        expect(notifications.error).toHaveBeenCalledOnceWith('common.error');
+      });
+
+      it('a refused share, which leaves the form open, raises no notice of a save', async () => {
+        const joined = Timestamp.fromMillis(1_000);
+        householdIndex.push(
+          { id: 'h1', name: 'Home', role: 'owner', since: joined, joinedAt: joined },
+          { id: 'h2', name: 'Office', role: 'member', since: joined, joinedAt: joined }
+        );
+        ledger.share.and.rejectWith(new LedgerShareRefusal('notMember', 'not a member'));
+        const txn = createTransaction({ id: 'tx-1', sharedWith: ['households/h1'] });
+        const component = build({ mode: 'edit', transaction: txn }).componentInstance;
+        await shareTargetsListed(component);
+        component.shareSelection.set(['h2']);
+
+        await component.onSubmit();
+
+        expect(dialogRef.close).not.toHaveBeenCalled();
+        expect(notifications.withAction).not.toHaveBeenCalled();
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+
+      it('Cancel raises no notice of a save', () => {
+        const component = build().componentInstance;
+        validForm(component);
+
+        component.onCancel();
+
+        expect(notifications.withAction).not.toHaveBeenCalled();
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+
+      it('a save that lands after Cancel closed the waiting form raises nothing more', async () => {
+        isOnline.set(false);
+        let land!: (id: string) => void;
+        transactionService.addTransaction.and.callFake((_dto, options) => {
+          options?.onIssued?.();
+          return new Promise<string>(resolve => (land = resolve));
+        });
+        const fixture = build();
+        const component = fixture.componentInstance;
+        validForm(component);
+        const saving = component.onSubmit();
+        await until(() => !!land);
+        TestBed.tick();
+
+        component.onCancel();
+        land('new-id');
+        await saving;
+
+        expect(notifications.info).toHaveBeenCalledOnceWith('transactions.savedWhenOnline');
+        expect(notifications.withAction).not.toHaveBeenCalled();
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+
+      it('a save that lands with the waiting form still open says what was saved', async () => {
+        isOnline.set(false);
+        let land!: (id: string) => void;
+        transactionService.addTransaction.and.callFake((_dto, options) => {
+          options?.onIssued?.();
+          return new Promise<string>(resolve => (land = resolve));
+        });
+        const component = build().componentInstance;
+        validForm(component);
+        const saving = component.onSubmit();
+        await until(() => !!land);
+
+        land('new-id');
+        await saving;
+
+        expect(notifications.withAction).toHaveBeenCalledTimes(1);
+        expect(dialogRef.close).toHaveBeenCalledOnceWith(true);
+      });
+
+      it('a save still out when the form hands off to the long-receipt capture raises nothing', async () => {
+        let land!: (id: string) => void;
+        transactionService.addTransaction.and.callFake(() => new Promise<string>(resolve => (land = resolve)));
+        const component = build().componentInstance;
+        validForm(component);
+        const saving = component.onSubmit();
+        await until(() => !!land);
+
+        component.openLongReceiptCapture();
+        land('new-id');
+        await saving;
+
+        expect(notifications.withAction).not.toHaveBeenCalled();
+      });
     });
 
     it('swallows save errors', async () => {
@@ -3106,7 +3370,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     await TestBed.configureTestingModule({
       imports: [TransactionFormComponent, ReactiveFormsModule],
       providers: [
-        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: NotificationService, useValue: notificationsDouble() },
         { provide: TransactionService, useValue: transactions },
         {
           provide: CategoryService,
@@ -3768,7 +4032,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
       expect(notifications.info).not.toHaveBeenCalled();
     });
 
-    it('closes with the result, and no notice, when the write lands with the form still open', async () => {
+    it('closes with the result, saying what was saved and nothing of waiting, when the write lands with the form still open', async () => {
       open(false);
       press(submit());
       issueWrite();
@@ -3779,6 +4043,8 @@ describe('TransactionFormComponent, through its own template, its note lens and 
 
       expect(dialogRefSpy.close).toHaveBeenCalledOnceWith(true);
       expect(notifications.info).not.toHaveBeenCalled();
+      expect(notifications.withAction.calls.allArgs().map(([message, action]) => [message, action]))
+        .toEqual([['Added Groceries', 'View']]);
       expect(submit().getAttribute('aria-busy')).toBe('false');
       expect(accessibleName(submit())).toBe('Add Transaction');
       expect(cancel().textContent?.trim()).toBe('Cancel');
@@ -4304,6 +4570,150 @@ describe('TransactionFormComponent, through its own template, its note lens and 
         expect(hint).withContext(`"${input.placeholder}", px, against its room`).toBeLessThanOrEqual(room);
       });
     }
+  });
+
+  describe('the Tags input, which stands after its chip grid (real template)', () => {
+    const ENTER_KEY = 13;
+    const COMMA_KEY = 188;
+    const BACKSPACE_KEY = 8;
+
+    const tagsField = () => el().querySelector<HTMLElement>('mat-form-field:has(mat-chip-grid)')!;
+    const tagsInput = () => tagsField().querySelector<HTMLInputElement>('input.mat-mdc-chip-input')!;
+    const chips = () => Array.from(tagsField().querySelectorAll<HTMLElement>('mat-chip-row'));
+
+    /** Opens the form with these tags already on it. */
+    function renderWith(tags: string[]): void {
+      render();
+      component.tags.set(tags);
+      fixture.detectChanges();
+    }
+
+    /** A keydown as Chrome sends it, with the legacy `keyCode` Material's chip input reads. */
+    function keydown(target: Element, keyCode: number): void {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'keyCode', { value: keyCode });
+      target.dispatchEvent(event);
+      fixture.detectChanges();
+    }
+
+    /** Types `text` into the Tags input and ends it with a key. */
+    function typeTag(text: string, keyCode: number): void {
+      const input = tagsInput();
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      keydown(input, keyCode);
+    }
+
+    /** What axe's rule on a role's children says of the Tags field, one line per violation. */
+    async function childrenViolations(): Promise<string[]> {
+      return summarizeViolations(await runAxe(tagsField())).filter(line => line.startsWith('aria-required-children'));
+    }
+
+    it("holds nothing in the grid but its rows, so axe's children rule passes with two tags", async () => {
+      renderWith(['coffee', 'travel']);
+
+      const grid = tagsField().querySelector<HTMLElement>('mat-chip-grid')!;
+      expect(grid.querySelector('input')).withContext('an input inside the grid').toBeNull();
+      expect(tagsInput().closest('mat-form-field')).withContext("the input's form field").toBe(tagsField());
+      expect(await childrenViolations()).toEqual([]);
+    });
+
+    it("passes axe's children rule with text typed and no tag yet, the grid empty", async () => {
+      renderWith([]);
+      const input = tagsInput();
+      input.value = 'cof';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(await childrenViolations()).toEqual([]);
+    });
+
+    it('adds a tag on Enter and on a comma, and empties the input each time', () => {
+      renderWith([]);
+
+      typeTag('Coffee', ENTER_KEY);
+      expect(component.tags()).withContext('after Enter').toEqual(['coffee']);
+      expect(tagsInput().value).withContext('the input after Enter').toBe('');
+
+      typeTag('travel', COMMA_KEY);
+      expect(component.tags()).withContext('after a comma').toEqual(['coffee', 'travel']);
+      expect(tagsInput().value).withContext('the input after a comma').toBe('');
+      expect(chips().length).withContext('chips shown').toBe(2);
+    });
+
+    it("removes a tag by its chip's remove", () => {
+      renderWith(['coffee', 'travel']);
+
+      chips()[0].querySelector<HTMLButtonElement>('button[matChipRemove]')!.click();
+      fixture.detectChanges();
+
+      expect(component.tags()).toEqual(['travel']);
+      expect(chips().length).withContext('chips shown').toBe(1);
+    });
+
+    it('Backspace in the empty input moves focus to the last chip', () => {
+      renderWith(['coffee', 'travel']);
+      const input = tagsInput();
+      input.focus();
+
+      keydown(input, BACKSPACE_KEY);
+
+      const last = chips()[1];
+      expect(last.contains(document.activeElement)).withContext('focus inside the last chip').toBeTrue();
+      expect(component.tags()).withContext('nothing removed by the key').toEqual(['coffee', 'travel']);
+    });
+
+    it("the field's label still points at the input, which it names", () => {
+      renderWith(['coffee']);
+      const input = tagsInput();
+      const label = tagsField().querySelector<HTMLLabelElement>('label')!;
+
+      expect(input.id).withContext("the input's id").not.toBe('');
+      expect(label.htmlFor).withContext("the label's for").toBe(input.id);
+      expect(accessibleName(input)).toBe('transactions.tags');
+    });
+
+    it('a click on the field focuses the input while there is no tag', fakeAsync(() => {
+      renderWith([]);
+
+      tagsField().querySelector<HTMLElement>('.mat-mdc-text-field-wrapper')!.click();
+      flushMicrotasks();
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(tagsInput());
+    }));
+
+    it('a click on the field focuses a chip once there are tags, as the chip grid rules', fakeAsync(() => {
+      renderWith(['coffee', 'travel']);
+
+      tagsField().querySelector<HTMLElement>('.mat-mdc-text-field-wrapper')!.click();
+      flushMicrotasks();
+      fixture.detectChanges();
+
+      expect(chips()[0].contains(document.activeElement)).withContext('focus inside the first chip').toBeTrue();
+    }));
+
+    it('with a tag, keeps the input on the chip line and inside the field, on a 375 px phone', () => {
+      const PHONE_FIELD_PX = 375 * 0.95 - 2 * 16;
+      const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+      renderWith(['coffee']);
+      el().style.display = 'block';
+      el().style.fontFamily = FACE;
+      for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
+        el().style.setProperty(token, FACE);
+      }
+      settleAnimations(document);
+      const chrome = el().getBoundingClientRect().width - tagsField().getBoundingClientRect().width;
+      el().style.width = `${PHONE_FIELD_PX + chrome}px`;
+      expect(tagsField().getBoundingClientRect().width).withContext('the field, px').toBeCloseTo(PHONE_FIELD_PX, 1);
+
+      const chip = chips()[0].getBoundingClientRect();
+      const infix = tagsField().querySelector<HTMLElement>('.mat-mdc-form-field-infix')!.getBoundingClientRect();
+      const box = tagsInput().getBoundingClientRect();
+      expect(box.top).withContext("the input's top, px, against the chip's bottom").toBeLessThan(chip.bottom);
+      expect(box.left).withContext("the input's start, px, 8 px after the chip").toBeCloseTo(chip.right + 8, 0);
+      expect(box.right).withContext("the input's end, px, at the field's").toBeCloseTo(infix.right, 0);
+    });
   });
 
   describe('every receipt image control names its image', () => {

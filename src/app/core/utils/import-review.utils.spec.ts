@@ -679,6 +679,14 @@ describe('import-review.utils', () => {
       expect([kept.fieldDoubt, part.fieldDoubt]).toEqual([{ date: 'unread' }, { date: 'unread' }]);
     });
 
+    it('carries a place the reviewer added, and its mark, on both halves', () => {
+      const [kept, part] = splitImportRow(
+        row({ location: { name: 'Market hall' }, placeAddedOnCard: true }), 1.2, 'split_1'
+      )!;
+      expect([kept.location, part.location]).toEqual([{ name: 'Market hall' }, { name: 'Market hall' }]);
+      expect([kept.placeAddedOnCard, part.placeAddedOnCard]).toEqual([true, true]);
+    });
+
     it('splits the amount so the two halves sum to the original, rounded to cents', () => {
       const [kept, part] = splitImportRow(row(), 1.2, 'split_1')!;
       expect(kept.amount).toBe(4.2);
@@ -1277,6 +1285,59 @@ describe('import-review.utils', () => {
       mergeImportRows(t, s);
       expect(t).toEqual(tSnapshot);
       expect(s).toEqual(sSnapshot);
+    });
+
+    describe('a place the reviewer added on the card', () => {
+      const added = { location: { name: 'Market hall' }, placeAddedOnCard: true } as const;
+      const proposed = { location: { name: 'Myeongdong', country: 'KR' } } as const;
+
+      it("keeps the target's mark with the target's place", () => {
+        const merged = mergeImportRows(target(added), source(proposed))!;
+
+        expect(merged.location).toEqual({ name: 'Market hall' });
+        expect(merged.placeAddedOnCard).toBeTrue();
+      });
+
+      it("takes the source's mark with the source's place, when the target has none", () => {
+        const merged = mergeImportRows(target(), source(added))!;
+
+        expect(merged.location).toEqual({ name: 'Market hall' });
+        expect(merged.placeAddedOnCard).toBeTrue();
+      });
+
+      it("leaves the mark behind with the source's place when the target's proposed one is kept", () => {
+        const merged = mergeImportRows(target(proposed), source(added))!;
+
+        expect(merged.location).toEqual({ name: 'Myeongdong', country: 'KR' });
+        expect('placeAddedOnCard' in merged).toBeFalse();
+      });
+
+      it("takes no mark with a proposed place from the source, whatever the target's said", () => {
+        const merged = mergeImportRows(target({ placeAddedOnCard: true }), source(proposed))!;
+
+        expect(merged.location).toEqual({ name: 'Myeongdong', country: 'KR' });
+        expect('placeAddedOnCard' in merged).toBeFalse();
+      });
+
+      it("takes the mark of a country picked on the card with the place it is part of, and leaves it with a place left behind", () => {
+        const picked = { location: { name: 'Market hall', country: 'JP' }, placeAddedOnCard: true, countryPickedOnCard: true } as const;
+
+        const kept = mergeImportRows(target(), source(picked))!;
+        expect(kept.location).toEqual({ name: 'Market hall', country: 'JP' });
+        expect(kept.countryPickedOnCard).toBeTrue();
+
+        const left = mergeImportRows(target(proposed), source(picked))!;
+        expect(left.location).toEqual({ name: 'Myeongdong', country: 'KR' });
+        expect('countryPickedOnCard' in left).toBeFalse();
+      });
+
+      it('carries no mark onto a survivor with no location, a receipt country alone under it', () => {
+        const merged = mergeImportRows(target(), source({ receiptCountry: 'KR', placeAddedOnCard: true }))!;
+
+        expect(merged.location).toBeUndefined();
+        expect(merged.receiptCountry).toBe('KR');
+        expect('placeAddedOnCard' in merged).toBeFalse();
+      });
     });
   });
 
