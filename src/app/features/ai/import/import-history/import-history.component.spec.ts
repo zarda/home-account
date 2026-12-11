@@ -1622,6 +1622,8 @@ describe("ImportHistoryComponent, a record's signed totals as the card narrows a
   const FLOOR_PX = 12;
   const WIDEST_CARD_SWEPT = 1400;
   const STEP = 8;
+  /** The card at a 320px viewport, the narrowest screen the app is laid out for: about 288px wide, each stat box 117px. Below it the header's own minimum width, not a figure, decides whether the card scrolls. */
+  const NARROWEST_SCREEN_CARD_PX = 288;
   /** A sweep lays the card out up to 175 times and fits every figure at each, past Jasmine's default 5 s on a loaded runner. */
   const FULL_SWEEP_TIMEOUT_MS = 30000;
 
@@ -1715,8 +1717,9 @@ describe("ImportHistoryComponent, a record's signed totals as the card narrows a
   /**
    * Narrows the host `STEP` at a time from `WIDEST_CARD_SWEPT` and, at every
    * width where a figure is above the directive's floor, holds it to one
-   * line inside its box with its sign joined to its first digit, and the
-   * card to no sideways scroll; then that each figure started at the
+   * line inside its box with its sign joined to its first digit, and, down
+   * to `NARROWEST_SCREEN_CARD_PX`, the card to no sideways scroll; then that
+   * each figure started at the
    * stylesheet's own size and scaled down.
    */
   function holdEveryFigure(label: string, card: HTMLElement, figures: Figure[]): void {
@@ -1746,7 +1749,9 @@ describe("ImportHistoryComponent, a record's signed totals as the card narrows a
         expect(text.left).withContext(`${at}: the figure starts inside its box`).toBeGreaterThanOrEqual(bounds.left - 1);
         expect(value.textContent?.trim()[0]).withContext(`${at}: the sign leads the figure`).toBe(sign);
         expect(value.textContent?.trim()[1]).withContext(`${at}: the sign joined to its first digit`).toBe('\u2060');
-        expect(card.scrollWidth).withContext(`${at}: the card does not scroll sideways`).toBeLessThanOrEqual(card.clientWidth + 1);
+        if (cardWidth >= NARROWEST_SCREEN_CARD_PX) {
+          expect(card.scrollWidth).withContext(`${at}: the card does not scroll sideways`).toBeLessThanOrEqual(card.clientWidth + 1);
+        }
       });
       if (floorAt.every(at => at !== null)) break;
     }
@@ -1773,7 +1778,7 @@ describe("ImportHistoryComponent, a record's signed totals as the card narrows a
   }
 
   for (const locale of ['en', 'ja', 'tc'] as const) {
-    it(`keeps each signed total on one line inside its box, its sign beside its first digit, at every width above the directive's 12px floor, and where a figure too long for the box at 12px can still break, in ${locale}`, () => {
+    it(`keeps each signed total on one line inside its box, its sign beside its first digit, at every width above the directive's 12px floor, the card not scrolling sideways down to the narrowest a 320px screen gives, and where a figure too long for the box at 12px can still break, in ${locale}`, () => {
       const card = renderIn(locale);
       const format = new Intl.NumberFormat(INTL[locale], { style: 'currency', currency: 'USD' });
       const figures = figuresOf(card);
@@ -1785,7 +1790,7 @@ describe("ImportHistoryComponent, a record's signed totals as the card narrows a
     }, FULL_SWEEP_TIMEOUT_MS);
   }
 
-  it('fits each currency of a side carrying two as its own figure, each on one line inside its box, as the card narrows', () => {
+  it('fits each currency of a side carrying two as its own figure, each on one line inside its box, the card not scrolling sideways down to the narrowest a 320px screen gives, as the card narrows', () => {
     historyService.getImportHistory.and.returnValue(of([{
       ...record,
       totalsByCurrency: [
