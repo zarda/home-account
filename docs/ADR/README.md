@@ -230,6 +230,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0223](0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md) | A control repeated per row names what tells its row apart, and the gate reads a field named by its label | Accepted; closes two gaps of 0199, one of 0201 and one of 0202; extends the gate of 0192 and 0199 | 2026-12-09 |
 | [0224](0224-the-chip-input-stands-after-its-grid.md) | The chip input stands after its grid | Accepted; keeps the empty freeze of 0151 | 2026-12-09 |
 | [0225](0225-a-filter-dates-refusal-waits-out-every-entry.md) | A filter date's refusal waits out every entry | Accepted; amends 0191 | 2026-12-09 |
+| [0226](0226-a-share-of-a-total-is-written-one-way-and-a-share-above-nothing-never-reads-0.md) | A share of a total is written one way, and a share above nothing never reads 0% | Accepted | 2026-12-11 |
 
 ## What belongs here
 
