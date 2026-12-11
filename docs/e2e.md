@@ -3407,7 +3407,7 @@ here. Both are gitignored.
 | 161 | One month, one shape (emulators; diagnostic-grade at 320px) | One month's two dates in the stored *Date format* on the phone's caption, the filters, Export, Import History, a saved answer and a duplicate warning, in three languages and on *Automatic*, the caption on one line at 320px and text size 1.3 | in-pane only |
 | 162 | The summary's figures (emulators; diagnostic-grade at 320px) | The confirm step's figures signed and joined, a zero bare, each on one line inside its card at 1024 and 320px, the long ones fitted; Import History's totals and a duplicate warning's amount signed the same way | in-pane only |
 | 163 | A Refresh that changes nothing (emulators) | A seeded saved answer refreshed by a real Enter, its stored value read by REST as 60.49 before and after | in-pane only |
-| 164 | Japanese lines (emulators; diagnostic-grade at 320px) | The page title, the Add menu and the feedback dialog's title in Japanese at 320px and text size 1.3 with no character alone on a line, and a probe over thirteen routes finding none and nothing outside its box | in-pane only |
+| 164 | Japanese lines (emulators; diagnostic-grade at 320px) | The page title, the Add menu and the feedback dialog's title in Japanese at 320px and text size 1.3 with no character alone on a line, a probe over thirteen routes finding none and nothing outside its box, and Import History's action row wrapping rather than breaking *削除* | in-pane only |
 | 165 | tc and ja words (emulators) | No 您 and no noun 分類 on twelve routes in Traditional Chinese; 記憶した on `/ai`'s two memory cards and in restore's confirmation in Japanese | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
@@ -18608,6 +18608,83 @@ imported, and nothing restored: both rows of journey 160's backup were
 skipped. Each restore logs one *Backup restore skipped rows* error, by
 design: three in this run.
 
+**The second reading, the same day,** was of the final tree, `1f1dceb6`,
+in the same venue. The dev server rebuilt after each fix, and every page it
+read was loaded after the rebuild. It read the two fixes and each journey
+once more:
+
+- **F1, fixed** (`4a24cec5`, `158d58bf`). Import History's
+  `mat-card-actions` now wraps (`flex-wrap: wrap; row-gap: 8px`). At 320px
+  and text size 1.3, the page reloaded on the rebuilt bundle: in English
+  *View transactions (24)* on one line on its own row (x 53 to 287) and
+  *Delete* on one line on the next (x 176 to 287), the row 17 to 295; in
+  Japanese *24件の取引を表示* (79 to 287) and *削除* (191 to 287); in
+  Traditional Chinese *查看 24 筆交易* (106 to 287) and *刪除* (191 to 287);
+  a record with one button unchanged; no sideways scroll. A shot of the
+  Japanese card was taken in the pane.
+- **F2, met by this reading, and caused by this branch.** Import History's
+  signed totals (`.stat .value`), joined to their sign since `0a59e4b0`,
+  could no longer break after it, and were not fitted. At 320px each `.stat`
+  box is 117px: in Traditional Chinese at the default text size
+  *+US$78,000.00* (18px) was 121px, 2px past each side; at text size 1.3
+  (23.4px) English and Japanese ran 7px past each side and Traditional
+  Chinese 20px, past the card's edge too. English at the default size
+  fitted. The first reading had read these figures' text and sign but not
+  their boxes, and missed it. Fixed (`50d77a2d`, `1f1dceb6`) as the
+  wizard's summary figure is: `appFitText` on each money line,
+  `white-space: nowrap` there and `min-width: 0` on `.stat`. Read again at
+  320px, each box 117px: *+$78,000.00* at 16.4px and *-$25,200.00* at
+  16.9px in English and Japanese, *+US$78,000.00* at 13.6px and
+  *-US$25,200.00* at 13.9px in Traditional Chinese, at the default text
+  size and at 1.3 alike, since the fit lands on the same size; each on one
+  line, 91px of text inside the box's padding, no sideways scroll. At
+  1024px, the boxes 218px, each inside its box.
+- **158.** The dashboard's list at 320px and text size 1.3 in all three
+  languages: *100%* and *<1%*, *1%未満* or *不到 1%*, each on one line, the
+  names joined by `, `, `、` and `，`. Reports in Traditional Chinese at
+  1024px: Spending Analysis' *100%* and four *不到 1%*, and the chart's
+  list, the eleven rows and the Recurring rows in the same words.
+- **159.** Two more full loads ending in Japanese (`en.json`, then
+  `ja.json`); both staged orders again ending on the language asked for
+  last (`ask ja`, `ask en`, `land en`, `land ja` in English; `ask en`,
+  `ask ja`, `land ja`, `land en` in Japanese); and one chosen language
+  asking one catalog and changing `lang` once.
+- **160.** In Traditional Chinese: the recurring card
+  *帳單與水電、健康與保健、訂閱服務*, the compare
+  *沒有變化： 帳單與水電、健康與保健、訂閱服務*, and the two-row restore, its
+  confirmation reading *…0 筆記住的類別、0 筆記住的標籤…* and its notice
+  *已還原 0 筆記錄，略過 2 筆（交易、定期規則）*; nothing stored, both
+  documents 404 by REST.
+- **161.** The caption at 320px and text size 1.3, *12/01/2026 –
+  12/31/2026*, *12/01/2026〜12/31/2026* and *12/01/2026 至 12/31/2026*, each
+  on one line; Export in Traditional Chinese, *12/01/2026 至 12/31/2026*;
+  Import History, *12/02/2026 下午1:52*; the saved answer's range,
+  *12/01/2026 至 12/31/2026*; and the duplicate warning at 320px in
+  Japanese, *-￥123,456,789* and *12/11/2026*, each on one line inside the
+  warning, at the default text size and at 1.3.
+- **162.** Two currencies on each side, at 320px (the cards stacked, 18px,
+  and 23.4px at 1.3) and at 1024px (cards 211px; *+$1,234,567.89* at 14.2px
+  in English, *+US$1,234,567.89* at 12.1px in Traditional Chinese, just
+  above the 12px floor): every line signed, joined, on one line and inside
+  its card.
+- **163.** A second Refresh by Enter: the notice *Answer updated*, and
+  `value` still 60.49 by REST.
+- **164.** The probe over twelve routes in Japanese at 320px and text size
+  1.3: no line of one character and nothing outside its box. The wizard's
+  hidden, inert step panes read as outside the viewport, and are not on
+  screen.
+- **165.** Traditional Chinese over twelve routes, with no 您 and 分類 only
+  in *自動分類*; Japanese on `/ai`, *記憶したカテゴリ*, *記憶したタグ* and
+  the two clear buttons' names.
+
+The console cannot be called clean throughout: the pane keeps only its most
+recent entries, and 304 earlier ones had been dropped by the end. What it
+held at the end was the *Backup restore skipped rows* error, by design.
+
+Torn down after it ([Teardown](#teardown)): the origin cleared by check 8's
+script, the 4300 server and the emulators stopped, the sessions file and
+the logs deleted, and the ports check printing nothing.
+
 ### 158. One share
 
 **Emulators**, as Alex on both seeds, in English at 1024px unless a step
@@ -18878,7 +18955,10 @@ without the invisible WORD JOINER (U+2060) each sign carries.
    are each fitted on their own, so they can differ in size.
 4. **Import History.** `/import/history`, in Traditional Chinese. **Pass:**
    the seeded CSV record's card reads *+US$78,000.00* and *-US$25,200.00*;
-   the failed record's a bare *US$0.00* on both sides.
+   the failed record's a bare *US$0.00* on both sides. At 320px, each
+   `.stat` box 117px, at the default text size and at 1.3, in each language:
+   every figure on one line inside its box, fitted where it would not fit,
+   and no sideways scroll.
 5. **The duplicate warning.** The row of journey 161's step 6. **Pass:**
    its amount reads *-¥123,456,789*, joined.
 
@@ -18886,7 +18966,10 @@ without the invisible WORD JOINER (U+2060) each sign carries.
 `signedFigure`; `import-wizard.component.spec.ts` the income-only mirror,
 which this journey does not drive, and the summary's figure as its card
 narrows down to the fit's 12px floor, where it may still break;
-`import-history.component.spec.ts` the record's sides and a legacy record;
+`import-history.component.spec.ts` the record's sides, a legacy record, and,
+under *a record's signed totals as the card narrows at the largest text
+size*, each total on one line inside its box down to the fit's floor in
+en, ja and tc;
 `duplicate-warning.component.spec.ts` the warning's sign; and
 `import-wizard.smoke.spec.ts` an expense-only summary on the emulators. The
 journey adds the figures as a reader sees them, in three languages and at
@@ -18950,11 +19033,19 @@ font then 20.8px
    this width.
 5. **English and Traditional Chinese.** The same `h1`. **Pass:**
    `textWrap` reads `wrap` in both; Japanese reads `balance`.
+6. **Import History's actions.** A record with several transactions, at
+   320px and text size 1.3, in each language. **Pass:** the action row
+   wraps: *View transactions (24)*, *24件の取引を表示* or *查看 24 筆交易* on
+   one line on its row, and *Delete*, *削除* or *刪除* on one line on the
+   next, at the row's end; a record with one button keeps one row; no
+   sideways scroll.
 
 **What stays in the specs, and why.** `src/app/phrase-breaks.spec.ts` holds
 the rule on the page header, the dialog header and the Add menu, each
 narrowed to a box of four characters, and the default wrap under English
-and Traditional Chinese. What the rule does in WebKit, the iOS app's
+and Traditional Chinese; `import-history.component.spec.ts`, under *a
+record's actions as the card narrows at the largest text size*, the action
+row of step 6 in en, ja and tc. What the rule does in WebKit, the iOS app's
 engine, is not read here or in any spec. A line-by-line comparison with
 `main` is not made: the rule is scoped to `:lang(ja)`, and the spec's
 controls hold the other languages to the default.
