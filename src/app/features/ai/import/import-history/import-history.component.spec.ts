@@ -1493,6 +1493,100 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
   });
 });
 
+describe("ImportHistoryComponent, a record's actions as the card narrows at the largest text size (real template)", () => {
+  let host: HTMLElement | undefined;
+
+  const face = "Verdana, 'DejaVu Sans', sans-serif";
+  const WIDEST_CARD_SWEPT = 560;
+  const NARROWEST_CARD_SWEPT = 240;
+  const STEP = 8;
+
+  const severalTransactions: ImportHistory = {
+    id: 'import1',
+    userId: 'user1',
+    importedAt: { toDate: () => new Date(2026, 10, 19, 11, 23) } as Timestamp,
+    source: 'csv',
+    fileType: 'generic_csv',
+    fileName: 'statement.csv',
+    fileSize: 2048,
+    transactionCount: 24,
+    successCount: 24,
+    skippedCount: 0,
+    errorCount: 0,
+    totalIncome: 0,
+    totalExpenses: 10,
+    duplicatesSkipped: 0,
+    status: 'completed',
+    transactionIds: Array.from({ length: 24 }, (_, index) => `tx${index}`),
+  };
+
+  beforeEach(async () => {
+    const historyService = jasmine.createSpyObj('ImportHistoryService', ['getImportHistory']);
+    historyService.getImportHistory.and.returnValue(of([severalTransactions]));
+
+    await TestBed.configureTestingModule({
+      imports: [ImportHistoryComponent],
+      providers: [
+        { provide: ImportHistoryService, useValue: historyService },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY }) },
+        { provide: CurrencyService, useValue: currencyStub },
+        { provide: AuthService, useValue: authStub },
+        provideNoMotion()
+      ]
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    document.documentElement.style.removeProperty('--app-font-scale');
+    host?.remove();
+  });
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`holds the Delete label to one line and both actions inside the card as it narrows, moving Delete to a row of its own once the pair no longer fits, in ${locale}`, () => {
+      document.documentElement.style.setProperty('--app-font-scale', '1.3');
+      TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+      const fixture = TestBed.createComponent(ImportHistoryComponent);
+      host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.fontFamily = face;
+      for (const token of ['--mat-sys-title-large-font', '--mat-sys-body-medium-font', '--mat-sys-label-large-font']) {
+        host.style.setProperty(token, face);
+      }
+      document.body.appendChild(host);
+      fixture.detectChanges();
+
+      const card = host.querySelector('.history-item') as HTMLElement;
+      const view = host.querySelector('mat-card-actions button:not(.record-delete)') as HTMLElement;
+      const remove = host.querySelector('mat-card-actions .record-delete') as HTMLElement;
+      expect(view).withContext('a record with several transactions has a menu trigger').not.toBeNull();
+
+      const sharesARow = () => remove.getBoundingClientRect().top < view.getBoundingClientRect().bottom - 1;
+      const splitLabel: number[] = [];
+      const pastTheCard: number[] = [];
+      const scrolls: number[] = [];
+      const rows: boolean[] = [];
+      for (let cardWidth = WIDEST_CARD_SWEPT; cardWidth >= NARROWEST_CARD_SWEPT; cardWidth -= STEP) {
+        host.style.width = `${cardWidth}px`;
+        const cardRight = card.getBoundingClientRect().right;
+        if (textLines(remove) !== 1) splitLabel.push(cardWidth);
+        if (view.getBoundingClientRect().right > cardRight + 1 || remove.getBoundingClientRect().right > cardRight + 1) {
+          pastTheCard.push(cardWidth);
+        }
+        if (card.scrollWidth > card.clientWidth + 1) scrolls.push(cardWidth);
+        rows.push(sharesARow());
+      }
+
+      expect(rows[0]).withContext(`the two actions share a row at ${WIDEST_CARD_SWEPT}px`).toBeTrue();
+      expect(rows[rows.length - 1]).withContext(`the two actions are on different rows at ${NARROWEST_CARD_SWEPT}px`).toBeFalse();
+      expect(splitLabel).withContext('card widths at which the Delete label is on more than one line').toEqual([]);
+      expect(pastTheCard).withContext('card widths at which an action runs past the card').toEqual([]);
+      expect(scrolls).withContext('card widths at which the card scrolls sideways').toEqual([]);
+    });
+  }
+});
+
 describe("ImportHistoryComponent, a record's time of day in its header at a phone's width (real template)", () => {
   let historyService: jasmine.SpyObj<ImportHistoryService>;
   let host: HTMLElement | undefined;
