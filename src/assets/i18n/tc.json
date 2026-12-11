@@ -88,6 +88,7 @@
     "atTodaysRate": "以今日匯率",
     "unknownCategory": "未知",
     "fileSizeBytes": "{{size}} 位元組",
+    "shareUnderOne": "不到 1%",
     "quotedName": "「{{name}}」",
     "sentenceSeparator": "。"
   },

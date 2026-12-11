@@ -101,6 +101,16 @@ describe('createLocaleFormatStub', () => {
     expect(stub.formatFileSize(2048)).toBe('2048 B');
     expect(stub.formatFileSize(undefined)).toBe('');
   });
+
+  it('formats a share as its rounded whole number and a percent sign, the under-one words for a sliver, and an absent one as nothing', () => {
+    const stub = createLocaleFormatStub();
+
+    expect(stub.formatShare(12.4)).toBe('12%');
+    expect(stub.formatShare(0)).toBe('0%');
+    expect(stub.formatShare(0.2)).toBe(en.common.shareUnderOne);
+    expect(stub.formatShare(null)).toBe('');
+    expect(stub.formatShare(Number.NaN)).toBe('');
+  });
 });
 
 @Component({

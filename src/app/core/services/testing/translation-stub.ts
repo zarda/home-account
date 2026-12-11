@@ -63,6 +63,7 @@ export interface LocaleFormatStub {
   formatNumber: (value: number | null | undefined, digitsInfo?: string) => string;
   formatTime: (value: unknown) => string;
   formatFileSize: (bytes: number | null | undefined) => string;
+  formatShare: (percent: number | null | undefined) => string;
 }
 
 /**
@@ -72,8 +73,9 @@ export interface LocaleFormatStub {
  * Deliberately not `Intl`: the output is stable text a spec can assert
  * whole, and it does not move when a Node or ICU upgrade changes a
  * separator. A date formats as its ISO day, a range as the two joined by an
- * en dash, a time as its UTC `HH:mm`, a number as `String(value)`, and a
- * file size as its byte count and `B`. An absent or unparseable value
+ * en dash, a time as its UTC `HH:mm`, a number as `String(value)`, a
+ * file size as its byte count and `B`, and a share as its rounded whole number
+ * and `%`, or en's under-one words. An absent or unparseable value
  * formats as the empty string, which is the real service's contract (the
  * doc comments on `LocaleFormatService.formatDate` and `formatFileSize`) and
  * the one behaviour a template can actually depend on.
@@ -102,6 +104,11 @@ export function createLocaleFormatStub(overrides: Partial<LocaleFormatStub> = {}
     formatTime: (value: unknown) => asDate(value)?.toISOString().slice(11, 16) ?? '',
     formatFileSize: (bytes: number | null | undefined) =>
       bytes === null || bytes === undefined || !Number.isFinite(bytes) ? '' : `${bytes} B`,
+    formatShare: (percent: number | null | undefined) => {
+      if (percent === null || percent === undefined || !Number.isFinite(percent)) return '';
+      const whole = Math.round(percent) || 0;
+      return percent > 0 && whole === 0 ? en.common.shareUnderOne : `${whole}%`;
+    },
     ...overrides,
   };
 }
