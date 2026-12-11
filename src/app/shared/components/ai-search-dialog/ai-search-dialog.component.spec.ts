@@ -156,6 +156,43 @@ describe('AiSearchDialogComponent', () => {
     expect(spinner?.getAttribute('aria-hidden')).toBe('true');
   });
 
+  describe("an interpreted period, in the reader's language", () => {
+    const june1 = new Date(2026, 5, 1);
+    const june30 = new Date(2026, 5, 30);
+    const inLanguage = (locale: 'en' | 'ja' | 'tc') =>
+      (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(catalogTranslator(locale));
+    const day = (date: Date) => TestBed.inject(DateFormatService).formatDate(date);
+    const OPEN_END = {
+      en: (start: string) => `${start} – …`,
+      ja: (start: string) => `${start}〜…`,
+      tc: (start: string) => `${start} 至 …`,
+    } as const;
+    const OPEN_START = {
+      en: (end: string) => `… – ${end}`,
+      ja: (end: string) => `…〜${end}`,
+      tc: (end: string) => `… 至 ${end}`,
+    } as const;
+
+    for (const locale of ['ja', 'tc'] as const) {
+      it(`reads a closed period as the Date format's range, in ${locale}`, () => {
+        inLanguage(locale);
+
+        expect(component.periodLabel({ startDate: june1, endDate: june30 }))
+          .toBe(catalogTranslator(locale)('common.dateRange', { start: day(june1), end: day(june30) }));
+        expect(TestBed.inject(DateFormatService).formatRange).toHaveBeenCalledWith(june1, june30);
+      });
+    }
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`keeps an ellipsis for an open end inside the language's range pattern, in ${locale}`, () => {
+        inLanguage(locale);
+
+        expect(component.periodLabel({ startDate: june1 })).toBe(OPEN_END[locale](day(june1)));
+        expect(component.periodLabel({ endDate: june30 })).toBe(OPEN_START[locale](day(june30)));
+      });
+    }
+  });
+
   describe('filter results', () => {
     it('shows the interpreted filters as chips', async () => {
       await searchWith({

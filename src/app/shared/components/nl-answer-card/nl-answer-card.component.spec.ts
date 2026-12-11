@@ -218,6 +218,41 @@ describe('NlAnswerCardComponent', () => {
     });
   }
 
+  describe('its period, in the language of the reader', () => {
+    const scopeText = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('.answer-scope')?.textContent?.trim();
+    const inLanguage = (locale: 'en' | 'ja' | 'tc') => {
+      const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+      translation.t.and.callFake(catalogTranslator(locale));
+    };
+    const OPEN_END = { en: '2026-06-01 – …', ja: '2026-06-01〜…', tc: '2026-06-01 至 …' } as const;
+    const OPEN_START = { en: '… – 2026-06-30', ja: '…〜2026-06-30', tc: '… 至 2026-06-30' } as const;
+
+    for (const locale of ['ja', 'tc'] as const) {
+      it(`reads a closed period as the Date format's range, in ${locale}`, () => {
+        inLanguage(locale);
+        const answer = sumAnswer();
+        render(answer);
+
+        expect(TestBed.inject(DateFormatService).formatRange)
+          .toHaveBeenCalledWith(answer.scope.startDate!, answer.scope.endDate!);
+        expect(scopeText()).toBe(catalogTranslator(locale)('common.dateRange', { start: '2026-06-01', end: '2026-06-30' }));
+      });
+    }
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`keeps an ellipsis for an open end inside the language's range pattern, in ${locale}`, () => {
+        inLanguage(locale);
+
+        render(sumAnswer({ scope: { startDate: new Date(2026, 5, 1) } }));
+        expect(scopeText()).toBe(OPEN_END[locale]);
+
+        render(sumAnswer({ scope: { endDate: new Date(2026, 5, 30) } }));
+        expect(scopeText()).toBe(OPEN_START[locale]);
+      });
+    }
+  });
+
   it('paints every secondary line at AA or better on the answer block, in both themes', () => {
     render(sumAnswer({
       operation: 'max',

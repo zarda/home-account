@@ -1611,6 +1611,114 @@ describe("ImportHistoryComponent, a record's time of day in its header at a phon
     expect(broken).withContext('card widths at which the time breaks before its period').toEqual([]);
     expect(overflowing).withContext('card widths at which the header runs past its card').toEqual([]);
   });
+
+  it('keeps the time of day on one line beside the longer MM/DD/YYYY day, from a 320px phone to a 430px one, in en', () => {
+    TestBed.overrideProvider(AuthService, {
+      useValue: { currentUser: () => ({ preferences: { baseCurrency: 'TWD', dateFormat: 'MM/DD/YYYY' } }) },
+    });
+    const fixture = TestBed.createComponent(ImportHistoryComponent);
+    host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.fontFamily = face;
+    for (const token of ['--mat-sys-title-large-font', '--mat-sys-body-medium-font', '--mat-sys-title-small-font']) {
+      host.style.setProperty(token, face);
+    }
+    document.body.appendChild(host);
+    fixture.detectChanges();
+
+    const time = TestBed.inject(LocaleFormatService).formatTime(importedAt);
+    const subtitle = host.querySelector('mat-card-subtitle') as HTMLElement;
+    expect(subtitle.textContent?.replace(/\s+/g, ' ').trim()).toBe(`11/19/2026 ${time}`.replace(/\s+/g, ' '));
+    const card = host.querySelector('.history-item') as HTMLElement;
+    const wrapped: number[] = [];
+    const broken: number[] = [];
+    const overflowing: number[] = [];
+    for (let cardWidth = NARROWEST_CARD_SWEPT; cardWidth <= CARD_ON_A_430_PHONE; cardWidth += 2) {
+      host.style.width = `${cardWidth}px`;
+      if (textLines(subtitle) > 1) wrapped.push(cardWidth);
+      if (linesOf(subtitle, time) > 1) broken.push(cardWidth);
+      if (subtitle.getBoundingClientRect().right > card.getBoundingClientRect().right + 1) overflowing.push(cardWidth);
+    }
+
+    expect(wrapped.length).withContext('the header wraps somewhere in the sweep, so the case reads a break').toBeGreaterThan(0);
+    expect(broken).withContext('card widths at which the time breaks before its period').toEqual([]);
+    expect(overflowing).withContext('card widths at which the header runs past its card').toEqual([]);
+  });
+});
+
+describe("ImportHistoryComponent, a record's day in the account's Date format (real template)", () => {
+  const importedAt = new Date(2026, 2, 4, 11, 23);
+  const record = (id: string, transactionIds: string[]): ImportHistory => ({
+    id,
+    userId: 'user1',
+    importedAt: { toDate: () => importedAt } as Timestamp,
+    source: 'csv',
+    fileType: 'generic_csv',
+    fileName: `${id}.csv`,
+    fileSize: 2048,
+    transactionCount: transactionIds.length,
+    successCount: transactionIds.length,
+    skippedCount: 0,
+    errorCount: 0,
+    totalIncome: 0,
+    totalExpenses: 10,
+    duplicatesSkipped: 0,
+    status: 'completed',
+    transactionIds,
+  });
+
+  let fixture: ComponentFixture<ImportHistoryComponent>;
+
+  beforeEach(async () => {
+    const historyService = jasmine.createSpyObj('ImportHistoryService', ['getImportHistory']);
+    historyService.getImportHistory.and.returnValue(of([record('one', ['t1']), record('many', ['t1', 't2'])]));
+
+    await TestBed.configureTestingModule({
+      imports: [ImportHistoryComponent],
+      providers: [
+        { provide: ImportHistoryService, useValue: historyService },
+        { provide: TranslationService, useValue: { ...createTranslationStub(), getIntlLocale: () => 'en-US' } },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY }) },
+        { provide: CurrencyService, useValue: currencyStub },
+        {
+          provide: AuthService,
+          useValue: { currentUser: () => ({ preferences: { baseCurrency: 'TWD', dateFormat: 'MM/DD/YYYY' } }) },
+        },
+        provideNoMotion()
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ImportHistoryComponent);
+    fixture.detectChanges();
+  });
+
+  it("writes a record's day in the stored pattern and its time in the language's", () => {
+    const time = TestBed.inject(LocaleFormatService).formatTime(importedAt);
+    const stamp = { toDate: () => importedAt } as Timestamp;
+    const subtitle = (fixture.nativeElement as HTMLElement).querySelector('mat-card-subtitle');
+
+    expect(fixture.componentInstance.formatDay(stamp)).toBe('03/04/2026');
+    expect(fixture.componentInstance.formatTimeOfDay(stamp)).toBe(time);
+    expect(subtitle?.textContent?.replace(/\s+/g, ' ').trim()).toBe(`03/04/2026 ${time}`.replace(/\s+/g, ' '));
+  });
+
+  it('names its three buttons by that day and that time', () => {
+    const when = `03/04/2026 ${TestBed.inject(LocaleFormatService).formatTime(importedAt)}`;
+    const keys = ['import.viewTransactionFrom', 'import.viewTransactionsFrom', 'import.deleteFromHistory'];
+    const labels = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[aria-label]'))
+      .map(node => node.getAttribute('aria-label') ?? '')
+      .filter(label => keys.some(key => label.startsWith(`${key}:`)));
+
+    expect(fixture.componentInstance.formatDate({ toDate: () => importedAt } as Timestamp)).toBe(when);
+    expect(keys.every(key => labels.some(label => label.startsWith(`${key}:`))))
+      .withContext(`each of the three buttons is on the page: ${labels.join(' | ')}`)
+      .toBeTrue();
+    for (const label of labels) {
+      expect(label).toContain(`"date":${JSON.stringify(when)}`);
+    }
+  });
 });
 
 describe("ImportHistoryComponent, the count tile's label over its figure in each catalog's words (real template)", () => {

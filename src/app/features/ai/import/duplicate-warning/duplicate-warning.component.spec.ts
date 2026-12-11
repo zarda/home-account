@@ -280,6 +280,14 @@ describe('DuplicateWarningComponent, through its own template', () => {
     expect(items()[0].querySelector('.date')?.textContent?.trim()).toBe('2026-03-04');
   });
 
+  it("writes a row's date in the account's stored Date format", () => {
+    authUser.set({ preferences: { dateFormat: 'MM/DD/YYYY' } } as User);
+
+    render([{ transaction: txn({ date: new Date(2026, 2, 4) }), check: mockDuplicateCheck }]);
+
+    expect(items()[0].querySelector('.date')?.textContent?.trim()).toBe('03/04/2026');
+  });
+
   it('emits from the two action buttons a user actually clicks', () => {
     const seen: string[] = [];
     component.excludeAll.subscribe(() => seen.push('exclude'));

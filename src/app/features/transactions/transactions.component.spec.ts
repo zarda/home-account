@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
-import { Component, NO_ERRORS_SCHEMA, NgZone, input, output } from '@angular/core';
+import { Component, NO_ERRORS_SCHEMA, NgZone, WritableSignal, input, output } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { MatButtonModule } from '@angular/material/button';
@@ -22,7 +22,8 @@ import { PeriodTotalsService, PeriodTotalsStatus } from '../../core/services/per
 import { AuthService } from '../../core/services/auth.service';
 import { CategoryService } from '../../core/services/category.service';
 import { CurrencyService } from '../../core/services/currency.service';
-import { TranslationService } from '../../core/services/translation.service';
+import { LocaleFormatService } from '../../core/services/locale-format.service';
+import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../core/services/translation.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { UNDO_WINDOW_MS } from '../../core/services/pending-delete.service';
 import { AnnouncerService } from '../../core/services/announcer.service';
@@ -1464,6 +1465,53 @@ describe('TransactionsComponent, through its own template', () => {
     mobile(true);
 
     expect(el().querySelector('.period-totals-line')).toBeNull();
+  });
+
+  describe("the phone's caption, in the account's Date format", () => {
+    const start = new Date(2026, 10, 1);
+    const end = new Date(2026, 10, 30);
+    const PINNED = {
+      en: '11/01/2026 – 11/30/2026',
+      ja: '11/01/2026〜11/30/2026',
+      tc: '11/01/2026 至 11/30/2026',
+    } as const;
+
+    function captionIn(l: SupportedLocale, dateFormat: string): string | null {
+      TestBed.overrideProvider(TranslationService, {
+        useValue: { ...catalogTranslationStub(l), getIntlLocale: () => INTL_LOCALES[l] },
+      });
+      TestBed.overrideProvider(DateFormatService, { useFactory: () => new DateFormatService() });
+      (TestBed.inject(AuthService).currentUser as WritableSignal<User | null>)
+        .set({ preferences: { baseCurrency: 'USD', dateFormat } } as User);
+      render();
+      totals.totals.set({ expense: 120, income: 400, balance: 280 } as TypeTotals);
+      totals.status.set({ kind: 'ready' });
+      mobile(true);
+      component.onFiltersChanged({ startDate: start, endDate: end } as never);
+      fixture.detectChanges();
+      return text('.period-caption');
+    }
+
+    for (const l of ['en', 'ja', 'tc'] as const) {
+      it(`reads the two dates the filters' From and To show on MM/DD/YYYY, in ${l}`, () => {
+        const caption = captionIn(l, 'MM/DD/YYYY');
+        const dates = TestBed.inject(DateFormatService);
+
+        expect(caption).toBe(PINNED[l]);
+        expect(caption).toContain(dates.formatDate(start));
+        expect(caption).toContain(dates.formatDate(end));
+      });
+
+      it(`reads the language's own short dates on Automatic, in ${l}`, () => {
+        const caption = captionIn(l, 'auto');
+        const locale = TestBed.inject(LocaleFormatService);
+
+        expect(caption).toBe(catalogTranslator(l)('common.dateRange', {
+          start: locale.formatDate(start, 'short'),
+          end: locale.formatDate(end, 'short'),
+        }));
+      });
+    }
   });
 
   describe("the phone's totals line, wrapped", () => {

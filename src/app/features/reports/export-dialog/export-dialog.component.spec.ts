@@ -8,6 +8,8 @@ import { ExportService } from '../../../core/services/export.service';
 import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { DateFormatService } from '../../../core/services/date-format.service';
+import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { Transaction, Category } from '../../../models';
 import { dayKey } from '../../../core/utils/transaction-date.utils';
 import {
@@ -602,5 +604,95 @@ describe('ExportDialogComponent, opened over no transactions', () => {
     expect(cancel?.disabled).toBeFalse();
     cancel?.click();
     expect(dialogRef.close).toHaveBeenCalledOnceWith(false);
+  });
+});
+
+describe("ExportDialogComponent, its period in the account's Date format", () => {
+  const start = new Date(2026, 10, 1);
+  const end = new Date(2026, 10, 30);
+  const PINNED = {
+    en: '11/01/2026 – 11/30/2026',
+    ja: '11/01/2026〜11/30/2026',
+    tc: '11/01/2026 至 11/30/2026',
+  } as const;
+  let exportService: jasmine.SpyObj<ExportService>;
+
+  async function open(locale: SupportedLocale, dateFormat: string): Promise<ComponentFixture<ExportDialogComponent>> {
+    exportService = jasmine.createSpyObj('ExportService', [
+      'exportToPDF', 'exportCategorySummaryPDF', 'downloadBlobWithPicker', 'pdfPeriod',
+    ]);
+    exportService.exportToPDF.and.resolveTo(new Blob(['pdf'], { type: 'application/pdf' }));
+    exportService.exportCategorySummaryPDF.and.resolveTo(new Blob(['pdf'], { type: 'application/pdf' }));
+    exportService.downloadBlobWithPicker.and.resolveTo(true);
+    exportService.pdfPeriod.and.returnValue('PDF-PERIOD');
+    await TestBed.configureTestingModule({
+      imports: [ExportDialogComponent],
+      providers: [
+        { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', ['close']) },
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            transactions: [{ id: 't1', type: 'expense', amount: 5, categoryId: 'cat1' } as Transaction],
+            categories: [],
+            dateRange: { start, end },
+            currency: 'USD',
+          },
+        },
+        { provide: ExportService, useValue: exportService },
+        { provide: CurrencyService, useValue: { amountInBase: (t: Transaction) => t.amount } },
+        {
+          provide: TranslationService,
+          useValue: { ...catalogTranslationStub(locale), getIntlLocale: () => INTL_LOCALES[locale] },
+        },
+        { provide: AuthService, useValue: { currentUser: signal({ preferences: { dateFormat } }) } },
+        provideNoMotion(),
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ExportDialogComponent);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`shows the two dates the filters show on MM/DD/YYYY, in ${locale}`, async () => {
+      const fixture = await open(locale, 'MM/DD/YYYY');
+      const dates = TestBed.inject(DateFormatService);
+
+      expect(fixture.componentInstance.dateRangeLabel).toBe(PINNED[locale]);
+      expect(fixture.componentInstance.dateRangeLabel).toBe(dates.formatRange(start, end));
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(PINNED[locale]);
+    });
+
+    it(`shows the language's own short dates on Automatic, in ${locale}`, async () => {
+      const fixture = await open(locale, 'auto');
+      const formats = TestBed.inject(LocaleFormatService);
+
+      expect(fixture.componentInstance.dateRangeLabel).toBe(catalogTranslator(locale)('common.dateRange', {
+        start: formats.formatDate(start, 'short'),
+        end: formats.formatDate(end, 'short'),
+      }));
+    });
+  }
+
+  it("hands the report PDF the export service's period for the dialog's two dates", async () => {
+    const fixture = await open('ja', 'MM/DD/YYYY');
+    fixture.componentInstance.selectedFormat = 'pdf';
+
+    await fixture.componentInstance.export();
+
+    expect(exportService.pdfPeriod).toHaveBeenCalledWith(start, end);
+    expect(exportService.exportToPDF.calls.mostRecent().args[0].period).toBe('PDF-PERIOD');
+  });
+
+  it("hands the category summary PDF the export service's period for the dialog's two dates", async () => {
+    const fixture = await open('tc', 'MM/DD/YYYY');
+    fixture.componentInstance.selectedFormat = 'summary-pdf';
+
+    await fixture.componentInstance.export();
+
+    expect(exportService.pdfPeriod).toHaveBeenCalledWith(start, end);
+    expect(exportService.exportCategorySummaryPDF.calls.mostRecent().args[2]).toBe('PDF-PERIOD');
   });
 });

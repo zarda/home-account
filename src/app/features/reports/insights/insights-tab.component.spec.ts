@@ -11,7 +11,7 @@ import { PwaService } from '../../../core/services/pwa.service';
 import { InsightSnapshotService } from '../../../core/services/insight-snapshot.service';
 import { InsightsService } from '../../../core/services/insights.service';
 import { TransactionService } from '../../../core/services/transaction.service';
-import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
+import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { RecurringService } from '../../../core/services/recurring.service';
 import { MatDialog } from '@angular/material/dialog';
@@ -244,6 +244,29 @@ describe('InsightsTabComponent', () => {
     expect(component.windowLabel()).toContain('2026');
     expect(component.windowLabel()).toContain('–');
   });
+
+  for (const locale of ['ja', 'tc'] as const) {
+    it(`joins the window's first and last month by the language's range pattern, in ${locale}`, async () => {
+      const translation = TestBed.inject(TranslationService) as unknown as {
+        t: (key: string, params?: Record<string, string | number>) => string;
+        getIntlLocale: () => string;
+      };
+      translation.t = catalogTranslator(locale);
+      translation.getIntlLocale = () => INTL_LOCALES[locale];
+      await build(history());
+      const months = fixture.debugElement.injector.get(InsightsService).window()?.months ?? [];
+      const month = (key: string) => {
+        const [year, index] = key.split('-').map(Number);
+        return new Date(year, index - 1, 1).toLocaleDateString(INTL_LOCALES[locale], { month: 'short', year: 'numeric' });
+      };
+
+      expect(months.length).withContext('a window of more than one month').toBeGreaterThan(1);
+      expect(component.windowLabel()).toBe(catalogTranslator(locale)('common.dateRange', {
+        start: month(months[0]),
+        end: month(months[months.length - 1]),
+      }));
+    });
+  }
 
   it('names what is missing rather than looking empty', async () => {
     await build([

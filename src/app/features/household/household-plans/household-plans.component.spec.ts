@@ -272,6 +272,22 @@ describe('HouseholdPlansComponent', () => {
       expect(element().querySelector('.plans-empty')).toBeNull();
     });
 
+    it("write a budget's window as the Date format's range of its two ends", () => {
+      const figures = budgetFigures();
+      const range = spyOn(TestBed.inject(DateFormatService), 'formatRange').and.returnValue('THE WINDOW');
+      plans.budgets.set([figures]);
+      render();
+
+      expect(range).toHaveBeenCalledWith(figures.window!.start, figures.window!.end);
+      expect(text(element().querySelector('.plan-card .plan-window'))).toBe('THE WINDOW');
+    });
+
+    for (const [locale, shown] of [['en', 'A – B'], ['ja', 'A〜B'], ['tc', 'A 至 B']] as const) {
+      it(`read the window in ${locale} as it read under its own key, two dates around the same words`, () => {
+        expect(catalogTranslator(locale, { strict: true })('common.dateRange', { start: 'A', end: 'B' })).toBe(shown);
+      });
+    }
+
     it("say when a copy in another currency was counted at today's rate, or the window may not all have been read", () => {
       plans.budgets.set([budgetFigures({}, { atTodaysRate: true, incomplete: true })]);
       render();
