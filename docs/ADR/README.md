@@ -237,6 +237,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0230](0230-a-sides-figure-carries-its-sign-joined-and-a-zero-carries-none.md) | A side's figure carries its sign joined, and a zero carries none | Accepted; builds on 0010 and 0061 | 2026-12-11 |
 | [0231](0231-a-stored-sum-or-average-is-rounded-to-the-cent.md) | A stored sum or average is rounded to the cent | Accepted; follows 0176 | 2026-12-11 |
 | [0232](0232-a-japanese-heading-or-label-leaves-no-character-alone-on-a-line.md) | A Japanese heading or label leaves no character alone on a line | Accepted; narrows a gap of 0205 | 2026-12-11 |
+| [0233](0233-one-word-for-one-thing-in-tc-and-ja.md) | One word for one thing in tc and ja | Accepted; follows 0209 | 2026-12-11 |
 
 ## What belongs here
 

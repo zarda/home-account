@@ -90,6 +90,9 @@ reads every tc value and refuses the other two words.
 - **#581 is closed in part.** The provider's word is settled; the form of
   address, the word for a category and ja's memory cards stay open on the
   issue.
+  *Followed by
+  [0233](0233-one-word-for-one-thing-in-tc-and-ja.md): tc says 你 and
+  類別, and ja's memory cards say 記憶した.*
 
 ## Known gaps
 
