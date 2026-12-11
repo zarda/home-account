@@ -1500,8 +1500,10 @@ describe("ImportHistoryComponent, a record's actions as the card narrows at the 
   let host: HTMLElement | undefined;
 
   const face = "Verdana, 'DejaVu Sans', sans-serif";
-  const WIDEST_CARD_SWEPT = 560;
-  const NARROWEST_CARD_SWEPT = 240;
+  /** A card this wide holds both actions on one row in any of the three languages at text size 1.3, with room to spare. */
+  const WIDEST_CARD_TRIED = 2000;
+  /** How many steps the sweep goes on past the first shared row, to hold the per-step checks there too. */
+  const STEPS_PAST_THE_SHARED_ROW = 10;
   const STEP = 8;
 
   const severalTransactions: ImportHistory = {
@@ -1565,12 +1567,22 @@ describe("ImportHistoryComponent, a record's actions as the card narrows at the 
       const remove = host.querySelector('mat-card-actions .record-delete') as HTMLElement;
       expect(view).withContext('a record with several transactions has a menu trigger').not.toBeNull();
 
+      const actions = host.querySelector('mat-card-actions') as HTMLElement;
+      host.style.width = `${WIDEST_CARD_TRIED}px`;
+      const widestAction = Math.max(view.getBoundingClientRect().width, remove.getBoundingClientRect().width);
+      host.style.width = `${Math.ceil(widestAction)}px`;
+      const padding = getComputedStyle(actions);
+      const actionsRoom = actions.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight);
+      const aroundTheActions = host.getBoundingClientRect().width - actionsRoom;
+      const narrowest = Math.ceil(widestAction + aroundTheActions);
+
       const sharesARow = () => remove.getBoundingClientRect().top < view.getBoundingClientRect().bottom - 1;
       const splitLabel: number[] = [];
       const pastTheCard: number[] = [];
       const scrolls: number[] = [];
-      const rows: boolean[] = [];
-      for (let cardWidth = WIDEST_CARD_SWEPT; cardWidth >= NARROWEST_CARD_SWEPT; cardWidth -= STEP) {
+      const apartAgain: number[] = [];
+      let sharedAt: number | null = null;
+      for (let cardWidth = narrowest; cardWidth <= WIDEST_CARD_TRIED; cardWidth += STEP) {
         host.style.width = `${cardWidth}px`;
         const cardRight = card.getBoundingClientRect().right;
         if (textLines(remove) !== 1) splitLabel.push(cardWidth);
@@ -1578,11 +1590,22 @@ describe("ImportHistoryComponent, a record's actions as the card narrows at the 
           pastTheCard.push(cardWidth);
         }
         if (card.scrollWidth > card.clientWidth + 1) scrolls.push(cardWidth);
-        rows.push(sharesARow());
+        if (sharedAt === null) {
+          if (sharesARow()) sharedAt = cardWidth;
+        } else if (!sharesARow()) {
+          apartAgain.push(cardWidth);
+        }
+        if (sharedAt !== null && cardWidth >= sharedAt + STEPS_PAST_THE_SHARED_ROW * STEP) break;
       }
 
-      expect(rows[0]).withContext(`the two actions share a row at ${WIDEST_CARD_SWEPT}px`).toBeTrue();
-      expect(rows[rows.length - 1]).withContext(`the two actions are on different rows at ${NARROWEST_CARD_SWEPT}px`).toBeFalse();
+      if (sharedAt === null) {
+        fail(`the two actions never share a row, from ${narrowest}px, the narrowest card that holds the wider one alone, up to ${WIDEST_CARD_TRIED}px`);
+        return;
+      }
+      expect(sharedAt)
+        .withContext(`the first card width at which the two actions share a row, against ${narrowest}px, the narrowest that holds the wider one alone: below it they must be on different rows`)
+        .toBeGreaterThan(narrowest);
+      expect(apartAgain).withContext(`card widths above ${sharedAt}px, where the two actions first share a row, at which they are on different rows again`).toEqual([]);
       expect(splitLabel).withContext('card widths at which the Delete label is on more than one line').toEqual([]);
       expect(pastTheCard).withContext('card widths at which an action runs past the card').toEqual([]);
       expect(scrolls).withContext('card widths at which the card scrolls sideways').toEqual([]);
@@ -1593,11 +1616,14 @@ describe("ImportHistoryComponent, a record's actions as the card narrows at the 
 describe("ImportHistoryComponent, a record's signed totals as the card narrows at the largest text size (real template)", () => {
   let host: HTMLElement | undefined;
   let fixture: ComponentFixture<ImportHistoryComponent>;
+  let historyService: jasmine.SpyObj<ImportHistoryService>;
 
   const face = "Verdana, 'DejaVu Sans', sans-serif";
   const FLOOR_PX = 12;
   const WIDEST_CARD_SWEPT = 1400;
   const STEP = 8;
+  /** A sweep lays the card out up to 175 times and fits every figure at each, past Jasmine's default 5 s on a loaded runner. */
+  const FULL_SWEEP_TIMEOUT_MS = 30000;
 
   const INTL = { en: 'en-US', ja: 'ja-JP', tc: 'zh-TW' } as const;
 
@@ -1621,7 +1647,7 @@ describe("ImportHistoryComponent, a record's signed totals as the card narrows a
   };
 
   beforeEach(async () => {
-    const historyService = jasmine.createSpyObj('ImportHistoryService', ['getImportHistory']);
+    historyService = jasmine.createSpyObj('ImportHistoryService', ['getImportHistory']);
     historyService.getImportHistory.and.returnValue(of([record]));
 
     await TestBed.configureTestingModule({
@@ -1643,6 +1669,96 @@ describe("ImportHistoryComponent, a record's signed totals as the card narrows a
     host?.remove();
   });
 
+  /** Renders the page in `locale` at text size 1.3, each currency formatted as `locale` writes it, and returns the card. */
+  function renderIn(locale: keyof typeof INTL): HTMLElement {
+    document.documentElement.style.setProperty('--app-font-scale', '1.3');
+    TestBed.overrideProvider(CurrencyService, {
+      useValue: {
+        formatCurrency: (amount: number, currency: string) =>
+          new Intl.NumberFormat(INTL[locale], { style: 'currency', currency }).format(amount),
+      },
+    });
+    TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+    fixture = TestBed.createComponent(ImportHistoryComponent);
+    host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.fontFamily = face;
+    for (const token of ['--mat-sys-title-large-font', '--mat-sys-body-medium-font', '--mat-sys-label-large-font']) {
+      host.style.setProperty(token, face);
+    }
+    document.body.appendChild(host);
+    fixture.detectChanges();
+    return host.querySelector('.history-item') as HTMLElement;
+  }
+
+  /** One fitted figure, the side it stands on and the box it must stay inside. */
+  interface Figure {
+    name: string;
+    sign: '+' | '-';
+    box: HTMLElement;
+    value: HTMLElement;
+  }
+
+  /** Every fitted figure of both sides, in order: one per currency a side carries. */
+  function figuresOf(card: HTMLElement): Figure[] {
+    return (['income', 'expense'] as const).flatMap(side => {
+      const box = card.querySelector<HTMLElement>(`.stat.${side}`)!;
+      return Array.from(box.querySelectorAll<HTMLElement>('.value')).map((value, index) => ({
+        name: `${side} ${index + 1}`,
+        sign: side === 'income' ? ('+' as const) : ('-' as const),
+        box,
+        value,
+      }));
+    });
+  }
+
+  /**
+   * Narrows the host `STEP` at a time from `WIDEST_CARD_SWEPT` and, at every
+   * width where a figure is above the directive's floor, holds it to one
+   * line inside its box with its sign joined to its first digit, and the
+   * card to no sideways scroll; then that each figure started at the
+   * stylesheet's own size and scaled down.
+   */
+  function holdEveryFigure(label: string, card: HTMLElement, figures: Figure[]): void {
+    const sizes = figures.map(() => [] as number[]);
+    const floorAt: (number | null)[] = figures.map(() => null);
+    const widestOverridden: boolean[] = [];
+    for (let cardWidth = WIDEST_CARD_SWEPT; cardWidth >= 2 * STEP; cardWidth -= STEP) {
+      host!.style.width = `${cardWidth}px`;
+      figures.forEach(({ name, sign, box, value }, index) => {
+        if (floorAt[index] !== null) return;
+        fit(value);
+        const fontPx = parseFloat(getComputedStyle(value).fontSize);
+        sizes[index].push(fontPx);
+        if (sizes[index].length === 1) widestOverridden[index] = value.style.fontSize !== '';
+        if (fontPx <= FLOOR_PX) {
+          floorAt[index] = cardWidth;
+          return;
+        }
+
+        const at = `${label} ${name} at ${cardWidth}px, ${fontPx}px type`;
+        expect(textLines(value)).withContext(`${at}: one line`).toBe(1);
+        const range = document.createRange();
+        range.selectNodeContents(value);
+        const text = range.getBoundingClientRect();
+        const bounds = box.getBoundingClientRect();
+        expect(text.right).withContext(`${at}: the figure ends inside its box`).toBeLessThanOrEqual(bounds.right + 1);
+        expect(text.left).withContext(`${at}: the figure starts inside its box`).toBeGreaterThanOrEqual(bounds.left - 1);
+        expect(value.textContent?.trim()[0]).withContext(`${at}: the sign leads the figure`).toBe(sign);
+        expect(value.textContent?.trim()[1]).withContext(`${at}: the sign joined to its first digit`).toBe('\u2060');
+        expect(card.scrollWidth).withContext(`${at}: the card does not scroll sideways`).toBeLessThanOrEqual(card.clientWidth + 1);
+      });
+      if (floorAt.every(at => at !== null)) break;
+    }
+
+    figures.forEach(({ name }, index) => {
+      const widest = sizes[index][0];
+      const narrowest = Math.min(...sizes[index]);
+      expect(widestOverridden[index]).withContext(`${label} ${name}: at the widest step the figure is the stylesheet's own size`).toBeFalse();
+      expect(narrowest).withContext(`${label} ${name}: the figure scaled down as the card narrowed`).toBeLessThan(widest);
+    });
+  }
+
   /** Marks one figure for the directive and runs its pass now, as a resize would on the next frame. */
   function fit(value: HTMLElement): void {
     const directive = fixture.debugElement
@@ -1658,69 +1774,40 @@ describe("ImportHistoryComponent, a record's signed totals as the card narrows a
 
   for (const locale of ['en', 'ja', 'tc'] as const) {
     it(`keeps each signed total on one line inside its box, its sign beside its first digit, at every width above the directive's 12px floor, and where a figure too long for the box at 12px can still break, in ${locale}`, () => {
-      document.documentElement.style.setProperty('--app-font-scale', '1.3');
+      const card = renderIn(locale);
       const format = new Intl.NumberFormat(INTL[locale], { style: 'currency', currency: 'USD' });
-      TestBed.overrideProvider(CurrencyService, { useValue: { formatCurrency: (amount: number) => format.format(amount) } });
-      TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
-      fixture = TestBed.createComponent(ImportHistoryComponent);
-      host = fixture.nativeElement as HTMLElement;
-      host.style.display = 'block';
-      host.style.fontFamily = face;
-      for (const token of ['--mat-sys-title-large-font', '--mat-sys-body-medium-font', '--mat-sys-label-large-font']) {
-        host.style.setProperty(token, face);
-      }
-      document.body.appendChild(host);
-      fixture.detectChanges();
+      const figures = figuresOf(card);
+      expect(figures.map(figure => figure.value.textContent?.trim()))
+        .withContext('the two figures, signed and joined')
+        .toEqual([`+\u2060${format.format(78000)}`, `-\u2060${format.format(25200)}`]);
 
-      const card = host.querySelector('.history-item') as HTMLElement;
-      const boxes = (['income', 'expense'] as const).map(side => {
-        const box = host!.querySelector<HTMLElement>(`.stat.${side}`);
-        const value = box?.querySelector<HTMLElement>('.value');
-        expect(value).withContext(`the ${side} figure`).not.toBeNull();
-        return { side, box: box!, value: value! };
-      });
-      expect(boxes[0].value.textContent?.trim()).withContext('the income figure, signed and joined').toBe(`+\u2060${format.format(78000)}`);
-      expect(boxes[1].value.textContent?.trim()).withContext('the expense figure, signed and joined').toBe(`-\u2060${format.format(25200)}`);
-
-      const sizes = boxes.map(() => [] as number[]);
-      const floorAt: (number | null)[] = boxes.map(() => null);
-      const widestOverridden: boolean[] = [];
-      for (let cardWidth = WIDEST_CARD_SWEPT; cardWidth >= 2 * STEP; cardWidth -= STEP) {
-        host.style.width = `${cardWidth}px`;
-        boxes.forEach(({ side, box, value }, index) => {
-          if (floorAt[index] !== null) return;
-          fit(value);
-          const fontPx = parseFloat(getComputedStyle(value).fontSize);
-          sizes[index].push(fontPx);
-          if (sizes[index].length === 1) widestOverridden[index] = value.style.fontSize !== '';
-          if (fontPx <= FLOOR_PX) {
-            floorAt[index] = cardWidth;
-            return;
-          }
-
-          const at = `${locale} ${side} at ${cardWidth}px, ${fontPx}px type`;
-          expect(textLines(value)).withContext(`${at}: one line`).toBe(1);
-          const range = document.createRange();
-          range.selectNodeContents(value);
-          const text = range.getBoundingClientRect();
-          const bounds = box.getBoundingClientRect();
-          expect(text.right).withContext(`${at}: the figure ends inside its box`).toBeLessThanOrEqual(bounds.right + 1);
-          expect(text.left).withContext(`${at}: the figure starts inside its box`).toBeGreaterThanOrEqual(bounds.left - 1);
-          expect(value.textContent?.trim()[0]).withContext(`${at}: the sign leads the figure`).toBe(side === 'income' ? '+' : '-');
-          expect(value.textContent?.trim()[1]).withContext(`${at}: the sign joined to its first digit`).toBe('\u2060');
-          expect(card.scrollWidth).withContext(`${at}: the card does not scroll sideways`).toBeLessThanOrEqual(card.clientWidth + 1);
-        });
-        if (floorAt.every(at => at !== null)) break;
-      }
-
-      boxes.forEach(({ side }, index) => {
-        const widest = sizes[index][0];
-        const narrowest = Math.min(...sizes[index]);
-        expect(widestOverridden[index]).withContext(`${locale} ${side}: at the widest step the figure is the stylesheet's own size`).toBeFalse();
-        expect(narrowest).withContext(`${locale} ${side}: the figure scaled down as the card narrowed`).toBeLessThan(widest);
-      });
-    });
+      holdEveryFigure(locale, card, figures);
+    }, FULL_SWEEP_TIMEOUT_MS);
   }
+
+  it('fits each currency of a side carrying two as its own figure, each on one line inside its box, as the card narrows', () => {
+    historyService.getImportHistory.and.returnValue(of([{
+      ...record,
+      totalsByCurrency: [
+        { currency: 'USD', income: 78000, expenses: 25200 },
+        { currency: 'JPY', income: 123456789, expenses: 98765432 },
+      ],
+    }]));
+    const card = renderIn('en');
+    const figures = figuresOf(card);
+    const format = (amount: number, currency: string) =>
+      new Intl.NumberFormat(INTL.en, { style: 'currency', currency }).format(amount);
+    expect(figures.map(figure => [figure.name, figure.value.textContent?.trim()]))
+      .withContext('one fitted figure per currency on each side')
+      .toEqual([
+        ['income 1', `+\u2060${format(78000, 'USD')}`],
+        ['income 2', `+\u2060${format(123456789, 'JPY')}`],
+        ['expense 1', `-\u2060${format(25200, 'USD')}`],
+        ['expense 2', `-\u2060${format(98765432, 'JPY')}`],
+      ]);
+
+    holdEveryFigure('two currencies', card, figures);
+  }, FULL_SWEEP_TIMEOUT_MS);
 });
 
 describe("ImportHistoryComponent, a record's time of day in its header at a phone's width (real template)", () => {
