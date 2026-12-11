@@ -39,6 +39,7 @@ import {
   AI_QUEUE_WRITE_PARTIAL,
   parseAIError,
 } from '../../../../core/utils/ai-error.utils';
+import { FitTextDirective } from '../../../../shared/directives/fit-text.directive';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
@@ -182,6 +183,7 @@ export function figuresUncounted(item: ImportHistory): boolean {
     MatButtonModule,
     MatChipsModule,
     MatMenuModule,
+    FitTextDirective,
     TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
