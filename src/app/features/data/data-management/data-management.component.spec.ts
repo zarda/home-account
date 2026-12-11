@@ -678,6 +678,22 @@ describe('DataManagementComponent', () => {
       });
     }
 
+    it('still reports a partial restore when a skipped section has no words, naming it by its id', async () => {
+      mockTranslationService.t.and.callFake(catalogTranslator('en'));
+
+      await restoreWith({
+        transactions: 8,
+        skipped: [
+          { section: 'goals', id: 'g-1', reason: 'offline' },
+          { section: 'retiredSection' as never, id: 'r-1', reason: 'offline' },
+        ],
+      });
+
+      expect(notifications.error).withContext('the failure notice').not.toHaveBeenCalled();
+      const message = notifications.info.calls.mostRecent()?.args[0];
+      expect(message).withContext('the partial notice').toContain(`${CATALOGS.en.data.kinds.goals.label}, retiredSection`);
+    });
+
     it('leaves a failed section out of the total and reports it as skipped', async () => {
       await restoreWith({
         transactions: 3, goals: 0,
@@ -964,6 +980,27 @@ describe('DataManagementComponent', () => {
         expect(message).not.toMatch(/appLock|offlineQueue/);
       }));
     }
+
+    it("still shows an unfinished deletion's notice when a failed step has no words, naming it by its id", fakeAsync(() => {
+      mockTranslationService.t.and.callFake(catalogTranslator('en'));
+      redirectSpy();
+      mockAccountDeletion.deleteAccount.and.resolveTo({
+        ok: false,
+        failed: [
+          { step: 'budgets', error: new Error('offline') },
+          { step: 'retiredStep' as never, error: new Error('offline') }
+        ]
+      });
+      stubDialogs(false, true, true);
+
+      component.deleteAccount();
+      tick();
+
+      expect(notifications.error).toHaveBeenCalledTimes(1);
+      const message = notifications.error.calls.mostRecent()?.args[0];
+      expect(message).toContain(`${CATALOGS.en.data.kinds.budgets.label}, retiredStep`);
+      expect(component.isDeletingAccount()).toBeFalse();
+    }));
 
     it('surfaces a reauthentication failure as nothing-deleted', fakeAsync(() => {
       const redirect = redirectSpy();

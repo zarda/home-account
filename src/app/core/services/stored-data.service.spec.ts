@@ -71,6 +71,14 @@ describe('StoredDataService', () => {
       expect(labelKeyFor('authUser')).toBe('data.steps.authUser');
     });
 
+    it('names a step it has no words for by its own id, rather than throwing', () => {
+      const t = catalogTranslator('en');
+
+      expect(labelKeyFor('retiredStep' as never)).toBe('retiredStep');
+      expect(() => t(labelKeyFor('retiredStep' as never))).not.toThrow();
+      expect(t(labelKeyFor('retiredStep' as never))).toBe('retiredStep');
+    });
+
     it('gives no two steps the same words in a language', () => {
       for (const locale of ['en', 'ja', 'tc'] as const) {
         const t = catalogTranslator(locale, { strict: true });
