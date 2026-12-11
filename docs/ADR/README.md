@@ -231,6 +231,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0224](0224-the-chip-input-stands-after-its-grid.md) | The chip input stands after its grid | Accepted; keeps the empty freeze of 0151 | 2026-12-09 |
 | [0225](0225-a-filter-dates-refusal-waits-out-every-entry.md) | A filter date's refusal waits out every entry | Accepted; amends 0191 | 2026-12-09 |
 | [0226](0226-a-share-of-a-total-is-written-one-way-and-a-share-above-nothing-never-reads-0.md) | A share of a total is written one way, and a share above nothing never reads 0% | Accepted | 2026-12-11 |
+| [0227](0227-the-last-language-asked-for-is-the-one-shown.md) | The last language asked for is the one shown | Accepted; follows row A102 of 0207 | 2026-12-11 |
 
 ## What belongs here
 
