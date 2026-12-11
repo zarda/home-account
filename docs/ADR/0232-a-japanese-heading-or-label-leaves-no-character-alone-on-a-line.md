@@ -294,9 +294,19 @@ lines beside *Delete*. The row never wrapped. `4a24cec5` and `158d58bf`
 let it wrap: read again, each label stood on one line, *削除* on a row of
 its own (191 to 287), in en, ja and tc.
 
-Journey 164 is read again after the swap to the longhand, since a `nowrap`
-label that did not fit would go back to what main and the other two
-languages do; its result is to be recorded here.
+Journey 164 was read again after the swap to the longhand (`ace6a5d0`), the
+same day, at 320px in Japanese at text size 1.3. The probe over the twelve
+routes found no line of one character, no text outside its box, no `nowrap`
+label on two lines and no sideways scroll. About's three `nowrap` buttons
+each held one line inside their button (*ようこそ画面を見る* 91 to 255,
+*フィードバックを送る* 82 to 264 and *寄付する* 131 to 215, of a button from 40
+to 272), and the two `nowrap` labels each on Budgets and Reports held one.
+A heading computed `text-wrap-style` `balance` and `text-wrap-mode` `wrap`,
+a button label `balance` and `nowrap`; in en and tc the same two elements
+computed `auto` with `wrap` and `auto` with `nowrap`. The feedback dialog's
+title read *フィードバ* over *ックを送る*, ending at 187 with the close button
+from 243, and the Add menu *手動で追加*, *レシート* over *をスキャン* and
+*写真をインポート*: the three surfaces as they read under the shorthand.
 
 Nothing was read in WebKit. The owner chose the desktop browser pane alone
 for this wave's run, so no device journey was made, every reading above is

@@ -19055,8 +19055,17 @@ font then 20.8px
 Steps 1 to 6 were first read under the shorthand `text-wrap: balance`. The
 rule is now the longhand `text-wrap-style: balance`
 ([ADR 0232](ADR/0232-a-japanese-heading-or-label-leaves-no-character-alone-on-a-line.md#the-longhand-not-the-shorthand)),
-so the journey, step 7 included, is read again after that change; its
-result is to be recorded.
+so the journey, step 7 included, was read again after that change
+(`ace6a5d0`), the same day and in the same venue, at 320px in Japanese at
+text size 1.3. Steps 1 to 6 passed as before: the dialog's title read
+*フィードバ* over *ックを送る*, clear of the close button (187 against 243),
+the Add menu *手動で追加*, *レシート* over *をスキャン* and *写真をインポート*,
+and the probe over the twelve routes found no line of one character, no
+text outside its box and no sideways scroll. Step 7 passed: About's three
+buttons each held one line inside their button, the two `nowrap` labels
+each on Budgets and Reports held one, and a button label computed
+`textWrapMode` `nowrap` in ja (with `textWrapStyle` `balance`), en and tc
+(with `auto`). The tab labels' computed mode was read in Japanese only.
 
 **What stays in the specs, and why.** `src/app/phrase-breaks.spec.ts` holds
 the rule on the page header, the dialog header and the Add menu, each
