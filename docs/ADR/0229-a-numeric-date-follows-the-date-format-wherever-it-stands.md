@@ -159,8 +159,8 @@ month's name, which follows the language by design; and Settings'
 - A one-day household window and a one-day PDF period now read as one date.
 - A spec stand-in for `DateFormatService` that one of these sites reaches
   needs `formatRange` or `formatDateTime`.
-- Journey 161 in [../e2e.md](../e2e.md) reads the shapes in a browser,
-  including the caption at 320px and text size 1.3.
+- [Journey 161](../e2e.md#161-one-month-one-shape) reads the shapes in a
+  browser, including the caption at 320px and text size 1.3.
 
 ## Departures from the issue and the plan
 
@@ -171,6 +171,26 @@ month's name, which follows the language by design; and Settings'
   well. All of them move.
 - **The PDF's ASCII hyphen.** The one range not joined by the language's
   pattern, for the reason above.
+
+## What the browser runs found
+
+Two readings on 2026-12-11 against the emulators
+([journey 161](../e2e.md#161-one-month-one-shape)), as Alex on
+*MM/DD/YYYY*, the period December 2026. The phone's caption at 320px and
+text size 1.3 read *12/01/2026 – 12/31/2026*, *12/01/2026〜12/31/2026* and
+*12/01/2026 至 12/31/2026*, each on one line with no sideways scroll; the
+filters' *From* and *To* read its two dates; Export's range at 1024px read
+the caption's three ranges word for word. Import History wrote a record's
+day by the stored format and its time in the language's own form,
+*12/02/2026 1:52 PM*, *12/02/2026 13:52* and *12/02/2026 下午1:52*, and its
+buttons' names carried both. A saved answer's range in tc read
+*12/01/2026 至 12/31/2026*, as did its *View matching* button's name. A
+duplicate warning's date read *12/11/2026* in each language, on one line
+inside the warning at 320px in the second reading. Patterns' month range
+kept its month names, by design. On *Automatic* the caption read
+*12/1/2026 – 12/31/2026*, *2026/12/1〜2026/12/31* and
+*2026/12/1 至 2026/12/31*, each on one line. No defect was met. The
+caption was not read at 375px.
 
 ## Known gaps
 

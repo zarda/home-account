@@ -141,14 +141,33 @@ words.
   comes with its `STORED_DATA_KINDS` entry, any other needs a row in the
   table beside it, and `stored-data.service.spec.ts` fails a step that has
   none.
-- Journey 160 in [../e2e.md](../e2e.md) reads the lists, the names and the
-  restore notice in a browser.
+- [Journey 160](../e2e.md#160-lists-and-names) reads the lists, the names
+  and the restore notice in a browser.
 
 ## Departures from the issue and the plan
 
 None. The record follows the issue's proposed fix. Six steps are named by
 keys the app already shows, so a step reads as the page that owns it names
 it.
+
+## What the browser runs found
+
+Two readings on 2026-12-11 against the emulators
+([journey 160](../e2e.md#160-lists-and-names)). Spending Patterns'
+recurring card read *Bills & Utilities, Health & Wellness, Subscriptions*,
+*公共料金、健康・医療、サブスクリプション* and *帳單與水電、健康與保健、訂閱服務*;
+Pattern history's compare of October and November 2026 read *Unchanged:
+Bills & Utilities, Health & Wellness, Subscriptions*,
+*変化なし： 公共料金、健康・医療、サブスクリプション* and
+*沒有變化： 帳單與水電、健康與保健、訂閱服務*. The legend rows' names were
+joined by `, `, `、` and `，`
+([journey 158](../e2e.md#158-one-share)). A restore of a backup holding one
+transaction the rules refuse and one rule the service refuses gave one
+notice in each language: *0 records restored, 2 skipped (Transactions,
+Recurring rules)*, *0 件を復元し、2 件をスキップしました（取引、定期ルール）*
+and *已還原 0 筆記錄，略過 2 筆（交易、定期規則）*; nothing was stored, both
+documents 404 by REST in the second reading. No defect was met. The
+failed-deletion notice was not driven.
 
 ## Known gaps
 

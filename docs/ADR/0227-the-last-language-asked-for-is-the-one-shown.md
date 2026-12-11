@@ -132,13 +132,38 @@ reads neither signal: only the profile re-runs it.
 - A stand-in for `TranslationService` that a profile load reaches needs
   `requestedLocale`. `createTranslationStub` carries it, following
   `currentLocale`.
-- Journey 159 in [../e2e.md](../e2e.md) reads the first load in a browser.
+- [Journey 159](../e2e.md#159-the-first-loads-language) reads the first
+  load in a browser.
 
 ## Departures from the issue and the plan
 
 - **The degraded profile.** Not in the issue. Seeded from the language on
   screen, the fallback profile of a Japanese session whose catalog had not
   landed yet would have carried English.
+
+## What the browser runs found
+
+Two readings on 2026-12-11 against the emulators
+([journey 159](../e2e.md#159-the-first-loads-language)). With Alex's
+profile in ja under the pane's `en-US` browser, ten full loads (the
+dashboard twice, transactions, reports, settings, budgets, data, ai, about
+and import history) each settled on `<html lang="ja">` and a Japanese `h1`;
+each asked for `en.json` and then `ja.json`, and `en.json` landed first
+every time, the natural order. The second reading made two more loads,
+with the same result.
+
+Both orders were staged from the page by a wrapped `window.fetch` holding
+one catalog back 1.5 seconds (diagnostic-grade), from tc: `setLocale('ja')`
+held and `syncFromDatabase('en')` behind it asked `ja.json`, asked
+`en.json`, landed `en.json` and landed `ja.json`, and the page was English
+from the moment `en.json` landed and still English after `ja.json` landed
+last, the first call resolving with English applied; the mirror,
+`setLocale('en')` held and `syncFromDatabase('ja')`, ended in Japanese.
+Both orders read the same again in the second reading. A language chosen
+once, `setLocale('tc')`, asked one catalog and changed `lang` once. No
+defect was met. A first attempt that wrapped `XMLHttpRequest` staged
+nothing: the app's `HttpClient` uses `fetch`. A failed catalog was not
+staged in the browser.
 
 ## Known gaps
 

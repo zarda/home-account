@@ -108,13 +108,28 @@ word: `ai-settings-page.component.spec.ts`, `insights-tab.component.spec.ts`,
 - A new tc string with 您, or with 分類 outside the four keys, fails
   `catalog-words.spec.ts`; a fifth verb sense of 分類 is added to its
   allowlist with the string.
-- Journey 165 in [../e2e.md](../e2e.md) walks the tc and ja pages in a
-  browser.
+- [Journey 165](../e2e.md#165-tc-and-ja-words) walks the tc and ja pages
+  in a browser.
 
 ## Departures from the issue and the plan
 
 - **The provider's word is not changed here.** #581 asked for it; 0209
   settled it, and this record leaves its spec as it was.
+
+## What the browser runs found
+
+Two readings on 2026-12-11 against the emulators
+([journey 165](../e2e.md#165-tc-and-ja-words)), each with two probes. In
+tc, over twelve routes, every text node and every `aria-label`,
+`placeholder` and `title`: no 您 anywhere, 分類 only in *自動分類*, the
+verb, and 你 and 類別 present (on Settings in nine and five text nodes). In
+ja on `/ai`: the two cards' titles *記憶したカテゴリ* and *記憶したタグ*,
+their counts *記憶している店舗数*, and the clear buttons named
+*記憶したカテゴリをすべて忘れる* and *記憶したタグをすべて忘れる*; `/data`'s rows
+read *カテゴリの記憶* and *タグの記憶*; and, in the first reading, restore's
+confirmation read
+*…記憶したカテゴリ 0 件、記憶したタグ 0 件、インポート履歴 0 件を復元します。…*.
+No defect was met.
 
 ## Known gaps
 

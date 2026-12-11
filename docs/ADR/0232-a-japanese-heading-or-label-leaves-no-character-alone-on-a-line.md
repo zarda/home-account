@@ -205,8 +205,8 @@ rule, and leave putting it back to the guard.
   alone.
 - A spec that leaves `<html lang>` changed is named and put back; a Japanese
   layout case sets `lang` itself, or it measures without the rule.
-- Journey 164 in [../e2e.md](../e2e.md) reads the three labels and a probe
-  over every route's headings, menu entries and buttons in a browser.
+- [Journey 164](../e2e.md#164-japanese-lines) reads the three labels and a
+  probe over every route's headings, menu entries and buttons in a browser.
 
 ## Departures from the issue and the plan
 
@@ -226,6 +226,36 @@ rule, and leave putting it back to the guard.
 - **Wider than the three labels.** The selector reaches `h2`, `h3`, button
   labels and tab labels as well as the three surfaces measured.
 
+## What the browser runs found
+
+Two readings on 2026-12-11 in the desktop browser pane against the
+emulators ([journey 164](../e2e.md#164-japanese-lines)), in Chromium, in ja
+at 320px and text size 1.3, the root font 20.8px. `/import/history`'s `h1`
+*インポート履歴* stood on one line, 218px, computing `text-wrap: balance`;
+the Add menu read *手動で追加* and *写真をインポート* on one line each and
+*レシート* / *をスキャン* on two, none past the menu's edge; the feedback
+dialog's title read *フィードバ* / *ックを送る*, its text ending at 194px
+and the close button starting at 264px, with *キャンセル* and *送信* on one
+line each. On the same page en and tc computed `wrap`. A probe over
+thirteen routes, reading every visible `h1`, `h2`, `h3`, dialog title,
+menu item, button label and tab label by its rendered lines, found no line
+of one character and nothing outside its box but one; the second reading's
+probe, over twelve routes, found none.
+
+**F1.** The probe's one finding was on Import History: a record with
+several transactions had its action row (278px) squeeze *24件の取引を表示*
+to two lines and the *削除* button to 85px, its label 25px wide, so a
+two-character label broke between its characters, *削* over *除*. The
+squeezed row broke it, not the lack of a rule: tc, which has no rule, read
+the same, *刪* over *除*, and en set *View transactions (24)* on three
+lines beside *Delete*. The row never wrapped. `4a24cec5` and `158d58bf`
+let it wrap: read again, each label stood on one line, *削除* on a row of
+its own (191 to 287), in en, ja and tc.
+
+Nothing was read in WebKit. The owner chose the desktop browser pane alone
+for this wave's run, so no device journey was made, every reading above is
+Chromium's, and the issue's WebKit criterion stays unmet.
+
 ## Known gaps
 
 - **Not read in WebKit.** The iOS app's web view is WebKit. Every reading
@@ -235,7 +265,8 @@ rule, and leave putting it back to the guard.
   heading, dialog title, menu entry, button label and tab label in the app.
   Nothing in the app truncates, and the fit directive sits on figures, not
   on these elements, so a label the rule reaches is wrapped, never cut or
-  scaled; no label beyond the three was measured.
+  scaled. The specs measure no label beyond the three; the browser run's
+  probe read every route's in Chromium, at one width and one text size.
 - **Button toggles are outside the selector.** A toggle group's labels
   (`.mat-button-toggle-label-content`) keep the default wrap.
 - **The CI runner's Japanese face differs.** The cases narrow until the text

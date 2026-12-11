@@ -255,7 +255,8 @@ zero in the account's base currency. On both the summary and the history
 card each line is signed through `signedFigure`, `+` for income and `-` for
 expenses, joined to its figure by a word joiner so a narrow card cannot
 break after the sign, and a zero is never signed. The summary's figures
-carry `appFitText` and scale down before they would leave their card
+and the history card's totals carry `appFitText` and scale down before
+they would leave their card or box
 ([ADR 0230](ADR/0230-a-sides-figure-carries-its-sign-joined-and-a-zero-carries-none.md)).
 
 ## What a row's grades claim, door by door

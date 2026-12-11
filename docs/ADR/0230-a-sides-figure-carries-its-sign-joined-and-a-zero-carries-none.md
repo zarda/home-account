@@ -14,8 +14,8 @@ the figure as the currency formatter wrote it. A zero carries no sign. The
 import's summary step, Import History's totals and the duplicate warning's
 rows go through it, so no figure breaks after its sign and no side with
 nothing on it reads *+US$0.00* or *-US$0.00*. A figure that can no longer
-break after its sign is fitted to its card: the summary's figures carry
-`appFitText`, as the stat cards' amounts do. The finding is draft F51 of the
+break after its sign is fitted to its box: the summary's figures and Import
+History's totals carry `appFitText`, as the stat cards' amounts do. The finding is draft F51 of the
 whole-app walk of
 [0207](0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md).
 
@@ -81,12 +81,20 @@ negative.
 ### The fitted figure
 
 A figure joined to its sign cannot break there, so a long one must fit its
-card. The summary's two money `.card-value` spans carry `appFitText`;
-`.card-value` takes the `white-space: nowrap` the directive asks of its
-host, and `.card-content` takes `min-width: 0`, so the column shrinks with
-its card and the directive scales the figure down. At the directive's 12px
-floor it sets `overflow-wrap: anywhere` and lets the figure wrap, so a figure
-too long for its card even at 12px can still break (*Known gaps*).
+box, on the summary step and on Import History alike:
+
+| Where | The figure | Its box |
+|---|---|---|
+| The summary's two money cards (`import-wizard.component.{html,scss}`) | each money line's `.card-value` carries `appFitText`, and every `.card-value` takes the `white-space: nowrap` the directive asks of its host | `.card-content` takes `min-width: 0`, so the column shrinks with its card |
+| Import History's income and expense totals (`import-history.component.{html,scss,ts}`) | each money line, `.stat .value`, carries `appFitText` and takes `white-space: nowrap` | `.stat` takes `min-width: 0`, so the box shrinks with its grid's track |
+
+The directive then scales each line down as its box narrows. A side in more
+than one currency has a line per currency, and each line is fitted on its
+own, so two lines in one box can read at different sizes. At the
+directive's 12px floor it sets `overflow-wrap: anywhere` and lets the
+figure wrap, so a figure too long for its box even at 12px can still break
+(*Known gaps*). Import History's fit came from the browser run (*What the
+browser runs found*).
 
 ### Where it is held
 
@@ -115,6 +123,17 @@ too long for its card even at 12px can still break (*Known gaps*).
   zero side beside a signed one is unsigned, every side that holds money
   reads `+` or `-` and U+2060 before each currency's line, and a legacy
   record is signed by its own totals.
+- **Import History's totals as the card narrows.** The same spec, *a
+  record's signed totals as the card narrows at the largest text size (real
+  template)*, at text size 1.3 with the fonts pinned and each language's
+  catalog words: *keeps each signed total on one line inside its box, its
+  sign beside its first digit, at every width above the directive's 12px
+  floor*, in en, ja and tc. The card narrows from 1400px in 8px steps; at
+  each step above the floor each total is one line, inside its `.stat` box
+  on both edges, starts with its sign and U+2060, and the card does not
+  scroll sideways. The case also requires that each figure stood at the
+  stylesheet's own size at the widest step and scaled down before the
+  floor. No pixel width is asserted.
 - **The duplicate warning.** `duplicate-warning.component.spec.ts`, *joins
   its amount's sign to the figure, with no break opportunity between them,
   and signs no zero*.
@@ -128,23 +147,24 @@ No helper other than the issue's was weighed. What was not taken is half
 of it:
 
 - **The joiner without the fit.** A figure that cannot break after its sign
-  must fit its card. Without `appFitText` and `min-width: 0`, a long one
-  runs past the card, as the income figure did in tc.
+  must fit its box. Without `appFitText` and `min-width: 0`, a long one
+  runs past it, as the summary's income figure did in tc, and as Import
+  History's totals did until the browser run found them.
 
 ## Consequences
 
 - No figure on the summary step, on Import History's card or in the
   duplicate warning breaks after its sign, and a side with nothing on it
   reads a bare zero in each.
-- A long figure on a narrow summary card gets smaller, down to 12px, where
-  it used to wrap or overflow.
+- A long figure on a narrow summary card or in a narrow Import History box
+  gets smaller, down to 12px, where it used to wrap or overflow.
 - The duplicate warning's expense reads *-USD 12.50*, its sign joined, with
   no space after it.
 - `white-space: nowrap` sits on every `.card-value` of the summary, the
   skipped, dates and rows counts included; those are whole numbers and are
   not fitted.
-- Journey 162 in [../e2e.md](../e2e.md) reads the summary and the same
-  record's card in a browser.
+- [Journey 162](../e2e.md#162-the-summarys-figures) reads the summary and
+  the same record's card in a browser.
 
 ## Departures from the issue and the plan
 
@@ -156,6 +176,36 @@ of it:
   setting two viewport widths; the browser reading at 320 and 1024 is the
   journey's.
 
+## What the browser runs found
+
+Two readings on 2026-12-11 against the emulators
+([journey 162](../e2e.md#162-the-summarys-figures)). The first read the
+summary step with rows handed to the wizard: an expense-only batch's
+Income a bare *$0.00* (*US$0.00* in tc) and its Expense *-$52.50* with
+U+2060 after the minus, on one line inside its card at 1024 and 320px and
+at text size 1.3; a batch in two currencies on each side, a line per
+currency, each signed, joined and on one line inside its card, the long
+ones fitted (14.2px in en and ja, and in tc 12.4px for
+*+US$1,234,567.89* beside 14.5px for the euro line). Import History's
+seeded CSV record read *+US$78,000.00* and *-US$25,200.00*, the failed
+record a bare *US$0.00* on both sides, and the duplicate warning's amount
+*-¥123,456,789*. That reading took Import History's figures' text and
+sign, not their boxes.
+
+**F2.** The fit this record gave the summary's figure was missing on Import
+History's totals, and the second reading found them past their box: at
+320px each `.stat` box is 117px, and tc's *+US$78,000.00* at the default
+text size (18px) was 121px, 2px past each side; at text size 1.3 (23.4px)
+en and ja ran 7px past each side and tc 20px, past the card's edge too.
+`50d77a2d` and `1f1dceb6` fitted them as the summary's figure is (*The
+fitted figure*, above). Read again at 320px: en and ja *+$78,000.00* at
+16.4px and *-$25,200.00* at 16.9px, tc *+US$78,000.00* at 13.6px and
+*-US$25,200.00* at 13.9px, at the default text size and at 1.3 alike, each
+on one line inside its box with no sideways scroll; at 1024px each inside
+its 218px box. The summary's two-currency batch read the same in the
+second reading, tc's *+US$1,234,567.89* at 12.1px in a 211px card, just
+above the floor.
+
 ## Known gaps
 
 - **The list rows keep an unjoined sign.** `signedAmountText` in
@@ -163,8 +213,13 @@ of it:
   amount trigger use, writes its sign before the figure with no joiner.
 - **At the 12px floor a figure can still break.** The fit directive lets a
   figure wrap anywhere once it reaches 12px, so a figure too long for its
-  card even then can break after its sign. In the spec the floor is reached
-  at a 172px card in en, ja and tc; every width above it holds.
+  card or box even then can break after its sign. In the summary's spec
+  the floor is reached at a 172px card in en, ja and tc; every width above
+  it holds, and Import History's case holds every width above its own
+  floor the same way.
+- **Two lines in one box can differ in size.** Each currency's line is
+  fitted on its own, so a side in two currencies can read its lines at two
+  sizes, 12.4px and 14.5px in tc's summary income card in the browser run.
 - **A figure that starts with its own minus drops the caller's sign.** Only
   a legacy Import History record with a negative stored total reaches it; it
   reads its own minus, joined, on either side.

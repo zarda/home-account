@@ -127,7 +127,7 @@ The bars beside them keep the unrounded number for their widths.
   carries one, which writes en's words.
 - A new screen that shows a share takes `localeShare` or `formatShare`; a
   `localeNumber` and a literal `%` would bring back the second rounding.
-- Journey 158 in [../e2e.md](../e2e.md) reads the figures in a browser.
+- [Journey 158](../e2e.md#158-one-share) reads the figures in a browser.
 
 ## Departures from the issue and the plan
 
@@ -135,6 +135,25 @@ The bars beside them keep the unrounded number for their widths.
   Recurring write the same share, so they take the same formatter. The
   tooltip also changes its denominator, from the six slices to all the
   spending.
+
+## What the browser runs found
+
+Two readings on 2026-12-11 against the emulators
+([journey 158](../e2e.md#158-one-share)), over the audit seed, whose
+hostile rows leave every category but Groceries under one percent of
+December's spending. At 1024px in en: Spending Analysis' Groceries *100%*
+and four *<1%*; Category Breakdown's Groceries row *100%* and eight rows
+*<1%*, an opened row's *% of Total* the same as its row; the chart's list
+and its rows' spoken names (*View Subscriptions transactions, $1,499.99,
+<1%*); the donut's tooltip, read by calling its own callback, *Groceries:
+100%* and *<1%* for the other five slices; and the dashboard's list. In ja
+and tc *1%未満* and *不到 1%* on the same surfaces, the names joined in
+each language's way, and on the Recurring breakdown (*定期 (3) $2,250.99
+1%未満* beside *単発 (11) … 100%*). At 320px and text size 1.3 every
+share chip of the dashboard's list stood on one line inside its row: en
+*100%* 38px and *<1%* 32px, ja *1%未満* 52px and tc *不到 1%* 56px, the
+chip's right edge at 268 of the row's 280, with no sideways scroll. No
+defect was met. By Country was not read: the seed holds one country.
 
 ## Known gaps
 

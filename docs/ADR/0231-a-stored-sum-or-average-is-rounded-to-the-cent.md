@@ -106,8 +106,9 @@ sum rounded, so a Refresh of the seeded sum with its rows unchanged stores
 - A record stored before this takes the rounded figure on its next Refresh.
   Nothing migrates it before then.
 - A Refresh right after the audit's seed leaves every seeded figure equal.
-- Journey 163 in [../e2e.md](../e2e.md) reads a Refresh after the seed in a
-  browser and the stored value through the emulator.
+- [Journey 163](../e2e.md#163-a-refresh-that-changes-nothing) reads a
+  Refresh after the seed in a browser and the stored value through the
+  emulator.
 
 ## Departures from the issue and the plan
 
@@ -115,6 +116,19 @@ sum rounded, so a Refresh of the seeded sum with its rows unchanged stores
   currency's minor unit; this record rounds to the cent, for the reason
   under *What was rejected*. In a base currency with two decimals the two
   are the same.
+
+## What the browser runs found
+
+Two readings on 2026-12-11 against the emulators
+([journey 163](../e2e.md#163-a-refresh-that-changes-nothing)). Read through
+the emulator's REST API, `audit-answer-sum`'s `value` was
+`{doubleValue: 60.49}` before. A real Enter on the board-games answer's
+*Refresh* gave the notice *Answer updated* (*答案已更新* in tc), the card
+still *US$60.49* over 2 matching transactions. After it the `value` was
+still 60.49 and `transactionCount` 2, the document's `updateTime` later
+than its `createTime`: the Refresh wrote, and wrote the same figure. A
+second Refresh in the second reading left `value` at 60.49. No defect was
+met.
 
 ## Known gaps
 

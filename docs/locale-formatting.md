@@ -99,8 +99,8 @@ line breaks after the sign. A zero carries no sign, so an empty side reads
 a bare zero. A figure that already starts with a minus keeps its own,
 joined through `pinLeadingMinus`, and takes no second sign. The import's
 summary step, Import History's totals and the duplicate warning's rows read
-it; the summary's figures carry `appFitText`, since a figure that cannot
-break after its sign must fit its card
+it; the summary's figures and Import History's totals carry `appFitText`,
+since a figure that cannot break after its sign must fit its box
 ([ADR 0230](ADR/0230-a-sides-figure-carries-its-sign-joined-and-a-zero-carries-none.md)).
 The list rows' `signedAmountText` still writes its sign with no joiner.
 
