@@ -153,7 +153,13 @@ transaction sweep owns the Storage cleanup.
 
 `deleteAccount()` returns a `DeletionReport { ok, failed[] }` rather than
 throwing: every step runs even after one fails, failures are collected with
-their step names, and the settings page surfaces them. Because each sweep
+their step names, and the Data page names them in the reader's language,
+joined by `common.listSeparator`: a record kind by its label, the other steps
+by the words the app already shows for them (*App Lock*, *Offline Queue*,
+*Bill and budget reminders*, *Weekly recap*, *Household*, *Profile*), and
+`shareStash` and `authUser` by words of their own, *Files shared into the
+app* and *Your sign-in* (`labelKeyFor` in `stored-data.service.ts`,
+[ADR 0228](ADR/0228-a-list-and-a-rows-name-take-their-separators-from-the-catalog-and-a-notice-names-a-section-by-its-label.md)). A failed re-authentication keeps its own notice. Because each sweep
 enumerates the live collection, re-running the flow finishes whatever a
 broken run left behind.
 
