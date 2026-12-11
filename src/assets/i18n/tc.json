@@ -90,7 +90,8 @@
     "fileSizeBytes": "{{size}} 位元組",
     "shareUnderOne": "不到 1%",
     "quotedName": "「{{name}}」",
-    "sentenceSeparator": "。"
+    "sentenceSeparator": "。",
+    "listSeparator": "、"
   },
   "nav": {
     "dashboard": "儀表板",
@@ -143,6 +144,7 @@
     "addExpensesToSeeBreakdown": "開始新增支出以查看支出明細。",
     "vsPreviousPeriod": "與上期相比",
     "viewCategoryTransactions": "查看{{category}}的交易",
+    "legendRowName": "{{action}}，{{amount}}，{{share}}",
     "upcomingBills": "近期排程",
     "upcomingNet": "排定淨額",
     "noUpcomingBills": "沒有排定項目",

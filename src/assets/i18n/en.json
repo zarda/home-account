@@ -90,7 +90,8 @@
     "fileSizeBytes": "{{size}} B",
     "shareUnderOne": "<1%",
     "quotedName": "{{name}}",
-    "sentenceSeparator": ". "
+    "sentenceSeparator": ". ",
+    "listSeparator": ", "
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -143,6 +144,7 @@
     "addExpensesToSeeBreakdown": "Start adding expenses to see your spending breakdown.",
     "vsPreviousPeriod": "vs previous period",
     "viewCategoryTransactions": "View {{category}} transactions",
+    "legendRowName": "{{action}}, {{amount}}, {{share}}",
     "upcomingBills": "Upcoming Bills",
     "upcomingNet": "Scheduled net",
     "noUpcomingBills": "Nothing scheduled",

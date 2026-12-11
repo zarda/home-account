@@ -132,7 +132,11 @@ export class SpendingChartComponent {
     const action = this.translationService.t('dashboard.viewCategoryTransactions', {
       category: this.getCategoryName(item.categoryId),
     });
-    return `${action}, ${this.formatAmount(item.total)}, ${this.formatShare(item.total)}`;
+    return this.translationService.t('dashboard.legendRowName', {
+      action,
+      amount: this.formatAmount(item.total),
+      share: this.formatShare(item.total),
+    });
   }
 
   getCategoryName(categoryId: string): string {

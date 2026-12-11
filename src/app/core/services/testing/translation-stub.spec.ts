@@ -47,6 +47,12 @@ describe('echoTranslation and echoKey', () => {
     expect(echoKey('settings.title')).toBe('settings.title');
   });
 
+  it('answer the list separator with en\'s own comma, so a joined list reads as en', () => {
+    expect(en.common.listSeparator).toBe(', ');
+    expect(echoTranslation('common.listSeparator')).toBe(', ');
+    expect(echoKey('common.listSeparator')).toBe(', ');
+  });
+
   it('answer the quoted name with en\'s own, the name bare, and echo its key when no name comes', () => {
     expect(en.common.quotedName).toBe('{{name}}');
     expect(echoTranslation('common.quotedName', { name: 'Cafe' })).toBe('Cafe');

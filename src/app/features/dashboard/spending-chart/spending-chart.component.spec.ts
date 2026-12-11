@@ -105,7 +105,11 @@ describe('SpendingChartComponent', () => {
 
   beforeEach(async () => {
     mockTranslationService = jasmine.createSpyObj('TranslationService', ['t']);
-    mockTranslationService.t.and.callFake((key: string) => (key === 'common.unknownCategory' ? '不明' : key));
+    const legendRowName = catalogTranslator('en');
+    mockTranslationService.t.and.callFake((key: string, params?: Record<string, string | number>) => {
+      if (key === 'common.unknownCategory') return '不明';
+      return key === 'dashboard.legendRowName' ? legendRowName(key, params) : key;
+    });
 
     mockCurrencyService = jasmine.createSpyObj('CurrencyService', ['formatCurrency']);
     mockCurrencyService.formatCurrency.and.callFake((amount: number) => `$${amount.toFixed(2)}`);
@@ -618,7 +622,7 @@ describe('SpendingChartComponent', () => {
             expect(rows).withContext('the rows').toEqual(want);
             const named = Array.from(host.querySelectorAll('button.legend-item'))
               .map(button => button.getAttribute('aria-label'));
-            named.forEach((name, i) => expect(name).withContext(`row ${i + 1}'s spoken name`).toMatch(new RegExp(`, ${want[i]}$`)));
+            named.forEach((name, i) => expect(name).withContext(`row ${i + 1}'s spoken name`).toMatch(new RegExp(`${{ en: ', ', ja: '、', tc: '，' }[l]}${want[i]}$`)));
           } finally {
             host.remove();
           }

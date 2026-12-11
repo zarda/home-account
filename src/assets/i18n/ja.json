@@ -90,7 +90,8 @@
     "fileSizeBytes": "{{size}} バイト",
     "shareUnderOne": "1%未満",
     "quotedName": "{{name}}",
-    "sentenceSeparator": "。"
+    "sentenceSeparator": "。",
+    "listSeparator": "、"
   },
   "nav": {
     "dashboard": "ダッシュボード",
@@ -143,6 +144,7 @@
     "addExpensesToSeeBreakdown": "支出を追加すると内訳が表示されます。",
     "vsPreviousPeriod": "前期比",
     "viewCategoryTransactions": "{{category}}の取引を表示",
+    "legendRowName": "{{action}}、{{amount}}、{{share}}",
     "upcomingBills": "今後の予定",
     "upcomingNet": "予定の増減",
     "noUpcomingBills": "予定はありません",

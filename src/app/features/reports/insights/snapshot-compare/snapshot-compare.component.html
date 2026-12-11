@@ -90,7 +90,7 @@
         <p class="unchanged-line">
           {{ 'insights.compareUnchanged' | translate }}
           @for (entry of unchanged(); track entry.categoryId; let last = $last) {
-            <span>{{ categoryName(entry.categoryId) }}{{ last ? '' : ', ' }}</span>
+            <span>{{ categoryName(entry.categoryId) }}{{ last ? '' : ('common.listSeparator' | translate) }}</span>
           }
         </p>
       }
