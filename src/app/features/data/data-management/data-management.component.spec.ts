@@ -58,6 +58,7 @@ import { Firestore } from '@angular/fire/firestore';
 import { Category, FONT_SCALES, Transaction } from '../../../models';
 import { BACKUP_SECTIONS, NOT_IN_BACKUP } from '../../../core/services/export.service';
 import en from '../../../../assets/i18n/en.json';
+import { CATALOGS } from '../../../core/services/testing/catalog-translator';
 
 silenceFirebaseWarnings();
 
@@ -652,6 +653,30 @@ describe('DataManagementComponent', () => {
         { count: 8, skipped: 3, sections: 'data.kinds.insightSnapshots.label, data.kinds.goals.label' });
     });
 
+    for (const [locale, separator] of [
+      ['en', ', '],
+      ['ja', '、'],
+      ['tc', '、'],
+    ] as const) {
+      it(`names a partial restore's skipped sections in ${locale}, joined as ${locale} lists them, and no raw id`, async () => {
+        mockTranslationService.t.and.callFake(catalogTranslator(locale));
+
+        await restoreWith({
+          transactions: 8,
+          skipped: [
+            { section: 'categories', id: 'c-1', reason: 'offline' },
+            { section: 'goals', id: 'g-1', reason: 'offline' },
+            { section: 'categories', id: 'c-2', reason: 'offline' },
+          ],
+        });
+
+        const kinds = CATALOGS[locale].data.kinds;
+        const message = notifications.info.calls.mostRecent().args[0] as string;
+        expect(message).toContain(`${kinds.categories.label}${separator}${kinds.goals.label}`);
+        expect(message).not.toMatch(/categories|goals/);
+      });
+    }
+
     it('leaves a failed section out of the total and reports it as skipped', async () => {
       await restoreWith({
         transactions: 3, goals: 0,
@@ -912,6 +937,32 @@ describe('DataManagementComponent', () => {
       expect(redirect).not.toHaveBeenCalled();
       expect(component.isDeletingAccount()).toBeFalse();
     }));
+
+    for (const [locale, expected] of [
+      ['en', 'App Lock, Offline Queue'],
+      ['ja', 'アプリロック、オフラインキュー'],
+      ['tc', '應用程式鎖定、離線佇列'],
+    ] as const) {
+      it(`names an unfinished deletion's failed steps in ${locale}, joined as ${locale} lists them, and no raw id`, fakeAsync(() => {
+        mockTranslationService.t.and.callFake(catalogTranslator(locale));
+        redirectSpy();
+        mockAccountDeletion.deleteAccount.and.resolveTo({
+          ok: false,
+          failed: [
+            { step: 'appLock', error: new Error('offline') },
+            { step: 'offlineQueue', error: new Error('offline') }
+          ]
+        });
+        stubDialogs(false, true, true);
+
+        component.deleteAccount();
+        tick();
+
+        const message = notifications.error.calls.mostRecent().args[0] as string;
+        expect(message).toContain(expected);
+        expect(message).not.toMatch(/appLock|offlineQueue/);
+      }));
+    }
 
     it('surfaces a reauthentication failure as nothing-deleted', fakeAsync(() => {
       const redirect = redirectSpy();
