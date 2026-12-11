@@ -49,6 +49,7 @@ describe('AuthService (emulator smoke test)', () => {
       syncFromDatabase: jasmine.createSpy('syncFromDatabase'),
       t: jasmine.createSpy('t').and.callFake((k: string) => k),
       currentLocale: signal<SupportedLocale>(locale),
+      requestedLocale: signal<SupportedLocale>(locale),
       detectedBrowserLocale: detected
     };
   }

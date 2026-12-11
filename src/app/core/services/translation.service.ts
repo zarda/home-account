@@ -166,6 +166,25 @@ export class TranslationService {
     return this.browserLocale;
   }
 
+  /**
+   * Counts every catalog request. A request whose ticket is no longer the
+   * count was overtaken: its catalog, or its failure, no longer decides what
+   * is shown.
+   */
+  private requestCount = 0;
+
+  /** The newest request's whole run, its fallback included. */
+  private newestRequest: Promise<void> = Promise.resolve();
+
+  private readonly lastAskedFor = signal<SupportedLocale>(this.DEFAULT_LOCALE);
+
+  /**
+   * The language last asked for, which can be ahead of `currentLocale` while
+   * its catalog is in flight. Once the newest request settles the two agree:
+   * a failed request puts this back to the language on screen.
+   */
+  readonly requestedLocale = this.lastAskedFor.asReadonly();
+
   currentLanguage = computed(() =>
     this.languages.find(l => l.code === this.currentLocale()) || this.languages[0]
   );
@@ -176,11 +195,31 @@ export class TranslationService {
     await this.setLocale(locale);
   }
 
+  /**
+   * Loads `locale`'s catalog and shows it. The last language asked for wins,
+   * whichever catalog lands first: a call that was overtaken applies nothing
+   * and falls back to nothing, and resolves only once the newest request has
+   * settled, so `init()`, which holds the app's start, never resolves with no
+   * catalog applied.
+   */
   async setLocale(locale: SupportedLocale): Promise<void> {
+    const ticket = ++this.requestCount;
+    this.lastAskedFor.set(locale);
+    let awaited = this.load(locale, ticket);
+    this.newestRequest = awaited;
+    await awaited;
+    while (awaited !== this.newestRequest) {
+      awaited = this.newestRequest;
+      await awaited;
+    }
+  }
+
+  private async load(locale: SupportedLocale, ticket: number): Promise<void> {
     try {
       const translations = await firstValueFrom(
         this.http.get<Record<string, unknown>>(`/assets/i18n/${locale}.json`)
       );
+      if (ticket !== this.requestCount) return;
       this.translations.set(translations);
       this.translationsVersion.update(v => v + 1);
       this.currentLocale.set(locale);
@@ -188,18 +227,24 @@ export class TranslationService {
       this.directionality.setDirection(this.currentLanguage().dir);
     } catch (error) {
       console.error(`Failed to load translations for ${locale}:`, error);
+      if (ticket !== this.requestCount) return;
       if (locale !== this.DEFAULT_LOCALE) {
         await this.setLocale(this.DEFAULT_LOCALE);
+        return;
       }
+      this.lastAskedFor.set(this.currentLocale());
     }
   }
 
   /**
    * Sync locale from database preference.
    * Called by AuthService when user data loads to ensure database is source of truth.
+   * Compared with the language last asked for, not the one on screen: a
+   * catalog still in flight for the same language is not asked for twice, and
+   * one for another language is overtaken rather than raced.
    */
   async syncFromDatabase(locale: SupportedLocale): Promise<void> {
-    if (this.isValidLocale(locale) && locale !== this.currentLocale()) {
+    if (this.isValidLocale(locale) && locale !== this.lastAskedFor()) {
       await this.setLocale(locale);
     }
   }
