@@ -581,6 +581,112 @@ describe('SpendingChartComponent', () => {
       });
     }
 
+    describe("a share of the spending, in each catalog's words", () => {
+      const UNDER_ONE: Record<'en' | 'ja' | 'tc', string> = { en: '<1%', ja: '1%未満', tc: '不到 1%' };
+      const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+      const shareTotals = [
+        { categoryId: 'cat1', total: 99.5, count: 10 },
+        { categoryId: 'cat2', total: 0.3, count: 5 },
+        { categoryId: 'cat3', total: 0.2, count: 3 },
+        { categoryId: 'cat4', total: 0, count: 0 },
+      ];
+
+      function renderIn(l: 'en' | 'ja' | 'tc'): HTMLElement {
+        mockTranslationService.t.and.callFake(catalogTranslator(l));
+        realFixture.destroy();
+        realFixture = TestBed.createComponent(SpendingChartComponent);
+        realFixture.componentRef.setInput('categoryTotals', shareTotals);
+        realFixture.componentRef.setInput('categories', [
+          ...mockCategories,
+          { ...mockCategories[0], id: 'cat4', name: 'Idle' },
+        ]);
+        const host = realFixture.nativeElement as HTMLElement;
+        host.style.display = 'block';
+        host.style.fontFamily = FACE;
+        document.body.appendChild(host);
+        realFixture.detectChanges();
+        return host;
+      }
+
+      for (const l of ['en', 'ja', 'tc'] as const) {
+        it(`reads 100% for 99.5%, the under-one words for 0.3% and 0.2%, and 0% for nothing, in each row and in its spoken name, in ${l}`, () => {
+          const host = renderIn(l);
+          try {
+            const want = ['100%', UNDER_ONE[l], UNDER_ONE[l], '0%'];
+
+            const rows = Array.from(host.querySelectorAll('.legend-percentage')).map(el => el.textContent?.trim());
+            expect(rows).withContext('the rows').toEqual(want);
+            const named = Array.from(host.querySelectorAll('button.legend-item'))
+              .map(button => button.getAttribute('aria-label'));
+            named.forEach((name, i) => expect(name).withContext(`row ${i + 1}'s spoken name`).toMatch(new RegExp(`, ${want[i]}$`)));
+          } finally {
+            host.remove();
+          }
+        });
+
+        it(`reads the tooltip's share over all the spending, the top six slices or not, in ${l}`, () => {
+          mockTranslationService.t.and.callFake(catalogTranslator(l));
+          realFixture.destroy();
+          realFixture = TestBed.createComponent(SpendingChartComponent);
+          realFixture.componentRef.setInput('categoryTotals', [
+            { categoryId: 'cat1', total: 50, count: 1 },
+            { categoryId: 'cat2', total: 10, count: 1 },
+            { categoryId: 'cat3', total: 10, count: 1 },
+            { categoryId: 'c4', total: 10, count: 1 },
+            { categoryId: 'c5', total: 10, count: 1 },
+            { categoryId: 'c6', total: 4.7, count: 1 },
+            { categoryId: 'c7', total: 5, count: 1 },
+            { categoryId: 'c8', total: 0.3, count: 1 },
+          ]);
+          realFixture.componentRef.setInput('categories', mockCategories);
+          const label = realFixture.componentInstance.chartOptions()?.plugins?.tooltip?.callbacks?.label as (c: unknown) => string;
+          const data = realFixture.componentInstance.chartData().datasets[0].data;
+          const at = (index: number) => label({ parsed: data[index], label: 'x', dataset: { data } });
+
+          expect(at(0)).withContext('50 of 100, not 50 of the top six').toBe('x: 50%');
+          expect(at(5)).toBe('x: 5%');
+        });
+      }
+
+      it('reads the under-one words in the tooltip for 0.3% of all the spending', () => {
+        mockTranslationService.t.and.callFake(catalogTranslator('ja'));
+        realFixture.destroy();
+        realFixture = TestBed.createComponent(SpendingChartComponent);
+        realFixture.componentRef.setInput('categoryTotals', shareTotals);
+        realFixture.componentRef.setInput('categories', mockCategories);
+        const label = realFixture.componentInstance.chartOptions()?.plugins?.tooltip?.callbacks?.label as (c: unknown) => string;
+        const data = realFixture.componentInstance.chartData().datasets[0].data;
+
+        expect(label({ parsed: data[1], label: 'x', dataset: { data } })).toBe('x: 1%未満');
+        expect(label({ parsed: data[0], label: 'x', dataset: { data } })).toBe('x: 100%');
+      });
+
+      for (const l of ['ja', 'tc'] as const) {
+        it(`holds the under-one words on one line inside the row as the card narrows from 360px to 280px, in ${l}`, () => {
+          const host = renderIn(l);
+          try {
+            const chips = (Array.from(host.querySelectorAll('.legend-percentage')) as HTMLElement[])
+              .filter(chip => chip.textContent?.trim() === UNDER_ONE[l]);
+            expect(chips.length).withContext('the two rows that read the under-one words').toBe(2);
+
+            for (const width of [360, 340, 320, 300, 280]) {
+              host.style.width = `${width}px`;
+              for (const chip of chips) {
+                const row = chip.closest('button.legend-item') as HTMLElement;
+                expect(textLines(chip)).withContext(`${width}px: the words on one line`).toBe(1);
+                expect(chip.scrollWidth).withContext(`${width}px: nothing of the chip cut off`).toBeLessThanOrEqual(chip.clientWidth);
+                expect(chip.getBoundingClientRect().right)
+                  .withContext(`${width}px: the chip inside its row`)
+                  .toBeLessThanOrEqual(row.getBoundingClientRect().right + 0.5);
+              }
+            }
+          } finally {
+            host.remove();
+          }
+        });
+      }
+    });
+
     it('should route a slice click on the canvas through to the output', () => {
       const activated: string[] = [];
       realFixture.componentInstance.categoryActivated.subscribe(id => activated.push(id));

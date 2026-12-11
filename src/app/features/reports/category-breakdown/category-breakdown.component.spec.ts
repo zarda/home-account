@@ -572,6 +572,74 @@ describe('CategoryBreakdownComponent', () => {
     }
   });
 
+  describe("a share of the spending, in each catalog's words (real template)", () => {
+    const UNDER_ONE: Record<SupportedLocale, string> = { en: '<1%', ja: '1%未満', tc: '不到 1%' };
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+    let realFixture: ComponentFixture<CategoryBreakdownComponent>;
+    let host: HTMLElement;
+
+    const expense = (id: string, categoryId: string, amount: number): Transaction => ({
+      ...mockTransactions[0],
+      id,
+      categoryId,
+      amount,
+      amountInBaseCurrency: amount,
+    });
+
+    async function renderIn(locale: SupportedLocale, amounts: [number, number, number, number]): Promise<void> {
+      realFixture = await renderRealTemplate(catalogTranslator(locale));
+      host = realFixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.fontFamily = FACE;
+      document.body.appendChild(host);
+      realFixture.componentInstance.transactions = [
+        expense('s1', 'cat1', amounts[0]),
+        expense('s2', 'cat2', amounts[1]),
+        expense('s3', 'other', amounts[2]),
+        expense('s4', 'idle', amounts[3]),
+      ];
+      realFixture.detectChanges();
+    }
+
+    afterEach(() => host?.remove());
+
+    const rowShares = () =>
+      Array.from(host.querySelectorAll('.category-percentage')).map(el => (el.textContent ?? '').trim());
+    const panelShares = () =>
+      Array.from(host.querySelectorAll('.stat-item:nth-child(3) .stat-value')).map(el => (el.textContent ?? '').trim());
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`reads 100% for 99.5% of the spending, the under-one words for 0.3% and 0.2%, and 0% for nothing, in the row and the opened panel, in ${locale}`, async () => {
+        await renderIn(locale, [995, 3, 2, 0]);
+        const want = ['100%', UNDER_ONE[locale], UNDER_ONE[locale], '0%'];
+
+        expect(rowShares()).withContext('the row').toEqual(want);
+        expect(panelShares()).withContext("the opened panel's % of Total").toEqual(want);
+      });
+    }
+
+    for (const locale of ['ja', 'tc'] as const) {
+      it(`holds the under-one words on one line inside the row as the tab narrows from 360px to 280px, in ${locale}`, async () => {
+        await renderIn(locale, [995, 3, 2, 0]);
+        const chips = Array.from(host.querySelectorAll('.category-percentage')) as HTMLElement[];
+        const under = chips.filter(chip => chip.textContent?.trim() === UNDER_ONE[locale]);
+        expect(under.length).withContext('the two rows that read the under-one words').toBe(2);
+
+        for (const width of [360, 340, 320, 300, 280]) {
+          host.style.width = `${width}px`;
+          for (const chip of under) {
+            const header = chip.closest('mat-expansion-panel-header') as HTMLElement;
+            expect(textLines(chip)).withContext(`${width}px: the words on one line`).toBe(1);
+            expect(chip.scrollWidth).withContext(`${width}px: nothing of the chip cut off`).toBeLessThanOrEqual(chip.clientWidth);
+            expect(chip.getBoundingClientRect().right)
+              .withContext(`${width}px: the chip inside its row`)
+              .toBeLessThanOrEqual(header.getBoundingClientRect().right + 0.5);
+          }
+        }
+      });
+    }
+  });
+
   describe("an open row's four figures at a phone's width (real template)", () => {
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
     let realFixture: ComponentFixture<CategoryBreakdownComponent>;

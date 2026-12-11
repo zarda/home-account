@@ -5,8 +5,9 @@ import { Timestamp } from '@angular/fire/firestore';
 import { CountryBreakdownComponent } from './country-breakdown.component';
 import { Transaction } from '../../../models';
 import { CurrencyService } from '../../../core/services/currency.service';
-import { TranslationService } from '../../../core/services/translation.service';
+import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import {
+  catalogTranslationStub,
   expectPainted,
   headingOutline,
   provideNoMotion,
@@ -246,4 +247,35 @@ describe('CountryBreakdownComponent, through its own template', () => {
       }
     });
   });
+});
+
+describe("CountryBreakdownComponent's shares, in each catalog's words (through its own template)", () => {
+  const UNDER_ONE: Record<SupportedLocale, string> = { en: '<1%', ja: '1%未満', tc: '不到 1%' };
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`reads the under-one words for a country with 0.3% of the placed spending and 100% for the rest, in ${locale}`, async () => {
+      await TestBed.configureTestingModule({
+        imports: [CountryBreakdownComponent],
+        providers: [
+          {
+            provide: CurrencyService,
+            useValue: {
+              convert: (amount: number) => amount,
+              amountInBase: (t: Transaction) => t.amountInBaseCurrency,
+              formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}`,
+            },
+          },
+          { provide: TranslationService, useValue: { ...catalogTranslationStub(locale), getIntlLocale: () => INTL_LOCALES[locale] } },
+          provideNoMotion(),
+        ],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(CountryBreakdownComponent);
+      fixture.componentInstance.transactions = [inCountry(995, 'KR'), inCountry(3, 'JP'), inCountry(2, 'TW')];
+      fixture.detectChanges();
+
+      const shares = Array.from(fixture.nativeElement.querySelectorAll('.row-percentage') as NodeListOf<HTMLElement>)
+        .map(el => el.textContent!.trim());
+      expect(shares).toEqual(['100%', UNDER_ONE[locale], UNDER_ONE[locale]]);
+    });
+  }
 });
