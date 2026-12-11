@@ -199,8 +199,10 @@ export class TranslationService {
    * Loads `locale`'s catalog and shows it. The last language asked for wins,
    * whichever catalog lands first: a call that was overtaken applies nothing
    * and falls back to nothing, and resolves only once the newest request has
-   * settled, so `init()`, which holds the app's start, never resolves with no
-   * catalog applied.
+   * settled, so `init()`, which holds the app's start, does not resolve before
+   * the newest request, or its fallback to the default language, has landed.
+   * If both fail, nothing is applied, and a catalog that landed meanwhile for
+   * an overtaken request was already dropped.
    */
   async setLocale(locale: SupportedLocale): Promise<void> {
     const ticket = ++this.requestCount;
