@@ -97,7 +97,12 @@ clear no record kind take words the app already has, and two take new ones:
 `reauth` has no label: it is a credentials check, and its failure keeps
 its own notice, `settings.deleteAccountReauthFailed`. Both
 notices translate each id through `labelKeyFor` and join the words by
-`joinList`; the partial restore names each skipped section once.
+`joinList`; the partial restore names each skipped section once. An id with
+neither a kind nor a key of its own is answered with itself, which `t()`
+shows as it is, so the notice is still shown with that raw id in its list.
+A restore's skipped section is typed as a backup section
+(`BackupSection` in `backup-restore.service.ts`), so a mistyped one does
+not compile; a failed deletion step is a `DeletionStep`.
 
 ### Where it is held
 
@@ -176,8 +181,18 @@ failed-deletion notice was not driven.
   two ways.
 - **No gate reads a list joined in code.** A `.join(', ')` in a component
   passes every check; `i18n:check`'s comma-join scan reads templates only.
-- **A step or section with no label would throw inside the notice.** It is
-  unreachable today: every id comes from the app's own lists, and the spec
-  walks the real lists in three languages.
+- **A step with no label reads as its raw id.** Only a step listed in the
+  hand-written `ExcusedStep` union and missing from its key record is a
+  compile error; a new cascade step in neither that union nor
+  `STORED_DATA_KINDS` compiles, and its notice names it by its id. As first
+  written such an id made `t()` throw inside the notice, so a restore that
+  had succeeded reported failure and a failed deletion showed no notice; the
+  final review found it before merge. `stored-data.service.spec.ts` walks
+  the real cascade in three languages and fails on an id it cannot name,
+  *names a step it has no words for by its own id, rather than throwing*
+  holds the fallback, and `data-management.component.spec.ts` holds both
+  notices with such an id: *still reports a partial restore when a skipped
+  section has no words, naming it by its id* and *still shows an unfinished
+  deletion's notice when a failed step has no words, naming it by its id*.
 - **The failed-deletion notice is held by its spec alone.** Driving it in a
   browser needs a step made to fail.

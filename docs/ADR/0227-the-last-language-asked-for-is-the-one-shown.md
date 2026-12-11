@@ -66,14 +66,23 @@ for another language overtakes the request in flight rather than racing it.
 
 - **An overtaken request waits for the newest one.** `setLocale` resolves
   only once the newest request has settled, so `init()`, which holds the
-  app's start, never resolves with no catalog applied while the catalog it
-  asked for was dropped.
+  app's start, does not resolve before it.
 - **A newest request that fails puts the marker back.** A language other
   than English falls back to English through `setLocale`, as before, which
   takes a ticket of its own. An English request that fails sets the language
   last asked for back to the one on screen, so a later sync for the language
   that failed asks again. An overtaken request that fails falls back to
   nothing.
+- **A catalog dropped as stale is kept while nothing is on screen.** If the
+  newest request then ends in a failure with no fallback left (English
+  failing, its own or as another language's fallback), the kept catalog is
+  shown, whether it landed before that failure or lands after it: its
+  language becomes the one on screen, `<html lang>` follows, and the
+  language last asked for is put back to it, so a later sync for the
+  language that failed asks again. The kept catalog is released once any
+  catalog is applied, and never shown over a newest request that succeeded.
+  So `init()` resolves with no catalog applied only when every catalog it
+  and the requests that overtook it asked for has failed.
 - **The degraded profile is seeded from the language asked for.** When the
   profile read fails, `AuthService` builds its never-written fallback
   profile from `requestedLocale()`, not `currentLocale()`, so a profile that
@@ -99,6 +108,11 @@ reads neither signal: only the profile re-runs it.
     overtaken*;
   - *asks again for a language whose newest request failed with nothing to
     fall back to*;
+  - *shows the overtaken Japanese catalog when the newest request, for
+    English, fails after ja.json landed, and asks for English again on the
+    next sync*, and the same *… fails before ja.json lands …*;
+  - *does not show an overtaken catalog over a newest request that
+    succeeded*;
   - *ends in English when three overlapping requests land ja, en, tc*, and
     *tc, ja, en*;
   - *makes one request and changes <html lang> once for a lone choice*.
@@ -131,7 +145,7 @@ reads neither signal: only the profile re-runs it.
   overtook init's own.
 - A stand-in for `TranslationService` that a profile load reaches needs
   `requestedLocale`. `createTranslationStub` carries it, following
-  `currentLocale`.
+  `currentLocale`, its own or one passed as an override.
 - [Journey 159](../e2e.md#159-the-first-loads-language) reads the first
   load in a browser.
 
@@ -167,10 +181,15 @@ staged in the browser.
 
 ## Known gaps
 
-- **Two failures can leave raw keys.** If the newest request fails and its
-  English fallback fails too, a catalog that landed meanwhile for an
-  overtaken request was already dropped, and on a first load nothing is
-  shown but keys. It needs two of the three static catalogs to fail.
+- **Raw keys need every catalog asked for to fail.** A first load shows
+  nothing but keys only if init's own catalog and the newest request's,
+  with its English fallback, all fail: nothing landed to keep. As first
+  written, one failure was enough: a Japanese browser whose account is
+  stored in English asked for `ja.json`, then `en.json`, and when
+  `en.json` failed the landed `ja.json` had already been dropped as stale.
+  The final review found it before merge; the overtaken catalog is now kept
+  and shown, the wrong language for that account until a later sync asks
+  for English again, but words.
 - **A failed first English catalog ignores a later English sync.** If
   init's own `en.json` fails, the language asked for and the language on
   screen are both `en` with no catalog behind them, so `sync('en')` does

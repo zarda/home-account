@@ -197,7 +197,9 @@ the preview panel above it. Afterwards one of two things is reported:
   written, and the sections they belong to are named, each once, by the
   label the Data hub gives its kind in the reader's language (*Categories,
   Goals*; *カテゴリ、目標*), joined by `common.listSeparator`, never by
-  their ids ([ADR 0228](ADR/0228-a-list-and-a-rows-name-take-their-separators-from-the-catalog-and-a-notice-names-a-section-by-its-label.md)). The full list, with the
+  their ids; a section with no label, which only a code change could
+  bring, is shown by its raw id rather than losing the notice
+  ([ADR 0228](ADR/0228-a-list-and-a-rows-name-take-their-separators-from-the-catalog-and-a-notice-names-a-section-by-its-label.md)). The full list, with the
   reason for each row, goes to the browser console. A restore never abandons
   the rest of the file over one bad row.
 

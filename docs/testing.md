@@ -548,7 +548,8 @@ rendered template needs them, and a third because every date picker does:
   `currentLocale` and `translationsVersion` into its memo key, and a spy
   object memoizes both as `undefined`. The stub hands the pipe real
   signals, and `requestedLocale`, the language last asked for, as a
-  read-only view of `currentLocale`. Its `t` is `echoTranslation`: it
+  read-only view of `currentLocale`, the stub's own or the one passed as an
+  override. Its `t` is `echoTranslation`: it
   echoes the key, and the params beside it as `key:JSON(params)` when there
   are any, so an assertion can name the whole rendered label. `echoKey`
   gives the key alone. Both answer `common.sentenceSeparator` with

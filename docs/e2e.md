@@ -9410,7 +9410,9 @@ own.
    **Import** in *Restore backup?*; the first run opened that dialog by
    calling **Restore backup**'s handler, `confirmImport()`, from the
    console. **Pass:** one notice, `info`, *0 records restored, 1 skipped
-   (recurring)*, and nothing stored:
+   (Recurring rules)*, the section named by its label
+   (`data.kinds.recurring.label`, [ADR 0228](ADR/0228-a-list-and-a-rows-name-take-their-separators-from-the-catalog-and-a-notice-names-a-section-by-its-label.md)),
+   and nothing stored:
 
    ```bash
    curl -s -o /dev/null -w '%{http_code}\n' -H 'Authorization: Bearer owner' \
@@ -18906,7 +18908,8 @@ The figures below are December 2026's.
    opened, in Traditional Chinese. **Pass:** *12/01/2026 至 12/31/2026*, and
    its *View matching* button's name carries the same range.
 6. **A duplicate warning's date.** On the review card, through journey
-   162's hand-off, a row that matches a seeded one. **Pass:** *12/11/2026*
+   162's hand-off, a row that matches a seeded one: the audit seed's
+   ¥123,456,789 Groceries row. **Pass:** *12/11/2026*
    in all three languages.
 7. **Patterns' month range.** **Pass:** month names, by design: *Jun 2026 –
    Nov 2026*, *2026年6月〜2026年11月* and *2026年6月 至 2026年11月*.
@@ -18938,7 +18941,8 @@ a reload; **Continue** to the confirm step. Import is never pressed
 [import-fields.md](import-fields.md), #614). The figures below are written
 without the invisible WORD JOINER (U+2060) each sign carries.
 
-1. **An expense-only batch at 1024px.** Two USD purchases, $52.50 in all.
+1. **An expense-only batch at 1024px.** Two USD purchases, $37.40 and
+   $15.10, $52.50 in all.
    **Pass:** Income reads a bare *$0.00* (*US$0.00* in Traditional
    Chinese); Expense reads *-$52.50*, its first three code points `2d`,
    `2060`, `24`, on one line inside its 213px card; Traditional Chinese's
@@ -18959,8 +18963,10 @@ without the invisible WORD JOINER (U+2060) each sign carries.
    `.stat` box 117px, at the default text size and at 1.3, in each language:
    every figure on one line inside its box, fitted where it would not fit,
    and no sideways scroll.
-5. **The duplicate warning.** The row of journey 161's step 6. **Pass:**
-   its amount reads *-¥123,456,789*, joined.
+5. **The duplicate warning.** The row of journey 161's step 6, whose
+   warning matches the audit seed's ¥123,456,789 Groceries row (`ovf-001`
+   in `hostile-rows.mjs`). **Pass:** its amount reads *-¥123,456,789*,
+   joined.
 
 **What stays in the specs, and why.** `money-display.utils.spec.ts` holds
 `signedFigure`; `import-wizard.component.spec.ts` the income-only mirror,
@@ -19013,8 +19019,8 @@ font then 20.8px
 [ui-overflow.md](ui-overflow.md), #580).
 
 1. **The page title.** `/import/history`'s `h1`, *インポート履歴*.
-   **Pass:** one line, 218px, and `getComputedStyle(h1).textWrap` reads
-   `balance`.
+   **Pass:** one line, 218px, and `getComputedStyle(h1)` reads
+   `textWrapStyle` `balance` and `textWrapMode` `wrap`.
 2. **The Add menu.** The bottom bar's *Add*. **Pass:** *手動で追加* on one
    line, *レシート* / *をスキャン* on two, *写真をインポート* on one, and none
    past the menu's edge.
@@ -19032,17 +19038,30 @@ font then 20.8px
    as a line of its own, and Settings' sign-out button hides its label at
    this width.
 5. **English and Traditional Chinese.** The same `h1`. **Pass:**
-   `textWrap` reads `wrap` in both; Japanese reads `balance`.
+   `textWrapStyle` reads `auto` in both; Japanese reads `balance`; the
+   mode reads `wrap` in all three.
 6. **Import History's actions.** A record with several transactions, at
    320px and text size 1.3, in each language. **Pass:** the action row
    wraps: *View transactions (24)*, *24件の取引を表示* or *查看 24 筆交易* on
    one line on its row, and *Delete*, *削除* or *刪除* on one line on the
    next, at the row's end; a record with one button keeps one row; no
    sideways scroll.
+7. **A label's own `nowrap`.** `/about` in Japanese, then in en and tc: the
+   welcome, feedback and donate buttons, which set `white-space: nowrap`,
+   and any tab label on the routes of step 4. **Pass:** each label computes
+   `textWrapMode` `nowrap` in all three languages, and a button label that
+   held one line in en and tc holds one in Japanese.
+
+Steps 1 to 6 were first read under the shorthand `text-wrap: balance`. The
+rule is now the longhand `text-wrap-style: balance`
+([ADR 0232](ADR/0232-a-japanese-heading-or-label-leaves-no-character-alone-on-a-line.md#the-longhand-not-the-shorthand)),
+so the journey, step 7 included, is read again after that change; its
+result is to be recorded.
 
 **What stays in the specs, and why.** `src/app/phrase-breaks.spec.ts` holds
 the rule on the page header, the dialog header and the Add menu, each
-narrowed to a box of four characters, and the default wrap under English
+narrowed to a box of four characters, a `nowrap` button label and a tab
+label kept on one line in Japanese, and the default wrap under English
 and Traditional Chinese; `import-history.component.spec.ts`, under *a
 record's actions as the card narrows at the largest text size*, the action
 row of step 6 in en, ja and tc. What the rule does in WebKit, the iOS app's

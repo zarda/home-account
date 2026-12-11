@@ -13,9 +13,14 @@ character and no text runs out of the box:
 
 ```scss
 :is(h1, h2, h3, .mat-mdc-dialog-title, .mat-mdc-menu-item-text, .mdc-button__label, .mdc-tab__text-label):lang(ja) {
-  text-wrap: balance;
+  text-wrap-style: balance;
 }
 ```
+
+It is the longhand, `text-wrap-style`, not the shorthand `text-wrap: balance`
+the measurement below ran: the shorthand also sets the wrap mode, which
+switched `white-space: nowrap` off on every element the rule reached (see
+*The longhand, not the shorthand*).
 
 It was chosen by measurement on the three surfaces #580 names, among the
 candidates the issue and the plan offered, in Chromium. It does not promise
@@ -121,13 +126,19 @@ at representative widths.
 The page title wrapped from 216px down, the dialog title from 352px and the
 menu entry from 220px.
 
+Candidate A was measured as the shorthand `text-wrap: balance`. What ships is
+the longhand `text-wrap-style: balance`, which balances the lines the same
+way: the three surfaces' line holders compute the wrap mode `wrap` either
+way, and `phrase-breaks.spec.ts` holds the same three readings under the
+longhand.
+
 ### The rule
 
-**A, `text-wrap: balance`**: one declaration, and the only candidate besides
-P with no lone character and nothing out of its box on all three surfaces at
-every step.
+**A, balance**, written as the longhand `text-wrap-style: balance`: one
+declaration, and the only candidate besides P with no lone character and
+nothing out of its box on all three surfaces at every step.
 
-It sits on the elements that lay out the lines. `text-wrap` is inherited:
+It sits on the elements that lay out the lines. `text-wrap-style` is inherited:
 the page title's text is in a span that is a flex item of the `h1`, and the
 dialog title's in an anonymous flex item of `.dialog-header-text` inside the
 `h2`, so both take it from the heading. A menu entry's lines belong to
@@ -136,6 +147,25 @@ names the block. Button labels (`.mdc-button__label`) and tab labels
 (`.mdc-tab__text-label`) take the same rule. `:lang(ja)` is written on the
 element itself and matches through inheritance from `<html lang>`, so en and
 zh-Hant are untouched by construction. It carries no `!important`.
+
+### The longhand, not the shorthand
+
+`text-wrap` is a shorthand for `text-wrap-mode` and `text-wrap-style`, and
+`white-space` sets `text-wrap-mode` too. So `text-wrap: balance`, the rule as
+first written, also set `text-wrap-mode: wrap` on every element it named,
+which beat a `white-space: nowrap` the element inherited (Material's
+`.mdc-tab` on every tab label; About's welcome, feedback and donate buttons
+on their labels) and one set on the element by a less specific rule. In
+Japanese only, such a label could wrap where en and tc held one line, and a
+fitted heading or label would wrap instead of scaling. Nothing visibly broke
+yet; the final review found it before merge, in headless Chrome 158: a
+`nowrap` button's label and an `h2` with `white-space: nowrap` computed
+`text-wrap-mode: wrap` and `white-space: normal` under `lang="ja"`, and the
+`h2` went from one line to five.
+
+`text-wrap-style: balance` evens the lines and leaves the mode alone, so an
+element's own `nowrap` stands in Japanese as in the other two languages.
+`text-wrap-style` is supported from Chrome 130 and Safari 17.4.
 
 ### The page guard and the layout specs
 
@@ -162,17 +192,25 @@ rule, and leave putting it back to the guard.
   - *leaves no character alone on a line of the Add menu entry
     レシートをスキャン, and keeps it inside its entry and the menu, narrowed
     step by step*;
-  - *evens the lines of each of the three, and leaves word-break as it
-    was*, which reads `balance` and `normal` off the three line holders.
+  - *evens the lines of each of the three, and leaves the wrap mode and
+    word-break as they were*, which reads `text-wrap-mode` `wrap`,
+    `text-wrap-style` `balance` and `word-break` `normal` off the three line
+    holders;
+  - *leaves a label's own white-space: nowrap standing, so a raised button's
+    label and a tab label keep one line as they narrow*: a raised button with
+    its own `nowrap`, as About's are, and a real Material tab, each label
+    computing `text-wrap-mode` `nowrap` with `text-wrap-style` `balance`,
+    and on one line at every step down to four characters. Under the
+    shorthand both labels computed `wrap` and broke into two to ten lines.
 
   Each narrowing case starts from a width it holds to one line, runs 4px at
   a time down to a text box under four characters of its own size, and
   requires that the text did take more than one line before that floor. No
   pixel width or break position is asserted.
 - **en and tc.** The same file, *phrase breaks: the rule stays out of en*
-  and *… of zh-Hant*: *leaves the default text-wrap and word-break on the
-  page title, the dialog title and the Add menu entry*, `wrap` and
-  `normal`, under each language's own `lang` and catalog.
+  and *… of zh-Hant*: *leaves the default text-wrap-mode, text-wrap-style and
+  word-break on the page title, the dialog title and the Add menu entry*,
+  `wrap`, `auto` and `normal`, under each language's own `lang` and catalog.
 - **The guard.** `page-state.spec.ts`, *names a language left on <html>,
   and puts it back as found, unset included*.
 
@@ -203,6 +241,9 @@ rule, and leave putting it back to the guard.
   one short now wraps into two lines of near equal length, so a wrapped
   label can read differently from before even where no character was
   alone.
+- An element's own `white-space: nowrap`, set on it or inherited, stands in
+  Japanese as in en and tc: the rule changes how lines are balanced, never
+  whether an element wraps.
 - A spec that leaves `<html lang>` changed is named and put back; a Japanese
   layout case sets `lang` itself, or it measures without the rule.
 - [Journey 164](../e2e.md#164-japanese-lines) reads the three labels and a
@@ -215,7 +256,7 @@ rule, and leave putting it back to the guard.
   loanword where no phrase boundary fits: *インポ* / *ート履歴*,
   *フィードバ* / *ックを送る*. What is held everywhere is no character alone
   on a line and no text outside its box.
-- **`text-wrap: balance`, not `word-break: auto-phrase`.** The issue's
+- **Balance (`text-wrap-style: balance`), not `word-break: auto-phrase`.** The issue's
   proposed fix measured worse than no rule on the page title and the menu
   (B, C) or ran out of every box (E, F).
 - **The rule has not been read in WebKit.** The issue's third criterion is
@@ -230,7 +271,8 @@ rule, and leave putting it back to the guard.
 
 Two readings on 2026-12-11 in the desktop browser pane against the
 emulators ([journey 164](../e2e.md#164-japanese-lines)), in Chromium, in ja
-at 320px and text size 1.3, the root font 20.8px. `/import/history`'s `h1`
+at 320px and text size 1.3, the root font 20.8px, both under the shorthand
+`text-wrap: balance` as first written. `/import/history`'s `h1`
 *インポート履歴* stood on one line, 218px, computing `text-wrap: balance`;
 the Add menu read *手動で追加* and *写真をインポート* on one line each and
 *レシート* / *をスキャン* on two, none past the menu's edge; the feedback
@@ -252,6 +294,10 @@ lines beside *Delete*. The row never wrapped. `4a24cec5` and `158d58bf`
 let it wrap: read again, each label stood on one line, *削除* on a row of
 its own (191 to 287), in en, ja and tc.
 
+Journey 164 is read again after the swap to the longhand, since a `nowrap`
+label that did not fit would go back to what main and the other two
+languages do; its result is to be recorded here.
+
 Nothing was read in WebKit. The owner chose the desktop browser pane alone
 for this wave's run, so no device journey was made, every reading above is
 Chromium's, and the issue's WebKit criterion stays unmet.
@@ -265,7 +311,8 @@ Chromium's, and the issue's WebKit criterion stays unmet.
   heading, dialog title, menu entry, button label and tab label in the app.
   Nothing in the app truncates, and the fit directive sits on figures, not
   on these elements, so a label the rule reaches is wrapped, never cut or
-  scaled. The specs measure no label beyond the three; the browser run's
+  scaled, unless it carries its own `white-space: nowrap`, which the
+  longhand leaves standing. The specs measure no label beyond the three; the browser run's
   probe read every route's in Chromium, at one width and one text size.
 - **Button toggles are outside the selector.** A toggle group's labels
   (`.mat-button-toggle-label-content`) keep the default wrap.

@@ -299,10 +299,14 @@ to 320px, and its value sets `white-space: normal` and
 **A Japanese heading or label evens its lines.** Japanese puts no space
 between words, so by default a line breaks between any two kana or kanji and can leave one
 character alone: at 320px and text size 1.3, *インポート履* / *歴*. One rule in
-`styles.scss` sets `text-wrap: balance` on `h1`, `h2`, `h3`,
+`styles.scss` sets `text-wrap-style: balance` on `h1`, `h2`, `h3`,
 `.mat-mdc-dialog-title`, `.mat-mdc-menu-item-text`, `.mdc-button__label`
 and `.mdc-tab__text-label` under `:lang(ja)`, which `<html lang>` carries,
-so en and zh-Hant keep the default wrap. It holds no character alone on a
+so en and zh-Hant keep the default wrap. It is the longhand on purpose: the
+shorthand `text-wrap: balance` also sets `text-wrap-mode: wrap`, which
+switched off a `white-space: nowrap` the element set or inherited (every
+Material tab label, About's raised buttons) in Japanese only. With the
+longhand an element's own `nowrap` stands in all three languages. It holds no character alone on a
 line and nothing outside its box; it does not promise a break between
 phrases (*インポ* / *ート履歴* is a balanced pair). `word-break: auto-phrase`
 was measured and rejected: Chromium reads *インポート履歴* as one phrase,
