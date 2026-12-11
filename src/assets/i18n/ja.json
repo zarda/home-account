@@ -2034,7 +2034,6 @@
       "listIncomplete": "一部の予算や目標を読み込めなかったため、表示されていないものがある可能性があります。",
       "budgetsTitle": "予算",
       "goalsTitle": "目標",
-      "window": "{{start}}〜{{end}}",
       "incomplete": "集計対象の共有された取引をすべて読み込めなかったため、不完全な可能性があります。",
       "targetDate": "目標日：{{date}}",
       "contributionsTitle": "積み立て",

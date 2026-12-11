@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Timestamp } from '@angular/fire/firestore';
 
@@ -7,6 +7,7 @@ import { ExportDialogComponent } from './export-dialog.component';
 import { ExportService } from '../../../core/services/export.service';
 import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { Transaction, Category } from '../../../models';
 import { dayKey } from '../../../core/utils/transaction-date.utils';
 import {
@@ -75,8 +76,10 @@ describe('ExportDialogComponent', () => {
       'exportToJSON',
       'exportCategorySummaryCSV',
       'exportCategorySummaryPDF',
-      'downloadBlob'
+      'downloadBlob',
+      'pdfPeriod'
     ]);
+    mockExportService.pdfPeriod.and.returnValue('PDF-PERIOD');
 
     mockExportService.exportToCSV.and.returnValue(new Blob(['test'], { type: 'text/csv' }));
     mockExportService.exportToJSON.and.returnValue(new Blob(['{}'], { type: 'application/json' }));
@@ -88,7 +91,7 @@ describe('ExportDialogComponent', () => {
     mockExportService.downloadBlobWithPicker = jasmine.createSpy('downloadBlobWithPicker').and.returnValue(Promise.resolve(true));
 
     mockTranslationService = jasmine.createSpyObj('TranslationService', ['t', 'getIntlLocale']);
-    mockTranslationService.t.and.callFake((key: string) => {
+    mockTranslationService.t.and.callFake((key: string, params?: Record<string, string | number>) => {
       const translations: Record<string, string> = {
         'reports.csvDescription': 'Export as spreadsheet',
         'reports.pdfDescription': 'PDF Report',
@@ -96,7 +99,7 @@ describe('ExportDialogComponent', () => {
         'reports.summaryCsvDescription': 'Category totals as spreadsheet',
         'reports.summaryPdfDescription': 'Category totals as report'
       };
-      return translations[key] || key;
+      return translations[key] || (key === 'common.dateRange' ? catalogTranslator('en')(key, params) : key);
     });
     mockTranslationService.getIntlLocale.and.returnValue('en-US');
 
@@ -112,6 +115,7 @@ describe('ExportDialogComponent', () => {
         { provide: ExportService, useValue: mockExportService },
         { provide: TranslationService, useValue: mockTranslationService },
         { provide: CurrencyService, useValue: mockCurrencyService },
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
         provideNoMotion()
       ],
       schemas: [NO_ERRORS_SCHEMA]
@@ -229,12 +233,12 @@ describe('ExportDialogComponent', () => {
       expect(mockDialogRef.close).toHaveBeenCalledWith(true);
     });
 
-    it('should pass the period label to the category summary PDF', async () => {
+    it("should pass the export service's PDF period to the category summary PDF", async () => {
       component.selectedFormat = 'summary-pdf';
       await component.export();
 
       expect(mockExportService.exportCategorySummaryPDF)
-        .toHaveBeenCalledWith(mockTransactions, 'USD', component.dateRangeLabel);
+        .toHaveBeenCalledWith(mockTransactions, 'USD', 'PDF-PERIOD');
       expect(mockExportService.downloadBlobWithPicker)
         .toHaveBeenCalledWith(jasmine.any(Blob), `category-summary-${dayKey(new Date())}.pdf`);
       expect(mockDialogRef.close).toHaveBeenCalledWith(true);
@@ -405,7 +409,7 @@ describe('ExportDialogComponent', () => {
       TestBed.resetTestingModule();
 
       snapshotDialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
-      snapshotExportService = jasmine.createSpyObj('ExportService', ['exportToPDF', 'downloadBlobWithPicker']);
+      snapshotExportService = jasmine.createSpyObj('ExportService', ['exportToPDF', 'downloadBlobWithPicker', 'pdfPeriod']);
       snapshotExportService.exportToPDF.and.returnValue(Promise.resolve(new Blob(['pdf'], { type: 'application/pdf' })));
       snapshotExportService.downloadBlobWithPicker = jasmine.createSpy('downloadBlobWithPicker').and.returnValue(Promise.resolve(true));
 
@@ -428,6 +432,7 @@ describe('ExportDialogComponent', () => {
           { provide: ExportService, useValue: snapshotExportService },
           { provide: TranslationService, useValue: mockTranslationService },
           { provide: CurrencyService, useValue: snapshotCurrencyService },
+          { provide: AuthService, useValue: { currentUser: signal(null) } },
           provideNoMotion(),
         ],
         schemas: [NO_ERRORS_SCHEMA],
@@ -485,6 +490,7 @@ describe('ExportDialogComponent, its count line in the words of each catalog', (
         },
         { provide: ExportService, useValue: {} },
         { provide: CurrencyService, useValue: {} },
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
         {
           provide: TranslationService,
           useValue: { ...catalogTranslationStub(locale), getIntlLocale: () => INTL_LOCALES[locale] },
@@ -541,6 +547,7 @@ describe('ExportDialogComponent, opened over no transactions', () => {
         },
         { provide: ExportService, useValue: exportService },
         { provide: CurrencyService, useValue: {} },
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
         {
           provide: TranslationService,
           useValue: { ...catalogTranslationStub(locale), getIntlLocale: () => INTL_LOCALES[locale] },

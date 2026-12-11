@@ -31,7 +31,7 @@
                   {{ dup.transaction.type === 'income' ? '+' : '-' }}
                   {{ dup.transaction.amount | localeCurrency:dup.transaction.currency }}
                 </span>
-                <span class="date">{{ dup.transaction.date | localeDate:'short' }}</span>
+                <span class="date">{{ formatDate(dup.transaction.date) }}</span>
               </div>
             </div>
           }

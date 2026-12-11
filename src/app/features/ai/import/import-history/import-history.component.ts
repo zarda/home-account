@@ -24,6 +24,7 @@ import { Timestamp } from '@angular/fire/firestore';
 
 import { ImportHistoryService } from '../../../../core/services/import-history.service';
 import { LocaleFormatService } from '../../../../core/services/locale-format.service';
+import { DateFormatService } from '../../../../core/services/date-format.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { CurrencyService } from '../../../../core/services/currency.service';
@@ -191,6 +192,7 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
   private importHistoryService = inject(ImportHistoryService);
   private translationService = inject(TranslationService);
   private localeFormat = inject(LocaleFormatService);
+  private dateFormat = inject(DateFormatService);
   private currencyService = inject(CurrencyService);
   private authService = inject(AuthService);
   private dialog = inject(MatDialog);
@@ -426,18 +428,17 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
 
   /**
    * A record's day and time as one string, for the names of its buttons:
-   * built from the header's own day and time, so a button names the record
-   * by the date its header shows. Both read the active language, not the
-   * browser's: the two used to disagree on the same page whenever the UI
-   * language was not the device's.
+   * the day as the header writes it (the account's Date format) and the time
+   * in the active language, after one space, so a button names the record by
+   * the date its header shows.
    */
   formatDate(timestamp: Timestamp): string {
-    return `${this.formatDay(timestamp)} ${this.formatTimeOfDay(timestamp)}`;
+    return this.dateFormat.formatDateTime(timestamp.toDate());
   }
 
-  /** A record's day, as its header shows it before the time. */
+  /** A record's day, as its header shows it before the time: in the account's Date format, as the filters write a date. */
   formatDay(timestamp: Timestamp): string {
-    return this.localeFormat.formatDate(timestamp.toDate(), 'short');
+    return this.dateFormat.formatDate(timestamp.toDate());
   }
 
   /**

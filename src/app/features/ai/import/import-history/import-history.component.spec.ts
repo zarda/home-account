@@ -16,6 +16,7 @@ import { ImportHistoryService } from '../../../../core/services/import-history.s
 import { TranslationService } from '../../../../core/services/translation.service';
 import { AnnouncerService } from '../../../../core/services/announcer.service';
 import { LocaleFormatService } from '../../../../core/services/locale-format.service';
+import { DateFormatService } from '../../../../core/services/date-format.service';
 import { ImportCompletion, ImportError, ImportHistory } from '../../../../models';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { CurrencyService } from '../../../../core/services/currency.service';
@@ -286,11 +287,12 @@ describe('ImportHistoryComponent', () => {
       expect(mockLocaleFormat.formatTime).toHaveBeenCalledOnceWith(mockTimestamp.toDate());
     });
 
-    it("builds the buttons' date from the header's own day and time, so a button names the record by the date its header shows", () => {
-      spyOn(component, 'formatDay').and.returnValue('HEADER-DAY');
-      spyOn(component, 'formatTimeOfDay').and.returnValue('HEADER-TIME');
+    it("builds the buttons' date from the Date format's day and time, so a button names the record by the date its header shows", () => {
+      const dateTime = spyOn(TestBed.inject(DateFormatService), 'formatDateTime').and.callThrough();
 
-      expect(component.formatDate(mockTimestamp)).toBe('HEADER-DAY HEADER-TIME');
+      expect(component.formatDate(mockTimestamp))
+        .toBe(`${component.formatDay(mockTimestamp)} ${component.formatTimeOfDay(mockTimestamp)}`);
+      expect(dateTime).toHaveBeenCalledOnceWith(mockTimestamp.toDate());
     });
   });
 

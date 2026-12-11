@@ -12,6 +12,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ExportService, ReportData } from '../../../core/services/export.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { DateFormatService } from '../../../core/services/date-format.service';
 import { Transaction, Category } from '../../../models';
 import { groupExpensesByCategory } from '../../../core/utils/transaction-aggregation.utils';
 import { dayKey } from '../../../core/utils/transaction-date.utils';
@@ -59,6 +60,7 @@ export class ExportDialogComponent {
   private exportService = inject(ExportService);
   private translationService = inject(TranslationService);
   private currencyService = inject(CurrencyService);
+  private dateFormat = inject(DateFormatService);
 
   selectedFormat: ExportFormat = 'csv';
   includeDetails = true;
@@ -115,11 +117,14 @@ export class ExportDialogComponent {
     return this.transactionCount === 0;
   }
 
+  /** The period the dialog exports, its two dates as the filters write them (the account's Date format). */
   get dateRangeLabel(): string {
-    const locale = this.translationService.getIntlLocale();
-    const start = this.data.dateRange.start.toLocaleDateString(locale);
-    const end = this.data.dateRange.end.toLocaleDateString(locale);
-    return `${start} - ${end}`;
+    return this.dateFormat.formatRange(this.data.dateRange.start, this.data.dateRange.end);
+  }
+
+  /** The same period as a PDF prints it: see `ExportService.pdfPeriod`. */
+  private get pdfPeriod(): string {
+    return this.exportService.pdfPeriod(this.data.dateRange.start, this.data.dateRange.end);
   }
 
   async export(): Promise<void> {
@@ -194,7 +199,7 @@ export class ExportDialogComponent {
 
     const reportData: ReportData = {
       title: this.translationService.t('reports.pdfTitle'),
-      period: this.dateRangeLabel,
+      period: this.pdfPeriod,
       transactions: this.data.transactions,
       summary: {
         income: totalIncome,
@@ -242,7 +247,7 @@ export class ExportDialogComponent {
     const blob = await this.exportService.exportCategorySummaryPDF(
       this.data.transactions,
       this.data.currency,
-      this.dateRangeLabel
+      this.pdfPeriod
     );
     return this.exportService.downloadBlobWithPicker(
       blob,

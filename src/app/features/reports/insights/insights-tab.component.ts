@@ -213,7 +213,10 @@ export class InsightsTabComponent implements OnInit {
     });
   }
 
-  /** "Feb – Jul 2026", so the trailing window is never mistaken for a bug. */
+  /**
+   * "Feb 2026 – Jul 2026", so the trailing window is never mistaken for a bug:
+   * two month names in the language, joined by its own range pattern.
+   */
   readonly windowLabel = computed(() => {
     const months = this.insights.window()?.months ?? [];
     if (months.length === 0) {
@@ -229,7 +232,7 @@ export class InsightsTabComponent implements OnInit {
     };
     return months.length === 1
       ? format(months[0])
-      : `${format(months[0])} – ${format(months[months.length - 1])}`;
+      : this.translation.t('common.dateRange', { start: format(months[0]), end: format(months[months.length - 1]) });
   });
 
   readonly hasCards = computed(() => this.cards().length > 0);

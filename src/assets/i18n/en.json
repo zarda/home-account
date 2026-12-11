@@ -2202,7 +2202,6 @@
       "listIncomplete": "Some budgets or goals couldn't be loaded, so some may be missing.",
       "budgetsTitle": "Budgets",
       "goalsTitle": "Goals",
-      "window": "{{start}} – {{end}}",
       "incomplete": "Not every shared transaction it counts could be loaded, so this may be incomplete.",
       "targetDate": "Target date: {{date}}",
       "contributionsTitle": "Contributions",

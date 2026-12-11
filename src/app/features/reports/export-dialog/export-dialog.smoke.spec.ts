@@ -74,8 +74,9 @@ describe('ExportDialogComponent report PDF (emulator smoke test)', () => {
     };
 
     const dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
-    const exportService = jasmine.createSpyObj('ExportService', ['exportToPDF']);
+    const exportService = jasmine.createSpyObj('ExportService', ['exportToPDF', 'pdfPeriod']);
     exportService.exportToPDF.and.returnValue(Promise.resolve(new Blob(['pdf'], { type: 'application/pdf' })));
+    exportService.pdfPeriod.and.returnValue('PDF-PERIOD');
     exportService.downloadBlobWithPicker =
       jasmine.createSpy('downloadBlobWithPicker').and.returnValue(Promise.resolve(true));
 
@@ -92,7 +93,14 @@ describe('ExportDialogComponent report PDF (emulator smoke test)', () => {
         { provide: StorageService, useValue: {} },
         { provide: ReceiptQuotaService, useValue: { invalidateCount: () => undefined } },
         CurrencyService,
-        { provide: TranslationService, useValue: { t: (key: string) => key, getIntlLocale: () => 'en-US' } },
+        {
+          provide: TranslationService,
+          useValue: {
+            t: (key: string, params?: Record<string, string | number>) =>
+              key === 'common.dateRange' ? `${key}:${JSON.stringify(params)}` : key,
+            getIntlLocale: () => 'en-US',
+          },
+        },
         { provide: MatDialogRef, useValue: dialogRef },
         { provide: MAT_DIALOG_DATA, useValue: dialogData },
         { provide: ExportService, useValue: exportService },

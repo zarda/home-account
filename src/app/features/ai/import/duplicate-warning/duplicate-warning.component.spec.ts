@@ -1,14 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { NO_ERRORS_SCHEMA, WritableSignal, signal } from '@angular/core';
 
 import { DuplicateWarningComponent, DuplicateInfo } from './duplicate-warning.component';
-import { CategorizedImportTransaction, DuplicateCheck } from '../../../../models';
+import { CategorizedImportTransaction, DuplicateCheck, User } from '../../../../models';
 import en from '../../../../../assets/i18n/en.json';
 import ja from '../../../../../assets/i18n/ja.json';
 import tc from '../../../../../assets/i18n/tc.json';
 import { CurrencyService } from '../../../../core/services/currency.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { LocaleFormatService } from '../../../../core/services/locale-format.service';
+import { AuthService } from '../../../../core/services/auth.service';
 import {
   createLocaleFormatStub,
   createTranslationStub,
@@ -53,7 +54,7 @@ describe('DuplicateWarningComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [DuplicateWarningComponent],
-      providers: [provideNoMotion()],
+      providers: [{ provide: AuthService, useValue: { currentUser: signal<User | null>(null) } }, provideNoMotion()],
       schemas: [NO_ERRORS_SCHEMA]
     })
       .overrideComponent(DuplicateWarningComponent, {
@@ -166,6 +167,7 @@ describe('DuplicateWarningComponent', () => {
 describe('DuplicateWarningComponent, through its own template', () => {
   let fixture: ComponentFixture<DuplicateWarningComponent>;
   let component: DuplicateWarningComponent;
+  let authUser: WritableSignal<User | null>;
 
   function txn(overrides: Partial<CategorizedImportTransaction> = {}): CategorizedImportTransaction {
     return {
@@ -197,9 +199,11 @@ describe('DuplicateWarningComponent, through its own template', () => {
     );
 
   beforeEach(async () => {
+    authUser = signal<User | null>(null);
     await TestBed.configureTestingModule({
       imports: [DuplicateWarningComponent],
       providers: [
+        { provide: AuthService, useValue: { currentUser: authUser } },
         {
           provide: CurrencyService,
           useValue: { formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}` },

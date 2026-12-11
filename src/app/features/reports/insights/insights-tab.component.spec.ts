@@ -238,6 +238,8 @@ describe('InsightsTabComponent', () => {
   });
 
   it('states the window it computed over', async () => {
+    (TestBed.inject(TranslationService) as unknown as { t: (key: string, params?: Record<string, string | number>) => string })
+      .t = catalogTranslator('en');
     await build(history());
     expect(component.windowLabel()).toContain('2026');
     expect(component.windowLabel()).toContain('–');

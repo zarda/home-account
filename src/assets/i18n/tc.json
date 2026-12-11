@@ -2034,7 +2034,6 @@
       "listIncomplete": "部分預算或目標無法載入，因此可能有所遺漏。",
       "budgetsTitle": "預算",
       "goalsTitle": "目標",
-      "window": "{{start}} 至 {{end}}",
       "incomplete": "無法載入所有計入的共享交易，因此可能不完整。",
       "targetDate": "目標日期：{{date}}",
       "contributionsTitle": "存入紀錄",

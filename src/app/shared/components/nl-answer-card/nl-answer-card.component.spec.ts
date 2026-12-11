@@ -44,13 +44,17 @@ describe('NlAnswerCardComponent', () => {
     currencyService.formatCurrency.and.callFake(
       (amount: number, code: string) => `${code} ${amount.toFixed(2)}`);
     const translationService = jasmine.createSpyObj('TranslationService', ['t']);
-    translationService.t.and.callFake((key: string) => key);
+    translationService.t.and.callFake((key: string, params?: Record<string, string | number>) =>
+      key === 'common.dateRange' ? catalogTranslator('en')(key, params) : key);
     /**
      * Formats by local parts (dayKey), not toISOString(), so the calendar date
-     * a case asserts never shifts a day with the runner's timezone.
+     * a case asserts never shifts a day with the runner's timezone. A range is
+     * its two days through the language's pattern, as the real service joins it.
      */
-    const dateFormatService = jasmine.createSpyObj('DateFormatService', ['formatDate']);
+    const dateFormatService = jasmine.createSpyObj('DateFormatService', ['formatDate', 'formatRange']);
     dateFormatService.formatDate.and.callFake((d: Date) => dayKey(d));
+    dateFormatService.formatRange.and.callFake((start: Date, end: Date) =>
+      translationService.t('common.dateRange', { start: dayKey(start), end: dayKey(end) }));
 
     await TestBed.configureTestingModule({
       imports: [NlAnswerCardComponent],
@@ -163,12 +167,12 @@ describe('NlAnswerCardComponent', () => {
       'View matching transactions (2026-07-01 – 2026-07-31)',
     ],
     ja: [
-      '該当する取引を表示（支出合計、2026-06-01 – 2026-06-30）',
-      '該当する取引を表示（2026-07-01 – 2026-07-31）',
+      '該当する取引を表示（支出合計、2026-06-01〜2026-06-30）',
+      '該当する取引を表示（2026-07-01〜2026-07-31）',
     ],
     tc: [
-      '查看符合的交易（支出總額，2026-06-01 – 2026-06-30）',
-      '查看符合的交易（2026-07-01 – 2026-07-31）',
+      '查看符合的交易（支出總額，2026-06-01 至 2026-06-30）',
+      '查看符合的交易（2026-07-01 至 2026-07-31）',
     ],
   } as const;
   for (const locale of ['en', 'ja', 'tc'] as const) {
@@ -197,7 +201,9 @@ describe('NlAnswerCardComponent', () => {
         expect(holdsShownWords(name, shown, locale)).withContext(`"${name}" holds "${shown}" whole`).toBeTrue();
         return name;
       };
-      const names = [nameOf(sum, '2026-06-01 – 2026-06-30'), nameOf(count, '2026-07-01 – 2026-07-31')];
+      const june = t('common.dateRange', { start: '2026-06-01', end: '2026-06-30' });
+      const july = t('common.dateRange', { start: '2026-07-01', end: '2026-07-31' });
+      const names = [nameOf(sum, june), nameOf(count, july)];
 
       expect(names[0]).withContext(`"${names[0]}" names the answer`).toContain(t('aiSearch.answerSum'));
       const countLabel = t('aiSearch.answerCount');
@@ -206,8 +212,8 @@ describe('NlAnswerCardComponent', () => {
         .toBe(times(shown, countLabel));
       expect(names).withContext('pinned').toEqual([...viewNames[locale]]);
       expect(names).toEqual([
-        t('aiSearch.viewTransactionsFor', { answer: t('aiSearch.answerSum'), period: '2026-06-01 – 2026-06-30' }),
-        t('aiSearch.viewTransactionsIn', { period: '2026-07-01 – 2026-07-31' }),
+        t('aiSearch.viewTransactionsFor', { answer: t('aiSearch.answerSum'), period: june }),
+        t('aiSearch.viewTransactionsIn', { period: july }),
       ]);
     });
   }

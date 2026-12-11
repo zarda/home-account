@@ -95,8 +95,8 @@ interface BudgetView extends PlanView, Progress {
   amount: string;
   /** How near its limit the budget is, by its own alert threshold (the personal card's rule); null below it. */
   severity: BudgetAlertSeverity | null;
-  /** The dates the budget counts now; null when it has none. */
-  window: { start: string; end: string } | null;
+  /** The dates the budget counts now, as the Date format's range; null when it has none. */
+  window: string | null;
   atTodaysRate: boolean;
   incomplete: boolean;
 }
@@ -339,10 +339,7 @@ export class HouseholdPlansComponent {
         amount: format(budget.amount),
         severity: getBudgetAlertSeverity(fraction * 100, thresholdOf(budget.alertThreshold)),
         ...progress(fraction),
-        window: window && {
-          start: this.dateFormat.formatDate(window.start),
-          end: this.dateFormat.formatDate(window.end)
-        },
+        window: window ? this.dateFormat.formatRange(window.start, window.end) || null : null,
         atTodaysRate,
         incomplete
       };

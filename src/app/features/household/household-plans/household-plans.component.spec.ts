@@ -32,6 +32,7 @@ import {
   channels,
   createTranslationStub,
   createUser,
+  echoTranslation,
   holdsShownWords,
   paintedBackground,
   provideNoMotion,
@@ -53,6 +54,12 @@ import { Household, HouseholdBudget, HouseholdContribution, HouseholdGoal, House
 import { PLAN_AUDIT_THEMES } from './household-plan-dialog.testing';
 
 const GEN = Timestamp.fromMillis(1_700_000_000_000);
+
+/** The stand-in Date format: a day by its local parts, unpadded, so a case reads which day it was handed. */
+function localDay(date: Date | Timestamp): string {
+  const day = date instanceof Date ? date : date.toDate();
+  return `${day.getFullYear()}-${day.getMonth() + 1}-${day.getDate()}`;
+}
 
 /** The household the page shows throughout, unless a test moves it. */
 const HOME: Household = { id: 'h1', name: 'Home', ownerId: 'me', createdAt: GEN };
@@ -215,10 +222,9 @@ describe('HouseholdPlansComponent', () => {
         {
           provide: DateFormatService,
           useValue: {
-            formatDate: (date: Date | Timestamp) => {
-              const day = date instanceof Date ? date : date.toDate();
-              return `${day.getFullYear()}-${day.getMonth() + 1}-${day.getDate()}`;
-            }
+            formatDate: localDay,
+            formatRange: (start: Date | Timestamp, end: Date | Timestamp) =>
+              echoTranslation('common.dateRange', { start: localDay(start), end: localDay(end) })
           }
         },
         { provide: TranslationService, useValue: createTranslationStub() }
@@ -254,7 +260,7 @@ describe('HouseholdPlansComponent', () => {
       expect(text(card?.querySelector('.plan-percent'))).toBe('38%');
       expect(text(card?.querySelector('.plan-period'))).toBe('transactions.monthly');
       expect(text(card?.querySelector('.plan-window')))
-        .toBe('household.plans.window:{"start":"2026-9-1","end":"2026-9-30"}');
+        .toBe('common.dateRange:{"start":"2026-9-1","end":"2026-9-30"}');
 
       const bar = card?.querySelector<HTMLElement>('mat-progress-bar');
       expect(bar?.getAttribute('role')).toBe('progressbar');

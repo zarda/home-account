@@ -40,10 +40,17 @@ export class NlAnswerCardComponent {
     this.viewTransactions.emit(this.answer().scope);
   }
 
+  /**
+   * The period an answer covers: a closed one as the Date format's range, an
+   * open end as an ellipsis inside the language's own range pattern.
+   */
   periodLabel(filters: TransactionFilters): string {
+    if (filters.startDate && filters.endDate) {
+      return this.dateFormatService.formatRange(filters.startDate, filters.endDate);
+    }
     const start = filters.startDate ? this.dateFormatService.formatDate(filters.startDate) : '…';
     const end = filters.endDate ? this.dateFormatService.formatDate(filters.endDate) : '…';
-    return `${start} – ${end}`;
+    return this.translationService.t('common.dateRange', { start, end });
   }
 
   formatComputedAt(date: Date): string {

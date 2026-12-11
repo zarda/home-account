@@ -3,7 +3,7 @@ import type { jsPDF } from 'jspdf';
 import type { DeletionStep } from './account-deletion.service';
 import { CategoryService } from './category.service';
 import { CurrencyService } from './currency.service';
-import { LocaleFormatService } from './locale-format.service';
+import { DateFormatService } from './date-format.service';
 import { TranslationService } from './translation.service';
 import { readCurrencyCode } from '../utils/receipt-extraction.utils';
 import {
@@ -200,7 +200,19 @@ export class ExportService {
   private categoryService = inject(CategoryService);
   private currencyService = inject(CurrencyService);
   private translationService = inject(TranslationService);
-  private localeFormat = inject(LocaleFormatService);
+  private dateFormat = inject(DateFormatService);
+
+  /**
+   * A PDF's period line: its two local days as the account's Date format
+   * writes them, around an ASCII hyphen rather than the language's range
+   * pattern, because the face a PDF falls back to offline cannot draw the
+   * pattern's 〜 or 至. One local day reads as that one date.
+   */
+  pdfPeriod(start: Date, end: Date): string {
+    const first = this.dateFormat.formatDate(start);
+    const last = this.dateFormat.formatDate(end);
+    return dayKey(start) === dayKey(end) ? first : `${first} - ${last}`;
+  }
 
   /** Convert ArrayBuffer to base64 string (handles large binary data) */
   private arrayBufferToBase64(buffer: ArrayBuffer): string {
@@ -500,7 +512,7 @@ export class ExportService {
   /** Page number and generation date, centred at the foot of every page. */
   private stampPageFooters(doc: jsPDF, pageWidth: number, pageHeight: number): void {
     const pageCount = doc.getNumberOfPages();
-    const generatedDate = this.localeFormat.formatDate(new Date(), 'short');
+    const generatedDate = this.dateFormat.formatDate(new Date());
 
     for (let i = 1; i <= pageCount; i++) {
       doc.setPage(i);
@@ -589,7 +601,7 @@ export class ExportService {
       const transactionData = report.transactions.map(t => {
         const category = report.categories.find(c => c.id === t.categoryId);
         return [
-          this.localeFormat.formatDate(t.date, 'short'),
+          this.dateFormat.formatDate(t.date),
           t.type === 'income' ? '+' : '-',
           this.getCategoryName(category),
           t.description.substring(0, 30),
@@ -612,7 +624,7 @@ export class ExportService {
     }
 
     const pageCount = doc.getNumberOfPages();
-    const generatedDate = this.localeFormat.formatDate(new Date(), 'short');
+    const generatedDate = this.dateFormat.formatDate(new Date());
     for (let i = 1; i <= pageCount; i++) {
       doc.setPage(i);
       doc.setFontSize(8);

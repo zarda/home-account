@@ -119,7 +119,13 @@ describe('SearchAnswerHistoryComponent (emulator smoke test)', () => {
             formatCurrency: (value: number, code: string) => `${code} ${value.toFixed(2)}`,
           },
         },
-        { provide: DateFormatService, useValue: { formatDate: (d: Date) => dayKey(d) } },
+        {
+          provide: DateFormatService,
+          useValue: {
+            formatDate: (d: Date) => dayKey(d),
+            formatRange: (start: Date, end: Date) => `${dayKey(start)} – ${dayKey(end)}`,
+          },
+        },
         { provide: AIStrategyService, useValue: { canUseCloud: () => false } },
         { provide: CloudLLMProviderService, useValue: {} },
         { provide: PwaService, useValue: { isOnline: () => true } },

@@ -102,8 +102,12 @@ describe('AiSearchDialogComponent', () => {
       'common.income': 'Income',
     };
     translationService.t.and.callFake((key: string) => translations[key] ?? key);
-    const dateFormatService = jasmine.createSpyObj('DateFormatService', ['formatDate']);
+    const dateFormatService = jasmine.createSpyObj('DateFormatService', ['formatDate', 'formatRange']);
     dateFormatService.formatDate.and.callFake((d: Date) => d.toISOString().slice(0, 10));
+    dateFormatService.formatRange.and.callFake((start: Date, end: Date) => translationService.t('common.dateRange', {
+      start: dateFormatService.formatDate(start),
+      end: dateFormatService.formatDate(end),
+    }));
 
     await TestBed.configureTestingModule({
       imports: [AiSearchDialogComponent],

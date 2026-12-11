@@ -29,7 +29,7 @@ import { PeriodTotalsService } from '../../core/services/period-totals.service';
 import { AuthService } from '../../core/services/auth.service';
 import { CategoryService } from '../../core/services/category.service';
 import { CurrencyService } from '../../core/services/currency.service';
-import { LocaleFormatService } from '../../core/services/locale-format.service';
+import { DateFormatService } from '../../core/services/date-format.service';
 import { PendingFiltersService } from '../../core/services/pending-filters.service';
 import { Transaction, TransactionFilters, Category, baseCurrencyOf } from '../../models';
 import { injectIsMobileViewport } from '../../core/layout/viewport';
@@ -112,7 +112,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   private authService = inject(AuthService);
   private categoryService = inject(CategoryService);
   private currencyService = inject(CurrencyService);
-  private localeFormat = inject(LocaleFormatService);
+  private dateFormat = inject(DateFormatService);
   private dialog = inject(MatDialog);
   private quickAdd = inject(QuickAddService);
   private route = inject(ActivatedRoute);
@@ -254,13 +254,15 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   private baseCurrency = computed(() => baseCurrencyOf(this.authService.currentUser()));
 
   /**
-   * Which range the mobile figures describe. Rendered only when the filter
-   * carries both bounds — an open-ended or show-all set has no honest range
-   * caption, and the figures are still correct without one.
+   * Which range the mobile figures describe, its two dates written as the
+   * filters' From and To write them (the account's Date format). Rendered
+   * only when the filter carries both bounds — an open-ended or show-all set
+   * has no honest range caption, and the figures are still correct without
+   * one.
    */
   readonly periodCaption = computed(() => {
     const { startDate, endDate } = this.currentFilters();
-    return startDate && endDate ? this.localeFormat.formatRange(startDate, endDate, 'medium') : '';
+    return startDate && endDate ? this.dateFormat.formatRange(startDate, endDate) : '';
   });
 
   expenseCategories = this.categoryService.expenseCategories;
