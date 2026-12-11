@@ -62,7 +62,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0055](0055-the-active-route-is-announced-not-only-coloured.md) | The active route is announced, not only coloured | Accepted; landmark gap closed by 0165 | 2026-08-17 |
 | [0056](0056-a-permission-the-rules-grant-has-a-door-in-the-ui.md) | A permission the rules grant has a door in the UI | Accepted | 2026-08-17 |
 | [0057](0057-a-replayed-answer-enumerates-and-reports.md) | A replayed answer enumerates, and reports | Accepted | 2026-08-19 |
-| [0058](0058-a-formatted-date-follows-the-chosen-language.md) | A formatted date follows the chosen language | Accepted; pipe-ban gap closed by 0145, time-formatting gap by 0171; amended by 0182 | 2026-08-19 |
+| [0058](0058-a-formatted-date-follows-the-chosen-language.md) | A formatted date follows the chosen language | Accepted; pipe-ban gap closed by 0145, time-formatting gap by 0171; amended by 0182 and 0229 | 2026-08-19 |
 | [0059](0059-one-mapper-builds-every-imported-transaction.md) | One mapper builds every imported transaction | Accepted; amends 0011 and closes a gap of it; Category and tag-separator gaps closed by 0150, originalText gap by 0170 | 2026-08-20 |
 | [0060](0060-a-confirmed-import-keeps-its-photos-and-names-its-source.md) | A confirmed import keeps its photos and names its source | Accepted; split parts excepted by 0106; provenance extended by 0065; offline-queue gap closed by 0142 | 2026-08-20 |
 | [0061](0061-a-period-total-is-swept-exact-or-shown-absent.md) | A period total is swept exact, or shown absent | Accepted; inline-retry gap closed by 0165, dashboard-fold gap by 0171 | 2026-08-21 |
@@ -233,6 +233,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0226](0226-a-share-of-a-total-is-written-one-way-and-a-share-above-nothing-never-reads-0.md) | A share of a total is written one way, and a share above nothing never reads 0% | Accepted | 2026-12-11 |
 | [0227](0227-the-last-language-asked-for-is-the-one-shown.md) | The last language asked for is the one shown | Accepted; follows row A102 of 0207 | 2026-12-11 |
 | [0228](0228-a-list-and-a-rows-name-take-their-separators-from-the-catalog-and-a-notice-names-a-section-by-its-label.md) | A list and a row's name take their separators from the catalog, and a notice names a section by its label | Accepted | 2026-12-11 |
+| [0229](0229-a-numeric-date-follows-the-date-format-wherever-it-stands.md) | A numeric date follows the Date format wherever it stands | Accepted; amends 0058; retires a key 0182 names | 2026-12-11 |
 
 ## What belongs here
 
