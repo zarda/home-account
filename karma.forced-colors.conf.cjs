@@ -3,12 +3,17 @@
  * forced colours (`*.forced-colors.spec.ts`). Given `--karma-config`, the
  * Angular builder starts from nothing, so this is a copy of its built-in
  * configuration (`getBuiltInKarmaConfig` in @angular/build's
- * src/builders/karma/karma-config.js) with one browser in place of its
- * launchers: ChromeHeadless started with `--force-high-contrast`, which turns
- * `(forced-colors: active)` on in ChromeHeadless on macOS (so does
- * `--blink-settings=inForcedColors=true`); `--force-prefers-contrast` and
- * `--enable-features=ForcedColors` turn nothing on. Local only, like
- * `test:ios`: `test:ci` leaves these specs out.
+ * src/builders/karma/karma-config.js) with two differences. One browser
+ * stands in place of its launchers: ChromeHeadless started with
+ * `--force-high-contrast`, which turns `(forced-colors: active)` on in
+ * ChromeHeadless on macOS (so does `--blink-settings=inForcedColors=true`);
+ * `--force-prefers-contrast` and `--enable-features=ForcedColors` turn
+ * nothing on. And `reporters` leaves `kjhtml` out, as `angular.json`'s test
+ * options do for every run: the builder hands its own `reporters` to Karma
+ * over this file's, so the list here only says what a run gets. The
+ * reporter's plugin stays loaded, for a run that asks for
+ * `--reporters=progress,kjhtml`. Local only, like `test:ios`: `test:ci`
+ * leaves these specs out.
  */
 const path = require('node:path');
 
@@ -27,7 +32,7 @@ module.exports = config => {
       subdir: '.',
       reporters: [{ type: 'html' }, { type: 'text-summary' }],
     },
-    reporters: ['progress', 'kjhtml'],
+    reporters: ['progress'],
     browsers: ['ChromeHeadlessForcedColors'],
     customLaunchers: {
       ChromeHeadlessForcedColors: {

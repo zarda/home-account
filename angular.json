@@ -189,6 +189,9 @@
               "@angular/localize/init"
             ],
             "tsConfig": "tsconfig.spec.json",
+            "reporters": [
+              "progress"
+            ],
             "inlineStyleLanguage": "scss",
             "assets": [
               {
@@ -202,7 +205,8 @@
               }
             ],
             "styles": [
-              "src/styles.scss"
+              "src/styles.scss",
+              "src/app/core/services/testing/test-page.scss"
             ],
             "externalDependencies": [
               "node:fs",
