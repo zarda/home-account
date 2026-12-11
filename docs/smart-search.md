@@ -23,7 +23,7 @@ budget catalogs (names and ids only) — and gets back either
 | Intent | What happens |
 |---|---|
 | `filter` | The interpreted filters are shown as chips for confirmation; **Apply** hands them to the transactions page |
-| `aggregate` | The app fetches the resolved date range and computes the figure locally: `count`, `sum`, `average`, `max`/`min` (with the extreme row), or `topCategories` (each category rolled up to its parent, totals rounded to the cent, largest first, an exact tie by category id) |
+| `aggregate` | The app fetches the resolved date range and computes the figure locally: `count`, `sum` and `average` (each rounded to the cent), `max`/`min` (with the extreme row), or `topCategories` (each category rolled up to its parent, totals rounded to the cent, largest first, an exact tie by category id) |
 
 No transaction data goes to the model with the question, and no figure in an
 answer comes from the model. The interpretation is validated before use
@@ -51,6 +51,15 @@ rounded groups on its next refresh
 A question that names neither income nor spending adds both into one total
 per category. Only a category of type `both` can hold both, and no default
 category has that type.
+
+**A sum and an average are stored to the cent.** Both are rounded with
+`roundMoney` before the answer is returned, as the top categories' totals
+are, so a live search and a Refresh over the same rows store the same
+figure: 32.50 and 27.99 store 60.49, never 60.489999999999995. A record
+stored before the rounding takes it on its next Refresh. `max` and `min`
+are one row's own amount and are not rounded. A base currency with no minor
+unit stores hundredths all the same, and shows its own decimals
+([ADR 0231](ADR/0231-a-stored-sum-or-average-is-rounded-to-the-cent.md)).
 
 **The category catalog is loaded where a search runs.** A search reads the
 catalog to interpret the question, to take a category's children into its

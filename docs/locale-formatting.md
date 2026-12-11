@@ -90,6 +90,20 @@ Country and Recurring all read it, the templates through the `localeShare`
 pipe ([ADR 0226](ADR/0226-a-share-of-a-total-is-written-one-way-and-a-share-above-nothing-never-reads-0.md)). The exported files' tables and an insight's
 sentence keep their own figures.
 
+### A side's figure carries its sign joined
+
+`signedFigure(sign, amount, figure)` in `core/utils/money-display.utils.ts`
+writes a figure that stands for one side, income or expenses: the sign, a
+WORD JOINER (U+2060), then the figure as `formatCurrency` wrote it, so no
+line breaks after the sign. A zero carries no sign, so an empty side reads
+a bare zero. A figure that already starts with a minus keeps its own,
+joined through `pinLeadingMinus`, and takes no second sign. The import's
+summary step, Import History's totals and the duplicate warning's rows read
+it; the summary's figures carry `appFitText`, since a figure that cannot
+break after its sign must fit its card
+([ADR 0230](ADR/0230-a-sides-figure-carries-its-sign-joined-and-a-zero-carries-none.md)).
+The list rows' `signedAmountText` still writes its sign with no joiner.
+
 ### Times take the locale's own clock
 
 `formatTime` renders the hour and minute in the active language's convention
@@ -383,7 +397,9 @@ formatting that is *stored or matched against* does not.
 Reach for `LocaleFormatService`, or its pipes in a template. A date in
 figures, alone, as a range or beside a time, goes through `DateFormatService`
 instead, so it reads as the filters do; a share goes through `formatShare`
-or `localeShare`, never `localeNumber` and a `%`. If you find
+or `localeShare`, never `localeNumber` and a `%`; a figure signed by its
+side goes through `signedFigure`, never a `+` or `-` written before an
+interpolation. If you find
 yourself writing `toLocaleDateString()`, `toLocaleTimeString()`,
 `toLocaleString()` or a `new Intl.…` in feature code, the question is which
 of the two kinds above it is. Rendered values belong here. Stored or matched

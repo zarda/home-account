@@ -248,6 +248,16 @@ record with no rows reads *$0.00* on both sides rather than *+$0.00* and
 [ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md)).
 See [receipt-import.md](receipt-import.md#failure-surfacing).
 
+The summary step, before the write, sums the selected rows the same way:
+an income card and an expense card, a line per currency in the order the
+currencies were first seen, and a side with nothing on it one line, a bare
+zero in the account's base currency. On both the summary and the history
+card each line is signed through `signedFigure`, `+` for income and `-` for
+expenses, joined to its figure by a word joiner so a narrow card cannot
+break after the sign, and a zero is never signed. The summary's figures
+carry `appFitText` and scale down before they would leave their card
+([ADR 0230](ADR/0230-a-sides-figure-carries-its-sign-joined-and-a-zero-carries-none.md)).
+
 ## What a row's grades claim, door by door
 
 A grade says what the door that produced the row can vouch for, and no more
