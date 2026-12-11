@@ -894,6 +894,20 @@ describe('AuthService', () => {
       expect(service.currentUser()!.preferences.language).toBe('ja');
     });
 
+    it('seeds the degraded fallback profile under a Japanese browser with ja before any catalog has landed', async () => {
+      translation.detectedBrowserLocale = 'ja';
+      translation.requestedLocale.set('ja');
+      signedInAs(UID);
+
+      const pending = listenerCallback()({ uid: UID } as FirebaseUser);
+      rejectRead(new Error('offline'));
+      await pending;
+
+      expect(translation.currentLocale()).withContext('nothing has landed yet').toBe('en');
+      expect(service.profileDegraded()).toBeTrue();
+      expect(service.currentUser()!.preferences.language).toBe('ja');
+    });
+
     it('re-arms for the account that replaced the one whose read it abandoned', async () => {
       startRetryFor(UID);
 
