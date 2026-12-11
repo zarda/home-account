@@ -489,6 +489,70 @@ describe('TranslationService', () => {
       expectOnScreen('en', 'English', 'en');
     });
 
+    async function endsInTheKeptCatalog(order: 'ja first' | 'en first'): Promise<void> {
+      spyOn(console, 'error');
+      browserSays('ja-JP');
+      let started = false;
+      const init = service.init().then(() => { started = true; });
+      const ja = httpMock.expectOne(url('ja'));
+      const sync = service.syncFromDatabase('en');
+      const en = httpMock.expectOne(url('en'));
+
+      if (order === 'ja first') {
+        ja.flush(JA);
+        await settle();
+        en.error(new ProgressEvent('error'));
+      } else {
+        en.error(new ProgressEvent('error'));
+        await settle();
+        ja.flush(JA);
+      }
+      await Promise.all([init, sync]);
+
+      expect(started).withContext('init resolved').toBeTrue();
+      expect(service.isLoaded()).withContext('a catalog applied').toBeTrue();
+      expectOnScreen('ja', '日本語', 'ja');
+      expect(service.requestedLocale()).withContext('the language last asked for').toBe('ja');
+      httpMock.expectNone(url('en'));
+
+      const again = service.syncFromDatabase('en');
+      httpMock.expectOne(url('en')).flush(EN);
+      await again;
+      expectOnScreen('en', 'English', 'en');
+    }
+
+    it('shows the overtaken Japanese catalog when the newest request, for English, fails after ja.json landed, and asks for English again on the next sync', async () => {
+      await endsInTheKeptCatalog('ja first');
+    });
+
+    it('shows the overtaken Japanese catalog when the newest request, for English, fails before ja.json lands, and asks for English again on the next sync', async () => {
+      await endsInTheKeptCatalog('en first');
+    });
+
+    it('does not show an overtaken catalog over a newest request that succeeded', async () => {
+      browserSays('ja-JP');
+      const init = service.init();
+      const ja = httpMock.expectOne(url('ja'));
+      const sync = service.syncFromDatabase('en');
+      const en = httpMock.expectOne(url('en'));
+
+      ja.flush(JA);
+      await settle();
+      en.flush(EN);
+      await Promise.all([init, sync]);
+      expectOnScreen('en', 'English', 'en');
+
+      spyOn(console, 'error');
+      const failed = service.syncFromDatabase('tc');
+      httpMock.expectOne(url('tc')).error(new ProgressEvent('error'));
+      await settle();
+      httpMock.expectOne(url('en')).error(new ProgressEvent('error'));
+      await failed;
+
+      expectOnScreen('en', 'English', 'en');
+      expect(service.requestedLocale()).withContext('the language last asked for').toBe('en');
+    });
+
     async function threeRequests(order: ('ja' | 'tc' | 'en')[]): Promise<void> {
       let resolved = false;
       const first = service.setLocale('ja').then(() => { resolved = true; });
