@@ -5,6 +5,7 @@ import { of, EMPTY, Subject, firstValueFrom } from 'rxjs';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { Timestamp } from '@angular/fire/firestore';
+import { By } from '@angular/platform-browser';
 import { provideAppDialogs } from '../../../../core/config/dialog.config';
 
 import { FAILURE_SENTENCE_KEYS, ImportHistoryComponent, OWN_SENTENCE_KEYS } from './import-history.component';
@@ -12,6 +13,8 @@ import { ROW_FAILURE_KEYS, WHOLE_IMPORT_FAILURE_KEYS } from '../../../../core/ut
 import { classifyReceiptFailure, provenanceOf } from '../../../../core/services/receipt-attempt.service';
 import { AI_CLOUD_UNAVAILABLE, ReceiptProcessingError } from '../../../../core/utils/ai-error.utils';
 import en from '../../../../../assets/i18n/en.json';
+import { FitTextDirective } from '../../../../shared/directives/fit-text.directive';
+import { FitTextRegistry } from '../../../../shared/directives/fit-text.registry';
 import { ImportHistoryService } from '../../../../core/services/import-history.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { AnnouncerService } from '../../../../core/services/announcer.service';
@@ -1583,6 +1586,139 @@ describe("ImportHistoryComponent, a record's actions as the card narrows at the 
       expect(splitLabel).withContext('card widths at which the Delete label is on more than one line').toEqual([]);
       expect(pastTheCard).withContext('card widths at which an action runs past the card').toEqual([]);
       expect(scrolls).withContext('card widths at which the card scrolls sideways').toEqual([]);
+    });
+  }
+});
+
+describe("ImportHistoryComponent, a record's signed totals as the card narrows at the largest text size (real template)", () => {
+  let host: HTMLElement | undefined;
+  let fixture: ComponentFixture<ImportHistoryComponent>;
+
+  const face = "Verdana, 'DejaVu Sans', sans-serif";
+  const FLOOR_PX = 12;
+  const WIDEST_CARD_SWEPT = 1400;
+  const STEP = 8;
+
+  const INTL = { en: 'en-US', ja: 'ja-JP', tc: 'zh-TW' } as const;
+
+  const record: ImportHistory = {
+    id: 'import1',
+    userId: 'user1',
+    importedAt: { toDate: () => new Date(2026, 10, 19, 11, 23) } as Timestamp,
+    source: 'csv',
+    fileType: 'generic_csv',
+    fileName: 'statement.csv',
+    fileSize: 2048,
+    transactionCount: 3,
+    successCount: 3,
+    skippedCount: 0,
+    errorCount: 0,
+    totalIncome: 78000,
+    totalExpenses: 25200,
+    totalsByCurrency: [{ currency: 'USD', income: 78000, expenses: 25200 }],
+    duplicatesSkipped: 0,
+    status: 'completed',
+  };
+
+  beforeEach(async () => {
+    const historyService = jasmine.createSpyObj('ImportHistoryService', ['getImportHistory']);
+    historyService.getImportHistory.and.returnValue(of([record]));
+
+    await TestBed.configureTestingModule({
+      imports: [ImportHistoryComponent],
+      providers: [
+        { provide: ImportHistoryService, useValue: historyService },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY }) },
+        { provide: CurrencyService, useValue: currencyStub },
+        { provide: AuthService, useValue: authStub },
+        provideNoMotion()
+      ]
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    document.documentElement.style.removeProperty('--app-font-scale');
+    host?.remove();
+  });
+
+  /** Marks one figure for the directive and runs its pass now, as a resize would on the next frame. */
+  function fit(value: HTMLElement): void {
+    const directive = fixture.debugElement
+      .queryAll(By.directive(FitTextDirective))
+      .find(found => found.nativeElement === value)
+      ?.injector.get(FitTextDirective);
+    expect(directive).withContext('appFitText on the figure').toBeTruthy();
+    if (!directive) return;
+    const registry = TestBed.inject(FitTextRegistry);
+    registry.markDirty(directive);
+    registry.flush();
+  }
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`keeps each signed total on one line inside its box, its sign beside its first digit, at every width above the directive's 12px floor, and where a figure too long for the box at 12px can still break, in ${locale}`, () => {
+      document.documentElement.style.setProperty('--app-font-scale', '1.3');
+      const format = new Intl.NumberFormat(INTL[locale], { style: 'currency', currency: 'USD' });
+      TestBed.overrideProvider(CurrencyService, { useValue: { formatCurrency: (amount: number) => format.format(amount) } });
+      TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+      fixture = TestBed.createComponent(ImportHistoryComponent);
+      host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.fontFamily = face;
+      for (const token of ['--mat-sys-title-large-font', '--mat-sys-body-medium-font', '--mat-sys-label-large-font']) {
+        host.style.setProperty(token, face);
+      }
+      document.body.appendChild(host);
+      fixture.detectChanges();
+
+      const card = host.querySelector('.history-item') as HTMLElement;
+      const boxes = (['income', 'expense'] as const).map(side => {
+        const box = host!.querySelector<HTMLElement>(`.stat.${side}`);
+        const value = box?.querySelector<HTMLElement>('.value');
+        expect(value).withContext(`the ${side} figure`).not.toBeNull();
+        return { side, box: box!, value: value! };
+      });
+      expect(boxes[0].value.textContent?.trim()).withContext('the income figure, signed and joined').toBe(`+\u2060${format.format(78000)}`);
+      expect(boxes[1].value.textContent?.trim()).withContext('the expense figure, signed and joined').toBe(`-\u2060${format.format(25200)}`);
+
+      const sizes = boxes.map(() => [] as number[]);
+      const floorAt: (number | null)[] = boxes.map(() => null);
+      const widestOverridden: boolean[] = [];
+      for (let cardWidth = WIDEST_CARD_SWEPT; cardWidth >= 2 * STEP; cardWidth -= STEP) {
+        host.style.width = `${cardWidth}px`;
+        boxes.forEach(({ side, box, value }, index) => {
+          if (floorAt[index] !== null) return;
+          fit(value);
+          const fontPx = parseFloat(getComputedStyle(value).fontSize);
+          sizes[index].push(fontPx);
+          if (sizes[index].length === 1) widestOverridden[index] = value.style.fontSize !== '';
+          if (fontPx <= FLOOR_PX) {
+            floorAt[index] = cardWidth;
+            return;
+          }
+
+          const at = `${locale} ${side} at ${cardWidth}px, ${fontPx}px type`;
+          expect(textLines(value)).withContext(`${at}: one line`).toBe(1);
+          const range = document.createRange();
+          range.selectNodeContents(value);
+          const text = range.getBoundingClientRect();
+          const bounds = box.getBoundingClientRect();
+          expect(text.right).withContext(`${at}: the figure ends inside its box`).toBeLessThanOrEqual(bounds.right + 1);
+          expect(text.left).withContext(`${at}: the figure starts inside its box`).toBeGreaterThanOrEqual(bounds.left - 1);
+          expect(value.textContent?.trim()[0]).withContext(`${at}: the sign leads the figure`).toBe(side === 'income' ? '+' : '-');
+          expect(value.textContent?.trim()[1]).withContext(`${at}: the sign joined to its first digit`).toBe('\u2060');
+          expect(card.scrollWidth).withContext(`${at}: the card does not scroll sideways`).toBeLessThanOrEqual(card.clientWidth + 1);
+        });
+        if (floorAt.every(at => at !== null)) break;
+      }
+
+      boxes.forEach(({ side }, index) => {
+        const widest = sizes[index][0];
+        const narrowest = Math.min(...sizes[index]);
+        expect(widestOverridden[index]).withContext(`${locale} ${side}: at the widest step the figure is the stylesheet's own size`).toBeFalse();
+        expect(narrowest).withContext(`${locale} ${side}: the figure scaled down as the card narrowed`).toBeLessThan(widest);
+      });
     });
   }
 });
