@@ -9,6 +9,8 @@ import { provideNativeDateAdapter } from '@angular/material/core';
 import { By } from '@angular/platform-browser';
 
 import { ImportWizardComponent } from './import-wizard.component';
+import { FitTextDirective } from '../../../../shared/directives/fit-text.directive';
+import { FitTextRegistry } from '../../../../shared/directives/fit-text.registry';
 import { FileDropzoneComponent } from '../file-dropzone/file-dropzone.component';
 import { withEveryCardShown } from '../transaction-preview-table/transaction-preview-table.testing';
 import { AIImportService, AI_QUEUED_OFFLINE, IMPORT_NOT_STARTED, IMPORT_READBACK_FAILED } from '../../../../core/services/ai-import.service';
@@ -842,6 +844,32 @@ describe('ImportWizardComponent', () => {
 
       expect(component.expenseLines()).toEqual(['-\u2060JPY 179']);
       expect(component.incomeLines()).toEqual(['USD 0']);
+    });
+
+    it('signs an expense-only batch\'s expense with a joiner after its minus, and leaves its income a bare zero', () => {
+      component.extractedTransactions.set([row({ id: 'lunch', currency: 'USD', amount: 52.5, type: 'expense' })]);
+
+      expect(component.expenseLines()).toEqual(['-\u2060USD 52.5']);
+      expect(component.incomeLines()).toEqual(['USD 0']);
+    });
+
+    it('signs an income-only batch\'s income with a joiner after its plus, and leaves its expense a bare zero', () => {
+      component.extractedTransactions.set([row({ id: 'pay', currency: 'USD', amount: 3000, type: 'income' })]);
+
+      expect(component.incomeLines()).toEqual(['+\u2060USD 3000']);
+      expect(component.expenseLines()).toEqual(['USD 0']);
+    });
+
+    it('signs every line of a side that is in more than one currency', () => {
+      component.extractedTransactions.set([
+        row({ id: 'usd', currency: 'USD', amount: 40, type: 'income' }),
+        row({ id: 'jpy', currency: 'JPY', amount: 500, type: 'income' }),
+        row({ id: 'twd', currency: 'TWD', amount: 215, type: 'expense' }),
+        row({ id: 'eur', currency: 'EUR', amount: 9.9, type: 'expense' }),
+      ]);
+
+      expect(component.incomeLines()).toEqual(['+\u2060USD 40', '+\u2060JPY 500']);
+      expect(component.expenseLines()).toEqual(['-\u2060TWD 215', '-\u2060EUR 9.9']);
     });
   });
 
@@ -4837,6 +4865,104 @@ describe('ImportWizardComponent', () => {
               await expectEachContrastScored(parts);
             });
           });
+        });
+      }
+    });
+
+    describe("the summary's signed figure, as its card narrows", () => {
+      const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+      const FLOOR_PX = 12;
+      const WIDEST_PX = 420;
+      const STEP_PX = 8;
+
+      /** A figure per language, formatted the way the account's own formatter writes it there. */
+      const FIGURES = {
+        en: { intl: 'en-CA', currency: 'USD', amount: 52.5 },
+        ja: { intl: 'ja-JP', currency: 'JPY', amount: 123456 },
+        tc: { intl: 'zh-TW', currency: 'TWD', amount: 9316 },
+      } as const;
+
+      const host = () => realFixture.nativeElement as HTMLElement;
+
+      /** The confirm step in `locale`'s words, one expense row on it, its figure written by `Intl` for that language. */
+      function confirmIn(locale: keyof typeof FIGURES): HTMLElement {
+        const { intl, currency, amount } = FIGURES[locale];
+        const translations = TestBed.inject(TranslationService) as unknown as TranslationStub;
+        mockTranslationService.t.and.callFake(catalogTranslator(locale));
+        translations.currentLocale.set(locale);
+        translations.translationsVersion.update(version => version + 1);
+        (TestBed.inject(CurrencyService) as unknown as { formatCurrency: (a: number, c: string) => string }).formatCurrency =
+          (a: number, c: string) => new Intl.NumberFormat(intl, { style: 'currency', currency: c }).format(a);
+
+        host().style.fontFamily = FACE;
+        for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-medium-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
+          host().style.setProperty(token, FACE);
+        }
+
+        const real = realFixture.componentInstance;
+        real.extractedTransactions.set([{ ...mockTransactions[0], id: 'lunch', type: 'expense', currency, amount }]);
+        const stepper = real.stepper;
+        stepper.linear = false;
+        stepper.selectedIndex = 3;
+        realFixture.detectChanges();
+
+        const card = host().querySelector<HTMLElement>('.confirm-step .expense-card');
+        expect(card).withContext('the expense card').not.toBeNull();
+        return card!;
+      }
+
+      /** Marks the card's figure for the directive and runs its pass now, as a resize would on the next frame. */
+      function fit(value: HTMLElement): void {
+        const directive = realFixture.debugElement
+          .queryAll(By.directive(FitTextDirective))
+          .find(found => found.nativeElement === value)
+          ?.injector.get(FitTextDirective);
+        expect(directive).withContext('appFitText on the figure').toBeTruthy();
+        if (!directive) return;
+        const registry = TestBed.inject(FitTextRegistry);
+        registry.markDirty(directive);
+        registry.flush();
+      }
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`keeps the figure on one line inside its card, its sign beside its first character, at every width above the floor, in ${locale}`, () => {
+          const card = confirmIn(locale);
+          const value = card.querySelector<HTMLElement>('.card-value');
+          const content = card.querySelector<HTMLElement>('.card-content');
+          expect(value && content).withContext('the figure and its column').toBeTruthy();
+          if (!value || !content) return;
+
+          const { intl, currency, amount } = FIGURES[locale];
+          const figure = new Intl.NumberFormat(intl, { style: 'currency', currency }).format(amount);
+          expect(value.textContent?.trim()).withContext('the figure, signed and joined').toBe(`-\u2060${figure}`);
+
+          let scaledAt: number | null = null;
+          let floorAt: number | null = null;
+          for (let width = WIDEST_PX; width >= 2 * STEP_PX; width -= STEP_PX) {
+            card.style.width = `${width}px`;
+            fit(value);
+
+            const fontPx = parseFloat(getComputedStyle(value).fontSize);
+            if (fontPx <= FLOOR_PX) {
+              floorAt = width;
+              break;
+            }
+            if (scaledAt === null && value.style.fontSize) scaledAt = width;
+
+            const at = `${locale} at ${width}px, ${fontPx}px type`;
+            expect(textLines(value)).withContext(`${at}: one line`).toBe(1);
+            const range = document.createRange();
+            range.selectNodeContents(value);
+            const text = range.getBoundingClientRect();
+            const column = content.getBoundingClientRect();
+            expect(text.right).withContext(`${at}: the figure ends inside its column`).toBeLessThanOrEqual(column.right + 1);
+            expect(text.left).withContext(`${at}: the figure starts inside its column`).toBeGreaterThanOrEqual(column.left - 1);
+            expect(value.scrollWidth).withContext(`${at}: nothing past the figure's own box`).toBeLessThanOrEqual(value.clientWidth + 1);
+            expect(value.textContent?.trim().startsWith('-\u2060')).withContext(`${at}: the sign joined to the figure`).toBeTrue();
+          }
+
+          expect(scaledAt).withContext(`${locale}: the figure scaled down before the floor`).not.toBeNull();
+          expect(floorAt).withContext(`${locale}: the directive reached its floor as the card narrowed`).not.toBeNull();
         });
       }
     });

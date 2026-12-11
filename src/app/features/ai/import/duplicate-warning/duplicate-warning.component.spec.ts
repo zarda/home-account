@@ -273,6 +273,18 @@ describe('DuplicateWarningComponent, through its own template', () => {
     expect(income.querySelector('.amount')?.classList).toContain('income');
   });
 
+  it("joins its amount's sign to the figure, with no break opportunity between them, and signs no zero", () => {
+    render([
+      { transaction: txn({ id: 'a', type: 'expense', amount: 12.5 }), check: mockDuplicateCheck },
+      { transaction: txn({ id: 'b', type: 'income', amount: 0 }), check: { ...mockDuplicateCheck, transactionId: 'b' } },
+    ]);
+
+    const [signed, zero] = items().map(item => item.querySelector('.amount')?.textContent?.trim());
+    expect(signed).withContext('the sign, a word joiner, then the figure').toBe('-\u2060USD 12.50');
+    expect(signed).withContext('no space after the sign').not.toMatch(/^-\s/);
+    expect(zero).withContext('a zero reads bare').toBe('USD 0.00');
+  });
+
   it('shows each row\'s description and date', () => {
     render([{ transaction: txn({ description: 'Corner Market' }), check: mockDuplicateCheck }]);
 
