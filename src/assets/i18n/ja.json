@@ -91,6 +91,7 @@
     "shareUnderOne": "1%未満",
     "quotedName": "{{name}}",
     "sentenceSeparator": "。",
+    "dateRange": "{{start}}〜{{end}}",
     "listSeparator": "、"
   },
   "nav": {

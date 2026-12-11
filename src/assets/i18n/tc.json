@@ -91,6 +91,7 @@
     "shareUnderOne": "不到 1%",
     "quotedName": "「{{name}}」",
     "sentenceSeparator": "。",
+    "dateRange": "{{start}} 至 {{end}}",
     "listSeparator": "、"
   },
   "nav": {
