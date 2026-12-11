@@ -621,7 +621,7 @@ describe('InsightsTabComponent, through its own template, its five feature child
     for (const [locale, sentence, word] of [
       ['en', 'This page lost its connection to your data. Reload to carry on.', 'Reload page'],
       ['ja', 'このページとデータの接続が切れました。続けるには再読み込みしてください。', 'ページを再読み込み'],
-      ['tc', '此頁面與您資料的連線已中斷。請重新載入以繼續。', '重新載入頁面'],
+      ['tc', '此頁面與你資料的連線已中斷。請重新載入以繼續。', '重新載入頁面'],
     ] as const) {
       it(`reads in the catalog's words once the client has shut down: ${locale}`, () => {
         clientGone.set(true);
@@ -648,7 +648,7 @@ describe('InsightsTabComponent, through its own template, its five feature child
       for (const [locale, sentence] of [
         ['en', 'This page lost its connection to your data. Close the app and open it again.'],
         ['ja', 'このページとデータの接続が切れました。アプリを閉じて、もう一度開いてください。'],
-        ['tc', '此頁面與您資料的連線已中斷。請關閉應用程式後再重新開啟。'],
+        ['tc', '此頁面與你資料的連線已中斷。請關閉應用程式後再重新開啟。'],
       ] as const) {
         it(`draws no action once the client has shut down, and says to open the app again: ${locale}`, () => {
           clientGone.set(true);

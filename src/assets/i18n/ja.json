@@ -1622,12 +1622,12 @@
     "categoryMemoryClear": "すべて忘れる",
     "categoryMemoryClearLabel": "記憶したカテゴリをすべて忘れる",
     "categoryMemoryCleared": "記憶したカテゴリを消去しました",
-    "tagMemoryTitle": "記憶されたタグ",
+    "tagMemoryTitle": "記憶したタグ",
     "tagMemoryHint": "取り込み時に提案されたタグを残す・外すと、次回同じ店舗で再利用されます。",
     "tagMemoryCount": "記憶している店舗数",
     "tagMemoryClear": "すべて忘れる",
-    "tagMemoryClearLabel": "記憶されたタグをすべて忘れる",
-    "tagMemoryCleared": "記憶されたタグを消去しました"
+    "tagMemoryClearLabel": "記憶したタグをすべて忘れる",
+    "tagMemoryCleared": "記憶したタグを消去しました"
   },
   "about": {
     "title": "アプリについて",

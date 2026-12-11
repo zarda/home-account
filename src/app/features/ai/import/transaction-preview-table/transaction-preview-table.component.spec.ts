@@ -4292,7 +4292,7 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       const names = {
         en: ['Remove the location you added from Coffee Shop', 'Remove the suggested location from Coffee Shop'],
         ja: ['Coffee Shopから追加した場所を削除', 'Coffee Shopから提案された場所を削除'],
-        tc: ['從「Coffee Shop」移除您新增的地點', '從「Coffee Shop」移除建議的地點'],
+        tc: ['從「Coffee Shop」移除你新增的地點', '從「Coffee Shop」移除建議的地點'],
       } as const;
       const suggested = { en: 'suggested', ja: '提案', tc: '建議' } as const;
       for (const l of ['en', 'ja', 'tc'] as const) {
@@ -5418,7 +5418,7 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       pressRemove('edited');
 
       expect(open.calls.mostRecent().args[1].data.message)
-        .toBe('您對「Coffee Shop」所做的變更將會遺失。若要保留變更但不匯入，請改為取消勾選。');
+        .toBe('你對「Coffee Shop」所做的變更將會遺失。若要保留變更但不匯入，請改為取消勾選。');
     });
 
     it('removes the row it asked about even when the row was replaced under its id while the question was open', () => {
