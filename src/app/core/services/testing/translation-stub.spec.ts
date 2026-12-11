@@ -37,6 +37,15 @@ describe('createTranslationStub', () => {
     expect(stub.requestedLocale()).toBe('ja');
   });
 
+  it('answers the language last asked for as an overridden currentLocale, and follows a change to it', () => {
+    const currentLocale = signal('ja');
+    const stub = createTranslationStub({ currentLocale });
+
+    expect(stub.requestedLocale()).toBe('ja');
+    currentLocale.set('tc');
+    expect(stub.requestedLocale()).toBe('tc');
+  });
+
   it('takes an override for a single key without losing the signals', () => {
     const stub = createTranslationStub({ t: (key: string) => (key === 'a.b' ? 'Pinned' : key) });
 
