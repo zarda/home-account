@@ -81,7 +81,7 @@ mat-tab-group[appTabStripScroll] .mat-mdc-tab-list {
 }
 
 :is(h1, h2, h3, .mat-mdc-dialog-title, .mat-mdc-menu-item-text, .mdc-button__label, .mdc-tab__text-label):lang(ja) {
-  text-wrap: balance;
+  text-wrap-style: balance;
 }
 
 a.mdc-button,

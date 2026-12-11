@@ -141,7 +141,7 @@ function onTheThreeSurfaces(locale: SupportedLocale): {
   pageHeader: () => { fixture: ComponentFixture<PageHeaderHost>; title: HTMLElement; span: HTMLElement };
   dialog: () => Promise<{ ref: MatDialogRef<HeaderedDialog>; container: HTMLElement }>;
   addMenu: () => Promise<{ panel: HTMLElement; item: HTMLElement; label: HTMLElement }>;
-  lineHolderStyles: () => Promise<Record<string, [string, string]>>;
+  lineHolderStyles: () => Promise<Record<string, [string, string, string]>>;
 } {
   const attached: HTMLElement[] = [];
   let opened: MatDialogRef<HeaderedDialog> | undefined;
@@ -186,14 +186,14 @@ function onTheThreeSurfaces(locale: SupportedLocale): {
   }
 
   /**
-   * `text-wrap` and `word-break` as each of the three computes them on the
-   * element that holds its lines, read as each is built: TestBed takes the
-   * last fixture's root off the page when it creates the next.
+   * `text-wrap-mode`, `text-wrap-style` and `word-break` as each of the three
+   * computes them on the element that holds its lines, read as each is built:
+   * TestBed takes the last fixture's root off the page when it creates the next.
    */
-  async function lineHolderStyles(): Promise<Record<string, [string, string]>> {
-    const read = (element: Element): [string, string] => {
+  async function lineHolderStyles(): Promise<Record<string, [string, string, string]>> {
+    const read = (element: Element): [string, string, string] => {
       const style = getComputedStyle(element);
-      return [style.textWrap, style.wordBreak];
+      return [style.textWrapMode, style.textWrapStyle, style.wordBreak];
     };
     const page = read(surfaces.pageHeader().span);
     const dialog = read((await surfaces.dialog()).container.querySelector('.dialog-header-text')!);
@@ -289,9 +289,9 @@ describe('phrase breaks: a Japanese heading or label at text size 1.3 (#580)', (
     });
   });
 
-  it('evens the lines of each of the three, and leaves word-break as it was', async () => {
+  it('evens the lines of each of the three, and leaves the wrap mode and word-break as they were', async () => {
     for (const [name, style] of Object.entries(await surfaces.lineHolderStyles())) {
-      expect(style).withContext(`${name}: text-wrap and word-break`).toEqual(['balance', 'normal']);
+      expect(style).withContext(`${name}: text-wrap-mode, text-wrap-style and word-break`).toEqual(['wrap', 'balance', 'normal']);
     }
   });
 });
@@ -300,10 +300,10 @@ for (const locale of ['en', 'tc'] as const) {
   describe(`phrase breaks: the rule stays out of ${LANG[locale]}`, () => {
     const surfaces = onTheThreeSurfaces(locale);
 
-    it('leaves the default text-wrap and word-break on the page title, the dialog title and the Add menu entry', async () => {
+    it('leaves the default text-wrap-mode, text-wrap-style and word-break on the page title, the dialog title and the Add menu entry', async () => {
       expect(document.documentElement.lang).withContext('<html lang>').toBe(LANG[locale]);
       for (const [name, style] of Object.entries(await surfaces.lineHolderStyles())) {
-        expect(style).withContext(`${name}: text-wrap and word-break`).toEqual(['wrap', 'normal']);
+        expect(style).withContext(`${name}: text-wrap-mode, text-wrap-style and word-break`).toEqual(['wrap', 'auto', 'normal']);
       }
     });
   });
