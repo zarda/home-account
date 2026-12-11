@@ -235,6 +235,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0228](0228-a-list-and-a-rows-name-take-their-separators-from-the-catalog-and-a-notice-names-a-section-by-its-label.md) | A list and a row's name take their separators from the catalog, and a notice names a section by its label | Accepted | 2026-12-11 |
 | [0229](0229-a-numeric-date-follows-the-date-format-wherever-it-stands.md) | A numeric date follows the Date format wherever it stands | Accepted; amends 0058; retires a key 0182 names | 2026-12-11 |
 | [0230](0230-a-sides-figure-carries-its-sign-joined-and-a-zero-carries-none.md) | A side's figure carries its sign joined, and a zero carries none | Accepted; builds on 0010 and 0061 | 2026-12-11 |
+| [0231](0231-a-stored-sum-or-average-is-rounded-to-the-cent.md) | A stored sum or average is rounded to the cent | Accepted; follows 0176 | 2026-12-11 |
 
 ## What belongs here
 
