@@ -488,5 +488,70 @@ describe('TranslationService', () => {
 
       expectOnScreen('en', 'English', 'en');
     });
+
+    async function threeRequests(order: ('ja' | 'tc' | 'en')[]): Promise<void> {
+      let resolved = false;
+      const first = service.setLocale('ja').then(() => { resolved = true; });
+      const second = service.setLocale('tc');
+      const third = service.setLocale('en');
+      const requests = {
+        ja: httpMock.expectOne(url('ja')),
+        tc: httpMock.expectOne(url('tc')),
+        en: httpMock.expectOne(url('en'))
+      };
+      const bodies = { ja: JA, tc: TC, en: EN };
+
+      const enAt = order.indexOf('en');
+      for (const locale of order.slice(0, enAt)) {
+        requests[locale].flush(bodies[locale]);
+        await settle();
+      }
+      expect(resolved).withContext('the first call, before the newest request settled').toBeFalse();
+      expect(service.isLoaded()).withContext('a catalog applied before the newest landed').toBeFalse();
+
+      requests.en.flush(EN);
+      await third;
+      if (enAt > 0) await first;
+      expect(resolved).withContext('the first call, once the newest request settled').toBeTrue();
+      expectOnScreen('en', 'English', 'en');
+
+      for (const locale of order.slice(enAt + 1)) {
+        requests[locale].flush(bodies[locale]);
+        await settle();
+      }
+      await Promise.all([first, second, third]);
+      expectOnScreen('en', 'English', 'en');
+      expect(service.requestedLocale()).withContext('the language last asked for').toBe('en');
+    }
+
+    it('ends in English when three overlapping requests land ja, en, tc', async () => {
+      await threeRequests(['ja', 'en', 'tc']);
+    });
+
+    it('ends in English when three overlapping requests land tc, ja, en', async () => {
+      await threeRequests(['tc', 'ja', 'en']);
+    });
+
+    it('makes one request and changes <html lang> once for a lone choice', async () => {
+      const first = service.setLocale('en');
+      httpMock.expectOne(url('en')).flush(EN);
+      await first;
+
+      const changes: string[] = [];
+      const observer = new MutationObserver(records => {
+        records.forEach(() => changes.push(document.documentElement.lang));
+      });
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+
+      const chosen = service.setLocale('tc');
+      httpMock.expectOne(url('tc')).flush(TC);
+      await chosen;
+      await settle();
+      observer.disconnect();
+
+      httpMock.expectNone(url('tc'));
+      expect(changes).withContext('<html lang> changes').toEqual(['zh-Hant']);
+      expectOnScreen('tc', '繁體中文', 'zh-Hant');
+    });
   });
 });

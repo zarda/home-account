@@ -29,6 +29,14 @@ describe('createTranslationStub', () => {
     expect(stub.translationsVersion()).toBe(0);
   });
 
+  it('answers the language last asked for as the language on screen, and follows a change to it', () => {
+    const stub = createTranslationStub();
+
+    expect(stub.requestedLocale()).toBe('en');
+    stub.currentLocale.set('ja');
+    expect(stub.requestedLocale()).toBe('ja');
+  });
+
   it('takes an override for a single key without losing the signals', () => {
     const stub = createTranslationStub({ t: (key: string) => (key === 'a.b' ? 'Pinned' : key) });
 

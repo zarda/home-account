@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { signal, type Signal } from '@angular/core';
 import en from '../../../../assets/i18n/en.json';
 import type { LocaleDateStyle } from '../locale-format.service';
 import { INTL_LOCALES, translateFrom } from '../translation.service';
@@ -7,6 +7,7 @@ import { INTL_LOCALES, translateFrom } from '../translation.service';
 export interface TranslationStub {
   t: (key: string, params?: Record<string, string | number>) => string;
   currentLocale: ReturnType<typeof signal<string>>;
+  requestedLocale: Signal<string>;
   translationsVersion: ReturnType<typeof signal<number>>;
 }
 
@@ -23,9 +24,11 @@ export interface TranslationStub {
  * specific key's copy, or to swap `t` outright for a spy.
  */
 export function createTranslationStub(overrides: Partial<TranslationStub> = {}): TranslationStub {
+  const currentLocale = signal('en');
   return {
     t: echoTranslation,
-    currentLocale: signal('en'),
+    currentLocale,
+    requestedLocale: currentLocale.asReadonly(),
     translationsVersion: signal(0),
     ...overrides,
   };
