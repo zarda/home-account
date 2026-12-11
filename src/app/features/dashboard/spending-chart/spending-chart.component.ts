@@ -6,6 +6,7 @@ import { BaseChartDirective } from 'ng2-charts';
 import { ChartConfiguration, ChartData } from 'chart.js';
 import { CATEGORY_FALLBACK_COLOR, Category, baseCurrencyOf} from '../../../models';
 import { TranslationService } from '../../../core/services/translation.service';
+import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { QuickAddService } from '../../../core/services/quick-add.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -32,6 +33,7 @@ interface CategoryTotal {
 export class SpendingChartComponent {
   private translationService = inject(TranslationService);
   private currencyService = inject(CurrencyService);
+  private localeFormat = inject(LocaleFormatService);
   private authService = inject(AuthService);
   private chartTheme = inject(ChartThemeService);
   private quickAdd = inject(QuickAddService);
@@ -60,11 +62,7 @@ export class SpendingChartComponent {
           bodyFont: { family: palette.fontFamily },
           callbacks: {
             label: (context) => {
-              const value = context.parsed;
-              const data = context.dataset.data as number[];
-              const total = data.reduce((a, b) => a + b, 0);
-              const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0';
-              return `${context.label}: ${percentage}%`;
+              return `${context.label}: ${this.formatShare(context.parsed)}`;
             },
           },
         },
@@ -134,8 +132,7 @@ export class SpendingChartComponent {
     const action = this.translationService.t('dashboard.viewCategoryTransactions', {
       category: this.getCategoryName(item.categoryId),
     });
-    const share = this.getPercentage(item.total).toFixed(0);
-    return `${action}, ${this.formatAmount(item.total)}, ${share}%`;
+    return `${action}, ${this.formatAmount(item.total)}, ${this.formatShare(item.total)}`;
   }
 
   getCategoryName(categoryId: string): string {
@@ -155,6 +152,11 @@ export class SpendingChartComponent {
   getPercentage(total: number): number {
     const totalSpending = this.totalSpending();
     return totalSpending > 0 ? (total / totalSpending) * 100 : 0;
+  }
+
+  /** A category's share of all the spending, as the row, its spoken name and the tooltip write it. */
+  formatShare(total: number): string {
+    return this.localeFormat.formatShare(this.getPercentage(total));
   }
 
   formatAmount(amount: number): string {

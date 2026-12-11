@@ -14,7 +14,7 @@
               <span class="row-count">({{ row.count }})</span>
             </span>
             <span class="row-amount">{{ row.total | localeCurrency:currencyCode }}</span>
-            <span class="row-percentage">{{ row.share | localeNumber:'1.0-0' }}%</span>
+            <span class="row-percentage">{{ row.share | localeShare }}</span>
           </div>
         }
 

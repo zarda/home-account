@@ -9,7 +9,7 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 import { CurrencyService } from '../../../core/services/currency.service';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { LocaleCurrencyPipe } from '../../../shared/pipes/locale-currency.pipe';
-import { LocaleNumberPipe } from '../../../shared/pipes/locale-number.pipe';
+import { LocaleSharePipe } from '../../../shared/pipes/locale-share.pipe';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { groupExpensesByCountry } from '../../../core/utils/transaction-aggregation.utils';
 import { countryDisplayName } from '../../../core/utils/currency-suggestion.utils';
@@ -38,7 +38,7 @@ const MAX_ROWS = 8;
     MatIconModule,
     EmptyStateComponent,
     LocaleCurrencyPipe,
-    LocaleNumberPipe,
+    LocaleSharePipe,
     TranslatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

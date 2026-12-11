@@ -14,7 +14,7 @@ import { groupByCategoryAndType } from '../../../core/utils/transaction-aggregat
 import { categoryNameOrUnknown } from '../../../core/utils/category-display.utils';
 import { LocaleCurrencyPipe } from '../../../shared/pipes/locale-currency.pipe';
 import { LocaleDatePipe } from '../../../shared/pipes/locale-date.pipe';
-import { LocaleNumberPipe } from '../../../shared/pipes/locale-number.pipe';
+import { LocaleSharePipe } from '../../../shared/pipes/locale-share.pipe';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { CategoryChipComponent } from '../../../shared/components/category-chip/category-chip.component';
 import { AmountDisplayComponent } from '../../../shared/components/amount-display/amount-display.component';
@@ -46,7 +46,7 @@ interface CategoryBreakdown {
     EmptyStateComponent,
     LocaleCurrencyPipe,
     LocaleDatePipe,
-    LocaleNumberPipe,
+    LocaleSharePipe,
     TranslatePipe,
     FitTextDirective
   ],

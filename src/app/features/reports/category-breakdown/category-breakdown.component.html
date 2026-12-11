@@ -59,7 +59,7 @@
             <mat-panel-description>
               <div class="category-stats">
                 <span class="category-amount desktop-only">{{ category.total | localeCurrency:currencyCode }}</span>
-                <span class="category-percentage">{{ category.percentage | localeNumber:'1.0-0' }}%</span>
+                <span class="category-percentage">{{ category.percentage | localeShare }}</span>
               </div>
             </mat-panel-description>
 
@@ -96,7 +96,7 @@
               </div>
               <div class="stat-item">
                 <span class="stat-label">{{ 'reports.percentOfTotal' | translate }}</span>
-                <span class="stat-value">{{ category.percentage | localeNumber:'1.1-1' }}%</span>
+                <span class="stat-value">{{ category.percentage | localeShare }}</span>
               </div>
               <div class="stat-item">
                 <span class="stat-label">{{ 'reports.transactionsCount' | translate }}</span>
