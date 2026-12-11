@@ -70,6 +70,7 @@ describe('overflow guard: the bottom nav', () => {
       ],
     }).compileComponents();
 
+    if (locale === 'ja') document.documentElement.lang = 'ja';
     fixture = TestBed.createComponent(BottomNavOverflowProbeComponent);
     host = fixture.nativeElement as HTMLElement;
     document.body.appendChild(host);

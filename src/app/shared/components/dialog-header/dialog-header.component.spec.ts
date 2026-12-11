@@ -97,10 +97,13 @@ let opened: MatDialogRef<HeaderedDialogComponent> | undefined;
 /**
  * Gives a describe a TestBed that opens dialogs under the app's options, in
  * `locale`'s words and with no motion, so the surface is not mid-scale when a
- * case measures it, and closes the dialog each case opened.
+ * case measures it, and closes the dialog each case opened. In ja it sets
+ * `<html lang>` as the app does, so a `:lang(ja)` rule reaches the case; the
+ * page guard puts the language back.
  */
 function inRealDialogs(locale: SupportedLocale): void {
   beforeEach(() => {
+    if (locale === 'ja') document.documentElement.lang = 'ja';
     TestBed.configureTestingModule({
       imports: [HeaderedDialogComponent],
       providers: [

@@ -116,6 +116,7 @@ describe('overflow guard: the header with the ? hint at 1024 px', () => {
       ],
     }).compileComponents();
 
+    if (locale === 'ja') document.documentElement.lang = 'ja';
     fixture = TestBed.createComponent(HeaderComponent);
     host = fixture.nativeElement as HTMLElement;
     host.style.width = `${DESKTOP_WIDTH}px`;

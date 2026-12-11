@@ -212,6 +212,7 @@ describe('overflow guard: the period selector under the phone rule', () => {
               { provide: TranslationService, useValue: catalogTranslationStub(locale) },
             ],
           }).compileComponents();
+          if (locale === 'ja') document.documentElement.lang = 'ja';
           const fixture = TestBed.createComponent(PeriodSelectorOverflowProbeComponent);
           const host = fixture.nativeElement as HTMLElement;
           document.body.appendChild(host);

@@ -28,15 +28,20 @@ export interface PageSnapshot {
   classes: AppClass[];
   /** `--app-font-scale` on `<html>`'s own style, as AccessibilityService sets it: '' when unset, as the default scale leaves it. */
   fontScale: string;
+  /** `<html lang>`, as TranslationService's `setLocale` sets it: '' when unset. */
+  lang: string;
 }
 
 /**
  * One way the page differs from a snapshot. The guard puts a scroll back
  * quietly, since focusing a fixture below the fold scrolls the page by
- * nature; a class or a scale left behind fails the run.
+ * nature, and a language too, since a spec of the real `setLocale` sets it
+ * by nature; a class or a scale left behind fails the run. A language left
+ * behind would carry a `:lang(ja)` rule into the specs after it, by the
+ * order they ran in.
  */
 export interface PageChange {
-  kind: 'scroll' | 'class' | 'scale';
+  kind: 'scroll' | 'class' | 'scale' | 'lang';
   text: string;
 }
 
@@ -48,7 +53,7 @@ export interface LeftBehind {
 
 const FONT_SCALE = '--app-font-scale';
 
-/** The page's scroll, its app classes and its font scale, read off `doc`. */
+/** The page's scroll, its app classes, its font scale and its language, read off `doc`. */
 export function pageSnapshot(doc: Document = document): PageSnapshot {
   const root = doc.documentElement;
   const page = doc.scrollingElement ?? root;
@@ -57,6 +62,7 @@ export function pageSnapshot(doc: Document = document): PageSnapshot {
     left: page.scrollLeft,
     classes: APP_CLASSES.filter(name => root.classList.contains(name)),
     fontScale: root.style.getPropertyValue(FONT_SCALE).trim(),
+    lang: root.lang,
   };
 }
 
@@ -80,15 +86,20 @@ export function pageChanges(before: PageSnapshot, after: PageSnapshot): PageChan
       text: `${FONT_SCALE} ${after.fontScale || 'unset'}, was ${before.fontScale || 'unset'}`,
     });
   }
+  if (before.lang !== after.lang) {
+    changes.push({ kind: 'lang', text: `<html lang> ${after.lang || 'unset'}, was ${before.lang || 'unset'}` });
+  }
   return changes;
 }
 
-/** Puts `doc`'s app classes, font scale and scroll back as `snapshot` holds them, at once. */
+/** Puts `doc`'s app classes, font scale, language and scroll back as `snapshot` holds them, at once. */
 export function putPageBack(snapshot: PageSnapshot, doc: Document = document): void {
   const root = doc.documentElement;
   for (const name of APP_CLASSES) root.classList.toggle(name, snapshot.classes.includes(name));
   if (snapshot.fontScale) root.style.setProperty(FONT_SCALE, snapshot.fontScale);
   else root.style.removeProperty(FONT_SCALE);
+  if (snapshot.lang) root.lang = snapshot.lang;
+  else root.removeAttribute('lang');
   (doc.scrollingElement ?? root).scrollTo({ top: snapshot.top, left: snapshot.left, behavior: 'instant' });
 }
 
@@ -105,16 +116,19 @@ export function settlePage(started: PageSnapshot, by: string, doc: Document = do
   return { spec: by, changes };
 }
 
+/** The changes the guard puts back without failing the run. */
+const QUIET: readonly PageChange['kind'][] = ['scroll', 'lang'];
+
 /**
  * Calls `fail` once, naming each spec in `left` that left a class or the font
- * scale changed and what it left, and does nothing when none did: a scroll
- * alone is no failure. Never `expect`: an expectation set from a hook every
- * spec runs would count as each spec's own, and a spec that sets none would
- * no longer fail (failSpecWithNoExpectations, ADR 0187).
+ * scale changed and what it left, and does nothing when none did: a scroll or
+ * a language alone is no failure. Never `expect`: an expectation set from a
+ * hook every spec runs would count as each spec's own, and a spec that sets
+ * none would no longer fail (failSpecWithNoExpectations, ADR 0187).
  */
 export function leftBehindFailure(left: readonly LeftBehind[], fail: (message: string) => void): void {
   const named = left
-    .map(({ spec, changes }) => ({ spec, changes: changes.filter(change => change.kind !== 'scroll') }))
+    .map(({ spec, changes }) => ({ spec, changes: changes.filter(change => !QUIET.includes(change.kind)) }))
     .filter(({ changes }) => changes.length > 0);
   if (named.length === 0) return;
   fail(

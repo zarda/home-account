@@ -1394,11 +1394,15 @@ and smoke alike, and fails the run a spec left changed
 - **What it reads.** Before each spec, a top-level `beforeEach` compares
   `<html>`'s app classes (`light-theme`, `dark-theme`, `high-contrast` and
   `reduced-motion`, `APP_CLASSES` in `page-state.ts`), the font scale
-  (`--app-font-scale` on `<html>`'s own style) and the page's scroll with
-  what the spec before started from, puts them back, and remembers which
-  spec left them.
+  (`--app-font-scale` on `<html>`'s own style), `<html lang>` and the
+  page's scroll with what the spec before started from, puts them back, and
+  remembers which spec left them.
 - **What fails.** A scroll is put back quietly, since a focus below the fold
-  scrolls the page by nature. A class or a scale left behind fails the run
+  scrolls the page by nature, and a language too, since a spec of the real
+  `setLocale` sets it by nature; left behind, it would carry a `:lang(ja)`
+  rule into the specs after it by the order they ran in. A layout case in
+  ja sets `<html lang>` to `ja` itself and leaves putting it back to the
+  guard. A class or a scale left behind fails the run
   once, at its end, naming each spec and what it left, through `fail()` in a
   top-level `afterAll`, never through `expect`: an expectation set from a
   hook every spec runs would count as each spec's own, and a spec that sets
@@ -1422,12 +1426,13 @@ and smoke alike, and fails the run a spec left changed
   its `afterAll` leaves is named as left by its last spec.
 - **What it does not watch.** `cdk-global-scrollblock`, which comes and goes
   with a dialog's overlay (*reads cdk-global-scrollblock as no change*);
-  `<html>`'s `lang` and `dir`; classes on `<body>`, the notice's
+  `<html>`'s `dir`; classes on `<body>`, the notice's
   `action-notice-shown` among them; the `theme-color` meta; open overlays;
   timers; storage; the document's title; and focus. `ThemeService`'s
   listener on the system scheme is never removed. `page-state.spec.ts` holds
   what it reads, puts back and names (*names a theme class left on
-  `<html>`*, *names a font scale left on `<html>`*, *names a scroll the case
+  `<html>`*, *names a font scale left on `<html>`*, *names a language left
+  on `<html>`, and puts it back as found, unset included*, *names a scroll the case
   left*, *fails through fail(), never expect*), and the whole `npm run
   smoke` runs under it.
 

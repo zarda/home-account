@@ -7,9 +7,9 @@
  * every run (test-main:check allows exactly that import).
  *
  * Before each spec, a top-level `beforeEach` compares `<html>`'s app classes,
- * the font scale and the page's scroll with what the spec before started
- * from, puts them back, and remembers which spec left them. A scroll is put
- * back quietly. A class or a scale left behind fails the run once, at its
+ * the font scale, `<html lang>` and the page's scroll with what the spec
+ * before started from, puts them back, and remembers which spec left them. A
+ * scroll and a language are put back quietly. A class or a scale left behind fails the run once, at its
  * end, naming each spec, through `fail()` in a top-level `afterAll`, never
  * through `expect`. It also registers `seedReporter`, which prints the run's
  * seed once, at a failing run's first failure, through the console Karma
