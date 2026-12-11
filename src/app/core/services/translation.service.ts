@@ -179,6 +179,16 @@ export class TranslationService {
   private readonly lastAskedFor = signal<SupportedLocale>(this.DEFAULT_LOCALE);
 
   /**
+   * The latest catalog dropped as stale while nothing was on screen, shown
+   * only if the newest request fails with nothing to fall back to; released
+   * once any catalog is applied.
+   */
+  private keptStale: { locale: SupportedLocale; translations: Record<string, unknown> } | null = null;
+
+  /** Whether the newest request failed with no fallback left. */
+  private newestFailed = false;
+
+  /**
    * The language last asked for, which can be ahead of `currentLocale` while
    * its catalog is in flight. Once the newest request settles the two agree:
    * a failed request puts this back to the language on screen.
@@ -201,11 +211,16 @@ export class TranslationService {
    * and falls back to nothing, and resolves only once the newest request has
    * settled, so `init()`, which holds the app's start, does not resolve before
    * the newest request, or its fallback to the default language, has landed.
-   * If both fail, nothing is applied, and a catalog that landed meanwhile for
-   * an overtaken request was already dropped.
+   * When the newest request ends in a failure of the default language (its
+   * own, or its fallback's) and nothing is on screen, the latest catalog an
+   * overtaken request brought, whether it landed before or after the failure,
+   * is shown instead, and the language last asked for is put back to it, so a
+   * later sync for the failed language asks again. With no such catalog,
+   * nothing is applied.
    */
   async setLocale(locale: SupportedLocale): Promise<void> {
     const ticket = ++this.requestCount;
+    this.newestFailed = false;
     this.lastAskedFor.set(locale);
     let awaited = this.load(locale, ticket);
     this.newestRequest = awaited;
@@ -221,12 +236,12 @@ export class TranslationService {
       const translations = await firstValueFrom(
         this.http.get<Record<string, unknown>>(`/assets/i18n/${locale}.json`)
       );
-      if (ticket !== this.requestCount) return;
-      this.translations.set(translations);
-      this.translationsVersion.update(v => v + 1);
-      this.currentLocale.set(locale);
-      document.documentElement.lang = locale === 'tc' ? 'zh-Hant' : locale;
-      this.directionality.setDirection(this.currentLanguage().dir);
+      if (ticket !== this.requestCount) {
+        if (!this.isLoaded()) this.keptStale = { locale, translations };
+        if (this.newestFailed) this.applyKeptStale();
+        return;
+      }
+      this.apply(locale, translations);
     } catch (error) {
       console.error(`Failed to load translations for ${locale}:`, error);
       if (ticket !== this.requestCount) return;
@@ -234,8 +249,26 @@ export class TranslationService {
         await this.setLocale(this.DEFAULT_LOCALE);
         return;
       }
+      this.newestFailed = true;
       this.lastAskedFor.set(this.currentLocale());
+      this.applyKeptStale();
     }
+  }
+
+  private apply(locale: SupportedLocale, translations: Record<string, unknown>): void {
+    this.keptStale = null;
+    this.translations.set(translations);
+    this.translationsVersion.update(v => v + 1);
+    this.currentLocale.set(locale);
+    document.documentElement.lang = locale === 'tc' ? 'zh-Hant' : locale;
+    this.directionality.setDirection(this.currentLanguage().dir);
+  }
+
+  private applyKeptStale(): void {
+    if (!this.keptStale || this.isLoaded()) return;
+    const { locale, translations } = this.keptStale;
+    this.apply(locale, translations);
+    this.lastAskedFor.set(locale);
   }
 
   /**
