@@ -28,7 +28,7 @@ export function createTranslationStub(overrides: Partial<TranslationStub> = {}):
   return {
     t: echoTranslation,
     currentLocale,
-    requestedLocale: currentLocale.asReadonly(),
+    requestedLocale: (overrides.currentLocale ?? currentLocale).asReadonly(),
     translationsVersion: signal(0),
     ...overrides,
   };
