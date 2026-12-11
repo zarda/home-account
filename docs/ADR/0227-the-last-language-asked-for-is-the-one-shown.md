@@ -82,7 +82,9 @@ for another language overtakes the request in flight rather than racing it.
   language that failed asks again. The kept catalog is released once any
   catalog is applied, and never shown over a newest request that succeeded.
   So `init()` resolves with no catalog applied only when every catalog it
-  and the requests that overtook it asked for has failed.
+  and the requests that overtook it asked for has failed, or, among three
+  or more requests, when the newest has failed while an older one is still
+  in flight: that one is shown when it lands, after the app has started.
 - **The degraded profile is seeded from the language asked for.** When the
   profile read fails, `AuthService` builds its never-written fallback
   profile from `requestedLocale()`, not `currentLocale()`, so a profile that
@@ -190,6 +192,10 @@ staged in the browser.
   The final review found it before merge; the overtaken catalog is now kept
   and shown, the wrong language for that account until a later sync asks
   for English again, but words.
+- **The kept catalog is the one that landed last, not the one asked for
+  last.** With three requests of which the newest fails, the older two are
+  shown in the order they land, so the language left on screen is whichever
+  landed second. No case stages three.
 - **A failed first English catalog ignores a later English sync.** If
   init's own `en.json` fails, the language asked for and the language on
   screen are both `en` with no catalog behind them, so `sync('en')` does
