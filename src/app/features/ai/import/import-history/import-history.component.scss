@@ -58,6 +58,11 @@
   .imported-time {
     white-space: nowrap;
   }
+
+  mat-card-actions {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
 }
 
 .stats-grid {
