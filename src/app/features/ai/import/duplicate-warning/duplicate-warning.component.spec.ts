@@ -267,9 +267,9 @@ describe('DuplicateWarningComponent, through its own template', () => {
     ]);
 
     const [expense, income] = items();
-    expect(expense.querySelector('.amount')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('- USD 12.50');
+    expect(expense.querySelector('.amount')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('-\u2060USD 12.50');
     expect(expense.querySelector('.amount')?.classList).not.toContain('income');
-    expect(income.querySelector('.amount')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('+ USD 40.00');
+    expect(income.querySelector('.amount')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('+\u2060USD 40.00');
     expect(income.querySelector('.amount')?.classList).toContain('income');
   });
 

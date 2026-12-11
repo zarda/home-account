@@ -28,8 +28,7 @@
               <div class="item-details">
                 <span class="description">{{ dup.transaction.description }}</span>
                 <span class="amount" [class.income]="dup.transaction.type === 'income'">
-                  {{ dup.transaction.type === 'income' ? '+' : '-' }}
-                  {{ dup.transaction.amount | localeCurrency:dup.transaction.currency }}
+                  {{ signedAmount(dup.transaction, dup.transaction.amount | localeCurrency:dup.transaction.currency) }}
                 </span>
                 <span class="date">{{ formatDate(dup.transaction.date) }}</span>
               </div>

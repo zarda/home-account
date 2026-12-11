@@ -6,6 +6,7 @@ import { CategorizedImportTransaction, DuplicateCheck } from '../../../../models
 import { LocaleCurrencyPipe } from '../../../../shared/pipes/locale-currency.pipe';
 import { DateFormatService } from '../../../../core/services/date-format.service';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
+import { signedFigure, snapDisplayZero } from '../../../../core/utils/money-display.utils';
 
 export interface DuplicateInfo {
   transaction: CategorizedImportTransaction;
@@ -32,6 +33,17 @@ export class DuplicateWarningComponent {
   @Input() duplicates: DuplicateInfo[] = [];
   @Output() excludeAll = new EventEmitter<void>();
   @Output() includeAll = new EventEmitter<void>();
+
+  /**
+   * A row's amount with its side's sign joined to it: + for income, - for an
+   * expense, and none on an amount that shows as zero. `figure` is the amount
+   * as the template's currency pipe wrote it, so the sign follows what the
+   * reader sees.
+   */
+  signedAmount(transaction: CategorizedImportTransaction, figure: string): string {
+    const sign = transaction.type === 'income' ? '+' : '-';
+    return signedFigure(sign, snapDisplayZero(transaction.amount, transaction.currency), figure);
+  }
 
   /** A row's date as the filters write one: the account's Date format. */
   formatDate(date: Date): string {

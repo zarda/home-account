@@ -33,6 +33,7 @@ import { FileDropzoneComponent } from '../file-dropzone/file-dropzone.component'
 import { TransactionPreviewTableComponent } from '../transaction-preview-table/transaction-preview-table.component';
 import { DuplicateWarningComponent, DuplicateInfo } from '../duplicate-warning/duplicate-warning.component';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
+import { FitTextDirective } from '../../../../shared/directives/fit-text.directive';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import {
   NOTIFICATION_DURATION_MS,
@@ -50,6 +51,7 @@ import { ReceiptAttemptDiagnostics } from '../../../../core/services/ai-types';
 import { RefusedShare, ShareIntakeService } from '../../../../core/services/share-intake.service';
 import { AIErrorInfo, AI_QUEUE_WRITE_PARTIAL } from '../../../../core/utils/ai-error.utils';
 import { looksLikeImageFile } from '../../../../core/utils/file.utils';
+import { signedFigure } from '../../../../core/utils/money-display.utils';
 import { errorCode } from '../../../../core/utils/firebase-error.utils';
 import {
   ReviewNotices,
@@ -99,6 +101,7 @@ function countSentences(text: string): number {
     TransactionPreviewTableComponent,
     DuplicateWarningComponent,
     PageHeaderComponent,
+    FitTextDirective,
     TranslatePipe
   ],
   providers: [APP_STEPPER_INTL_PROVIDER],
@@ -438,14 +441,18 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    * nobody was passing it and printed every batch in dollars. A side nothing
    * is on still gets a line, in the base currency: the card is a fixed three
    * across and an empty one reads as a rendering fault.
+   *
+   * Each line carries its side's sign through `signedFigure`, joined to the
+   * figure so a narrow card cannot break between them, and the empty side's
+   * zero carries none (#614).
    */
-  incomeLines = computed(() => this.moneyLines(this.selectedTotals().map(t => [t.currency, t.income])));
-  expenseLines = computed(() => this.moneyLines(this.selectedTotals().map(t => [t.currency, t.expenses])));
+  incomeLines = computed(() => this.moneyLines('+', this.selectedTotals().map(t => [t.currency, t.income])));
+  expenseLines = computed(() => this.moneyLines('-', this.selectedTotals().map(t => [t.currency, t.expenses])));
 
-  private moneyLines(figures: [string, number][]): string[] {
+  private moneyLines(sign: '+' | '-', figures: [string, number][]): string[] {
     const lines = figures
       .filter(([, amount]) => amount > 0)
-      .map(([currency, amount]) => this.currencyService.formatCurrency(amount, currency));
+      .map(([currency, amount]) => signedFigure(sign, amount, this.currencyService.formatCurrency(amount, currency)));
     return lines.length ? lines : [this.currencyService.formatCurrency(0, this.baseCurrency)];
   }
 

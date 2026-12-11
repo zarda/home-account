@@ -31,6 +31,7 @@ import { CurrencyService } from '../../../../core/services/currency.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ImportError, ImportHistory, ImportFileType, ImportStatus, LLMProvider, ReceiptEngine, ReceiptFailureClass, baseCurrencyOf } from '../../../../models';
 import { importFailureKey, wholeImportFailureKey } from '../../../../core/utils/import-review.utils';
+import { signedFigure } from '../../../../core/utils/money-display.utils';
 import {
   AI_CLOUD_UNAVAILABLE,
   AI_NO_PROVIDER,
@@ -460,20 +461,21 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
    * handed to the bare `currency` pipe, which defaulted every record to
    * dollars.
    *
-   * Each line carries its side's sign, + for income and - for expenses, and
-   * a side with nothing on it reads as a bare zero: a failed record with no
-   * rows read +$0.00 and -$0.00.
+   * Each line carries its side's sign, + for income and - for expenses,
+   * joined to the figure through `signedFigure`, and a side with nothing on
+   * it reads as a bare zero: a failed record with no rows read +$0.00 and
+   * -$0.00.
    */
   totalLines(item: ImportHistory, kind: 'income' | 'expenses'): string[] {
     const base = baseCurrencyOf(this.authService.currentUser());
     const sign = kind === 'income' ? '+' : '-';
     const perCurrency = (item.totalsByCurrency ?? [])
       .filter(total => total[kind] > 0)
-      .map(total => sign + this.currencyService.formatCurrency(total[kind], total.currency));
+      .map(total => signedFigure(sign, total[kind], this.currencyService.formatCurrency(total[kind], total.currency)));
     if (perCurrency.length) return perCurrency;
     const legacy = (kind === 'income' ? item.totalIncome : item.totalExpenses) ?? 0;
     const amount = item.totalsByCurrency ? 0 : legacy;
-    return [(amount > 0 ? sign : '') + this.currencyService.formatCurrency(amount, base)];
+    return [signedFigure(sign, amount, this.currencyService.formatCurrency(amount, base))];
   }
 
   /**

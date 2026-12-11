@@ -822,7 +822,7 @@ describe('ImportWizardComponent', () => {
         row({ id: 'usd-2', currency: 'USD', amount: 0.4 }),
       ]);
 
-      expect(component.expenseLines()).toEqual(['USD 4.53', 'JPY 179']);
+      expect(component.expenseLines()).toEqual(['-\u2060USD 4.53', '-\u2060JPY 179']);
     });
 
     it('gives one zero line in the base currency for a side nothing is on', () => {
@@ -840,7 +840,7 @@ describe('ImportWizardComponent', () => {
         row({ id: 'left-out', currency: 'USD', amount: 4.13, selected: false }),
       ]);
 
-      expect(component.expenseLines()).toEqual(['JPY 179']);
+      expect(component.expenseLines()).toEqual(['-\u2060JPY 179']);
       expect(component.incomeLines()).toEqual(['USD 0']);
     });
   });

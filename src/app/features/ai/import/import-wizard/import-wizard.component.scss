@@ -571,12 +571,14 @@
 .card-content {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .card-value {
   font-size: var(--text-2xl);
   font-weight: 700;
   color: var(--text-primary);
+  white-space: nowrap;
 }
 
 .income-card .card-value {

@@ -442,7 +442,7 @@ describe('ImportHistoryComponent', () => {
       const legacy = { ...mockHistory[0], totalIncome: 0, totalExpenses: 215 };
 
       expect(component.totalLines(legacy, 'income')).toEqual(['TWD 0']);
-      expect(component.totalLines(legacy, 'expenses')).toEqual(['-TWD 215']);
+      expect(component.totalLines(legacy, 'expenses')).toEqual(['-\u2060TWD 215']);
     });
 
     it('renders one line per currency that has a figure, for a record that carries them', () => {
@@ -454,8 +454,8 @@ describe('ImportHistoryComponent', () => {
         ],
       };
 
-      expect(component.totalLines(mixed, 'expenses')).toEqual(['-JPY 179', '-USD 4.53']);
-      expect(component.totalLines(mixed, 'income')).toEqual(['+JPY 500']);
+      expect(component.totalLines(mixed, 'expenses')).toEqual(['-\u2060JPY 179', '-\u2060USD 4.53']);
+      expect(component.totalLines(mixed, 'income')).toEqual(['+\u2060JPY 500']);
     });
 
     it('still gives a record with nothing on one side a zero line there', () => {
@@ -1354,7 +1354,7 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
     it('writes no sign before a zero side beside a signed one, on a record of one currency', () => {
       render([record({ status: 'completed', totalsByCurrency: [{ currency: 'JPY', income: 0, expenses: 179 }] })]);
 
-      expect(sides()).toEqual([['TWD 0'], ['-JPY 179']]);
+      expect(sides()).toEqual([['TWD 0'], ['-\u2060JPY 179']]);
     });
 
     it('signs each side that holds money, income with + and expenses with -, a line per currency', () => {
@@ -1366,13 +1366,13 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
         ],
       })]);
 
-      expect(sides()).toEqual([['+JPY 500'], ['-JPY 179', '-USD 4.53']]);
+      expect(sides()).toEqual([['+\u2060JPY 500'], ['-\u2060JPY 179', '-\u2060USD 4.53']]);
     });
 
     it("signs a record written before the per-currency figures by its own totals, in the account's base", () => {
       render([record({ status: 'completed', totalIncome: 12, totalExpenses: 0 })]);
 
-      expect(sides()).toEqual([['+TWD 12'], ['TWD 0']]);
+      expect(sides()).toEqual([['+\u2060TWD 12'], ['TWD 0']]);
     });
   });
 
