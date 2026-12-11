@@ -1,6 +1,8 @@
 import { Component, Type, inject } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatTabsModule } from '@angular/material/tabs';
 import { provideRouter } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
@@ -136,11 +138,33 @@ class HeaderedDialog {
 })
 class BottomNavHost {}
 
+/**
+ * Two labels held on one line by a `white-space: nowrap` the rule's selector
+ * does not set: a raised button whose own rule says `nowrap`, as About's
+ * welcome, feedback and donate buttons do, and a Material tab, whose
+ * `.mdc-tab` says it in Material's own stylesheet.
+ */
+@Component({
+  standalone: true,
+  imports: [MatButtonModule, MatTabsModule],
+  styles: '.kept-on-one-line { white-space: nowrap; }',
+  template: `
+    <div class="probe-width">
+      <button mat-raised-button class="kept-on-one-line">{{ label }}</button>
+      <mat-tab-group><mat-tab [label]="label"></mat-tab></mat-tab-group>
+    </div>
+  `,
+})
+class NowrapLabelsHost {
+  readonly label = inject(TranslationService).t('about.feedback.openButton');
+}
+
 /** The three surfaces #580 names, each built as the app builds it, in `locale` at text size 1.3. */
 function onTheThreeSurfaces(locale: SupportedLocale): {
   pageHeader: () => { fixture: ComponentFixture<PageHeaderHost>; title: HTMLElement; span: HTMLElement };
   dialog: () => Promise<{ ref: MatDialogRef<HeaderedDialog>; container: HTMLElement }>;
   addMenu: () => Promise<{ panel: HTMLElement; item: HTMLElement; label: HTMLElement }>;
+  nowrapLabels: () => { button: HTMLElement; buttonLabel: HTMLElement; tab: HTMLElement; tabLabel: HTMLElement };
   lineHolderStyles: () => Promise<Record<string, [string, string, string]>>;
 } {
   const attached: HTMLElement[] = [];
@@ -149,7 +173,7 @@ function onTheThreeSurfaces(locale: SupportedLocale): {
   beforeEach(async () => {
     document.documentElement.lang = LANG[locale];
     await TestBed.configureTestingModule({
-      imports: [PageHeaderHost, HeaderedDialog, BottomNavHost],
+      imports: [PageHeaderHost, HeaderedDialog, BottomNavHost, NowrapLabelsHost],
       providers: [
         provideAppDialogs(),
         provideNoMotion(),
@@ -241,6 +265,17 @@ function onTheThreeSurfaces(locale: SupportedLocale): {
       item.style.fontFamily = RUNNER_FACE;
       return { panel, item, label: item.querySelector('.mat-mdc-menu-item-text') as HTMLElement };
     },
+    nowrapLabels: () => {
+      const root = attach(NowrapLabelsHost).nativeElement as HTMLElement;
+      const button = root.querySelector('button.kept-on-one-line') as HTMLElement;
+      const tab = root.querySelector('.mdc-tab') as HTMLElement;
+      return {
+        button,
+        buttonLabel: button.querySelector('.mdc-button__label') as HTMLElement,
+        tab,
+        tabLabel: tab.querySelector('.mdc-tab__text-label') as HTMLElement,
+      };
+    },
   };
   return { ...surfaces, lineHolderStyles };
 }
@@ -287,6 +322,30 @@ describe('phrase breaks: a Japanese heading or label at text size 1.3 (#580)', (
       panel.style.width = panel.style.minWidth = panel.style.maxWidth = `${width}px`;
       return { text: label, bounds: [boxOf('the entry', item), boxOf('the menu', panel)] };
     });
+  });
+
+  it("leaves a label's own white-space: nowrap standing, so a raised button's label and a tab label keep one line as they narrow", () => {
+    const { button, buttonLabel, tab, tabLabel } = surfaces.nowrapLabels();
+    const labels: [string, HTMLElement, HTMLElement][] = [
+      ['the nowrap button', button, buttonLabel],
+      ['the tab', tab, tabLabel],
+    ];
+    for (const [name, box, label] of labels) {
+      const style = getComputedStyle(label);
+      expect([style.textWrapMode, style.textWrapStyle])
+        .withContext(`${name}'s label: text-wrap-mode and text-wrap-style`)
+        .toEqual(['nowrap', 'balance']);
+      expect(style.whiteSpace).withContext(`${name}'s label: white-space`).toBe('nowrap');
+      const size = parseFloat(style.fontSize);
+      const widest = Math.ceil(box.getBoundingClientRect().width);
+      box.style.flex = '0 0 auto';
+      box.style.minWidth = '0';
+      for (let width = widest; width >= FLOOR_CHARACTERS * size; width -= STEP_PX) {
+        box.style.width = `${width}px`;
+        const shape = renderedLines(label).map(line => line.text);
+        expect(shape.length).withContext(`${name} at ${width}px (${shape.join(' / ')}): one line`).toBe(1);
+      }
+    }
   });
 
   it('evens the lines of each of the three, and leaves the wrap mode and word-break as they were', async () => {
