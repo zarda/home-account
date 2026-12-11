@@ -396,6 +396,21 @@ describe('SpendingChartComponent', () => {
       );
     });
 
+    const spokenName = {
+      en: 'View Food & Drinks transactions, $500.00, 50%',
+      ja: 'Food & Drinksの取引を表示、$500.00、50%',
+      tc: '查看Food & Drinks的交易，$500.00，50%',
+    } as const;
+    for (const l of ['en', 'ja', 'tc'] as const) {
+      it(`joins the legend row's action, amount and share as ${l} writes them, with no ASCII comma in ja or tc`, () => {
+        mockTranslationService.t.and.callFake(catalogTranslator(l));
+        const label = component.legendAriaLabel({ categoryId: 'cat1', total: 500, count: 10 });
+
+        expect(label).toBe(spokenName[l]);
+        if (l !== 'en') expect(label).not.toContain(',');
+      });
+    }
+
     it('should announce the share the row actually shows', () => {
       const label = component.legendAriaLabel({ categoryId: 'cat2', total: 300, count: 5 });
       expect(label).toContain('30%');
