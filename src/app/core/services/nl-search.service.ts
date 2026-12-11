@@ -218,12 +218,12 @@ export class NlSearchService {
         answer.value = matches.length;
         break;
       case 'sum':
-        answer.value = matches.reduce((sum, t) => sum + toBase(t), 0);
+        answer.value = roundMoney(matches.reduce((sum, t) => sum + toBase(t), 0));
         answer.currency = baseCurrency;
         break;
       case 'average':
         answer.value = matches.length
-          ? matches.reduce((sum, t) => sum + toBase(t), 0) / matches.length
+          ? roundMoney(matches.reduce((sum, t) => sum + toBase(t), 0) / matches.length)
           : 0;
         answer.currency = baseCurrency;
         break;
