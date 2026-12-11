@@ -20,6 +20,7 @@ import { Firestore, clearIndexedDbPersistence, terminate } from '@angular/fire/f
 
 import {
   BACKUP_SCHEMA_VERSION,
+  BACKUP_SECTIONS,
   ExportData,
   ExportService,
   ImportedTransaction,
@@ -40,10 +41,11 @@ import { TagMemoryService } from '../../../core/services/tag-memory.service';
 import { ImportHistoryService } from '../../../core/services/import-history.service';
 import { CopiesNotPurgedError, TransactionService } from '../../../core/services/transaction.service';
 import { ReceiptQuotaService } from '../../../core/services/receipt-quota.service';
-import { StoredDataService } from '../../../core/services/stored-data.service';
+import { StoredDataService, labelKeyFor } from '../../../core/services/stored-data.service';
+import { joinList } from '../../../core/utils/list-join.utils';
 import { CategoryService } from '../../../core/services/category.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { AccountDeletionService } from '../../../core/services/account-deletion.service';
+import { AccountDeletionService, DeletionStep } from '../../../core/services/account-deletion.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { baseCurrencyOf } from '../../../models';
 import { dayKey } from '../../../core/utils/transaction-date.utils';
@@ -513,7 +515,11 @@ export class DataManagementComponent implements OnInit, OnDestroy {
 
         if (summary.skipped.length > 0) {
           console.error('Backup restore skipped rows', summary.skipped);
-          const sections = [...new Set(summary.skipped.map(row => row.section))].join(', ');
+          const sections = joinList(
+            (key, params) => this.t(key, params),
+            [...new Set(summary.skipped.map(row => row.section))]
+              .map(section => this.t(labelKeyFor(section as (typeof BACKUP_SECTIONS)[number])))
+          );
           this.notifications.info(this.t('settings.backupRestoredPartial', {
             count: restored, skipped: summary.skipped.length, sections,
           }));
@@ -673,7 +679,10 @@ export class DataManagementComponent implements OnInit, OnDestroy {
         report.failed[0]?.step === 'reauth'
           ? this.t('settings.deleteAccountReauthFailed')
           : this.t('settings.deleteAccountFailedSteps', {
-              steps: report.failed.map(f => f.step).join(', ')
+              steps: joinList(
+                (key, params) => this.t(key, params),
+                report.failed.map(f => this.t(labelKeyFor(f.step as Exclude<DeletionStep, 'reauth'>)))
+              )
             });
       this.notifications.error(message);
     } finally {

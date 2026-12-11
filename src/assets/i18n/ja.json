@@ -882,6 +882,10 @@
     "title": "データ",
     "subtitle": "アプリが保存しているすべてのデータと、その管理場所",
     "countUnavailable": "件数を取得できません — 接続が必要です。",
+    "steps": {
+      "shareStash": "アプリに共有したファイル",
+      "authUser": "ログイン情報"
+    },
     "kinds": {
       "transactions": {
         "label": "取引",

@@ -152,7 +152,7 @@ describe('DataManagementComponent', () => {
     mockAnnouncer = jasmine.createSpyObj('AnnouncerService', ['announce']);
 
     mockTranslationService = jasmine.createSpyObj('TranslationService', ['t']);
-    mockTranslationService.t.and.callFake((key: string) => key);
+    mockTranslationService.t.and.callFake((key: string) => key === 'common.listSeparator' ? ', ' : key);
 
     const mockReceiptQuota = jasmine.createSpyObj(
       'ReceiptQuotaService',
@@ -649,7 +649,7 @@ describe('DataManagementComponent', () => {
       expect(notifications.info).toHaveBeenCalledWith('settings.backupRestoredPartial');
       expect(mockTranslationService.t).toHaveBeenCalledWith(
         'settings.backupRestoredPartial',
-        { count: 8, skipped: 3, sections: 'insightSnapshots, goals' });
+        { count: 8, skipped: 3, sections: 'data.kinds.insightSnapshots.label, data.kinds.goals.label' });
     });
 
     it('leaves a failed section out of the total and reports it as skipped', async () => {
@@ -906,7 +906,7 @@ describe('DataManagementComponent', () => {
       tick();
 
       expect(mockTranslationService.t).toHaveBeenCalledWith(
-        'settings.deleteAccountFailedSteps', { steps: 'budgets, userDoc' }
+        'settings.deleteAccountFailedSteps', { steps: 'data.kinds.budgets.label, settings.profile' }
       );
       expect(notifications.error).toHaveBeenCalled();
       expect(redirect).not.toHaveBeenCalled();

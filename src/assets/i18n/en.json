@@ -972,6 +972,10 @@
     "title": "Your Data",
     "subtitle": "Everything the app has stored for you, and where to manage it",
     "countUnavailable": "Not counted — this needs a connection.",
+    "steps": {
+      "shareStash": "Files shared into the app",
+      "authUser": "Your sign-in"
+    },
     "kinds": {
       "transactions": {
         "label": "Transactions",

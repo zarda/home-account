@@ -171,6 +171,47 @@ export const NOT_A_RECORD_KIND: Readonly<Record<string, string>> = {
   authUser: 'The Firebase Auth user, not a collection of records.'
 };
 
+/**
+ * The catalog key that names each cascade step a record kind does not already
+ * name, in the words the app already uses for the same thing where it has
+ * them. The record kinds name themselves, by `data.kinds.<id>.label`.
+ *
+ * A step missing here is a compile error, and `stored-data.service.spec.ts`
+ * resolves every one of them in all three languages: a computed key is
+ * invisible to `npm run i18n:check`.
+ */
+type ExcusedStep =
+  | 'appLock'
+  | 'offlineQueue'
+  | 'shareStash'
+  | 'reminders'
+  | 'weeklyRecap'
+  | 'household'
+  | 'userDoc'
+  | 'authUser';
+
+const EXCUSED_STEP_LABEL_KEYS: Readonly<Record<ExcusedStep, string>> = {
+  appLock: 'appLock.settingsTitle',
+  offlineQueue: 'aiPage.offlineQueue',
+  shareStash: 'data.steps.shareStash',
+  reminders: 'settings.reminderNotifications',
+  weeklyRecap: 'recap.title',
+  household: 'nav.household',
+  userDoc: 'settings.profile',
+  authUser: 'data.steps.authUser'
+};
+
+/**
+ * The catalog key that names a cascade step, or a backup section, for a
+ * reader: the kind's own label, otherwise the words for the thing it clears.
+ * `reauth` has none, it is a credentials check that keeps its own notice.
+ */
+export function labelKeyFor(step: Exclude<DeletionStep, 'reauth'>): string {
+  const kind = STORED_DATA_KINDS.find(candidate => candidate.id === step);
+  if (kind) return kind.labelKey;
+  return EXCUSED_STEP_LABEL_KEYS[step as ExcusedStep];
+}
+
 /** Absent while a count is in flight, null once it is known to be unavailable. */
 export type StoredDataCounts = Partial<Record<DeletionStep, number | null>>;
 

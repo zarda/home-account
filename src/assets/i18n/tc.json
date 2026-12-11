@@ -882,6 +882,10 @@
     "title": "您的資料",
     "subtitle": "應用程式為您儲存的所有資料，以及管理位置",
     "countUnavailable": "無法取得數量 — 需要連線。",
+    "steps": {
+      "shareStash": "分享到應用程式的檔案",
+      "authUser": "登入帳戶"
+    },
     "kinds": {
       "transactions": {
         "label": "交易",
