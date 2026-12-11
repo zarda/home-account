@@ -589,4 +589,28 @@ describe('the route table: the guard on every move, titles, arrivals and section
     },
     CASE_TIMEOUT
   );
+
+  for (const locale of ['en', 'ja'] as const) {
+    it(
+      locale === 'ja'
+        ? "balances the lines of the arrived page's heading in Japanese, so no character is left alone on a line"
+        : "leaves the arrived page's heading to the default wrap in English",
+      async () => {
+        configure(await bringOnline(`heading-wrap-${locale}`), { catalogs: true });
+        const loading = TestBed.inject(TranslationService).setLocale(locale);
+        TestBed.inject(HttpTestingController).expectOne(`/assets/i18n/${locale}.json`).flush(CATALOGS[locale]);
+        await loading;
+        expect(document.documentElement.lang).toBe(locale);
+
+        const page = await open('/about', 'h1.page-title');
+        const heading = page.querySelector<HTMLElement>('h1.page-title')!;
+        const lines = heading.querySelector<HTMLElement>('span') ?? heading;
+        const wrap = (el: HTMLElement): string => getComputedStyle(el).textWrap;
+        const expected = locale === 'ja' ? 'balance' : 'wrap';
+        expect(wrap(heading)).withContext(`the h1's computed text-wrap in ${locale}`).toBe(expected);
+        expect(wrap(lines)).withContext(`the computed text-wrap of the span that holds the heading's lines in ${locale}`).toBe(expected);
+      },
+      CASE_TIMEOUT
+    );
+  }
 });

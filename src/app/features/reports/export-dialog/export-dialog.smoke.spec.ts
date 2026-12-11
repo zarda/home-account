@@ -60,6 +60,45 @@ describe('ExportDialogComponent report PDF (emulator smoke test)', () => {
     await deleteApp(app).catch(() => undefined);
   });
 
+  /**
+   * The dialog over the emulator's rows: the real transaction, currency and
+   * date-format services, an account whose stored preferences are
+   * `preferences`, and the export itself stood in.
+   */
+  function configure(
+    dialogData: unknown,
+    exportService: unknown,
+    dialogRef: unknown,
+    preferences: Record<string, string>
+  ): void {
+    TestBed.configureTestingModule({
+      imports: [ExportDialogComponent],
+      providers: [
+        TransactionService,
+        FirestoreService,
+        { provide: Firestore, useValue: firestore },
+        {
+          provide: AuthService,
+          useValue: { userId: () => uid, currentUser: () => ({ preferences }) }
+        },
+        { provide: StorageService, useValue: {} },
+        { provide: ReceiptQuotaService, useValue: { invalidateCount: () => undefined } },
+        CurrencyService,
+        {
+          provide: TranslationService,
+          useValue: {
+            t: (key: string, params?: Record<string, string | number>) =>
+              key === 'common.dateRange' ? `${key}:${JSON.stringify(params)}` : key,
+            getIntlLocale: () => 'en-US',
+          },
+        },
+        { provide: MatDialogRef, useValue: dialogRef },
+        { provide: MAT_DIALOG_DATA, useValue: dialogData },
+        { provide: ExportService, useValue: exportService },
+      ],
+    });
+  }
+
   it("prints the stamped snapshots' totals even after the live rate moves", async () => {
     const dialogData: {
       transactions: Transaction[];
@@ -80,32 +119,7 @@ describe('ExportDialogComponent report PDF (emulator smoke test)', () => {
     exportService.downloadBlobWithPicker =
       jasmine.createSpy('downloadBlobWithPicker').and.returnValue(Promise.resolve(true));
 
-    TestBed.configureTestingModule({
-      imports: [ExportDialogComponent],
-      providers: [
-        TransactionService,
-        FirestoreService,
-        { provide: Firestore, useValue: firestore },
-        {
-          provide: AuthService,
-          useValue: { userId: () => uid, currentUser: () => ({ preferences: { baseCurrency: 'USD' } }) }
-        },
-        { provide: StorageService, useValue: {} },
-        { provide: ReceiptQuotaService, useValue: { invalidateCount: () => undefined } },
-        CurrencyService,
-        {
-          provide: TranslationService,
-          useValue: {
-            t: (key: string, params?: Record<string, string | number>) =>
-              key === 'common.dateRange' ? `${key}:${JSON.stringify(params)}` : key,
-            getIntlLocale: () => 'en-US',
-          },
-        },
-        { provide: MatDialogRef, useValue: dialogRef },
-        { provide: MAT_DIALOG_DATA, useValue: dialogData },
-        { provide: ExportService, useValue: exportService },
-      ],
-    });
+    configure(dialogData, exportService, dialogRef, { baseCurrency: 'USD' });
 
     const transactionService = TestBed.inject(TransactionService);
     const currencyService = TestBed.inject(CurrencyService);
@@ -152,5 +166,68 @@ describe('ExportDialogComponent report PDF (emulator smoke test)', () => {
     expect(reportData.summary.byCategory).toEqual([
       { categoryId: 'cat-food', total: expenseDoc.amountInBaseCurrency },
     ]);
+  }, 20000);
+
+  it("shows the range of a period read from the emulator day first, as the account's stored Date format writes it", async () => {
+    const dialogData: {
+      transactions: Transaction[];
+      categories: Category[];
+      dateRange: { start: Date; end: Date };
+      currency: string;
+    } = {
+      transactions: [],
+      categories: [],
+      dateRange: { start: new Date(), end: new Date() },
+      currency: 'USD',
+    };
+    const exportService = jasmine.createSpyObj('ExportService', ['exportToPDF', 'pdfPeriod']);
+    configure(
+      dialogData,
+      exportService,
+      jasmine.createSpyObj('MatDialogRef', ['close']),
+      { baseCurrency: 'USD', dateFormat: 'DD/MM/YYYY' }
+    );
+
+    const transactionService = TestBed.inject(TransactionService);
+    const firstId = await transactionService.addTransaction({
+      type: 'expense',
+      amount: 18,
+      currency: 'USD',
+      categoryId: 'cat-food',
+      description: 'Market in early August',
+      date: new Date(2026, 7, 3, 12),
+    });
+    createdTransactions.push(firstId);
+    const lastId = await transactionService.addTransaction({
+      type: 'expense',
+      amount: 42,
+      currency: 'USD',
+      categoryId: 'cat-food',
+      description: 'Market in late August',
+      date: new Date(2026, 7, 28, 12),
+    });
+    createdTransactions.push(lastId);
+
+    const read = await transactionService.getTransactionsInRangeOnce(
+      new Date(2026, 7, 1), new Date(2026, 7, 31, 23, 59, 59, 999)
+    );
+    const days = read
+      .filter(t => t.id === firstId || t.id === lastId)
+      .map(t => t.date.toDate())
+      .sort((a, b) => a.getTime() - b.getTime());
+    expect(days.length).withContext('both rows, read back from the emulator').toBe(2);
+    dialogData.transactions = read;
+    dialogData.dateRange = { start: days[0], end: days[days.length - 1] };
+
+    const fixture = TestBed.createComponent(ExportDialogComponent);
+    fixture.detectChanges();
+
+    const expected = `common.dateRange:${JSON.stringify({ start: '03/08/2026', end: '28/08/2026' })}`;
+    expect(fixture.componentInstance.dateRangeLabel)
+      .withContext('both ends day first, as DD/MM/YYYY writes them')
+      .toBe(expected);
+    expect((fixture.nativeElement as HTMLElement).textContent)
+      .withContext('the range the dialog shows')
+      .toContain(expected);
   }, 20000);
 });

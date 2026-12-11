@@ -23,6 +23,8 @@ import {
   Timestamp
 } from '@angular/fire/firestore';
 import { signal } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthService } from './auth.service';
 import { TranslationService, SupportedLocale } from './translation.service';
 import { ThemeService } from './theme.service';
@@ -33,6 +35,7 @@ import { PwaService } from './pwa.service';
 import { PAGE_RELOAD } from './page-reload';
 import { DEFAULT_USER_PREFERENCES, DashboardLayout } from '../../models';
 import { emulatorCustomToken } from './testing/emulator-custom-token';
+import { CATALOGS } from './testing/catalog-translator';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
@@ -664,5 +667,109 @@ describe('AuthService (emulator smoke test)', () => {
       expect(service.isAuthenticated()).toBeFalse();
       expect(service.profileDegraded()).toBeTrue();
     });
+  });
+
+  describe('the first load, with the real TranslationService', () => {
+    let app: FirebaseApp;
+    let auth: Auth;
+    let firestore: ReturnType<typeof getFirestore>;
+    let uid: string;
+    let foundLang = '';
+
+    beforeAll(async () => {
+      app = initializeApp(
+        { apiKey: 'fake-api-key', projectId: 'demo-home-account' },
+        `auth-smoke-first-load-${Date.now()}`
+      );
+      auth = getAuth(app);
+      connectAuthEmulator(auth, AUTH_URL, { disableWarnings: true });
+      firestore = getFirestore(app);
+      connectFirestoreEmulator(firestore, FIRESTORE_HOST, FIRESTORE_PORT);
+      uid = `auth-smoke-first-load-${Date.now()}`;
+    });
+
+    afterAll(async () => {
+      await deleteApp(app).catch(() => undefined);
+    });
+
+    beforeEach(() => {
+      foundLang = document.documentElement.lang;
+      TestBed.configureTestingModule({
+        providers: [
+          AuthService,
+          TranslationService,
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: Auth, useValue: auth },
+          { provide: Firestore, useValue: firestore },
+          ...stubProviders().filter(provider => provider.provide !== TranslationService)
+        ]
+      });
+    });
+
+    afterEach(async () => {
+      await signOut(auth).catch(() => undefined);
+      document.documentElement.lang = foundLang;
+    });
+
+    /** Waits, rendering effects, until the catalog for `locale` has been asked for, and holds that request. */
+    async function requestFor(http: HttpTestingController, locale: SupportedLocale): Promise<TestRequest> {
+      let held: TestRequest | undefined;
+      await waitFor(() => {
+        TestBed.tick();
+        held ??= http.match(`/assets/i18n/${locale}.json`)[0];
+        return !!held;
+      }, `the ${locale} catalog to be asked for`);
+      return held!;
+    }
+
+    const cases: readonly { browser: string; browserLocale: SupportedLocale; stored: SupportedLocale }[] = [
+      { browser: 'ja-JP', browserLocale: 'ja', stored: 'en' },
+      { browser: 'en-US', browserLocale: 'en', stored: 'ja' }
+    ];
+
+    for (const { browser, browserLocale, stored } of cases) {
+      it(`ends in the stored ${stored} under a ${browser} browser when the ${browserLocale} catalog lands last`, async () => {
+        await signInWithCustomToken(auth, emulatorCustomToken(uid));
+        await setDoc(doc(firestore, 'users', uid), {
+          email: '',
+          displayName: 'First Load',
+          createdAt: Timestamp.now(),
+          lastLoginAt: Timestamp.now(),
+          preferences: { ...DEFAULT_USER_PREFERENCES, language: stored, onboardingCompleted: true }
+        });
+        await signOut(auth);
+        spyOnProperty(navigator, 'language', 'get').and.returnValue(browser);
+
+        const http = TestBed.inject(HttpTestingController);
+        const translation = TestBed.inject(TranslationService);
+        const starting = translation.init();
+        const browserCatalog = await requestFor(http, browserLocale);
+
+        const service = TestBed.inject(AuthService);
+        await waitFor(() => !service.isLoading(), 'the signed-out session to settle');
+        await (
+          service as unknown as { ownAccountChange: <T>(change: () => Promise<T>) => Promise<T> }
+        ).ownAccountChange(() => signInWithCustomToken(auth, emulatorCustomToken(uid)));
+        await waitFor(() => service.currentUser()?.id === uid, 'the stored profile to load');
+        expect(service.currentUser()!.preferences.language).toBe(stored);
+
+        const storedCatalog = await requestFor(http, stored);
+        storedCatalog.flush(CATALOGS[stored]);
+        browserCatalog.flush(CATALOGS[browserLocale]);
+        await starting;
+        TestBed.tick();
+
+        expect(translation.currentLocale())
+          .withContext(`the stored language, though the ${browserLocale} catalog landed after it`)
+          .toBe(stored);
+        expect(translation.requestedLocale()).toBe(stored);
+        expect(document.documentElement.lang).toBe(stored);
+        expect(translation.t('common.shareUnderOne'))
+          .withContext(`the ${stored} catalog's words`)
+          .toBe(CATALOGS[stored].common.shareUnderOne);
+        http.verify();
+      }, 20000);
+    }
   });
 });
