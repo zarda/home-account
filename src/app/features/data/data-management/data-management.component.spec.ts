@@ -40,6 +40,7 @@ import { BudgetService } from '../../../core/services/budget.service';
 import { RecurringService } from '../../../core/services/recurring.service';
 import {
   BackupRestoreService,
+  RestoreSummary,
   UNSUPPORTED_BACKUP_VERSION,
 } from '../../../core/services/backup-restore.service';
 import { InsightSnapshotService } from '../../../core/services/insight-snapshot.service';
@@ -512,7 +513,7 @@ describe('DataManagementComponent', () => {
       transactions: 0, categories: 0, budgets: 0, recurring: 0, goals: 0,
       insightSnapshots: 0,
       savedSearches: 0, searchAnswers: 0, categoryMemory: 0, tagMemory: 0, imports: 0,
-      skipped: [] as { section: string; id: string; reason: string }[],
+      skipped: [] as RestoreSummary['skipped'],
     };
 
     const emptyContents = {

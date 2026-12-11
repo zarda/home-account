@@ -20,7 +20,6 @@ import { Firestore, clearIndexedDbPersistence, terminate } from '@angular/fire/f
 
 import {
   BACKUP_SCHEMA_VERSION,
-  BACKUP_SECTIONS,
   ExportData,
   ExportService,
   ImportedTransaction,
@@ -518,7 +517,7 @@ export class DataManagementComponent implements OnInit, OnDestroy {
           const sections = joinList(
             (key, params) => this.t(key, params),
             [...new Set(summary.skipped.map(row => row.section))]
-              .map(section => this.t(labelKeyFor(section as (typeof BACKUP_SECTIONS)[number])))
+              .map(section => this.t(labelKeyFor(section)))
           );
           this.notifications.info(this.t('settings.backupRestoredPartial', {
             count: restored, skipped: summary.skipped.length, sections,

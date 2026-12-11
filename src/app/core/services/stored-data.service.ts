@@ -171,15 +171,7 @@ export const NOT_A_RECORD_KIND: Readonly<Record<string, string>> = {
   authUser: 'The Firebase Auth user, not a collection of records.'
 };
 
-/**
- * The catalog key that names each cascade step a record kind does not already
- * name, in the words the app already uses for the same thing where it has
- * them. The record kinds name themselves, by `data.kinds.<id>.label`.
- *
- * A step missing here is a compile error, and `stored-data.service.spec.ts`
- * resolves every one of them in all three languages: a computed key is
- * invisible to `npm run i18n:check`.
- */
+/** The cascade steps that are not record kinds and are named by `EXCUSED_STEP_LABEL_KEYS`. */
 type ExcusedStep =
   | 'appLock'
   | 'offlineQueue'
@@ -190,6 +182,17 @@ type ExcusedStep =
   | 'userDoc'
   | 'authUser';
 
+/**
+ * The catalog key that names each cascade step a record kind does not already
+ * name, in the words the app already uses for the same thing where it has
+ * them. The record kinds name themselves, by `data.kinds.<id>.label`.
+ *
+ * Only a step listed in `ExcusedStep` and missing here is a compile error. A
+ * new cascade step in neither this list nor `STORED_DATA_KINDS` compiles, and
+ * `labelKeyFor` names it by its own id; `stored-data.service.spec.ts` resolves
+ * every step of the cascade in all three languages, which is what catches it,
+ * since a computed key is invisible to `npm run i18n:check`.
+ */
 const EXCUSED_STEP_LABEL_KEYS: Readonly<Record<ExcusedStep, string>> = {
   appLock: 'appLock.settingsTitle',
   offlineQueue: 'aiPage.offlineQueue',
@@ -205,11 +208,13 @@ const EXCUSED_STEP_LABEL_KEYS: Readonly<Record<ExcusedStep, string>> = {
  * The catalog key that names a cascade step, or a backup section, for a
  * reader: the kind's own label, otherwise the words for the thing it clears.
  * `reauth` has none, it is a credentials check that keeps its own notice.
+ * An id with neither answers itself, which `t()` shows as it is, so a notice
+ * that names it is still shown, with the raw id in its list.
  */
 export function labelKeyFor(step: Exclude<DeletionStep, 'reauth'>): string {
   const kind = STORED_DATA_KINDS.find(candidate => candidate.id === step);
   if (kind) return kind.labelKey;
-  return EXCUSED_STEP_LABEL_KEYS[step as ExcusedStep];
+  return EXCUSED_STEP_LABEL_KEYS[step as ExcusedStep] ?? step;
 }
 
 /** Absent while a count is in flight, null once it is known to be unavailable. */
