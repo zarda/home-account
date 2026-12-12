@@ -1496,6 +1496,9 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
   });
 });
 
+/** The card at a 320px viewport, the narrowest screen the app is laid out for: about 288px wide, each stat box 117px. Below it the header's own minimum width, not an action or a figure, decides whether the card scrolls, and how far below it a sweep starts depends on the machine's face. */
+const NARROWEST_SCREEN_CARD_PX = 288;
+
 describe("ImportHistoryComponent, a record's actions as the card narrows at the largest text size (real template)", () => {
   let host: HTMLElement | undefined;
 
@@ -1549,7 +1552,7 @@ describe("ImportHistoryComponent, a record's actions as the card narrows at the 
   });
 
   for (const locale of ['en', 'ja', 'tc'] as const) {
-    it(`holds the Delete label to one line and both actions inside the card as it narrows, moving Delete to a row of its own once the pair no longer fits, in ${locale}`, () => {
+    it(`holds the Delete label to one line and both actions inside the card as it narrows, moving Delete to a row of its own once the pair no longer fits, the card not scrolling sideways down to the narrowest a 320px screen gives, in ${locale}`, () => {
       document.documentElement.style.setProperty('--app-font-scale', '1.3');
       TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
       const fixture = TestBed.createComponent(ImportHistoryComponent);
@@ -1589,13 +1592,13 @@ describe("ImportHistoryComponent, a record's actions as the card narrows at the 
         if (view.getBoundingClientRect().right > cardRight + 1 || remove.getBoundingClientRect().right > cardRight + 1) {
           pastTheCard.push(cardWidth);
         }
-        if (card.scrollWidth > card.clientWidth + 1) scrolls.push(cardWidth);
+        if (cardWidth >= NARROWEST_SCREEN_CARD_PX && card.scrollWidth > card.clientWidth + 1) scrolls.push(cardWidth);
         if (sharedAt === null) {
           if (sharesARow()) sharedAt = cardWidth;
         } else if (!sharesARow()) {
           apartAgain.push(cardWidth);
         }
-        if (sharedAt !== null && cardWidth >= sharedAt + STEPS_PAST_THE_SHARED_ROW * STEP) break;
+        if (sharedAt !== null && cardWidth >= Math.max(sharedAt + STEPS_PAST_THE_SHARED_ROW * STEP, NARROWEST_SCREEN_CARD_PX + STEP)) break;
       }
 
       if (sharedAt === null) {
@@ -1608,7 +1611,7 @@ describe("ImportHistoryComponent, a record's actions as the card narrows at the 
       expect(apartAgain).withContext(`card widths above ${sharedAt}px, where the two actions first share a row, at which they are on different rows again`).toEqual([]);
       expect(splitLabel).withContext('card widths at which the Delete label is on more than one line').toEqual([]);
       expect(pastTheCard).withContext('card widths at which an action runs past the card').toEqual([]);
-      expect(scrolls).withContext('card widths at which the card scrolls sideways').toEqual([]);
+      expect(scrolls).withContext(`card widths from ${NARROWEST_SCREEN_CARD_PX}px, the narrowest a 320px screen gives, at which the card scrolls sideways`).toEqual([]);
     });
   }
 });
@@ -1622,8 +1625,6 @@ describe("ImportHistoryComponent, a record's signed totals as the card narrows a
   const FLOOR_PX = 12;
   const WIDEST_CARD_SWEPT = 1400;
   const STEP = 8;
-  /** The card at a 320px viewport, the narrowest screen the app is laid out for: about 288px wide, each stat box 117px. Below it the header's own minimum width, not a figure, decides whether the card scrolls. */
-  const NARROWEST_SCREEN_CARD_PX = 288;
   /** A sweep lays the card out up to 175 times and fits every figure at each, past Jasmine's default 5 s on a loaded runner. */
   const FULL_SWEEP_TIMEOUT_MS = 30000;
 
