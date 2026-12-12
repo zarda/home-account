@@ -196,8 +196,8 @@ export class AuthService {
    * user data changes. Database is the source of truth for authenticated
    * users.
    *
-   * The profile alone re-runs it. The language sync reads the locale on
-   * screen; read here, it would re-run the sync when a language is chosen
+   * The profile alone re-runs it. The language sync reads the language last
+   * asked for; read here, it would re-run the sync when a language is chosen
    * in the page, against a profile that still holds the old one, and flip
    * the page to the old language and back once the write lands.
    */
@@ -284,7 +284,7 @@ export class AuthService {
             if (this.stillSignedInAs(firebaseUser.uid)) {
               this.currentUser.set({
                 id: firebaseUser.uid,
-                ...buildNewUserProfile(firebaseUser, this.translationService.currentLocale())
+                ...buildNewUserProfile(firebaseUser, this.translationService.requestedLocale())
               });
               this.profileDegraded.set(true);
               this.notifications.error(this.translationService.t('auth.profileLoadDegraded'));

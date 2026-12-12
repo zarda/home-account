@@ -7,7 +7,8 @@ This page is how the app formats those, and where it deliberately does not.
 The reasoning and the rejected alternatives are in
 [ADR 0058](ADR/0058-a-formatted-date-follows-the-chosen-language.md), and
 for the date pickers and amounts in
-[ADR 0182](ADR/0182-a-control-reads-in-the-accounts-language-and-date-format-and-nothing-re-provides-materials-adapter-or-words.md).
+[ADR 0182](ADR/0182-a-control-reads-in-the-accounts-language-and-date-format-and-nothing-re-provides-materials-adapter-or-words.md),
+for a share in [ADR 0226](ADR/0226-a-share-of-a-total-is-written-one-way-and-a-share-above-nothing-never-reads-0.md) and for a range in [ADR 0229](ADR/0229-a-numeric-date-follows-the-date-format-wherever-it-stands.md).
 Word translation is [i18n.md](i18n.md); date *arithmetic* — boundaries,
 windows, zones — is [dates.md](dates.md) and is a separate concern from
 rendering.
@@ -76,14 +77,43 @@ callbacks: a tooltip uses `formatNumber(value, '1.2-2')` and an axis tick
 not when the options are built, so a chart redrawn after a language switch
 follows it.
 
+### A share is a whole percent
+
+`formatShare(percent)` writes a share of a total, already multiplied by 100,
+as its rounded whole number in the language's digits and a `%`. A share
+above zero that rounds to nothing reads `common.shareUnderOne` (*<1%*,
+*1%未満*, *不到 1%*), so money spent never reads *0%*; only exactly nothing
+does. A negative is its rounded value, and an absent or non-finite value is
+the empty string. Spending Analysis, Category Breakdown's row and its *%
+of Total*, the dashboard's list with its spoken names and tooltip, By
+Country and Recurring all read it, the templates through the `localeShare`
+pipe ([ADR 0226](ADR/0226-a-share-of-a-total-is-written-one-way-and-a-share-above-nothing-never-reads-0.md)). The exported files' tables and an insight's
+sentence keep their own figures.
+
+### A side's figure carries its sign joined
+
+`signedFigure(sign, amount, figure)` in `core/utils/money-display.utils.ts`
+writes a figure that stands for one side, income or expenses: the sign, a
+WORD JOINER (U+2060), then the figure as `formatCurrency` wrote it, so no
+line breaks after the sign. A zero carries no sign, so an empty side reads
+a bare zero. A figure that already starts with a minus keeps its own,
+joined through `pinLeadingMinus`, and takes no second sign. The import's
+summary step, Import History's totals and the duplicate warning's rows read
+it; the summary's figures and Import History's totals carry `appFitText`,
+since a figure that cannot break after its sign must fit its box
+([ADR 0230](ADR/0230-a-sides-figure-carries-its-sign-joined-and-a-zero-carries-none.md)).
+The list rows' `signedAmountText` still writes its sign with no joiner.
+
 ### Times take the locale's own clock
 
 `formatTime` renders the hour and minute in the active language's convention
 (`9:05 PM` in `en`, `21:05` in `ja`) and does not pad the hour, because
 padding is a choice the locale makes for itself. Same input and empty-string
 contract as `formatDate`. The two rows that show a day and a time put them
-together differently. `import-history` joins `formatDate(date, 'short')` and
-`formatTime(date)` itself, with a space. The security activity list passes
+together differently. Import History writes `DateFormatService.formatDate`
+and `formatTime(date)` with a space between, on a record's header and,
+through `formatDateTime`, in its buttons' names
+([below](#a-range-and-a-date-with-its-time)). The security activity list passes
 its relative day and the time through the translated `settings.activityAt`
 pattern (*{date} at {time}* in `en`), so each language orders and joins them
 its own way. Both used to call `toLocaleTimeString` with a two-digit hour,
@@ -116,7 +146,7 @@ loudly rather than pass a different string.
 
 ## In templates
 
-Use `localeDate`, `localeNumber` and `localeCurrency`. Angular's `date`,
+Use `localeDate`, `localeNumber`, `localeShare` and `localeCurrency`. Angular's `date`,
 `number` and `currency` are gone from this codebase, and adding one back
 reintroduces the bug: each formats against the `LOCALE_ID` of the bootstrap,
 not the language the account chose. The `.html` block of `eslint.config.js`
@@ -126,10 +156,14 @@ holds the ban to the files it governs.
 
 ```html
 {{ transaction.date | localeDate }}
-{{ dup.transaction.date | localeDate:'short' }}
-{{ category.percentage | localeNumber:'1.1-1' }}%
+{{ category.percentage | localeShare }}
 {{ category.total | localeCurrency:baseCurrency() }}
 ```
+
+`localeShare` writes the `%` itself, so a template adds none. A date in
+figures is no pipe's: it follows the account's Date format, so a component
+writes it through `DateFormatService` ([below](#the-dateformat-preference)),
+as the duplicate warning's date now does.
 
 `localeCurrency` takes the currency code as its argument, because an amount
 has no default currency, and returns `CurrencyService.formatCurrency`'s
@@ -149,14 +183,16 @@ service, as `locale-currency.pipe.spec.ts` does, clears
 first `inject`: the constructor starts the rates ladder at once, and a live
 fetch that succeeded would write a cache the next spec file's ladder reads.
 
-All three pipes are **impure with a per-instance memo**, exactly like
+All four pipes are **impure with a per-instance memo**, exactly like
 [`TranslatePipe`](../src/app/shared/pipes/translate.pipe.ts). The locale is
 not a pipe input, so a pure pipe would render the boot locale and never
 re-run on a language switch; the memo makes the impurity cost an equality
 check per cycle instead of an `Intl` call. `LocaleDatePipe` keys its memo on
 the *instant* rather than the object, because Timestamps are rebuilt on every
 snapshot and Dates are mutable. `LocaleCurrencyPipe` keys its memo on the
-amount, the code and the language.
+amount, the code and the language. `LocaleSharePipe` keys it on the value,
+the language and `translationsVersion`, since a share under one reads a
+catalog word.
 
 ## Why LOCALE_ID is not enough, and still provided
 
@@ -204,6 +240,28 @@ are the same writers. A stored value is looked up with `Object.hasOwn`,
 since it is a string from the account document. The date pickers read the
 same preference (below), so an input shows a date the way the row it edits
 does.
+
+### A range, and a date with its time
+
+`DateFormatService.formatRange(start, end)` writes each end by `formatDate`
+and joins them by `common.dateRange`: `{{start}} – {{end}}`,
+`{{start}}〜{{end}}`, `{{start}} 至 {{end}}`. Swapped ends are put in order,
+one local day reads as that one date, and a missing end reads empty, so an
+open period is its caller's to word (the answer card and the search dialog
+put `…` inside the same pattern). `formatDateTime(date)` is `formatDate`,
+one space and `formatTime`. The transaction list's phone caption, Export's
+range, the household budget's window and the answer card's and search
+dialog's periods read `formatRange`, so on *MM/DD/YYYY* the caption reads
+*11/01/2026 – 11/30/2026*, as the filters' From and To do; Import History's
+buttons read `formatDateTime`. Patterns' window joins its two month names by
+the same pattern.
+
+The PDF's period joins its two `formatDate` days by an ASCII ` - `
+(`ExportService.pdfPeriod`), since the face a PDF falls back to offline
+cannot draw 〜 or 至; its row dates and footer are `formatDate`'s. The weekly
+recap's worded range stays `LocaleFormatService.formatRange(…, 'medium')`,
+its one caller, as does every date written with a month's name
+([ADR 0229](ADR/0229-a-numeric-date-follows-the-date-format-wherever-it-stands.md)).
 
 ## What a datepicker shows and reads
 
@@ -336,7 +394,12 @@ formatting that is *stored or matched against* does not.
 
 ## When you add another one
 
-Reach for `LocaleFormatService`, or the two pipes in a template. If you find
+Reach for `LocaleFormatService`, or its pipes in a template. A date in
+figures, alone, as a range or beside a time, goes through `DateFormatService`
+instead, so it reads as the filters do; a share goes through `formatShare`
+or `localeShare`, never `localeNumber` and a `%`; a figure signed by its
+side goes through `signedFigure`, never a `+` or `-` written before an
+interpolation. If you find
 yourself writing `toLocaleDateString()`, `toLocaleTimeString()`,
 `toLocaleString()` or a `new Intl.…` in feature code, the question is which
 of the two kinds above it is. Rendered values belong here. Stored or matched

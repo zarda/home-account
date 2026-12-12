@@ -8,12 +8,13 @@ import { provideAppCharts } from '../../../core/config/chart.config';
 import { Transaction, Category } from '../../../models';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { QuickAddService } from '../../../core/services/quick-add.service';
-import { TranslationService } from '../../../core/services/translation.service';
+import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { ChartThemeService, hexToRgba } from '../../../core/services/chart-theme.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import {
   AUDIT_SCHEMES,
+  catalogTranslationStub,
   expectPainted,
   headingOutline,
   provideNoMotion,
@@ -698,6 +699,42 @@ describe('SpendingAnalysisComponent', () => {
         .withContext('names from a stub that marks what it translates, so a name translated twice would read ‹‹…››')
         .toEqual(['‹common.unknownCategory›', '‹Food & Drinks›']);
     });
+  });
+
+  describe("its top categories' share, in each catalog's words (real template)", () => {
+    const UNDER_ONE: Record<SupportedLocale, string> = { en: '<1%', ja: '1%未満', tc: '不到 1%' };
+
+    async function sharesIn(locale: SupportedLocale): Promise<string[]> {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [SpendingAnalysisComponent],
+        providers: [
+          provideAppCharts(),
+          { provide: CurrencyService, useValue: mockCurrencyService },
+          { provide: TranslationService, useValue: { ...catalogTranslationStub(locale), getIntlLocale: () => INTL_LOCALES[locale] } },
+          provideNoMotion()
+        ]
+      }).compileComponents();
+
+      const renderFixture = TestBed.createComponent(SpendingAnalysisComponent);
+      const instance = renderFixture.componentInstance;
+      instance.transactions = [
+        makeTransaction('expense', 995, new Date(2024, 5, 10)),
+        { ...makeTransaction('expense', 3, new Date(2024, 5, 11)), categoryId: 'small1' },
+        { ...makeTransaction('expense', 2, new Date(2024, 5, 12)), categoryId: 'small2' },
+      ];
+      instance.categories = mockCategories;
+      instance.dateRange = { start: new Date(2024, 5, 1), end: new Date(2024, 5, 30) };
+      renderFixture.detectChanges();
+      return Array.from((renderFixture.nativeElement as HTMLElement).querySelectorAll('.percentage-text'))
+        .map(el => (el.textContent ?? '').trim());
+    }
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`reads 100% for 99.5% of the spending and the under-one words for 0.3% and 0.2%, in ${locale}`, async () => {
+        expect(await sharesIn(locale)).toEqual(['100%', UNDER_ONE[locale], UNDER_ONE[locale]]);
+      });
+    }
   });
 
   describe('its headings (real template)', () => {

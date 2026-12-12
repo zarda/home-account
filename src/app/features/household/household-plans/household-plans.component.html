@@ -94,7 +94,7 @@
                   }
                 </span>
                 @if (view.window; as window) {
-                  <span class="plan-window">{{ 'household.plans.window' | translate: { start: window.start, end: window.end } }}</span>
+                  <span class="plan-window">{{ window }}</span>
                 }
               </p>
               @if (view.counting) {

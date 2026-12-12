@@ -1615,8 +1615,8 @@ describe('AiSettingsPageComponent', () => {
     ] as const;
     const pinned = {
       en: ['Forget all remembered categories', 'Forget all remembered tags'],
-      ja: ['記憶したカテゴリをすべて忘れる', '記憶されたタグをすべて忘れる'],
-      tc: ['將已記住的分類全部忘記', '將已記住的標籤全部忘記'],
+      ja: ['記憶したカテゴリをすべて忘れる', '記憶したタグをすべて忘れる'],
+      tc: ['將已記住的類別全部忘記', '將已記住的標籤全部忘記'],
     } as const;
 
     /** The words a button shows: its label's text, the icon's ligature left out. */

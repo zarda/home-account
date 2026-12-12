@@ -266,6 +266,11 @@ buttons take Material's own `yearsPerPage` (24). The keys are
 two are deprecated. The day cells read `19日` in ja and tc, Material's Intl
 default once the adapter speaks the language; that is left as it is.
 
+*`household.plans.window` was retired by
+[0229](0229-a-numeric-date-follows-the-date-format-wherever-it-stands.md):
+the same pattern is now `common.dateRange`, which
+`DateFormatService.formatRange` reads.*
+
 ### Material's other words, and the currency pipe
 
 **The stepper.** `AppStepperIntl` (`core/services/app-material-intl.ts`)

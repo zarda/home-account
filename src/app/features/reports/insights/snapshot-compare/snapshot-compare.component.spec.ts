@@ -8,6 +8,8 @@ import { TranslationService } from '../../../../core/services/translation.servic
 import { InsightSnapshot } from '../../../../models';
 import { createCategory } from '../../../../core/services/testing/test-data';
 import {
+  type TranslationStub,
+  catalogTranslationStub,
   createTranslationStub,
   createLocaleFormatStub,
   provideNoMotion,
@@ -154,6 +156,7 @@ describe('SnapshotCompareComponent', () => {
 describe('SnapshotCompareComponent, through its own template', () => {
   let fixture: ComponentFixture<SnapshotCompareComponent>;
   let component: SnapshotCompareComponent;
+  let translation: TranslationStub & { getIntlLocale: () => string };
 
   function render(snapshots: InsightSnapshot[]): void {
     fixture.componentRef.setInput('snapshots', snapshots);
@@ -182,13 +185,17 @@ describe('SnapshotCompareComponent, through its own template', () => {
   });
 
   beforeEach(async () => {
+    translation = { ...createTranslationStub(), getIntlLocale: () => 'en-US' };
     await TestBed.configureTestingModule({
       imports: [SnapshotCompareComponent],
       providers: [
         {
           provide: CategoryService,
           useValue: {
-            categories: signal([createCategory({ id: 'food', name: 'categoryNames.groceries' })]),
+            categories: signal([
+              createCategory({ id: 'food', name: 'categoryNames.groceries' }),
+              createCategory({ id: 'transport', name: 'categoryNames.transport' }),
+            ]),
           },
         },
         {
@@ -197,7 +204,7 @@ describe('SnapshotCompareComponent, through its own template', () => {
         },
         {
           provide: TranslationService,
-          useValue: { ...createTranslationStub(), getIntlLocale: () => 'en-US' },
+          useValue: translation,
         },
         { provide: LocaleFormatService, useValue: createLocaleFormatStub() },
         provideNoMotion(),
@@ -300,6 +307,31 @@ describe('SnapshotCompareComponent, through its own template', () => {
     expect(text('.unchanged-line')).toContain('categoryNames.groceries');
     expect(el().querySelector('.change-list')).toBeNull();
   });
+
+  const unchangedLine = {
+    en: 'Groceries, Transportation',
+    ja: '食料品、交通',
+    tc: '雜貨、交通',
+  } as const;
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`separates the categories that held steady as ${locale} writes a list, with no ASCII comma in ja or tc`, () => {
+      Object.assign(translation, catalogTranslationStub(locale));
+      render([
+        snapshotFor('2026-06', 1000, [
+          { categoryId: 'food', total: 300, count: 3 },
+          { categoryId: 'transport', total: 100, count: 1 },
+        ]),
+        snapshotFor('2026-05', 1000, [
+          { categoryId: 'food', total: 300, count: 3 },
+          { categoryId: 'transport', total: 100, count: 1 },
+        ]),
+      ]);
+
+      const names = Array.from(el().querySelectorAll('.unchanged-line span')).map(span => span.textContent ?? '');
+      expect(names.join('')).toBe(unchangedLine[locale]);
+      if (locale !== 'en') expect(text('.unchanged-line')).not.toContain(',');
+    });
+  }
 
   it('shows the refusal instead of a comparison when the two sides are not comparable', () => {
     render([

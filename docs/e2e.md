@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 157.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 165.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -86,7 +86,9 @@ rules, rows, a category and receipt objects written past the rules for
 deletes made through the list and finished at the next start, an undo
 window chosen and put back, rows whose receipt slots are emptied past the
 rules, rows written for a sort, the single-key shortcuts switched off and
-on, and the app lock's PIN set through Settings for the walk. None of them
+on, and the app lock's PIN set through Settings for the walk; and, for
+journeys 158 to 165, the account's language and date format switched
+through the page's own write and a seeded saved answer refreshed. None of them
 calls a function but journey 130, whose second half starts the functions
 emulator for the two receipt triggers it drives; and only 82, 89, 101, 103,
 121, 124, 125, 127 and 132 open a household page: 82, 101 and 121 to read a
@@ -268,7 +270,12 @@ place added by hand of journeys 153 to 157 it is the served catalog once
 more:
 `(await fetch('/assets/i18n/en.json').then(r => r.json())).transactions.added`
 reads *Added {{description}}* on this branch and is `undefined` on
-`7be59659`. For
+`7be59659`. For the shares, the language asked for last, the lists and
+names, the dates, the signed figures, the stored sum, the Japanese lines
+and the tc and ja words of journeys 158 to 165 it is the served catalog
+once more:
+`(await fetch('/assets/i18n/en.json').then(r => r.json())).common.shareUnderOne`
+reads *<1%* on this branch and is `undefined` on `6f0f4551`. For
 another branch it is whatever that branch added. A
 stale `.angular/cache`, or a server started before the checkout switched,
 shows yesterday's app with today's confidence.
@@ -323,12 +330,13 @@ hits;  // empty ⇒ stale; anything listed ⇒ a real missing chunk, fix the bui
 Some browsers are driven inside an embedded pane rather than a full
 window, and a pane behaves differently enough to cost a run before it is
 understood. None of these is a property of the app bar the tenth, which
-is the app's own timing; nine of the thirteen have produced a false
-failure, the tenth cost a run a second provider call, the eleventh stops a
-run before it starts, the twelfth is a door nothing in a pane opens — its
-only control on the page is a switch with a write behind it — and the last
-is a window a pane cannot open, which sends one journey's last steps to a
-full browser window.
+is the app's own timing, and the last, which is the app's own transport;
+nine of the fourteen have produced a false failure, the tenth cost a run a
+second provider call, the eleventh stops a run before it starts, the
+twelfth is a door nothing in a pane opens — its only control on the page is
+a switch with a write behind it — the thirteenth is a window a pane cannot
+open, which sends one journey's last steps to a full browser window, and
+the last staged nothing where a run meant to stage a race.
 
 - **Pointer input can stall under viewport emulation, and stay stalled.** With
   an emulated width in force, clicks stop landing and go on not landing until
@@ -461,6 +469,12 @@ full browser window.
   promise, not a finding. So journey 76's erasure runs in a full desktop
   browser window with popups allowed, and a pane records only that it could
   not run there.
+- **A wrapped `XMLHttpRequest` holds no request of the app's back.** The
+  app's `HttpClient` uses `fetch`, so a catalog request a run means to delay
+  or log goes past a wrapper on `XMLHttpRequest` untouched, which reads
+  exactly like a race the app wins on its own. Journey 159's first attempt
+  at staging two catalogs out of order wrapped it and staged nothing; wrap
+  `window.fetch`, as its step 2 does, and a reload drops the wrapper.
 
 The console's own quirk is check 3 above: entries persist across reloads, so
 only the difference counts.
@@ -712,7 +726,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 157 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 165 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -727,6 +741,11 @@ accounts, make and delete a budget of Robin's, delete one of Alex's
 feedback entries and two of his saved answers, give one of his receipt
 rows another's shop, day and amount past the rules, and switch his
 language and put it back; their import is reviewed and never pressed.
+Journeys 158 to 165 switch Alex's language and date format many times
+through the page's own write, leaving them at Traditional Chinese and
+*MM/DD/YYYY*, refresh one of his seeded saved answers, and restore a backup
+whose two rows are both skipped; their import is reviewed and never
+pressed.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -1241,6 +1260,28 @@ journey's writes. In this order:
     emulators stopped and started again with the functions emulator, the
     pre-flight's checks 1 to 8 with checks 2 and 3, both seeds again, and
     Alex signed in.
+
+Journeys 158 to 165 run in an emulator session of their own, on both seeds
+([Pre-flight](#pre-flight)'s check 7), as Alex alone, and call no function.
+They read the parts of
+[ADR 0226](ADR/0226-a-share-of-a-total-is-written-one-way-and-a-share-above-nothing-never-reads-0.md)
+to
+[ADR 0233](ADR/0233-one-word-for-one-thing-in-tc-and-ja.md),
+one record a journey: a share of a total (158), the language asked for
+last (159), the separators and a notice's section names (160), a numeric
+date in the stored format (161), a side's signed figure (162), a stored sum
+rounded to the cent (163), Japanese line breaks (164) and one word for one
+thing in tc and ja (165). [locale-formatting.md](locale-formatting.md),
+[i18n.md](i18n.md), [dates.md](dates.md), [insights.md](insights.md),
+[backup-restore.md](backup-restore.md),
+[import-fields.md](import-fields.md), [smart-search.md](smart-search.md)
+and [ui-overflow.md](ui-overflow.md) describe what they drive. They write
+Alex's language and date format through the page's own write, one Refresh
+of a seeded saved answer, and a restore whose two rows are both refused.
+Journey 163 reads the seeded answer before anything refreshes it; journey
+165's third step reads journey 160's restore in Japanese; and journey 161's
+duplicate warning is reached through journey 162's hand-off. Nothing else
+rests on another journey's writes.
 
 A run of journeys 93 to 96 alone first re-runs the steps of 87, 88 and 90
 they rest on, as regressions, in this order: journey 87's steps 4 and 5,
@@ -2491,7 +2532,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 157 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 165 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -2613,8 +2654,8 @@ trigger on an empty mail host (check 2).
    emulator tokens. [The harness README](ui-audit/tools/README.md) lists
    what it seeds.
 
-   For journeys 125 to 132, and for D3, the audit's seed follows, with the
-   same file:
+   For journeys 125 to 132 and 158 to 165, and for D3, the audit's seed
+   follows, with the same file:
 
    ```bash
    node docs/ui-audit/tools/seed-audit.mjs <scratch>/sessions.json
@@ -3360,6 +3401,14 @@ here. Both are gitignored.
 | 155 | The tag grids (emulators) | axe's children rule passing on both tag grids with a tag in them; Enter, comma, Backspace and Shift+Tab; the field's height and the input's line at three widths | in-pane only |
 | 156 | A date's second entry (emulators) | A refused filter date saying nothing from the first key of a second entry until the field is left, on From in English and on To in Japanese | in-pane only |
 | 157 | A place added by hand (emulators) | The review card's remove naming a place the import proposed as suggested and one typed or renamed on the card as added | in-pane only |
+| 158 | One share (emulators; diagnostic-grade at 320px and for the tooltip) | A whole percent, and the under-one words for a share above nothing, on Reports' Spending Analysis, Category Breakdown's rows and panels, the chart's list, its rows' names, the donut's tooltip, the Recurring breakdown and the dashboard's list, in three languages, and the share chips on one line at 320px and text size 1.3 | in-pane only |
+| 159 | The first load's language (emulators; diagnostic-grade for the staged orders) | A profile in Japanese under an English browser ending in Japanese on ten full loads; both orders of two catalogs staged by a wrapped `fetch`, each ending on the language asked for last; one language chosen asking one catalog | in-pane only |
+| 160 | Lists and names (emulators) | Spending Patterns' recurring card and Pattern history's compare listing with the language's separator, and a restore's notice naming the two sections it skipped, in three languages | in-pane only |
+| 161 | One month, one shape (emulators; diagnostic-grade at 320px) | One month's two dates in the stored *Date format* on the phone's caption, the filters, Export, Import History, a saved answer and a duplicate warning, in three languages and on *Automatic*, the caption on one line at 320px and text size 1.3 | in-pane only |
+| 162 | The summary's figures (emulators; diagnostic-grade at 320px) | The confirm step's figures signed and joined, a zero bare, each on one line inside its card at 1024 and 320px, the long ones fitted; Import History's totals and a duplicate warning's amount signed the same way | in-pane only |
+| 163 | A Refresh that changes nothing (emulators) | A seeded saved answer refreshed by a real Enter, its stored value read by REST as 60.49 before and after | in-pane only |
+| 164 | Japanese lines (emulators; diagnostic-grade at 320px) | The page title, the Add menu and the feedback dialog's title in Japanese at 320px and text size 1.3 with no character alone on a line, a probe over thirteen routes finding none and nothing outside its box, and Import History's action row wrapping rather than breaking *削除* | in-pane only |
+| 165 | tc and ja words (emulators) | No 您 and no noun 分類 on twelve routes in Traditional Chinese; 記憶した on `/ai`'s two memory cards and in restore's confirmation in Japanese | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -9361,7 +9410,9 @@ own.
    **Import** in *Restore backup?*; the first run opened that dialog by
    calling **Restore backup**'s handler, `confirmImport()`, from the
    console. **Pass:** one notice, `info`, *0 records restored, 1 skipped
-   (recurring)*, and nothing stored:
+   (Recurring rules)*, the section named by its label
+   (`data.kinds.recurring.label`, [ADR 0228](ADR/0228-a-list-and-a-rows-name-take-their-separators-from-the-catalog-and-a-notice-names-a-section-by-its-label.md)),
+   and nothing stored:
 
    ```bash
    curl -s -o /dev/null -w '%{http_code}\n' -H 'Authorization: Bearer owner' \
@@ -18490,6 +18541,581 @@ input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true 
    (Central Station)*, Enter, the name retyped *Tram stop*, Enter.
    **Pass:** its remove now reads *Remove the location you added from
    e2e-157 tram*.
+
+**The first reading of journeys 158 to 165, on 2026-12-11,** drove them in
+the desktop browser pane against the emulators, started without the
+functions emulator (`--only auth,firestore,storage`), the app served on port
+4300 by `npm run start:emulators` from this branch's checkout (the server's
+working directory read with `lsof`, the bundle naming only
+`demo-home-account`), on an origin cleaned by [pre-flight](#pre-flight)'s
+check 8, seeded with `seed-household.mjs` and then `seed-audit.mjs`, as
+Alex, signed in by the local-storage write of
+[Signing in a seeded account](#signing-in-a-seeded-account), the welcome
+skipped. Alex's stored *Date format* is *MM/DD/YYYY*. The language and the
+*Date format* were switched through the page's own write,
+`authService.updateUserPreferences`, the call the Settings selects make.
+1024px is the pane's own width; 320px is an emulated 320 × 800, the page
+reloaded at that size; text size 1.3 is `--app-font-scale: 1.3` set on
+`<html>`, with no stored preference written. Every journey passed, and
+journey 164's probe met one defect.
+
+The seed's hostile rows make one category, Groceries at $846,360.70, nearly
+all of December's spending, so every other category is under one percent:
+the worst case for #584. The app claimed three overdue recurring rules while
+the first pages loaded, so December's expenses read $848,192.62 on the first
+Reports load and $850,443.61 once settled; the readings below are of the
+settled figures but where journey 158 says otherwise.
+
+**F1, met by journey 164's probe.** On `/import/history` at 320px, in
+Japanese at text size 1.3, a record with several transactions: its action
+row (278px) squeezed *24件の取引を表示* to two lines and the *削除* button to
+85px, its label 25px wide, *削* over *除*. Traditional Chinese read the same,
+*刪* over *除*, and English set *View transactions (24)* on three lines
+beside *Delete*. The row never wrapped. This branch's Japanese rule did not
+cause it, since Traditional Chinese has no such rule and read the same; it
+is the same class of defect as #580, and was fixed on this branch (the
+second reading, below).
+
+Diagnostic-grade: every click under the emulated 320px, made by script,
+since the pane's pointer stalls under an emulated width
+([Panes and viewports](#panes-and-viewports)), so the one trusted key press
+of the run is journey 163's Enter; the donut's tooltip of journey 158, read
+by calling the chart's own tooltip callback for each slice; and journey
+159's two staged orders, made by a wrapped `window.fetch`. The first attempt
+at staging wrapped `XMLHttpRequest` and staged nothing: the app's
+`HttpClient` uses `fetch` ([Panes and viewports](#panes-and-viewports)).
+
+Not read: Reports' By Country, which this seed does not draw (one country),
+and which `country-breakdown.component.spec.ts` holds; `/data`'s
+failed-deletion notice, which needs a step made to fail, and which
+`data-management.component.spec.ts` holds; journey 161 at 375px, 320 being
+the narrower, and passing; an income-only batch in journey 162, whose
+two-currency batch shows both sides signed, and whose mirror
+`import-wizard.component.spec.ts` holds; `main` served beside the branch for
+a line-by-line comparison in journey 164; and WebKit. No device journey was
+run: the owner chose the browser pane alone, so nothing of this branch was
+read in WebKit.
+
+Journey 164's probe also listed what are artefacts of the probe, not
+defects: tabs scrolled out of a paginated tab header (Reports' *月別*,
+*パターン* and *予測*, Budgets' *目標*) read as outside the viewport; the
+Budgets tab's count badge, 4px above its label, read as a line of its own;
+and Settings' sign-out button hides its label at this width.
+
+The run wrote, into the emulators only: Alex's `preferences.language` and
+`preferences.dateFormat`, switched many times and left at `tc` and
+`MM/DD/YYYY`; the Refresh of `audit-answer-sum`; and the three recurring
+rules the app claimed on its first load, as on any load. Nothing was
+imported, and nothing restored: both rows of journey 160's backup were
+skipped. Each restore logs one *Backup restore skipped rows* error, by
+design: three in this run.
+
+**The second reading, the same day,** was of the final tree, `1f1dceb6`,
+in the same venue. The dev server rebuilt after each fix, and every page it
+read was loaded after the rebuild. It read the two fixes and each journey
+once more:
+
+- **F1, fixed** (`4a24cec5`, `158d58bf`). Import History's
+  `mat-card-actions` now wraps (`flex-wrap: wrap; row-gap: 8px`). At 320px
+  and text size 1.3, the page reloaded on the rebuilt bundle: in English
+  *View transactions (24)* on one line on its own row (x 53 to 287) and
+  *Delete* on one line on the next (x 176 to 287), the row 17 to 295; in
+  Japanese *24件の取引を表示* (79 to 287) and *削除* (191 to 287); in
+  Traditional Chinese *查看 24 筆交易* (106 to 287) and *刪除* (191 to 287);
+  a record with one button unchanged; no sideways scroll. A shot of the
+  Japanese card was taken in the pane.
+- **F2, met by this reading, and caused by this branch.** Import History's
+  signed totals (`.stat .value`), joined to their sign since `0a59e4b0`,
+  could no longer break after it, and were not fitted. At 320px each `.stat`
+  box is 117px: in Traditional Chinese at the default text size
+  *+US$78,000.00* (18px) was 121px, 2px past each side; at text size 1.3
+  (23.4px) English and Japanese ran 7px past each side and Traditional
+  Chinese 20px, past the card's edge too. English at the default size
+  fitted. The first reading had read these figures' text and sign but not
+  their boxes, and missed it. Fixed (`50d77a2d`, `1f1dceb6`) as the
+  wizard's summary figure is: `appFitText` on each money line,
+  `white-space: nowrap` there and `min-width: 0` on `.stat`. Read again at
+  320px, each box 117px: *+$78,000.00* at 16.4px and *-$25,200.00* at
+  16.9px in English and Japanese, *+US$78,000.00* at 13.6px and
+  *-US$25,200.00* at 13.9px in Traditional Chinese, at the default text
+  size and at 1.3 alike, since the fit lands on the same size; each on one
+  line, 91px of text inside the box's padding, no sideways scroll. At
+  1024px, the boxes 218px, each inside its box.
+- **158.** The dashboard's list at 320px and text size 1.3 in all three
+  languages: *100%* and *<1%*, *1%未満* or *不到 1%*, each on one line, the
+  names joined by `, `, `、` and `，`. Reports in Traditional Chinese at
+  1024px: Spending Analysis' *100%* and four *不到 1%*, and the chart's
+  list, the eleven rows and the Recurring rows in the same words.
+- **159.** Two more full loads ending in Japanese (`en.json`, then
+  `ja.json`); both staged orders again ending on the language asked for
+  last (`ask ja`, `ask en`, `land en`, `land ja` in English; `ask en`,
+  `ask ja`, `land ja`, `land en` in Japanese); and one chosen language
+  asking one catalog and changing `lang` once.
+- **160.** In Traditional Chinese: the recurring card
+  *帳單與水電、健康與保健、訂閱服務*, the compare
+  *沒有變化： 帳單與水電、健康與保健、訂閱服務*, and the two-row restore, its
+  confirmation reading *…0 筆記住的類別、0 筆記住的標籤…* and its notice
+  *已還原 0 筆記錄，略過 2 筆（交易、定期規則）*; nothing stored, both
+  documents 404 by REST.
+- **161.** The caption at 320px and text size 1.3, *12/01/2026 –
+  12/31/2026*, *12/01/2026〜12/31/2026* and *12/01/2026 至 12/31/2026*, each
+  on one line; Export in Traditional Chinese, *12/01/2026 至 12/31/2026*;
+  Import History, *12/02/2026 下午1:52*; the saved answer's range,
+  *12/01/2026 至 12/31/2026*; and the duplicate warning at 320px in
+  Japanese, *-￥123,456,789* and *12/11/2026*, each on one line inside the
+  warning, at the default text size and at 1.3.
+- **162.** Two currencies on each side, at 320px (the cards stacked, 18px,
+  and 23.4px at 1.3) and at 1024px (cards 211px; *+$1,234,567.89* at 14.2px
+  in English, *+US$1,234,567.89* at 12.1px in Traditional Chinese, just
+  above the 12px floor): every line signed, joined, on one line and inside
+  its card.
+- **163.** A second Refresh by Enter: the notice *Answer updated*, and
+  `value` still 60.49 by REST.
+- **164.** The probe over twelve routes in Japanese at 320px and text size
+  1.3: no line of one character and nothing outside its box. The wizard's
+  hidden, inert step panes read as outside the viewport, and are not on
+  screen.
+- **165.** Traditional Chinese over twelve routes, with no 您 and 分類 only
+  in *自動分類*; Japanese on `/ai`, *記憶したカテゴリ*, *記憶したタグ* and
+  the two clear buttons' names.
+
+The console cannot be called clean throughout: the pane keeps only its most
+recent entries, and 304 earlier ones had been dropped by the end. What it
+held at the end was the *Backup restore skipped rows* error, by design.
+
+Torn down after it ([Teardown](#teardown)): the origin cleared by check 8's
+script, the 4300 server and the emulators stopped, the sessions file and
+the logs deleted, and the ports check printing nothing.
+
+### 158. One share
+
+**Emulators**, as Alex on both seeds, in English at 1024px unless a step
+names another language or width
+([ADR 0226](ADR/0226-a-share-of-a-total-is-written-one-way-and-a-share-above-nothing-never-reads-0.md),
+[locale-formatting.md](locale-formatting.md), #584). The audit seed's
+hostile rows leave every category but Groceries under one percent of the
+month's spending, so each surface shows both a whole percent and the
+under-one words.
+
+1. **Reports' Spending Analysis.** `/reports`, *This Month*. **Pass:** the
+   top categories read Groceries *100%* and each other *<1%*
+   (Subscriptions, Electricity, Taxi & Ride Share, Board games & tabletop);
+   none reads *0%*.
+2. **Category Breakdown.** Its tab. **Pass:** *Groceries (2) $846,360.70
+   100%*, and every other row ending *<1%*; an opened row's *% of Total*
+   reads its row's figure, *100%* for Groceries and *<1%* for
+   Subscriptions.
+3. **The chart's list on that tab, and its names.** **Pass:** *100%* and
+   *<1%*, and each row's spoken name ends with the same share: *View
+   Groceries transactions, $846,360.70, 100%*, *View Subscriptions
+   transactions, $1,499.99, <1%*.
+4. **The donut's tooltip.** Call the chart's own tooltip label callback for
+   each slice (diagnostic-grade: no pointer rests on a slice). **Pass:**
+   *Groceries: 100%*, *Subscriptions: <1%*, and *<1%* for the other four:
+   each slice's share of all the spending, not of the six slices.
+5. **The dashboard's list.** `/dashboard`, *Spending by Category*.
+   **Pass:** *100%* and *<1%*, each share chip on one line, *<1%* 32px wide;
+   the names end the same way, *View Bills & Utilities transactions,
+   $2,200.00, <1%*.
+6. **Japanese and Traditional Chinese.** Switch the language through the
+   page's own write. **Pass:** the dashboard's list reads *100%* and *1%未満*
+   (chip 40px) in Japanese and *100%* and *不到 1%* (chip 43px) in
+   Traditional Chinese, each chip on one line; its names read
+   *公共料金の取引を表示、$2,200.00、1%未満* and
+   *查看帳單與水電的交易，US$2,200.00，不到 1%*. Reports' Spending Analysis,
+   Category Breakdown's eleven rows, the chart's list and an opened Bills &
+   Utilities row (*合計の % = 1%未満*, *佔總額 % = 不到 1%*) read the same
+   words in each place, every share on one line. The Recurring breakdown,
+   on the Category Breakdown tab, reads *定期 (3) $2,250.99 1%未満* beside
+   *単発 (11) … 100%*, and *不到 1%* beside *100%* in Traditional Chinese.
+7. **At 320px and text size 1.3.** The dashboard's list in each language.
+   **Pass:** *100%* 38px and *<1%* 32px in English, *1%未満* 52px, *不到 1%*
+   56px; every chip on one line, its right edge at 268 of the row's 280, and
+   no sideways scroll.
+
+**What stays in the specs, and why.** `locale-format.service.spec.ts` and
+`locale-share.pipe.spec.ts` hold the formatter's rounding, its zero and its
+words in each real catalog. `spending-analysis.component.spec.ts`,
+`category-breakdown.component.spec.ts` and `spending-chart.component.spec.ts`
+hold *100%* for 99.5, which no seed writes, and the tooltip's denominator
+for a slice outside the top six; `country-breakdown.component.spec.ts` holds
+By Country, which this seed does not draw, and
+`recurring-breakdown.component.spec.ts` the Recurring breakdown in English;
+`reports-categories.smoke.spec.ts` reads the row, the panel and the list on
+the emulators. The journey adds the shares on every surface over one real
+month in three languages, and the chips' widths in a real 320px row.
+
+### 159. The first load's language
+
+**Emulators**, as Alex, his profile's language Japanese under the pane's
+English browser (`navigator.language` `en-US`)
+([ADR 0227](ADR/0227-the-last-language-asked-for-is-the-one-shown.md),
+[i18n.md](i18n.md), #593). Set the language through the page's own write
+first. `TranslationService` is the header's `translation`.
+
+1. **Ten full loads.** Load `/dashboard` twice, then `/transactions`,
+   `/reports`, `/settings`, `/budgets`, `/data`, `/ai`, `/about` and
+   `/import/history`, each by its address. After each has settled, read
+   `[document.documentElement.lang, document.querySelector('h1')?.textContent.trim()]`.
+   **Pass:** `ja` and a Japanese heading after every load. Each load asks
+   for `en.json`, the browser's, and then `ja.json`, the account's; `en.json`
+   lands first in the natural order, which step 2 reverses.
+2. **Both orders, staged** (diagnostic-grade). With the language
+   Traditional Chinese, wrap `fetch` so that one catalog is held back 1.5
+   seconds and every catalog request is logged as it is asked for and as it
+   lands:
+
+   ```js
+   const realFetch = window.fetch;
+   window.e2eLog = [];
+   window.e2eHold = null;
+   window.fetch = async (input, init) => {
+     const file = String(input instanceof Request ? input.url : input).match(/\/i18n\/(\w+)\.json/)?.[1];
+     if (!file) return realFetch.call(window, input, init);
+     window.e2eLog.push(`ask ${file}`);
+     if (file === window.e2eHold) await new Promise(resolve => setTimeout(resolve, 1500));
+     const response = await realFetch.call(window, input, init);
+     window.e2eLog.push(`land ${file}`);
+     return response;
+   };
+   'wrapped';
+   ```
+
+   Wrap `fetch`, not `XMLHttpRequest`: the app's `HttpClient` uses `fetch`,
+   and a wrapped `XMLHttpRequest` holds nothing back. Then ask for Japanese
+   and sync to English behind it:
+
+   ```js
+   const t = ng.getComponent(document.querySelector('app-header')).translation;
+   window.e2eLog = []; window.e2eHold = 'ja';
+   const first = t.setLocale('ja');
+   t.syncFromDatabase('en');
+   await first;
+   ({ lang: document.documentElement.lang, shown: t.currentLocale(), log: window.e2eLog });
+   ```
+
+   **Pass:** the log reads `ask ja`, `ask en`, `land en`, `land ja`; the
+   page is English from the moment `en.json` lands and still English after
+   `ja.json` lands last, and the first call resolves with English applied.
+   Then the mirror, `window.e2eHold = 'en'`, `setLocale('en')` and
+   `syncFromDatabase('ja')`. **Pass:** `ask en`, `ask ja`, `land ja`,
+   `land en`, ending in Japanese.
+3. **A language chosen once.** With the log cleared and the hold off,
+   `t.setLocale('tc')`. **Pass:** one catalog request, and `<html lang>`
+   changed once. Reload, which drops the wrapper.
+
+**What stays in the specs, and why.** `translation.service.spec.ts`, under
+*catalogs that land out of order*, holds each order with the catalogs
+flushed by hand, three overlapping requests, a stale request that fails and
+`init` waiting on a request that overtook its own; `auth.service.spec.ts`
+the degraded profile seeded from the language asked for; and
+`auth.service.smoke.spec.ts` the first load on the emulators with the
+browser's catalog landing last. A failed catalog is not staged here. The
+journey adds real full loads under a real profile, and both orders in a
+running page.
+
+### 160. Lists and names
+
+**Emulators**, as Alex, in each of English, Japanese and Traditional
+Chinese
+([ADR 0228](ADR/0228-a-list-and-a-rows-name-take-their-separators-from-the-catalog-and-a-notice-names-a-section-by-its-label.md),
+[insights.md](insights.md), [backup-restore.md](backup-restore.md), #579).
+
+1. **Spending Patterns' recurring card.** `/reports`, *Spending Patterns*.
+   **Pass:** its categories read *Bills & Utilities, Health & Wellness,
+   Subscriptions*, *公共料金、健康・医療、サブスクリプション* and
+   *帳單與水電、健康與保健、訂閱服務*, with no ASCII comma in Japanese or
+   Traditional Chinese.
+2. **Pattern history's compare.** Compare October 2026 with November 2026.
+   **Pass:** the unchanged line reads *Unchanged: Bills & Utilities, Health
+   & Wellness, Subscriptions*, *変化なし： 公共料金、健康・医療、サブスクリプション*
+   and *沒有變化： 帳單與水電、健康與保健、訂閱服務*.
+3. **The legend rows' names.** Read by journey 158's steps 3, 5 and 6:
+   `, ` in English, `、` in Japanese and `，` in Traditional Chinese.
+4. **A restore that skips two rows.** Load `/data` afresh and hand its
+   hidden input, as journey 93's step 7 does, a backup of one transaction
+   of amount 0, which the rules refuse, and one rule on day `-60`, which
+   the service refuses:
+
+   ```js
+   const at = { seconds: 1791158400, nanoseconds: 0 };
+   const backup = { version: '1.5',
+     transactions: [{ id: 'e2e-160-zero', type: 'expense', amount: 0, currency: 'USD',
+       amountInBaseCurrency: 0, exchangeRate: 1, baseCurrency: 'USD', categoryId: 'food_groceries',
+       description: 'e2e-160-zero', date: at, createdAt: at, updatedAt: at }],
+     recurring: [{ id: 'e2e-160-rule', name: 'e2e-160-rule', type: 'expense', amount: 5, currency: 'USD',
+       categoryId: 'bills', description: 'e2e-160-rule',
+       frequency: { type: 'monthly', interval: 1, dayOfMonth: -60 },
+       startDate: at, nextOccurrence: at, isActive: true }] };
+   const dt = new DataTransfer();
+   dt.items.add(new File([JSON.stringify(backup)], 'e2e-160-backup.json', { type: 'application/json' }));
+   const input = document.querySelector('app-data-management input[type=file]');
+   input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+   'handed';
+   ```
+
+   **Restore backup**, which the run opened by its handler,
+   `confirmImport()`, then **Import**. **Pass:** one notice, naming both
+   sections: *0 records restored, 2 skipped (Transactions, Recurring
+   rules)*, *0 件を復元し、2 件をスキップしました（取引、定期ルール）* and
+   *已還原 0 筆記錄，略過 2 筆（交易、定期規則）*; nothing stored, both
+   documents 404 by REST
+   ([Reading past the rules](#reading-past-the-rules)):
+
+   ```bash
+   for id in transactions/e2e-160-zero recurring/e2e-160-rule; do
+     curl -s -o /dev/null -w '%{http_code}\n' -H 'Authorization: Bearer owner' \
+       "$FS/users/<alex-uid>/$id"
+   done
+   # 404
+   # 404
+   ```
+
+   The console gains one *Backup restore skipped rows* error per restore, by
+   design.
+
+**What stays in the specs, and why.** `data-management.component.spec.ts`
+holds the failed-deletion notice, *names an unfinished deletion's failed
+steps*, which needs a step made to fail; `stored-data.service.spec.ts` every
+step's and section's label in three languages; `list-join.utils.spec.ts`
+the helper; `insight-card.component.spec.ts`,
+`snapshot-compare.component.spec.ts` and `spending-chart.component.spec.ts`
+the lists and the row's name through the real catalogs. The journey adds
+the three surfaces over real data, and a real restore refused by the real
+rules and service.
+
+### 161. One month, one shape
+
+**Emulators**, as Alex, his stored *Date format* *MM/DD/YYYY*, the period
+*This Month*, in each of the three languages
+([ADR 0229](ADR/0229-a-numeric-date-follows-the-date-format-wherever-it-stands.md),
+[locale-formatting.md](locale-formatting.md), [dates.md](dates.md), #579).
+The figures below are December 2026's.
+
+1. **The phone's caption.** `/transactions` at 320px and text size 1.3.
+   **Pass:** *12/01/2026 – 12/31/2026*, *12/01/2026〜12/31/2026* and
+   *12/01/2026 至 12/31/2026*, each on one line, with no sideways scroll.
+2. **The filters.** Open them, in English. **Pass:** *From* and *To* read
+   *12/01/2026* and *12/31/2026*, the caption's two dates.
+3. **Export's range.** *Export* on `/reports` at 1024px. **Pass:** the
+   caption's three ranges, word for word.
+4. **Import History.** `/import/history`. **Pass:** a record's day and time
+   read *12/02/2026 1:52 PM*, *12/02/2026 13:52* and *12/02/2026 下午1:52*:
+   the day in the stored pattern, the time in the language's own form; its
+   buttons' names carry both, *View transactions (24) from
+   checking-2025-01-to-2025-12.csv (12/02/2026 1:52 PM)*.
+5. **A saved answer's range.** `/search-history`, the board-games sum
+   opened, in Traditional Chinese. **Pass:** *12/01/2026 至 12/31/2026*, and
+   its *View matching* button's name carries the same range.
+6. **A duplicate warning's date.** On the review card, through journey
+   162's hand-off, a row that matches a seeded one: the audit seed's
+   ¥123,456,789 Groceries row. **Pass:** *12/11/2026*
+   in all three languages.
+7. **Patterns' month range.** **Pass:** month names, by design: *Jun 2026 –
+   Nov 2026*, *2026年6月〜2026年11月* and *2026年6月 至 2026年11月*.
+8. **On *Automatic*.** Set the *Date format* to *Automatic* and read the
+   caption at 320px and text size 1.3. **Pass:** *12/1/2026 – 12/31/2026*,
+   *2026/12/1〜2026/12/31* and *2026/12/1 至 2026/12/31*, each on one line.
+   Put the format back to *MM/DD/YYYY*.
+
+**What stays in the specs, and why.** `date-format.service.spec.ts`, in
+`test:dates` in New York and in Tokyo, holds every stored pattern, one day
+read as one date and a range across midnight; `transactions.component.spec.ts`
+the caption's wrap; `export.service.spec.ts` the PDF's period, rows and
+footers, a document the journey does not open; `household-plans.component.spec.ts`
+the household window; `ai-search-dialog.component.spec.ts` and
+`nl-answer-card.component.spec.ts` a period with an open end;
+`export-dialog.smoke.spec.ts` and `import-history.component.smoke.spec.ts`
+a *DD/MM/YYYY* account on the emulators. The journey adds one real month
+read in the same shape on seven surfaces, at a real 320px and text size
+1.3.
+
+### 162. The summary's figures
+
+**Emulators**, as Alex on `/import/file`, the rows handed to the wizard by
+[journey 79](#79-review-a-refunds-type-flag-and-the-category-that-follows-the-toggle)'s
+step 1, built through the camera's converter and duplicate check, with the
+rows each step names in place of its three, then `history.replaceState` and
+a reload; **Continue** to the confirm step. Import is never pressed
+([ADR 0230](ADR/0230-a-sides-figure-carries-its-sign-joined-and-a-zero-carries-none.md),
+[import-fields.md](import-fields.md), #614). The figures below are written
+without the invisible WORD JOINER (U+2060) each sign carries.
+
+1. **An expense-only batch at 1024px.** Two USD purchases, $37.40 and
+   $15.10, $52.50 in all.
+   **Pass:** Income reads a bare *$0.00* (*US$0.00* in Traditional
+   Chinese); Expense reads *-$52.50*, its first three code points `2d`,
+   `2060`, `24`, on one line inside its 213px card; Traditional Chinese's
+   *-US$52.50* fitted from 24px to 21.6px.
+2. **The same at 320px.** The cards stacked, 280px. **Pass:** the same, at
+   18px and on one line; at text size 1.3, at 23.4px.
+3. **Two currencies on each side, at 1024px and at 320px.** Income of
+   US$1,234,567.89 and €7,654,321.50, expenses of US$52.50 and ¥5,555,555.
+   **Pass:** a line per currency, each signed and joined: *+$1,234,567.89*
+   and *+€7,654,321.50*, *-$52.50* and *-¥5,555,555* (*-￥5,555,555* in
+   Japanese), each on one line inside its card, the long ones fitted:
+   14.2px in English and Japanese, and in Traditional Chinese 12.4px for
+   *+US$1,234,567.89* and 14.5px for the euro line. Two lines in one card
+   are each fitted on their own, so they can differ in size.
+4. **Import History.** `/import/history`, in Traditional Chinese. **Pass:**
+   the seeded CSV record's card reads *+US$78,000.00* and *-US$25,200.00*;
+   the failed record's a bare *US$0.00* on both sides. At 320px, each
+   `.stat` box 117px, at the default text size and at 1.3, in each language:
+   every figure on one line inside its box, fitted where it would not fit,
+   and no sideways scroll.
+5. **The duplicate warning.** The row of journey 161's step 6, whose
+   warning matches the audit seed's ¥123,456,789 Groceries row (`ovf-001`
+   in `hostile-rows.mjs`). **Pass:** its amount reads *-¥123,456,789*,
+   joined.
+
+**What stays in the specs, and why.** `money-display.utils.spec.ts` holds
+`signedFigure`; `import-wizard.component.spec.ts` the income-only mirror,
+which this journey does not drive, and the summary's figure as its card
+narrows down to the fit's 12px floor, where it may still break;
+`import-history.component.spec.ts` the record's sides, a legacy record, and,
+under *a record's signed totals as the card narrows at the largest text
+size*, each total on one line inside its box down to the fit's floor in
+en, ja and tc;
+`duplicate-warning.component.spec.ts` the warning's sign; and
+`import-wizard.smoke.spec.ts` an expense-only summary on the emulators. The
+journey adds the figures as a reader sees them, in three languages and at
+two real widths.
+
+### 163. A Refresh that changes nothing
+
+**Emulators**, as Alex, right after `seed-audit.mjs` and before anything
+refreshes the seeded board-games answer
+([ADR 0231](ADR/0231-a-stored-sum-or-average-is-rounded-to-the-cent.md),
+[smart-search.md](smart-search.md), #598).
+
+1. **Before.** Read the stored answer through the emulator's REST API
+   ([Reading past the rules](#reading-past-the-rules)):
+
+   ```bash
+   curl -s -H 'Authorization: Bearer owner' \
+     "$FS/users/<alex-uid>/searchAnswers/audit-answer-sum"
+   ```
+
+   **Pass:** `value` is `{"doubleValue": 60.49}`.
+2. **Refresh, by a real Enter.** On `/search-history`, open *how much did I
+   spend on board games this month*, focus its *Refresh* and press Enter.
+   **Pass:** the notice *Answer updated* (*答案已更新* in Traditional
+   Chinese); the card still reads *US$60.49* over 2 matching transactions.
+3. **After.** The same read. **Pass:** `value` still 60.49,
+   `transactionCount` 2, and the document's `updateTime` later than its
+   `createTime`: the Refresh wrote, and wrote the same figure.
+
+**What stays in the specs, and why.** `nl-search.service.spec.ts` holds the
+sum and the average to the cent on a live search and on a replay, and
+`max` and `min` as before; `search-answer-history.component.smoke.spec.ts`
+a Refresh over rows of 32.5 and 27.99 read back from the emulator. The
+journey adds the seeded record itself, refreshed by a real key.
+
+### 164. Japanese lines
+
+**Emulators**, as Alex, in Japanese at 320px and text size 1.3, the root
+font then 20.8px
+([ADR 0232](ADR/0232-a-japanese-heading-or-label-leaves-no-character-alone-on-a-line.md),
+[ui-overflow.md](ui-overflow.md), #580).
+
+1. **The page title.** `/import/history`'s `h1`, *インポート履歴*.
+   **Pass:** one line, 218px, and `getComputedStyle(h1)` reads
+   `textWrapStyle` `balance` and `textWrapMode` `wrap`.
+2. **The Add menu.** The bottom bar's *Add*. **Pass:** *手動で追加* on one
+   line, *レシート* / *をスキャン* on two, *写真をインポート* on one, and none
+   past the menu's edge.
+3. **The feedback dialog's title.** **Pass:** *フィードバ* / *ックを送る*, two
+   lines, its text ending at 194px and the close button starting at 264px;
+   *キャンセル* and *送信* on one line each.
+4. **Every route.** A probe in the page over `/dashboard`, `/transactions`,
+   `/budgets`, `/reports`, `/settings`, `/ai`, `/about`, `/data`,
+   `/household`, `/search-history`, `/import/file`, `/import/history` and
+   `/settings/import`, reading every visible `h1`, `h2`, `h3`, dialog
+   title, menu item, button label and tab label by its rendered lines.
+   **Pass:** no line of one character and nothing outside its box. Set
+   aside what is the probe's own reading: a tab scrolled out of a paginated
+   tab header reads as outside the viewport, the Budgets tab's count badge
+   as a line of its own, and Settings' sign-out button hides its label at
+   this width.
+5. **English and Traditional Chinese.** The same `h1`. **Pass:**
+   `textWrapStyle` reads `auto` in both; Japanese reads `balance`; the
+   mode reads `wrap` in all three.
+6. **Import History's actions.** A record with several transactions, at
+   320px and text size 1.3, in each language. **Pass:** the action row
+   wraps: *View transactions (24)*, *24件の取引を表示* or *查看 24 筆交易* on
+   one line on its row, and *Delete*, *削除* or *刪除* on one line on the
+   next, at the row's end; a record with one button keeps one row; no
+   sideways scroll.
+7. **A label's own `nowrap`.** `/about` in Japanese, then in en and tc: the
+   welcome, feedback and donate buttons, which set `white-space: nowrap`,
+   and any tab label on the routes of step 4. **Pass:** each label computes
+   `textWrapMode` `nowrap` in all three languages, and a button label that
+   held one line in en and tc holds one in Japanese.
+
+Steps 1 to 6 were first read under the shorthand `text-wrap: balance`. The
+rule is now the longhand `text-wrap-style: balance`
+([ADR 0232](ADR/0232-a-japanese-heading-or-label-leaves-no-character-alone-on-a-line.md#the-longhand-not-the-shorthand)),
+so the journey, step 7 included, was read again after that change
+(`ace6a5d0`), the same day and in the same venue, at 320px in Japanese at
+text size 1.3. Steps 1 to 6 passed as before: the dialog's title read
+*フィードバ* over *ックを送る*, clear of the close button (187 against 243),
+the Add menu *手動で追加*, *レシート* over *をスキャン* and *写真をインポート*,
+and the probe over the twelve routes found no line of one character, no
+text outside its box and no sideways scroll. Step 7 passed: About's three
+buttons each held one line inside their button, the two `nowrap` labels
+each on Budgets and Reports held one, and a button label computed
+`textWrapMode` `nowrap` in ja (with `textWrapStyle` `balance`), en and tc
+(with `auto`). The tab labels' computed mode was read in Japanese only.
+
+**What stays in the specs, and why.** `src/app/phrase-breaks.spec.ts` holds
+the rule on the page header, the dialog header and the Add menu, each
+narrowed to a box of four characters, a `nowrap` button label and a tab
+label kept on one line in Japanese, and the default wrap under English
+and Traditional Chinese; `import-history.component.spec.ts`, under *a
+record's actions as the card narrows at the largest text size*, the action
+row of step 6 in en, ja and tc. What the rule does in WebKit, the iOS app's
+engine, is not read here or in any spec. A line-by-line comparison with
+`main` is not made: the rule is scoped to `:lang(ja)`, and the spec's
+controls hold the other languages to the default.
+
+### 165. tc and ja words
+
+**Emulators**, as Alex
+([ADR 0233](ADR/0233-one-word-for-one-thing-in-tc-and-ja.md),
+[i18n.md](i18n.md), #581).
+
+1. **Traditional Chinese, twelve routes.** `/dashboard`, `/transactions`,
+   `/budgets`, `/reports`, `/settings`, `/ai`, `/about`, `/data`,
+   `/household`, `/search-history`, `/import/file` and `/import/history`;
+   on each, every text node and every `aria-label`, `placeholder` and
+   `title`:
+
+   ```js
+   const texts = [];
+   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+   while (walker.nextNode()) texts.push(walker.currentNode.textContent);
+   for (const el of document.querySelectorAll('[aria-label], [placeholder], [title]')) {
+     for (const name of ['aria-label', 'placeholder', 'title']) {
+       if (el.hasAttribute(name)) texts.push(el.getAttribute(name));
+     }
+   }
+   ({ nin: texts.filter(s => s.includes('您')), fenlei: texts.filter(s => s.includes('分類')) });
+   ```
+
+   **Pass:** no 您 anywhere; 分類 only in *自動分類*, the verb; 你 and 類別
+   present (on Settings, in nine and five text nodes).
+2. **Japanese, `/ai`.** **Pass:** the two memory cards' titles
+   *記憶したカテゴリ* and *記憶したタグ*, their counts *記憶している店舗数*, and
+   their clear buttons named *記憶したカテゴリをすべて忘れる* and
+   *記憶したタグをすべて忘れる*; `/data`'s rows read *カテゴリの記憶* and
+   *タグの記憶*.
+3. **Restore's confirmation, in Japanese.** Journey 160's restore. **Pass:**
+   *…記憶したカテゴリ 0 件、記憶したタグ 0 件、インポート履歴 0 件を復元します。…*
+
+**What stays in the specs, and why.** `catalog-words.spec.ts` reads every
+value of `tc.json` and `ja.json`, including what no route shows at once;
+`translation-keys.spec.ts` holds tc's one word for a provider. The journey
+adds the words as the pages put them together.
 
 ## Device journeys
 

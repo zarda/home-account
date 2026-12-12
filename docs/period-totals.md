@@ -38,8 +38,10 @@ are each in exactly one place at every width. The user-agent gate this
 replaced put the FAB and the bottom-nav "+" on different questions and left a
 phone in landscape with neither. Below 600px there is no header actions row,
 so the figures ride a subtitle line under the title, prefixed with the range
-they describe via `LocaleFormatService.formatRange` (rendered only when the
-filter carries both date bounds).
+they describe via `DateFormatService.formatRange`, its two dates as the
+filters' From and To write them (*11/01/2026 – 11/30/2026* on *MM/DD/YYYY*)
+and rendered only when the filter carries both date bounds
+([ADR 0229](ADR/0229-a-numeric-date-follows-the-date-format-wherever-it-stands.md)).
 
 **The phone's line never starts a wrapped line with a dot.** The line wraps
 between its parts, never inside an amount, and each part (the range, each

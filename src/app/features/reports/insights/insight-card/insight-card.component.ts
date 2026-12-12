@@ -15,6 +15,7 @@ import {
   TransactionFilters,
 } from '../../../../models';
 import { categoryDisplayName } from '../../../../core/utils/category-display.utils';
+import { joinList } from '../../../../core/utils/list-join.utils';
 import { cadenceKey } from '../../../../core/utils/insight-card.utils';
 import { snapDisplayZero } from '../../../../core/utils/money-display.utils';
 import { parseDayKey } from '../../../../core/utils/transaction-date.utils';
@@ -141,6 +142,10 @@ export class InsightCardComponent {
 
   readonly categoryNames = computed(
     () => this.card().categoryIds.map(id => this.categoryName(id)));
+
+  /** The card's categories written as a list in the reader's language. */
+  readonly categoryList = computed(() =>
+    joinList((key, params) => this.translation.t(key, params), this.categoryNames()));
 
   /**
    * What tells this card's actions from those of another card of its kind,

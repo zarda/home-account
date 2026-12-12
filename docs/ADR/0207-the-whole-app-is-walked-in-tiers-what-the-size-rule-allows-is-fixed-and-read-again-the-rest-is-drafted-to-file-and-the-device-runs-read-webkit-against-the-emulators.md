@@ -240,6 +240,11 @@ each took a second fix.
 | A108 | A filter beside the Tags field's words keeps its own 40px outline | `d679f3ad` / `8c8178a5` | `transaction-filters.component.spec.ts`: *the fields that share a row with the Tags field's words, each outline its own height (real template)* |
 | A109 | A closed category's row grows to hold a name that wraps, above its share bar | `ac87fd77` / `569b78af` | `category-breakdown.component.spec.ts`: *a row's header and its name, closed in a 232 or 326px tab in each catalog's words and under the rules from 768px, open at Material's 64px (real template, with the real chip)* |
 
+*A102 is followed by
+[0227](0227-the-last-language-asked-for-is-the-one-shown.md): with the
+sync's read untracked, a first load could end in the browser's language, and
+the last language asked for is now the one shown.*
+
 D129-1, which journey 129 met, was fixed beside these rows by `bf4ae10c` and
 `7015ba0c`: on a portrait phone the bottom nav takes a tap while a notice
 stands above it.

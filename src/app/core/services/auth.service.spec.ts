@@ -80,6 +80,7 @@ describe('AuthService', () => {
     syncFromDatabase: jasmine.Spy;
     t: jasmine.Spy;
     currentLocale: WritableSignal<SupportedLocale>;
+    requestedLocale: WritableSignal<SupportedLocale>;
     detectedBrowserLocale: SupportedLocale | null;
   };
   let reload: jasmine.Spy;
@@ -94,6 +95,7 @@ describe('AuthService', () => {
       syncFromDatabase: jasmine.createSpy('syncFromDatabase'),
       t: jasmine.createSpy('t').and.callFake((k: string) => k),
       currentLocale: signal<SupportedLocale>('en'),
+      requestedLocale: signal<SupportedLocale>('en'),
       detectedBrowserLocale: 'en' as SupportedLocale | null
     };
     reload = jasmine.createSpy('reload');
@@ -236,11 +238,22 @@ describe('AuthService', () => {
       preferences: { ...DEFAULT_USER_PREFERENCES, language, theme: 'dark' },
     });
 
-    /** Reads the locale before it decides, as TranslationService.syncFromDatabase does. */
+    /**
+     * Compares with the language last asked for before it decides, as
+     * TranslationService.syncFromDatabase does, and puts the language on screen.
+     */
     function syncReadsTheLocale(): void {
       translation.syncFromDatabase.and.callFake((locale: SupportedLocale) => {
-        if (locale !== translation.currentLocale()) translation.currentLocale.set(locale);
+        if (locale === translation.requestedLocale()) return;
+        translation.requestedLocale.set(locale);
+        translation.currentLocale.set(locale);
       });
+    }
+
+    /** A language chosen in the page: asked for, and on screen once its catalog lands. */
+    function chooseInThePage(locale: SupportedLocale): void {
+      translation.requestedLocale.set(locale);
+      translation.currentLocale.set(locale);
     }
 
     it('leaves the chosen language on screen until the profile is written', () => {
@@ -249,7 +262,7 @@ describe('AuthService', () => {
       TestBed.tick();
       expect(translation.syncFromDatabase).toHaveBeenCalledOnceWith('en');
 
-      translation.currentLocale.set('ja');
+      chooseInThePage('ja');
       TestBed.tick();
 
       expect(translation.currentLocale()).withContext('the language on screen').toBe('ja');
@@ -263,7 +276,7 @@ describe('AuthService', () => {
       service.currentUser.set(profile('en'));
       TestBed.tick();
 
-      translation.currentLocale.set('ja');
+      chooseInThePage('ja');
       TestBed.tick();
       expect(theme.init).withContext('theme, after the language changed on screen').toHaveBeenCalledTimes(1);
       expect(accessibility.init).withContext('accessibility, after the language changed on screen').toHaveBeenCalledTimes(1);
@@ -867,8 +880,9 @@ describe('AuthService', () => {
       expect(service.isLoading()).toBeFalse();
     });
 
-    it('seeds the degraded fallback profile from the locale already on screen', async () => {
+    it('seeds the degraded fallback profile from the language on screen once its catalog has landed', async () => {
       translation.currentLocale.set('ja');
+      translation.requestedLocale.set('ja');
       translation.detectedBrowserLocale = null;
       signedInAs(UID);
 
@@ -876,6 +890,20 @@ describe('AuthService', () => {
       rejectRead(new Error('offline'));
       await pending;
 
+      expect(service.profileDegraded()).toBeTrue();
+      expect(service.currentUser()!.preferences.language).toBe('ja');
+    });
+
+    it('seeds the degraded fallback profile under a Japanese browser with ja before any catalog has landed', async () => {
+      translation.detectedBrowserLocale = 'ja';
+      translation.requestedLocale.set('ja');
+      signedInAs(UID);
+
+      const pending = listenerCallback()({ uid: UID } as FirebaseUser);
+      rejectRead(new Error('offline'));
+      await pending;
+
+      expect(translation.currentLocale()).withContext('nothing has landed yet').toBe('en');
       expect(service.profileDegraded()).toBeTrue();
       expect(service.currentUser()!.preferences.language).toBe('ja');
     });

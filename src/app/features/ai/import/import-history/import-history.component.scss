@@ -58,6 +58,11 @@
   .imported-time {
     white-space: nowrap;
   }
+
+  mat-card-actions {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
 }
 
 .stats-grid {
@@ -69,6 +74,7 @@
 
 .stat {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   align-items: center;
   padding: 12px;
@@ -87,6 +93,11 @@
     font-size: var(--text-lg);
     font-weight: 600;
     color: var(--text-primary);
+  }
+
+  &.income .value,
+  &.expense .value {
+    white-space: nowrap;
   }
 
   &.income .value {

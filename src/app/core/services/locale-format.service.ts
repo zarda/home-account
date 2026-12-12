@@ -198,6 +198,24 @@ export class LocaleFormatService {
   }
 
   /**
+   * A share of a total, `percent` being the share already multiplied by 100:
+   * the rounded whole number in the locale's digits and a `%`, as every other
+   * percentage in the app is written.
+   *
+   * A share above zero that rounds to nothing reads the catalog's under-one
+   * words (`common.shareUnderOne`), so money spent never reads as `0%`; only
+   * exactly nothing does. A negative is written as its rounded value, without
+   * those words. An absent or non-finite value formats as the empty string,
+   * as `formatNumber` does.
+   */
+  formatShare(percent: number | null | undefined): string {
+    if (percent === null || percent === undefined || !Number.isFinite(percent)) return '';
+    const whole = Math.round(percent) || 0;
+    if (percent > 0 && whole === 0) return this.translationService.t('common.shareUnderOne');
+    return `${this.formatNumber(whole, '1.0-0')}%`;
+  }
+
+  /**
    * A time of day in the active locale's conventions (hour and minute; the
    * locale's own 12/24-hour convention and separator). Same absent/unparseable
    * contract as `formatDate`.

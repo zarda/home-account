@@ -80,6 +80,10 @@ mat-tab-group[appTabStripScroll] .mat-mdc-tab-list {
   max-width: calc(100% - 24px);
 }
 
+:is(h1, h2, h3, .mat-mdc-dialog-title, .mat-mdc-menu-item-text, .mdc-button__label, .mdc-tab__text-label):lang(ja) {
+  text-wrap-style: balance;
+}
+
 a.mdc-button,
 button.mdc-button {
   min-height: fit-content;

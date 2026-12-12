@@ -60,6 +60,10 @@ export const FIXED_FORMATS: Readonly<Record<string, FixedDateFormat>> = {
   },
 };
 
+function toDate(value: Date | Timestamp): Date {
+  return (value as Timestamp)?.toDate?.() ?? new Date(value as Date);
+}
+
 @Injectable({ providedIn: 'root' })
 export class DateFormatService {
   private authService = inject(AuthService);
@@ -103,9 +107,44 @@ export class DateFormatService {
    * purpose; the setting is theirs to change. See ADR 0058.
    */
   formatDate(date: Date | Timestamp): string {
-    const d = (date as Timestamp)?.toDate?.() ?? new Date(date as Date);
+    const d = toDate(date);
 
     return this.fixedFormat()?.write(d) ?? this.localeFormat.formatDate(d, 'short');
+  }
+
+  /**
+   * Two dates as one range, each end written by `formatDate` and joined by the
+   * language's own pattern (`common.dateRange`), so a range and the single
+   * dates beside it follow the same Date format. One local day reads as that
+   * one date, swapped ends are put in order, and a missing or invalid end
+   * reads empty: an open-ended range is the caller's to word.
+   */
+  formatRange(
+    start: Date | Timestamp | null | undefined,
+    end: Date | Timestamp | null | undefined,
+  ): string {
+    if (!start || !end) return '';
+    let first = toDate(start);
+    let last = toDate(end);
+    if (Number.isNaN(first.getTime()) || Number.isNaN(last.getTime())) return '';
+    if (first.getTime() > last.getTime()) [first, last] = [last, first];
+    if (dayKey(first) === dayKey(last)) return this.formatDate(first);
+    return this.translationService.t('common.dateRange', {
+      start: this.formatDate(first),
+      end: this.formatDate(last),
+    });
+  }
+
+  /**
+   * A date and its time of day, the date as `formatDate` writes it and the
+   * time as `LocaleFormatService.formatTime` does, after one space. A missing
+   * or invalid date reads empty.
+   */
+  formatDateTime(date: Date | Timestamp | null | undefined): string {
+    if (!date) return '';
+    const d = toDate(date);
+    if (Number.isNaN(d.getTime())) return '';
+    return `${this.formatDate(d)} ${this.localeFormat.formatTime(d)}`;
   }
 
   /**

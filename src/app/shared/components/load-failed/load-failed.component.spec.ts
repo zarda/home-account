@@ -120,7 +120,7 @@ describe('LoadFailedComponent', () => {
       const long = {
         en: "Couldn't load your recurring transactions and scheduled items. Check your connection and try again.",
         ja: '定期的な取引と予定されている項目を読み込めませんでした。接続を確認して、もう一度お試しください。',
-        tc: '無法載入您的定期交易與已排程的項目。請檢查您的網路連線,然後再試一次。',
+        tc: '無法載入你的定期交易與已排程的項目。請檢查你的網路連線,然後再試一次。',
       }[locale];
       const frame = document.createElement('div');
       frame.style.width = '280px';

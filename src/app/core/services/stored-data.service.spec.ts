@@ -9,8 +9,11 @@ import { TRANSACTIONS_SECTIONS } from '../../features/transactions/transactions.
 import { DELETION_STEPS } from './account-deletion.service';
 import { AuthService } from './auth.service';
 import { FirestoreService } from './firestore.service';
+import { BACKUP_SECTIONS } from './export.service';
+import { catalogTranslator } from './testing/catalog-translator';
 import {
   NOT_A_RECORD_KIND,
+  labelKeyFor,
   STORED_DATA_KINDS,
   StoredDataService
 } from './stored-data.service';
@@ -35,6 +38,55 @@ describe('StoredDataService', () => {
       ]
     });
     service = TestBed.inject(StoredDataService);
+  });
+
+  describe('the words a notice uses for a step or a section', () => {
+    const steps = DELETION_STEPS.filter(step => step !== 'reauth');
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`names every deletion step but reauth in ${locale}, none by its code name`, () => {
+        const t = catalogTranslator(locale, { strict: true });
+
+        for (const step of steps) {
+          const label = t(labelKeyFor(step));
+          expect(label.trim()).withContext(`${step} in ${locale}`).not.toBe('');
+          expect(label).withContext(`${step} in ${locale}`).not.toBe(step);
+        }
+      });
+
+      it(`names every restore section in ${locale}`, () => {
+        const t = catalogTranslator(locale, { strict: true });
+
+        for (const section of BACKUP_SECTIONS) {
+          expect(t(labelKeyFor(section)).trim()).withContext(`${section} in ${locale}`).not.toBe('');
+        }
+      });
+    }
+
+    it('gives a record kind its own label and a device or account step the word the app already uses', () => {
+      expect(labelKeyFor('goals')).toBe('data.kinds.goals.label');
+      expect(labelKeyFor('appLock')).toBe('appLock.settingsTitle');
+      expect(labelKeyFor('userDoc')).toBe('settings.profile');
+      expect(labelKeyFor('shareStash')).toBe('data.steps.shareStash');
+      expect(labelKeyFor('authUser')).toBe('data.steps.authUser');
+    });
+
+    it('names a step it has no words for by its own id, rather than throwing', () => {
+      const t = catalogTranslator('en');
+
+      expect(labelKeyFor('retiredStep' as never)).toBe('retiredStep');
+      expect(() => t(labelKeyFor('retiredStep' as never))).not.toThrow();
+      expect(t(labelKeyFor('retiredStep' as never))).toBe('retiredStep');
+    });
+
+    it('gives no two steps the same words in a language', () => {
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        const t = catalogTranslator(locale, { strict: true });
+        const words = steps.map(step => t(labelKeyFor(step)));
+
+        expect(new Set(words).size).withContext(locale).toBe(words.length);
+      }
+    });
   });
 
   describe('the catalogue and the deletion cascade', () => {

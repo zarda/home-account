@@ -88,8 +88,11 @@
     "atTodaysRate": "本日のレートで",
     "unknownCategory": "不明",
     "fileSizeBytes": "{{size}} バイト",
+    "shareUnderOne": "1%未満",
     "quotedName": "{{name}}",
-    "sentenceSeparator": "。"
+    "sentenceSeparator": "。",
+    "dateRange": "{{start}}〜{{end}}",
+    "listSeparator": "、"
   },
   "nav": {
     "dashboard": "ダッシュボード",
@@ -142,6 +145,7 @@
     "addExpensesToSeeBreakdown": "支出を追加すると内訳が表示されます。",
     "vsPreviousPeriod": "前期比",
     "viewCategoryTransactions": "{{category}}の取引を表示",
+    "legendRowName": "{{action}}、{{amount}}、{{share}}",
     "upcomingBills": "今後の予定",
     "upcomingNet": "予定の増減",
     "noUpcomingBills": "予定はありません",
@@ -879,6 +883,10 @@
     "title": "データ",
     "subtitle": "アプリが保存しているすべてのデータと、その管理場所",
     "countUnavailable": "件数を取得できません — 接続が必要です。",
+    "steps": {
+      "shareStash": "アプリに共有したファイル",
+      "authUser": "ログイン情報"
+    },
     "kinds": {
       "transactions": {
         "label": "取引",
@@ -1614,12 +1622,12 @@
     "categoryMemoryClear": "すべて忘れる",
     "categoryMemoryClearLabel": "記憶したカテゴリをすべて忘れる",
     "categoryMemoryCleared": "記憶したカテゴリを消去しました",
-    "tagMemoryTitle": "記憶されたタグ",
+    "tagMemoryTitle": "記憶したタグ",
     "tagMemoryHint": "取り込み時に提案されたタグを残す・外すと、次回同じ店舗で再利用されます。",
     "tagMemoryCount": "記憶している店舗数",
     "tagMemoryClear": "すべて忘れる",
-    "tagMemoryClearLabel": "記憶されたタグをすべて忘れる",
-    "tagMemoryCleared": "記憶されたタグを消去しました"
+    "tagMemoryClearLabel": "記憶したタグをすべて忘れる",
+    "tagMemoryCleared": "記憶したタグを消去しました"
   },
   "about": {
     "title": "アプリについて",
@@ -2026,7 +2034,6 @@
       "listIncomplete": "一部の予算や目標を読み込めなかったため、表示されていないものがある可能性があります。",
       "budgetsTitle": "予算",
       "goalsTitle": "目標",
-      "window": "{{start}}〜{{end}}",
       "incomplete": "集計対象の共有された取引をすべて読み込めなかったため、不完全な可能性があります。",
       "targetDate": "目標日：{{date}}",
       "contributionsTitle": "積み立て",

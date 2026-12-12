@@ -1,3 +1,4 @@
+import { Provider } from '@angular/core';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
@@ -34,6 +35,44 @@ import { Transaction } from '../../../models';
 import { accessibleName, echoTranslation, getDocumentAsOwner } from '../../../core/services/testing';
 import { silenceFirebaseWarnings } from '../../../core/services/testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
+
+/** The page's stand-ins over `firestore`, signed in as the account `userId` answers. */
+function pageProviders(firestore: ReturnType<typeof getFirestore>, userId: () => string): Provider[] {
+  return [
+    FirestoreService,
+    { provide: Firestore, useValue: firestore },
+    { provide: AuthService, useValue: { userId, currentUser: () => null } },
+    { provide: TranslationService, useValue: { t: echoTranslation } },
+    {
+      provide: CurrencyService,
+      useValue: {
+        amountInBase: (t: Transaction) => t.amountInBaseCurrency ?? t.amount,
+        formatCurrency: (value: number, code: string) => `${code} ${value.toFixed(2)}`,
+      },
+    },
+    {
+      provide: DateFormatService,
+      useValue: {
+        formatDate: (d: Date) => dayKey(d),
+        formatRange: (start: Date, end: Date) => `${dayKey(start)} – ${dayKey(end)}`,
+      },
+    },
+    { provide: AIStrategyService, useValue: { canUseCloud: () => false } },
+    { provide: CloudLLMProviderService, useValue: {} },
+    { provide: PwaService, useValue: { isOnline: () => true } },
+    { provide: SearchHistoryService, useValue: { recordRecent: () => Promise.resolve() } },
+    {
+      provide: AnalyticsService,
+      useValue: {
+        trackAiAssistUsed: () => undefined,
+        trackSearchHistoryUsed: () => undefined,
+      },
+    },
+    { provide: StorageService, useValue: {} },
+    { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(true) }) } },
+    { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
+  ];
+}
 
 describe('SearchAnswerHistoryComponent (emulator smoke test)', () => {
   const FIRESTORE_HOST = '127.0.0.1';
@@ -107,34 +146,7 @@ describe('SearchAnswerHistoryComponent (emulator smoke test)', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [SearchAnswerHistoryComponent],
-      providers: [
-        FirestoreService,
-        { provide: Firestore, useValue: firestore },
-        { provide: AuthService, useValue: { userId: () => uid, currentUser: () => null } },
-        { provide: TranslationService, useValue: { t: echoTranslation } },
-        {
-          provide: CurrencyService,
-          useValue: {
-            amountInBase: (t: Transaction) => t.amountInBaseCurrency ?? t.amount,
-            formatCurrency: (value: number, code: string) => `${code} ${value.toFixed(2)}`,
-          },
-        },
-        { provide: DateFormatService, useValue: { formatDate: (d: Date) => dayKey(d) } },
-        { provide: AIStrategyService, useValue: { canUseCloud: () => false } },
-        { provide: CloudLLMProviderService, useValue: {} },
-        { provide: PwaService, useValue: { isOnline: () => true } },
-        { provide: SearchHistoryService, useValue: { recordRecent: () => Promise.resolve() } },
-        {
-          provide: AnalyticsService,
-          useValue: {
-            trackAiAssistUsed: () => undefined,
-            trackSearchHistoryUsed: () => undefined,
-          },
-        },
-        { provide: StorageService, useValue: {} },
-        { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(true) }) } },
-        { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
-      ],
+      providers: pageProviders(firestore, () => uid),
     }).compileComponents();
 
     fixture = TestBed.createComponent(SearchAnswerHistoryComponent);
@@ -218,5 +230,112 @@ describe('SearchAnswerHistoryComponent (emulator smoke test)', () => {
       () => shown() === echoTranslation('aiSearch.historyDeleted', { query: 'how much on food in august' }),
       'the notice on screen, in place of the one Refresh raised');
     expect((fixture.nativeElement.textContent as string)).toContain('aiSearch.historyEmpty');
+  }, 30000);
+});
+
+describe('SearchAnswerHistoryComponent Refresh over amounts whose sum carries float noise (emulator smoke test)', () => {
+  const AUTH_URL = 'http://127.0.0.1:9099';
+  const SEEDED_COMPUTED_AT = Timestamp.fromMillis(Date.UTC(2026, 8, 2, 12));
+  const QUERY = 'how much on board games in september';
+
+  let app: FirebaseApp;
+  let firestore: ReturnType<typeof getFirestore>;
+  let uid: string;
+  let fixture: ComponentFixture<SearchAnswerHistoryComponent>;
+
+  const row = (id: string, amount: number): Record<string, unknown> => ({
+    userId: uid,
+    description: `seed ${id}`,
+    categoryId: 'cat-entertainment',
+    type: 'expense',
+    amount,
+    currency: 'USD',
+    amountInBaseCurrency: amount,
+    exchangeRate: 1,
+    date: Timestamp.fromDate(new Date(2026, 8, 12, 12)),
+    isRecurring: false,
+  });
+
+  beforeAll(async () => {
+    app = initializeApp(
+      { apiKey: 'fake-api-key', projectId: 'demo-home-account' },
+      `search-answer-rounding-smoke-${Date.now()}`
+    );
+    const auth = getAuth(app);
+    connectAuthEmulator(auth, AUTH_URL, { disableWarnings: true });
+    firestore = getFirestore(app);
+    connectFirestoreEmulator(firestore, '127.0.0.1', 8080);
+    uid = (await signInAnonymously(auth)).user.uid;
+
+    await Promise.all([
+      setDoc(doc(firestore, `users/${uid}/transactions/game-1`), row('game-1', 32.5)),
+      setDoc(doc(firestore, `users/${uid}/transactions/game-2`), row('game-2', 27.99)),
+      setDoc(doc(firestore, `users/${uid}/searchAnswers/ans-games`), {
+        userId: uid,
+        schemaVersion: 2,
+        kind: 'aggregate',
+        query: QUERY,
+        operation: 'sum',
+        limit: 3,
+        scope: { startDate: '2026-09-01', endDate: '2026-09-30' },
+        baseCurrency: 'USD',
+        value: 999,
+        currency: 'USD',
+        transactionCount: 1,
+        computedAt: SEEDED_COMPUTED_AT,
+        lastUsedAt: SEEDED_COMPUTED_AT,
+      }),
+    ]);
+  });
+
+  afterAll(async () => {
+    await deleteApp(app).catch(() => undefined);
+  });
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [SearchAnswerHistoryComponent],
+      providers: pageProviders(firestore, () => uid),
+    }).compileComponents();
+    fixture = TestBed.createComponent(SearchAnswerHistoryComponent);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    TestBed.inject(MatSnackBar).dismiss();
+  });
+
+  async function waitFor(condition: () => boolean | Promise<boolean>, what: string): Promise<void> {
+    for (let i = 0; i < 150; i++) {
+      fixture.detectChanges();
+      if (await condition()) return;
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    throw new Error(`timed out waiting for ${what}`);
+  }
+
+  it('stores the refreshed sum rounded to the cent, read back from the emulator', async () => {
+    expect(32.5 + 27.99)
+      .withContext('the two amounts added as floats, the noise a stored sum must not keep')
+      .not.toBe(60.49);
+
+    await waitFor(() => fixture.componentInstance.history.answers().length === 1, 'the seeded record to arrive');
+    (fixture.nativeElement.querySelector('.history-open') as HTMLButtonElement).click();
+    await waitFor(() => !!fixture.nativeElement.querySelector('.history-refresh'), 'the snapshot card and its Refresh');
+    (fixture.nativeElement.querySelector('.history-refresh') as HTMLButtonElement).click();
+
+    const stored = async (): Promise<Record<string, unknown> | undefined> =>
+      (await getDoc(doc(firestore, `users/${uid}/searchAnswers/ans-games`))).data();
+    let refreshed: Record<string, unknown> | undefined;
+    await waitFor(async () => {
+      refreshed = await stored();
+      return refreshed?.['value'] !== 999;
+    }, 'the refreshed figure on the emulator');
+
+    expect(refreshed?.['value'])
+      .withContext('the sum of 32.5 and 27.99 as stored, rounded to the cent')
+      .toBe(60.49);
+    expect(refreshed?.['transactionCount']).toBe(2);
+    expect(refreshed?.['query']).toBe(QUERY);
   }, 30000);
 });

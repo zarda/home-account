@@ -564,10 +564,10 @@ async function seedImports(importedAt, imported) {
  * a sum over the custom category this month, pinned; a count of last calendar
  * year's dinners out; and a filter, which carries no figures. Each figure is
  * read from the stored rows over the record's own scope, as a Refresh
- * recomputes it, but the sum is rounded to cents and a Refresh stores it as
- * the app's additions leave it: on 2026-11-25 a Refresh of the seeded sum,
- * its rows unchanged, rewrote 60.49 as 60.489999999999995, with the record's
- * computedAt, lastUsedAt and updatedAt.
+ * recomputes it. The sum is rounded to cents, and so is the figure the app
+ * stores (NlSearchService.computeAggregate rounds a sum or an average to the
+ * cent), so a Refresh of the seeded sum with its rows unchanged stores 60.49
+ * again.
  */
 async function seedAnswers() {
   const lastYear = now.getFullYear() - 1;

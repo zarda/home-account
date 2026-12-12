@@ -5,6 +5,7 @@ import { of, EMPTY, Subject, firstValueFrom } from 'rxjs';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { Timestamp } from '@angular/fire/firestore';
+import { By } from '@angular/platform-browser';
 import { provideAppDialogs } from '../../../../core/config/dialog.config';
 
 import { FAILURE_SENTENCE_KEYS, ImportHistoryComponent, OWN_SENTENCE_KEYS } from './import-history.component';
@@ -12,10 +13,13 @@ import { ROW_FAILURE_KEYS, WHOLE_IMPORT_FAILURE_KEYS } from '../../../../core/ut
 import { classifyReceiptFailure, provenanceOf } from '../../../../core/services/receipt-attempt.service';
 import { AI_CLOUD_UNAVAILABLE, ReceiptProcessingError } from '../../../../core/utils/ai-error.utils';
 import en from '../../../../../assets/i18n/en.json';
+import { FitTextDirective } from '../../../../shared/directives/fit-text.directive';
+import { FitTextRegistry } from '../../../../shared/directives/fit-text.registry';
 import { ImportHistoryService } from '../../../../core/services/import-history.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { AnnouncerService } from '../../../../core/services/announcer.service';
 import { LocaleFormatService } from '../../../../core/services/locale-format.service';
+import { DateFormatService } from '../../../../core/services/date-format.service';
 import { ImportCompletion, ImportError, ImportHistory } from '../../../../models';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { CurrencyService } from '../../../../core/services/currency.service';
@@ -286,11 +290,12 @@ describe('ImportHistoryComponent', () => {
       expect(mockLocaleFormat.formatTime).toHaveBeenCalledOnceWith(mockTimestamp.toDate());
     });
 
-    it("builds the buttons' date from the header's own day and time, so a button names the record by the date its header shows", () => {
-      spyOn(component, 'formatDay').and.returnValue('HEADER-DAY');
-      spyOn(component, 'formatTimeOfDay').and.returnValue('HEADER-TIME');
+    it("builds the buttons' date from the Date format's day and time, so a button names the record by the date its header shows", () => {
+      const dateTime = spyOn(TestBed.inject(DateFormatService), 'formatDateTime').and.callThrough();
 
-      expect(component.formatDate(mockTimestamp)).toBe('HEADER-DAY HEADER-TIME');
+      expect(component.formatDate(mockTimestamp))
+        .toBe(`${component.formatDay(mockTimestamp)} ${component.formatTimeOfDay(mockTimestamp)}`);
+      expect(dateTime).toHaveBeenCalledOnceWith(mockTimestamp.toDate());
     });
   });
 
@@ -440,7 +445,7 @@ describe('ImportHistoryComponent', () => {
       const legacy = { ...mockHistory[0], totalIncome: 0, totalExpenses: 215 };
 
       expect(component.totalLines(legacy, 'income')).toEqual(['TWD 0']);
-      expect(component.totalLines(legacy, 'expenses')).toEqual(['-TWD 215']);
+      expect(component.totalLines(legacy, 'expenses')).toEqual(['-\u2060TWD 215']);
     });
 
     it('renders one line per currency that has a figure, for a record that carries them', () => {
@@ -452,8 +457,8 @@ describe('ImportHistoryComponent', () => {
         ],
       };
 
-      expect(component.totalLines(mixed, 'expenses')).toEqual(['-JPY 179', '-USD 4.53']);
-      expect(component.totalLines(mixed, 'income')).toEqual(['+JPY 500']);
+      expect(component.totalLines(mixed, 'expenses')).toEqual(['-\u2060JPY 179', '-\u2060USD 4.53']);
+      expect(component.totalLines(mixed, 'income')).toEqual(['+\u2060JPY 500']);
     });
 
     it('still gives a record with nothing on one side a zero line there', () => {
@@ -1352,7 +1357,7 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
     it('writes no sign before a zero side beside a signed one, on a record of one currency', () => {
       render([record({ status: 'completed', totalsByCurrency: [{ currency: 'JPY', income: 0, expenses: 179 }] })]);
 
-      expect(sides()).toEqual([['TWD 0'], ['-JPY 179']]);
+      expect(sides()).toEqual([['TWD 0'], ['-\u2060JPY 179']]);
     });
 
     it('signs each side that holds money, income with + and expenses with -, a line per currency', () => {
@@ -1364,13 +1369,13 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
         ],
       })]);
 
-      expect(sides()).toEqual([['+JPY 500'], ['-JPY 179', '-USD 4.53']]);
+      expect(sides()).toEqual([['+\u2060JPY 500'], ['-\u2060JPY 179', '-\u2060USD 4.53']]);
     });
 
     it("signs a record written before the per-currency figures by its own totals, in the account's base", () => {
       render([record({ status: 'completed', totalIncome: 12, totalExpenses: 0 })]);
 
-      expect(sides()).toEqual([['+TWD 12'], ['TWD 0']]);
+      expect(sides()).toEqual([['+\u2060TWD 12'], ['TWD 0']]);
     });
   });
 
@@ -1491,6 +1496,326 @@ describe('ImportHistoryComponent, error lines in the reader\'s language', () => 
   });
 });
 
+/** The card at a 320px viewport, the narrowest screen the app is laid out for: about 288px wide, each stat box 117px. Below it the header's own minimum width, not an action or a figure, decides whether the card scrolls, and how far below it a sweep starts depends on the machine's face. */
+const NARROWEST_SCREEN_CARD_PX = 288;
+
+describe("ImportHistoryComponent, a record's actions as the card narrows at the largest text size (real template)", () => {
+  let host: HTMLElement | undefined;
+
+  const face = "Verdana, 'DejaVu Sans', sans-serif";
+  /** A card this wide holds both actions on one row in any of the three languages at text size 1.3, with room to spare. */
+  const WIDEST_CARD_TRIED = 2000;
+  /** How many steps the sweep goes on past the first shared row, to hold the per-step checks there too. */
+  const STEPS_PAST_THE_SHARED_ROW = 10;
+  const STEP = 8;
+
+  const severalTransactions: ImportHistory = {
+    id: 'import1',
+    userId: 'user1',
+    importedAt: { toDate: () => new Date(2026, 10, 19, 11, 23) } as Timestamp,
+    source: 'csv',
+    fileType: 'generic_csv',
+    fileName: 'statement.csv',
+    fileSize: 2048,
+    transactionCount: 24,
+    successCount: 24,
+    skippedCount: 0,
+    errorCount: 0,
+    totalIncome: 0,
+    totalExpenses: 10,
+    duplicatesSkipped: 0,
+    status: 'completed',
+    transactionIds: Array.from({ length: 24 }, (_, index) => `tx${index}`),
+  };
+
+  beforeEach(async () => {
+    const historyService = jasmine.createSpyObj('ImportHistoryService', ['getImportHistory']);
+    historyService.getImportHistory.and.returnValue(of([severalTransactions]));
+
+    await TestBed.configureTestingModule({
+      imports: [ImportHistoryComponent],
+      providers: [
+        { provide: ImportHistoryService, useValue: historyService },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY }) },
+        { provide: CurrencyService, useValue: currencyStub },
+        { provide: AuthService, useValue: authStub },
+        provideNoMotion()
+      ]
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    document.documentElement.style.removeProperty('--app-font-scale');
+    host?.remove();
+  });
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`holds the Delete label to one line and both actions inside the card as it narrows, moving Delete to a row of its own once the pair no longer fits, the card not scrolling sideways down to the narrowest a 320px screen gives, in ${locale}`, () => {
+      document.documentElement.style.setProperty('--app-font-scale', '1.3');
+      TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+      const fixture = TestBed.createComponent(ImportHistoryComponent);
+      host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.fontFamily = face;
+      for (const token of ['--mat-sys-title-large-font', '--mat-sys-body-medium-font', '--mat-sys-label-large-font']) {
+        host.style.setProperty(token, face);
+      }
+      document.body.appendChild(host);
+      fixture.detectChanges();
+
+      const card = host.querySelector('.history-item') as HTMLElement;
+      const view = host.querySelector('mat-card-actions button:not(.record-delete)') as HTMLElement;
+      const remove = host.querySelector('mat-card-actions .record-delete') as HTMLElement;
+      expect(view).withContext('a record with several transactions has a menu trigger').not.toBeNull();
+
+      const actions = host.querySelector('mat-card-actions') as HTMLElement;
+      host.style.width = `${WIDEST_CARD_TRIED}px`;
+      const widestAction = Math.max(view.getBoundingClientRect().width, remove.getBoundingClientRect().width);
+      host.style.width = `${Math.ceil(widestAction)}px`;
+      const padding = getComputedStyle(actions);
+      const actionsRoom = actions.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight);
+      const aroundTheActions = host.getBoundingClientRect().width - actionsRoom;
+      const narrowest = Math.ceil(widestAction + aroundTheActions);
+
+      const sharesARow = () => remove.getBoundingClientRect().top < view.getBoundingClientRect().bottom - 1;
+      const splitLabel: number[] = [];
+      const pastTheCard: number[] = [];
+      const scrolls: number[] = [];
+      const apartAgain: number[] = [];
+      let sharedAt: number | null = null;
+      for (let cardWidth = narrowest; cardWidth <= WIDEST_CARD_TRIED; cardWidth += STEP) {
+        host.style.width = `${cardWidth}px`;
+        const cardRight = card.getBoundingClientRect().right;
+        if (textLines(remove) !== 1) splitLabel.push(cardWidth);
+        if (view.getBoundingClientRect().right > cardRight + 1 || remove.getBoundingClientRect().right > cardRight + 1) {
+          pastTheCard.push(cardWidth);
+        }
+        if (cardWidth >= NARROWEST_SCREEN_CARD_PX && card.scrollWidth > card.clientWidth + 1) scrolls.push(cardWidth);
+        if (sharedAt === null) {
+          if (sharesARow()) sharedAt = cardWidth;
+        } else if (!sharesARow()) {
+          apartAgain.push(cardWidth);
+        }
+        if (sharedAt !== null && cardWidth >= Math.max(sharedAt + STEPS_PAST_THE_SHARED_ROW * STEP, NARROWEST_SCREEN_CARD_PX + STEP)) break;
+      }
+
+      if (sharedAt === null) {
+        fail(`the two actions never share a row, from ${narrowest}px, the narrowest card that holds the wider one alone, up to ${WIDEST_CARD_TRIED}px`);
+        return;
+      }
+      expect(sharedAt)
+        .withContext(`the first card width at which the two actions share a row, against ${narrowest}px, the narrowest that holds the wider one alone: below it they must be on different rows`)
+        .toBeGreaterThan(narrowest);
+      expect(apartAgain).withContext(`card widths above ${sharedAt}px, where the two actions first share a row, at which they are on different rows again`).toEqual([]);
+      expect(splitLabel).withContext('card widths at which the Delete label is on more than one line').toEqual([]);
+      expect(pastTheCard).withContext('card widths at which an action runs past the card').toEqual([]);
+      expect(scrolls).withContext(`card widths from ${NARROWEST_SCREEN_CARD_PX}px, the narrowest a 320px screen gives, at which the card scrolls sideways`).toEqual([]);
+    });
+  }
+});
+
+describe("ImportHistoryComponent, a record's signed totals as the card narrows at the largest text size (real template)", () => {
+  let host: HTMLElement | undefined;
+  let fixture: ComponentFixture<ImportHistoryComponent>;
+  let historyService: jasmine.SpyObj<ImportHistoryService>;
+
+  const face = "Verdana, 'DejaVu Sans', sans-serif";
+  const FLOOR_PX = 12;
+  const WIDEST_CARD_SWEPT = 1400;
+  const STEP = 8;
+  /** A sweep lays the card out up to 175 times and fits every figure at each, past Jasmine's default 5 s on a loaded runner. */
+  const FULL_SWEEP_TIMEOUT_MS = 30000;
+
+  const INTL = { en: 'en-US', ja: 'ja-JP', tc: 'zh-TW' } as const;
+
+  const record: ImportHistory = {
+    id: 'import1',
+    userId: 'user1',
+    importedAt: { toDate: () => new Date(2026, 10, 19, 11, 23) } as Timestamp,
+    source: 'csv',
+    fileType: 'generic_csv',
+    fileName: 'statement.csv',
+    fileSize: 2048,
+    transactionCount: 3,
+    successCount: 3,
+    skippedCount: 0,
+    errorCount: 0,
+    totalIncome: 78000,
+    totalExpenses: 25200,
+    totalsByCurrency: [{ currency: 'USD', income: 78000, expenses: 25200 }],
+    duplicatesSkipped: 0,
+    status: 'completed',
+  };
+
+  beforeEach(async () => {
+    historyService = jasmine.createSpyObj('ImportHistoryService', ['getImportHistory']);
+    historyService.getImportHistory.and.returnValue(of([record]));
+
+    await TestBed.configureTestingModule({
+      imports: [ImportHistoryComponent],
+      providers: [
+        { provide: ImportHistoryService, useValue: historyService },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY }) },
+        { provide: CurrencyService, useValue: currencyStub },
+        { provide: AuthService, useValue: authStub },
+        provideNoMotion()
+      ]
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    document.documentElement.style.removeProperty('--app-font-scale');
+    host?.remove();
+  });
+
+  /** Renders the page in `locale` at text size 1.3, each currency formatted as `locale` writes it, and returns the card. */
+  function renderIn(locale: keyof typeof INTL): HTMLElement {
+    document.documentElement.style.setProperty('--app-font-scale', '1.3');
+    TestBed.overrideProvider(CurrencyService, {
+      useValue: {
+        formatCurrency: (amount: number, currency: string) =>
+          new Intl.NumberFormat(INTL[locale], { style: 'currency', currency }).format(amount),
+      },
+    });
+    TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+    fixture = TestBed.createComponent(ImportHistoryComponent);
+    host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.fontFamily = face;
+    for (const token of ['--mat-sys-title-large-font', '--mat-sys-body-medium-font', '--mat-sys-label-large-font']) {
+      host.style.setProperty(token, face);
+    }
+    document.body.appendChild(host);
+    fixture.detectChanges();
+    return host.querySelector('.history-item') as HTMLElement;
+  }
+
+  /** One fitted figure, the side it stands on and the box it must stay inside. */
+  interface Figure {
+    name: string;
+    sign: '+' | '-';
+    box: HTMLElement;
+    value: HTMLElement;
+  }
+
+  /** Every fitted figure of both sides, in order: one per currency a side carries. */
+  function figuresOf(card: HTMLElement): Figure[] {
+    return (['income', 'expense'] as const).flatMap(side => {
+      const box = card.querySelector<HTMLElement>(`.stat.${side}`)!;
+      return Array.from(box.querySelectorAll<HTMLElement>('.value')).map((value, index) => ({
+        name: `${side} ${index + 1}`,
+        sign: side === 'income' ? ('+' as const) : ('-' as const),
+        box,
+        value,
+      }));
+    });
+  }
+
+  /**
+   * Narrows the host `STEP` at a time from `WIDEST_CARD_SWEPT` and, at every
+   * width where a figure is above the directive's floor, holds it to one
+   * line inside its box with its sign joined to its first digit, and, down
+   * to `NARROWEST_SCREEN_CARD_PX`, the card to no sideways scroll; then that
+   * each figure started at the
+   * stylesheet's own size and scaled down.
+   */
+  function holdEveryFigure(label: string, card: HTMLElement, figures: Figure[]): void {
+    const sizes = figures.map(() => [] as number[]);
+    const floorAt: (number | null)[] = figures.map(() => null);
+    const widestOverridden: boolean[] = [];
+    for (let cardWidth = WIDEST_CARD_SWEPT; cardWidth >= 2 * STEP; cardWidth -= STEP) {
+      host!.style.width = `${cardWidth}px`;
+      figures.forEach(({ name, sign, box, value }, index) => {
+        if (floorAt[index] !== null) return;
+        fit(value);
+        const fontPx = parseFloat(getComputedStyle(value).fontSize);
+        sizes[index].push(fontPx);
+        if (sizes[index].length === 1) widestOverridden[index] = value.style.fontSize !== '';
+        if (fontPx <= FLOOR_PX) {
+          floorAt[index] = cardWidth;
+          return;
+        }
+
+        const at = `${label} ${name} at ${cardWidth}px, ${fontPx}px type`;
+        expect(textLines(value)).withContext(`${at}: one line`).toBe(1);
+        const range = document.createRange();
+        range.selectNodeContents(value);
+        const text = range.getBoundingClientRect();
+        const bounds = box.getBoundingClientRect();
+        expect(text.right).withContext(`${at}: the figure ends inside its box`).toBeLessThanOrEqual(bounds.right + 1);
+        expect(text.left).withContext(`${at}: the figure starts inside its box`).toBeGreaterThanOrEqual(bounds.left - 1);
+        expect(value.textContent?.trim()[0]).withContext(`${at}: the sign leads the figure`).toBe(sign);
+        expect(value.textContent?.trim()[1]).withContext(`${at}: the sign joined to its first digit`).toBe('\u2060');
+        if (cardWidth >= NARROWEST_SCREEN_CARD_PX) {
+          expect(card.scrollWidth).withContext(`${at}: the card does not scroll sideways`).toBeLessThanOrEqual(card.clientWidth + 1);
+        }
+      });
+      if (floorAt.every(at => at !== null)) break;
+    }
+
+    figures.forEach(({ name }, index) => {
+      const widest = sizes[index][0];
+      const narrowest = Math.min(...sizes[index]);
+      expect(widestOverridden[index]).withContext(`${label} ${name}: at the widest step the figure is the stylesheet's own size`).toBeFalse();
+      expect(narrowest).withContext(`${label} ${name}: the figure scaled down as the card narrowed`).toBeLessThan(widest);
+    });
+  }
+
+  /** Marks one figure for the directive and runs its pass now, as a resize would on the next frame. */
+  function fit(value: HTMLElement): void {
+    const directive = fixture.debugElement
+      .queryAll(By.directive(FitTextDirective))
+      .find(found => found.nativeElement === value)
+      ?.injector.get(FitTextDirective);
+    expect(directive).withContext('appFitText on the figure').toBeTruthy();
+    if (!directive) return;
+    const registry = TestBed.inject(FitTextRegistry);
+    registry.markDirty(directive);
+    registry.flush();
+  }
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`keeps each signed total on one line inside its box, its sign beside its first digit, at every width above the directive's 12px floor, the card not scrolling sideways down to the narrowest a 320px screen gives, and where a figure too long for the box at 12px can still break, in ${locale}`, () => {
+      const card = renderIn(locale);
+      const format = new Intl.NumberFormat(INTL[locale], { style: 'currency', currency: 'USD' });
+      const figures = figuresOf(card);
+      expect(figures.map(figure => figure.value.textContent?.trim()))
+        .withContext('the two figures, signed and joined')
+        .toEqual([`+\u2060${format.format(78000)}`, `-\u2060${format.format(25200)}`]);
+
+      holdEveryFigure(locale, card, figures);
+    }, FULL_SWEEP_TIMEOUT_MS);
+  }
+
+  it('fits each currency of a side carrying two as its own figure, each on one line inside its box, the card not scrolling sideways down to the narrowest a 320px screen gives, as the card narrows', () => {
+    historyService.getImportHistory.and.returnValue(of([{
+      ...record,
+      totalsByCurrency: [
+        { currency: 'USD', income: 78000, expenses: 25200 },
+        { currency: 'JPY', income: 123456789, expenses: 98765432 },
+      ],
+    }]));
+    const card = renderIn('en');
+    const figures = figuresOf(card);
+    const format = (amount: number, currency: string) =>
+      new Intl.NumberFormat(INTL.en, { style: 'currency', currency }).format(amount);
+    expect(figures.map(figure => [figure.name, figure.value.textContent?.trim()]))
+      .withContext('one fitted figure per currency on each side')
+      .toEqual([
+        ['income 1', `+\u2060${format(78000, 'USD')}`],
+        ['income 2', `+\u2060${format(123456789, 'JPY')}`],
+        ['expense 1', `-\u2060${format(25200, 'USD')}`],
+        ['expense 2', `-\u2060${format(98765432, 'JPY')}`],
+      ]);
+
+    holdEveryFigure('two currencies', card, figures);
+  }, FULL_SWEEP_TIMEOUT_MS);
+});
+
 describe("ImportHistoryComponent, a record's time of day in its header at a phone's width (real template)", () => {
   let historyService: jasmine.SpyObj<ImportHistoryService>;
   let host: HTMLElement | undefined;
@@ -1608,6 +1933,114 @@ describe("ImportHistoryComponent, a record's time of day in its header at a phon
     expect(wrapped.length).withContext('the header wraps somewhere in the sweep, so the case reads a break').toBeGreaterThan(0);
     expect(broken).withContext('card widths at which the time breaks before its period').toEqual([]);
     expect(overflowing).withContext('card widths at which the header runs past its card').toEqual([]);
+  });
+
+  it('keeps the time of day on one line beside the longer MM/DD/YYYY day, from a 320px phone to a 430px one, in en', () => {
+    TestBed.overrideProvider(AuthService, {
+      useValue: { currentUser: () => ({ preferences: { baseCurrency: 'TWD', dateFormat: 'MM/DD/YYYY' } }) },
+    });
+    const fixture = TestBed.createComponent(ImportHistoryComponent);
+    host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.fontFamily = face;
+    for (const token of ['--mat-sys-title-large-font', '--mat-sys-body-medium-font', '--mat-sys-title-small-font']) {
+      host.style.setProperty(token, face);
+    }
+    document.body.appendChild(host);
+    fixture.detectChanges();
+
+    const time = TestBed.inject(LocaleFormatService).formatTime(importedAt);
+    const subtitle = host.querySelector('mat-card-subtitle') as HTMLElement;
+    expect(subtitle.textContent?.replace(/\s+/g, ' ').trim()).toBe(`11/19/2026 ${time}`.replace(/\s+/g, ' '));
+    const card = host.querySelector('.history-item') as HTMLElement;
+    const wrapped: number[] = [];
+    const broken: number[] = [];
+    const overflowing: number[] = [];
+    for (let cardWidth = NARROWEST_CARD_SWEPT; cardWidth <= CARD_ON_A_430_PHONE; cardWidth += 2) {
+      host.style.width = `${cardWidth}px`;
+      if (textLines(subtitle) > 1) wrapped.push(cardWidth);
+      if (linesOf(subtitle, time) > 1) broken.push(cardWidth);
+      if (subtitle.getBoundingClientRect().right > card.getBoundingClientRect().right + 1) overflowing.push(cardWidth);
+    }
+
+    expect(wrapped.length).withContext('the header wraps somewhere in the sweep, so the case reads a break').toBeGreaterThan(0);
+    expect(broken).withContext('card widths at which the time breaks before its period').toEqual([]);
+    expect(overflowing).withContext('card widths at which the header runs past its card').toEqual([]);
+  });
+});
+
+describe("ImportHistoryComponent, a record's day in the account's Date format (real template)", () => {
+  const importedAt = new Date(2026, 2, 4, 11, 23);
+  const record = (id: string, transactionIds: string[]): ImportHistory => ({
+    id,
+    userId: 'user1',
+    importedAt: { toDate: () => importedAt } as Timestamp,
+    source: 'csv',
+    fileType: 'generic_csv',
+    fileName: `${id}.csv`,
+    fileSize: 2048,
+    transactionCount: transactionIds.length,
+    successCount: transactionIds.length,
+    skippedCount: 0,
+    errorCount: 0,
+    totalIncome: 0,
+    totalExpenses: 10,
+    duplicatesSkipped: 0,
+    status: 'completed',
+    transactionIds,
+  });
+
+  let fixture: ComponentFixture<ImportHistoryComponent>;
+
+  beforeEach(async () => {
+    const historyService = jasmine.createSpyObj('ImportHistoryService', ['getImportHistory']);
+    historyService.getImportHistory.and.returnValue(of([record('one', ['t1']), record('many', ['t1', 't2'])]));
+
+    await TestBed.configureTestingModule({
+      imports: [ImportHistoryComponent],
+      providers: [
+        { provide: ImportHistoryService, useValue: historyService },
+        { provide: TranslationService, useValue: { ...createTranslationStub(), getIntlLocale: () => 'en-US' } },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY }) },
+        { provide: CurrencyService, useValue: currencyStub },
+        {
+          provide: AuthService,
+          useValue: { currentUser: () => ({ preferences: { baseCurrency: 'TWD', dateFormat: 'MM/DD/YYYY' } }) },
+        },
+        provideNoMotion()
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ImportHistoryComponent);
+    fixture.detectChanges();
+  });
+
+  it("writes a record's day in the stored pattern and its time in the language's", () => {
+    const time = TestBed.inject(LocaleFormatService).formatTime(importedAt);
+    const stamp = { toDate: () => importedAt } as Timestamp;
+    const subtitle = (fixture.nativeElement as HTMLElement).querySelector('mat-card-subtitle');
+
+    expect(fixture.componentInstance.formatDay(stamp)).toBe('03/04/2026');
+    expect(fixture.componentInstance.formatTimeOfDay(stamp)).toBe(time);
+    expect(subtitle?.textContent?.replace(/\s+/g, ' ').trim()).toBe(`03/04/2026 ${time}`.replace(/\s+/g, ' '));
+  });
+
+  it('names its three buttons by that day and that time', () => {
+    const when = `03/04/2026 ${TestBed.inject(LocaleFormatService).formatTime(importedAt)}`;
+    const keys = ['import.viewTransactionFrom', 'import.viewTransactionsFrom', 'import.deleteFromHistory'];
+    const labels = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[aria-label]'))
+      .map(node => node.getAttribute('aria-label') ?? '')
+      .filter(label => keys.some(key => label.startsWith(`${key}:`)));
+
+    expect(fixture.componentInstance.formatDate({ toDate: () => importedAt } as Timestamp)).toBe(when);
+    expect(keys.every(key => labels.some(label => label.startsWith(`${key}:`))))
+      .withContext(`each of the three buttons is on the page: ${labels.join(' | ')}`)
+      .toBeTrue();
+    for (const label of labels) {
+      expect(label).toContain(`"date":${JSON.stringify(when)}`);
+    }
   });
 });
 

@@ -8,7 +8,7 @@ import { Transaction } from '../../../models';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { LocaleCurrencyPipe } from '../../../shared/pipes/locale-currency.pipe';
-import { LocaleNumberPipe } from '../../../shared/pipes/locale-number.pipe';
+import { LocaleSharePipe } from '../../../shared/pipes/locale-share.pipe';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
 @Component({
@@ -20,7 +20,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
     MatIconModule,
     EmptyStateComponent,
     LocaleCurrencyPipe,
-    LocaleNumberPipe,
+    LocaleSharePipe,
     TranslatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

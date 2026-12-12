@@ -114,8 +114,9 @@ describe('SearchAnswerHistoryComponent', () => {
       (amount: number, code: string) => `${code} ${amount.toFixed(2)}`);
     const translationService = jasmine.createSpyObj('TranslationService', ['t']);
     translationService.t.and.callFake((key: string) => key);
-    const dateFormatService = jasmine.createSpyObj('DateFormatService', ['formatDate']);
+    const dateFormatService = jasmine.createSpyObj('DateFormatService', ['formatDate', 'formatRange']);
     dateFormatService.formatDate.and.callFake((d: Date) => dayKey(d));
+    dateFormatService.formatRange.and.callFake((start: Date, end: Date) => `${dayKey(start)} – ${dayKey(end)}`);
 
     await TestBed.configureTestingModule({
       imports: [SearchAnswerHistoryComponent],
@@ -805,8 +806,9 @@ describe("SearchAnswerHistoryComponent, focus after a saved answer's delete, con
     deleteAnswer = jasmine.createSpy('deleteAnswer').and.resolveTo();
     const currency = jasmine.createSpyObj('CurrencyService', ['formatCurrency']);
     currency.formatCurrency.and.callFake((amount: number, code: string) => `${code} ${amount}`);
-    const dateFormat = jasmine.createSpyObj('DateFormatService', ['formatDate']);
+    const dateFormat = jasmine.createSpyObj('DateFormatService', ['formatDate', 'formatRange']);
     dateFormat.formatDate.and.callFake((d: Date) => dayKey(d));
+    dateFormat.formatRange.and.callFake((start: Date, end: Date) => `${dayKey(start)} – ${dayKey(end)}`);
 
     await TestBed.configureTestingModule({
       imports: [SearchAnswerHistoryComponent],

@@ -178,6 +178,10 @@ fold into a `Map` stay as they were. Each entry is then mapped to
   and Refresh both save `groups` as computed
   ([0016](0016-aggregate-answers-persist-as-snapshots-that-refresh-locally.md)).
 
+*The search's `sum` and `average` follow this rounding since
+[0231](0231-a-stored-sum-or-average-is-rounded-to-the-cent.md): each is
+rounded to the cent with `roundMoney` before it is stored.*
+
 The new cases go through `replayAggregate`, which cannot fall back to a
 keyword search, so a wrong answer fails on its groups:
 

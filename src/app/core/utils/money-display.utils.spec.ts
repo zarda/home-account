@@ -1,4 +1,4 @@
-import { pinLeadingMinus, snapDisplayZero } from './money-display.utils';
+import { pinLeadingMinus, signedFigure, snapDisplayZero } from './money-display.utils';
 
 describe('snapDisplayZero', () => {
   it('snaps a sub-unit negative to unsigned zero for zero-decimal currencies', () => {
@@ -41,5 +41,37 @@ describe('pinLeadingMinus', () => {
 
   it('leaves the empty string alone', () => {
     expect(pinLeadingMinus('')).toBe('');
+  });
+});
+
+describe('signedFigure', () => {
+  it('joins a minus to the figure with a word joiner', () => {
+    expect(signedFigure('-', 52.5, 'US$52.50')).toBe('-\u2060US$52.50');
+  });
+
+  it('joins a plus the same way', () => {
+    expect(signedFigure('+', 500, '￥500')).toBe('+\u2060￥500');
+  });
+
+  it('signs nothing at zero, either side', () => {
+    expect(signedFigure('+', 0, '$0.00')).toBe('$0.00');
+    expect(signedFigure('-', 0, '$0.00')).toBe('$0.00');
+  });
+
+  it('signs nothing at a negative zero', () => {
+    expect(signedFigure('-', -0, '$0.00')).toBe('$0.00');
+  });
+
+  it('leaves the figure itself as it was formatted, after the sign and the joiner', () => {
+    const figure = 'NT$1,234';
+    const signed = signedFigure('-', 1234, figure);
+
+    expect(signed.slice(0, 2)).toBe('-\u2060');
+    expect(signed.slice(2)).toBe(figure);
+  });
+
+  it("puts no second sign before a figure that starts with its own minus, and pins that minus instead", () => {
+    expect(signedFigure('+', -5, '-$5.00')).toBe('-\u2060$5.00');
+    expect(signedFigure('-', -5, '\u2212$5.00')).toBe('\u2212\u2060$5.00');
   });
 });

@@ -102,6 +102,28 @@ describe('page state', () => {
     }
   });
 
+  it('names a language left on <html>, and puts it back as found, unset included', () => {
+    const found = root.getAttribute('lang');
+    root.removeAttribute('lang');
+    try {
+      const unset = pageSnapshot();
+      root.lang = 'ja';
+      expect(pageChanges(unset, pageSnapshot())).toEqual([{ kind: 'lang', text: '<html lang> ja, was unset' }]);
+
+      putPageBack(unset);
+      expect(root.hasAttribute('lang')).withContext('a language the snapshot lacks is taken off').toBeFalse();
+
+      root.lang = 'zh-Hant';
+      const tagged = pageSnapshot();
+      root.lang = 'en';
+      putPageBack(tagged);
+      expect(root.lang).withContext('a language the snapshot holds is put back').toBe('zh-Hant');
+    } finally {
+      if (found === null) root.removeAttribute('lang');
+      else root.setAttribute('lang', found);
+    }
+  });
+
   it('puts the page back as a snapshot holds it', () => {
     withThePageKept(() => {
       dress('dark');
@@ -178,11 +200,13 @@ describe('page state', () => {
     const scrolled: PageChange = { kind: 'scroll', text: 'scrolled to (0, 120) from (0, 0)' };
     const darkOn: PageChange = { kind: 'class', text: 'dark-theme put on <html>' };
     const scaled: PageChange = { kind: 'scale', text: '--app-font-scale 1.3, was unset' };
+    const relabelled: PageChange = { kind: 'lang', text: '<html lang> ja, was en' };
     const failed = jasmine.createSpy('fail');
     const expectCalls = spyOn(globalThis as unknown as { expect: typeof expect }, 'expect').and.callThrough();
 
     leftBehindFailure([], failed);
     leftBehindFailure([{ spec: 'a case that scrolled', changes: [scrolled] }], failed);
+    leftBehindFailure([{ spec: 'a case that set a language', changes: [scrolled, relabelled] }], failed);
     const failsWithNothingLeft = failed.calls.count();
     leftBehindFailure(
       [
@@ -195,7 +219,9 @@ describe('page state', () => {
     const expectsInTheCheck = expectCalls.calls.count();
 
     expect(expectsInTheCheck).withContext('expect() calls the check made').toBe(0);
-    expect(failsWithNothingLeft).withContext('fail() calls for no change, and for a scroll alone').toBe(0);
+    expect(failsWithNothingLeft)
+      .withContext('fail() calls for no change, for a scroll alone and for a scroll and a language')
+      .toBe(0);
     expect(failed).withContext('fail() calls for two specs that left a class or the scale').toHaveBeenCalledTimes(1);
     const message = String(failed.calls.mostRecent().args[0]);
     expect(message).withContext('how many specs the one call names').toContain('2 specs left');

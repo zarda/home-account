@@ -379,7 +379,7 @@
             <mat-icon>trending_up</mat-icon>
             <div class="card-content">
               @for (line of incomeLines(); track $index) {
-                <span class="card-value">+{{ line }}</span>
+                <span class="card-value" appFitText>{{ line }}</span>
               }
               <span class="card-label">{{ 'common.income' | translate }}</span>
             </div>
@@ -388,7 +388,7 @@
             <mat-icon>trending_down</mat-icon>
             <div class="card-content">
               @for (line of expenseLines(); track $index) {
-                <span class="card-value">-{{ line }}</span>
+                <span class="card-value" appFitText>{{ line }}</span>
               }
               <span class="card-label">{{ 'common.expense' | translate }}</span>
             </div>

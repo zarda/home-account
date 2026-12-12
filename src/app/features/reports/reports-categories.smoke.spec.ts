@@ -13,7 +13,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { of } from 'rxjs';
 import { provideAppDatepicker } from '../../core/config/datepicker.config';
 import { provideAppCharts } from '../../core/config/chart.config';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
@@ -32,8 +33,9 @@ import {
 import { getStorage, connectStorageEmulator, Storage } from '@angular/fire/storage';
 import { routes } from '../../app.routes';
 import { AuthService } from '../../core/services/auth.service';
+import { TranslationService } from '../../core/services/translation.service';
 import { startOfDay } from '../../core/utils/transaction-date.utils';
-import { MockAuthService, createMockUser, keepTheThemeWhereFound, provideNoMotion } from '../../core/services/testing';
+import { CATALOGS, MockAuthService, createMockUser, keepTheThemeWhereFound, provideNoMotion } from '../../core/services/testing';
 import { DEFAULT_USER_PREFERENCES } from '../../models';
 import { silenceFirebaseWarnings } from '../../core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from '../../core/services/testing/provider-keys';
@@ -106,7 +108,11 @@ describe('reports Categories tab (emulator smoke test)', () => {
       providers: [
         provideRouter(routes),
         provideNoMotion(),
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([
+          (request, next) => request.url === '/assets/i18n/en.json'
+            ? of(new HttpResponse({ status: 200, url: request.url, body: CATALOGS.en }))
+            : next(request)
+        ])),
         provideAppDatepicker(),
         provideAppCharts(),
         { provide: Firestore, useValue: firestore },
@@ -274,6 +280,119 @@ describe('reports Categories tab (emulator smoke test)', () => {
           await deleteDoc(doc(firestore, `users/${uid}/transactions/${id}`)).catch(() => undefined);
         }
         await deleteDoc(doc(firestore, `users/${uid}/categories/${categoryId}`)).catch(() => undefined);
+        await new Promise(resolve => setTimeout(resolve, 200));
+      }
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    'reads a share under one percent in the words for it, and the largest as the same whole percent, on its row, in its panel and in the donut\'s list',
+    async () => {
+      const categoryIds = ['smoke-share-major', 'smoke-share-middle', 'smoke-share-sliver'];
+      const transactionIds: string[] = [];
+      const foundLang = document.documentElement.lang;
+
+      try {
+        const seedCategory = (id: string, name: string) =>
+          setDoc(doc(firestore, `users/${uid}/categories/${id}`), {
+            userId: uid,
+            name,
+            icon: 'category',
+            color: '#607D8B',
+            type: 'expense',
+            order: 1,
+            isActive: true,
+            isDefault: false
+          });
+        const seedRow = async (categoryId: string, amount: number) => {
+          const ref = await addDoc(collection(firestore, `users/${uid}/transactions`), {
+            userId: uid,
+            type: 'expense',
+            categoryId,
+            date: Timestamp.now(),
+            createdAt: Timestamp.now(),
+            updatedAt: Timestamp.now(),
+            isRecurring: false,
+            amount,
+            currency: 'USD',
+            amountInBaseCurrency: amount,
+            exchangeRate: 1,
+            description: `Smoke ${categoryId}`
+          });
+          transactionIds.push(ref.id);
+        };
+        await seedCategory('smoke-share-major', 'Share Major');
+        await seedCategory('smoke-share-middle', 'Share Middle');
+        await seedCategory('smoke-share-sliver', 'Share Sliver');
+        await seedRow('smoke-share-major', 700);
+        await seedRow('smoke-share-middle', 296);
+        await seedRow('smoke-share-sliver', 4);
+
+        await TestBed.inject(TranslationService).setLocale('en');
+        const underOne = CATALOGS.en.common.shareUnderOne;
+        expect(TestBed.inject(TranslationService).t('common.shareUnderOne'))
+          .withContext("en's catalog, served to the page")
+          .toBe(underOne);
+
+        mockAuth.setMockUser(createMockUser(uid, {
+          preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true }
+        }));
+
+        await harness.navigateByUrl('/reports?tab=categories');
+        const page = harness.routeNativeElement!.ownerDocument;
+        const panelOf = (name: string): Element | undefined =>
+          Array.from(page.querySelectorAll('app-category-breakdown mat-expansion-panel')).find(candidate =>
+            (candidate.querySelector('.category-name')?.textContent ?? '').trim().startsWith(name)
+          );
+        const legendOf = (name: string): Element | undefined =>
+          Array.from(page.querySelectorAll('app-category-breakdown app-spending-chart .legend-item')).find(candidate =>
+            candidate.querySelector('.legend-name')?.textContent?.trim() === name
+          );
+
+        await waitForDom(
+          'the three categories in the panels and the donut\'s list',
+          () => ['Share Major', 'Share Middle', 'Share Sliver'].every(name => !!panelOf(name) && !!legendOf(name))
+        );
+
+        const shares = (name: string) => {
+          const panel = panelOf(name)!;
+          panel.querySelector<HTMLElement>('mat-expansion-panel-header')!.click();
+          harness.detectChanges();
+          const stats = Array.from(panel.querySelectorAll('.stats-grid .stat-item'));
+          const ofTotal = stats.find(item =>
+            item.querySelector('.stat-label')?.textContent?.trim() === CATALOGS.en.reports.percentOfTotal);
+          return {
+            row: panel.querySelector('.category-percentage')?.textContent?.trim(),
+            panel: ofTotal?.querySelector('.stat-value')?.textContent?.trim(),
+            open: panel.classList.contains('mat-expanded'),
+            list: legendOf(name)!.querySelector('.legend-percentage')?.textContent?.trim(),
+            spoken: legendOf(name)!.getAttribute('aria-label') ?? ''
+          };
+        };
+
+        const sliver = shares('Share Sliver');
+        expect(sliver.open).withContext('the sliver\'s panel, opened').toBeTrue();
+        expect(sliver.row).withContext('4 of 1,000 on its row').toBe(underOne);
+        expect(sliver.panel).withContext("4 of 1,000 under its opened panel's % of Total").toBe(underOne);
+        expect(sliver.list).withContext("4 of 1,000 in the donut's list").toBe(underOne);
+        expect(sliver.spoken).withContext("the list row's spoken name").toContain(underOne);
+
+        const major = shares('Share Major');
+        expect(major.open).withContext('the largest\'s panel, opened').toBeTrue();
+        expect([major.row, major.panel, major.list])
+          .withContext('700 of 1,000, one whole percent in all three places')
+          .toEqual(['70%', '70%', '70%']);
+        expect(major.spoken).withContext("the list row's spoken name").toContain('70%');
+      } finally {
+        harness.fixture.destroy();
+        document.documentElement.lang = foundLang;
+        for (const id of transactionIds) {
+          await deleteDoc(doc(firestore, `users/${uid}/transactions/${id}`)).catch(() => undefined);
+        }
+        for (const id of categoryIds) {
+          await deleteDoc(doc(firestore, `users/${uid}/categories/${id}`)).catch(() => undefined);
+        }
         await new Promise(resolve => setTimeout(resolve, 200));
       }
     },

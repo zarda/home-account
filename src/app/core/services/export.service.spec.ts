@@ -15,6 +15,7 @@ import { CurrencyService } from './currency.service';
 import { TranslationService } from './translation.service';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
+import { DateFormatService } from './date-format.service';
 import { MockFirestoreService } from './testing/mock-firestore.service';
 import { MockAuthService, createMockUser } from './testing/mock-auth.service';
 import { createTransaction, createCategory, createCategoryHierarchy, createRecurring } from './testing/test-data';
@@ -706,6 +707,55 @@ describe('ExportService', () => {
         expect(reportBlob.size).toBeGreaterThan(0);
         expect(summaryBlob.size).toBeGreaterThan(0);
         expect(consoleLines(consoleWarn, FONT_FAILED)).toEqual([fontNeverArrived(), fontNeverArrived()]);
+      });
+    });
+
+    describe("dates in the account's Date format", () => {
+      /** Late in the local evening: the UTC day is already the next one east of UTC and still this one west of it. */
+      const evening = new Date(2026, 10, 1, 23, 30);
+
+      beforeEach(() => {
+        const user = createMockUser('user-1');
+        (TestBed.inject(AuthService) as unknown as MockAuthService).currentUser
+          .set({ ...user, preferences: { ...user.preferences, dateFormat: 'MM/DD/YYYY' } });
+      });
+
+      const pdfText = async (blob: Blob) => new TextDecoder('latin1').decode(await blob.arrayBuffer());
+      const today = () => TestBed.inject(DateFormatService).formatDate(new Date());
+
+      it('writes the period as its two local days in the stored pattern around an ASCII hyphen', () => {
+        expect(service.pdfPeriod(new Date(2026, 10, 1), new Date(2026, 10, 30, 23, 59, 59, 999)))
+          .toBe('11/01/2026 - 11/30/2026');
+        expect(service.pdfPeriod(evening, new Date(2026, 10, 2, 0, 30))).toBe('11/01/2026 - 11/02/2026');
+      });
+
+      it('writes a period of one local day as that one date', () => {
+        expect(service.pdfPeriod(new Date(2026, 10, 1, 0, 5), evening)).toBe('11/01/2026');
+      });
+
+      it("writes the report's row dates and its footer's day in the stored pattern", async () => {
+        const t = spyOn(TestBed.inject(TranslationService), 't').and.callThrough();
+        const blob = await service.exportToPDF({
+          title: 'Report',
+          period: service.pdfPeriod(evening, evening),
+          transactions: [createTransaction({ date: Timestamp.fromDate(evening), categoryId: 'food_restaurants' })],
+          summary: { income: 0, expense: 100, balance: -100, transactionCount: 1, byCategory: [] },
+          categories: createCategoryHierarchy(),
+          currency: 'USD',
+        });
+
+        expect(today()).toMatch(/^\d\d\/\d\d\/\d{4}$/);
+        expect(await pdfText(blob)).toContain('(11/01/2026)');
+        expect(t).toHaveBeenCalledWith('reports.pdf.generatedOn', { date: today() });
+        expect(consoleLines(consoleWarn, FONT_FAILED)).toEqual([fontNeverArrived()]);
+      });
+
+      it("writes the category summary's footer day in the stored pattern", async () => {
+        const t = spyOn(TestBed.inject(TranslationService), 't').and.callThrough();
+        await service.exportCategorySummaryPDF([createTransaction({ categoryId: 'food_restaurants' })], 'USD', 'P');
+
+        expect(t).toHaveBeenCalledWith('reports.pdf.generatedOn', { date: today() });
+        expect(consoleLines(consoleWarn, FONT_FAILED)).toEqual([fontNeverArrived()]);
       });
     });
   });

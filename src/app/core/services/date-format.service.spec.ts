@@ -3,7 +3,9 @@ import { signal } from '@angular/core';
 import { Timestamp } from '@angular/fire/firestore';
 import { DateFormatService } from './date-format.service';
 import { AuthService } from './auth.service';
-import { TranslationService } from './translation.service';
+import { INTL_LOCALES, TranslationService, type SupportedLocale } from './translation.service';
+import { catalogTranslator } from './testing/catalog-translator';
+import { LocaleFormatService } from './locale-format.service';
 
 describe('DateFormatService', () => {
   let service: DateFormatService;
@@ -126,6 +128,108 @@ describe('DateFormatService', () => {
             year: 'numeric', month: 'numeric', day: 'numeric',
           }).format(day));
       });
+    });
+  });
+
+  describe('formatRange and formatDateTime', () => {
+    const locales: SupportedLocale[] = ['en', 'ja', 'tc'];
+    const preferences = ['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD', 'auto'];
+    const joiners: Record<SupportedLocale, (start: string, end: string) => string> = {
+      en: (start, end) => `${start} \u2013 ${end}`,
+      ja: (start, end) => `${start}\u301C${end}`,
+      tc: (start, end) => `${start} \u81F3 ${end}`,
+    };
+    const nov1 = new Date(2026, 10, 1);
+    const nov30 = new Date(2026, 10, 30);
+
+    function inLanguage(locale: SupportedLocale, dateFormat: string): DateFormatService {
+      const translation = jasmine.createSpyObj<TranslationService>('TranslationService', ['t', 'getIntlLocale']);
+      translation.t.and.callFake(catalogTranslator(locale));
+      translation.getIntlLocale.and.returnValue(INTL_LOCALES[locale]);
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          DateFormatService,
+          LocaleFormatService,
+          { provide: AuthService, useValue: { currentUser: signal({ preferences: { dateFormat } }) } },
+          { provide: TranslationService, useValue: translation },
+        ],
+      });
+      return TestBed.inject(DateFormatService);
+    }
+
+    function stamp(date: Date): Timestamp {
+      return { toDate: () => date } as Timestamp;
+    }
+
+    for (const locale of locales) {
+      for (const preference of preferences) {
+        describe(`in ${locale} on ${preference}`, () => {
+          it('writes both ends as formatDate writes them, joined by the catalog pattern', () => {
+            const service = inLanguage(locale, preference);
+
+            expect(service.formatRange(nov1, nov30)).toBe(
+              joiners[locale](service.formatDate(nov1), service.formatDate(nov30)));
+          });
+
+          it('reads one day as one date', () => {
+            const service = inLanguage(locale, preference);
+
+            expect(service.formatRange(new Date(2026, 10, 1, 0, 5), new Date(2026, 10, 1, 23, 55)))
+              .toBe(service.formatDate(nov1));
+          });
+
+          it('keeps two days ten minutes apart across midnight as a range', () => {
+            const service = inLanguage(locale, preference);
+            const before = new Date(2026, 10, 1, 23, 55);
+            const after = new Date(2026, 10, 2, 0, 5);
+
+            expect(service.formatRange(before, after)).toBe(
+              joiners[locale](service.formatDate(before), service.formatDate(after)));
+          });
+
+          it('orders swapped ends', () => {
+            const service = inLanguage(locale, preference);
+
+            expect(service.formatRange(nov30, nov1)).toBe(service.formatRange(nov1, nov30));
+          });
+
+          it('writes the date, one space and the time as formatTime writes it', () => {
+            const service = inLanguage(locale, preference);
+            const moment = new Date(2026, 10, 1, 14, 5);
+
+            expect(service.formatDateTime(moment)).toBe(
+              `${service.formatDate(moment)} ${TestBed.inject(LocaleFormatService).formatTime(moment)}`);
+          });
+        });
+      }
+    }
+
+    it('writes the three stored patterns by hand', () => {
+      expect(inLanguage('en', 'MM/DD/YYYY').formatRange(nov1, nov30)).toBe('11/01/2026 \u2013 11/30/2026');
+      expect(inLanguage('ja', 'YYYY-MM-DD').formatRange(nov1, nov30)).toBe('2026-11-01\u301C2026-11-30');
+      expect(inLanguage('tc', 'DD/MM/YYYY').formatRange(nov1, nov30)).toBe('01/11/2026 \u81F3 30/11/2026');
+    });
+
+    it('accepts Firestore Timestamps for a range and for a date with its time', () => {
+      const service = inLanguage('en', 'MM/DD/YYYY');
+
+      expect(service.formatRange(stamp(nov1), stamp(nov30))).toBe('11/01/2026 \u2013 11/30/2026');
+      expect(service.formatRange(stamp(nov30), nov1)).toBe('11/01/2026 \u2013 11/30/2026');
+      expect(service.formatDateTime(stamp(new Date(2026, 10, 1, 14, 5)))).toMatch(/^11\/01\/2026 \S/);
+    });
+
+    it('reads a missing or invalid end as empty', () => {
+      const service = inLanguage('en', 'MM/DD/YYYY');
+      const invalid = new Date(NaN);
+
+      expect(service.formatRange(null, nov30)).toBe('');
+      expect(service.formatRange(nov1, undefined)).toBe('');
+      expect(service.formatRange(invalid, nov30)).toBe('');
+      expect(service.formatRange(nov1, invalid)).toBe('');
+      expect(service.formatDateTime(null)).toBe('');
+      expect(service.formatDateTime(undefined)).toBe('');
+      expect(service.formatDateTime(invalid)).toBe('');
     });
   });
 

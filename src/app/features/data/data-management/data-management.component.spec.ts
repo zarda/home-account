@@ -40,6 +40,7 @@ import { BudgetService } from '../../../core/services/budget.service';
 import { RecurringService } from '../../../core/services/recurring.service';
 import {
   BackupRestoreService,
+  RestoreSummary,
   UNSUPPORTED_BACKUP_VERSION,
 } from '../../../core/services/backup-restore.service';
 import { InsightSnapshotService } from '../../../core/services/insight-snapshot.service';
@@ -58,6 +59,7 @@ import { Firestore } from '@angular/fire/firestore';
 import { Category, FONT_SCALES, Transaction } from '../../../models';
 import { BACKUP_SECTIONS, NOT_IN_BACKUP } from '../../../core/services/export.service';
 import en from '../../../../assets/i18n/en.json';
+import { CATALOGS } from '../../../core/services/testing/catalog-translator';
 
 silenceFirebaseWarnings();
 
@@ -152,7 +154,7 @@ describe('DataManagementComponent', () => {
     mockAnnouncer = jasmine.createSpyObj('AnnouncerService', ['announce']);
 
     mockTranslationService = jasmine.createSpyObj('TranslationService', ['t']);
-    mockTranslationService.t.and.callFake((key: string) => key);
+    mockTranslationService.t.and.callFake((key: string) => key === 'common.listSeparator' ? ', ' : key);
 
     const mockReceiptQuota = jasmine.createSpyObj(
       'ReceiptQuotaService',
@@ -511,7 +513,7 @@ describe('DataManagementComponent', () => {
       transactions: 0, categories: 0, budgets: 0, recurring: 0, goals: 0,
       insightSnapshots: 0,
       savedSearches: 0, searchAnswers: 0, categoryMemory: 0, tagMemory: 0, imports: 0,
-      skipped: [] as { section: string; id: string; reason: string }[],
+      skipped: [] as RestoreSummary['skipped'],
     };
 
     const emptyContents = {
@@ -649,7 +651,47 @@ describe('DataManagementComponent', () => {
       expect(notifications.info).toHaveBeenCalledWith('settings.backupRestoredPartial');
       expect(mockTranslationService.t).toHaveBeenCalledWith(
         'settings.backupRestoredPartial',
-        { count: 8, skipped: 3, sections: 'insightSnapshots, goals' });
+        { count: 8, skipped: 3, sections: 'data.kinds.insightSnapshots.label, data.kinds.goals.label' });
+    });
+
+    for (const [locale, separator] of [
+      ['en', ', '],
+      ['ja', '、'],
+      ['tc', '、'],
+    ] as const) {
+      it(`names a partial restore's skipped sections in ${locale}, joined as ${locale} lists them, and no raw id`, async () => {
+        mockTranslationService.t.and.callFake(catalogTranslator(locale));
+
+        await restoreWith({
+          transactions: 8,
+          skipped: [
+            { section: 'categories', id: 'c-1', reason: 'offline' },
+            { section: 'goals', id: 'g-1', reason: 'offline' },
+            { section: 'categories', id: 'c-2', reason: 'offline' },
+          ],
+        });
+
+        const kinds = CATALOGS[locale].data.kinds;
+        const message = notifications.info.calls.mostRecent().args[0] as string;
+        expect(message).toContain(`${kinds.categories.label}${separator}${kinds.goals.label}`);
+        expect(message).not.toMatch(/categories|goals/);
+      });
+    }
+
+    it('still reports a partial restore when a skipped section has no words, naming it by its id', async () => {
+      mockTranslationService.t.and.callFake(catalogTranslator('en'));
+
+      await restoreWith({
+        transactions: 8,
+        skipped: [
+          { section: 'goals', id: 'g-1', reason: 'offline' },
+          { section: 'retiredSection' as never, id: 'r-1', reason: 'offline' },
+        ],
+      });
+
+      expect(notifications.error).withContext('the failure notice').not.toHaveBeenCalled();
+      const message = notifications.info.calls.mostRecent()?.args[0];
+      expect(message).withContext('the partial notice').toContain(`${CATALOGS.en.data.kinds.goals.label}, retiredSection`);
     });
 
     it('leaves a failed section out of the total and reports it as skipped', async () => {
@@ -906,10 +948,57 @@ describe('DataManagementComponent', () => {
       tick();
 
       expect(mockTranslationService.t).toHaveBeenCalledWith(
-        'settings.deleteAccountFailedSteps', { steps: 'budgets, userDoc' }
+        'settings.deleteAccountFailedSteps', { steps: 'data.kinds.budgets.label, settings.profile' }
       );
       expect(notifications.error).toHaveBeenCalled();
       expect(redirect).not.toHaveBeenCalled();
+      expect(component.isDeletingAccount()).toBeFalse();
+    }));
+
+    for (const [locale, expected] of [
+      ['en', 'App Lock, Offline Queue'],
+      ['ja', 'アプリロック、オフラインキュー'],
+      ['tc', '應用程式鎖定、離線佇列'],
+    ] as const) {
+      it(`names an unfinished deletion's failed steps in ${locale}, joined as ${locale} lists them, and no raw id`, fakeAsync(() => {
+        mockTranslationService.t.and.callFake(catalogTranslator(locale));
+        redirectSpy();
+        mockAccountDeletion.deleteAccount.and.resolveTo({
+          ok: false,
+          failed: [
+            { step: 'appLock', error: new Error('offline') },
+            { step: 'offlineQueue', error: new Error('offline') }
+          ]
+        });
+        stubDialogs(false, true, true);
+
+        component.deleteAccount();
+        tick();
+
+        const message = notifications.error.calls.mostRecent().args[0] as string;
+        expect(message).toContain(expected);
+        expect(message).not.toMatch(/appLock|offlineQueue/);
+      }));
+    }
+
+    it("still shows an unfinished deletion's notice when a failed step has no words, naming it by its id", fakeAsync(() => {
+      mockTranslationService.t.and.callFake(catalogTranslator('en'));
+      redirectSpy();
+      mockAccountDeletion.deleteAccount.and.resolveTo({
+        ok: false,
+        failed: [
+          { step: 'budgets', error: new Error('offline') },
+          { step: 'retiredStep' as never, error: new Error('offline') }
+        ]
+      });
+      stubDialogs(false, true, true);
+
+      component.deleteAccount();
+      tick();
+
+      expect(notifications.error).toHaveBeenCalledTimes(1);
+      const message = notifications.error.calls.mostRecent()?.args[0];
+      expect(message).toContain(`${CATALOGS.en.data.kinds.budgets.label}, retiredStep`);
       expect(component.isDeletingAccount()).toBeFalse();
     }));
 

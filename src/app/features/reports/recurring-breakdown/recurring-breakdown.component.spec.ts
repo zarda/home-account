@@ -249,6 +249,28 @@ describe('RecurringBreakdownComponent, through its own template', () => {
     expect(cell(oneOff, '.row-percentage')).toBe('25%');
   });
 
+  it('reads the under-one words for a recurring share of 0.25% and 100% for the rest', () => {
+    render([
+      expenseTxn({ id: 'a', amount: 1, recurringId: 'r1' }),
+      expenseTxn({ id: 'b', amount: 399 }),
+    ]);
+
+    const [recurring, oneOff] = rows();
+    expect(cell(recurring, '.row-percentage')).toBe('<1%');
+    expect(cell(oneOff, '.row-percentage')).toBe('100%');
+  });
+
+  it('reads the under-one words for a one-off share of 0.25%', () => {
+    render([
+      expenseTxn({ id: 'a', amount: 399, recurringId: 'r1' }),
+      expenseTxn({ id: 'b', amount: 1 }),
+    ]);
+
+    const [recurring, oneOff] = rows();
+    expect(cell(recurring, '.row-percentage')).toBe('100%');
+    expect(cell(oneOff, '.row-percentage')).toBe('<1%');
+  });
+
   it('draws the share bar as two widths that fill it', () => {
     render([
       expenseTxn({ id: 'a', amount: 300, isRecurring: true }),

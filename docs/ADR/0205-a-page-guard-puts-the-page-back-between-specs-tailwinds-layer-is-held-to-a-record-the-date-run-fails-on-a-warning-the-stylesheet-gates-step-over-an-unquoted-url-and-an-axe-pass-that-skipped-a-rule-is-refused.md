@@ -894,6 +894,9 @@ the sheets' order: drafted for filing as
   the document's title, focus, `<html>`'s `lang` or `dir`, a class on body,
   or the theme-color meta changed is not named. 0195's guard gap is narrowed
   for this, not closed.
+  *Narrowed by
+  [0232](0232-a-japanese-heading-or-label-leaves-no-character-alone-on-a-line.md):
+  `<html lang>` is read and put back, quietly, as a scroll is.*
 - **A scroll left behind is put back, never failed**, and the files that
   leave one are not fixed.
 - **The spec named is the one a change landed in.** A class or a scale that

@@ -29,6 +29,23 @@ describe('createTranslationStub', () => {
     expect(stub.translationsVersion()).toBe(0);
   });
 
+  it('answers the language last asked for as the language on screen, and follows a change to it', () => {
+    const stub = createTranslationStub();
+
+    expect(stub.requestedLocale()).toBe('en');
+    stub.currentLocale.set('ja');
+    expect(stub.requestedLocale()).toBe('ja');
+  });
+
+  it('answers the language last asked for as an overridden currentLocale, and follows a change to it', () => {
+    const currentLocale = signal('ja');
+    const stub = createTranslationStub({ currentLocale });
+
+    expect(stub.requestedLocale()).toBe('ja');
+    currentLocale.set('tc');
+    expect(stub.requestedLocale()).toBe('tc');
+  });
+
   it('takes an override for a single key without losing the signals', () => {
     const stub = createTranslationStub({ t: (key: string) => (key === 'a.b' ? 'Pinned' : key) });
 
@@ -45,6 +62,12 @@ describe('echoTranslation and echoKey', () => {
     expect(echoTranslation('goals.remaining', { count: 3 })).toBe('goals.remaining:{"count":3}');
     expect(echoTranslation('settings.title')).toBe('settings.title');
     expect(echoKey('settings.title')).toBe('settings.title');
+  });
+
+  it('answer the list separator with en\'s own comma, so a joined list reads as en', () => {
+    expect(en.common.listSeparator).toBe(', ');
+    expect(echoTranslation('common.listSeparator')).toBe(', ');
+    expect(echoKey('common.listSeparator')).toBe(', ');
   });
 
   it('answer the quoted name with en\'s own, the name bare, and echo its key when no name comes', () => {
@@ -100,6 +123,16 @@ describe('createLocaleFormatStub', () => {
 
     expect(stub.formatFileSize(2048)).toBe('2048 B');
     expect(stub.formatFileSize(undefined)).toBe('');
+  });
+
+  it('formats a share as its rounded whole number and a percent sign, the under-one words for a sliver, and an absent one as nothing', () => {
+    const stub = createLocaleFormatStub();
+
+    expect(stub.formatShare(12.4)).toBe('12%');
+    expect(stub.formatShare(0)).toBe('0%');
+    expect(stub.formatShare(0.2)).toBe(en.common.shareUnderOne);
+    expect(stub.formatShare(null)).toBe('');
+    expect(stub.formatShare(Number.NaN)).toBe('');
   });
 });
 

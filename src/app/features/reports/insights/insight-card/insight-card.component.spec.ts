@@ -373,6 +373,27 @@ describe('InsightCardComponent, through its own template', () => {
     expect(el().querySelector('app-stat-card')).toBeNull();
   });
 
+  const categoryLine = {
+    en: 'Groceries, Restaurants',
+    ja: '食料品、レストラン',
+    tc: '雜貨、餐廳',
+  } as const;
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`separates several categories as ${locale} writes a list, with no ASCII comma in ja or tc`, () => {
+      Object.assign(translation, catalogTranslationStub(locale));
+      render(insight({
+        id: 'recurringPortfolio',
+        kind: 'recurringPortfolio',
+        titleKey: 'insights.recurringPortfolioTitle',
+        bodyKey: 'insights.recurringPortfolioBody',
+        categoryIds: ['food_groceries', 'restaurants'],
+      }));
+
+      expect(text('.card-categories')).toBe(categoryLine[locale]);
+      if (locale !== 'en') expect(text('.card-categories')).not.toContain(',');
+    });
+  }
+
   it('names the category the card is about, and each of several', () => {
     render(insight());
     expect(text('.card-categories')).toBe('categoryNames.groceries');

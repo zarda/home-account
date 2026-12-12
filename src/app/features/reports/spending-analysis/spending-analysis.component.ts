@@ -17,6 +17,7 @@ import { LocaleFormatService } from '../../../core/services/locale-format.servic
 import { ChartThemeService, hexToRgba } from '../../../core/services/chart-theme.service';
 import { LocaleCurrencyPipe } from '../../../shared/pipes/locale-currency.pipe';
 import { LocaleNumberPipe } from '../../../shared/pipes/locale-number.pipe';
+import { LocaleSharePipe } from '../../../shared/pipes/locale-share.pipe';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { groupExpensesByCategory } from '../../../core/utils/transaction-aggregation.utils';
 import { categoryNameOrUnknown } from '../../../core/utils/category-display.utils';
@@ -43,6 +44,7 @@ interface MonthlyData {
     EmptyStateComponent,
     LocaleCurrencyPipe,
     LocaleNumberPipe,
+    LocaleSharePipe,
     TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

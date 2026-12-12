@@ -17,6 +17,7 @@ import { AuthService } from '../../../../core/services/auth.service';
 import { FirestoreService } from '../../../../core/services/firestore.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { LocaleFormatService } from '../../../../core/services/locale-format.service';
 import { ImportHistory } from '../../../../models';
 import { silenceFirebaseWarnings } from '../../../../core/services/testing/silence-firebase-warnings';
 import { headingOutline, provideNoMotion } from '../../../../core/services/testing';
@@ -204,7 +205,7 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
         provideNoMotion(),
         FirestoreService,
         { provide: Firestore, useValue: firestore },
-        { provide: AuthService, useValue: { userId: () => uid, currentUser: () => null } },
+        { provide: AuthService, useValue: { userId: () => uid, currentUser: () => ({ preferences: { dateFormat: 'DD/MM/YYYY' } }) } },
         { provide: TranslationService, useValue: translation },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
         { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(true) }) } },
@@ -405,5 +406,27 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
       'h2 smoke-single-receipt.jpg',
       'h2 smoke-whole-import-failed.csv',
     ]);
+  }, 20000);
+
+  it("a stored record's day reads day first, as the account's stored Date format writes it, on its header and in its buttons' names", async () => {
+    translation.t.and.callFake((key: string, params?: Record<string, string | number>) =>
+      params ? `${key}:${JSON.stringify(params)}` : key);
+    await waitFor(
+      () => fixture.componentInstance.importHistory().length === 7,
+      'all seven seeded records');
+
+    const card = cardFor('smoke-legacy-statement.csv');
+    const subtitle = card.querySelector('mat-card-subtitle')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    expect(subtitle.split(' ')[0])
+      .withContext('3 May 2026, stored on the emulator, written DD/MM/YYYY')
+      .toBe('03/05/2026');
+
+    const importedAt = new Date(2026, 4, 3, 9, 5);
+    const named = `03/05/2026 ${TestBed.inject(LocaleFormatService).formatTime(importedAt)}`;
+    const names = Array.from(card.querySelectorAll('mat-card-actions button'))
+      .map(button => button.getAttribute('aria-label') ?? '');
+    expect(names)
+      .withContext("the delete button's name, the day as the header writes it and then the time")
+      .toContain(`import.deleteFromHistory:${JSON.stringify({ name: 'smoke-legacy-statement.csv', date: named })}`);
   }, 20000);
 });

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
-import { Component, NO_ERRORS_SCHEMA, NgZone, input, output } from '@angular/core';
+import { Component, NO_ERRORS_SCHEMA, NgZone, WritableSignal, input, output } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { MatButtonModule } from '@angular/material/button';
@@ -23,7 +23,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { CategoryService } from '../../core/services/category.service';
 import { CurrencyService } from '../../core/services/currency.service';
 import { LocaleFormatService } from '../../core/services/locale-format.service';
-import { TranslationService } from '../../core/services/translation.service';
+import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../core/services/translation.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { UNDO_WINDOW_MS } from '../../core/services/pending-delete.service';
 import { AnnouncerService } from '../../core/services/announcer.service';
@@ -230,7 +230,7 @@ describe('TransactionsComponent', () => {
           useValue: { formatCurrency: (value: number, code: string) => `${code} ${value}` }
         },
         {
-          provide: LocaleFormatService,
+          provide: DateFormatService,
           useValue: { formatRange: jasmine.createSpy('formatRange').and.returnValue('RANGE') }
         },
         { provide: TranslationService, useValue: translation },
@@ -1271,7 +1271,7 @@ describe('TransactionsComponent, through its own template', () => {
         },
         { provide: CurrencyService, useValue: { formatCurrency: (value: number, code: string) => `${code} ${value}` } },
         {
-          provide: LocaleFormatService,
+          provide: DateFormatService,
           useValue: { formatRange: jasmine.createSpy('formatRange').and.returnValue('RANGE') },
         },
         { provide: TranslationService, useValue: createTranslationStub() },
@@ -1467,8 +1467,55 @@ describe('TransactionsComponent, through its own template', () => {
     expect(el().querySelector('.period-totals-line')).toBeNull();
   });
 
+  describe("the phone's caption, in the account's Date format", () => {
+    const start = new Date(2026, 10, 1);
+    const end = new Date(2026, 10, 30);
+    const PINNED = {
+      en: '11/01/2026 – 11/30/2026',
+      ja: '11/01/2026〜11/30/2026',
+      tc: '11/01/2026 至 11/30/2026',
+    } as const;
+
+    function captionIn(l: SupportedLocale, dateFormat: string): string | null {
+      TestBed.overrideProvider(TranslationService, {
+        useValue: { ...catalogTranslationStub(l), getIntlLocale: () => INTL_LOCALES[l] },
+      });
+      TestBed.overrideProvider(DateFormatService, { useFactory: () => new DateFormatService() });
+      (TestBed.inject(AuthService).currentUser as WritableSignal<User | null>)
+        .set({ preferences: { baseCurrency: 'USD', dateFormat } } as User);
+      render();
+      totals.totals.set({ expense: 120, income: 400, balance: 280 } as TypeTotals);
+      totals.status.set({ kind: 'ready' });
+      mobile(true);
+      component.onFiltersChanged({ startDate: start, endDate: end } as never);
+      fixture.detectChanges();
+      return text('.period-caption');
+    }
+
+    for (const l of ['en', 'ja', 'tc'] as const) {
+      it(`reads the two dates the filters' From and To show on MM/DD/YYYY, in ${l}`, () => {
+        const caption = captionIn(l, 'MM/DD/YYYY');
+        const dates = TestBed.inject(DateFormatService);
+
+        expect(caption).toBe(PINNED[l]);
+        expect(caption).toContain(dates.formatDate(start));
+        expect(caption).toContain(dates.formatDate(end));
+      });
+
+      it(`reads the language's own short dates on Automatic, in ${l}`, () => {
+        const caption = captionIn(l, 'auto');
+        const locale = TestBed.inject(LocaleFormatService);
+
+        expect(caption).toBe(catalogTranslator(l)('common.dateRange', {
+          start: locale.formatDate(start, 'short'),
+          end: locale.formatDate(end, 'short'),
+        }));
+      });
+    }
+  });
+
   describe("the phone's totals line, wrapped", () => {
-    const RANGES = { en: 'Mar 1 – 31, 2026', ja: '2026年3月1日～31日', tc: '2026年3月1日至31日' } as const;
+    const RANGES = { en: '03/01/2026 – 03/31/2026', ja: '03/01/2026〜03/31/2026', tc: '03/01/2026 至 03/31/2026' } as const;
     /** A 320px screen's page: less the main container's 8px scrollbar and the layout's 16px gutter a side. */
     const PHONE_PAGE_PX = 320 - 8 - 2 * 16;
     /** The app's focus outline at its widest, under high contrast: 2px out and 3px wide. */
@@ -1532,7 +1579,7 @@ describe('TransactionsComponent, through its own template', () => {
       totals.totals.set({ expense: 1234.56, income: 4000, balance: 2765.44 } as TypeTotals);
       totals.status.set({ kind: 'ready' });
       if (captioned) {
-        (TestBed.inject(LocaleFormatService).formatRange as jasmine.Spy).and.returnValue(RANGES[l]);
+        (TestBed.inject(DateFormatService).formatRange as jasmine.Spy).and.returnValue(RANGES[l]);
         component.onFiltersChanged({ startDate: new Date('2026-03-01'), endDate: new Date('2026-03-31') } as never);
       }
       mobile(true);
@@ -2204,10 +2251,6 @@ describe('TransactionsComponent, a link to its saved searches (real template and
           },
         },
         {
-          provide: LocaleFormatService,
-          useValue: { formatRange: jasmine.createSpy('formatRange').and.returnValue('RANGE') },
-        },
-        {
           provide: NotificationService,
           useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info', 'withAction']),
         },
@@ -2415,9 +2458,10 @@ describe('TransactionsComponent, the new row after an add (real template, list a
     categoryHelper.getCategoryName.and.returnValue('Cat');
     categoryHelper.getCategoryIcon.and.returnValue('icon');
     categoryHelper.getCategoryColor.and.returnValue('#000');
-    const dateFormat = jasmine.createSpyObj('DateFormatService', ['formatDate', 'formatRelativeDate']);
+    const dateFormat = jasmine.createSpyObj('DateFormatService', ['formatDate', 'formatRelativeDate', 'formatRange']);
     dateFormat.formatDate.and.returnValue('date');
     dateFormat.formatRelativeDate.and.returnValue('rel');
+    dateFormat.formatRange.and.returnValue('RANGE');
 
     await TestBed.configureTestingModule({
       imports: [TransactionsComponent],
@@ -2458,10 +2502,6 @@ describe('TransactionsComponent, the new row after an add (real template, list a
             formatCurrency: (value: number, code: string) => `${code} ${value}`,
             amountInBase: (row: { amount: number; amountInBaseCurrency?: number }) => row.amountInBaseCurrency ?? row.amount,
           },
-        },
-        {
-          provide: LocaleFormatService,
-          useValue: { formatRange: jasmine.createSpy('formatRange').and.returnValue('RANGE') },
         },
         { provide: DateFormatService, useValue: dateFormat },
         { provide: CategoryHelperService, useValue: categoryHelper },

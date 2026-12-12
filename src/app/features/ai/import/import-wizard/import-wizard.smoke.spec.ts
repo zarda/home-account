@@ -521,6 +521,63 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   );
 
   it(
+    "reads an expense-only receipt's summary as a signed expense joined to its figure and a bare zero for income",
+    async () => {
+      const importResult: ImportResult = {
+        source: 'image',
+        fileType: 'receipt_image',
+        fileName: 'expense-only.jpg',
+        fileSize: 1234,
+        confidence: 0.9,
+        warnings: [],
+        duplicates: [],
+        transactions: [
+          {
+            id: 'e1',
+            description: 'Hardware Store',
+            amount: 37.4,
+            currency: 'USD',
+            date: new Date(),
+            type: 'expense',
+            suggestedCategoryId: 'other_expense',
+            categoryConfidence: 0.9,
+            isDuplicate: false,
+            selected: true
+          }
+        ]
+      };
+
+      history.replaceState({ importResult, fromCamera: true, multiImage: false }, '');
+      const fixture = TestBed.createComponent(ImportWizardComponent);
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve, 100));
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const component = fixture.componentInstance;
+      expect(component.stepper.selectedIndex).toBe(2);
+      component.stepper.selectedIndex = 3;
+      fixture.detectChanges();
+
+      const currency = TestBed.inject(CurrencyService);
+      const lines = (card: string): string[] =>
+        Array.from(host.querySelectorAll(`.confirm-step .${card} .card-value`)).map(el => el.textContent?.trim() ?? '');
+      expect(lines('expense-card'))
+        .withContext('the sign, a word joiner, then the figure, so a narrow card cannot break between them')
+        .toEqual([`-\u2060${currency.formatCurrency(37.4, 'USD')}`]);
+      expect(lines('income-card'))
+        .withContext('the side nothing is on: a zero in the base currency, with no sign')
+        .toEqual([currency.formatCurrency(0, component.baseCurrency)]);
+      expect(lines('income-card')[0]).not.toMatch(/^[+\-\u2212]/);
+
+      history.replaceState({}, '');
+      fixture.destroy();
+      await new Promise(resolve => setTimeout(resolve, 300));
+    },
+    30000
+  );
+
+  it(
     'says on the review step when the reader ran out of room mid-answer',
     async () => {
       const importResult: ImportResult = {

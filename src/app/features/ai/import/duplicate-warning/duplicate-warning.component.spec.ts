@@ -1,14 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { NO_ERRORS_SCHEMA, WritableSignal, signal } from '@angular/core';
 
 import { DuplicateWarningComponent, DuplicateInfo } from './duplicate-warning.component';
-import { CategorizedImportTransaction, DuplicateCheck } from '../../../../models';
+import { CategorizedImportTransaction, DuplicateCheck, User } from '../../../../models';
 import en from '../../../../../assets/i18n/en.json';
 import ja from '../../../../../assets/i18n/ja.json';
 import tc from '../../../../../assets/i18n/tc.json';
 import { CurrencyService } from '../../../../core/services/currency.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { LocaleFormatService } from '../../../../core/services/locale-format.service';
+import { AuthService } from '../../../../core/services/auth.service';
 import {
   createLocaleFormatStub,
   createTranslationStub,
@@ -53,7 +54,7 @@ describe('DuplicateWarningComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [DuplicateWarningComponent],
-      providers: [provideNoMotion()],
+      providers: [{ provide: AuthService, useValue: { currentUser: signal<User | null>(null) } }, provideNoMotion()],
       schemas: [NO_ERRORS_SCHEMA]
     })
       .overrideComponent(DuplicateWarningComponent, {
@@ -166,6 +167,7 @@ describe('DuplicateWarningComponent', () => {
 describe('DuplicateWarningComponent, through its own template', () => {
   let fixture: ComponentFixture<DuplicateWarningComponent>;
   let component: DuplicateWarningComponent;
+  let authUser: WritableSignal<User | null>;
 
   function txn(overrides: Partial<CategorizedImportTransaction> = {}): CategorizedImportTransaction {
     return {
@@ -197,9 +199,11 @@ describe('DuplicateWarningComponent, through its own template', () => {
     );
 
   beforeEach(async () => {
+    authUser = signal<User | null>(null);
     await TestBed.configureTestingModule({
       imports: [DuplicateWarningComponent],
       providers: [
+        { provide: AuthService, useValue: { currentUser: authUser } },
         {
           provide: CurrencyService,
           useValue: { formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}` },
@@ -263,10 +267,22 @@ describe('DuplicateWarningComponent, through its own template', () => {
     ]);
 
     const [expense, income] = items();
-    expect(expense.querySelector('.amount')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('- USD 12.50');
+    expect(expense.querySelector('.amount')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('-\u2060USD 12.50');
     expect(expense.querySelector('.amount')?.classList).not.toContain('income');
-    expect(income.querySelector('.amount')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('+ USD 40.00');
+    expect(income.querySelector('.amount')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('+\u2060USD 40.00');
     expect(income.querySelector('.amount')?.classList).toContain('income');
+  });
+
+  it("joins its amount's sign to the figure, with no break opportunity between them, and signs no zero", () => {
+    render([
+      { transaction: txn({ id: 'a', type: 'expense', amount: 12.5 }), check: mockDuplicateCheck },
+      { transaction: txn({ id: 'b', type: 'income', amount: 0 }), check: { ...mockDuplicateCheck, transactionId: 'b' } },
+    ]);
+
+    const [signed, zero] = items().map(item => item.querySelector('.amount')?.textContent?.trim());
+    expect(signed).withContext('the sign, a word joiner, then the figure').toBe('-\u2060USD 12.50');
+    expect(signed).withContext('no space after the sign').not.toMatch(/^-\s/);
+    expect(zero).withContext('a zero reads bare').toBe('USD 0.00');
   });
 
   it('shows each row\'s description and date', () => {
@@ -274,6 +290,14 @@ describe('DuplicateWarningComponent, through its own template', () => {
 
     expect(items()[0].querySelector('.description')?.textContent?.trim()).toBe('Corner Market');
     expect(items()[0].querySelector('.date')?.textContent?.trim()).toBe('2026-03-04');
+  });
+
+  it("writes a row's date in the account's stored Date format", () => {
+    authUser.set({ preferences: { dateFormat: 'MM/DD/YYYY' } } as User);
+
+    render([{ transaction: txn({ date: new Date(2026, 2, 4) }), check: mockDuplicateCheck }]);
+
+    expect(items()[0].querySelector('.date')?.textContent?.trim()).toBe('03/04/2026');
   });
 
   it('emits from the two action buttons a user actually clicks', () => {

@@ -547,13 +547,18 @@ rendered template needs them, and a third because every date picker does:
   enough: `TranslatePipe.transform` in `translate.pipe.ts` folds
   `currentLocale` and `translationsVersion` into its memo key, and a spy
   object memoizes both as `undefined`. The stub hands the pipe real
-  signals. Its `t` is `echoTranslation`: it echoes the key, and the params
-  beside it as `key:JSON(params)` when there are any, so an assertion can
-  name the whole rendered label. `echoKey` gives the key alone. Both answer
-  `common.sentenceSeparator` with en.json's own `". "`: a separator is
-  punctuation, not words, and echoed it would glue two joined sentences into
-  one token ([i18n.md](i18n.md#two-sentences-joined)). `echoTranslation`
-  answers `common.quotedName` with en.json's own too when it is handed a
+  signals, and `requestedLocale`, the language last asked for, as a
+  read-only view of `currentLocale`, the stub's own or the one passed as an
+  override. Its `t` is `echoTranslation`: it
+  echoes the key, and the params beside it as `key:JSON(params)` when there
+  are any, so an assertion can name the whole rendered label. `echoKey`
+  gives the key alone. Both answer `common.sentenceSeparator` with
+  en.json's own `". "`: a separator is punctuation, not words, and echoed it
+  would glue two joined sentences into one token
+  ([i18n.md](i18n.md#two-sentences-joined)). Both answer
+  `common.listSeparator` with en.json's own `", "` for the same reason, so a
+  list `joinList` joins reads as en. `echoTranslation` answers
+  `common.quotedName` with en.json's own too when it is handed a
   name, so the name reads bare: echoed, it would bury the name inside a key
   of its own. Handed no name, and through `echoKey`, the key echoes
   ([i18n.md](i18n.md#a-transaction-with-no-description)). A new spec whose
@@ -574,8 +579,9 @@ rendered template needs them, and a third because every date picker does:
   later echo in the same case reuses that spy (`callFake`, then
   `callThrough`, each followed by a bump) rather than spying again.
 - **`createLocaleFormatStub(overrides?)`** — for templates carrying
-  `localeDate` or `localeNumber`, and for components that call `formatTime`
-  (it renders the UTC `HH:mm`). Deliberately not `Intl`: the output is stable
+  `localeDate`, `localeNumber` or `localeShare`, and for components that call
+  `formatTime` (it renders the UTC `HH:mm`) or `formatShare` (a share's
+  rounded whole number and `%`, or en's *<1%* above zero). Deliberately not `Intl`: the output is stable
   text a spec can assert whole, and it does not move when a Node or ICU upgrade
   changes a separator.
 
@@ -640,7 +646,7 @@ exclusion the config holds*).
 
 | Helper | File | What it is for |
 |---|---|---|
-| `catalogTranslator(locale, { strict })`, `catalogTranslationStub(locale)`, `CATALOGS` | `catalog-translator.ts` | The words a reader sees. `CATALOGS` holds en, ja and tc, imported, since Karma serves no `/assets/i18n`. The translator reads a catalog through the app's own `translateFrom`, plurals and params included, and gives a missing key back as the key, or throws with `strict: true`. The stub is the translation stub with those words and `currentLocale` set to match, for a spec that reads or measures text. A spec that checks a key's raw leaf still reads the JSON, since the translator picks one plural member and gives an empty leaf back as `''`. |
+| `catalogTranslator(locale, { strict })`, `catalogTranslationStub(locale)`, `CATALOGS` | `catalog-translator.ts` | The words a reader sees. `CATALOGS` holds en, ja and tc, imported, since Karma serves no `/assets/i18n`. The translator reads a catalog through the app's own `translateFrom`, plurals and params included, and gives a missing key back as the key, or throws with `strict: true`. The stub is the translation stub with those words and `currentLocale` set to match, for a spec that reads or measures text. A spec that checks a key's raw leaf still reads the JSON, since the translator picks one plural member and gives an empty leaf back as `''`; `catalog-words.spec.ts` reads every tc and ja value that way to hold the house words ([i18n.md](i18n.md#house-words-in-tc-and-ja)). |
 | `accessibleName(el)`, `accessibleDescription(el)` | `axe.ts` | A control's name and description as axe computes them for its own rules: a `display:none` label gives none, a clipped one keeps its words, `aria-labelledby` and `aria-label` win over the content, and a description is the text of the nodes `aria-describedby` names, in order, hidden or not. Each read builds axe's tree for itself, and refuses while a pass is still running. A spec that checks a name reads it this way, never off `textContent`. |
 | `holdsShownWords(name, shown, locale)`, `shownRuns(control)` | `axe.ts` | Whether a name holds the words its control shows whole, so a voice user can say what they see (WCAG 2.5.3, Label in Name): both read without regard to case in the reader's locale, by `INTL_LOCALES`, with a run of white space read as one space. The words must stand as words in the name, with no letter or digit beside them: *Edit* inside *Credit card* is not held. Beside a Han or kana character the edge is not read, since Japanese and Chinese put no space between words. It throws for a control that shows no words, which every name would hold. `shownRuns` gives each run of words a control shows, as a voice user sees them: its text nodes in order, each with its white space read as one space, past a `mat-icon`'s ligature and whatever an `aria-hidden` element holds. A name built in TypeScript, which no gate reads, is held run by run: each run `shownRuns` gives, through `holdsShownWords`, in each language. Twenty-six component specs read `holdsShownWords` (`git grep -l 'holdsShownWords(' -- 'src/**/*.spec.ts'` lists them beside `axe.spec.ts`); the review card's, the spending chart's, the transaction form's, the AI page's and the sign-in page's specs read `shownRuns`, and `axe.spec.ts` holds both. |
 | `headingsOutOfOrder(root)`, `expectHeadingsInOrder(root, where?)`, `pageHeadingsOutOfOrder(root)`, `expectPageHeadingsInOrder(root, where?)`, `headingOutline(root)` | `axe.ts` | `heading-order` alone over `root`, with a line that says so when it found no heading to order (*What the shared axe pass runs*, below); the import wizard's upload step reads it over its own markup. The page pair reads a root that stands for a whole page: the same lines, and one more, `heading-order: the page opens at h2, not h1`, when the first heading a reader reaches (drawn, not `visibility: hidden`, under no `inert` or `aria-hidden="true"` element, the first one `heading-order` itself orders) is not an `h1`. The walkthrough runs it on every page and Reports tab it opens, and the sign-in page's spec over its page. `headingOutline` lists every h1 to h6 under `root`, in order, reached or not, each as its tag and its trimmed text, `h2 Budget Progress`, so a spec holds the outline whole; it reads a heading's text, an icon's ligature included, not the name a reader moving by heading hears. The outline cases read it, the empty state's (`h3 No data`) among them, but for three specs that keep a reader of their own: the welcome's, which reads each heading by its accessible name, since its title's text carries its icon's ligature (ADR 0202), the household plans', which reads a heading's text without its icon or a member's initial, and the household members', which reads the last two headings as `H3:` and their text. |
@@ -1394,11 +1400,15 @@ and smoke alike, and fails the run a spec left changed
 - **What it reads.** Before each spec, a top-level `beforeEach` compares
   `<html>`'s app classes (`light-theme`, `dark-theme`, `high-contrast` and
   `reduced-motion`, `APP_CLASSES` in `page-state.ts`), the font scale
-  (`--app-font-scale` on `<html>`'s own style) and the page's scroll with
-  what the spec before started from, puts them back, and remembers which
-  spec left them.
+  (`--app-font-scale` on `<html>`'s own style), `<html lang>` and the
+  page's scroll with what the spec before started from, puts them back, and
+  remembers which spec left them.
 - **What fails.** A scroll is put back quietly, since a focus below the fold
-  scrolls the page by nature. A class or a scale left behind fails the run
+  scrolls the page by nature, and a language too, since a spec of the real
+  `setLocale` sets it by nature; left behind, it would carry a `:lang(ja)`
+  rule into the specs after it by the order they ran in. A layout case in
+  ja sets `<html lang>` to `ja` itself and leaves putting it back to the
+  guard ([ADR 0232](ADR/0232-a-japanese-heading-or-label-leaves-no-character-alone-on-a-line.md)). A class or a scale left behind fails the run
   once, at its end, naming each spec and what it left, through `fail()` in a
   top-level `afterAll`, never through `expect`: an expectation set from a
   hook every spec runs would count as each spec's own, and a spec that sets
@@ -1422,12 +1432,13 @@ and smoke alike, and fails the run a spec left changed
   its `afterAll` leaves is named as left by its last spec.
 - **What it does not watch.** `cdk-global-scrollblock`, which comes and goes
   with a dialog's overlay (*reads cdk-global-scrollblock as no change*);
-  `<html>`'s `lang` and `dir`; classes on `<body>`, the notice's
+  `<html>`'s `dir`; classes on `<body>`, the notice's
   `action-notice-shown` among them; the `theme-color` meta; open overlays;
   timers; storage; the document's title; and focus. `ThemeService`'s
   listener on the system scheme is never removed. `page-state.spec.ts` holds
   what it reads, puts back and names (*names a theme class left on
-  `<html>`*, *names a font scale left on `<html>`*, *names a scroll the case
+  `<html>`*, *names a font scale left on `<html>`*, *names a language left
+  on `<html>`, and puts it back as found, unset included*, *names a scroll the case
   left*, *fails through fail(), never expect*), and the whole `npm run
   smoke` runs under it.
 

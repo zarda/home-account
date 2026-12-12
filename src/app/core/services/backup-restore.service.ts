@@ -4,6 +4,7 @@ import { Timestamp } from '@angular/fire/firestore';
 
 import {
   BACKUP_SCHEMA_VERSION,
+  BACKUP_SECTIONS,
   ExportData,
   SUPPORTED_BACKUP_VERSIONS,
 } from './export.service';
@@ -44,6 +45,9 @@ export const UNSUPPORTED_BACKUP_VERSION = 'UNSUPPORTED_BACKUP_VERSION';
 /** Thrown when the file is not a backup at all. */
 export const INVALID_BACKUP_FORMAT = 'INVALID_BACKUP_FORMAT';
 
+/** A section a backup carries, named as the cascade step that erases it. */
+export type BackupSection = (typeof BACKUP_SECTIONS)[number];
+
 /** How many documents were written back, per section. */
 export interface RestoreSummary {
   transactions: number;
@@ -58,7 +62,7 @@ export interface RestoreSummary {
   tagMemory: number;
   imports: number;
   /** Rows that could not be written, with the reason, for reporting. */
-  skipped: { section: string; id: string; reason: string }[];
+  skipped: { section: BackupSection; id: string; reason: string }[];
 }
 
 /** What a parsed backup contains, for the pre-restore preview. */
@@ -235,7 +239,7 @@ export class BackupRestoreService {
       skipped: [],
     };
 
-    const skip = (section: string, id: string, error: unknown): void => {
+    const skip = (section: BackupSection, id: string, error: unknown): void => {
       summary.skipped.push({
         section,
         id,

@@ -289,7 +289,13 @@ describe('A read that fails at its listener (#564)', () => {
           },
         },
         { provide: TransactionService, useValue: { getExpensesInRangeOnce: () => Promise.resolve([]) } },
-        { provide: DateFormatService, useValue: { formatDate: (date: Date) => date.toISOString().slice(0, 10) } },
+        {
+          provide: DateFormatService,
+          useValue: {
+            formatDate: (date: Date) => date.toISOString().slice(0, 10),
+            formatDateTime: (date: Date) => date.toISOString().slice(0, 16).replace('T', ' '),
+          },
+        },
         { provide: NlSearchService, useValue: jasmine.createSpyObj('NlSearchService', ['replayAggregate']) },
         { provide: AnalyticsService, useValue: jasmine.createSpyObj('AnalyticsService', ['trackSearchHistoryUsed']) },
         { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },

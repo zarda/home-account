@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Timestamp } from '@angular/fire/firestore';
 import { LocaleFormatService } from './locale-format.service';
 import { TranslationService } from './translation.service';
+import { catalogTranslator } from './testing';
 
 describe('LocaleFormatService', () => {
   let service: LocaleFormatService;
@@ -354,6 +355,55 @@ describe('LocaleFormatService', () => {
       service.formatTime(new Date(2026, 7, 19, 10, 30));
 
       expect(spy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('shares', () => {
+    beforeEach(() => {
+      translation.t.and.callFake(catalogTranslator('en'));
+    });
+
+    it('writes nothing spent as 0%', () => {
+      expect(service.formatShare(0)).toBe('0%');
+    });
+
+    it('reads the under-one words for a share above zero that rounds to nothing', () => {
+      expect(service.formatShare(0.004)).toBe('<1%');
+      expect(service.formatShare(0.49)).toBe('<1%');
+    });
+
+    it('rounds half up to 1%, and whole numbers to themselves', () => {
+      expect(service.formatShare(0.5)).toBe('1%');
+      expect(service.formatShare(12.4)).toBe('12%');
+      expect(service.formatShare(99.5)).toBe('100%');
+      expect(service.formatShare(100)).toBe('100%');
+    });
+
+    it('treats a negative as its rounded value, without the under-one words', () => {
+      expect(service.formatShare(-0.2)).toBe('0%');
+      expect(service.formatShare(-12.4)).toBe('-12%');
+    });
+
+    it('writes nothing for a missing or non-finite value', () => {
+      expect(service.formatShare(null)).toBe('');
+      expect(service.formatShare(undefined)).toBe('');
+      expect(service.formatShare(Number.NaN)).toBe('');
+      expect(service.formatShare(Number.POSITIVE_INFINITY)).toBe('');
+      expect(service.formatShare(Number.NEGATIVE_INFINITY)).toBe('');
+    });
+
+    it('reads the under-one words from the real catalog of each language', () => {
+      const words: Record<'en' | 'ja' | 'tc', string> = { en: '<1%', ja: '1%未満', tc: '不到 1%' };
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        translation.t.and.callFake(catalogTranslator(locale));
+        expect(service.formatShare(0.2)).withContext(locale).toBe(words[locale]);
+      }
+    });
+
+    it('writes the whole number in the locale\'s digits', () => {
+      useLocale('ar-EG');
+
+      expect(service.formatShare(12.4)).toBe(`${new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 0 }).format(12)}%`);
     });
   });
 

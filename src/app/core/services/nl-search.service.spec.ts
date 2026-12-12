@@ -823,4 +823,71 @@ describe('NlSearchService', () => {
       expect(transactionService.getTransactionsInRange).not.toHaveBeenCalled();
     });
   });
+
+  describe('a stored aggregate is rounded to the cent', () => {
+    const boardGames = [expense(32.5, 'food'), expense(27.99, 'food')];
+    const august = {
+      startDate: new Date(2026, 7, 1),
+      endDate: new Date(2026, 7, 31, 23, 59, 59, 999),
+    };
+
+    it('a live sum whose addition leaves float noise is handed to recordAnswer to the cent', async () => {
+      expect(0 + 32.5 + 27.99).not.toBe(60.49);
+      transactionService.getTransactionsInRangeOnce.and.resolveTo(boardGames);
+      mockIntent({ kind: 'aggregate', operation: 'sum', filters: { categoryId: 'food' }, limit: 3 });
+
+      const result = await service.search('board games this month');
+
+      expect(result.kind).toBe('answer');
+      if (result.kind === 'answer') {
+        expect(result.answer.value).toBe(60.49);
+      }
+      expect(answerHistory.recordAnswer.calls.mostRecent().args[2].value).toBe(60.49);
+    });
+
+    it('replayAggregate answers the same sum to the cent', async () => {
+      transactionService.getTransactionsInRangeOnce.and.resolveTo(boardGames);
+
+      const answer = await service.replayAggregate('sum', august, 3);
+
+      expect(answer.value).toBe(60.49);
+    });
+
+    it('an average whose division leaves float noise is stored to the cent', async () => {
+      transactionService.getTransactionsInRangeOnce.and.resolveTo([
+        expense(0.1, 'food'), expense(0.2, 'food'),
+      ]);
+      expect((0.1 + 0.2) / 2).not.toBe(0.15);
+      mockIntent({ kind: 'aggregate', operation: 'average', filters: { categoryId: 'food' }, limit: 3 });
+
+      await service.search('average food spend');
+
+      expect(answerHistory.recordAnswer.calls.mostRecent().args[2].value).toBe(0.15);
+    });
+
+    it('an average that is not a two-decimal number is rounded to the cent on replay', async () => {
+      transactionService.getTransactionsInRangeOnce.and.resolveTo([
+        expense(10, 'food'), expense(10, 'food'), expense(10.01, 'food'),
+      ]);
+
+      const answer = await service.replayAggregate('average', august, 3);
+
+      expect(answer.value).toBe(10);
+    });
+
+    it('count, max, min and topCategories answer as before', async () => {
+      transactionService.getTransactionsInRangeOnce.and.resolveTo([
+        expense(12.345, 'food'), expense(3.001, 'transport'),
+      ]);
+
+      expect((await service.replayAggregate('count', august, 3)).value).toBe(2);
+      expect((await service.replayAggregate('max', august, 3)).value).toBe(12.345);
+      expect((await service.replayAggregate('min', august, 3)).value).toBe(3.001);
+      const ranked = await service.replayAggregate('topCategories', august, 3);
+      expect(ranked.groups).toEqual([
+        { categoryId: 'food', total: 12.35 },
+        { categoryId: 'transport', total: 3 },
+      ]);
+    });
+  });
 });

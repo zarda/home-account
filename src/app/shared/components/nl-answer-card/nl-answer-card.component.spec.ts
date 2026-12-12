@@ -44,13 +44,17 @@ describe('NlAnswerCardComponent', () => {
     currencyService.formatCurrency.and.callFake(
       (amount: number, code: string) => `${code} ${amount.toFixed(2)}`);
     const translationService = jasmine.createSpyObj('TranslationService', ['t']);
-    translationService.t.and.callFake((key: string) => key);
+    translationService.t.and.callFake((key: string, params?: Record<string, string | number>) =>
+      key === 'common.dateRange' ? catalogTranslator('en')(key, params) : key);
     /**
      * Formats by local parts (dayKey), not toISOString(), so the calendar date
-     * a case asserts never shifts a day with the runner's timezone.
+     * a case asserts never shifts a day with the runner's timezone. A range is
+     * its two days through the language's pattern, as the real service joins it.
      */
-    const dateFormatService = jasmine.createSpyObj('DateFormatService', ['formatDate']);
+    const dateFormatService = jasmine.createSpyObj('DateFormatService', ['formatDate', 'formatRange']);
     dateFormatService.formatDate.and.callFake((d: Date) => dayKey(d));
+    dateFormatService.formatRange.and.callFake((start: Date, end: Date) =>
+      translationService.t('common.dateRange', { start: dayKey(start), end: dayKey(end) }));
 
     await TestBed.configureTestingModule({
       imports: [NlAnswerCardComponent],
@@ -163,12 +167,12 @@ describe('NlAnswerCardComponent', () => {
       'View matching transactions (2026-07-01 – 2026-07-31)',
     ],
     ja: [
-      '該当する取引を表示（支出合計、2026-06-01 – 2026-06-30）',
-      '該当する取引を表示（2026-07-01 – 2026-07-31）',
+      '該当する取引を表示（支出合計、2026-06-01〜2026-06-30）',
+      '該当する取引を表示（2026-07-01〜2026-07-31）',
     ],
     tc: [
-      '查看符合的交易（支出總額，2026-06-01 – 2026-06-30）',
-      '查看符合的交易（2026-07-01 – 2026-07-31）',
+      '查看符合的交易（支出總額，2026-06-01 至 2026-06-30）',
+      '查看符合的交易（2026-07-01 至 2026-07-31）',
     ],
   } as const;
   for (const locale of ['en', 'ja', 'tc'] as const) {
@@ -197,7 +201,9 @@ describe('NlAnswerCardComponent', () => {
         expect(holdsShownWords(name, shown, locale)).withContext(`"${name}" holds "${shown}" whole`).toBeTrue();
         return name;
       };
-      const names = [nameOf(sum, '2026-06-01 – 2026-06-30'), nameOf(count, '2026-07-01 – 2026-07-31')];
+      const june = t('common.dateRange', { start: '2026-06-01', end: '2026-06-30' });
+      const july = t('common.dateRange', { start: '2026-07-01', end: '2026-07-31' });
+      const names = [nameOf(sum, june), nameOf(count, july)];
 
       expect(names[0]).withContext(`"${names[0]}" names the answer`).toContain(t('aiSearch.answerSum'));
       const countLabel = t('aiSearch.answerCount');
@@ -206,11 +212,46 @@ describe('NlAnswerCardComponent', () => {
         .toBe(times(shown, countLabel));
       expect(names).withContext('pinned').toEqual([...viewNames[locale]]);
       expect(names).toEqual([
-        t('aiSearch.viewTransactionsFor', { answer: t('aiSearch.answerSum'), period: '2026-06-01 – 2026-06-30' }),
-        t('aiSearch.viewTransactionsIn', { period: '2026-07-01 – 2026-07-31' }),
+        t('aiSearch.viewTransactionsFor', { answer: t('aiSearch.answerSum'), period: june }),
+        t('aiSearch.viewTransactionsIn', { period: july }),
       ]);
     });
   }
+
+  describe('its period, in the language of the reader', () => {
+    const scopeText = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('.answer-scope')?.textContent?.trim();
+    const inLanguage = (locale: 'en' | 'ja' | 'tc') => {
+      const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+      translation.t.and.callFake(catalogTranslator(locale));
+    };
+    const OPEN_END = { en: '2026-06-01 – …', ja: '2026-06-01〜…', tc: '2026-06-01 至 …' } as const;
+    const OPEN_START = { en: '… – 2026-06-30', ja: '…〜2026-06-30', tc: '… 至 2026-06-30' } as const;
+
+    for (const locale of ['ja', 'tc'] as const) {
+      it(`reads a closed period as the Date format's range, in ${locale}`, () => {
+        inLanguage(locale);
+        const answer = sumAnswer();
+        render(answer);
+
+        expect(TestBed.inject(DateFormatService).formatRange)
+          .toHaveBeenCalledWith(answer.scope.startDate!, answer.scope.endDate!);
+        expect(scopeText()).toBe(catalogTranslator(locale)('common.dateRange', { start: '2026-06-01', end: '2026-06-30' }));
+      });
+    }
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`keeps an ellipsis for an open end inside the language's range pattern, in ${locale}`, () => {
+        inLanguage(locale);
+
+        render(sumAnswer({ scope: { startDate: new Date(2026, 5, 1) } }));
+        expect(scopeText()).toBe(OPEN_END[locale]);
+
+        render(sumAnswer({ scope: { endDate: new Date(2026, 5, 30) } }));
+        expect(scopeText()).toBe(OPEN_START[locale]);
+      });
+    }
+  });
 
   it('paints every secondary line at AA or better on the answer block, in both themes', () => {
     render(sumAnswer({
