@@ -160,6 +160,25 @@ other case.
   specs, with coverage; the whole `npm run test:ci`, build included, took
   2 min 12 s. Rebased onto `26.12.194`, 13,345 specs took 102 s. The smoke
   suite is bound by the emulators and did not change.
+- **On the runner the *Unit tests* step fell from 628 s to 169 s, and the
+  job from 19 min 18 s to 11 min 55 s.** Two runs thirteen minutes apart on
+  12 December 2026, on the same tree but for this change:
+
+  | Run | Specs | *Unit tests* step | Spec time | Per spec | Job |
+  |---|---|---|---|---|---|
+  | 48937159698, `main` before | 13,343 | 628 s | 586 s | 44 ms | 1,158 s |
+  | 48938351004, this change | 13,345 | 169 s | 125 s | 9.4 ms | 715 s |
+
+  The nine green runs before it, from 7 to 12 December, took 608 to 941 s
+  for the step; 169 s is 3.6 to 5.6 times as fast. The other long steps did
+  not move: the date specs 63 s and 68 s, the smoke suite 245 s and 240 s,
+  the smoke date specs 95 s and 99 s. No spec failed on the runner: 13,345
+  unit, 1,679 in each zone, 991 smoke and 61 in each zone.
+- **A spec costs the same at the run's end as at its start.** Read from the
+  two logs' timestamps, a spec on the old page cost 5 ms over the first
+  thousand, 28 ms from 3,000 to 5,000, 53 ms from 7,000 to 9,000 and 78 ms
+  from 11,000 to 13,000. On the new page each of those stretches cost
+  between 6 and 13 ms, the last of them the least.
 - **A fixture starts at the page's top.** A full run, probed at the start of
   each of its specs, found the page unscrolled and 413px tall every time.
   Before, a fixture started at the reporter's foot, more than 3,000px down
@@ -195,9 +214,10 @@ other case.
 
 ## Known gaps
 
-- **Measured on macOS only.** The suite has cases that depend on the Linux
-  runner's fonts and widths, and no runner figure is in this record: the
-  pull request's own run is the proof of both.
+- **One run on the runner.** The old page's step ranged from 608 to 941 s
+  over nine runs; the new page has one run, so how far its step moves from
+  run to run is not known yet. The cases that depend on the Linux runner's
+  fonts and widths passed in that one run.
 - **The spec that holds the page runs in two scripts.** `npm test` and
   `test:ci` load `test-page.spec.ts`; the smoke scripts and
   `test:forced-colors` run `--include` lists that leave it out, so a
@@ -215,7 +235,8 @@ other case.
   laptop that read was 19 s of 457. With the reporter gone both costs go,
   and which of the two the runner was paying for was not separated.
 - **The cost per spec was not measured beyond the reporter.** 98 s for
-  13,111 specs is 7.5 ms a spec; whether that is flat across a run was not
+  13,111 specs is 7.5 ms a spec on a laptop and 9.4 ms on the runner, flat
+  across the run; what the remaining milliseconds are spent on was not
   read.
 - **`suppressAll` is still set** in the forced-colours file, for a reporter
   that no longer runs unless asked for.
