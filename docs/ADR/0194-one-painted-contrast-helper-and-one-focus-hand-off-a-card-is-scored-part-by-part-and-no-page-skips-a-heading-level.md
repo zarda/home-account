@@ -1,9 +1,10 @@
 # 194. One painted-contrast helper and one focus hand-off, a card is scored part by part, and no page skips a heading level
 
 **Status:** Accepted, implemented; amended by
-[0202](0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md)
-and
+[0202](0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md),
 [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)
+and
+[0234](0234-the-test-page-holds-no-html-reporter-and-keeps-the-one-rule-its-stylesheet-gave.md)
 · **Date:** 2026-11-19 · **Issues:** #544
 
 Reference documentation lives in [../testing.md](../testing.md),
@@ -408,7 +409,10 @@ sheet order as in Karma's, in both themes*.*
   builder's built-in config (`reporters: ['progress', 'kjhtml']`), and taking
   it out needs a Karma config of the app's own. The case that hit-tests is
   made to stand wherever the page is instead, as `fromThePageTop` does for
-  the plan dialogs.
+  the plan dialogs. *Amended by
+  [0234](0234-the-test-page-holds-no-html-reporter-and-keeps-the-one-rule-its-stylesheet-gave.md):
+  the builder's `reporters` option takes it out with the stock config, and
+  it is out.*
 - **Putting back every scroll a focus leaves behind.** About seventeen spec
   files do it, a different set in each order, and putting each back would
   not fix the hit test: with the page at its top, a fixture lands at the
