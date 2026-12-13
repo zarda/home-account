@@ -796,6 +796,10 @@ drafted (*Known gaps*).
 - **The audit is a walk, not a gate.** Nothing stops a new `routerLink` on a
   `div`, a hint that only hover shows, a `px` font size or a pressed state
   shown by colour alone. F7 proposes a rule for one of them.
+  *Narrowed by
+  [0241](0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md):
+  `font-size:check` fails a font size set in px anywhere under `src`, bar
+  seven it records by name. Nothing stops the other three.*
 
 ### What the fixes left
 
