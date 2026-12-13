@@ -19,14 +19,19 @@
         [attr.aria-pressed]="isQuickFilterActive('thisMonth')"
         (click)="setQuickFilter('thisMonth')"
       >{{ 'transactions.month' | translate }}</button>
-      <button
-        class="quick-btn custom-btn"
-        [matMenuTriggerFor]="customMenu"
-        [attr.aria-label]="'transactions.custom' | translate"
-      >
-        <mat-icon>calendar_month</mat-icon>
-        <span>{{ 'transactions.custom' | translate }}</span>
-      </button>
+      <span class="picker-anchor">
+        <button
+          class="quick-btn custom-btn"
+          [matMenuTriggerFor]="customMenu"
+          [attr.aria-label]="'transactions.custom' | translate"
+        >
+          <mat-icon>calendar_month</mat-icon>
+          <span>{{ 'transactions.custom' | translate }}</span>
+        </button>
+        <input class="picker-origin" [matDatepicker]="dayPicker" (dateChange)="setDateFilter($event.value)">
+        <input class="picker-origin" [matDatepicker]="monthPicker" [min]="bounds().min" [max]="bounds().max">
+        <input class="picker-origin" [matDatepicker]="yearPicker" [min]="bounds().min" [max]="bounds().max">
+      </span>
       <mat-menu #customMenu="matMenu">
         <button mat-menu-item (click)="openPastTheMenu(dayPicker)">
           <mat-icon>today</mat-icon>
@@ -42,11 +47,6 @@
         </button>
       </mat-menu>
 
-      <input
-        [matDatepicker]="dayPicker"
-        (dateChange)="setDateFilter($event.value)"
-        style="display: none"
-      >
       <mat-datepicker
         #dayPicker
         [dateClass]="dateClass"
@@ -54,24 +54,12 @@
         (yearSelected)="onCalendarYearChange($event)"
       ></mat-datepicker>
 
-      <input
-        [matDatepicker]="monthPicker"
-        [min]="bounds().min"
-        [max]="bounds().max"
-        style="display: none"
-      >
       <mat-datepicker
         #monthPicker
         startView="year"
         (monthSelected)="onMonthSelected($event, monthPicker)"
       ></mat-datepicker>
 
-      <input
-        [matDatepicker]="yearPicker"
-        [min]="bounds().min"
-        [max]="bounds().max"
-        style="display: none"
-      >
       <mat-datepicker
         #yearPicker
         startView="multi-year"

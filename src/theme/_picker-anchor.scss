@@ -1,0 +1,15 @@
+@mixin anchor {
+  position: relative;
+  display: flex;
+}
+
+@mixin origin {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  visibility: hidden;
+}
