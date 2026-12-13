@@ -241,6 +241,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0234](0234-the-test-page-holds-no-html-reporter-and-keeps-the-one-rule-its-stylesheet-gave.md) | The test page holds no HTML reporter and keeps the one rule its stylesheet gave | Accepted; amends 0194; serial-job gap closed by 0235 | 2026-12-11 |
 | [0235](0235-ci-runs-in-lanes-behind-one-gate-that-keeps-the-jobs-name.md) | CI runs in lanes behind one gate that keeps the job's name | Accepted; closes a gap of 0234; follows 0077 | 2026-12-13 |
 | [0236](0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md) | A notice stays inside the window, and lets a tap through to the bar wherever the bar shows | Accepted; closes a gap of 0203; keeps 0197's lift; applies 0010 | 2026-12-13 |
+| [0237](0237-smart-searchs-question-is-a-label-above-its-box.md) | Smart Search's question is a label above its box | Accepted; applies 0010; follows 0191 and 0196; keeps 0211's amount rows | 2026-12-13 |
 
 ## What belongs here
 
