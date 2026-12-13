@@ -505,6 +505,18 @@ textarea::placeholder {
   border-inline-start: 4px solid var(--color-info);
 }
 
+.mdc-snackbar__label {
+  overflow-wrap: anywhere;
+}
+
+.mat-mdc-snack-bar-container {
+  max-width: calc(100vw - 16px);
+}
+
+.cdk-overlay-pane:not(.mat-mdc-snack-bar-handset) > .mat-mdc-snack-bar-container .mat-mdc-snackbar-surface {
+  min-width: min(344px, calc(100vw - 16px));
+}
+
 body.bottom-nav-shown .mat-mdc-snack-bar-container {
   margin-bottom: calc(64px + var(--safe-bottom) + 8px);
   pointer-events: auto;
