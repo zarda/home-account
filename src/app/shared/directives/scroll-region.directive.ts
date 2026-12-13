@@ -47,6 +47,17 @@ const ROUNDING_PX = 1;
  * cannot hold focus, and the browser drops focus to the page at once: the
  * reader's next Tab would start from the top of the document, or of the
  * dialog.
+ *
+ * Home and End are the one pair of keys it takes, and only where the
+ * browser would spend them elsewhere. Both scroll down and up: on a host
+ * that overflows sideways and not downward they find nothing to scroll in
+ * it and scroll the page behind it instead. There the host's own keydown
+ * takes them, with no modifier held: Home to the start of the line, End to
+ * its end, at once, and the press is cancelled so the page stays put. The
+ * ends follow the host's direction. On a host that overflows downward they
+ * stay the browser's keys for its top and its bottom, a key from a control
+ * inside the host is that control's, and the arrows, the page keys and
+ * Space are never taken.
  */
 @Directive({
   selector: '[appScrollRegion]',
@@ -105,8 +116,9 @@ export class ScrollRegionDirective {
 
   /**
    * Measures again on each size report and each change of children, and
-   * when focus leaves the host. Built in the render hook, so outside the
-   * zone: a report or a blur starts no change detection.
+   * when focus leaves the host, and hears the host's keys. Built in the
+   * render hook, so outside the zone: a report, a blur or a key starts no
+   * change detection.
    */
   private watch(): void {
     if (typeof ResizeObserver !== 'function' || typeof MutationObserver !== 'function') return;
@@ -121,14 +133,34 @@ export class ScrollRegionDirective {
       this.measure();
     });
     const onBlur = (): void => this.measure(true);
+    const onKeydown = (event: KeyboardEvent): void => this.toAnEnd(event);
 
     observeSizes();
     children.observe(this.host, { childList: true });
     this.host.addEventListener('blur', onBlur);
+    this.host.addEventListener('keydown', onKeydown);
     this.destroyRef.onDestroy(() => {
       sizes.disconnect();
       children.disconnect();
       this.host.removeEventListener('blur', onBlur);
+      this.host.removeEventListener('keydown', onKeydown);
     });
+  }
+
+  /**
+   * Home and End on the host itself, with nothing held, while it overflows
+   * sideways and not downward, read as the key comes: scrolls to that end
+   * of the line and cancels the press. The end is asked for as the whole
+   * scroll width, which the browser holds to the last position there is;
+   * right to left the start is 0 and the end lies below it.
+   */
+  private toAnEnd(event: KeyboardEvent): void {
+    if (event.target !== this.host) return;
+    if (event.key !== 'Home' && event.key !== 'End') return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if (this.overflowsDownward() || !this.overflowsSideways()) return;
+    const end = getComputedStyle(this.host).direction === 'rtl' ? -this.host.scrollWidth : this.host.scrollWidth;
+    this.host.scrollTo({ left: event.key === 'Home' ? 0 : end, behavior: 'instant' });
+    event.preventDefault();
   }
 }
