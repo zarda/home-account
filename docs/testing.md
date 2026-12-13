@@ -633,7 +633,7 @@ Each job below had a copy in some spec, and each has one helper now
 [ADR 0187](ADR/0187-repeated-controls-name-their-item-the-upload-area-has-one-button-and-numbers-photos-among-photos-resting-text-is-a-token-sentences-end-in-the-readers-stop-and-a-spec-that-expects-nothing-fails.md),
 [ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md),
 [ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)).
-The first twenty-three rows reach a spec through the barrel's `index.ts`;
+The first twenty-four rows reach a spec through the barrel's `index.ts`;
 `silenceFirebaseWarnings` is imported from its own file, the page guard by
 the test main alone, `withEveryCardShown` lives beside the card it serves,
 and the last two are app code. A new case uses them; a local copy is a
@@ -655,14 +655,15 @@ exclusion the config holds*).
 | `tokenValue`, `computedAs`, `paintedVerdict`, `expectPainted`, `expectToken`, `PALETTES`, `inPalette`, `selectorsOf(list)` | `painted-contrast.ts` | A node held to a token as painted, in each palette (*Colour, as painted*, below). `expectToken` holds a value with no ratio to hold, an edge's colour say, to a token; `computedAs` reads what a raw value computes to. `selectorsOf` splits a selector list at its top-level commas and leaves `:is(a, b)` whole, for a case that looks a rule up in the CSSOM; the focus indicator's and the upload area's specs read it. |
 | `keepTheThemeWhereFound()` | `painted-contrast.ts` | Called first in a describe's body: its `beforeEach` records `<html>`'s app classes (the two theme classes, high contrast and reduced motion) and its font scale before any other hook of the describe runs, and its `afterEach` puts them back after every other one. For a describe whose module outlives its cases (`teardown: { destroyAfterEach: false }`) and builds `ThemeService` or `AccessibilityService`: each stamps on `<html>` what it resolves to, and a module kept alive never lets its injector go, so neither puts back what it found. Eighteen smoke specs call it, and `painted-contrast.spec.ts` holds it (*The page guard*, below). |
 | `readIndicator(control, parts?)`, `buttonIndicatorParts`, `chipIndicatorParts`, `chipRemoveIndicatorParts`, `expectIndicatorInEveryPalette(control, label, { colourToken, parts })` | `focus-indicator.ts` | A Material control's focus indicator, read off the CSSOM without focusing the control, and held in each palette to the design (*A focus indicator, from the CSSOM*, below). A button's parts are the default; a chip, a chip's remove, or another control's own parts are handed in. |
+| `outlineClippedBy(el)` | `focus-indicator.ts` | The ancestors that cut off the focus outline an element draws round itself, each by its tag and classes, for an element that is no Material control and shows the app's own `:focus-visible` outline: a scroll region, say. An outline is drawn outside the border box, `outline-offset` away and `outline-width` thick, so the element's own overflow cuts none of it and the first box that can is its parent; an ancestor cuts it as it cuts a Material indicator, by an overflow that is not visible, paint containment or a clip-path (*A focus indicator, from the CSSOM*, below). The case focuses the element as a key press does first, through the CDK's `FocusMonitor.focusVia(el, 'keyboard')`, and holds that it then matches `:focus-visible`, since the width and the offset are computed from the rule that applies then. An outline takes no room in the layout, so no scroller scrolls to show a part of it an ancestor cuts. The scroll region directive's spec holds that the helper can fail: with 8px between the region and a frame that hides overflow it names nothing, and with the frame at the region's own edge it names `div.frame.tight`. That spec, the confirm dialog's and Monthly Comparison's read it ([ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md)). |
 | `rulesUnder(media, selector)`, `expectOneRule`, `withInlineStyle`, `underRule` | `style-rules.ts` | A phone rule Karma's 756px window never applies. `rulesUnder` finds the rules under a media query whose selector matches, by a pattern or a test of the caller's own; `expectOneRule` fails unless there is one, however many copies the CSSOM holds; `withInlineStyle` lays a style on nodes while a callback runs and puts each node's own back after, passed, failed or thrown; `underRule` lays a found rule through it, and fails the case when the rule or its nodes are missing. |
 | `placeholderWidthPx(input)`, `contentWidthPx(input, clip?)` | `placeholder-width.ts` | A placeholder's width, and the room it is drawn in. It sits on its input's one line and the input's `scrollWidth` does not count it, so `placeholderWidthPx` lays it out in a hidden probe beside the input, in the input's font. `contentWidthPx` is the input's content box, inside its borders and padding, ending at `clip`'s right edge where that comes sooner: a chip list's input runs past its field's infix, and the infix is what cuts the hint. The review card's split hint, the Tags hint in the filter panel and in the transaction form, and the budget dialog's start date hint read both. |
 | `hostWide(fixture)`, `expectStandsAtShellEdge(fixture, selector, maxWidth)`, `WIDE_HOST_WIDTH` | `page-frame.ts` | A page held to the shell's frame ([layout.md](layout.md#the-shells-frame)). `hostWide` hosts the page in a block 1400px wide, wider than any cap a page used to carry, since Karma's window is narrower than the shell's own 1280px and a centred wrapper would compute no margin there. `expectStandsAtShellEdge` fails unless the page's outer wrapper stands at the host's left edge, pads nothing inline and caps its width at `800px`, on a reading page, or `none`. The specs of Settings, About, search history, import history and `/ai` call it with `800px`, and those of budgets, the data hub, the household and Smart Import with `none`; Reports' spec reads its tab card with `hostWide`. A stubbed template has no wrapper to read, so in a spec whose first describe stubs the template the case stands in the describe that renders it ([ADR 0212](ADR/0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md)). |
 | `expectGroupHeldToRow({ fixture, row, width, scale, group })`, `expectLabelWhole(group, segment, name)`, `brokenWords(label)`, `pinToggleFace(host)`, `atExtraLarge(fixture)` | `toggle-row.ts` | A toggle group held to its row ([layout.md](layout.md#a-toggle-group-in-a-narrow-row)). `expectGroupHeldToRow` pins the face, sizes the row that names the container to `width`, sets the text size, then checks each segment in turn and fails unless, with it checked, the group is no wider than its row, every segment's words are whole and the checked label is at weight 600. `brokenWords` lists the words of a label laid across two lines, a one-word CJK label counting as one word; `expectLabelWhole` fails on a group that clips its content or a label past its segment's edge. `pinToggleFace` pins `Verdana, 'DejaVu Sans', sans-serif` on the host and on the font tokens the toggles read (*Karma serves no fonts*, below). `atExtraLarge` sets the Extra large scale through the `AccessibilityService` the page builds, since a scale stamped on `<html>` before the page is built is taken off by the service's first pass, and expects a 20.8px root. The specs of the four groups that take the narrow rule, the theme toggle's overflow spec, the period strip's and the bottom bar's read them ([ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)). |
 | `iconBox(icon)`, `iconSquare(token)`, `glyphBox(icon)`, `expectGlyphSquare(icon, size, name)`, `overflowOf(holder)`, `expectIconHeld(holder, icon, name, allowed?)`, `expectIconCentred(holder, icon, name)` | `icon-box.ts` | A glyph's size, and its place in what holds it, at any text size ([accessibility.md](accessibility.md#font-size-is-a-variable-not-a-class)). `iconBox` reads a `mat-icon`'s font size, its line box and its laid-out width and height, each rounded to a hundredth of a pixel, and `iconSquare` gives the four alike for an icon sized by a font-size token. `glyphBox` is `iconBox` with the icon's own padding taken off: Material pads a form field's suffix icon 12px a side, outside the `1em` its rule gives it, so `iconBox` reads 40px wide for a 16px glyph. `expectGlyphSquare` holds the four readings of `glyphBox` to `size`, each to a tenth of a pixel, and `name` says which glyph at which text size in the failure. `expectIconHeld` holds the glyph's box inside its holder's on every side, to half a pixel, and the holder's content to running no further past it than `allowed`, which is nothing unless the case read one: Material's icon button and its chip carry a touch target larger than themselves, and a field's wrapper holds such a button, so each overflows by a few px with its glyph well inside, and a case on one reads `overflowOf` at the default text size and passes it for the reading at Extra large. `expectIconCentred` holds the room before the glyph and after it alike, and above it and below it, to half a pixel. Two pitfalls. A rect snaps to a sixty-fourth of a pixel, so an 18px glyph at Extra large reads 23.39 and not 23.4: `expect(iconBox(icon)).toEqual(iconSquare('--text-lg'))` is exact to a hundredth and fails there, and a case compares with the figure, to a tenth, through `expectGlyphSquare`. And a table of sizes that multiplies prints a float in its case's title, `18 * 1.3` being `23.400000000000002`, so a row carries both figures written out (`size: 18, large: 23.4`). Eleven specs read a glyph this way, the bottom bar's and the import review's among them ([ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md)). |
-| `afterTwoFrames()` | `frames.ts` | A wait for work that lands in a frame's rendering steps, after that frame's animation callbacks have run: a `ResizeObserver`'s report, and a render hook's focus fix-up. One `requestAnimationFrame` callback runs ahead of both and finds neither; the second frame's runs after the first frame has finished. The tab strip's spec, `budgets.overflow.spec.ts`, and the household plans section's spec and its budget dialog's read it. |
+| `afterTwoFrames()` | `frames.ts` | A wait for work that lands in a frame's rendering steps, after that frame's animation callbacks have run: a `ResizeObserver`'s report, and a render hook's focus fix-up. One `requestAnimationFrame` callback runs ahead of both and finds neither; the second frame's runs after the first frame has finished. The tab strip's spec, `budgets.overflow.spec.ts`, and the household plans section's spec and its budget dialog's read it, and the scroll region directive's spec waits with it for the size reports its host's attributes follow. |
 | `keepThePageWhereFound()` | `page-scroll.ts` | Called in a describe's body: a `beforeEach` records the page's scroll and an `afterEach` puts it back, both ways, so a case that scrolls the page leaves it where it found it rather than at its top (*The page a spec starts on*, below). `page-scroll.spec.ts` holds it. |
-| `pressKey(target, key, { repeat, legacyKeyCode })` | `key-press.ts` | A key as the browser delivers it to a focused control: a keydown that bubbles and can be cancelled, then the button's own click for the press its keypress or keyup makes, unless the keydown was cancelled, since a synthetic keydown presses nothing. `key` is Enter, Space or End; End only moves, a key manager to its last item, and presses nothing. `repeat` is a held key's auto-repeat: a repeated Enter presses as the first one did, and a repeated Space presses nothing by itself, but arms the button it reaches for the keyup that ends the hold. It stops at the keydown, so it presses nothing for a repeated Space; a case that lets the key go sends its own keyup. `legacyKeyCode` puts on the keydown the `keyCode` Chrome sends with it (Enter 13, Space 32, End 35), which Material and the CDK still read in places: a key manager moves on it, and a menu trigger notes from it that the keyboard opened its menu. It is off unless asked for, so a case written without it reads the keydown it always did. `key-press.spec.ts` pins all three keys both ways. The upload area's, the filter panel's, the review card's, the dashboard layout settings', the household members' and the focus hand-off's specs read it, and `delete-undo.smoke.spec.ts` deletes a row through its menu and the real confirm with it, `legacyKeyCode` on. |
+| `pressKey(target, key, { repeat, legacyKeyCode })` | `key-press.ts` | A key as the browser delivers it to a focused control: a keydown that bubbles and can be cancelled, then the button's own click for the press its keypress or keyup makes, unless the keydown was cancelled, since a synthetic keydown presses nothing. `key` is Enter, Space, End or Home; End and Home only move, a key manager to its last item and its first, a scroll region to its end and its start, and press nothing. A synthetic keydown scrolls nothing either: what the browser would have scrolled is read from whether the keydown came back cancelled (*A spec's key reaches a handler, and scrolls nothing*, below). `repeat` is a held key's auto-repeat: a repeated Enter presses as the first one did, and a repeated Space presses nothing by itself, but arms the button it reaches for the keyup that ends the hold. It stops at the keydown, so it presses nothing for a repeated Space; a case that lets the key go sends its own keyup. `legacyKeyCode` puts on the keydown the `keyCode` Chrome sends with it (Enter 13, Space 32, End 35, Home 36), which Material and the CDK still read in places: a key manager moves on it, and a menu trigger notes from it that the keyboard opened its menu. It is off unless asked for, so a case written without it reads the keydown it always did. `key-press.spec.ts` pins all four keys both ways, and Home as a key that presses nothing and that whatever takes it on the way can cancel. The upload area's, the filter panel's, the review card's, the dashboard layout settings', the household members' and the focus hand-off's specs read it, the scroll region directive's and Monthly Comparison's read it for Home and End, and `delete-undo.smoke.spec.ts` deletes a row through its menu and the real confirm with it, `legacyKeyCode` on. |
 | `dragByHandle(fixture, dragged, over, during)`, `fileRowOf(root, name)`, `mouse(target, type, x, y)` | `drag-by-handle.ts` | A real drag of a photo by its handle onto the row that shows another file, the way a mouse makes one, on the upload area a fixture drew, alone or inside the wizard. The handle is scrolled into view, and the press lands on what a pointer at its middle hits, which must be the handle or inside it: a handle covered, cut off or deaf to the pointer throws, naming what the pointer would press. The press carries a button held and a click count, or CDK takes it for a screen reader's; the first move goes past CDK's 5px start threshold and the second holds the pointer in the middle of the row it is dragged over, where one render runs. A drag that did not start, with no preview lifted, throws before `during` runs. `during` runs once the pointer has been held past the 200ms glide of the rows CDK slides aside, so a row's drawn place is the one a user sees. The release always follows, and no render runs until the preview has gone, since the drop lands only once the dragged row has glided into its slot, a transition `provideNoMotion` does not reach. `fileRowOf` finds a listed row by its file name, never the slot or the preview a drag leaves; `mouse` is one mouse event with the left button held from its press until its release. The upload area's spec and `import-wizard.smoke.spec.ts` read it. `dragByTouch(fixture, dragged, over, during)` makes the same drag with a finger: the same handle, places, waits and refusals, its touch events built as CDK's own test fakes build theirs, the finger numbered 0, not the -1 CDK takes for a screen reader's. CDK tells a touch from a mouse by the event's type alone, so Karma's Chrome, with no touch screen, runs CDK's touch path, which takes the lifted finger for the release. It sets nothing on the page but the scroll that brings the handle into view, which the calling spec puts back. For 800ms after a touch drag starts, CDK ignores a mouse press on that row, so a `dragByHandle` on it waits that long. The upload area's spec reads it (*reorders photos by a touch drag on the handle, the CSV held still*), with a window `touchmove` listener that reads each move cancelled by CDK, so the page does not pan under the finger; a WebKit finger on a device is the iPhone simulator's run D1 in [e2e.md](e2e.md#d1-a-touch-drag-in-the-upload-list), where neither the page nor the list scrolled. |
 | `expectTapsWithin(button, px)` | `hit-target.ts` | A tap round a button smaller than the 40px floor landing on it all the same, through Material's 48px touch span or an `::after` the app lays round the box: `elementFromPoint` at the button's centre, `px / 2` either side of it on each axis and at the square's four corners must land on the button or inside it, so a neighbour laid over the span, an ancestor that clips it or a span taken away reads as a miss. It scrolls the button to the window's middle, and the calling describe calls `keepThePageWhereFound`. Each point must lie on the page, inside the window and off its scrollbars, which answer a point with nothing: Karma's 756 × 413 frame carries an 8px scrollbar, so a fixture that stands its button at the page's edge fails there, and takes the gutter its page gives it. The camera dialog's, the transaction form's, the transaction list's and the period selector's specs read it. |
 | `FakeMediaMatcher` | `fake-media-matcher.ts` | A viewport width standing in for the device, provided as the CDK's `MediaMatcher`, never in place of `BreakpointObserver`, whose own logic a smoke spec checks: width features answer from the width the spec sets, and a query with none (reduced motion, forced colours) goes to the real matcher. Five smoke specs that render a page at a width of their own read it, where four copies stood before. |
@@ -1017,7 +1018,10 @@ the two kinds of surface:
   card among them: the failed state in place of a figure of zero, the
   next period's failure not drawn over the period left, the tab strip
   kept when the period is changed over a client that shut down, and what
-  each *Retry* opens again and where it leaves focus.
+  each *Retry* opens again and where it leaves focus. On Reports' Monthly
+  tab that is read at two widths of the page, 320px, where the table's
+  scroll region takes focus, and 1100px, where the table fits and the
+  tab's label does ([page-states.md](page-states.md#retry-and-focus)).
 
 A new surface is one row of the first table: its component, its
 collection, its sentence's key and a row to look for.
@@ -1715,6 +1719,82 @@ none of this reads in a browser pane that is out of view
 ([e2e.md](e2e.md#panes-and-viewports);
 [ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md)).
 
+## A spec's key reaches a handler, and scrolls nothing
+
+A key a spec sends is synthetic. `pressKey` (*One helper per job*)
+dispatches a `keydown` that bubbles and can be cancelled, and presses a
+native button by its click. The browser acts on none of it: a dispatched
+key reaches whatever listens for it, and scrolls nothing and moves no
+focus. So a case about a key reads two things, whether the keydown came
+back cancelled (`defaultPrevented`) and what the handler itself did. What
+the browser scrolls or focuses under a real key is read in a browser, not
+in a spec.
+
+The scroll region's Home and End are the worked case
+([accessibility.md](accessibility.md#a-region-that-scrolls-takes-focus-a-name-and-its-keys),
+[ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md#what-a-specs-key-shows)).
+On a host that overflows sideways only, the browser finds nothing in the
+host for either key to scroll and spends it on the page behind; the
+directive scrolls the host to that end itself and cancels the press.
+`scroll-region.directive.spec.ts`, under *Home and End*, and
+`monthly-comparison.component.spec.ts` show three things of it:
+
+- **The listener heard the key**, on the host itself: a key sent to a
+  control inside the host comes back not cancelled.
+- **It moved the host by its own scroll**, read from `scrollLeft` in the
+  task of the keydown, with no frame waited for. The directive asks for
+  `behavior: 'instant'`; a smooth scroll would still read 0 there.
+- **It cancelled the press.** That is what stands for the page behind
+  staying put: *scrolls Monthly Details to Balance on End and back to Month
+  on Home, in a 287px host with a phone's columns, each key cancelled so
+  the page behind the table stays put* reads each keydown's
+  `defaultPrevented`, and not the shell's scroll, which no synthetic key
+  would have moved.
+
+A key the directive leaves alone is read the same way: its keydown comes
+back not cancelled, and `scrollLeft` stands where it stood. A key `pressKey`
+does not model, an arrow, a page key or one with a modifier held, is sent by
+the directive spec's own `keydown` helper, which dispatches the same kind of
+event with what the case puts on it. What the cases cannot show is that the
+page stays where it is under a real key, that an arrow scrolls a focused
+region, or where a real Tab goes.
+
+Three things the same cases met, each of which holds for any spec of a
+scroller or a dialog:
+
+- **A size set, not laid out, reads no face.** The directive's probe is a
+  scroller in a 200px frame, and each case sets the scroller's height and
+  the height of each block in it, so geometry alone decides whether it
+  overflows, on any machine
+  ([Karma serves no fonts](#karma-serves-no-fonts)).
+- **Karma's Chrome draws a classic scrollbar, which takes room from its
+  scroller.** Content that begins to overflow narrows the scroller's own
+  content box, so the scroller's own size changes whenever its content
+  outgrows it. A probe meant to show that a child's growth is followed
+  passed with the children not observed at all: the host's own size report
+  covered for the missing one. A probe that must not be resized by its own
+  overflow draws no scrollbar, `scrollbar-width: none`, as a phone lays its
+  own over the content, and says so in a case: *follows a block that grows
+  and shrinks inside a host whose own box stays as it was, with no node
+  added or removed* holds `clientWidth` to `offsetWidth`.
+- **Material marks a dialog that has actions a pass late.** A dialog with
+  an actions row gets a class, `mat-mdc-dialog-container-with-actions`, a
+  pass after its first render, and the class takes the 20px of bottom
+  padding off the content. A message within 20px of its room therefore
+  overflows at the first render and fits a frame later. A dialog case waits
+  two frames, `afterTwoFrames()`, before it reads a size or what follows
+  from one, as the `open` of *ConfirmDialogComponent, opened through
+  MatDialog under the app's options* does once the dialog reports itself
+  opened.
+
+That describe also sizes its pane as the app's panes are sized, with no
+width in the open config. The width is set through the two variables a pane
+reads its width from, `--dialog-width-standard` and `--dialog-max-width`,
+laid on the overlay container as the phone rule lays them on the root. The
+height is the pane's own cap, a `maxHeight` of 576px in the open config,
+which is what a 640px window leaves a dialog: Karma's window is 413px tall,
+and the stylesheet's cap would give 371.69px there.
+
 ## Colour, as painted
 
 A spec that holds a colour pair to WCAG renders the real template and
@@ -1951,6 +2031,20 @@ counted once the case has put the control in that state:
   `content` too, the case having focused the control or made it the active
   option. Where focus is on the control or inside it, the focused element
   draws no outline of its own beside the indicator.
+
+An element that is no Material control has no such `::before`. A scroll
+region shows the app's own `:focus-visible` outline, and that is there to
+read only while the element matches. So its case does focus it, as a key
+press does, through the CDK's `FocusMonitor.focusVia(el, 'keyboard')`,
+holds first that the element then matches `:focus-visible`, so that a focus
+that did not take as a keyboard's fails there and not in a figure, and
+reads the outline by computed style: solid, 2px wide and 2px outside the
+element, in `--color-primary`. `outlineClippedBy(el)` names the ancestors
+that cut it (*One helper per job*). The scroll region directive's probe,
+Monthly Details' container and a confirm dialog's scrolling message are
+read so, the last in every palette, 3px wide under high contrast and 3:1
+or better on the dialog it is drawn over
+([ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md)).
 
 `src/app/focus-indicator.spec.ts` holds the rules themselves in the CSSOM,
 each against the Material rule it must outrank: every kind of button on a

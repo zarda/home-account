@@ -1897,6 +1897,194 @@ template* pins a header that never left, on keyboard focus and on hover
 cases hold the slide). No browser has read the class or the tooltips since
 the change (*Known gaps*).
 
+## A region that scrolls takes focus, a name and its keys
+
+A box that scrolls and holds nothing a key can focus is a box the keyboard
+cannot be counted on to scroll: whether a key scrolls it is left to the
+browser, and axe's `scrollable-region-focusable` fails it. Two stood in the
+app. On a phone the account deletion's two long confirms scrolled their
+message in a container that was no tab stop (the audit's draft
+[F54](ui-audit/ledger-2026-11.md#f54-the-account-deletions-two-dialogs-at-320-hold-a-region-the-keyboard-cannot-reach)).
+And the container of Reports' *Monthly Details* table, which the audit's
+row A02 had made a tab stop and a named region at every width, left End to
+the page behind it (its draft
+[F55](ui-audit/ledger-2026-11.md#f55-end-in-monthly-details-scrolls-the-page-not-the-table)).
+One directive, `appScrollRegion`
+(`src/app/shared/directives/scroll-region.directive.ts`), now stands on both
+containers
+([ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md)):
+
+```html
+<h2 mat-card-title id="monthly-details-title">{{ 'reports.monthlyDetails' | translate }}</h2>
+<div class="table-container" [appScrollRegion]="'monthly-details-title'">
+```
+
+- **The host is the scroller, and the one input is an id.** The host's own
+  stylesheet gives it `overflow`; the directive gives it no style and
+  nothing to scroll with. Its input is the id of the element whose words
+  name the region, and it is required, since a region has to be named.
+- **A tab stop, a role and a name, only while the host overflows.** While
+  the host has more than it shows, down or sideways, it carries
+  `tabindex="0"`, `role="region"` and an `aria-labelledby` that holds the
+  id, and once it has focus the browser's own arrow and page keys scroll
+  it. A host that fits carries none of the three: a tab stop that scrolls
+  nothing is a stop for nothing, and a named region is a landmark a screen
+  reader lists. The same host is both in turn, a message that fits a
+  desktop's window and scrolls on a phone, a table that fits its card at
+  1024px and runs past it at 320px, so the host is measured and not
+  declared.
+- **It measures at its first render and on every report of a size.** First
+  in the render hook, which needs no frame, so a host that overflows as it
+  is first drawn is a region before any size has been reported. Then on
+  each `ResizeObserver` report, of the host's size and of each element
+  child's, since content that grows inside a host whose own box stays put
+  resizes a child and not the host; a `MutationObserver` on the host's
+  child list observes the children anew whenever one is added or removed,
+  and measures. Overflow is more than a pixel of rounding (`ROUNDING_PX`):
+  the scroll size and the client size are whole pixels, each rounded on its
+  own, so content one pixel past the host reads as fitting and two pixels
+  past as overflowing. The name follows its id: when the id changes, a host
+  that is a region is renamed and a host that fits is given nothing. The
+  attributes are written on the element and the listeners added by hand in
+  the render hook, outside the zone, so a size report, a blur or a key
+  starts no change detection, and all of it is taken off when the directive
+  is destroyed.
+- **What it cannot see.** Content that outgrows the host with no element
+  child changing size: text that stands in the host with no element round
+  it, a descendant that spills out of a child of fixed size, one placed out
+  of flow. Neither use has any: the dialog's message is a `p` and its field
+  a `mat-form-field`, and the table is its container's one child. A new use
+  gives such content an element child of its own size. A browser with no
+  `ResizeObserver` or no `MutationObserver` gets the first measure and
+  nothing after it, the keys included.
+- **A region that stops overflowing while it holds focus keeps all three
+  until focus leaves.** Without its `tabindex` a box that no longer scrolls
+  cannot hold focus, and the browser drops focus to the page at once: a
+  reader who had the region focused as its content came to fit, in a window
+  just widened, say, would start the next Tab from the top of the document,
+  or of the dialog. So the attributes stay on a focused host that fits, and
+  go when its `blur` comes. For that long the host is a stop that scrolls
+  nothing.
+- **Home and End, where the browser would spend them elsewhere.** The two
+  are the browser's keys for a scroller's top and its bottom, so on a host
+  that overflows sideways and not downward they find nothing to scroll in
+  it and scroll the page behind it. There the host's own `keydown` takes
+  them, pressed on the host itself with no modifier held: Home scrolls to
+  the start of the line and End to its end, at once (`behavior:
+  'instant'`), and the press is cancelled, which is what keeps the page
+  where it is. The ends are the line's and not the window's: where the
+  host's computed `direction` is `rtl` the start is 0 and the end lies
+  below it. On a host that overflows downward, alone or both ways, Home and
+  End stay the browser's; a key from a control inside the host is that
+  control's; Ctrl, Meta, Alt or Shift held makes the press another command;
+  and the arrows, the page keys and Space are never taken.
+
+**A confirm dialog's message is the first use.** `ConfirmDialogComponent`,
+which 28 calls open, holds its message in `mat-dialog-content`, with the
+field under it where a confirm asks for a word to be typed, between its
+title and its two buttons. A dialog's panel is capped to the window, and in
+a pane too short for the dialog the title and the buttons keep their height
+while the content takes what is left and scrolls inside it
+([ui-overflow.md](ui-overflow.md#g5--screen-sized-boxes-use-dvh-and-inset-by---safe-)).
+That content carries the directive, given the id of the dialog's own title:
+`MatDialogTitle` exports itself as `matDialogTitle` with the id Material
+generates and names the dialog by, the template reads it
+(`[appScrollRegion]="title.id"`), and so the region and the dialog are named
+by one element and no id is invented (*A dialog is named by its title
+alone*). Every confirm whose message scrolls has the region, not the
+deletion's two alone, and one whose message fits its pane gains nothing: no
+stop, no role, no name. The message overflows downward, so the directive
+takes no key there, and the arrows, the page keys, Home and End are the
+browser's.
+
+First focus stays where it was: on the first button, *Cancel* or the backup
+offer's *Continue without backup*, and on the field where a confirm has one.
+It needed a change to stay there. Material gives first focus to the first
+tab stop in a dialog, and a region now comes before the buttons; but the
+focus trap first asks the dialog for an element that carries
+`cdkFocusInitial`, so the field carries it, and the first button carries it
+whenever there is no field
+(`[attr.cdkFocusInitial]="data.requireText ? null : ''"`), in every confirm,
+the ones whose message fits among them. The region is one Shift+Tab back
+from where a reader starts. Had first focus gone to the region, the same
+dialog would open on its message in a short window and on its first button
+in a tall one, by the window's height and the text's size, and a
+type-to-confirm would open on its message with its field a Tab away. The
+tab order of a confirm whose message scrolls is the region, the field where
+there is one, the first button, the second; a type-to-confirm's second
+button waits for the word, so there the order ends at the first button
+until it is typed.
+
+**Monthly Details is the second.** The table's stylesheet gives
+`.table-container` `overflow-x: auto` and `.monthly-table` a `min-width` of
+500px, so on a phone the table runs past its card. The container had
+`tabindex="0"`, `role="region"` and `aria-labelledby` written into its
+template, so it was a tab stop and a region on a desktop too, where the
+table fits and the stop scrolled nothing. It carries the directive in their
+place, named by its card's title as before: a tab stop and a region while
+the table runs past it, and neither where the table fits, so a keyboard
+reader on a desktop passes the table with no stop. Where it scrolls, End
+scrolls the table to its last column, *Balance* on a phone, and Home back
+to *Month*, each press cancelled; End used to leave the table where it
+stood and scroll the page behind it, the container having nothing to scroll
+downward. The arrows, the page keys and Space are still the browser's, the
+arrows by its own step, 40px a press when the audit logged them.
+
+Pinned in `scroll-region.directive.spec.ts`, 21 cases on a probe whose
+heights and widths the case sets, so that geometry alone decides each one.
+Thirteen hold the attributes, among them *gives a host that fits no tab
+stop, no role and no name, at its first render and once its sizes have been
+reported*, *follows a block that grows and shrinks inside a host whose own
+box stays as it was, with no node added or removed*, *reads content one
+pixel past the host as fitting, since both sizes are rounded, and two pixels
+past as overflowing*, *passes axe's scrollable-region-focusable on a host
+that overflows, a rule the same host fails with the three attributes taken
+off it by hand* and *keeps the tab stop while the region itself holds focus
+and stops overflowing, so focus does not fall to the page, and gives it up
+when focus leaves*. Eight are in the nested describe *Home and End*, among
+them *scrolls a host that overflows sideways only to its end on End and to
+its start on Home, in the task of the keydown, and cancels each so nothing
+behind the host scrolls* and *takes End to the left end and Home to the
+right in a host laid out right to left, where the start is 0 and the end
+lies below it*.
+
+In `confirm-dialog.component.spec.ts` the describe *ConfirmDialogComponent,
+opened through MatDialog under the app's options* opens the dialog as the
+app does, 28 cases. Twenty-four are the deletion's two confirms, in the
+catalogs' own words, in a 288 by 576 and a 320 by 576 pane, in en, ja and
+tc at text sizes 1 and 1.3. Each holds first focus on the first button,
+nothing round the message's container scrolling, the container a tab stop
+and a region named by the title's words exactly when it scrolls, the tab
+stops in order, the title and both buttons where they stood and inside the
+pane with the message scrolled to its end, and axe's rule over the dialog.
+The English cases require the scroll; the Japanese and Chinese ones, whose
+glyphs come from the machine's own face, hold the container to a region
+exactly when it scrolls. Four are pins: *gives a short message no region in
+the default pane: no tab stop, no role, no name, and one tab stop fewer than
+a confirm whose message scrolls (pin)*, *puts first focus on the first
+button of a confirm with no field, in the default pane, whether its message
+fits or scrolls there (pin)*, *puts first focus on the type-to-confirm
+field, in the default pane and in a phone pane, and still when the message
+above the field scrolls and the region holding it is a tab stop (pin)* and
+*draws the app's focus outline round a scrolling message a key focused, 3:1
+or better on the dialog and cut by nothing round it, in every palette*.
+
+In `monthly-comparison.component.spec.ts`: *scrolls Monthly Details to
+Balance on End and back to Month on Home, in a 287px host with a phone's
+columns, each key cancelled so the page behind the table stays put*, *gives
+the Monthly Details table no tab stop, no role and no name in a 1024px host,
+where it fits, and takes no key there; the same table becomes a region when
+the host narrows to 287px and gives that up when it widens*, *draws the
+app's focus outline whole round the Monthly Details region a key focused in
+a 287px host: nothing round the container cuts it*, and the case that came
+with A02's fix, *lets the keys reach the table a phone scrolls sideways, as
+a region named by its card's title*. A key a spec sends scrolls nothing and
+moves no focus
+([testing.md](testing.md#a-specs-key-reaches-a-handler-and-scrolls-nothing)),
+so what the cases hold of Home and End is that the directive heard the key,
+moved its host by its own scroll and cancelled the press. No real key has
+been pressed on either region since the change (*Known gaps*).
+
 ## The period chip's clear hands focus to the quick ranges
 
 The period selector shows a month or a year picked from its calendars as a
@@ -2456,7 +2644,12 @@ loaded, else to the empty state's button, else to *Retry* again when the
 read failed again. On Reports a body with no control of its own takes
 focus on its tab's label; the dashboard's period *Retry* hands it to the
 chosen period, and its Recent Transactions card's own *Retry* to the
-first row.
+first row. On Reports' Monthly tab the answer turns on the table's width:
+where the table runs past its container, the container is a scroll region,
+the body's first control, and takes focus; where the table fits, the
+container is no tab stop, the body has no control, and focus goes to the
+tab's label (*A region that scrolls takes focus, a name and its keys*;
+[page-states.md](page-states.md#retry-and-focus)).
 
 **Offline is a status region that is always there.** The shell's
 `p.offline-line` carries `role="status"` and is in the page online and
@@ -3687,9 +3880,34 @@ so 11 are left, four of them drag states.
   phone header comes back for keyboard focus, and its tooltips wait for it
   to rest*;
   [ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md)).
+- A region that scrolls: `scroll-region.directive.spec.ts` holds the
+  directive on a probe, 21 cases. Thirteen are for the three attributes:
+  given only while the host overflows, at the first render and after; a
+  block that leaves, grows or is added later; a host that grows and
+  shrinks; the one pixel of rounding; axe's `scrollable-region-focusable`;
+  the hold while focused; the name that follows its id; what is taken off
+  on destroy; and the focus outline, cut by nothing while there is room
+  round the region. Eight are under *Home and End*: both ends, left to
+  right and right to left, each press cancelled; what is left alone, a
+  host that overflows downward, a control inside, a modifier, any other
+  key and a host that fits; and the overflow read as the key comes.
+  `confirm-dialog.component.spec.ts`, *ConfirmDialogComponent, opened
+  through MatDialog under the app's options*, is 28 cases on the real
+  dialog: the deletion's two confirms in a 288 and a 320px pane 576px
+  tall, in en, ja and tc at text sizes 1 and 1.3, and four pins, a short
+  message with no region, first focus on the first button, first focus on
+  the type-to-confirm field, and the outline round a scrolling message in
+  every palette. `monthly-comparison.component.spec.ts` holds Home and End
+  on the real table in a 287px host, a table that fits a 1024px host as no
+  tab stop, and the outline, three cases beside the one that held the
+  region. `key-press.spec.ts` holds `pressKey`'s Home (*presses nothing on
+  Home: it only moves, and whatever takes it on the way can cancel it*)
+  (*A region that scrolls takes focus, a name and its keys*;
+  [ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md)).
 - A page's states: `load-failed.component.spec.ts` (the alert, the
   description, the labels); `failed-reads.spec.ts` (where focus lands
-  after each *Retry*, and back on *Retry* when the read fails again);
+  after each *Retry*, on Reports' Monthly tab by whether its table
+  scrolls, and back on *Retry* when the read fails again);
   `offline-line.component.spec.ts` and `main-layout.component.spec.ts`
   (the region, empty online and filled offline, first in the scroller);
   `pending-save.spec.ts` and the *a save that waits for a connection*
@@ -4081,6 +4299,57 @@ and opened at the window's corner
   header, does not do; and a pane that draws no frames never ends the
   slide, so a browser run that reads the tooltips keeps its pane in view
   ([ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md)).
+- **No real key has been pressed on a region that scrolls.** The cases
+  focus the region by script or through the CDK's focus monitor and send
+  keys of their own, which scroll nothing and move no focus. So these are
+  unread: a real Tab and Shift+Tab through a confirm whose message scrolls,
+  the region, the first button, the second, and round the focus trap; the
+  arrows, the page keys, Home and End scrolling a dialog's message to its
+  end once the region holds focus; on Reports' Monthly tab, the shell's
+  `.main-container` staying where it is under a real End and a real Home,
+  which the cases read as each keydown coming back cancelled, and
+  ArrowRight still moving the table by the browser's own step;
+  `:focus-visible` after a real key, and the outline as painted; and the
+  region and its name as a screen reader says them, a region and the
+  dialog round it being named by the same words. Nothing was read in
+  WebKit or in Firefox: what either does with focus when a `tabindex`
+  goes, whether either focuses a scroller by itself, a right-to-left
+  `scrollLeft` there, and `behavior: 'instant'`. And every figure was read
+  in Karma's 756 by 413px window, with Verdana pinned on the dialog's
+  pane, a face with no Japanese or Chinese glyphs: whether the Japanese
+  and Chinese messages scroll in a real 320px window, and how tall the
+  message's window is there, is not known
+  ([ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md#known-gaps)).
+- **Only the deletion's confirms were opened in a phone's pane**, its two
+  long ones for every reading and its third for first focus. The other 25
+  calls' messages were not, *Restore backup?*'s among them: each takes the
+  region wherever it scrolls, and none was opened to see. At Extra large
+  in a 288px pane the region is a window of a line or two on its message,
+  42px on the English backup message and 27px on the Japanese, since the
+  title and the stacked buttons take the room: the message can be reached
+  there, and is still read through that window. And only the confirm
+  dialog and Monthly Details carry the directive; no other dialog and no
+  other scroller was given it, and none was looked for.
+- **What a scroll region's observers miss, and what they follow too
+  well.** Content that outgrows its host with no element child changing
+  size is not seen (*A region that scrolls takes focus, a name and its
+  keys*), and nothing finds a new use that holds such content. A message
+  within 20px of its room is a region for one frame: Material marks a
+  dialog that has an actions row with a class that lands a pass after the
+  first render and takes 20px of bottom padding off the content, so the
+  Chinese warning at text size 1 in a 320px pane overflows at its first
+  render and fits a frame later, and the directive follows it. First focus
+  is not touched, since the button carries `cdkFocusInitial`; a Tab pressed
+  in that frame was not read. And the dialog's part rests on Material and
+  the CDK as they are at 22.2.7: the focus trap asks for `cdkFocusInitial`
+  before it looks for a tab stop, and `MatDialogTitle` exports itself with
+  the id that names the dialog. The dialog's cases open Material's real
+  dialog, so a release that changed either fails them.
+- **Right to left is held by one probe case.** The app ships no
+  right-to-left language ([rtl.md](rtl.md)), so nothing but *takes End to
+  the left end and Home to the right in a host laid out right to left,
+  where the start is 0 and the end lies below it* reads the negated end,
+  and no page has shown it.
 - **Most dialog specs run Material's options, not the app's.** Twelve specs
   provide `provideAppDialogs()`: `dialog.config.spec.ts`,
   `dialog-header.component.spec.ts`, `app.config.spec.ts`,

@@ -61,6 +61,27 @@ object's delete reaches it after the user document is gone
    steps and stays signed in so the run can be retried; every sweep is
    idempotent.
 
+The first three steps are one dialog opened three times, the shared
+`ConfirmDialogComponent` (`src/app/shared/components/confirm-dialog`). The
+backup offer and the warning are long, 554 and 674 characters in English,
+and on a phone the dialog has less room than either needs: the title and
+the two buttons stay where they are, and the message scrolls between them.
+While it scrolls, the message is a tab stop and a region named by the
+dialog's own title, which the keyboard reaches one Shift+Tab before the
+first button. First focus is not on it. Each of the two opens with focus on
+its first button, *Continue without backup* in the offer and *Cancel* in
+the warning, and the typed confirmation opens with focus in its field, as
+each did before the message could take focus. Where the dialog has room for
+its whole message, the message is no tab stop and no region
+([accessibility.md](accessibility.md#a-region-that-scrolls-takes-focus-a-name-and-its-keys),
+[ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md)).
+`confirm-dialog.component.spec.ts` opens the offer and the warning in the
+catalogs' own words, under the app's dialog options, in a pane 576px tall
+and 288 and 320px wide, in en, ja and tc at text sizes 1 and 1.3, and
+holds, wherever the message scrolls, the region, its name, the tab order
+and the title and buttons where they stood; a pin holds first focus on the
+typed confirmation's field.
+
 ## What is deleted, and by what
 
 | Step | Data | Owning method |
