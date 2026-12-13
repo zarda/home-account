@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostBinding, Input, NgZone, OnDestroy, OnInit, Output, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostBinding, Injector, Input, NgZone, OnDestroy, OnInit, Output, afterNextRender, afterRenderEffect, computed, effect, inject, linkedSignal, signal, untracked, viewChildren } from '@angular/core';
 
 import { Router, RouterLink, NavigationEnd } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -7,7 +7,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../../core/services/auth.service';
 import { PendingDeleteService } from '../../../core/services/pending-delete.service';
 import { SmartSearchOpenerService } from '../../../core/services/smart-search-opener.service';
@@ -21,6 +21,13 @@ import { filter, map, Subscription } from 'rxjs';
 
 /** localStorage key: the '?' hint was retired on this device. */
 const SHORTCUTS_HINT_KEY = 'homeaccount.shortcuts-hint-dismissed';
+
+/**
+ * The host class of a header a downward scroll took off screen, by which the stylesheet moves it there.
+ * It is the header's own word: `hidden` is also the global stylesheet's display utility, which would take
+ * the header out of layout wherever that sheet comes after this component's.
+ */
+const SCROLLED_AWAY = 'scrolled-away';
 
 /**
  * When the toolbar runs short, the wordmark gives way and never the buttons: search and the account
@@ -55,6 +62,7 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
   private pendingDelete = inject(PendingDeleteService);
   private router = inject(Router);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private injector = inject(Injector);
   private ngZone = inject(NgZone);
   private breakpointObserver = inject(BreakpointObserver);
   private smartSearch = inject(SmartSearchOpenerService);
@@ -109,15 +117,52 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
    */
   avatarFailed = linkedSignal({ source: () => this.currentUser()?.photoURL, computation: () => false });
 
-  /**
-   * Marks the host a downward scroll took off screen, for the stylesheet to move it there. The class is
-   * the header's own word: `hidden` is also the global stylesheet's display utility, which would take the
-   * header out of layout wherever that sheet comes after this component's.
-   */
-  @HostBinding('class.scrolled-away')
+  @HostBinding(`class.${SCROLLED_AWAY}`)
   get isHidden(): boolean {
     return !this.isVisible();
   }
+
+  /**
+   * The tooltips of Toggle sidebar, Command Palette and Smart Search, in the template's order. A tooltip
+   * keeps the element it stands on to itself, so the same three template references are read twice: here
+   * for the tooltip, and in `tooltipButtons` for its button.
+   */
+  private tooltips = viewChildren<MatTooltip>('sidebarTooltip, paletteTooltip, searchTooltip');
+
+  /** The buttons those tooltips stand on, one for one with `tooltips`. */
+  private tooltipButtons = viewChildren('sidebarTooltip, paletteTooltip, searchTooltip', { read: ElementRef<HTMLElement> });
+
+  /**
+   * Whether the header stands on screen with no slide running. A header that starts on screen does, until
+   * it first leaves; after that any change of `isVisible` ends it, the header being away or on its way
+   * back, and only `rest` begins it again, once the slide back is over.
+   */
+  private atRest = linkedSignal<boolean, boolean>({
+    source: () => this.isVisible(),
+    computation: (visible, previous) => visible && previous === undefined,
+  });
+
+  /**
+   * Keeps the three tooltips disabled from the moment the header leaves until its slide back has ended.
+   * Material places a tooltip once, as it opens, and again on a scroll or a resize; the slide is a
+   * transform, which is neither. A tooltip that opened as keyboard focus arrived was placed against a
+   * button still off screen, so inside the top of the window, and once the header was back it lay over
+   * that button and took its taps.
+   */
+  tooltipsHeld = computed(() => !this.atRest());
+
+  /**
+   * A transition that ended somewhere in the header, heard outside the zone as the scroll is. Only the
+   * end of the host's own slide back brings the header to rest: a button's ripple and state layer end
+   * transitions of their own, which bubble through the host, and the slide that takes the header away
+   * ends here too.
+   */
+  private slideEnded = (event: TransitionEvent): void => {
+    if (event.target !== this.host.nativeElement || event.propertyName !== 'transform') return;
+    if (this.comingBack()) {
+      this.ngZone.run(() => this.rest());
+    }
+  };
 
   constructor() {
     effect(() => {
@@ -125,6 +170,14 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
         untracked(() => this.dismissShortcutsHint());
       }
     });
+    afterRenderEffect({
+      read: () => {
+        if (this.comingBack() && !this.sliding()) {
+          untracked(() => this.rest());
+        }
+      },
+    });
+    this.ngZone.runOutsideAngular(() => this.host.nativeElement.addEventListener('transitionend', this.slideEnded));
   }
 
   ngOnInit(): void {
@@ -194,9 +247,7 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
    * sidebar as the drawer goes. Then, as once focus has left, the scroll decides.
    */
   private computeVisibility(currentScrollY: number): boolean {
-    const active = document.activeElement;
-    const holdsKeyboardFocus = active !== null && this.host.nativeElement.contains(active) && active.matches(':focus-visible');
-    if (!this.isMobileViewport() || holdsKeyboardFocus) {
+    if (!this.isMobileViewport() || this.keyboardFocus() !== null) {
       return true;
     }
     if (currentScrollY < 10) {
@@ -211,9 +262,58 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
     return this.isVisible();
   }
 
+  /** The control inside the header that holds focus the browser draws its focus indicator for, or null. */
+  private keyboardFocus(): Element | null {
+    const active = document.activeElement;
+    return active !== null && this.host.nativeElement.contains(active) && active.matches(':focus-visible') ? active : null;
+  }
+
+  /**
+   * Whether the header is on its way back: asked for, not yet at rest, and its off-screen class taken
+   * away by a render. The class is read from the host because the render can come after the asking: the
+   * app coalesces the change detection an event starts, and the slide that took the header away may end
+   * in between, with the header still off screen.
+   */
+  private comingBack(): boolean {
+    return this.isVisible() && !this.atRest() && !this.host.nativeElement.classList.contains(SCROLLED_AWAY);
+  }
+
+  /**
+   * Whether the host still holds a transition on its transform, its slide. Read after the render that
+   * brought the header back: a header whose transition is off, or that a render never moved, slides
+   * nowhere, and no `transitionend` will come for it.
+   */
+  private sliding(): boolean {
+    return this.host.nativeElement
+      .getAnimations()
+      .some(animation => animation instanceof CSSTransition && animation.transitionProperty === 'transform');
+  }
+
+  /**
+   * The header is back and still. The tooltips are let go, and the one whose button holds keyboard focus
+   * is opened, as Material would have opened it when that focus arrived. `show` does nothing on a
+   * disabled tooltip, so it waits for the render that carries the binding to the three.
+   */
+  private rest(): void {
+    this.atRest.set(true);
+    afterNextRender(() => this.showFocusedTooltip(), { injector: this.injector });
+  }
+
+  /** Opens the tooltip of the button that holds keyboard focus, inside the zone, as Material opens one. */
+  private showFocusedTooltip(): void {
+    if (!this.atRest()) return;
+    const focused = this.keyboardFocus();
+    this.tooltipButtons().forEach((button, index) => {
+      if (button.nativeElement === focused) {
+        this.ngZone.run(() => this.tooltips()[index].show());
+      }
+    });
+  }
+
   ngOnDestroy(): void {
     this.routerSubscription?.unsubscribe();
     cancelAnimationFrame(this.rafId);
+    this.host.nativeElement.removeEventListener('transitionend', this.slideEnded);
     if (this.scrollContainer && this.scrollHandler) {
       this.scrollContainer.removeEventListener('scroll', this.scrollHandler);
     }
