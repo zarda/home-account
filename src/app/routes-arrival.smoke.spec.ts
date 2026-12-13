@@ -13,6 +13,9 @@
  * router listening to the location as the app's bootstrap has it listen,
  * since TestBed boots no app. A new account's first transaction
  * and first budget leave focus on what they added rather than on the page.
+ * On a phone the header a scroll took off screen stays laid out under a
+ * class of its own, comes back for keyboard focus inside it, and opens the
+ * focused button's tooltip below the button once it rests (#620, #619).
  *
  * The title and arrival cases, one walking the twelve pages in English and
  * one in Japanese after a switch on the dashboard, so neither runs long
@@ -33,6 +36,8 @@
  * Runs only under the emulators: `npm run smoke`.
  */
 import { Location } from '@angular/common';
+import { FocusMonitor } from '@angular/cdk/a11y';
+import { MediaMatcher } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -43,6 +48,7 @@ import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, signInWithCustomToken, signOut, Auth } from '@angular/fire/auth';
 import { getFirestore, connectFirestoreEmulator, doc, setDoc, Firestore, Timestamp } from '@angular/fire/firestore';
 import { getStorage, connectStorageEmulator, Storage } from '@angular/fire/storage';
+import { BehaviorSubject } from 'rxjs';
 import { routes } from './app.routes';
 import { provideAppCharts } from './core/config/chart.config';
 import { provideAppDatepicker } from './core/config/datepicker.config';
@@ -59,6 +65,7 @@ import { STORED_DATA_KINDS } from './core/services/stored-data.service';
 import { type SupportedLocale, TranslationService } from './core/services/translation.service';
 import {
   CATALOGS,
+  FakeMediaMatcher,
   MockAuthService,
   closeEveryDialog,
   createMockUser,
@@ -211,11 +218,12 @@ describe('the route table: the guard on every move, titles, arrivals and section
    * app's title strategy and page arrival, the app's dialog options, and,
    * unless the case brings the real AuthService, the mock user's id the
    * emulator uid with onboarding complete, so no welcome dialog opens over a
-   * page and keeps focus from its heading.
+   * page and keeps focus from its heading. With `phone`, the breakpoints are
+   * answered as a 320px window answers them, through the CDK's own observer.
    */
   function configure(
     client: { auth: Auth; firestore: Firestore; storage: Storage; uid: string },
-    { realAuth = false, catalogs = false }: { realAuth?: boolean; catalogs?: boolean } = {}
+    { realAuth = false, catalogs = false, phone = false }: { realAuth?: boolean; catalogs?: boolean; phone?: boolean } = {}
   ): void {
     const mockAuth = new MockAuthService();
     mockAuth.setMockUser(createMockUser(client.uid, {
@@ -235,7 +243,8 @@ describe('the route table: the guard on every move, titles, arrivals and section
         { provide: Auth, useValue: client.auth },
         { provide: Storage, useValue: client.storage },
         { provide: PAGE_RELOAD, useValue: jasmine.createSpy('reload') },
-        ...(realAuth ? [] : [{ provide: AuthService, useValue: mockAuth }])
+        ...(realAuth ? [] : [{ provide: AuthService, useValue: mockAuth }]),
+        ...(phone ? [{ provide: MediaMatcher, useValue: new FakeMediaMatcher(new BehaviorSubject<number>(320)) }] : [])
       ],
       teardown: { destroyAfterEach: false }
     });
@@ -618,4 +627,95 @@ describe('the route table: the guard on every move, titles, arrivals and section
       CASE_TIMEOUT
     );
   }
+
+  it(
+    "keeps the phone header laid out under a class of its own once a scroll of /data takes it off screen, brings it back for keyboard focus on each of its three tooltipped buttons with the page still scrolled, and opens that button's tooltip below it only once the header rests, the button answering a hit test at its centre",
+    async () => {
+      configure(await bringOnline('phone-header'), { phone: true });
+      await open('/data', 'a.kind-link');
+      harness!.fixture.autoDetectChanges();
+      const header = document.querySelector<HTMLElement>('app-header')!;
+      const scroller = document.querySelector<HTMLElement>('.main-container')!;
+      const TOOLTIPPED = [
+        ['Toggle sidebar', '.menu-button', 'common.toggleSidebar'],
+        ['Command Palette', '.palette-button', 'palette.title'],
+        ['Smart Search', '[aria-label="aiSearch.title"]', 'aiSearch.title']
+      ] as const;
+      const STEP = 120;
+      const buttons = TOOLTIPPED.map(([, selector]) => header.querySelector<HTMLElement>(selector));
+      const surfaces = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-tooltip-surface'));
+      const held = (): boolean[] => buttons.map(button => !!button?.classList.contains('mat-mdc-tooltip-disabled'));
+      const state = (): string =>
+        `header ${header.getBoundingClientRect().top} to ${header.getBoundingClientRect().bottom}, class ${header.className}, page scrolled ${scroller.scrollTop}, tooltips ${surfaces().length}, held ${held().join(' ')}`;
+      let down = 0;
+      const scrollAway = async (label: string): Promise<void> => {
+        down += STEP;
+        scroller.scrollTop = down;
+        await waitFor(
+          `${label}: the header off screen, its slide ended and no tooltip left`,
+          () => header.classList.contains('scrolled-away') && header.getBoundingClientRect().bottom <= 0 && surfaces().length === 0,
+          15000,
+          state
+        );
+      };
+
+      expect(buttons.every(button => button !== null)).withContext("the header's three tooltipped buttons").toBeTrue();
+      expect(document.body.classList.contains('bottom-nav-shown')).withContext("the phone's shell, its bottom bar shown").toBeTrue();
+      expect(header.getBoundingClientRect().top).withContext("the header's top, the page unscrolled").toBe(0);
+      expect(held()).withContext('the three tooltips disabled, the header never yet away').toEqual([false, false, false]);
+      expect(scroller.scrollHeight - scroller.clientHeight)
+        .withContext("the page's scroll, px, against the four steps down this case takes")
+        .toBeGreaterThanOrEqual(STEP * (TOOLTIPPED.length + 1));
+
+      await scrollAway('a scroll down past 64px');
+      const utility = document.createElement('div');
+      utility.className = 'hidden';
+      document.body.appendChild(utility);
+      const utilityDisplay = getComputedStyle(utility).display;
+      utility.remove();
+      expect(utilityDisplay).withContext("the display the page's global stylesheet gives the class hidden").toBe('none');
+      expect(header.classList.contains('hidden')).withContext('the off-screen header, marked hidden').toBeFalse();
+      expect(header.getAttribute('style')).withContext("the off-screen header's inline style").toBeNull();
+      expect(getComputedStyle(header).display).withContext("the off-screen header's computed display").toBe('block');
+      expect(held()).withContext('the three tooltips disabled, the header away').toEqual([true, true, true]);
+
+      for (const [index, [name, , words]] of TOOLTIPPED.entries()) {
+        const button = buttons[index]!;
+        let early = '';
+        TestBed.inject(FocusMonitor).focusVia(button, 'keyboard');
+        expect(document.activeElement === button).withContext(`${name}: focus took`).toBeTrue();
+        expect(button.matches(':focus-visible')).withContext(`${name}: the focus indicator shows, as after a key press`).toBeTrue();
+        await waitFor(
+          `${name}: the header back at rest with one tooltip open`,
+          () => {
+            const open = surfaces();
+            const top = header.getBoundingClientRect().top;
+            if (open.length > 0 && top < 0) early = `a tooltip at ${open[0].getBoundingClientRect().top} with the header's top at ${top}`;
+            return !header.classList.contains('scrolled-away') && top === 0 && open.length === 1 && open[0].getBoundingClientRect().height > 0;
+          },
+          15000,
+          state
+        );
+        expect(early).withContext(`${name}: a tooltip open before the header had come to rest`).toBe('');
+        expect(scroller.scrollTop).withContext(`${name}: the page, still scrolled as it was when focus came`).toBe(down);
+        expect(held()).withContext(`${name}: the three tooltips disabled, the header at rest`).toEqual([false, false, false]);
+        const tip = surfaces()[0].getBoundingClientRect();
+        const at = button.getBoundingClientRect();
+        expect(squeezed(surfaces()[0])).withContext(`${name}: the tooltip's words`).toBe(words);
+        expect(at.top).withContext(`${name}: the button's top, the header back on screen`).toBeGreaterThanOrEqual(0);
+        expect(tip.top).withContext(`${name}: the tooltip's top against its button's foot at ${at.bottom}`).toBeGreaterThanOrEqual(at.bottom);
+        expect(tip.left).withContext(`${name}: the tooltip's near edge, inside the window`).toBeGreaterThanOrEqual(0);
+        expect(tip.right).withContext(`${name}: the tooltip's far edge, inside the window`).toBeLessThanOrEqual(document.documentElement.clientWidth);
+        const hit = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
+        expect(button.contains(hit))
+          .withContext(`${name}: the element at the button's centre is the button or its content, and it is ${hit?.className}`)
+          .toBeTrue();
+
+        button.blur();
+        await scrollAway(`${name}: a further scroll down once focus has left`);
+        expect(held()).withContext(`${name}: the three tooltips disabled, the header away again`).toEqual([true, true, true]);
+      }
+    },
+    CASE_TIMEOUT
+  );
 });

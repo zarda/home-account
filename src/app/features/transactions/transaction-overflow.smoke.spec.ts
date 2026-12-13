@@ -2,7 +2,8 @@
  * A transaction whose every field is too long, on the real transactions page, with the real router,
  * the real stylesheets and the Firebase emulators behind the page's reads. The unit specs measure a
  * row alone; these cases measure the page it lives on: the card that clips it, the scroll container
- * that pages it, and the chrome around both.
+ * that pages it, and the chrome around both. With them, the filters' Custom on that page: each of
+ * its three pickers opens under it (#595).
  */
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -25,7 +26,15 @@ import { MatDialog } from '@angular/material/dialog';
 import { routes } from '../../app.routes';
 import { AuthService } from '../../core/services/auth.service';
 import { CurrencyService } from '../../core/services/currency.service';
-import { MockAuthService, createMockUser, keepTheThemeWhereFound, provideNoMotion } from '../../core/services/testing';
+import { TranslationService } from '../../core/services/translation.service';
+import {
+  MockAuthService,
+  catalogTranslator,
+  createMockUser,
+  keepTheThemeWhereFound,
+  pressKey,
+  provideNoMotion
+} from '../../core/services/testing';
 import { silenceFirebaseWarnings } from '../../core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from '../../core/services/testing/provider-keys';
 
@@ -397,6 +406,91 @@ describe('Transaction overflow (emulator smoke test)', () => {
       await new Promise(resolve => setTimeout(resolve, 500));
       harness.fixture.destroy();
       await new Promise(resolve => setTimeout(resolve, 300));
+    },
+    SPEC_TIMEOUT
+  );
+
+  it(
+    "opens each of Custom's three pickers under Custom on the real page, the pane's top on Custom's foot and its left edge on Custom's, with the shell lifted until Custom stands at the window's top, where a window this short has a calendar's room",
+    async () => {
+      mockAuth.setMockUser(createMockUser(uid));
+      const say = catalogTranslator('en', { strict: true });
+      spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator('en'));
+      const harness = await RouterTestingHarness.create();
+      const flush = (): void => harness.detectChanges();
+
+      try {
+        await harness.navigateByUrl('/transactions?showAll=true');
+        await waitFor(
+          "the filters' Custom over a first page of rows",
+          () =>
+            !!document.querySelector('app-transaction-filters .custom-btn') &&
+            document.querySelectorAll('.table-row, app-transaction-row').length > 0,
+          flush
+        );
+        const shell = document.querySelector<HTMLElement>('app-main-layout')!;
+        const scroller = document.querySelector<HTMLElement>('.main-container')!;
+        const custom = document.querySelector<HTMLButtonElement>('app-transaction-filters .custom-btn')!;
+
+        shell.style.transform = `translateY(${-custom.getBoundingClientRect().top}px)`;
+        expect(custom.getBoundingClientRect().top).withContext("Custom's top, px, on the window's once the shell is lifted").toBeCloseTo(0, 0);
+        expect(scroller.scrollTop).withContext('the page, not scrolled').toBe(0);
+
+        for (const [picker, entry] of [
+          ['day', say('transactions.pickDay')],
+          ['month', say('dashboard.selectMonth')],
+          ['year', say('dashboard.selectYear')]
+        ] as const) {
+          custom.focus();
+          pressKey(custom, 'Enter', { legacyKeyCode: true });
+          harness.detectChanges();
+          TestBed.tick();
+          expect(custom.getAttribute('aria-expanded')).withContext(`the ${picker} picker: Custom's menu, open`).toBe('true');
+          const item = Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-menu-panel .mat-mdc-menu-item')).find(
+            each => each.querySelector(':scope > span')?.textContent?.trim() === entry
+          );
+          if (!item) throw new Error(`Custom's menu has no ${entry}`);
+          item.focus();
+          pressKey(item, 'Enter', { legacyKeyCode: true });
+          await waitFor(
+            `the ${picker} picker's calendar, with focus in it and the menu gone`,
+            () => !!document.activeElement?.closest('.mat-datepicker-content') && !document.querySelector('.mat-mdc-menu-panel'),
+            flush
+          );
+
+          const pane = document.querySelector('.mat-datepicker-content')!.closest<HTMLElement>('.cdk-overlay-pane')!;
+          const at = pane.getBoundingClientRect();
+          const by = custom.getBoundingClientRect();
+          const { clientWidth, clientHeight } = document.documentElement;
+          const reading = `pane ${at.left},${at.top} ${at.width}x${at.height}; Custom ${by.left},${by.top} ${by.width}x${by.height}; window ${clientWidth}x${clientHeight}`;
+          expect(by.bottom + at.height)
+            .withContext(`the ${picker} picker: a pane under Custom, inside the height the overlay counts as its room, the window's less its 8px margin twice, which this case needs (${reading})`)
+            .toBeLessThanOrEqual(clientHeight - 16);
+          expect(by.left + at.width)
+            .withContext(`the ${picker} picker: a pane from Custom's left edge, inside the width the overlay counts as its room, the window's less its 8px margin twice, which this case needs (${reading})`)
+            .toBeLessThanOrEqual(clientWidth - 16);
+          expect(at.top).withContext(`the ${picker} picker: the pane's top, on Custom's foot (${reading})`).toBeCloseTo(by.bottom, 0);
+          expect(at.left).withContext(`the ${picker} picker: the pane's left edge, on Custom's (${reading})`).toBeCloseTo(by.left, 0);
+          expect(at.right).withContext(`the ${picker} picker: the pane's right edge, inside the window (${reading})`).toBeLessThanOrEqual(clientWidth);
+          expect([at.left, at.top])
+            .withContext(`the ${picker} picker: the pane, off the window's top corner, where an origin with no box left it (${reading})`)
+            .not.toEqual([0, 0]);
+
+          document.querySelector<HTMLElement>('.cdk-overlay-backdrop')?.click();
+          await waitFor(`the ${picker} picker, closed`, () => !document.querySelector('.mat-datepicker-content'), flush);
+          expect(document.activeElement === custom)
+            .withContext(`the ${picker} picker: focus, back on Custom once it has closed`)
+            .toBeTrue();
+          expect(scroller.scrollTop).withContext(`the ${picker} picker: the page, still not scrolled`).toBe(0);
+        }
+
+        await TestBed.inject(CurrencyService).ensureRatesLoaded();
+        await new Promise(resolve => setTimeout(resolve, 500));
+      } finally {
+        document.querySelector<HTMLElement>('.cdk-overlay-backdrop')?.click();
+        harness.fixture.destroy();
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
     },
     SPEC_TIMEOUT
   );

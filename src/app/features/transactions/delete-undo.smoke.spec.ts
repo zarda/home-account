@@ -4,7 +4,9 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { MediaMatcher } from '@angular/cdk/layout';
 import { MatDialog } from '@angular/material/dialog';
+import { BehaviorSubject } from 'rxjs';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import {
   getAuth,
@@ -65,16 +67,20 @@ import { matchesTransactionWhere } from '../../core/utils/transaction-query.util
 import { Transaction, UNDO_WINDOW_SECONDS, effectiveUndoWindowMs } from '../../models';
 import { ledgerCopyPath } from '../../models/household-ledger.model';
 import {
+  FakeMediaMatcher,
   FakeNotice,
   MockAuthService,
+  catalogTranslator,
   createMockUser,
   createTranslationStub,
   emulatorCustomToken,
   getDocumentAsOwner,
   keepTheThemeWhereFound,
   listDocumentIdsAsOwner,
+  pinToggleFace,
   pressKey,
-  provideNoMotion
+  provideNoMotion,
+  textLines
 } from '../../core/services/testing';
 import { silenceFirebaseWarnings } from '../../core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from '../../core/services/testing/provider-keys';
@@ -182,9 +188,14 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
    * on its first entry, End moves to Delete, Enter opens the real confirm,
    * and Enter on the confirm's Delete closes it. A synthetic Tab moves no
    * focus, so the one move a reader makes with Tab, onto the confirm's
-   * Delete, is a focus call.
+   * Delete, is a focus call. `answers` are the confirm's two buttons as the
+   * page words them: the catalog's keys, which this run renders, unless a
+   * case reads the page in a catalog's words.
    */
-  async function deleteByKeyboard(id: string): Promise<void> {
+  async function deleteByKeyboard(
+    id: string,
+    answers: readonly [string, string] = ['common.cancel', 'common.delete']
+  ): Promise<void> {
     const trigger = menuButton(id);
     if (!trigger) throw new Error(`No menu button on row ${id}`);
     trigger.focus();
@@ -207,7 +218,7 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
     const buttons = Array.from(confirm.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button'));
     expect(buttons.map(button => button.textContent?.trim()))
       .withContext("the confirm's two answers")
-      .toEqual(['common.cancel', 'common.delete']);
+      .toEqual([...answers]);
     const yes = buttons[1];
     if (!yes) throw new Error("No Delete in the confirm");
     yes.focus();
@@ -228,9 +239,10 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
    * the TestBed up as the first case does: the real routes, the app's own dialogs, and the mock user's
    * id the emulator uid, so users/{uid}/… reads pass the isOwner rules. The module is kept alive after
    * the case, since a Firestore timer that fires into a torn-down injector crashes with NG0205;
-   * afterEach makes any waiting delete real and deletes the client.
+   * afterEach makes any waiting delete real and deletes the client. `extra` are providers a case
+   * adds of its own, a window's width among them.
    */
-  async function bringOnline(name: string): Promise<{ firestore: Firestore; uid: string }> {
+  async function bringOnline(name: string, extra: Provider[] = []): Promise<{ firestore: Firestore; uid: string }> {
     const app = initializeApp(
       {
         apiKey: 'fake-api-key',
@@ -262,7 +274,8 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
         { provide: Firestore, useValue: firestore },
         { provide: Auth, useValue: auth },
         { provide: Storage, useValue: storage },
-        { provide: AuthService, useValue: mockAuth }
+        { provide: AuthService, useValue: mockAuth },
+        ...extra
       ],
       teardown: { destroyAfterEach: false }
     });
@@ -878,6 +891,89 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
       expect(again.defaultPrevented)
         .withContext('a second Ctrl+Z, with no delete waiting, left to the browser')
         .toBeFalse();
+    },
+    SPEC_TIMEOUT
+  );
+
+  /** The name of the long row: a URL whose longest unbroken piece no line of a 320px window's notice holds. */
+  const LONG_URL = 'https://example.com/billing/invoices/2026-11/receipt-000184.pdf';
+
+  /** An element as a failure names it: its tag and its classes. */
+  const nameOf = (node: Element | null): string =>
+    node ? `${node.tagName.toLowerCase()}${[...node.classList].map(each => `.${each}`).join('')}` : 'nothing';
+
+  it(
+    "keeps the notice for a deleted row named by a long URL, and its Undo, inside a 320px window on a phone's page, where a tap where Undo stands brings the row back",
+    async () => {
+      const { firestore, uid } = await bringOnline('delete-undo-long-notice', [
+        { provide: MediaMatcher, useValue: new FakeMediaMatcher(new BehaviorSubject<number>(320)) }
+      ]);
+      spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator('en'));
+      const groceries = await addCategory(firestore, uid, 'Groceries', 'expense', 0);
+      const [newerId, ownId] = await seedRows(firestore, uid, [
+        { type: 'expense', categoryId: groceries, minutesAgo: 1, description: 'Blue Bottle Coffee' },
+        { type: 'expense', categoryId: groceries, minutesAgo: 2, description: LONG_URL }
+      ]);
+      const rowPath = `users/${uid}/transactions/${ownId}`;
+
+      const routed = await RouterTestingHarness.create();
+      harness = routed;
+      await routed.navigateByUrl('/transactions?showAll=true');
+      const rows = (): string => `rows ${JSON.stringify(rowIds())}`;
+      await waitFor(
+        'the two rows, newest first',
+        () => rowIds().join() === [newerId, ownId].join() && !!menuButton(ownId),
+        rows,
+        15000
+      );
+      expect(document.body.classList.contains('bottom-nav-shown'))
+        .withContext("the shell, with a phone's bar under the page")
+        .toBeTrue();
+
+      await deleteByKeyboard(ownId, ['Cancel', 'Delete']);
+      await waitFor('the row gone, and its Undo offered', () => !rowIds().includes(ownId) && !!undoButton(), rows);
+      const undo = undoButton()!;
+      const container = undo.closest<HTMLElement>('.mat-mdc-snack-bar-container')!;
+      const pane = container.closest<HTMLElement>('.cdk-overlay-pane');
+      const wrapper = container.closest<HTMLElement>('.cdk-global-overlay-wrapper');
+      const label = container.querySelector<HTMLElement>('.mdc-snackbar__label');
+      if (!pane || !wrapper || !label) throw new Error("The notice has no pane, no overlay wrapper or no label");
+      expect(label.textContent)
+        .withContext("the notice's words, which name the row by its URL")
+        .toContain(LONG_URL);
+      expect(pane.classList.contains('mat-mdc-snack-bar-handset'))
+        .withContext("the notice's pane, which Material marks as a handset's at a phone's width")
+        .toBeTrue();
+
+      wrapper.style.width = '320px';
+      wrapper.style.overflow = 'hidden';
+      pinToggleFace(wrapper);
+      routed.detectChanges();
+
+      const edge = wrapper.getBoundingClientRect();
+      const box = container.getBoundingClientRect();
+      const action = undo.getBoundingClientRect();
+      expect(edge.width).withContext("the window's width, as the wrapper holds it").toBe(320);
+      expect(textLines(label)).withContext("the lines the notice's words take").toBeGreaterThan(1);
+      expect(box.left).withContext("the notice's left edge, inside the window's").toBeGreaterThanOrEqual(edge.left);
+      expect(box.right).withContext("the notice's right edge, inside the window's").toBeLessThanOrEqual(edge.right);
+      expect(action.left).withContext("Undo's left edge, inside the notice's").toBeGreaterThanOrEqual(box.left);
+      expect(action.right).withContext("Undo's right edge, inside the window's").toBeLessThanOrEqual(edge.right);
+      expect(action.width).withContext("Undo's width, px").toBeGreaterThan(0);
+
+      const landsOn = document.elementFromPoint(action.left + action.width / 2, action.top + action.height / 2);
+      expect(!!landsOn && undo.contains(landsOn))
+        .withContext(`a tap at the centre of Undo, which lands on ${nameOf(landsOn)}`)
+        .toBeTrue();
+      expect(await getDocumentAsOwner(rowPath)).withContext('the row, still stored while Undo is offered').not.toBeNull();
+      (landsOn as HTMLElement | null)?.click();
+
+      await waitFor('the row back', () => rowIds().join() === [newerId, ownId].join(), rows);
+      await TestBed.inject(NgZone).run(() => pendingDelete!.flush());
+      await waitFor('the notice, taken down by Undo', () => !undoButton());
+      expect(await getDocumentAsOwner(rowPath))
+        .withContext('the row in the emulator, after the tap on Undo and a flush')
+        .not.toBeNull();
     },
     SPEC_TIMEOUT
   );
