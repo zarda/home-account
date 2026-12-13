@@ -1189,7 +1189,7 @@
   },
   "aiSearch": {
     "title": "智慧搜尋",
-    "placeholder": "詢問你的交易…",
+    "questionLabel": "詢問你的交易",
     "searchAction": "搜尋",
     "examplesHint": "試試：「上個月買菜花了多少錢」或「3月超過50美元的交易」",
     "interpreting": "正在解讀你的問題…",

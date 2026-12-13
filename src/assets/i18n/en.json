@@ -1279,7 +1279,7 @@
   },
   "aiSearch": {
     "title": "Smart Search",
-    "placeholder": "Ask about your transactions…",
+    "questionLabel": "Ask about your transactions",
     "searchAction": "Search",
     "examplesHint": "Try: \"how much did I spend on groceries last month\" or \"transactions over $50 in March\"",
     "interpreting": "Interpreting your question…",

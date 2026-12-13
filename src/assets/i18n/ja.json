@@ -1189,7 +1189,7 @@
   },
   "aiSearch": {
     "title": "スマート検索",
-    "placeholder": "取引について質問…",
+    "questionLabel": "取引について質問",
     "searchAction": "検索",
     "examplesHint": "例: 「先月の食料品にいくら使った？」「3月の50ドル以上の取引」",
     "interpreting": "質問を解釈しています…",
