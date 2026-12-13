@@ -7,7 +7,7 @@ import { environment } from '../../../environments/environment';
  * Analytics is gated on the *shape* of the value rather than on its presence,
  * because every placeholder in this repository is a non-empty string: the two
  * committed templates ship 'YOUR_MEASUREMENT_ID', and CI writes 'ci-stub' into
- * both generated environment files (.github/workflows/ci.yml). A presence test
+ * both generated environment files (.github/actions/setup/action.yml). A presence test
  * would let a placeholder build inject gtag and open a dynamic-config request
  * against a property that does not exist — and would make the unit suite talk
  * to the network.

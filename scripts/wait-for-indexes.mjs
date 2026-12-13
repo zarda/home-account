@@ -42,7 +42,7 @@
  * exercises the pure classification and deadline math, signs and verifies a
  * throwaway assertion, and then drives the real main() as a child process
  * against a node:http stub bound to 127.0.0.1 — the whole token-and-poll
- * loop, offline, with real exit codes. The ci job runs that self-test; the
+ * loop, offline, with real exit codes. CI's static lane runs that self-test; the
  * live proof is the next merge that deploys.
  */
 

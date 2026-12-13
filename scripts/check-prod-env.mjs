@@ -6,9 +6,10 @@
  *
  * Nothing else can make that drift visible: the secret lives only inside
  * GitHub, the file it produces is gitignored on purpose (it holds
- * production Firebase keys), and the ci job's own stand-in for the same
- * path (its "Create local environment stubs" step, ci.yml) never touches
- * the real secret. Two failure modes this closes:
+ * production Firebase keys), and CI's own stand-in for the same path (the
+ * "Create local environment stubs" step of .github/actions/setup, which
+ * every lane of ci.yml runs) never touches the real secret. Two failure
+ * modes this closes:
  *   - the local file is edited and `gh secret set` is forgotten — the next
  *     deploy would go on shipping whatever the secret still held.
  *   - `gh secret set` runs but `--write` and the digest commit do not — the
@@ -31,11 +32,12 @@
  * recomputes and overwrites the committed digest from the real local file;
  * it is a human step run after `gh secret set`, never invoked by CI.
  *
- * The ci job's stub step writes a placeholder to this same path, so the
- * compare would fail there by construction; the ci job runs `--self-test`
- * only, grouped with the firebase-tools major check. deploy-web runs the
- * full `--self-test && ` compare ahead of the production build, so a
- * drifted secret fails in seconds instead of after a full Angular build.
+ * The setup action's stub step writes a placeholder to this same path, so
+ * the compare would fail in a lane by construction; the static lane runs
+ * `--self-test` only, grouped with the firebase-tools major check.
+ * deploy-web runs the full `--self-test && ` compare ahead of the
+ * production build, so a drifted secret fails in seconds instead of after
+ * a full Angular build.
  *
  * `--self-test` exercises normalize/digestOf/evaluateDigests directly and
  * also spawns this file as a real child process (node:child_process
