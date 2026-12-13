@@ -316,9 +316,9 @@ app-category-chip {
   overflow-wrap: anywhere;
 
   mat-icon {
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
+    font-size: var(--text-xl);
+    width: 1em;
+    height: 1em;
   }
 }
 

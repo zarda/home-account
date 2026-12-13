@@ -66,11 +66,12 @@
  *   - Every `template:` and `styles:` string, quoted or in backticks, in a
  *     file that declares a `@Component` is read as the template or
  *     stylesheet it is, a file's second component included.
- *   - The sizes that are in px on purpose are frozen by name in two tables,
- *     KEPT and DUE_TO_MOVE, each row with its reason, the way
- *     check-opacity.mjs freezes a fade: a count may only go down, and
- *     staleness fails in both directions, so a repair edits this file in
- *     the same commit.
+ *   - A size in px that the tree holds is recorded by name in one of two
+ *     tables, each row with its reason, the way check-opacity.mjs freezes a
+ *     fade: KEPT for the sizes that are in px on purpose, and DUE_TO_MOVE
+ *     for those a repair has yet to reach, which holds no row once that
+ *     repair is done. A count may only go down, and staleness fails in both
+ *     directions, so a repair edits this file in the same commit.
  *
  * What it deliberately cannot see:
  *   - A size that arrives from elsewhere: `font-size: var(--x)` under a name
@@ -151,37 +152,16 @@ const KEPT = {
 };
 
 /**
- * Glyphs that stand beside words, in px for now and due to move to the type
- * scale (#570): at text size 1.3 the words beside each grow and the glyph
- * does not. They are recorded so that the gate could land before the repair,
- * and the ratchet is what ends the record: a rule that takes a rem, an em or
- * a step of the scale leaves its row stale, so the commit that converts it
- * deletes the row. One row a rule, and nothing is added here.
+ * Sizes in px that are due to move to the type scale and have not moved
+ * yet, recorded so that a gate can stand before its repair is finished. It
+ * holds no row: the sixteen glyphs beside words that #570 found were
+ * recorded here when the gate landed, each took a step of the scale or a
+ * rem, and the commit that converted a rule deleted its row, as the ratchet
+ * asks (a rule with no px size left makes its row stale). A later repair
+ * too large for one commit is staged the same way: one row a rule, each
+ * deleted by the commit that converts it, and no row for a size that is new.
  */
-const DUE_TO_MOVE = {
-  'src/app/features/ai/import/transaction-preview-table/transaction-preview-table.component.scss': {
-    '.duplicate-badge .duplicate-clear mat-icon': {
-      hits: 1,
-      reason: "the clear glyph in a row's duplicate badge, 16px",
-    },
-    '.currency-chip .chip-caret': { hits: 1, reason: "the caret after a row's currency code, 18px" },
-    '.recurring-link mat-icon': { hits: 1, reason: "the glyph before a row's recurring link's words, 16px" },
-    '.extra-remove mat-icon, .extra-country mat-icon': {
-      hits: 1,
-      reason: "the glyph in a row's remove, change and country buttons, 16px in a 20px box",
-    },
-    '.verify-flag': { hits: 1, reason: "the verify flag beside a row's value, 16px" },
-  },
-  'src/app/shared/layout/bottom-nav/bottom-nav.component.scss': {
-    '.icon-pill mat-icon': { hits: 1, reason: "a bottom bar link's glyph above its label, 22px in the pill" },
-  },
-  'src/app/shared/components/transaction-row/transaction-row.component.scss': {
-    '.swipe-action mat-icon': { hits: 1, reason: "a phone row's swipe glyph above its word, 20px" },
-  },
-  'src/app/shared/components/stat-card/stat-card.component.scss': {
-    '.delta-chip mat-icon': { hits: 1, reason: "the arrow before a stat card's change, 14px" },
-  },
-};
+const DUE_TO_MOVE = {};
 
 /** A row of either table: a positive integer hit count and a non-empty reason. */
 export function allowedRowValid(row) {
@@ -218,6 +198,21 @@ export function joined(...tables) {
 
 /** Every recorded row, KEPT and DUE_TO_MOVE joined: the table the ratchet reads. */
 const ALLOWED = joined(KEPT, DUE_TO_MOVE);
+
+/**
+ * How many sizes the two tables record, as the scanner's first line says it.
+ * A table with no row reads `none`, which is how DUE_TO_MOVE stands between
+ * one staged repair and the next.
+ */
+export function recordedSummary(kept, due) {
+  const count = (table) => rowsOf(table).reduce((sum, row) => sum + row.hits, 0);
+  const staying = count(kept);
+  const moving = count(due);
+  return (
+    `${staying + moving} recorded: ${staying} that stay, ` +
+    `${moving === 0 ? 'none' : moving} due to move to the type scale`
+  );
+}
 
 /**
  * An unquoted `url(…)` that closes on its own line, read from where a `url`
@@ -937,11 +932,9 @@ function run() {
   }
 
   const findings = ratchet(byFile, ALLOWED);
-  const recorded = (table) => rowsOf(table).reduce((sum, row) => sum + row.hits, 0);
   console.log(
     `Checked ${stylesheets} stylesheets and ${templates} templates, inline ones included, for font sizes ` +
-      `set in px (${recorded(ALLOWED)} recorded: ${recorded(KEPT)} that stay, ${recorded(DUE_TO_MOVE)} due to ` +
-      `move to the type scale).`
+      `set in px (${recordedSummary(KEPT, DUE_TO_MOVE)}).`
   );
 
   if (findings.length > 0) {
@@ -1410,6 +1403,16 @@ function selfTest() {
     'two groups that share a file keep both rules',
     joined({ 'a.scss': { '.a': ROW } }, { 'a.scss': { '.b': ROW }, 'b.scss': { '.c': ROW } }),
     { 'a.scss': { '.a': ROW, '.b': ROW }, 'b.scss': { '.c': ROW } }
+  );
+  check(
+    'the summary counts each group by its hits',
+    recordedSummary({ 'a.scss': { '.a': { ...ROW, hits: 2 } } }, { 'a.scss': { '.b': ROW }, 'b.scss': { '.c': ROW } }),
+    '4 recorded: 2 that stay, 2 due to move to the type scale'
+  );
+  check(
+    'the summary of a group with no row says none',
+    recordedSummary({ 'a.scss': { '.a': ROW } }, {}),
+    '1 recorded: 1 that stay, none due to move to the type scale'
   );
 
   let failed = 0;
