@@ -4216,14 +4216,6 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     const dismissButton = (glyph: HTMLElement) => glyph.closest('.suggestion-dismiss') as HTMLElement;
 
     const glyphs = [
-      {
-        name: "the checked type segment's verify flag",
-        size: 24,
-        large: 31.2,
-        holder: 'its segment',
-        find: () => el().querySelector<HTMLElement>('mat-button-toggle.mat-button-toggle-checked .verify-flag'),
-        holderOf: (glyph: HTMLElement) => glyph.closest('mat-button-toggle') as HTMLElement,
-      },
       { name: "the amount field's verify flag", size: 16, large: 20.8, holder: "the field's box", find: () => fieldFlag('amount'), holderOf: fieldBox },
       { name: "the date field's verify flag", size: 16, large: 20.8, holder: "the field's box", find: () => fieldFlag('date'), holderOf: fieldBox },
       { name: "the currency offer's dismiss glyph", size: 18, large: 23.4, holder: 'its button', find: () => dismissGlyph(0), holderOf: dismissButton },

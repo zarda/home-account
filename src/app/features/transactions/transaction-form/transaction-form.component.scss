@@ -270,12 +270,6 @@
   margin-right: 8px;
 }
 
-.type-button .verify-flag {
-  font-size: var(--text-2xl);
-  width: 1em;
-  height: 1em;
-}
-
 .type-button span {
   font-weight: 500;
 }
@@ -442,12 +436,15 @@ mat-option > mat-icon {
 }
 
 .verify-flag {
-  font-size: var(--text-base);
-  width: 1em;
-  height: 1em;
   color: var(--color-warning-text);
   cursor: help;
   flex-shrink: 0;
+}
+
+mat-form-field .verify-flag {
+  font-size: var(--text-base);
+  width: 1em;
+  height: 1em;
 }
 
 .suggestion-dismiss {
