@@ -201,6 +201,11 @@ are read one after the other so that they cannot share a name.
 - **The insight card takes keys of its own.** `insights.showTransactionsFor`,
   which the recurring list keeps, reads `顯示「{{name}}」的交易` in tc and
   splits the toggle's *顯示交易*; the new keys read `顯示交易：「{{name}}」`.
+  *Amended by
+  [0240](0240-a-recurring-rows-text-opens-its-payments.md):
+  the recurring list no longer keeps it. The key left the three catalogs
+  with the button it named, and a group's row is opened by its own
+  text.*
 
 ### A control is named in every state of its blocks
 
