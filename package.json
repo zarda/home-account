@@ -42,6 +42,7 @@
     "icon-labels:check": "node scripts/check-icon-labels.mjs --self-test && node scripts/check-icon-labels.mjs",
     "adr-index:check": "node scripts/check-adr-index.mjs --self-test && node scripts/check-adr-index.mjs",
     "lanes:check": "node scripts/check-lanes.mjs --self-test",
+    "suites:check": "node scripts/suites-needed.mjs --self-test",
     "cap:sync": "npx cap sync",
     "cap:ios": "npx cap open ios",
     "build:ios": "ng build --configuration=production-local && npx cap sync ios",
