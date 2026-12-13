@@ -873,7 +873,7 @@ describe('CategoryBreakdownComponent', () => {
     }
   });
 
-  describe("a row's header and its name, closed in a 232 or 326px tab in each catalog's words and under the rules from 768px, open at Material's 64px (real template, with the real chip)", () => {
+  describe("a row's header and its name, closed in a 232 or 326px tab in each catalog's words and under the rules from 768px, open at the height its name needs and never under 64px (real template, with the real chip)", () => {
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
     const WIDE = 'min-width: 768px';
     let realFixture: ComponentFixture<CategoryBreakdownComponent>;
@@ -980,6 +980,46 @@ describe('CategoryBreakdownComponent', () => {
 
     const headerOf = (panel: HTMLElement) => panel.querySelector('mat-expansion-panel-header') as HTMLElement;
     const nameOf = (panel: HTMLElement) => panel.querySelector('.category-name') as HTMLElement;
+    const heightOf = (element: HTMLElement) => element.getBoundingClientRect().height;
+
+    /**
+     * Opens `panel`, one of `panels`, which closes whichever of them was open
+     * (the accordion keeps one), and fails unless its header then says so.
+     */
+    function openRow(panels: HTMLElement[], panel: HTMLElement): void {
+      realFixture.debugElement.queryAll(By.css('mat-expansion-panel'))[panels.indexOf(panel)].componentInstance.open();
+      realFixture.detectChanges();
+      expect(headerOf(panel).getAttribute('aria-expanded')).withContext(`${nameOf(panel).textContent?.trim()}: open`).toBe('true');
+    }
+
+    /**
+     * The px a header adds to the height of its name's lines: its own padding
+     * above and below, and the name's margin above and below, as computed.
+     */
+    function roomAround(panel: HTMLElement): number {
+      const header = getComputedStyle(headerOf(panel));
+      const name = getComputedStyle(nameOf(panel));
+      return [header.paddingTop, header.paddingBottom, name.marginTop, name.marginBottom].reduce((sum, px) => sum + parseFloat(px), 0);
+    }
+
+    /**
+     * Opens each row in turn and fails unless its header is then its name's
+     * lines and `room` px above and below them, or 64px where those are less,
+     * `room` being half of what the header's padding and the name's margin
+     * come to as computed.
+     */
+    function expectEachOpenRowTheHeightItsNameNeeds(panels: HTMLElement[], room: number): void {
+      for (const panel of panels) {
+        openRow(panels, panel);
+        const label = `${nameOf(panel).textContent?.trim()}, open`;
+        expect(roomAround(panel))
+          .withContext(`${label}: the header's padding and the name's margin, above and below together, px`)
+          .toBe(2 * room);
+        expect(heightOf(headerOf(panel)))
+          .withContext(`${label}: the header its name's lines and ${room}px above and below them, or 64px`)
+          .toBeCloseTo(Math.max(64, heightOf(nameOf(panel)) + roomAround(panel)), 0);
+      }
+    }
 
     /**
      * Fails unless some row's name wraps and some row's keeps one line, and
@@ -1031,15 +1071,13 @@ describe('CategoryBreakdownComponent', () => {
     }
 
     for (const [tabWidth, scale] of [[232, '1.3'], [326, '1']] as const) {
-      it(`keeps an open row's header at Material's 64px in a ${tabWidth}px tab, in en at text size ${scale}`, async () => {
+      it(`an open row's header is the height its name needs and never under 64px in a ${tabWidth}px tab, in en at text size ${scale}`, async () => {
         const panels = await layOut(tabWidth, 'en', scale);
         const tea = panels[panels.length - 1];
         expect(nameOf(tea).textContent?.trim()).withContext('the last panel').toBe('Tea (1)');
-        realFixture.debugElement.queryAll(By.css('mat-expansion-panel'))[panels.length - 1].componentInstance.open();
-        realFixture.detectChanges();
 
-        expect(headerOf(tea).getAttribute('aria-expanded')).withContext('open').toBe('true');
-        expect(headerOf(tea).getBoundingClientRect().height).withContext("the open header's height").toBeCloseTo(64, 0);
+        expectEachOpenRowTheHeightItsNameNeeds(panels, 8);
+        expect(heightOf(headerOf(tea))).withContext("a one-line name's open header").toBeCloseTo(64, 0);
       });
     }
 
