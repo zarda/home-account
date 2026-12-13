@@ -22,13 +22,18 @@ import { FeedbackEntry } from '../../models';
 import {
   AUDIT_SCHEMES,
   accessibleName,
+  atExtraLarge,
   catalogTranslator,
   closeEveryDialog,
   computedAs,
   createTranslationStub,
   echoTranslation,
   expectEachContrastScored,
+  expectGlyphSquare,
+  expectIconCentred,
+  expectIconHeld,
   expectPainted,
+  overflowOf,
   provideNoMotion,
   runAxe,
   settleAnimations,
@@ -366,6 +371,47 @@ describe('AboutComponent', () => {
     expect(item.querySelector('.feedback-item-message')?.textContent)
       .toContain('a widget would be nice');
     expect(item.querySelector('.feedback-item-date')?.textContent).toContain('2026-08-15');
+  });
+
+  describe("a sent entry's delete glyph, as the text size grows", () => {
+    const sent: FeedbackEntry = {
+      id: 'f1',
+      userId: 'user-1',
+      category: 'idea',
+      message: 'a widget would be nice',
+      appVersion: packageJson.version,
+      platform: 'web',
+      locale: 'en',
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    };
+    const button = () => (fixture.nativeElement as HTMLElement).querySelector('.feedback-item-delete') as HTMLElement;
+    const glyph = () => button().querySelector('mat-icon') as HTMLElement;
+
+    beforeEach(() => {
+      mockFeedback.watchOwn.and.returnValue(of([sent]));
+      fixture = TestBed.createComponent(AboutComponent);
+      fixture.detectChanges();
+    });
+
+    it('draws it in an 18px square at the default text size and 1.3 times it at Extra large', () => {
+      expectGlyphSquare(glyph(), 18, 'default text size');
+
+      atExtraLarge(fixture);
+
+      expectGlyphSquare(glyph(), 23.4, 'Extra large');
+    });
+
+    it('keeps the delete button its 32px square at Extra large, the glyph whole in its middle', () => {
+      const atDefault = overflowOf(button());
+
+      atExtraLarge(fixture);
+
+      const box = button().getBoundingClientRect();
+      expect([box.width, box.height]).withContext("the button's box, px").toEqual([32, 32]);
+      expectIconHeld(button(), glyph(), 'Extra large', atDefault);
+      expectIconCentred(button(), glyph(), 'Extra large');
+    });
   });
 
   describe('deleting an entry', () => {

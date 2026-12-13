@@ -26,8 +26,11 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import {
   AUDIT_SCHEMES,
   accessibleName,
+  atExtraLarge,
   catalogTranslationStub,
   catalogTranslator,
+  expectGlyphSquare,
+  expectIconHeld,
   expectOneRule,
   paintedBackground,
   paintedColor,
@@ -339,6 +342,32 @@ describe('SettingsComponent', () => {
         expect(rule.style.paddingLeft).withContext('padding-left').toBe('12px');
         expect(rule.style.paddingRight).withContext('padding-right').toBe('12px');
         expect(rule.style.paddingBottom).withContext('padding-bottom').toBe('20px');
+      }
+    });
+  });
+
+  describe("a panel's glyph beside its title, as the text size grows (real template)", () => {
+    const glyphs = () =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('mat-panel-title .section-icon'));
+
+    beforeEach(async () => {
+      fixture = await createWithRealTemplate();
+      fixture.detectChanges();
+    });
+
+    it('draws each of the three in a 22px square at the default text size and 1.3 times it at Extra large, inside its title and its header', () => {
+      expect(glyphs().map(glyph => glyph.textContent?.trim()))
+        .withContext('the glyphs of Preferences, Dashboard and Categories')
+        .toEqual(['tune', 'dashboard_customize', 'category']);
+      for (const glyph of glyphs()) expectGlyphSquare(glyph, 22, `${glyph.textContent?.trim()}, default text size`);
+
+      atExtraLarge(fixture);
+
+      for (const glyph of glyphs()) {
+        const name = `${glyph.textContent?.trim()}, Extra large`;
+        expectGlyphSquare(glyph, 28.6, name);
+        expectIconHeld(glyph.closest('mat-panel-title') as HTMLElement, glyph, `${name}, in its title`);
+        expectIconHeld(glyph.closest('mat-expansion-panel-header') as HTMLElement, glyph, `${name}, in its header`);
       }
     });
   });

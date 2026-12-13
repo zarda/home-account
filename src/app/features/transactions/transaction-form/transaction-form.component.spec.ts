@@ -61,6 +61,7 @@ import {
   FakeNotice,
   GLYPH_PROBE_COLOURS,
   accessibleName,
+  atExtraLarge,
   catalogTranslationStub,
   channels,
   chooseOption,
@@ -73,12 +74,16 @@ import {
   eachOptionState,
   echoKey,
   echoTranslation,
+  expectGlyphSquare,
+  expectIconCentred,
+  expectIconHeld,
   expectPainted,
   expectTapsWithin,
   expectToken,
   holdsShownWords,
   hoverValue,
   keepThePageWhereFound,
+  overflowOf,
   paintedBackground,
   paintedColor,
   placeholderWidthPx,
@@ -4192,6 +4197,73 @@ describe('TransactionFormComponent, through its own template, its note lens and 
         }
       });
     }
+  });
+
+  describe('its glyphs beside words, as the text size grows (real template)', () => {
+    /** The form with the scan doubting its type, amount and date, and both offers shown: every state that draws one of the glyphs. */
+    function renderDoubtedWithBothOffers(): void {
+      render();
+      component.scanFieldConfidence.set({ type: 0.2, amount: 0.2, date: 0.2 });
+      component.suggestedCurrency.set({ code: 'EUR', reason: 'receipt' } as never);
+      component.suggestedCoordinates.set({ lat: 3, lng: 4 });
+      fixture.detectChanges();
+    }
+
+    const fieldFlag = (name: string) => field(name).closest('mat-form-field')?.querySelector<HTMLElement>('.verify-flag') ?? null;
+    const fieldBox = (glyph: HTMLElement) => glyph.closest('.mat-mdc-text-field-wrapper') as HTMLElement;
+    const dismissGlyph = (index: number) =>
+      el().querySelectorAll<HTMLElement>('.ai-suggestion-container .suggestion-dismiss .mat-icon')[index] ?? null;
+    const dismissButton = (glyph: HTMLElement) => glyph.closest('.suggestion-dismiss') as HTMLElement;
+
+    const glyphs = [
+      {
+        name: "the checked type segment's verify flag",
+        size: 24,
+        large: 31.2,
+        holder: 'its segment',
+        find: () => el().querySelector<HTMLElement>('mat-button-toggle.mat-button-toggle-checked .verify-flag'),
+        holderOf: (glyph: HTMLElement) => glyph.closest('mat-button-toggle') as HTMLElement,
+      },
+      { name: "the amount field's verify flag", size: 16, large: 20.8, holder: "the field's box", find: () => fieldFlag('amount'), holderOf: fieldBox },
+      { name: "the date field's verify flag", size: 16, large: 20.8, holder: "the field's box", find: () => fieldFlag('date'), holderOf: fieldBox },
+      { name: "the currency offer's dismiss glyph", size: 18, large: 23.4, holder: 'its button', find: () => dismissGlyph(0), holderOf: dismissButton },
+      { name: "the location offer's dismiss glyph", size: 18, large: 23.4, holder: 'its button', find: () => dismissGlyph(1), holderOf: dismissButton },
+    ] as const;
+
+    for (const { name, size, large, holder, find, holderOf } of glyphs) {
+      it(`draws ${name} in a square of ${size}px at the default text size and of ${large}px, 1.3 times it, at Extra large, whole inside ${holder}`, () => {
+        renderDoubtedWithBothOffers();
+        const glyph = find();
+        expect(glyph).withContext(name).not.toBeNull();
+        if (!glyph) return;
+        const atDefault = overflowOf(holderOf(glyph));
+        expectGlyphSquare(glyph, size, 'default text size');
+
+        atExtraLarge(fixture);
+
+        expect(large / size).withContext('the two sizes this case holds, one against the other').toBeCloseTo(1.3, 5);
+        expectGlyphSquare(glyph, large, 'Extra large');
+        expectIconHeld(holderOf(glyph), glyph, 'Extra large', atDefault);
+      });
+    }
+
+    it("keeps each offer's dismiss its 32px square at Extra large, the glyph whole in its middle", () => {
+      renderDoubtedWithBothOffers();
+      const buttons = Array.from(el().querySelectorAll<HTMLElement>('.ai-suggestion-container .suggestion-dismiss'));
+      expect(buttons.length).withContext('both offers shown').toBe(2);
+      const atDefault = buttons.map(button => overflowOf(button));
+
+      atExtraLarge(fixture);
+
+      buttons.forEach((button, index) => {
+        const name = `${button.getAttribute('aria-label')}, Extra large`;
+        const glyph = button.querySelector('.mat-icon') as HTMLElement;
+        const box = button.getBoundingClientRect();
+        expect([box.width, box.height]).withContext(`${name}: the button's box, px`).toEqual([32, 32]);
+        expectIconHeld(button, glyph, name, atDefault[index]);
+        expectIconCentred(button, glyph, name);
+      });
+    });
   });
 
   describe('the Shared with control', () => {

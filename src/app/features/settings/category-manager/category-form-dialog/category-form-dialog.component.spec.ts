@@ -7,9 +7,13 @@ import {
   AUDIT_SCHEMES,
   type ContrastPart,
   GLYPH_PROBE_COLOURS,
+  atExtraLarge,
   channels,
   computedAs,
   expectEachContrastScored,
+  expectGlyphSquare,
+  expectIconCentred,
+  expectIconHeld,
   expectPainted,
   hoverValue,
   paintedBackground,
@@ -202,6 +206,41 @@ describe('CategoryFormDialogComponent', () => {
         category: { id: 'c1', name: 'Food', icon: 'restaurant', color: '#ef4444', type: 'expense' } as Category,
       });
       expect(fixture.nativeElement.textContent).toContain('save-changes-t');
+    });
+  });
+
+  describe("an icon option's glyph, as the text size grows", () => {
+    const options = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.icon-btn'));
+    const glyphOf = (option: HTMLElement) => option.querySelector('mat-icon') as HTMLElement;
+
+    beforeEach(async () => {
+      await setup({ type: 'expense' });
+    });
+
+    it("draws every option's in a 22px square at the default text size and 1.3 times it at Extra large", () => {
+      expect(options().length).withContext('the icon options').toBeGreaterThan(1);
+      for (const option of options()) {
+        expectGlyphSquare(glyphOf(option), 22, `${option.textContent?.trim()}, default text size`);
+      }
+
+      atExtraLarge(fixture);
+
+      for (const option of options()) {
+        expectGlyphSquare(glyphOf(option), 28.6, `${option.textContent?.trim()}, Extra large`);
+      }
+    });
+
+    it('keeps every option its 44px square at Extra large, its glyph whole in its middle', () => {
+      atExtraLarge(fixture);
+
+      expect(options().length).withContext('the icon options').toBeGreaterThan(1);
+      for (const option of options()) {
+        const name = `${option.textContent?.trim()}, Extra large`;
+        const box = option.getBoundingClientRect();
+        expect([box.width, box.height]).withContext(`${name}: the option's box, px`).toEqual([44, 44]);
+        expectIconHeld(option, glyphOf(option), name);
+        expectIconCentred(option, glyphOf(option), name);
+      }
     });
   });
 

@@ -26,15 +26,19 @@ import { CurrencyService } from '../../../../core/services/currency.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import {
   accessibleName,
+  atExtraLarge,
   catalogTranslationStub,
   catalogTranslator,
   channels,
   closeEveryDialog,
   createLocaleFormatStub,
   createTranslationStub,
+  expectGlyphSquare,
+  expectIconHeld,
   expectPainted,
   headingOutline,
   holdsShownWords,
+  overflowOf,
   paintedBackground,
   provideNoMotion,
   settleAnimations,
@@ -1614,6 +1618,82 @@ describe("ImportHistoryComponent, a record's actions as the card narrows at the 
       expect(scrolls).withContext(`card widths from ${NARROWEST_SCREEN_CARD_PX}px, the narrowest a 320px screen gives, at which the card scrolls sideways`).toEqual([]);
     });
   }
+});
+
+describe("ImportHistoryComponent, a record's file-type and engine glyphs as the text size grows (real template)", () => {
+  let fixture: ComponentFixture<ImportHistoryComponent>;
+
+  const scanned: ImportHistory = {
+    id: 'import1',
+    userId: 'user1',
+    importedAt: { toDate: () => new Date(2026, 10, 19, 11, 23) } as Timestamp,
+    source: 'image',
+    fileType: 'receipt_image',
+    fileName: 'receipt.jpg',
+    fileSize: 2048,
+    transactionCount: 1,
+    successCount: 1,
+    skippedCount: 0,
+    errorCount: 0,
+    totalIncome: 0,
+    totalExpenses: 10,
+    duplicatesSkipped: 0,
+    status: 'completed',
+    engine: 'cloud',
+  };
+
+  const chips = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('mat-chip.kind-chip'));
+  const glyphOf = (chip: HTMLElement) => chip.querySelector('mat-icon') as HTMLElement;
+  const labelOf = (chip: HTMLElement) => chip.querySelector('.mdc-evolution-chip__text-label') as HTMLElement;
+
+  beforeEach(async () => {
+    const historyService = jasmine.createSpyObj('ImportHistoryService', ['getImportHistory']);
+    historyService.getImportHistory.and.returnValue(of([scanned]));
+
+    await TestBed.configureTestingModule({
+      imports: [ImportHistoryComponent],
+      providers: [
+        { provide: ImportHistoryService, useValue: historyService },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY }) },
+        { provide: CurrencyService, useValue: currencyStub },
+        { provide: AuthService, useValue: authStub },
+        { provide: TranslationService, useValue: catalogTranslationStub('en') },
+        provideNoMotion()
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ImportHistoryComponent);
+    fixture.detectChanges();
+  });
+
+  it('draws each in an 18px square at the default text size and 1.3 times it at Extra large, whole inside its chip and the line of its words', () => {
+    expect(chips().map(chip => glyphOf(chip).textContent?.trim()))
+      .withContext("a scanned receipt's file-type glyph and its engine's")
+      .toEqual(['receipt_long', 'cloud']);
+    const atDefault = chips().map(chip => overflowOf(chip));
+    for (const chip of chips()) expectGlyphSquare(glyphOf(chip), 18, `${glyphOf(chip).textContent?.trim()}, default text size`);
+
+    atExtraLarge(fixture);
+
+    chips().forEach((chip, index) => {
+      const name = `${glyphOf(chip).textContent?.trim()}, Extra large`;
+      expectGlyphSquare(glyphOf(chip), 23.4, name);
+      expectIconHeld(labelOf(chip), glyphOf(chip), `${name}, in the line of its words`);
+      expectIconHeld(chip, glyphOf(chip), `${name}, in its chip`, atDefault[index]);
+    });
+  });
+
+  it('sets each below the line its words stand on by two ninths of its size, 4px at the default text size and 5.2px at Extra large', () => {
+    const drop = (chip: HTMLElement) => parseFloat(getComputedStyle(glyphOf(chip)).verticalAlign);
+    expect(chips().length).withContext('the two kind chips').toBe(2);
+    for (const chip of chips()) expect(drop(chip)).withContext('default text size, px').toBeCloseTo(-4, 1);
+
+    atExtraLarge(fixture);
+
+    for (const chip of chips()) expect(drop(chip)).withContext('Extra large, px').toBeCloseTo(-5.2, 1);
+  });
 });
 
 describe("ImportHistoryComponent, a record's signed totals as the card narrows at the largest text size (real template)", () => {
