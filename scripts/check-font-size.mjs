@@ -159,32 +159,6 @@ const KEPT = {
  * deletes the row. One row a rule, and nothing is added here.
  */
 const DUE_TO_MOVE = {
-  'src/app/features/settings/settings.component.scss': {
-    '.section-icon': { hits: 1, reason: "a settings panel's glyph beside its title, 22px" },
-  },
-  'src/app/features/settings/category-manager/category-form-dialog/category-form-dialog.component.scss': {
-    '.icon-btn mat-icon': { hits: 1, reason: "an icon option's glyph in the category form's grid, 22px" },
-  },
-  'src/app/features/settings/security-settings/security-settings.component.scss': {
-    '.warning-icon': { hits: 1, reason: "the warning glyph before the lock notice's words, 18px" },
-  },
-  'src/app/features/about/about.component.scss': {
-    '.feedback-item-delete mat-icon': {
-      hits: 1,
-      reason: 'the delete glyph on a sent feedback item, 18px in a 32px button',
-    },
-  },
-  'src/app/features/transactions/transaction-form/transaction-form.component.scss': {
-    '.type-button .verify-flag': {
-      hits: 1,
-      reason: 'the verify flag on the Income or Expense button, 24px beside its label',
-    },
-    '.verify-flag': { hits: 1, reason: 'the verify flag in the amount and date fields, 16px' },
-    '.suggestion-dismiss .mat-icon': { hits: 1, reason: "a suggestion's dismiss glyph, 18px in a 32px button" },
-  },
-  'src/app/features/ai/import/import-history/import-history.component.scss': {
-    '.kind-chip mat-icon': { hits: 1, reason: "a record's file-type glyph before its chip's words, 18px" },
-  },
   'src/app/features/ai/import/transaction-preview-table/transaction-preview-table.component.scss': {
     '.duplicate-badge .duplicate-clear mat-icon': {
       hits: 1,

@@ -119,11 +119,11 @@
 }
 
 .kind-chip mat-icon {
-  font-size: 18px;
-  width: 18px;
-  height: 18px;
+  font-size: var(--text-lg);
+  width: 1em;
+  height: 1em;
   margin-right: 4px;
-  vertical-align: -4px;
+  vertical-align: -0.2222em;
 }
 
 .failure-class {
