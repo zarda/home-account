@@ -56,14 +56,43 @@ mat-card-content {
 }
 
 .row-text {
-  display: flex;
-  flex-direction: column;
+  display: block;
   min-width: 0;
   flex: 1;
+  font-size: var(--text-sm);
+}
+
+button.row-text {
+  appearance: none;
+  box-sizing: border-box;
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-muted);
+    box-shadow: 0 0 0 4px var(--surface-muted);
+  }
+}
+
+.row-chevron {
+  font-size: 1.25em;
+  width: 1em;
+  height: 1em;
+  line-height: 1em;
+  margin-inline-end: 0.2em;
+  vertical-align: -0.2em;
 }
 
 .row-label {
-  font-size: var(--text-sm);
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -105,10 +134,6 @@ mat-card-content {
 .row-monthly-label {
   font-size: var(--text-xs);
   color: var(--text-muted);
-}
-
-.row-toggle {
-  flex-shrink: 0;
 }
 
 @container recurring-row (max-width: 399.98px) {

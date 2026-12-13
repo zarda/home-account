@@ -22,6 +22,7 @@ import {
   catalogTranslator,
   createCategory,
   createTranslationStub,
+  pressKey,
   provideNoMotion,
   textLines,
   tokenValue,
@@ -208,6 +209,11 @@ describe('RecurringListComponent, through its own template', () => {
   const rows = () => Array.from(el().querySelectorAll('.recurring-row')) as HTMLElement[];
   const cell = (row: HTMLElement, selector: string) =>
     row.querySelector(selector)?.textContent?.trim() ?? null;
+  const opener = (row: HTMLElement) => row.querySelector('button.row-text') as HTMLButtonElement | null;
+  const buttons = (row: HTMLElement) =>
+    Array.from(row.querySelectorAll('button')).map(button =>
+      button.classList.contains('row-convert') ? 'Convert' : button.classList.contains('row-text') ? 'the opener' : button.className,
+    );
 
   beforeEach(async () => {
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
@@ -320,33 +326,56 @@ describe('RecurringListComponent, through its own template', () => {
     expect(rows()[1].querySelector('.row-flag')).toBeNull();
   });
 
-  it('expands a row in place and collapses it again', () => {
+  it('opens a row in place and closes it again by a click, by Enter and by Space on its text, the same button each time', () => {
     render([groupFor({ key: 'k1' })], {
       drillDownIds: { 'recurring:k1': ['t1', 't2'] },
     });
 
-    const toggle = rows()[0].querySelector('.row-toggle') as HTMLButtonElement;
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(toggle.textContent?.trim()).toBe('expand_more');
-    expect(rows()[0].querySelector('app-insight-transaction-list')).toBeNull();
+    const first = opener(rows()[0]);
+    expect(first).withContext("the row's text, a button").not.toBeNull();
+    if (!first) return;
+    const state = () => ({
+      expanded: opener(rows()[0])?.getAttribute('aria-expanded'),
+      glyph: cell(rows()[0], '.row-chevron'),
+      payments: rows()[0].querySelector(':scope > app-insight-transaction-list') !== null,
+    });
+    const closed = { expanded: 'false', glyph: 'expand_more', payments: false };
+    const open = { expanded: 'true', glyph: 'expand_less', payments: true };
+    expect(state()).withContext('as rendered').toEqual(closed);
 
-    toggle.click();
-    fixture.detectChanges();
+    const presses: [string, (button: HTMLButtonElement) => unknown][] = [
+      ['a click', button => button.click()],
+      ['Enter', button => pressKey(button, 'Enter')],
+      ['Space', button => pressKey(button, ' ')],
+    ];
+    for (const [how, press] of presses) {
+      press(first);
+      fixture.detectChanges();
+      expect(state()).withContext(`opened by ${how}`).toEqual(open);
+      expect(opener(rows()[0])).withContext(`opened by ${how}: the button it was`).toBe(first);
 
-    const open = rows()[0].querySelector('.row-toggle') as HTMLButtonElement;
-    expect(open.getAttribute('aria-expanded')).toBe('true');
-    expect(open.textContent?.trim()).toBe('expand_less');
-    expect(rows()[0].querySelector('app-insight-transaction-list')).not.toBeNull();
-
-    open.click();
-    fixture.detectChanges();
-    expect(rows()[0].querySelector('app-insight-transaction-list')).toBeNull();
+      press(first);
+      fixture.detectChanges();
+      expect(state()).withContext(`closed by ${how}`).toEqual(closed);
+      expect(opener(rows()[0])).withContext(`closed by ${how}: the button it was`).toBe(first);
+    }
   });
 
-  it('offers no toggle for a group with no drill-down ids', () => {
-    render([groupFor({ key: 'k1' })]);
+  it('sets a group with no payments to show in a plain block, with no button to open it and no chevron', () => {
+    render([
+      groupFor({ key: 'k1', source: 'declared', label: 'Rent' }),
+      groupFor({ key: 'k2', source: 'detected', label: 'Gym' }),
+    ]);
 
-    expect(rows()[0].querySelector('.row-toggle')).toBeNull();
+    for (const row of rows()) {
+      const name = cell(row, '.row-label');
+      const text = row.querySelector('.row-text') as HTMLElement;
+      expect(text.localName).withContext(`${name}: its text block`).toBe('div');
+      expect(text.hasAttribute('aria-expanded')).withContext(`${name}: no state to announce`).toBeFalse();
+      expect(row.querySelector('.row-chevron')).withContext(`${name}: no chevron`).toBeNull();
+      expect(cell(row, '.row-meta')).withContext(`${name}: its details`).toContain('insights.cadenceMonthly');
+    }
+    expect(rows().map(buttons)).withContext('the buttons of a declared and of a detected row').toEqual([[], ['Convert']]);
   });
 
   it('offers convert on a detected row and opens the prefilled dialog', () => {
@@ -363,7 +392,7 @@ describe('RecurringListComponent, through its own template', () => {
   });
 
   for (const locale of ['en', 'ja', 'tc'] as const) {
-    it(`names each row's convert and toggle by the group's label in ${locale}`, () => {
+    it(`names each row's convert by the group's label and its opener by its own words in ${locale}`, () => {
       const t = catalogTranslator(locale, { strict: true });
       const translation = TestBed.inject(TranslationService) as unknown as TranslationStub;
       translation.t = catalogTranslator(locale);
@@ -384,11 +413,14 @@ describe('RecurringListComponent, through its own template', () => {
         t('insights.convertToRuleFor', { name: 'NETFLIX.COM' }),
         t('insights.convertToRuleFor', { name: 'Gym' }),
       ]);
-      expect(named('.row-toggle')).toEqual([
-        t('insights.showTransactionsFor', { name: 'Rent' }),
-        t('insights.showTransactionsFor', { name: 'NETFLIX.COM' }),
-        t('insights.showTransactionsFor', { name: 'Gym' }),
-      ]);
+      const words = (name: string) =>
+        `${name} ${t('insights.cadenceMonthly')} · ${t('insights.occurrences', { count: 4 })}`;
+      expect(named('button.row-text'))
+        .withContext('the name, the cadence and the count each opener shows')
+        .toEqual([words('Rent'), words('NETFLIX.COM'), words('Gym')]);
+      expect(rows().map(row => row.querySelector('.row-text')?.hasAttribute('aria-label')))
+        .withContext('no label over the words')
+        .toEqual([false, false, false]);
     });
   }
 
@@ -398,14 +430,16 @@ describe('RecurringListComponent, through its own template', () => {
     expect(rows()[0].querySelector('.row-convert')).toBeNull();
   });
 
-  it('strips both row controls from a frozen snapshot', () => {
+  it('leaves a frozen snapshot row no button at all: its text is a plain block and nothing converts', () => {
     render([groupFor({ key: 'k1', source: 'detected' })], {
       drillDownIds: { 'recurring:k1': ['t1'] },
       archived: true,
     });
 
-    expect(rows()[0].querySelector('.row-convert')).toBeNull();
-    expect(rows()[0].querySelector('.row-toggle')).toBeNull();
+    expect(buttons(rows()[0])).withContext('its buttons').toEqual([]);
+    expect(rows()[0].querySelector('.row-text')?.localName).withContext('its text block').toBe('div');
+    expect(rows()[0].querySelector('.row-chevron')).withContext('its chevron').toBeNull();
+    expect(cell(rows()[0], '.row-label')).withContext('its name, still read').toBe('NETFLIX.COM');
   });
 
   it('counts what the display cap left out', () => {
@@ -479,8 +513,10 @@ describe('RecurringListComponent, through its own template', () => {
 
     const partName = (part: Element) =>
       part.classList.contains('row-convert') ? 'Convert'
-        : part.classList.contains('row-toggle') ? 'the drill-down toggle'
-          : part.classList[0] ?? part.localName;
+        : part.matches('button.row-text') ? 'the opener'
+          : part.classList.contains('row-amount') ? 'the amount'
+            : part.localName === 'app-category-chip' ? 'the chip'
+              : part.classList[0] ?? part.localName;
 
     for (const [rowWidth, viewport, locale, scale] of [
       [176, 320, 'en', '1'],
