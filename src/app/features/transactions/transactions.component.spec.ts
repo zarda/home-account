@@ -1534,9 +1534,9 @@ describe('TransactionsComponent, through its own template', () => {
 
     /**
      * Brings the page's host to the window's top, or as near as the page
-     * scrolls, once its line is laid out. A full run stands jasmine's report
-     * above the fixture, as tall as the specs before made it, and leaves the
-     * page wherever they scrolled it; this file alone stands it near the top.
+     * scrolls, once its line is laid out. A fixture starts at the page's
+     * top, but a case may stand page above it (`withPageAbove`), which puts
+     * the line below the window.
      * Each case puts the page's scroll back where it found it.
      */
     function intoTheWindow(): void {
@@ -1545,8 +1545,8 @@ describe('TransactionsComponent, through its own template', () => {
     keepThePageWhereFound();
 
     /**
-     * Runs `body` with `px` of page standing above the fixture, as a full run
-     * stands jasmine's report there, which this file alone does not. The
+     * Runs `body` with `px` of page standing above the fixture, as content
+     * above the list would, which the test page never does by itself. The
      * spacer goes on the page before `body` renders, so the fixture lands
      * below it, and comes off when `body` ends.
      */

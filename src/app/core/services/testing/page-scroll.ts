@@ -6,11 +6,9 @@
  * and an `afterEach` restores it, both ways.
  *
  * A tall fixture, a `scrollIntoView` or a `focus()` below the fold scrolls
- * the document itself, and Karma's page is seldom at its top when a case
- * starts: jasmine's report above every fixture outgrows the frame, and a
- * `focus()` below it scrolls the page. A reset to the top is no cleanup: it
- * moves the next spec's fixture down by as far as the page had been
- * scrolled.
+ * the document itself. A reset to the top is no cleanup for a case that did
+ * not find the page there: it moves the next case's fixture by as far as the
+ * page had been scrolled.
  */
 export function keepThePageWhereFound(): void {
   let found: ScrollToOptions = {};

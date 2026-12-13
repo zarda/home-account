@@ -1255,7 +1255,9 @@ An axe pass reads clean wherever it does not look, and a short frame hides
 three places it does not:
 
 - **Body's box.** `styles.scss` holds html and body at the frame's height,
-  so a long fixture runs on below body's box. Text down there with no fill
+  and the test page's stylesheet makes body a scroll region
+  (`test-page.scss`; *The page a spec starts on*, below), so a long fixture
+  runs on below body's box. Text down there with no fill
   of its own gets none: axe finds body's fill behind it, sees that the fill
   does not reach that far, and leaves its contrast `incomplete`
   (`elmPartiallyObscured`), neither passed nor failed. `standOnThePage(host)`
@@ -1281,10 +1283,11 @@ three places it does not:
 
 **A dialog audited on a scrolled page loses `color-contrast`.** While a
 dialog is open, the CDK's block scroll strategy pins `<html>` where the page
-was: `position: fixed`, with `top` at minus the scroll. Karma's page is
-seldom at its top (*The page a spec starts on*, below), and scrolled past
-body's 413px, body sits wholly above the viewport. Jasmine's stylesheet
-makes body a scroll region, so axe files everything under it, the dialog's
+was: `position: fixed`, with `top` at minus the scroll. A focus on a fixture
+below the frame scrolls the page (*The page a spec starts on*, below), and
+scrolled past body's 413px, body sits wholly above the viewport. The test
+page's stylesheet makes body a scroll region, as jasmine's did before it
+(`test-page.scss`), so axe files everything under it, the dialog's
 overlay included, in body's grid, yet leaves body itself out of every grid
 as off screen, and `color-contrast` throws on the first node it stacks. axe
 files a rule that throws under `incomplete` with its error, never under
@@ -1333,19 +1336,47 @@ nothing, and an `incomplete` result is never read as a pass
 
 ## The page a spec starts on
 
-A fixture lands wherever the page puts it, and Karma's page is not empty.
-Its window is 756 × 413. The first child of `<body>` is jasmine's HTML
-reporter, `div.jasmine_html-reporter`, which the karma builder's built-in
-configuration brings with `reporters: ['progress', 'kjhtml']`, and TestBed
-appends every fixture after it. The reporter grows a 15px row of dots about
-every 51 specs, so with the page at its top a fixture starts at the
-reporter's foot, and a line in it leaves the window once roughly 850 specs
-have run before it; `transactions.component.spec.ts` run alone has the
-reporter at 96px. Specs also leave the page scrolled: a `focus()` on a
-control below the window scrolls the page to it, and Chrome's scroll
-anchoring then holds the reporter's foot where it is as rows are added.
-Which specs ran before is jasmine's random order, so where a fixture lands
-changes from run to run.
+A fixture lands wherever the page puts it. Karma's window is 756 × 413, and
+the page in it holds what `src/styles.scss` and one stylesheet of its own
+put there, and nothing else drawn: `<body>` holds the bundles' script
+elements, TestBed appends each fixture after them, and a fixture starts at
+the page's top. A full run, probed at
+the start of each of its specs, found the page unscrolled and 413px tall
+every time.
+
+**The page holds no HTML reporter.** The karma builder's built-in
+configuration reports through `['progress', 'kjhtml']`, and `kjhtml` stands
+jasmine's HTML reporter, `div.jasmine_html-reporter`, in the document as
+the first box in `<body>`. It adds a node for each spec that ends, so
+every style and layout pass over the page costs more as a run goes on: the
+unit suite spent 457 s on 13,109 specs with it and 98 s without. It also
+pushed a fixture down by a 15px row of dots about every 51 specs, more
+than 3,000px by a run's end. `angular.json`'s test options therefore hold
+`"reporters": ["progress"]`, for every `ng test`
+([ADR 0234](ADR/0234-the-test-page-holds-no-html-reporter-and-keeps-the-one-rule-its-stylesheet-gave.md)):
+
+- **Results are in the terminal.** The Karma window of a watched `npm test`
+  lists no specs. A run that wants the report asks for it,
+  `npx ng test --reporters=progress,kjhtml`, and fails one case by name for
+  it (below).
+- **The one rule the reporter's stylesheet gave the page stays.**
+  `jasmine.css` held `body { overflow-y: scroll; }` outside the reporter's
+  own box. It makes body a scroll region to axe, which three cases lean
+  on, the two on a page pinned above the viewport and the one on words
+  below body's box (*Karma's frame is 413 px tall*, above), and it keeps
+  the viewport's scrollbar drawn, so a fixture is
+  748px wide whether or not the page overflows. The rule lives in
+  `core/services/testing/test-page.scss`, which only the test target's
+  `styles` lists.
+- **A spec holds both.** `test-page.spec.ts`, *the page a spec starts on*:
+  *holds no HTML reporter, which would grow the page by a node a spec* and
+  *scrolls its body, as the page did under jasmine's stylesheet*. With the
+  reporter asked for, the first fails with
+  `Expected <div class="jasmine_html-reporter">...</div> to be null.`
+
+Specs still move the page within their own run: a `focus()` on a control
+below the window scrolls the page to it, and a describe may stand page
+above its fixture on purpose.
 
 - **A spec that hit-tests brings its node inside the window first.** The
   describe *the phone's totals line, wrapped* in
@@ -1354,8 +1385,8 @@ changes from run to run.
   (`intoTheWindow()`) once the line is laid out and before it reads a box,
   keeps a guard that fails any point outside the window, and runs its dot
   case and both focus-outline cases with 3000px of page above the fixture
-  as well (`withPageAbove`), as a full run stands jasmine's report there
-  and the file alone does not. Without the scroll, the dot case with the
+  as well (`withPageAbove`), since nothing else on the test page stands a
+  fixture below the window. Without the scroll, the dot case with the
   spacer fails with
   `the point (8, 3131), inside the window: Expected false to be true.` A
   spec that reads only a size, or the distance between two boxes, needs
@@ -1363,8 +1394,8 @@ changes from run to run.
   small button: it scrolls the button to the window's middle and fails a
   point that lies off the page or on a scrollbar.
 - **A spec puts back what it moved, where it found it.** A reset is no
-  cleanup: a page scrolled to its top moves the next spec's fixture down by
-  as far as the page had been scrolled. `keepThePageWhereFound()` in a
+  cleanup for a case that did not find the page at its top: it moves the
+  next case's fixture by as far as the page had been scrolled. `keepThePageWhereFound()` in a
   describe's body records the page's scroll before each case and puts it
   back after; `axe.spec.ts`'s *below the fold* and *below body's box*, the
   plan dialogs' audit cases, the totals line, the upload area's touch drag,
@@ -1780,7 +1811,9 @@ own colours, so what forced colours keep is read only by
 configuration (`getBuiltInKarmaConfig` in
 `@angular/build/src/builders/karma/karma-config.js`), since a
 `--karma-config` makes the builder start from nothing, with one browser in
-place of its launchers, ChromeHeadless started with `--force-high-contrast`.
+place of its launchers, ChromeHeadless started with `--force-high-contrast`,
+and with `kjhtml` left out of its `reporters`, as `angular.json` leaves it
+out of every run (the builder hands its own list to Karma over the file's).
 That flag turns `(forced-colors: active)` on in ChromeHeadless on macOS, and
 so does `--blink-settings=inForcedColors=true`; `--force-prefers-contrast`
 and `--enable-features=ForcedColors` turn nothing on. `test:ci` leaves these
@@ -1831,22 +1864,27 @@ Both render in the CDK overlay, so the describe removes
 `test:ci` prints console output from paths that deliberately report a failure.
 The floor is a recorded number, not a gate: it exists so a new line is noticed.
 
-| | Base (`7b693953`) | `26.10.175` | `26.10.177` | `26.10.178` | `26.10.179` | `26.10.180` | `26.11.181` | `26.11.182` | `26.11.183` | `26.11.184` | `26.11.185` | `26.11.186` | `26.11.187` |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| ERROR | 40 | 53 | 53 | 44 | 44 | 44 | 44 | 43 | 43 | 43 | 43 | 42 | 42 |
-| WARN | 38 | 60 | 60 | 60 | 60 | 62 | 63 | 63 | 60 | 60 | 60 | 35 | 35 |
-| LOG | 26 | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** |
-| 404 | — | — | — | — | — | — | 26 | 7 | 7 | 7 | 7 | 7 | 7 |
+| | Base (`7b693953`) | `26.10.175` | `26.10.177` | `26.10.178` | `26.10.179` | `26.10.180` | `26.11.181` | `26.11.182` | `26.11.183` | `26.11.184` | `26.11.185` | `26.11.186` | `26.11.187` | `26.12.195` |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| ERROR | 40 | 53 | 53 | 44 | 44 | 44 | 44 | 43 | 43 | 43 | 43 | 42 | 42 | 47 |
+| WARN | 38 | 60 | 60 | 60 | 60 | 62 | 63 | 63 | 60 | 60 | 60 | 35 | 35 | 35 |
+| LOG | 26 | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** |
+| 404 | — | — | — | — | — | — | 26 | 7 | 7 | 7 | 7 | 7 | 7 | 7 |
 
-**Counting it.** Karma's progress reporter prints each console line twice, once
-behind an ANSI rewrite and once plain, so `grep -c 'ERROR: '` reports exactly
-double. **Halve the raw count**, or strip ANSI and dedupe. Any comparison must
-use the same method or it reads as a doubling that did not happen.
+**Counting it.** From `26.12.195` a console line prints once, behind the
+progress reporter's ANSI rewrite, and `grep -c 'ERROR: '` is the count. Up
+to `26.12.194` it printed twice, once behind the rewrite and once plain,
+because the HTML reporter printed every browser log as well
+([ADR 0234](ADR/0234-the-test-page-holds-no-html-reporter-and-keeps-the-one-rule-its-stylesheet-gave.md)):
+the columns before `26.12.195` are the raw count halved. A comparison
+across that line must halve the older side or it reads as a halving that
+did not happen. A run that asks for `kjhtml` prints twice again.
 
 **The 404s are counted apart, and by their text.** Karma's own web server
 prints a `WARN [web-server]: 404: <path>` line, once, for each file a spec
 asks for that the test target does not serve. `WARN: ` does not match it, so
-the WARN row does not count it, and nothing halves it. `26.11.181` printed 26:
+the WARN row does not count it, and it printed once even while every console
+line printed twice. `26.11.181` printed 26:
 nineteen for `/assets/icons/icon-128x128.png`, which the About page's icon
 case asked for before the test target served the icons, and seven for the
 fonts, which it serves by decision not at all (*Karma serves no fonts*).
@@ -1913,9 +1951,9 @@ and under Tokyo. `test:ci` is not wrapped and stays a recorded floor, not a
 gate: the lines the table above counts come from specs off the date list
 ([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)).
 A failing run of either prints one more line, the seed the page guard's
-reporter logs at the first failure, as a `LOG: ` line Karma's progress
-reporter prints twice (*Printing the order*); a run that passes prints
-none, so the floor's `LOG` row stays at zero.
+reporter logs at the first failure, as a `LOG: ` line (*Printing the
+order*); a run that passes prints none, so the floor's `LOG` row stays at
+zero.
 
 **Three WARN lines come and go.** On some runs `firestore.service.spec.ts`'s
 `afterAll` deletes its app while the SDK still has work queued on it, and the
@@ -1965,7 +2003,13 @@ identity, made Angular warn NG0956 in development when a second failure set
 the same words before the card was drawn again (`f76f9430`); its entry is
 tracked by a field now (`5d554a5b`), and a case holds that nothing warns
 (`1857369a`). Every other line, deduplicated, matches `26.11.186`'s base,
-read from a run of `6933ef86`. **Rendering
+read from a run of `6933ef86`. The one that recorded `26.12.195` added
+none: it adds no `console` call, and read at `6f0f4551`, the source of
+`26.12.193`, the tree printed 86 ERROR and 70 WARN lines raw through both
+reporters, 43 and 35 halved, and 43 and 35 through one. The five ERROR
+lines over `26.11.187` came with waves that recorded no column: one before
+`26.12.193`, and four with `26.12.194`, whose restore specs print *Backup
+restore skipped rows* four more times. **Rendering
 twenty-four real templates added none of them** — a template that renders
 quietly is the normal case, and a new line here means a real code path started
 reporting something.

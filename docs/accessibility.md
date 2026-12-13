@@ -1304,7 +1304,8 @@ band in place and the chip's indicator outside the chip (journey 127 in
 **Forced colours are rendered in a local run.** `npm run test:forced-colors`
 runs `**/*.forced-colors.spec.ts` under `karma.forced-colors.conf.cjs`, the
 builder's Karma configuration with a ChromeHeadless launcher started with
-`--force-high-contrast`, which forces colours on macOS; `test:ci` leaves the
+`--force-high-contrast`, which forces colours on macOS, and without the
+HTML reporter, as every run is; `test:ci` leaves the
 pattern out, so CI never runs it. `focus-indicator.forced-colors.spec.ts`
 holds three cases: *runs in forced colours*, red where the launcher forces
 nothing; *a focused Material button keeps an outline*, for the text, flat,

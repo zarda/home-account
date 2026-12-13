@@ -695,8 +695,7 @@ what that can honestly mean:
   scored there, and fails if the section's top has left the content area,
   so a section that outgrows it is not swept part-hidden.
 - **The run is scoped to the routed element**, because the page Karma runs
-  the specs in owns the `<html>` element and jasmine's report above every
-  fixture. Eight page-level
+  the specs in owns the `<html>` element, not the app. Eight page-level
   rules are therefore disabled by name (`html-has-lang`, `document-title`,
   `landmark-one-main`, `landmark-unique`, `landmark-banner-is-top-level`,
   `page-has-heading-one`, `bypass`, `region`) — a landmark rule has no meaning

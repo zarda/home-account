@@ -344,13 +344,13 @@ async function sweepScrolledThrough(container: HTMLElement): Promise<{ violation
  * Runs `fn` with the page scrolled to its top, then puts the page back where
  * it was.
  *
- * Karma's page is seldom at its top when a spec starts: jasmine's report
- * outgrows the 413px frame, and a focus() on a fixture appended below it
- * scrolls the page.
+ * A dialog is not always opened with the page at its top: a focus() on a
+ * fixture below the 413px frame scrolls the page.
  * While a dialog is open, the CDK's block scroll strategy pins `<html>` where
  * the page was (`position: fixed`, `top` at minus the scroll), and scrolled
- * past body's 413px, body sits wholly above the viewport. Jasmine's
- * stylesheet makes body a scroll region, so axe files everything under it,
+ * past body's 413px, body sits wholly above the viewport. The test page's
+ * stylesheet (`core/services/testing/test-page.scss`) makes body a scroll
+ * region, as jasmine's did before it, so axe files everything under it,
  * the dialog's overlay included, in body's grid, yet leaves body itself out
  * of every grid as off screen. `color-contrast` then throws on the first
  * node it stacks, and axe skips the rule, which the sweep refuses rather than

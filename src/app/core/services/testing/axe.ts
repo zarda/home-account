@@ -298,8 +298,9 @@ export async function expectContrastScored(el: Element, label: string): Promise<
  * Gives `host` the fill of the page it stands on, `--surface-background`,
  * which body paints in both schemes.
  *
- * styles.scss holds html and body at the frame's height, and Karma's frame
- * is short (413px), so a long fixture runs on below body's box. Text down
+ * styles.scss holds html and body at the frame's height, Karma's frame is
+ * short (413px), and the test page's stylesheet (test-page.scss) makes body
+ * a scroll region, so a long fixture runs on below body's box. Text down
  * there with no fill of its own gets no background: axe finds body's fill
  * behind it, sees that the fill does not reach that far, and leaves the
  * text's contrast `incomplete` (elmPartiallyObscured), neither passed nor
