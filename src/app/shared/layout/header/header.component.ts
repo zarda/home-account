@@ -109,7 +109,12 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
    */
   avatarFailed = linkedSignal({ source: () => this.currentUser()?.photoURL, computation: () => false });
 
-  @HostBinding('class.hidden')
+  /**
+   * Marks the host a downward scroll took off screen, for the stylesheet to move it there. The class is
+   * the header's own word: `hidden` is also the global stylesheet's display utility, which would take the
+   * header out of layout wherever that sheet comes after this component's.
+   */
+  @HostBinding('class.scrolled-away')
   get isHidden(): boolean {
     return !this.isVisible();
   }

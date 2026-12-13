@@ -213,7 +213,7 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
   /** Whether the header is on screen, read from the host class its stylesheet moves it off screen by. */
   function shown(): boolean {
     fixture.detectChanges();
-    return !host().classList.contains('hidden');
+    return !host().classList.contains('scrolled-away');
   }
 
   /** The page's scroll as the header reads it: its frame, run as the existing cases run it. */
