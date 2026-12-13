@@ -466,3 +466,5 @@ Kept here because it is also the anything-looks-wrong checklist:
    listed by `gcloud eventarc triggers list` in the database's location
    ([Firestore event triggers](#firestore-event-triggers)). A green job is
    not that proof either.
+
+A drill line, never merged.
