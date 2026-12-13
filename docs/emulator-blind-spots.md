@@ -1027,8 +1027,9 @@ waits one interval at most.
 - `household-plans.service.smoke.spec.ts` holds the goal with a refused commit
   on purpose and fails, every time, with the ticker off (`EMULATOR_TICK_MS=0`).
 
-**What the emulator's log can and cannot say.** CI uploads it as the
-`firestore-debug-log` artifact when a run fails (14 days).
+**What the emulator's log can and cannot say.** A smoke lane that fails
+uploads it, as the `firestore-debug-log-smoke` artifact or the
+`firestore-debug-log-smoke-dates` one, named for the lane (14 days).
 - **What it keeps:** the JVM's output, every refused or failed operation with
   its rules trace, and one line per new connection, at one-second resolution.
 - **What it never keeps:** a successful operation. So it can confirm this

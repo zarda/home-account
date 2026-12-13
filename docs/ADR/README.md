@@ -238,7 +238,8 @@ reverse — why a thing is the way it is, not how to use it.
 | [0231](0231-a-stored-sum-or-average-is-rounded-to-the-cent.md) | A stored sum or average is rounded to the cent | Accepted; follows 0176 | 2026-12-11 |
 | [0232](0232-a-japanese-heading-or-label-leaves-no-character-alone-on-a-line.md) | A Japanese heading or label leaves no character alone on a line | Accepted; narrows a gap of 0205 | 2026-12-11 |
 | [0233](0233-one-word-for-one-thing-in-tc-and-ja.md) | One word for one thing in tc and ja | Accepted; follows 0209 | 2026-12-11 |
-| [0234](0234-the-test-page-holds-no-html-reporter-and-keeps-the-one-rule-its-stylesheet-gave.md) | The test page holds no HTML reporter and keeps the one rule its stylesheet gave | Accepted; amends 0194 | 2026-12-11 |
+| [0234](0234-the-test-page-holds-no-html-reporter-and-keeps-the-one-rule-its-stylesheet-gave.md) | The test page holds no HTML reporter and keeps the one rule its stylesheet gave | Accepted; amends 0194; serial-job gap closed by 0235 | 2026-12-11 |
+| [0235](0235-ci-runs-in-lanes-behind-one-gate-that-keeps-the-jobs-name.md) | CI runs in lanes behind one gate that keeps the job's name | Accepted; closes a gap of 0234; follows 0077 | 2026-12-13 |
 
 ## What belongs here
 

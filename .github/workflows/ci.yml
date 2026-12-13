@@ -18,71 +18,44 @@ on:
         type: boolean
         default: false
 
+# A newer push to a pull request cancels that pull request's older run: its
+# result would be about a commit nobody is waiting on. Every other run has a
+# group of its own, so a push to main and a dispatch are never cancelled,
+# and the deploy jobs keep their own groups below.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  ci:
-    name: Lint, Test & Build
+  # The pipeline runs in lanes that start together, and one gate, the `ci`
+  # job after them, reads what each lane did. This lane runs for every
+  # change: the functions workspace's tests, lint, every check and self-test,
+  # and the production build. The four test lanes after it are skipped for a
+  # pull request that cannot reach them; the `changes` job decides, and the
+  # "What runs when" table in docs/deploy.md states it in prose.
+  static:
+    name: Lint, checks & build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
+      # The static lane runs for every change, so it is the one that saves
+      # node_modules when a run had to install it.
+      - name: Setup
+        uses: ./.github/actions/setup
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            functions/package-lock.json
+          save-modules: 'true'
 
-      - name: Install dependencies
-        run: npm ci
-
-      # The functions workspace compiles and tests in seconds and needs no
-      # environment stubs, so it fails fast ahead of the Angular pipeline.
+      # The functions workspace compiles and tests in seconds, so it fails
+      # fast ahead of the Angular checks. It runs for every change, a
+      # functions-only one included: this is where a pull request tests it.
       - name: Functions build & test
         run: |
           npm --prefix functions ci
           npm --prefix functions test
-
-      # src/environments/environment.ts re-exports from .vscode/environment
-      # (gitignored, holds local Firebase keys), so lint/test type-checking needs
-      # a stub. The production build replaces environment.ts with the gitignored
-      # environment.prod-local.ts, so the build step needs that stub too.
-      - name: Create local environment stubs
-        run: |
-          mkdir -p .vscode
-          cat > .vscode/environment.ts << 'EOF'
-          export const environment = {
-            production: false,
-            firebase: {
-              apiKey: 'ci-stub',
-              authDomain: 'ci-stub',
-              projectId: 'ci-stub',
-              storageBucket: 'ci-stub',
-              messagingSenderId: 'ci-stub',
-              appId: 'ci-stub',
-              measurementId: 'ci-stub'
-            },
-            donationUrlPaypal: ''
-          };
-          EOF
-          cat > src/environments/environment.prod-local.ts << 'EOF'
-          export const environment = {
-            production: true,
-            firebase: {
-              apiKey: 'ci-stub',
-              authDomain: 'ci-stub',
-              projectId: 'ci-stub',
-              storageBucket: 'ci-stub',
-              messagingSenderId: 'ci-stub',
-              appId: 'ci-stub',
-              measurementId: 'ci-stub'
-            },
-            donationUrlPaypal: ''
-          };
-          EOF
 
       - name: Lint
         run: npm run lint
@@ -91,7 +64,8 @@ jobs:
       # a tool reads, each with its reason (docs/code-comments.md). A comment
       # compiles, lints and passes every spec, so nothing else here refuses
       # one. This reads every code file git tracks or would track, never the
-      # gitignored stubs above, with its own language's parser, never a
+      # gitignored stubs the setup action writes, with its own language's
+      # parser, never a
       # pattern over raw text, so a `//` inside a string or a URL is text,
       # and fails on any comment the rule refuses, old or new: the tree has
       # been swept, so nothing is frozen. Its self-test runs first.
@@ -161,8 +135,8 @@ jobs:
       - name: Check the test main against the builder's init
         run: npm run test-main:check
 
-      # The "Create local environment stubs" step above writes a ci-stub
-      # placeholder to the same path the real digest was taken from, so the
+      # The setup action's "Create local environment stubs" step writes a
+      # ci-stub placeholder to the same path the real digest was taken from, so the
       # compare half of prod-env:check would fail here by construction, on
       # every run, not just a drifted secret. Only the checker's own logic
       # is worth proving in this job; the real compare runs in deploy-web,
@@ -311,17 +285,46 @@ jobs:
       - name: Check the ADR index
         run: npm run adr-index:check
 
-      - name: Unit tests
-        run: npm run test:ci
+      # The gate's verdict is a script's, and so is the decision to skip the
+      # test lanes. Both run their self-tests where they are used, in the
+      # `ci` and `changes` jobs; these two steps hold them on a change those
+      # jobs' own runs would pass by another road.
+      - name: Self-test the lane gate
+        run: npm run lanes:check
 
-      # A runtime at UTC cannot tell local-midnight parsing from UTC-midnight
-      # parsing — at offset 0 they are the same instant — so the specs whose
-      # assertions depend on the zone run again either side of it. Targeted
-      # rather than a second full suite; ChromeHeadless inherits TZ from Karma.
-      - name: Date specs (non-UTC zones)
-        run: |
-          TZ=America/New_York npm run test:dates
-          TZ=Asia/Tokyo npm run test:dates
+      - name: Self-test the skip decision
+        run: npm run suites:check
+
+      # The setup action has already used this script to name the tree it
+      # restored. A wrong name restores the wrong tree or none, and neither
+      # fails a step, so its self-test is what holds the naming.
+      - name: Self-test the dependency key
+        run: npm run dependency-key:check
+
+      - name: Build (production)
+        run: npm run build
+
+  # A hung suite is stopped by its step's own limit, here and in the three
+  # lanes below, so the step fails and what follows it, an upload of the
+  # emulator's log among them, still runs. The job's limit stands five
+  # minutes behind the step's and is not meant to fire.
+  unit:
+    name: Unit tests
+    needs: changes
+    if: needs.changes.outputs.suites != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Unit tests
+        timeout-minutes: 20
+        run: npm run test:ci
 
       - name: Upload coverage report
         uses: actions/upload-artifact@v7
@@ -330,6 +333,45 @@ jobs:
           path: coverage/
           retention-days: 14
 
+  dates:
+    name: Date specs (non-UTC zones)
+    needs: changes
+    if: needs.changes.outputs.suites != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      # A runtime at UTC cannot tell local-midnight parsing from UTC-midnight
+      # parsing — at offset 0 they are the same instant — so the specs whose
+      # assertions depend on the zone run again either side of it. Targeted
+      # rather than a second full suite; ChromeHeadless inherits TZ from Karma.
+      - name: Date specs (non-UTC zones)
+        timeout-minutes: 10
+        run: |
+          TZ=America/New_York npm run test:dates
+          TZ=Asia/Tokyo npm run test:dates
+
+  smoke:
+    name: Smoke test (Firebase emulators)
+    needs: changes
+    if: needs.changes.outputs.suites != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup
+        id: setup
+        uses: ./.github/actions/setup
+
       # Java is required to run the Firebase Storage/Auth emulators.
       - name: Set up Java (Firebase emulators)
         uses: actions/setup-java@v6
@@ -337,35 +379,122 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      # firebase-tools downloads the emulators' jars on first use. Which
+      # jars is fixed by its version, which the setup action reads from the
+      # lockfile; a hash of the whole lockfile would miss on every version
+      # bump.
+      - name: Restore the emulators' jars
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-${{ steps.setup.outputs.firebase-tools }}
+
       # Smoke test: real upload/download/delete + storage.rules enforcement
       # against the Firebase emulators (no production project needed; the
       # demo- project id runs the emulators fully offline).
       - name: Smoke test (Firebase emulators)
+        timeout-minutes: 20
         run: npm run smoke
+
+      # The emulator's log keeps every refused operation with its time and its
+      # rules trace, and a line per new connection, but no operation that
+      # succeeded: it shows what was refused and when, never what held a lock
+      # (docs/emulator-blind-spots.md). The two smoke lanes each upload their
+      # own, under their own name: two jobs of one run cannot share one.
+      - name: Upload emulator log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: firestore-debug-log-smoke
+          path: firestore-debug.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+  smoke-dates:
+    name: Smoke date specs (non-UTC zones)
+    needs: changes
+    if: needs.changes.outputs.suites != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup
+        id: setup
+        uses: ./.github/actions/setup
+
+      # Java is required to run the Firebase Storage/Auth emulators.
+      - name: Set up Java (Firebase emulators)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # firebase-tools downloads the emulators' jars on first use. Which
+      # jars is fixed by its version, which the setup action reads from the
+      # lockfile; a hash of the whole lockfile would miss on every version
+      # bump.
+      - name: Restore the emulators' jars
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-${{ steps.setup.outputs.firebase-tools }}
 
       # The same offset-0 blindness as the date specs, against the emulators:
       # the smoke specs that assert period bounds and horizon edges cannot
       # fail at UTC. The alias names the zone-sensitive files and wraps both
       # zone runs in one emulators:exec, so the emulators boot once.
       - name: Smoke date specs (non-UTC zones)
+        timeout-minutes: 10
         run: npm run smoke:dates
 
       # The emulator's log keeps every refused operation with its time and its
       # rules trace, and a line per new connection, but no operation that
       # succeeded: it shows what was refused and when, never what held a lock
-      # (docs/emulator-blind-spots.md). Whichever emulator run failed wrote it
-      # last.
+      # (docs/emulator-blind-spots.md). The two smoke lanes each upload their
+      # own, under their own name: two jobs of one run cannot share one.
       - name: Upload emulator log
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: firestore-debug-log
+          name: firestore-debug-log-smoke-dates
           path: firestore-debug.log
           retention-days: 14
           if-no-files-found: ignore
 
-      - name: Build (production)
-        run: npm run build
+  # The gate. It keeps the id both deploy jobs need and the name the check
+  # has always carried, so nothing that names either has to change. It runs
+  # whatever the lanes did: a job skipped because a need failed reads as
+  # passed wherever its check is required, and `always()` is what makes
+  # this one run and fail instead. scripts/check-lanes.mjs gives the
+  # verdict: `changes` and `static` must have succeeded, and each test lane
+  # must have succeeded or, while `changes` says the pull request cannot
+  # reach the suites, been skipped. The list after --lanes is the `needs`
+  # list above it; a lane in one and not the other fails the gate.
+  ci:
+    name: Lint, Test & Build
+    needs: [changes, static, unit, dates, smoke, smoke-dates]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Read every lane's result
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          node scripts/check-lanes.mjs --self-test
+          node scripts/check-lanes.mjs --lanes changes,static,unit,dates,smoke,smoke-dates --skippable unit,dates,smoke,smoke-dates
 
   changes:
     name: What changed
@@ -373,6 +502,7 @@ jobs:
     outputs:
       web: ${{ steps.filter.outputs.web }}
       functions: ${{ steps.filter.outputs.functions }}
+      suites: ${{ steps.suites.outputs.suites }}
 
     steps:
       - name: Checkout
@@ -427,6 +557,32 @@ jobs:
           echo "web=$web" >> "$GITHUB_OUTPUT"
           echo "functions=$functions" >> "$GITHUB_OUTPUT"
 
+      # The unit, date and smoke lanes wait for this. A pull request that
+      # changes only docs/, ios/, functions/ or markdown cannot reach a spec,
+      # a bundle or an emulator rule, so those four lanes are skipped for it
+      # and the gate lets them be; the static lane runs for every change and
+      # holds the functions tests and the checks that read the docs.
+      # scripts/suites-needed.mjs makes the decision and its self-test runs
+      # first. The diff is the pull request's merge commit against its first
+      # parent, which is what the pull request brings to its base. It fails
+      # open: a checkout that is no merge commit, an unreadable diff and a
+      # path the script does not know all run the suites, and a script that
+      # crashes fails this job, which fails the gate. A push and a dispatch
+      # always run them: a deploy job stands behind the gate, and GitHub
+      # skips a job when any job above it was skipped, the gate's own
+      # success notwithstanding, so a lane skipped on main would take the
+      # deploy with it. This job installs nothing; the script needs only the
+      # runner's own node.
+      - name: Decide whether the suites run
+        id: suites
+        run: |
+          node scripts/suites-needed.mjs --self-test
+          suites=true
+          if [ "${{ github.event_name }}" = "pull_request" ] && git rev-parse -q --verify "HEAD^2" > /dev/null; then
+            suites=$(git -c core.quotePath=false diff --no-renames --name-only "HEAD^1" HEAD | node scripts/suites-needed.mjs)
+          fi
+          echo "suites=$suites" >> "$GITHUB_OUTPUT"
+
   deploy-web:
     name: Deploy web (hosting, rules, indexes)
     needs: [ci, changes]
@@ -458,7 +614,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # The ci job builds against stub config for lint/test purposes; that
+      # The static lane builds against stub config to prove the build; that
       # artifact must never be served. This job rebuilds from the real
       # production config held in the PROD_ENVIRONMENT_TS secret. The .vscode
       # stub is still required: tsconfig.app.json includes src/**/*.ts, so
@@ -599,7 +755,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # The same gate the ci job applies, kept here so a dispatch-triggered
+      # The same step the static lane runs, kept here so a dispatch-triggered
       # deploy is tested even though no PR ran. firebase.json's predeploy
       # re-runs install and build during the deploy itself.
       - name: Functions build & test

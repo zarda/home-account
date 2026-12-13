@@ -45,9 +45,9 @@
  *
  * `--self-test` proves the generator repeats itself, the loader reads both a
  * git ref and the working tree, and the counting catches a planted
- * regression. The ci job runs it. The measurement itself is run by hand,
- * because its checkout is one commit deep and holds no version to compare
- * against.
+ * regression. CI's static lane runs it. The measurement itself is run by
+ * hand, because that lane's checkout is one commit deep and holds no
+ * version to compare against.
  */
 
 import { execFileSync } from 'node:child_process';

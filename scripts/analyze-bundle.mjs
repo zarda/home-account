@@ -30,7 +30,7 @@
  *
  * `--self-test` runs the analysis over an inline metafile: the entries, a CSS
  * output, a static-import child, and a dynamic-import chunk that carries an
- * entryPoint and must stay out. The ci job runs it; the real run needs a
+ * entryPoint and must stay out. CI's static lane runs it; the real run needs a
  * production build, so it is local only.
  */
 

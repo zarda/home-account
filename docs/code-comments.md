@@ -133,7 +133,7 @@ Out, each for a reason:
 | Out | Why |
 |---|---|
 | `project.pbxproj`, `Package.resolved`, the storyboards, `ios/App/CapApp-SPM/`, the lockfiles | Tools write them: Xcode, SwiftPM, Interface Builder, Capacitor and npm, and the next write would put any edit back. CapApp-SPM's `Package.swift` says so on its first lines |
-| YAML (`ci.yml`'s 258 `#` lines, Dependabot's), JSON and JSONC (the tsconfigs' two CLI lines each), plists, `.strings`, `.gitignore`, `.npmrc` | Data and configuration formats: no JSDoc, no declarations, and the comments in a workflow file are its documentation |
+| YAML (`ci.yml`'s 318 `#` lines, the setup action's 20, Dependabot's), JSON and JSONC (the tsconfigs' two CLI lines each), plists, `.strings`, `.gitignore`, `.npmrc` | Data and configuration formats: no JSDoc, no declarations, and the comments in a workflow file are its documentation |
 | `firestore.rules` (505 `//` lines), `storage.rules` (47) | The rules language has no JSDoc, so their reasons would have nowhere to go but a new document; and `storage.service.spec.ts` reads `storage.rules` as text |
 | Markdown | Prose, not code |
 | `docs/model-probe/receipts.html` | Not on the list. Under `docs/` the scope names only the `.mjs` and `.js` tool scripts, and this page of receipt fixtures, which a probe renders to images, is neither. Naming it brings it in |
