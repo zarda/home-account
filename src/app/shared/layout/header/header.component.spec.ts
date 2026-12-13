@@ -21,6 +21,7 @@ import {
   provideNoMotion,
   provideNoPendingDelete,
   runAxe,
+  styleRules,
   summarizeViolations,
   withTheme,
 } from '../../../core/services/testing';
@@ -242,18 +243,6 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     expect(target.matches(':focus-visible')).withContext('no focus indicator, as after a tap').toBeFalse();
   }
 
-  /**
-   * Karma links styles.css in the body, after the component's own sheet in the head, so Tailwind's
-   * `.hidden` (display: none) beats the header's `:host { display: block }` here, and no focus could
-   * enter a header the scroll took off screen. The build links styles.css in the head, before the
-   * component's sheet, and the app's header stays laid out while it is off screen: the second browser
-   * run read it at translateY(-64px), the User menu focused at y -52. The host's own display, set
-   * inline, gives this page the app's cascade.
-   */
-  function layOutAsTheAppDoes(): void {
-    host().style.display = 'block';
-  }
-
   beforeEach(async () => {
     scrollTop = 0;
     const page = document.createElement('div');
@@ -289,7 +278,6 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     fixture = TestBed.createComponent(HeaderComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-    layOutAsTheAppDoes();
 
     scrollTo(200);
     expect(shown()).withContext('a phone scrolled down past 64px takes the header off screen').toBeFalse();
@@ -298,6 +286,39 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
   afterEach(() => {
     (document.activeElement as HTMLElement | null)?.blur();
     document.querySelectorAll('.main-container').forEach(el => el.remove());
+  });
+
+  it('is marked off screen by a class of its own, scrolled-away, and never by hidden, the name of a display utility', () => {
+    expect(host().classList.contains('scrolled-away')).withContext('scrolled-away, off screen').toBeTrue();
+    expect(host().classList.contains('hidden')).withContext('hidden, off screen').toBeFalse();
+
+    focus(control('.menu-button'));
+    fixture.detectChanges();
+    expect(host().classList.contains('scrolled-away')).withContext('scrolled-away, back on screen').toBeFalse();
+    expect(host().classList.contains('hidden')).withContext('hidden, back on screen').toBeFalse();
+  });
+
+  it('stays laid out off screen with no inline style, its display block on a page whose global stylesheet answers the name hidden with display: none', () => {
+    const utility = document.createElement('div');
+    utility.className = 'hidden';
+    document.body.appendChild(utility);
+    const utilityDisplay = getComputedStyle(utility).display;
+    utility.remove();
+    expect(utilityDisplay).withContext("the display the page's global stylesheet gives an element whose class is the word hidden").toBe('none');
+
+    expect(host().getAttribute('style')).withContext("the host's inline style").toBeNull();
+    expect(getComputedStyle(host()).display).withContext("the off-screen host's computed display").toBe('block');
+  });
+
+  it("is moved off screen by a rule of its own stylesheet, the page's only rule for scrolled-away", () => {
+    const naming = styleRules()
+      .map(({ rule }) => rule.selectorText)
+      .filter(selector => selector.includes('scrolled-away'));
+
+    expect(naming.length).withContext('rules that name scrolled-away').toBeGreaterThan(0);
+    expect(naming.filter(selector => !/^\.scrolled-away\[_nghost-[^\]]+\]$/.test(selector)))
+      .withContext("rules that name scrolled-away outside the header's own host selector")
+      .toEqual([]);
   });
 
   it('comes back on screen when keyboard focus enters it', () => {
