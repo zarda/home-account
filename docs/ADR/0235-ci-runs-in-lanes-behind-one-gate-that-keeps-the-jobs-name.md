@@ -228,8 +228,8 @@ artifact's name.
 
 - **A run is as long as its longest lane.** That is the smoke lane: about a
   minute of setup and four of the suite, behind the few seconds the
-  `changes` job takes, and the gate after it. The runner's own figures are
-  the pull request's to give.
+  `changes` job takes, and the gate after it. *On the runner*, below, has
+  the figures.
 - **A lint failure no longer stops the suites.** A run that fails lint
   still spends the runner time of all four test lanes, and reports their
   results too.
@@ -247,6 +247,58 @@ artifact's name.
   public, so the cost is the runners' time and not a bill. Each lane pays
   its own checkout, Node setup and install or restore, which the old job
   paid once.
+
+### On the runner
+
+The pull request's first run, 49077705531, with every cache cold:
+
+| Job | Whole job | Setup | Its suite or steps |
+|---|---|---|---|
+| `changes` | 8 s | | |
+| `static` | 169 s | 83 s | lint 26 s, build 21 s, the rest 34 s |
+| `unit` | 208 s | 50 s | 152 s |
+| `dates` | 188 s | 79 s | 100 s |
+| `smoke-dates` | 192 s | 63 s | 115 s |
+| `smoke` | 293 s, failed | 77 s | 209 s, stopped at 751 of 991 |
+| `ci`, the gate | 14 s | | |
+
+- **From the push to the gate's result took 5 min 23 s,** and the result
+  was red. The serial job took 11 to 14 minutes.
+- **The red lane was not this change's.** The smoke lane met the Firestore
+  SDK's `c050` assertion at case 745, the upstream fault that
+  `docs/emulator-blind-spots.md` records: one client's queue is poisoned,
+  every later case of that suite times out and Karma disconnects. The
+  other four lanes passed, the gate listed `failure    smoke` and failed,
+  and both deploy jobs were skipped.
+- **Re-running the failed jobs re-ran one lane.** The second attempt ran
+  the smoke lane (296 s, 991 of 991) and then the gate (12 s), which
+  passed on the four results it kept and the new one.
+- **A restore is 65 s faster than an install.** In the second attempt the
+  smoke lane's *Restore node_modules* took 8.9 s for 211 MB, where
+  `npm ci` in the first run's static lane took 74 s with the npm cache
+  cold too; on `main`, with that cache warm, checkout, Node and `npm ci`
+  together took 60 s. The whole *Setup* step fell from 50 to 83 s to 16 s.
+  Saving the cache cost the static lane 6.7 s, once. The rule asked for
+  20 s, so the cache steps and the key script stay.
+- **The jars restore in 3 s,** 121 MB. What that saves is not separated
+  from the suite's own spread: the smoke step took 268 s with the jars
+  restored and 275 s in a run that downloaded them.
+- **A suite is not faster in a lane of its own.** The date specs took
+  100 s and 64 s in two runs against 61 s in the serial job, the smoke
+  suite 268 s and 275 s against 235 s, the unit suite 152 s and 211 s
+  against 175 s. Three runs were going at once for most of these.
+
+Three of the four drills, on throwaway branches:
+
+| Drill | Run | What happened |
+|---|---|---|
+| A red lane: a `prefer-const` error in a file nothing imports, dispatched on `drill/ci-gate` | 49078293314 | `static` failed at *Lint* after 106 s. The four test lanes ran on and passed. The gate printed `failure    static` and failed; both deploy jobs were skipped. 6 min 24 s, with every cache cold. |
+| A cancelled run: the same branch, dispatched again and cancelled a minute in | 49078937193 | The four test lanes ended `cancelled` within eight seconds. The gate ran after them, listed each as `cancelled` and failed. It was neither skipped nor green. The run concluded `cancelled`, and so did both deploy jobs. |
+| A deliberate skip: one line of `docs/deploy.md`, as draft pull request #666 against this branch, closed unmerged | 49078340301 | `changes` said "none of the 1 changed path(s) can reach the suites". `static` ran in 118 s. The four test lanes were skipped. The gate printed `skipped    unit  (the change cannot reach it)` for each of them and passed. 2 min 18 s. |
+
+Neither the dispatched runs nor the draft pull request found the cache
+the first run saved: a cache saved by a pull request's run is readable by
+that pull request's runs alone. Each paid `npm ci` in every lane.
 
 ## Departures from the issue and the plan
 
@@ -269,15 +321,20 @@ artifact's name.
 
 ## Known gaps
 
-- **Nothing here was run on a runner when this was written.** The gate
-  script and the skip decision are proved by their self-tests, and the
-  skip step's shell by a throwaway clone with synthetic merges. The
-  workflow itself, the composite action, the caches, the concurrency group
-  and what the gate concludes in a cancelled run are the pull request's
-  runs and four drills to show.
-- **The `node_modules` cache's saving is not known.** If a restore is not
-  at least 20 s faster than `npm ci` on the runner, the cache steps and the
-  script that names the tree come out.
+- **The runs are few.** Every figure under *On the runner* is one or two
+  readings, taken while other runs of this pull request were going.
+- **The cancelled run's drill does not stand alone.** Its branch carried
+  the red-lane drill's lint error, and `static` had failed before the
+  cancellation reached it. The gate would have failed on that lane alone;
+  what the run shows is that it ran, and read the other four as
+  `cancelled`.
+- **Whether a lane of its own meets `c050` more often is not known.** It
+  came once in three completed smoke lanes here. It came on the serial
+  job too, and is tied to a starved processor; three readings cannot tell
+  one rate from another.
+- **A hit on `node_modules` still restores the npm cache it never reads,**
+  281 MB in 6 s, since `setup-node` restores it before the tree has a
+  name.
 - **A pull request that changes a dependency misses the cache in every
   lane,** on each of its runs and again on its merge, since only a run on
   `main` saves a cache `main` can read. Dependabot's pull requests are
