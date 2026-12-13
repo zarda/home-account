@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal, NO_ERRORS_SCHEMA } from '@angular/core';
+import { FocusMonitor } from '@angular/cdk/a11y';
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { Timestamp } from '@angular/fire/firestore';
 import { BehaviorSubject } from 'rxjs';
@@ -18,11 +19,14 @@ import { ThemeService } from '../../../core/services/theme.service';
 import {
   AUDIT_SCHEMES,
   accessibleName,
+  afterTwoFrames,
   axeOptions,
   createTranslationStub,
   createLocaleFormatStub,
   expectPainted,
   headingOutline,
+  outlineClippedBy,
+  pressKey,
   runRefusingSkips,
   settleAnimations,
   summarizeViolations,
@@ -762,6 +766,7 @@ describe('MonthlyComparisonComponent, through its own template', () => {
     document.body.appendChild(host);
     try {
       render(mockTransactionSet);
+      TestBed.tick();
       const scroller = host.querySelector('.table-container') as HTMLElement;
 
       expect(scroller.scrollWidth)
@@ -776,6 +781,122 @@ describe('MonthlyComparisonComponent, through its own template', () => {
         runOnly: { type: 'rule', values: ['scrollable-region-focusable'] },
       });
       expect(summarizeViolations(results)).withContext('axe on the scroller').toEqual([]);
+    } finally {
+      host.remove();
+    }
+  });
+
+  it("scrolls Monthly Details to Balance on End and back to Month on Home, in a 287px host with a phone's columns, each key cancelled so the page behind the table stays put", () => {
+    const host = el();
+    host.style.width = '287px';
+    document.body.appendChild(host);
+    try {
+      breakpoint$.next(breakpointState(true));
+      render(mockTransactionSet);
+      TestBed.tick();
+      const scroller = host.querySelector('.table-container') as HTMLElement;
+      const column = (name: string) =>
+        Array.from(scroller.querySelectorAll('th[mat-header-cell]')).find(th => th.textContent?.trim() === name) as HTMLElement;
+      const month = column('transactions.month');
+      const balance = column('common.balance');
+      const container = () => scroller.getBoundingClientRect();
+      const reach = scroller.scrollWidth - scroller.clientWidth;
+
+      expect(headers())
+        .withContext("a phone's columns, Balance the last")
+        .toEqual(['transactions.month', 'common.income', 'common.totalExpenses', 'common.balance']);
+      expect(reach).withContext('the table, at least 500px wide, runs past its container').toBeGreaterThan(1);
+      expect(scroller.scrollHeight)
+        .withContext('the container has nothing to scroll downward, so the browser gives End and Home to the page')
+        .toBeLessThanOrEqual(scroller.clientHeight);
+      expect(scroller.tabIndex).withContext('a tab stop').toBe(0);
+      expect(accessibleName(scroller)).withContext("named by the card's title").toBe('reports.monthlyDetails');
+      expect(balance.getBoundingClientRect().right)
+        .withContext("Balance's far edge before any key, out past the container's")
+        .toBeGreaterThan(container().right + 1);
+
+      scroller.focus();
+      expect(document.activeElement).withContext('focus, on the region').toBe(scroller);
+
+      const end = pressKey(scroller, 'End');
+      expect(end.defaultPrevented).withContext('End, cancelled').toBeTrue();
+      expect(scroller.scrollLeft).withContext('End: scrollWidth less clientWidth').toBe(reach);
+      expect(balance.getBoundingClientRect().right)
+        .withContext("Balance's far edge, inside the container's")
+        .toBeLessThanOrEqual(container().right + 0.5);
+      expect(balance.getBoundingClientRect().left)
+        .withContext("Balance's near edge, inside it too: the column is whole")
+        .toBeGreaterThanOrEqual(container().left - 0.5);
+
+      const home = pressKey(scroller, 'Home');
+      expect(home.defaultPrevented).withContext('Home, cancelled').toBeTrue();
+      expect(scroller.scrollLeft).withContext('Home').toBe(0);
+      expect(month.getBoundingClientRect().left)
+        .withContext("Month's near edge, inside the container's")
+        .toBeGreaterThanOrEqual(container().left - 0.5);
+    } finally {
+      host.remove();
+    }
+  });
+
+  it("draws the app's focus outline whole round the Monthly Details region a key focused in a 287px host: nothing round the container cuts it", () => {
+    const host = el();
+    host.style.width = '287px';
+    document.body.appendChild(host);
+    try {
+      render(mockTransactionSet);
+      TestBed.tick();
+      const scroller = host.querySelector('.table-container') as HTMLElement;
+
+      TestBed.inject(FocusMonitor).focusVia(scroller, 'keyboard');
+      expect(document.activeElement).withContext('focus took').toBe(scroller);
+      expect(scroller.matches(':focus-visible')).withContext('focused as a key press does').toBeTrue();
+      const focused = getComputedStyle(scroller);
+      expect({
+        style: focused.outlineStyle,
+        width: focused.outlineWidth,
+        offset: focused.outlineOffset,
+        colour: focused.outlineColor,
+      })
+        .withContext("the app's own outline, 2px wide and 2px outside the container, in --color-primary")
+        .toEqual({ style: 'solid', width: '2px', offset: '2px', colour: tokenValue('--color-primary') });
+      expect(outlineClippedBy(scroller)).withContext('the ancestors that cut the outline').toEqual([]);
+    } finally {
+      host.remove();
+    }
+  });
+
+  it('gives the Monthly Details table no tab stop, no role and no name in a 1024px host, where it fits, and takes no key there; the same table becomes a region when the host narrows to 287px and gives that up when it widens', async () => {
+    const host = el();
+    host.style.width = '1024px';
+    document.body.appendChild(host);
+    try {
+      render(mockTransactionSet);
+      TestBed.tick();
+      const scroller = host.querySelector('.table-container') as HTMLElement;
+      const given = () => ['tabindex', 'role', 'aria-labelledby'].map(name => scroller.getAttribute(name));
+
+      expect(host.getBoundingClientRect().width).withContext("the host's own width, whatever the window's").toBe(1024);
+      expect(scroller.scrollWidth).withContext('the table, inside its container').toBeLessThanOrEqual(scroller.clientWidth);
+      expect(given()).withContext('at the first render').toEqual([null, null, null]);
+      expect(scroller.tabIndex).withContext('no tab stop').toBe(-1);
+      for (const key of ['End', 'Home'] as const) {
+        expect(pressKey(scroller, key).defaultPrevented).withContext(`${key}, left to the page`).toBeFalse();
+      }
+      const results = await runRefusingSkips(scroller, {
+        ...axeOptions(),
+        runOnly: { type: 'rule', values: ['scrollable-region-focusable'] },
+      });
+      expect(summarizeViolations(results)).withContext('axe on the container').toEqual([]);
+
+      host.style.width = '287px';
+      await afterTwoFrames();
+      expect(scroller.scrollWidth).withContext('at 287px the table runs past its container').toBeGreaterThan(scroller.clientWidth + 1);
+      expect(given()).withContext('narrowed to 287px').toEqual(['0', 'region', 'monthly-details-title']);
+
+      host.style.width = '1024px';
+      await afterTwoFrames();
+      expect(given()).withContext('widened again').toEqual([null, null, null]);
     } finally {
       host.remove();
     }

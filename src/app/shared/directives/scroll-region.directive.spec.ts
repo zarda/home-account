@@ -8,6 +8,7 @@ import {
   afterTwoFrames,
   axeOptions,
   outlineClippedBy,
+  pressKey,
   runRefusingSkips,
   summarizeViolations,
   tokenValue,
@@ -20,6 +21,10 @@ import {
  * document with sizes of its own and no face is read: a block's height is
  * set, not laid out from its words. The frame round the scroller hides what
  * leaves it, with 8px of room on every side, or none when `tight`.
+ *
+ * The blocks are as wide as the scroller unless the case gives them a
+ * `span`, which is what makes it overflow sideways; `direction` lays the
+ * frame out right to left; `control` puts a button inside the scroller.
  *
  * The scroller draws no scrollbar, as a phone lays its own over the content.
  * Karma's Chrome gives a scroller a scrollbar that takes room from it, so
@@ -34,10 +39,13 @@ import {
   template: `
     <h2 id="probe-title">Monthly Details</h2>
     <h2 id="other-title">Delete this account?</h2>
-    <div class="frame" [class.tight]="tight()">
+    <div class="frame" [class.tight]="tight()" [attr.dir]="direction()">
       <div class="scroller" [appScrollRegion]="titleId()" [style.block-size.px]="room()">
         @for (block of blocks(); track $index) {
-          <p class="block" [style.block-size.px]="block">A line of the message</p>
+          <p class="block" [style.block-size.px]="block" [style.inline-size.px]="span()">A line of the message</p>
+        }
+        @if (control()) {
+          <button type="button" class="inside">Inside</button>
         }
       </div>
     </div>
@@ -69,6 +77,9 @@ class ScrollRegionProbeComponent {
   readonly room = signal(100);
   readonly blocks = signal<readonly number[]>([40]);
   readonly tight = signal(false);
+  readonly span = signal<number | null>(null);
+  readonly direction = signal<'rtl' | null>(null);
+  readonly control = signal(false);
 }
 
 /** The three attributes the directive gives and takes, as they stand on `host`. */
@@ -83,16 +94,39 @@ function given(host: HTMLElement): { tabindex: string | null; role: string | nul
 const NOTHING = { tabindex: null, role: null, labelledby: null };
 const A_REGION = { tabindex: '0', role: 'region', labelledby: 'probe-title' };
 
+/**
+ * A keydown as the browser delivers it to `target`, carrying what `init`
+ * puts on it: a modifier held with the key, or a key `pressKey` does not
+ * model. It bubbles and can be cancelled, as `pressKey`'s does.
+ */
+function keydown(target: Element, init: KeyboardEventInit): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+  target.dispatchEvent(event);
+  return event;
+}
+
 describe('ScrollRegionDirective', () => {
   let fixture: ComponentFixture<ScrollRegionProbeComponent>;
   let probe: ScrollRegionProbeComponent;
 
-  /** Renders the probe with `room` for its scroller and `blocks` inside it, runs the render hook, and gives the scroller back. */
-  function render(room: number, blocks: readonly number[]): HTMLElement {
+  /**
+   * Renders the probe with `room` for its scroller and `blocks` inside it,
+   * each as wide as `span` when one is given, laid out in `direction` and
+   * with a `control` inside when asked; runs the render hook, and gives the
+   * scroller back.
+   */
+  function render(
+    room: number,
+    blocks: readonly number[],
+    { span = null, direction = null, control = false }: { span?: number | null; direction?: 'rtl' | null; control?: boolean } = {}
+  ): HTMLElement {
     fixture = TestBed.createComponent(ScrollRegionProbeComponent);
     probe = fixture.componentInstance;
     probe.room.set(room);
     probe.blocks.set(blocks);
+    probe.span.set(span);
+    probe.direction.set(direction);
+    probe.control.set(control);
     fixture.detectChanges();
     TestBed.tick();
     return fixture.nativeElement.querySelector('.scroller') as HTMLElement;
@@ -257,15 +291,152 @@ describe('ScrollRegionDirective', () => {
     expect(given(host)).withContext('a host that fits, given an id').toEqual(NOTHING);
   });
 
-  it('stops watching sizes and nodes when it is destroyed', () => {
-    render(100, [40, 40, 40]);
+  it('stops watching sizes and nodes, and listening for keys and for focus leaving, when it is destroyed', () => {
+    const host = render(100, [40, 40, 40]);
     const sizes = spyOn(ResizeObserver.prototype, 'disconnect').and.callThrough();
     const nodes = spyOn(MutationObserver.prototype, 'disconnect').and.callThrough();
+    const unheard = spyOn(host, 'removeEventListener').and.callThrough();
 
     fixture.destroy();
 
     expect(sizes).withContext('the size observer').toHaveBeenCalledTimes(1);
     expect(nodes).withContext('the node observer').toHaveBeenCalledTimes(1);
+    expect(unheard.calls.allArgs().map(([type]) => type).sort())
+      .withContext("the host's own listeners, taken off")
+      .toEqual(['blur', 'keydown']);
+  });
+
+  describe('Home and End', () => {
+    /** The scroller's one block, whose edges are the content's two ends. */
+    const blockOf = (host: HTMLElement) => host.querySelector('.block') as HTMLElement;
+
+    it('scrolls a host that overflows sideways only to its end on End and to its start on Home, in the task of the keydown, and cancels each so nothing behind the host scrolls', () => {
+      const host = render(100, [40], { span: 500 });
+      const block = blockOf(host);
+      const reach = host.scrollWidth - host.clientWidth;
+      expect(reach).withContext('a 500px block in a narrower host: it overflows sideways').toBeGreaterThan(1);
+      expect(host.scrollHeight).withContext('and not downward').toBeLessThanOrEqual(host.clientHeight);
+      host.focus();
+
+      const end = pressKey(host, 'End');
+      expect(end.defaultPrevented).withContext('End, cancelled').toBeTrue();
+      expect(host.scrollLeft).withContext('End, read at once: scrollWidth less clientWidth').toBe(reach);
+      expect(block.getBoundingClientRect().right)
+        .withContext("the content's far edge, at the host's")
+        .toBeCloseTo(host.getBoundingClientRect().right, 0);
+
+      const home = pressKey(host, 'Home');
+      expect(home.defaultPrevented).withContext('Home, cancelled').toBeTrue();
+      expect(host.scrollLeft).withContext('Home, read at once').toBe(0);
+      expect(block.getBoundingClientRect().left)
+        .withContext("the content's near edge, at the host's")
+        .toBeCloseTo(host.getBoundingClientRect().left, 0);
+    });
+
+    it('takes End to the left end and Home to the right in a host laid out right to left, where the start is 0 and the end lies below it', () => {
+      const host = render(100, [40], { span: 500, direction: 'rtl' });
+      const block = blockOf(host);
+      const reach = host.scrollWidth - host.clientWidth;
+      expect(getComputedStyle(host).direction).withContext("the host's direction").toBe('rtl');
+      expect(reach).withContext('it overflows sideways').toBeGreaterThan(1);
+      expect(block.getBoundingClientRect().right)
+        .withContext("at rest, the content's start edge, its right one, at the host's right")
+        .toBeCloseTo(host.getBoundingClientRect().right, 0);
+
+      const end = pressKey(host, 'End');
+      expect(end.defaultPrevented).withContext('End, cancelled').toBeTrue();
+      expect(host.scrollLeft).withContext('End: as far below 0 as the content runs past the host').toBe(-reach);
+      expect(block.getBoundingClientRect().left)
+        .withContext("the content's end edge, its left one, at the host's left")
+        .toBeCloseTo(host.getBoundingClientRect().left, 0);
+
+      const home = pressKey(host, 'Home');
+      expect(home.defaultPrevented).withContext('Home, cancelled').toBeTrue();
+      expect(host.scrollLeft).withContext('Home').toBe(0);
+      expect(block.getBoundingClientRect().right)
+        .withContext("the content's start edge, back at the host's right")
+        .toBeCloseTo(host.getBoundingClientRect().right, 0);
+    });
+
+    it("leaves both keys to the browser on a host that overflows downward, alone or with a sideways overflow too: there they are the browser's own keys for its top and its bottom", () => {
+      const downward = render(100, [40, 40, 40]);
+      expect(downward.scrollWidth).withContext('downward alone').toBeLessThanOrEqual(downward.clientWidth);
+      for (const key of ['End', 'Home'] as const) {
+        expect(pressKey(downward, key).defaultPrevented).withContext(`${key}, downward alone`).toBeFalse();
+        expect([downward.scrollLeft, downward.scrollTop]).withContext(`${key} moved nothing itself`).toEqual([0, 0]);
+      }
+      fixture.destroy();
+
+      const both = render(100, [40, 40, 40], { span: 500 });
+      expect(both.scrollWidth).withContext('both ways: sideways').toBeGreaterThan(both.clientWidth + 1);
+      expect(both.scrollHeight).withContext('both ways: downward').toBeGreaterThan(both.clientHeight + 1);
+      both.scrollLeft = 50;
+      for (const key of ['End', 'Home'] as const) {
+        expect(pressKey(both, key).defaultPrevented).withContext(`${key}, both ways`).toBeFalse();
+        expect([both.scrollLeft, both.scrollTop]).withContext(`${key} moved nothing itself`).toEqual([50, 0]);
+      }
+    });
+
+    it('takes neither key from a control inside the host, whose own keys they are', () => {
+      const host = render(100, [40], { span: 500, control: true });
+      const inside = host.querySelector('.inside') as HTMLButtonElement;
+      expect(host.scrollHeight).withContext('sideways only, the control included').toBeLessThanOrEqual(host.clientHeight);
+      host.scrollLeft = 50;
+
+      for (const key of ['End', 'Home'] as const) {
+        expect(pressKey(inside, key).defaultPrevented).withContext(`${key} on the control inside`).toBeFalse();
+        expect(host.scrollLeft).withContext(`${key} on the control moved nothing`).toBe(50);
+      }
+
+      expect(pressKey(host, 'End').defaultPrevented).withContext('End on the host itself, taken').toBeTrue();
+    });
+
+    it('takes neither key held with a modifier: Ctrl, Meta, Alt and Shift each make it another command', () => {
+      const host = render(100, [40], { span: 500 });
+      host.scrollLeft = 50;
+
+      for (const modifier of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey'] as const) {
+        for (const key of ['End', 'Home']) {
+          expect(keydown(host, { key, [modifier]: true }).defaultPrevented).withContext(`${key} with ${modifier}`).toBeFalse();
+          expect(host.scrollLeft).withContext(`${key} with ${modifier} moved nothing`).toBe(50);
+        }
+      }
+
+      expect(keydown(host, { key: 'End' }).defaultPrevented).withContext('End with nothing held, taken').toBeTrue();
+    });
+
+    it("takes no other key: the arrows, the page keys and Space stay the browser's", () => {
+      const host = render(100, [40], { span: 500 });
+      host.scrollLeft = 50;
+
+      for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', ' ', 'Tab', 'Enter']) {
+        expect(keydown(host, { key }).defaultPrevented).withContext(`"${key}"`).toBeFalse();
+        expect(host.scrollLeft).withContext(`"${key}" moved nothing`).toBe(50);
+      }
+    });
+
+    it('takes no key on a host that fits', () => {
+      const host = render(100, [40]);
+
+      for (const key of ['End', 'Home'] as const) {
+        expect(pressKey(host, key).defaultPrevented).withContext(key).toBeFalse();
+      }
+    });
+
+    it('answers by what the host overflows when the key comes, not when it was first rendered', async () => {
+      const host = render(100, [40]);
+      expect(pressKey(host, 'End').defaultPrevented).withContext('while it fits').toBeFalse();
+
+      probe.span.set(500);
+      await settle();
+      expect(pressKey(host, 'End').defaultPrevented).withContext('once it overflows sideways').toBeTrue();
+      expect(host.scrollLeft).withContext('at its end').toBe(host.scrollWidth - host.clientWidth);
+
+      probe.blocks.set([40, 40, 40]);
+      fixture.detectChanges();
+      expect(pressKey(host, 'Home').defaultPrevented).withContext('once it overflows downward too, in the same task').toBeFalse();
+      expect(host.scrollLeft).withContext('left where it was').toBe(host.scrollWidth - host.clientWidth);
+    });
   });
 
   it("draws the app's focus outline round a region a key focused, which its own overflow does not cut, and reads a parent that hides overflow at the region's edge as cutting it", async () => {
