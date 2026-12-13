@@ -11,7 +11,7 @@ import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcu
 import { MainLayoutComponent } from './main-layout.component';
 import { TranslationService } from '../../../core/services/translation.service';
 import { TranslatePipe } from '../../pipes/translate.pipe';
-import { createTranslationStub, provideNoMotion } from '../../../core/services/testing';
+import { createTranslationStub, expectOneRule, pinToggleFace, provideNoMotion, styleRules, textLines } from '../../../core/services/testing';
 import { ActionNotice, NotificationService } from '../../../core/services/notification.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { QuickAddService } from '../../../core/services/quick-add.service';
@@ -834,6 +834,245 @@ describe('MainLayoutComponent, its real bottom nav under a notice on a phone', (
       await settled();
       document.documentElement.style.removeProperty('--safe-bottom');
     }
+  });
+
+  /** The name of the long row: a URL whose longest unbroken piece no line of a 320px window's notice holds. */
+  const LONG_URL = 'https://example.com/billing/invoices/2026-11/receipt-000184.pdf';
+
+  /** The selector that lowers the floor of a notice's surface, off a handset's pane, which Material floors itself. */
+  const SURFACE_FLOOR = '.cdk-overlay-pane:not(.mat-mdc-snack-bar-handset) > .mat-mdc-snack-bar-container .mat-mdc-snackbar-surface';
+
+  /** What a case reads of a notice with an action that stands above the phone's bar. */
+  interface RaisedNotice {
+    /** The wrapper the overlay lays the notice's pane in, as wide as the window unless a case holds it. */
+    wrapper: HTMLElement;
+    container: HTMLElement;
+    label: HTMLElement;
+    undo: HTMLElement;
+    bar: HTMLElement;
+    /** How many times Undo has been pressed. */
+    undone: () => number;
+  }
+
+  /**
+   * Raises a notice with an action above the phone's bar, over a home indicator's 34px inset, and hands its parts to
+   * `read`; the notice and the inset go afterwards, whatever `read` did.
+   */
+  async function withNotice(message: string, read: (raised: RaisedNotice) => void | Promise<void>): Promise<void> {
+    document.documentElement.style.setProperty('--safe-bottom', '34px');
+    let notice: ActionNotice | undefined;
+    try {
+      fixture.detectChanges();
+      breakpoint$.next(state([MOBILE]));
+      fixture.detectChanges();
+      notice = TestBed.inject(NotificationService).withAction(message, 'Undo');
+      let undone = 0;
+      notice.onAction(() => (undone += 1));
+      await settled();
+
+      const container = document.querySelector<HTMLElement>('.mat-mdc-snack-bar-container');
+      const wrapper = container?.closest<HTMLElement>('.cdk-global-overlay-wrapper');
+      const label = container?.querySelector<HTMLElement>('.mdc-snackbar__label');
+      const undo = container?.querySelector<HTMLElement>('button');
+      const bar = el().querySelector<HTMLElement>('.bottom-nav-container');
+      expect(container).withContext('the notice').not.toBeNull();
+      expect(wrapper).withContext("the notice's overlay wrapper").toBeTruthy();
+      expect(label).withContext("the notice's label").toBeTruthy();
+      expect(undo).withContext("the notice's Undo").toBeTruthy();
+      expect(bar).withContext("the shell's bottom nav").not.toBeNull();
+      if (!container || !wrapper || !label || !undo || !bar) return;
+      await read({ wrapper, container, label, undo, bar, undone: () => undone });
+    } finally {
+      notice?.dismiss();
+      await settled();
+      document.documentElement.style.removeProperty('--safe-bottom');
+    }
+  }
+
+  /**
+   * Holds the notice's overlay wrapper to a 320px window: 320px wide from the window's left edge, and cutting what
+   * leaves it, as a window's edge does, so a tap out there reaches nothing. The notice's words take the face a width
+   * case pins (docs/testing.md, Karma serves no fonts). Karma's own window stays 756px wide and `vw` still reads it,
+   * so what the stylesheet sizes by `vw` is read in a window of that width instead (`inOwnWindow`).
+   */
+  function holdTo320({ wrapper }: RaisedNotice): void {
+    wrapper.style.width = '320px';
+    wrapper.style.overflow = 'hidden';
+    pinToggleFace(wrapper);
+  }
+
+  /**
+   * Fails the case unless the notice stands inside the 320px window its wrapper is held to, Material's 8px margin
+   * either side of it, with Undo wholly inside the window, the bar 8px under the notice, and a tap at Undo's centre
+   * pressing it.
+   */
+  async function expectWholeInItsWindow({ wrapper, container, undo, bar, undone }: RaisedNotice): Promise<void> {
+    const edge = wrapper.getBoundingClientRect();
+    const box = container.getBoundingClientRect();
+    const action = undo.getBoundingClientRect();
+    expect(edge.width).withContext("the window's width, as the wrapper holds it").toBe(320);
+    expect(box.left - edge.left).withContext("the notice's left edge, inside the window's by Material's 8px margin").toBeCloseTo(8, 0);
+    expect(edge.right - box.right).withContext("the notice's right edge, inside the window's by Material's 8px margin").toBeCloseTo(8, 0);
+    expect(action.left).withContext("Undo's left edge, inside the window's").toBeGreaterThanOrEqual(edge.left);
+    expect(action.right).withContext("Undo's right edge, inside the window's").toBeLessThanOrEqual(edge.right);
+    expect(bar.getBoundingClientRect().top - box.bottom)
+      .withContext("the bar's top edge below the notice's bottom edge, the lift")
+      .toBeCloseTo(8, 0);
+
+    const { landsOn, reaches } = tapAtCentre(undo);
+    expect(reaches).withContext(`a tap at the centre of Undo, which lands on ${nameOf(landsOn)}`).toBeTrue();
+    if (!reaches) return;
+    (landsOn as HTMLElement).click();
+    await settled();
+    expect(undone()).withContext('Undo, pressed where the tap landed').toBe(1);
+  }
+
+  it('keeps a notice that names a long URL, and its Undo, inside a 320px window: the URL breaks where a line ends, and a tap on Undo presses it', async () => {
+    await withNotice(`Deleted “${LONG_URL}”`, async raised => {
+      holdTo320(raised);
+
+      expect(getComputedStyle(raised.label).overflowWrap).withContext("the label's overflow-wrap").toBe('anywhere');
+      expect(textLines(raised.label)).withContext("the lines the notice's words take").toBeGreaterThan(1);
+      await expectWholeInItsWindow(raised);
+    });
+  });
+
+  it('leaves a short notice in a 320px window as it stood: on one line, as wide as the window less its margins, 8px above the bar', async () => {
+    await withNotice('Deleted “Parking garage”', async raised => {
+      holdTo320(raised);
+
+      expect(textLines(raised.label)).withContext("the lines the notice's words take").toBe(1);
+      await expectWholeInItsWindow(raised);
+    });
+  });
+
+  /** The rules outside any media query whose selector is `selector` and that declare `property`. */
+  const declaring = (selector: string, property: string): CSSStyleRule[] =>
+    styleRules()
+      .filter(({ media, rule }) => media === null && rule.selectorText === selector && rule.style.getPropertyValue(property) !== '')
+      .map(({ rule }) => rule);
+
+  /**
+   * `value` as the CSSOM writes it back for `property`. Chrome sorts the terms of a sum, so `calc(100vw - 16px)` reads
+   * back as `calc(-16px + 100vw)`; a case names a value as the stylesheet spells it and compares what both read as.
+   */
+  function asWritten(property: string, value: string): string {
+    const probe = document.createElement('div');
+    probe.style.setProperty(property, value);
+    return probe.style.getPropertyValue(property);
+  }
+
+  it("declares one cap for a notice's container, the window less Material's two 8px margins, and one floor for its surface off a handset, 344px or that cap where the cap is less", () => {
+    const cap = declaring('.mat-mdc-snack-bar-container', 'max-width');
+    expectOneRule(cap);
+    expect(cap[0]?.style.maxWidth).withContext("the container's max-width").toBe(asWritten('max-width', 'calc(100vw - 16px)'));
+
+    const floor = declaring(SURFACE_FLOOR, 'min-width');
+    expectOneRule(floor);
+    expect(floor[0]?.style.minWidth)
+      .withContext("the surface's min-width")
+      .toBe(asWritten('min-width', 'min(344px, calc(100vw - 16px))'));
+  });
+
+  /** A copy of the notice now up, in a window of its own that a case sizes. */
+  interface NoticeCopy {
+    /** The frame's window, where `vw` and a computed style read the frame's own width. */
+    view: Window;
+    pane: HTMLElement;
+    container: HTMLElement;
+    surface: HTMLElement;
+    undo: HTMLElement;
+    /** Sizes the window, and reads back the width it shows. */
+    sizeTo: (width: number, height: number) => number;
+  }
+
+  /**
+   * Hands `read` a copy of `live`, the container of the notice now up, in a window of its own: an inline frame that
+   * holds every rule of this page's stylesheets, Material's own for the notice among them, in their order, and a copy
+   * of the notice's overlay container. In it `vw` reads the frame's width, as it reads the window's on a phone, which
+   * Karma's 756px window never is, so a rule sized by `vw` is read there through the whole cascade. Font faces are
+   * left out, so the frame asks the server for none, and the copy's words take the face a width case pins. The test
+   * page's own scrollbar (test-page.scss) is taken off the frame's body: a phone's takes no width from its window, and
+   * the app's document does not scroll. The frame leaves the page afterwards, whatever `read` did.
+   */
+  function inOwnWindow(live: HTMLElement, read: (copy: NoticeCopy) => void): void {
+    const frame = document.createElement('iframe');
+    frame.style.border = '0';
+    document.body.appendChild(frame);
+    try {
+      const view = frame.contentWindow!;
+      view.document.open();
+      view.document.write('<!DOCTYPE html><html><head></head><body></body></html>');
+      view.document.close();
+      view.document.body.style.overflow = 'hidden';
+      const sheet = view.document.createElement('style');
+      sheet.textContent = Array.from(document.styleSheets)
+        .flatMap(each => Array.from(each.cssRules))
+        .filter(rule => !(rule instanceof CSSFontFaceRule))
+        .map(rule => rule.cssText)
+        .join('\n');
+      view.document.head.appendChild(sheet);
+      view.document.body.appendChild(view.document.importNode(live.closest('.cdk-overlay-container')!, true));
+      const container = view.document.querySelector<HTMLElement>('.mat-mdc-snack-bar-container')!;
+      pinToggleFace(container.closest<HTMLElement>('.cdk-global-overlay-wrapper')!);
+      expect(view.document.compatMode).withContext("the frame's document, in standards mode").toBe('CSS1Compat');
+      read({
+        view,
+        pane: container.closest<HTMLElement>('.cdk-overlay-pane')!,
+        container,
+        surface: container.querySelector<HTMLElement>('.mat-mdc-snackbar-surface')!,
+        undo: container.querySelector<HTMLElement>('button')!,
+        sizeTo: (width, height) => {
+          frame.style.width = `${width}px`;
+          frame.style.height = `${height}px`;
+          return view.document.documentElement.clientWidth;
+        },
+      });
+    } finally {
+      frame.remove();
+    }
+  }
+
+  /** The left and right edges of `node` in its own window, to the px. */
+  function edges(node: Element): number[] {
+    const box = node.getBoundingClientRect();
+    return [Math.round(box.left), Math.round(box.right)];
+  }
+
+  it("caps a long-URL notice at the window less Material's two 8px margins in a window 320px wide, read in a window of that width: the notice and its Undo end inside it", async () => {
+    await withNotice(`Deleted “${LONG_URL}”`, raised => {
+      inOwnWindow(raised.container, ({ view, pane, container, surface, undo, sizeTo }) => {
+        expect(sizeTo(320, 568)).withContext("the width the frame's window shows, a portrait phone's").toBe(320);
+
+        expect(pane.classList.contains('mat-mdc-snack-bar-handset')).withContext("the copied pane, a handset's").toBeTrue();
+        expect(view.getComputedStyle(container).maxWidth).withContext("the container's cap").toBe('304px');
+        expect(view.getComputedStyle(surface).minWidth).withContext("the surface's floor on a handset, Material's own").toBe('0px');
+        expect(edges(container)).withContext("the container's left and right edges").toEqual([8, 312]);
+        expect(undo.getBoundingClientRect().right).withContext("Undo's right edge, inside the container's").toBeLessThanOrEqual(312);
+      });
+    });
+  });
+
+  it("lowers the 344px floor of a notice's surface to the window less its margins only in a window under 360px, off a handset, read in windows 340px, 360px and 568px wide", async () => {
+    await withNotice('Deleted “Parking garage”', raised => {
+      inOwnWindow(raised.container, ({ view, pane, container, surface, sizeTo }) => {
+        pane.classList.remove('mat-mdc-snack-bar-handset');
+        const floor = (): string => view.getComputedStyle(surface).minWidth;
+
+        expect(sizeTo(340, 300)).withContext("the width the frame's window shows, under 360px and wider than it is tall").toBe(340);
+        expect(floor()).withContext("the surface's floor at 340px, the container's cap").toBe('324px');
+        expect(edges(container)).withContext("a short notice's left and right edges at 340px, 8px inside the window's").toEqual([8, 332]);
+
+        expect(sizeTo(360, 300)).withContext("the width the frame's window shows").toBe(360);
+        expect(floor()).withContext("the surface's floor at 360px, Material's 344px").toBe('344px');
+        expect(edges(container)).withContext("a short notice's left and right edges at 360px, 8px inside the window's").toEqual([8, 352]);
+
+        expect(sizeTo(568, 320)).withContext("the width the frame's window shows, a small phone's held sideways").toBe(568);
+        expect(floor()).withContext("the surface's floor at 568px, Material's 344px").toBe('344px');
+        expect(view.getComputedStyle(container).maxWidth).withContext("the container's cap at 568px").toBe('552px');
+        expect(edges(container)).withContext("a short notice's left and right edges at 568px, 344px wide in the window's middle").toEqual([112, 456]);
+      });
+    });
   });
 });
 
