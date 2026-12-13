@@ -11,8 +11,9 @@ scheme is in [ADR 0078](ADR/0078-the-version-is-the-year-the-month-and-a-count.m
 ## What deploys when
 
 The `changes` job in `.github/workflows/ci.yml` diffs the push and classifies
-every path. Both deploy jobs require the ci job green on the same commit, and
-neither ever runs from a branch other than `main` — on a pull request the
+every path. Both deploy jobs require the `ci` job green on the same commit —
+the gate that reads every lane's result
+([What runs when](#what-runs-when)) — and neither ever runs from a branch other than `main` — on a pull request the
 `changes` job still runs (and finds nothing to deploy) while both deploy jobs
 show as skipped.
 
@@ -50,8 +51,41 @@ re-releases identical content; under-deploying is the failure mode
 [emulator-blind-spots.md](emulator-blind-spots.md) exists to warn about.
 
 `deploy-web` rebuilds from scratch against the real production config (see
-the `PROD_ENVIRONMENT_TS` secret below). The build the ci job makes is
-stub-configured for lint and tests and is never served.
+the `PROD_ENVIRONMENT_TS` secret below). The build the static lane makes is
+stub-configured, to prove the build, and is never served.
+
+## What runs when
+
+The pipeline is five lanes that start together and one gate
+([ADR 0235](ADR/0235-ci-runs-in-lanes-behind-one-gate-that-keeps-the-jobs-name.md)).
+The static lane runs for every change. The four test lanes wait for the
+`changes` job, which says whether the change can reach them
+(`scripts/suites-needed.mjs`).
+
+| The run is | `static` | `unit`, `dates`, `smoke`, `smoke-dates` |
+|---|---|---|
+| a pull request that changes only `docs/**`, `ios/**`, `functions/**`, a `*.md` outside `src/`, `public/` and `.github/`, `.gitignore` or `LICENSE` | runs | skipped |
+| a pull request that changes anything else, `.github/**` included | runs | run |
+| a pull request whose diff cannot be read | runs | run |
+| a push to `main`, whatever it changed | runs | run |
+| a dispatch | runs | run |
+
+- **`static`** is the functions workspace's build and tests, lint, every check
+  and self-test, and the production build. A functions-only pull request is
+  tested here.
+- **The gate** is the `ci` job, shown as `Lint, Test & Build`. It runs
+  whatever the lanes did, and `scripts/check-lanes.mjs` gives its verdict:
+  `changes` and `static` succeeded, and each test lane succeeded or was
+  skipped by the first row above. Its log lists each lane's result.
+- **A push runs everything** because a deploy job stands behind the gate:
+  GitHub skips a job when any job above it was skipped, so a test lane
+  skipped on `main` would skip the deploy too.
+- **A newer push to a pull request cancels its older run.** A push to `main`
+  and a dispatch are never cancelled.
+
+This table and the deploy table above answer different questions and are
+decided by different code: the deploy classifier's `case` statement is in
+`ci.yml`, three times, and the skip is the script's.
 
 ## The manual override
 
@@ -69,8 +103,8 @@ can see:
 
 ## When the ci job fails on main
 
-Both deploy jobs need the `ci` job (`needs: [ci, changes]`), so a merge whose
-`ci` job fails deploys nothing: the hosting, the rules and the functions stay
+Both deploy jobs need the `ci` job (`needs: [ci, changes]`), and the `ci` job
+fails when any lane does, so a merge with one red lane deploys nothing: the hosting, the rules and the functions stay
 as the last green merge left them, and nothing tells anyone. PR #491's merge
 (`697c13ab`) waited a day this way (#492).
 
@@ -82,8 +116,9 @@ else is a real failure, and its fix is a new merge.
 **Then get the merge out, one of two ways.** Either is a production deploy,
 and the owner's call.
 
-- **Re-run failed jobs** on the failed run. This runs `ci` again for the same
-  commit and, once it is green, the deploy jobs it skipped. Each deploy job
+- **Re-run failed jobs** on the failed run. This runs the lanes that failed
+  again for the same commit, then `ci`, and, once it is green, the deploy
+  jobs it skipped. Each deploy job
   re-checks `main` before it deploys: the stand-down step (`ci.yml`'s "Stand
   down if a newer commit changes what this job deploys", in both jobs).
   - **If `main` has not moved** since that commit, or has moved only by changes
@@ -93,7 +128,7 @@ and the owner's call.
     is green.
 - **A dispatch** (Actions → **CI** → *Run workflow* on `main`) with
   **deploy_web** checked, and **deploy_functions** too when the merge touched
-  `functions/**` or `firebase.json`. This runs `ci` on `main`'s tip and deploys
+  `functions/**` or `firebase.json`. This runs the whole pipeline on `main`'s tip and deploys
   the tip, so it also ships whatever merged after the failed commit.
 
 ## Secrets: two inventories
