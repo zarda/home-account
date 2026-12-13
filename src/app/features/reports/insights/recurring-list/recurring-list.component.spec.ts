@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { of } from 'rxjs';
+import { FocusMonitor } from '@angular/cdk/a11y';
 import { MatDialog } from '@angular/material/dialog';
 
 import { RecurringListComponent } from './recurring-list.component';
@@ -16,14 +17,25 @@ import {
   StorableRecurringSummary
 } from '../../../../models';
 import {
+  PALETTES,
   headingOutline,
   type TranslationStub,
   accessibleName,
   catalogTranslator,
+  channels,
   createCategory,
   createTranslationStub,
+  expectOneRule,
+  iconBox,
+  inPalette,
+  paintedBackground,
   pressKey,
   provideNoMotion,
+  ratio,
+  runAxe,
+  settleAnimations,
+  styleRules,
+  summarizeViolations,
   textLines,
   tokenValue,
 } from '../../../../core/services/testing';
@@ -442,6 +454,224 @@ describe('RecurringListComponent, through its own template', () => {
     expect(cell(rows()[0], '.row-label')).withContext('its name, still read').toBe('NETFLIX.COM');
   });
 
+  describe('a row with payments to show', () => {
+    const withPayments = { drillDownIds: { 'recurring:k1': ['t1'], 'recurring:k2': ['t2'] } };
+
+    it('holds one button besides Track as recurring: its name and details, with the chip and the amount outside it', () => {
+      render(
+        [
+          groupFor({ key: 'k1', source: 'declared', label: 'Rent' }),
+          groupFor({ key: 'k2', source: 'detected', label: 'Gym' }),
+        ],
+        withPayments,
+      );
+
+      expect(rows().map(buttons)).withContext('the buttons of a declared and of a detected row').toEqual([
+        ['the opener'],
+        ['the opener', 'Convert'],
+      ]);
+      for (const row of rows()) {
+        const name = cell(row, '.row-label');
+        const button = opener(row);
+        expect(button?.type).withContext(`${name}: a button that submits nothing`).toBe('button');
+        expect(button?.parentElement).withContext(`${name}: on the row's line`).toBe(row.querySelector('.row-main'));
+        const parts = ['row-chevron', 'row-label', 'row-meta'];
+        expect(Array.from(button?.children ?? []).map(part => parts.find(own => part.classList.contains(own)) ?? part.localName))
+          .withContext(`${name}: what the button holds, in order`)
+          .toEqual(parts);
+        expect(button?.querySelector('app-category-chip, .row-amount, button') ?? null)
+          .withContext(`${name}: the chip, the amount and Track as recurring outside it`)
+          .toBeNull();
+      }
+    });
+
+    it('keeps the chevron out of the name: a decorative glyph set before the label, whose text is the name alone', () => {
+      render([groupFor({ key: 'k1', label: 'NETFLIX.COM' })], withPayments);
+
+      const button = opener(rows()[0]);
+      const label = rows()[0].querySelector('.row-label') as HTMLElement;
+      const glyph = rows()[0].querySelector('.row-chevron') as HTMLElement | null;
+      expect(glyph).withContext('the chevron').not.toBeNull();
+      if (!glyph || !button) return;
+      expect(label.textContent).withContext("the label's whole text").toBe('NETFLIX.COM');
+      expect(glyph.localName).withContext('the chevron, an icon').toBe('mat-icon');
+      expect(glyph.getAttribute('aria-hidden')).withContext('hidden from a screen reader').toBe('true');
+      expect(glyph.parentElement).withContext("the chevron, the opener's own child").toBe(button);
+      expect(glyph.nextElementSibling).withContext('the label, next after the chevron').toBe(label);
+      expect(accessibleName(button)).withContext("the opener's name, without the glyph's ligature").not.toMatch(/expand_/);
+      expect({
+        opener: getComputedStyle(button).display,
+        chevron: getComputedStyle(glyph).display,
+        floated: getComputedStyle(glyph).float,
+        label: getComputedStyle(label).display,
+        details: getComputedStyle(rows()[0].querySelector('.row-meta') as HTMLElement).display,
+      })
+        .withContext('a block that sets the chevron and the name in one line of text, the details under them')
+        .toEqual({ opener: 'block', chevron: 'inline-block', floated: 'none', label: 'inline', details: 'flex' });
+    });
+
+    it('holds the opener to 40px of height where its two lines need less', () => {
+      render([groupFor({ key: 'k1', label: 'Gym' })], withPayments);
+
+      const button = opener(rows()[0]);
+      expect(button).withContext('the opener').not.toBeNull();
+      if (!button) return;
+      const lineOf = (selector: string) =>
+        parseFloat(getComputedStyle(rows()[0].querySelector(selector) as HTMLElement).lineHeight);
+      expect(textLines(button)).withContext('the name on one line and the details on the next').toBe(2);
+      expect(lineOf('.row-label') + lineOf('.row-meta')).withContext('the two lines, shorter than the floor').toBeLessThan(40);
+      expect(button.getBoundingClientRect().height).withContext("the opener's height").toBeGreaterThanOrEqual(40);
+    });
+
+    it("reads an opener's words as a plain row's: the same face, sizes and colours, from the same edge, with no fill, border or padding of a button's own", () => {
+      render(
+        [groupFor({ key: 'k1', label: 'Gym' }), groupFor({ key: 'k3', label: 'Gym' })],
+        withPayments,
+      );
+
+      const [opening, plain] = rows();
+      const button = opener(opening);
+      expect(button).withContext('the first row opens').not.toBeNull();
+      expect(opener(plain)).withContext('the second has nothing to open').toBeNull();
+      if (!button) return;
+      const typeOf = (row: HTMLElement, selector: string) => {
+        const style = getComputedStyle(row.querySelector(selector) as HTMLElement);
+        return {
+          family: style.fontFamily,
+          size: style.fontSize,
+          weight: style.fontWeight,
+          style: style.fontStyle,
+          line: style.lineHeight,
+          tracking: style.letterSpacing,
+          wordSpacing: style.wordSpacing,
+          transform: style.textTransform,
+          indent: style.textIndent,
+          align: style.textAlign,
+          colour: style.color,
+        };
+      };
+      for (const part of ['.row-label', '.row-meta']) {
+        expect(typeOf(opening, part)).withContext(`${part}'s type in the opener and in a plain block`).toEqual(typeOf(plain, part));
+      }
+      const own = getComputedStyle(button);
+      expect({
+        fill: own.backgroundColor,
+        image: own.backgroundImage,
+        border: own.borderTopWidth + own.borderInlineEndWidth + own.borderBottomWidth + own.borderInlineStartWidth,
+        padding: own.padding,
+        margin: own.margin,
+        shadow: own.boxShadow,
+        align: own.textAlign,
+        cursor: own.cursor,
+      })
+        .withContext("the opener's own box")
+        .toEqual({
+          fill: 'rgba(0, 0, 0, 0)',
+          image: 'none',
+          border: '0px0px0px0px',
+          padding: '0px',
+          margin: '0px',
+          shadow: 'none',
+          align: 'start',
+          cursor: 'pointer',
+        });
+      const edges = (row: HTMLElement) => {
+        const main = (row.querySelector('.row-main') as HTMLElement).getBoundingClientRect();
+        const text = (row.querySelector('.row-text') as HTMLElement).getBoundingClientRect();
+        const details = (row.querySelector('.row-meta') as HTMLElement).getBoundingClientRect();
+        return [text.left - main.left, text.width, details.left - main.left].map(Math.round);
+      };
+      expect(edges(opening)).withContext("the text block's start and width, and the details' start, as a plain row's").toEqual(edges(plain));
+    });
+
+    it("draws the app's own focus outline round a focused opener in every palette, and keeps focus on it as it opens and closes", () => {
+      render([groupFor({ key: 'k1', label: 'Gym' })], withPayments);
+
+      const button = opener(rows()[0]);
+      expect(button).withContext('the opener').not.toBeNull();
+      if (!button) return;
+      TestBed.inject(FocusMonitor).focusVia(button, 'keyboard');
+      fixture.detectChanges();
+      try {
+        expect(button.matches(':focus-visible')).withContext('the opener, focused as a key press does').toBeTrue();
+        for (const palette of PALETTES) {
+          inPalette(palette.classes, () => {
+            settleAnimations(document);
+            const focused = getComputedStyle(button);
+            expect({
+              style: focused.outlineStyle,
+              width: focused.outlineWidth,
+              offset: focused.outlineOffset,
+              colour: focused.outlineColor,
+            })
+              .withContext(`${palette.name}: the outline, in --color-primary 2px outside the opener, 3px wide under high contrast`)
+              .toEqual({
+                style: 'solid',
+                width: palette.classes.includes('high-contrast') ? '3px' : '2px',
+                offset: '2px',
+                colour: tokenValue('--color-primary'),
+              });
+            expect(ratio(channels(focused.outlineColor).rgb, paintedBackground(button)))
+              .withContext(`${palette.name}: the outline on the row it is drawn over`)
+              .toBeGreaterThanOrEqual(3);
+          });
+        }
+        const reach = parseFloat(getComputedStyle(button).outlineWidth) + parseFloat(getComputedStyle(button).outlineOffset);
+        const box = button.getBoundingClientRect();
+        const row = rows()[0].getBoundingClientRect();
+        expect([box.left - reach >= row.left, box.top - reach >= row.top, box.right + reach <= row.right, box.bottom + reach <= row.bottom])
+          .withContext("the outline's four edges inside the tinted row")
+          .toEqual([true, true, true, true]);
+
+        for (const state of ['true', 'false']) {
+          pressKey(button, 'Enter');
+          fixture.detectChanges();
+          expect(opener(rows()[0])?.getAttribute('aria-expanded')).withContext('pressed with Enter').toBe(state);
+          expect(document.activeElement).withContext(`focus, with aria-expanded ${state}`).toBe(opener(rows()[0]));
+        }
+      } finally {
+        button.blur();
+      }
+    });
+
+    it('passes the shared axe pass with a row closed and with it open, in the words a reader sees', async () => {
+      const translation = TestBed.inject(TranslationService) as unknown as TranslationStub;
+      translation.t = catalogTranslator('en');
+      render(
+        [
+          groupFor({ key: 'k1', source: 'declared', label: 'Rent' }),
+          groupFor({ key: 'k2', source: 'detected', label: 'Gym', priceIncreased: true }),
+        ],
+        withPayments,
+      );
+
+      expect(summarizeViolations(await runAxe(el()))).withContext('closed').toEqual([]);
+
+      opener(rows()[1])?.click();
+      fixture.detectChanges();
+      expect(rows().map(row => opener(row)?.getAttribute('aria-expanded'))).withContext('the second row, opened').toEqual(['false', 'true']);
+      expect(summarizeViolations(await runAxe(el()))).withContext('open').toEqual([]);
+    });
+
+    it('tints the opener under the pointer in a surface the row is not, read from its stylesheet', () => {
+      render([groupFor({ key: 'k1', label: 'Gym' })], withPayments);
+
+      const hover = styleRules()
+        .map(({ rule }) => rule)
+        .filter(rule => /button\.row-text\[[^\]]+\]:hover$/.test(rule.selectorText));
+      expectOneRule(hover);
+      expect(hover[0]?.style.getPropertyValue('background')).withContext("the hover rule's fill").toBe('var(--surface-muted)');
+      for (const palette of PALETTES) {
+        inPalette(palette.classes, () => {
+          settleAnimations(document);
+          expect(tokenValue('--surface-muted', 'background-color'))
+            .withContext(`${palette.name}: the tint, against the row's own fill`)
+            .not.toBe(getComputedStyle(rows()[0]).backgroundColor);
+        });
+      }
+    });
+  });
+
   it('counts what the display cap left out', () => {
     render([], { summary: { ...summaryFor([groupFor()]), groupCount: 9 } });
 
@@ -456,15 +686,29 @@ describe('RecurringListComponent, through its own template', () => {
     /** The list's width less a row's content: the card's border, its content padding and the row's padding, on both sides. */
     const ROW_INSET_PX = 58;
 
+    /** A declared rent and two detected payments, the three rows a case lays out unless it names its own. */
+    const PAYMENTS = [
+      groupFor({ key: 'rent', source: 'declared', label: 'Monthly rent', monthlyEquivalent: 2200 }),
+      groupFor({ key: 'gym', label: 'Gym membership', monthlyEquivalent: 49.99 }),
+      groupFor({ key: 'netflix', label: 'Netflix subscription', monthlyEquivalent: 15.99 }),
+    ];
+
     /**
-     * Renders a declared rent and two detected payments, each with its
-     * drill-down, so the declared row carries one control and the detected
+     * Renders `groups` (a declared rent and two detected payments unless a
+     * case names its own), each with its drill-down unless `plain` holds
+     * its key, so the declared row carries one control and the detected
      * rows two, in `locale`'s words and figures at text size `scale`, each
      * row `rowWidth` wide: 176 at a 320px window and 231 at 375, as the
      * second reading measured them; 600 stands for a tablet. The face is
      * pinned as docs/testing.md *Karma serves no fonts* says.
      */
-    function layOut(rowWidth: number, locale: SupportedLocale, scale: string): HTMLElement[] {
+    function layOut(
+      rowWidth: number,
+      locale: SupportedLocale,
+      scale: string,
+      groups: StorableRecurringGroup[] = PAYMENTS,
+      plain: string[] = [],
+    ): HTMLElement[] {
       const host = el();
       host.style.display = 'block';
       host.style.width = `${rowWidth + ROW_INSET_PX}px`;
@@ -478,20 +722,11 @@ describe('RecurringListComponent, through its own template', () => {
       translation.currentLocale.set(locale);
       const currency = TestBed.inject(CurrencyService) as unknown as { formatCurrency: (a: number, c: string) => string };
       currency.formatCurrency = (a, c) => new Intl.NumberFormat(INTL_LOCALES[locale], { style: 'currency', currency: c }).format(a);
-      render(
-        [
-          groupFor({ key: 'rent', source: 'declared', label: 'Monthly rent', monthlyEquivalent: 2200 }),
-          groupFor({ key: 'gym', label: 'Gym membership', monthlyEquivalent: 49.99 }),
-          groupFor({ key: 'netflix', label: 'Netflix subscription', monthlyEquivalent: 15.99 }),
-        ],
-        {
-          drillDownIds: {
-            'recurring:rent': ['t1'],
-            'recurring:gym': ['t2'],
-            'recurring:netflix': ['t3'],
-          },
-        },
-      );
+      render(groups, {
+        drillDownIds: Object.fromEntries(
+          groups.filter(({ key }) => !plain.includes(key)).map(({ key }, i) => [`recurring:${key}`, [`t${i + 1}`]]),
+        ),
+      });
       return rows();
     }
 
@@ -517,6 +752,25 @@ describe('RecurringListComponent, through its own template', () => {
           : part.classList.contains('row-amount') ? 'the amount'
             : part.localName === 'app-category-chip' ? 'the chip'
               : part.classList[0] ?? part.localName;
+
+    /** `parts` in their own order, by the lines they stand on: a part joins the line whose foot it starts above. */
+    function linesOf(parts: Element[]): string[][] {
+      const lines: { foot: number; names: string[] }[] = [];
+      for (const part of parts) {
+        const rect = part.getBoundingClientRect();
+        const line = lines[lines.length - 1];
+        if (line && rect.top < line.foot) {
+          line.names.push(partName(part));
+          line.foot = Math.max(line.foot, rect.bottom);
+        } else {
+          lines.push({ foot: rect.bottom, names: [partName(part)] });
+        }
+      }
+      return lines.map(line => line.names);
+    }
+
+    /** The box of the first line `label`'s text is laid on. */
+    const firstLine = (label: Element) => label.getClientRects()[0];
 
     for (const [rowWidth, viewport, locale, scale] of [
       [176, 320, 'en', '1'],
@@ -558,6 +812,120 @@ describe('RecurringListComponent, through its own template', () => {
             expect(rect.height).withContext(`${name}: ${partName(button)}'s height`).toBeGreaterThanOrEqual(40);
           }
         }
+      });
+    }
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`sets the amount and Track as recurring on one line under the name, and nothing on a third, in a 176px row (a 320px window), in ${locale} at text size 1.3`, () => {
+        for (const row of layOut(176, locale, '1.3')) {
+          const name = row.querySelector('.row-label')?.textContent?.trim();
+          const main = row.querySelector('.row-main') as HTMLElement;
+          expect(linesOf(Array.from(main.children)))
+            .withContext(`${name}: the row's parts, line by line`)
+            .toEqual([
+              ['the chip', 'the opener'],
+              row.querySelector('.row-convert') ? ['the amount', 'Convert'] : ['the amount'],
+            ]);
+        }
+      });
+    }
+
+    for (const [rowWidth, locale, scale] of [
+      [176, 'en', '1'],
+      [176, 'ja', '1.3'],
+      [176, 'tc', '1.3'],
+      [600, 'en', '1'],
+    ] as const) {
+      it(`stands the chevron at the start of the name's first line, a square 1.25 times the name's size, in a ${rowWidth}px row, in ${locale} at text size ${scale}`, () => {
+        for (const row of layOut(rowWidth, locale, scale)) {
+          const label = row.querySelector('.row-label') as HTMLElement;
+          const name = label.textContent?.trim();
+          const button = row.querySelector('button.row-text');
+          const glyph = row.querySelector('.row-chevron');
+          expect(glyph).withContext(`${name}: the chevron`).not.toBeNull();
+          if (!glyph || !button) continue;
+          const box = glyph.getBoundingClientRect();
+          const line = firstLine(label);
+          expect(box.left).withContext(`${name}: the chevron at the opener's start`).toBeCloseTo(button.getBoundingClientRect().left, 0);
+          expect(box.right).withContext(`${name}: the chevron before the name's first character`).toBeLessThanOrEqual(line.left + 0.5);
+          expect([line.top < box.top + box.height / 2, box.top + box.height / 2 < line.bottom])
+            .withContext(`${name}: the chevron's middle inside the first line's height`)
+            .toEqual([true, true]);
+          const size = Math.round(parseFloat(getComputedStyle(label).fontSize) * 125) / 100;
+          const shown = iconBox(glyph);
+          expect([shown.fontSize, shown.lineHeight])
+            .withContext(`${name}: the chevron's font size and its line box`)
+            .toEqual([size, size]);
+          expect([shown.width, shown.height].map(side => Math.abs(side - size) < 0.05))
+            .withContext(`${name}: the chevron's box, ${shown.width} by ${shown.height} for a ${size}px glyph, to a layout unit`)
+            .toEqual([true, true]);
+        }
+      });
+    }
+
+    for (const scale of ['1', '1.3']) {
+      it(`sets the chevron on the name's line without making that line taller: the details start as far under the block's top with it as without, to a pixel, at text size ${scale}`, () => {
+        const [opening, plain] = layOut(
+          176,
+          'en',
+          scale,
+          [groupFor({ key: 'opens', label: 'Gym' }), groupFor({ key: 'plain', label: 'Gym' })],
+          ['plain'],
+        );
+
+        expect(opening.querySelector('.row-chevron')).withContext('the first row, with a chevron').not.toBeNull();
+        expect(plain.querySelector('.row-chevron')).withContext('the second, without').toBeNull();
+        const read = (row: HTMLElement) => {
+          const text = (row.querySelector('.row-text') as HTMLElement).getBoundingClientRect();
+          const details = (row.querySelector('.row-meta') as HTMLElement).getBoundingClientRect();
+          return { nameLines: textLines(row.querySelector('.row-label') as HTMLElement), detailsFrom: details.top - text.top, height: text.height };
+        };
+        const [withChevron, without] = [read(opening), read(plain)];
+        expect([withChevron.nameLines, without.nameLines]).withContext('the name on one line in both').toEqual([1, 1]);
+        expect(Math.abs(withChevron.detailsFrom - without.detailsFrom))
+          .withContext(`the details' start under the block's top, ${withChevron.detailsFrom} with the chevron and ${without.detailsFrom} without`)
+          .toBeLessThanOrEqual(1);
+        expect(Math.abs(withChevron.height - without.height))
+          .withContext(`the block's height, ${withChevron.height} with the chevron and ${without.height} without`)
+          .toBeLessThanOrEqual(1);
+      });
+    }
+
+    for (const [locale, scale] of [['en', '1'], ['ja', '1.3']] as const) {
+      it(`sets a name of one long word whole on the line under the chevron where it fits the column and not the space beside the chevron, in ${locale} at text size ${scale}`, () => {
+        const WORD = 'Krankenversicherung';
+        const long = [groupFor({ key: 'long', label: WORD })];
+        const wide = layOut(600, locale, scale, long)[0];
+        const wordWidth = firstLine(wide.querySelector('.row-label') as HTMLElement).width;
+        const beside = wide.querySelector('.row-chevron');
+        expect(beside).withContext('the chevron').not.toBeNull();
+        if (!beside) return;
+        const cost =
+          firstLine(wide.querySelector('.row-label') as HTMLElement).left -
+          (wide.querySelector('.row-text') as HTMLElement).getBoundingClientRect().left;
+        expect(cost).withContext("what the chevron takes of the name's first line").toBeGreaterThan(4);
+
+        const CHIP_AND_GAP_PX = 44;
+        const row = layOut(Math.ceil(wordWidth) + 2 + CHIP_AND_GAP_PX, locale, scale, long)[0];
+        const button = row.querySelector('.row-text') as HTMLElement;
+        const label = row.querySelector('.row-label') as HTMLElement;
+        const glyph = (row.querySelector('.row-chevron') as HTMLElement).getBoundingClientRect();
+        const column = button.getBoundingClientRect();
+        const word = firstLine(label);
+        expect([wordWidth <= column.width, column.width < wordWidth + cost])
+          .withContext(`a ${column.width}px column for a ${wordWidth}px word and a chevron that takes ${cost}px: wide enough for the word, not for both`)
+          .toEqual([true, true]);
+        expect(linesPerWord(label)).withContext('the word on one line, no character split from it').toEqual([{ word: WORD, lines: 1 }]);
+        expect(glyph.left).withContext("the chevron at the column's start").toBeCloseTo(column.left, 0);
+        expect(word.left).withContext("the word at the column's start").toBeCloseTo(column.left, 0);
+        expect(word.top).withContext("the word under the chevron's own line").toBeGreaterThanOrEqual(glyph.bottom - 0.5);
+        expect(word.right).withContext('the word inside the column').toBeLessThanOrEqual(column.right + 0.5);
+        expect([getComputedStyle(label).overflow, getComputedStyle(button).overflow])
+          .withContext('neither the label nor the opener cuts or scrolls its text')
+          .toEqual(['visible', 'visible']);
+        expect([button.scrollWidth <= button.clientWidth, row.scrollWidth <= row.clientWidth])
+          .withContext('nothing runs past the opener or the row')
+          .toEqual([true, true]);
       });
     }
 
