@@ -9,15 +9,19 @@ import { Transaction, Category, User } from '../../../models';
 import {
   accessibleName,
   afterTwoFrames,
+  atExtraLarge,
   catalogTranslationStub,
   catalogTranslator,
   createTransaction,
   createCategory,
   createUser,
   createTranslationStub,
+  expectGlyphSquare,
+  expectIconHeld,
   expectPainted,
   holdsShownWords,
   hoverValue,
+  overflowOf,
   paintedBackground,
   paintedColor,
   ratio,
@@ -1054,6 +1058,62 @@ describe("TransactionRowComponent's swipe drawer, in three languages", () => {
           t('transactions.editNamed', { description: quoted[r] }),
           t('transactions.deleteNamed', { description: quoted[r] }),
         ]);
+      });
+    });
+  }
+
+  /** Both rows at a phone's width in `locale`'s words, each with its drawer swiped open. */
+  function renderOpened(locale: 'en' | 'ja' | 'tc'): { fixture: ComponentFixture<SwipeRowsProbeComponent>; rows: HTMLElement[] } {
+    Object.assign(translation, catalogTranslationStub(locale));
+    const fixture = TestBed.createComponent(SwipeRowsProbeComponent);
+    host = fixture.nativeElement as HTMLElement;
+    host.style.width = '375px';
+    document.body.appendChild(host);
+    fixture.detectChanges();
+
+    const rows = Array.from(host.querySelectorAll<HTMLElement>('.transaction-row'));
+    expect(rows.length).withContext('one row per transaction').toBe(2);
+    rows.forEach((row, r) => {
+      swipeOpen(row);
+      fixture.detectChanges();
+      expect(row.classList).withContext(`row ${r}'s drawer opened`).toContain('swipe-open');
+    });
+    return { fixture, rows };
+  }
+
+  const actionsOf = (row: HTMLElement) => Array.from(row.querySelectorAll<HTMLElement>('.swipe-action'));
+  const glyphOf = (action: HTMLElement) => action.querySelector('mat-icon') as HTMLElement;
+
+  it("draws each swipe action's glyph in a 20px square at the default text size and of 26px, 1.3 times it, at Extra large", () => {
+    const { fixture, rows } = renderOpened('en');
+    const glyphs = rows.flatMap(actionsOf).map(glyphOf);
+    expect(glyphs.map(glyph => glyph.textContent?.trim())).withContext('the glyphs, by row').toEqual(['edit', 'delete', 'edit', 'delete']);
+    for (const glyph of glyphs) expectGlyphSquare(glyph, 20, `${glyph.textContent?.trim()}, default text size`);
+
+    atExtraLarge(fixture);
+
+    for (const glyph of glyphs) expectGlyphSquare(glyph, 26, `${glyph.textContent?.trim()}, Extra large`);
+  });
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`holds each swipe action's glyph above its word, both whole inside the button, at Extra large in ${locale}`, () => {
+      const { fixture, rows } = renderOpened(locale);
+      const atDefault = rows.flatMap(actionsOf).map(action => overflowOf(action));
+
+      atExtraLarge(fixture);
+
+      rows.flatMap(actionsOf).forEach((action, index) => {
+        const glyph = glyphOf(action);
+        const word = action.querySelector('span') as HTMLElement;
+        const name = `${locale}, row ${Math.floor(index / 2)}, ${word.textContent?.trim()}, Extra large`;
+        const box = action.getBoundingClientRect();
+        const drawn = glyph.getBoundingClientRect();
+        const written = word.getBoundingClientRect();
+        expectIconHeld(action, glyph, name, atDefault[index]);
+        expect(written.top).withContext(`${name}: the word's top against its glyph's foot`).toBeGreaterThanOrEqual(drawn.bottom - 0.5);
+        expect(written.bottom).withContext(`${name}: the word's foot against its button's`).toBeLessThanOrEqual(box.bottom + 0.5);
+        expect(written.left).withContext(`${name}: the word's left edge against its button's`).toBeGreaterThanOrEqual(box.left - 0.5);
+        expect(written.right).withContext(`${name}: the word's right edge against its button's`).toBeLessThanOrEqual(box.right + 0.5);
       });
     });
   }

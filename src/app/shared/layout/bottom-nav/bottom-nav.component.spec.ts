@@ -5,7 +5,7 @@ import { BottomNavComponent } from './bottom-nav.component';
 import { QuickAddService } from '../../../core/services/quick-add.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { navItemFor } from '../nav-items';
-import { channels, provideNoMotion, withTheme } from '../../../core/services/testing';
+import { atExtraLarge, channels, expectGlyphSquare, provideNoMotion, withTheme } from '../../../core/services/testing';
 
 const LABELS: Record<string, string> = {
   'nav.dashboard': 'Dashboard',
@@ -178,6 +178,16 @@ describe('BottomNavComponent', () => {
         expect(shadow.alpha).withContext(`${theme} glow alpha`).toBeCloseTo(0.4, 2);
       });
     }
+  });
+
+  it("draws every link's glyph in a 22px square at the default text size and of 28.6px, 1.3 times it, at Extra large", () => {
+    const glyphs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.icon-pill mat-icon'));
+    expect(glyphs.length).withContext('one glyph a link').toBe(4);
+    for (const glyph of glyphs) expectGlyphSquare(glyph, 22, `${glyph.textContent?.trim()}, default text size`);
+
+    atExtraLarge(fixture);
+
+    for (const glyph of glyphs) expectGlyphSquare(glyph, 28.6, `${glyph.textContent?.trim()}, Extra large`);
   });
 
   it('delegates add-transaction to the quick-add service', () => {
