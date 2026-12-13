@@ -64,6 +64,10 @@ was now on. Now an arrival does three things
   `focusWhenRendered`. `app-page-header` draws the `h1` with `tabindex="-1"`,
   so script can focus it and Tab never stops on it; it shows the app's
   ordinary `:focus-visible` ring, and the next Tab goes on into the page.
+  The ring is drawn round the heading's own box, which ends with the
+  title's last word, or with the count on Transactions, and not with a
+  wider subtitle or line under it ([layout.md](layout.md#the-page-title),
+  [ADR 0238](ADR/0238-a-page-headers-text-takes-its-rows-free-width-and-its-title-keeps-its-own.md)).
 
 An arrival is a navigation that ends on a different titled route from the one
 before. The app's first page, a change of query alone, `/household` to one of
@@ -273,7 +277,7 @@ row shows, and a control that shows words keeps them whole inside its name
 | The goal form's items | the item's place, since its name is a field being typed; each of the row's two fields keeps its shown label and takes a name that holds it | *Item {position}*, *Amount of item {position}*, *Delete item {position}* |
 | A split purchase's parts | the part's place; the category select and the amount keep their shown labels and take a name that holds them | *Category of part {position}*, *Amount of part {position}*, *Remove part {position}* |
 | The goal card's Edit, Delete, *View Transactions* and *Contribute* | the goal's name | *Edit {name}*, *Delete {name}*, *View Transactions for {name}*, *Contribute to {name}* |
-| The recurring groups | the group's label | *Track {name} as recurring*, *Show transactions for {name}* |
+| The recurring groups | the group's label; the row's opener is the row's own name and details, a button with `aria-expanded` and no `aria-label`, so its name is the words it shows, which begin with the label | *Track {name} as recurring*; the opener reads *Rent monthly · 4 payments* |
 | An insight card's *View transactions* and its show or hide toggle | the insight's title, and what tells it from another card of its kind: its category, and a recurring payment's merchant and its figure a month | *View transactions: {name} ({detail})*, *Show transactions: {name}* |
 | An import record's *View transaction*, *View transactions* and *Delete* | the file's name and when it came in, since two photos can share a file name and two records a count | *View transactions ({count}) from {name} ({date})*, *Delete {name} ({date}) from import history* |
 | The dashboard's two *View All* links | the card's title | *View All {name}* |
@@ -1427,6 +1431,43 @@ by *names the search box with its placeholder taken away* and the describe
 *the save-search box's caption (real template)*, in en, ja and tc
 ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)).
 
+## Smart Search's box is named by the question above it
+
+The Smart Search dialog's box had no name but its placeholder, *Ask about
+your transactions…*, and on a phone the box cut it: at 320px in English at
+text size 1 it showed *Ask about your tra* beside *Search* (the audit's row
+A63 and its draft
+[F27](ui-audit/ledger-2026-11.md#f27-field-prompts-are-cut-on-a-phone-and-smart-searchs-box-is-named-only-by-its-placeholder)).
+The question now stands above the field as a real
+`<label for>`, `aiSearch.questionLabel`: *Ask about your transactions*, ja
+*取引について質問*, tc *詢問你的交易*, the placeholder's words less their
+ellipsis. It is the box's name, shown whatever the box holds, and it wraps
+to a second line where the dialog's body is too narrow for one. The box has
+no placeholder, and `aiSearch.placeholder` is gone from the three catalogs.
+
+The examples line under the row, `aiSearch.examplesHint`, was a paragraph
+nothing tied to the box. The box now points at it with a literal
+`aria-describedby`, so the examples are the box's description, and the box
+takes focus as the dialog opens with its name and its description. Both
+ids are literal, `ai-search-question` and `ai-search-hint`, and the seventh
+rule of `icon-labels:check` holds each to an `id` in its own template. The
+label takes the look of the Accessibility section's row labels, `--text-sm`
+at weight 500 in `--text-secondary`, and reads 9.80 to 1 on the dialog in
+light and 14.97 to 1 in dark. The dialog is taller by the label, 20px at
+text size 1 and 26px at 1.3 where the question takes one line.
+
+Pinned in `ai-search-dialog.component.spec.ts`, describe *the question
+above the box (real template)*, in the catalogs' own words: *names the
+search box by the label above it, with no placeholder, and describes it by
+the examples line, in en*, and in ja and tc; *stands the question whole
+above the field in a 272px body at text size 1, in en* and its eleven
+siblings, in a 272px and a 240px body at text sizes 1 and 1.3; and *wraps
+the question to a second line in a body too narrow for one, and cuts
+nothing, in en*, and in ja and tc. Its colour is held in *colours*, by
+*paints the question above the box at AA or better on the dialog, in both
+themes*
+([ADR 0237](ADR/0237-smart-searchs-question-is-a-label-above-its-box.md)).
+
 ## The filter panel hands focus on when its controls go
 
 A focused control that its own handler takes off the page drops focus to the
@@ -1721,9 +1762,29 @@ while a notice with an action is up, so the last row scrolls clear of it*.
 The browser run of 25 November 2026 deleted a row in the bottom band by
 keys at 375 × 812 and found focus on the row that followed, its menu button
 at 644 to 684 and the notice at 692 to 740, 8px clear (journey 127 in
-[e2e.md](e2e.md)). The notice's pane on a portrait phone lets a tap reach
-the bottom nav under it
-([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
+[e2e.md](e2e.md)).
+
+The notice's pane lets a tap reach the bottom nav under it wherever the
+shell shows the bar: on a portrait phone
+([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md))
+and in a window under 600px that is wider than it is tall, where Material
+does not mark the pane as a handset's and the pane used to take the taps
+meant for the bar's middle items. The rule is on the pane that holds a
+notice, under the shell's own `bottom-nav-shown`, and the notice takes its
+taps back, so Undo still presses. A notice also stays inside the window: its
+container is capped at the window less Material's two 8px margins and its
+label breaks a long word, so a notice that names a long URL ends 8px inside
+each edge of a 320px window with Undo whole beside it, where Undo stood off
+the screen ([layout.md](layout.md#the-notice-above-the-bar),
+[ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md);
+the audit's row A54 and its draft
+[F12](ui-audit/ledger-2026-11.md#f12-a-notice-on-a-phone-can-hold-undo-off-the-screen-and-in-a-narrow-window-that-is-not-portrait-it-still-covers-the-bottom-bar)).
+Pinned in
+`main-layout.component.spec.ts`, describe *MainLayoutComponent, its real
+bottom nav under a notice on a phone*, among them *keeps a notice that names
+a long URL, and its Undo, inside a 320px window: the URL breaks where a line
+ends, and a tap on Undo presses it* and the two cases that tap each of the
+bar's tabs and Add under a notice, one in each orientation.
 
 ## The period chip's clear hands focus to the quick ranges
 
@@ -3293,6 +3354,26 @@ so 11 are left, four of them drag states.
 - Focus not obscured: `notification.service.spec.ts` and
   `main-layout.component.spec.ts` (*Nothing focused stays under the Undo
   notice*).
+- The notice above the bar: `main-layout.component.spec.ts`,
+  *MainLayoutComponent, its real bottom nav under a notice on a phone*: a
+  tap reaching each of the bar's tabs and Add under a standing notice, on
+  a portrait phone and in a window under 600px that is wider than it is
+  tall, and a notice that names a long URL inside a 320px window with its
+  Undo
+  ([ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md)).
+- Smart Search's question: `ai-search-dialog.component.spec.ts`, *the
+  question above the box (real template)*: the box's name, its description
+  and no placeholder, and the label whole above the field, in en, ja and tc
+  ([ADR 0237](ADR/0237-smart-searchs-question-is-a-label-above-its-box.md)).
+- The recurring list's opener: `recurring-list.component.spec.ts`,
+  *RecurringListComponent, through its own template*: *opens a row in place
+  and closes it again by a click, by Enter and by Space on its text, the
+  same button each time*; *names each row's convert by the group's label
+  and its opener by its own words in en*, and in ja and tc; and, under *a
+  row with payments to show*, the opener held to 40px of height, the app's
+  focus outline round it in every palette, and the shared axe pass with a
+  row closed and with it open
+  ([ADR 0240](ADR/0240-a-recurring-rows-text-opens-its-payments.md)).
 - A page's states: `load-failed.component.spec.ts` (the alert, the
   description, the labels); `failed-reads.spec.ts` (where focus lands
   after each *Retry*, and back on *Retry* when the read fails again);
@@ -3741,9 +3822,18 @@ the two pairs of insight headings that read alike
   Ctrl+Z, an IME composition on a device and the search box's own undo from a
   real key were not driven; journey 129's steps are diagnostic-grade
   ([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
-- **On a phone a long notice can hold Undo off the screen**, and in a narrow
-  window that is not portrait the notice's pane still covers the bottom bar
-  ([F12](ui-audit/ledger-2026-11.md#f12-a-notice-on-a-phone-can-hold-undo-off-the-screen-and-in-a-narrow-window-that-is-not-portrait-it-still-covers-the-bottom-bar)).
+- **A long notice is taller, and the pass-through needs `:has()`.** A
+  notice that names a long URL takes four lines and 108px in a 320px
+  window, in a spec's pinned face, where it took three and 88px, and
+  Material stops a label at half the window's height and scrolls it from
+  there; no case reads a notice that long. A browser that does not parse
+  `:has()` gets the lift and no pass-through, so the notice's pane covers
+  the bar there. Off the phone, where no bar shows, the pane takes taps
+  over the notice and Material's 8px margin around it, as before. No spec
+  reads a notice at text size 1.3, in ja or tc, or in a real window 568px
+  wide and 320px tall: the case for a window wider than tall answers
+  Material's query for it in Karma's own window
+  ([ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md#known-gaps)).
 - **The room leaves with the notice, and desktop gains none.** A page
   scrolled into the room settles back as the notice goes, 40px for a
   one-line notice and 100px for three. Desktop and tablet pages gain no room,
@@ -3853,9 +3943,7 @@ the two pairs of insight headings that read alike
   (a save or a delete on several pages says nothing),
   [F13](ui-audit/ledger-2026-11.md#f13-focus-falls-to-the-page-after-a-first-add-clear-history-a-preview-delete-or-the-recaps-dismiss-and-a-budgets-tab-link-leaves-it-on-the-old-tab)
   (focus falls to the page after a first add, Clear history, a preview
-  delete or the recap's dismiss),
-  [F27](ui-audit/ledger-2026-11.md#f27-field-prompts-are-cut-on-a-phone-and-smart-searchs-box-is-named-only-by-its-placeholder)
-  (Smart Search's box is named only by its placeholder) and
+  delete or the recap's dismiss) and
   [F33](ui-audit/ledger-2026-11.md#f33-a-repeated-sign-in-failure-in-the-same-words-may-not-be-heard-again)
   (a repeated sign-in failure in the same words may not be heard again)
   ([ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md)).

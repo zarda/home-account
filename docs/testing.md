@@ -725,11 +725,18 @@ with the notice still up (*drops its mark and stops listening when its
 injector is destroyed with the notice still up*); and a message run to three
 lines or more gets room as tall as the notice. `main-layout.component.spec.ts`'s
 *MainLayoutComponent, its real bottom nav under a notice on a phone* renders
-the shell's own bar under a real notice, with `AnnouncerService` a spy, its
-`BreakpointObserver` stand-in answering Material's
-`Breakpoints.HandsetPortrait` with a match, so the notice's pane carries the
-handset mark the bar's pass-through keys on, and `--safe-bottom` set to
-34px by hand for a home indicator.
+the shell's own bar under a real notice, with `AnnouncerService` a spy and
+`--safe-bottom` set to 34px by hand for a home indicator. Its
+`BreakpointObserver` stand-in answers Material's
+`Breakpoints.HandsetPortrait` from a switch, `handsetPortrait`: a match
+unless a case turns it off, so the notice's pane carries Material's handset
+mark, as on a portrait phone, or is left unmarked, as in a window under
+600px that is wider than it is tall. The bar's pass-through keys on
+neither: it follows the shell's own `bottom-nav-shown`, and
+`expectTapsToReachTheBar` holds it under both answers. The notice's two
+rules in `vw` are read as
+[A rule in `vw` is read in a window of its own](#a-rule-in-vw-is-read-in-a-window-of-its-own)
+says.
 
 `KeyboardShortcutService` looks `PendingDeleteService` up through its
 injector when Ctrl/Cmd+Z is pressed, never as it is built, so a spec that
@@ -1072,7 +1079,80 @@ stylesheet and laid on the nodes it styles instead, through `rulesUnder` and
 neither: the budget dialog's period row wraps on its own width, not the
 window's, so its spec sizes the host as the dialog is sized, sets the
 account's text size on the root, and reads the live layout
-([ui-overflow.md](ui-overflow.md)).
+([ui-overflow.md](ui-overflow.md)). Two kinds of rule need more than a
+rule laid on its nodes, and each has a technique of its own, below.
+
+### A rule in `vw` is read in a window of its own
+
+`vw` reads Karma's 756px window, whatever width a host is held to. So a
+rule sized by `vw` cannot act on a node a spec narrows, and a rule pinned
+by its text does not show which of two rules wins. The notice's cap and
+its floor are such rules, `max-width: calc(100vw - 16px)` and
+`min-width: min(344px, calc(100vw - 16px))`
+([layout.md](layout.md#the-notice-above-the-bar)), and
+`main-layout.component.spec.ts` reads them through `inOwnWindow`, a helper
+local to its describe *MainLayoutComponent, its real bottom nav under a
+notice on a phone*:
+
+- **An inline frame in standards mode.** The helper writes a document
+  with a doctype into an `iframe` and fails unless its `compatMode` is
+  `CSS1Compat`.
+- **Every rule of the page's stylesheets, in their order**, copied into
+  one sheet in the frame, Material's own for the notice among them: those
+  are in the page only while a notice is up, so the copy is made from a
+  live one. `@font-face` rules are left out, so the frame asks the server
+  for no font ([Karma serves no fonts](#karma-serves-no-fonts)), and the
+  copy's words take the pinned face.
+- **A copy of the notice's overlay container**, imported into the frame's
+  body.
+- **A case sizes the frame** (`sizeTo(width, height)`), and `vw`, a
+  computed style and a box then read that width through the whole cascade:
+  320 by 568 for the cap, and 340, 360 and 568px wide for the floor.
+- **The test page's `body { overflow-y: scroll; }` is taken off the
+  frame's body.** Its 8px scrollbar took a 320px frame to 312px shown, and
+  the container read 8 to 304 there.
+- **The frame leaves the page afterwards**, whatever the case did.
+
+The frame holds a copy of the notice and no shell, so it reads widths and
+no taps; the taps are read on the live notice, with its overlay wrapper
+held to 320px and cutting what leaves it, as a window's edge does
+(`holdTo320`). The CSSOM writes a sum back sorted, `calc(100vw - 16px)` as
+`calc(-16px + 100vw)`, so the case that pins the two rules' text compares
+through `asWritten`, which sets a value on a detached element and reads it
+back
+([ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md)).
+
+### A rule held through the cascade is written again last
+
+`underRule` lays a found rule on its nodes as an inline style, and an
+inline declaration stands above every selector. That is right for a rule
+nothing else should beat, and wrong for one whose point is that another
+rule beats it. The category breakdown's header from 768px is
+`min-height: 56px`, and an open header's floor, 64px, outweighs it: laid
+inline, the 56px would outrank the 64px and an open one-line row would read
+56px, which no window of 768px shows.
+
+`writtenLast(rules, fn)`, local to the header block of
+`category-breakdown.component.spec.ts`, reads the rules from the sheet
+(`rulesUnder`, `expectOneRule`) and writes them again, selectors kept, in a
+sheet of its own at the end of `<head>`, outside any media query. Each
+rule keeps its weight and gains the last place, so a rule from 768px is in
+force in Karma's 756px window through the cascade, and one that still
+loses to an earlier rule loses by weight. The helper fails unless its copy
+stands after the sheet each rule came from, and takes the copy away when
+the case ends. Two cases use it: *keeps an open one-line row at 64px over
+the closed row's 56px and grows a wrapped name's open header to its lines
+and 12px above and below them under the rules from 768px, written after
+the breakdown's own, in a 326px tab in en at text size 1.3*, and, for
+Material's own expanded rule written after the breakdown's, *takes an open
+header's height from the breakdown's own rule by its weight, not its
+place: with Material's expanded height written again after it, a wrapped
+name's open header is still the height the name needs, in a 232px tab in
+en at text size 1.3*. That case reads the header's computed `height`
+through `computedStyleMap()`, since `getComputedStyle` answers the used
+pixels and never `auto`. The block's closed case for the rules from 768px
+still lays them with `underRule`, where nothing has to beat them
+([ADR 0239](ADR/0239-an-expansion-header-grows-with-its-words-open-or-closed.md)).
 
 ## A 320px window is 280px of content
 

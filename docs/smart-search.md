@@ -11,6 +11,24 @@ The reasoning behind the answer history's shape is in
 amended by [ADR/0030](ADR/0030-a-stored-search-holds-either-figures-or-a-scope.md)
 for filter records and pinning.
 
+## The question's box
+
+The dialog opens on one text box with *Search* beside it, and the box takes
+focus. The question, *Ask about your transactions*
+(`aiSearch.questionLabel`; ja *取引について質問*, tc *詢問你的交易*), stands
+above the box as a label that names it, and the examples line under the
+row, *Try: "how much did I spend on groceries last month" or "transactions
+over $50 in March"* (`aiSearch.examplesHint`), is the box's description.
+The box has no placeholder. A placeholder is one line, and on a phone the
+box cut it, in English at 320px to *Ask about your tra*; it also goes as
+soon as the box holds a question. The label wraps instead, and stays while
+the reader writes. In the 272px body a 320px window gives the dialog the
+question is on one line in en, ja and tc at text sizes 1 and 1.3, in a
+spec's pinned face; in a narrower body it takes a second line and the field
+moves down by it
+([accessibility.md](accessibility.md#smart-searchs-box-is-named-by-the-question-above-it),
+[ADR 0237](ADR/0237-smart-searchs-question-is-a-label-above-its-box.md)).
+
 ## One model call, and every number computed locally
 
 The cloud model does exactly one job: it translates your sentence into a
@@ -232,6 +250,13 @@ than a copy. The description line returns after a refresh.
 
 ## Known gaps
 
+- The question's label has been read by specs alone: no screen reader has
+  listened to the box's name and description, high contrast was not read
+  for the label, and no emulator case opens the dialog. English at text
+  size 1.3 fits one line of a 272px body by 16px in the pinned face, so a
+  wider face puts it on two. Two Smart Search dialogs open at once would
+  share the label's two ids; the dialog is modal and nothing opens a second
+  ([ADR 0237](ADR/0237-smart-searchs-question-is-a-label-above-its-box.md#known-gaps)).
 - Pinning fifty records leaves the collection unbounded: nothing prunes a
   pinned record, and saved searches have always behaved the same way.
 - The answer card's scope line shows only the resolved date range. A goal or

@@ -32,7 +32,7 @@ Applies [0010](0010-nothing-truncates.md): a name wraps onto more lines
 and nothing is cut.
 
 The issue's other half, a detected recurring row's third line, is record
-0240's.
+[0240](0240-a-recurring-rows-text-opens-its-payments.md)'s.
 
 ## Context
 
@@ -483,7 +483,8 @@ Verdana.
   change.
 - **Two of the issue's three criteria are not answered here.** *Pattern
   history* from 640px waits on a browser's reading, and the recurring
-  row is record 0240's.
+  row is record
+  [0240](0240-a-recurring-rows-text-opens-its-payments.md)'s.
 
 ## Known gaps
 

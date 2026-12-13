@@ -272,7 +272,15 @@ the invitee's index to refuse an account that already holds ten
   choice is painted in `--color-primary-text`, 7.39:1 on the open panel's
   active layer and 10.14:1 at rest in dark, where `--color-primary` read
   3.46:1 active; light, where the two tokens share #3F51B5, is unchanged
-  (`17c76c63`).
+  (`17c76c63`). The field is as wide as the column under the header, up to
+  its own 28rem (448px at text size 1), in en, ja and tc and in both
+  views, and its value ends clear of its arrow. The page header's text
+  block takes the header row's free width and the switcher asks for all of
+  it (`align-self: stretch`); it was once as wide as the widest of the
+  title, the subtitle and its own value, which in ja's and tc's setup view
+  was the value, run to the arrow
+  ([layout.md](layout.md#the-page-title),
+  [ADR 0238](ADR/0238-a-page-headers-text-takes-its-rows-free-width-and-its-title-keeps-its-own.md)).
 - **A switch** moves focus to the first heading of what came in: *Income and
   spending* for a household, *Invites for you* for the setup. A dialog
   opened for one household closes unanswered once another is shown.
@@ -1353,7 +1361,12 @@ the first sign.
   household to leave focus a render hook moved in the same tick. Each of
   the six per-item buttons is held to its name in en, ja and tc, and the
   switcher's open panel paints every choice's name and the owner's role at
-  AA, at rest, active and chosen, in the four palettes. The plans section's
+  AA, at rest, active and chosen, in the four palettes. The switcher is
+  held to its column in each language's own words, in the setup view and a
+  household's own, in columns of 248, 303 and 688px: as wide as the column
+  or 28rem where that is less, starting where the column does, its value
+  ending clear of the arrow (*the switcher against its column, in each
+  language's own words*). The plans section's
   axe pass and the plan dialogs' audit each leave `<html>` with the theme
   they found. The accept disclosure is
   pinned to `LEDGER_COPY_FIELDS`: each field a copy carries is named by the word the
