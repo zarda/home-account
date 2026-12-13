@@ -195,6 +195,20 @@ automatic minimum to zero: beside text in a tight row the icon shrank and,
 clipped rather than scaled, thinned to a sliver, as the locale and the viewport
 decided.
 
+The glyph's own size follows the text as well. A glyph that stands beside
+words takes the step of the type scale that is its size (`var(--text-lg)` for
+18px, `1.375rem` for 22px, which the scale has no step for) and never a size
+in px, which stays put while the words beside it grow; a component that sets
+the size sets `width: 1em` and `height: 1em` with it, since its own px box
+would outrank the global rule. A box sized in px for the glyph it holds grows
+with it: the bottom bar's pill is `1.625rem` tall and the box of the import
+review's remove, change and country buttons `1.25rem`, each 2px clear of its
+glyph above and below at the default text size and 2.6px at Extra large. A
+glyph no rule sizes keeps the icon font's 24px, and `npm run font-size:check`
+fails a font size in px anywhere under `src`
+([accessibility.md](accessibility.md#font-size-is-a-variable-not-a-class),
+[ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md)).
+
 ---
 
 ### G2 — `1fr` is never written bare, and `minmax(0, 1fr)` is not always the fix
@@ -877,6 +891,15 @@ elements (`.period-toggle-scroller` wraps `.period-toggle`): the gutter lives
 on the scroller, outside the pill's rounded border, so the pill's own height
 still matches its segments' instead of growing a blank band inside the frame.
 
+On `.quick-filters` the fourth item is not a button but the anchor round
+*Custom* and the inputs of the three pickers its menu opens
+(`span.picker-anchor`). It says `flex-shrink: 0` as the row's buttons do, the
+inputs lie over *Custom*'s own box, and the anchor adds nothing to the strip:
+*Custom*'s box, the row's box and its scroll width read the same with it and
+without, at the default text size and at Extra large
+([dashboard.md](dashboard.md#the-period-selector-and-its-chip),
+[ADR 0242](ADR/0242-a-picker-opens-against-the-control-its-menu-hangs-from-on-the-filters-too.md)).
+
 The period toggle is a strip, so a narrow row does not wrap it. On a phone
 (`bp.mobile` in `period-selector.component.scss`) its words pad 8px a side,
 each segment keeps a 40px floor, and the words stay on one line; in the
@@ -986,7 +1009,7 @@ swipe keeps a non-gesture route — the pinned menu.
 | cases in `import-wizard.component.spec.ts`, *the step headers under the phone rule* | a viewport rule no window of Karma's reaches, laid on the nodes it styles: the 599.98px rule that clips the wizard's step labels is found in the CSSOM with the shared `styleRules()` helper (`core/services/testing/style-rules.ts`, every style rule of the page's sheets in order, each with its innermost media condition), and its declarations are written inline on the rendered labels, then measured and swept — each step header as wide as the same header with its label at `display: none`, each label at most 1px, and axe over the tab list in both schemes finding nothing. Inline declarations skip the cascade, so the case proves what the rule declares; a 375px browser window is what proves the cascade ([accessibility.md](accessibility.md)) |
 | `src/app/phrase-breaks.spec.ts` | the Japanese rule on the real page header, dialog header and Add menu at text size 1.3, with the fonts pinned: each narrowed 4px at a time to a box of four characters, with no line of one character and nothing outside its box at any step, the dialog title clear of its close button; the three line holders compute `balance` under ja, and the default `wrap` under en and zh-Hant |
 | `scripts/check-grid-tracks.mjs` | both halves of G2 across the whole source — the nested `minmax()` and a bare `fr` track with no floor — `npm run grid:check` |
-| `shared/layout/bottom-nav/bottom-nav.overflow.spec.ts`, `shared/components/period-selector/period-selector.overflow.spec.ts` | the two rows the account's own font scale breaks: a gutter between two fitted nav labels at 1.3 and at the default, and the calendar button staying beside the toggle group at 1.3 while the group stops at its content width on a desktop row. And the two at 320px: under *at the narrowest bar the decision promises to hold*, in en, ja and tc at 1.3, the narrowest bar the labels allow in the pinned face, never under 320px, with *Add* 48 by 48 and round, every label on one line at 12px or more inside its link, no sideways scroll and a second fit changing nothing; *Add* 48 by 48 at 280, 300 and 320px; and four equal links at 390px in ja and tc. Under *the period selector under the phone rule*, in a 216 and a 224px scroller in en, ja and tc at 1 and 1.3, the group on one line with every segment at least 40px, inside its scroller but for en at 1.3, which scrolls to its end ([ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)) |
+| `shared/layout/bottom-nav/bottom-nav.overflow.spec.ts`, `shared/components/period-selector/period-selector.overflow.spec.ts` | the two rows the account's own font scale breaks: a gutter between two fitted nav labels at 1.3 and at the default, and the calendar button staying beside the toggle group at 1.3 while the group stops at its content width on a desktop row. And the two at 320px: under *at the narrowest bar the decision promises to hold*, in en, ja and tc at 1.3, the narrowest bar the labels allow in the pinned face, never under 320px, with *Add* 48 by 48 and round, every label on one line at 12px or more inside its link, no sideways scroll and a second fit changing nothing; *Add* 48 by 48 at 280, 300 and 320px; four equal links at 390px in ja and tc; and, in en, ja and tc at 1 and 1.3 in a 320 by 64px bar, the bar 64px tall, each pill 48px wide and 26 or 33.8px tall with its 22 or 28.6px glyph whole in its middle, each link's pill and label inside its 52px box, and four pills and *Add* inside the bar ([ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md)). Under *the period selector under the phone rule*, in a 216 and a 224px scroller in en, ja and tc at 1 and 1.3, the group on one line with every segment at least 40px, inside its scroller but for en at 1.3, which scrolls to its end ([ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)) |
 | cases in `category-breakdown.component.spec.ts`, `forecast.component.spec.ts`, `goal-form.component.spec.ts` and `category-manager.component.spec.ts`, each a describe named for its row's width | the four toggle groups that take the narrow rule, each in the row a 320px window gives it (248, 214, 272 and 256px, and the kind's 249.6px at 1.3), in the pinned face, in en, ja and tc at 1 and 1.3: with each segment checked in turn, the group inside its row, every segment's words whole and the checked label at weight 600, through `expectGroupHeldToRow` (`core/services/testing/toggle-row.ts`) ([ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)) |
 | cases in `category-manager.component.spec.ts`, *a row's words whole, the manager 256px wide as at a 320px window under the phone rule*, and in `settings.component.spec.ts`, *a panel's body under the phone rule* | the category manager's names in a 256px manager, with the fonts pinned: every word of every default name on one line unless the word alone is wider than the column, in en, ja and tc at 1 and 1.3, the badge's word likewise, the row's 8px padding and 6px gap under the phone query, and the name's column at 112px or more (122px at text size 1 and 116px at 1.3, where the old 12px spacing gave 96 and 90); and a Settings panel's body at 12px a side on a phone ([ADR 0212](ADR/0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md)) |
 | `financial-summary.component.spec.ts`, *the three totals at the strip's own width (real stat cards)* | G2 by the strip's own width: the three totals in one column below 712px and one row from 712px, never two and one, at 280, 552, 711, 712, 720 and 1000px, and at 712px and 1.3 every figure, label and comparison line inside its card ([ADR 0212](ADR/0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md)) |
@@ -1121,3 +1144,13 @@ words and shrink together while the directive fits each label. *Add* is
 had been squeezed to 24 by 48 at 320px
 ([layout.md](layout.md#the-bottom-bar),
 [ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)).
+
+The pill above each label is `1.625rem` tall, so at Extra large it is 48 by
+33.8px round a 28.6px glyph where it was 48 by 26px, in a link that stays
+52px tall. Read at 320px in Karma with Verdana pinned, a ja or tc link is
+then full: the pill, the 2px gap and the 15.6px label take 51.39px of the
+52px, 0.3px to spare above the pill and as much under the label. An en
+link's label is fitted to 12.0 to 12.14px, and 2.0 to 2.1px stand above and
+below. The link is a flex column, so a pill or a label line any taller would
+not run past the link but flatten the pill
+([ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md)).

@@ -633,7 +633,7 @@ Each job below had a copy in some spec, and each has one helper now
 [ADR 0187](ADR/0187-repeated-controls-name-their-item-the-upload-area-has-one-button-and-numbers-photos-among-photos-resting-text-is-a-token-sentences-end-in-the-readers-stop-and-a-spec-that-expects-nothing-fails.md),
 [ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md),
 [ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)).
-The first twenty-two rows reach a spec through the barrel's `index.ts`;
+The first twenty-three rows reach a spec through the barrel's `index.ts`;
 `silenceFirebaseWarnings` is imported from its own file, the page guard by
 the test main alone, `withEveryCardShown` lives beside the card it serves,
 and the last two are app code. A new case uses them; a local copy is a
@@ -659,6 +659,7 @@ exclusion the config holds*).
 | `placeholderWidthPx(input)`, `contentWidthPx(input, clip?)` | `placeholder-width.ts` | A placeholder's width, and the room it is drawn in. It sits on its input's one line and the input's `scrollWidth` does not count it, so `placeholderWidthPx` lays it out in a hidden probe beside the input, in the input's font. `contentWidthPx` is the input's content box, inside its borders and padding, ending at `clip`'s right edge where that comes sooner: a chip list's input runs past its field's infix, and the infix is what cuts the hint. The review card's split hint, the Tags hint in the filter panel and in the transaction form, and the budget dialog's start date hint read both. |
 | `hostWide(fixture)`, `expectStandsAtShellEdge(fixture, selector, maxWidth)`, `WIDE_HOST_WIDTH` | `page-frame.ts` | A page held to the shell's frame ([layout.md](layout.md#the-shells-frame)). `hostWide` hosts the page in a block 1400px wide, wider than any cap a page used to carry, since Karma's window is narrower than the shell's own 1280px and a centred wrapper would compute no margin there. `expectStandsAtShellEdge` fails unless the page's outer wrapper stands at the host's left edge, pads nothing inline and caps its width at `800px`, on a reading page, or `none`. The specs of Settings, About, search history, import history and `/ai` call it with `800px`, and those of budgets, the data hub, the household and Smart Import with `none`; Reports' spec reads its tab card with `hostWide`. A stubbed template has no wrapper to read, so in a spec whose first describe stubs the template the case stands in the describe that renders it ([ADR 0212](ADR/0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md)). |
 | `expectGroupHeldToRow({ fixture, row, width, scale, group })`, `expectLabelWhole(group, segment, name)`, `brokenWords(label)`, `pinToggleFace(host)`, `atExtraLarge(fixture)` | `toggle-row.ts` | A toggle group held to its row ([layout.md](layout.md#a-toggle-group-in-a-narrow-row)). `expectGroupHeldToRow` pins the face, sizes the row that names the container to `width`, sets the text size, then checks each segment in turn and fails unless, with it checked, the group is no wider than its row, every segment's words are whole and the checked label is at weight 600. `brokenWords` lists the words of a label laid across two lines, a one-word CJK label counting as one word; `expectLabelWhole` fails on a group that clips its content or a label past its segment's edge. `pinToggleFace` pins `Verdana, 'DejaVu Sans', sans-serif` on the host and on the font tokens the toggles read (*Karma serves no fonts*, below). `atExtraLarge` sets the Extra large scale through the `AccessibilityService` the page builds, since a scale stamped on `<html>` before the page is built is taken off by the service's first pass, and expects a 20.8px root. The specs of the four groups that take the narrow rule, the theme toggle's overflow spec, the period strip's and the bottom bar's read them ([ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)). |
+| `iconBox(icon)`, `iconSquare(token)`, `glyphBox(icon)`, `expectGlyphSquare(icon, size, name)`, `overflowOf(holder)`, `expectIconHeld(holder, icon, name, allowed?)`, `expectIconCentred(holder, icon, name)` | `icon-box.ts` | A glyph's size, and its place in what holds it, at any text size ([accessibility.md](accessibility.md#font-size-is-a-variable-not-a-class)). `iconBox` reads a `mat-icon`'s font size, its line box and its laid-out width and height, each rounded to a hundredth of a pixel, and `iconSquare` gives the four alike for an icon sized by a font-size token. `glyphBox` is `iconBox` with the icon's own padding taken off: Material pads a form field's suffix icon 12px a side, outside the `1em` its rule gives it, so `iconBox` reads 40px wide for a 16px glyph. `expectGlyphSquare` holds the four readings of `glyphBox` to `size`, each to a tenth of a pixel, and `name` says which glyph at which text size in the failure. `expectIconHeld` holds the glyph's box inside its holder's on every side, to half a pixel, and the holder's content to running no further past it than `allowed`, which is nothing unless the case read one: Material's icon button and its chip carry a touch target larger than themselves, and a field's wrapper holds such a button, so each overflows by a few px with its glyph well inside, and a case on one reads `overflowOf` at the default text size and passes it for the reading at Extra large. `expectIconCentred` holds the room before the glyph and after it alike, and above it and below it, to half a pixel. Two pitfalls. A rect snaps to a sixty-fourth of a pixel, so an 18px glyph at Extra large reads 23.39 and not 23.4: `expect(iconBox(icon)).toEqual(iconSquare('--text-lg'))` is exact to a hundredth and fails there, and a case compares with the figure, to a tenth, through `expectGlyphSquare`. And a table of sizes that multiplies prints a float in its case's title, `18 * 1.3` being `23.400000000000002`, so a row carries both figures written out (`size: 18, large: 23.4`). Eleven specs read a glyph this way, the bottom bar's and the import review's among them ([ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md)). |
 | `afterTwoFrames()` | `frames.ts` | A wait for work that lands in a frame's rendering steps, after that frame's animation callbacks have run: a `ResizeObserver`'s report, and a render hook's focus fix-up. One `requestAnimationFrame` callback runs ahead of both and finds neither; the second frame's runs after the first frame has finished. The tab strip's spec, `budgets.overflow.spec.ts`, and the household plans section's spec and its budget dialog's read it. |
 | `keepThePageWhereFound()` | `page-scroll.ts` | Called in a describe's body: a `beforeEach` records the page's scroll and an `afterEach` puts it back, both ways, so a case that scrolls the page leaves it where it found it rather than at its top (*The page a spec starts on*, below). `page-scroll.spec.ts` holds it. |
 | `pressKey(target, key, { repeat, legacyKeyCode })` | `key-press.ts` | A key as the browser delivers it to a focused control: a keydown that bubbles and can be cancelled, then the button's own click for the press its keypress or keyup makes, unless the keydown was cancelled, since a synthetic keydown presses nothing. `key` is Enter, Space or End; End only moves, a key manager to its last item, and presses nothing. `repeat` is a held key's auto-repeat: a repeated Enter presses as the first one did, and a repeated Space presses nothing by itself, but arms the button it reaches for the keyup that ends the hold. It stops at the keydown, so it presses nothing for a repeated Space; a case that lets the key go sends its own keyup. `legacyKeyCode` puts on the keydown the `keyCode` Chrome sends with it (Enter 13, Space 32, End 35), which Material and the CDK still read in places: a key manager moves on it, and a menu trigger notes from it that the keyboard opened its menu. It is off unless asked for, so a case written without it reads the keydown it always did. `key-press.spec.ts` pins all three keys both ways. The upload area's, the filter panel's, the review card's, the dashboard layout settings', the household members' and the focus hand-off's specs read it, and `delete-undo.smoke.spec.ts` deletes a row through its menu and the real confirm with it, `legacyKeyCode` on. |
@@ -1424,6 +1425,28 @@ the page's top. A full run, probed at
 the start of each of its specs, found the page unscrolled and 413px tall
 every time.
 
+**The page links the global stylesheet whole.** The test target's styles
+are `src/styles.scss` and the test page's own sheet, so every utility
+Tailwind builds into the app's stylesheet is in a spec's page: a `div` given
+the class `hidden` computes `display: none` there. Karma links that sheet in
+the body, after the `<style>` a component adds to the head, where the build
+links it in the head first, so a utility that ties with a component's own
+rule wins in a spec and loses in the app (*Templates are type-checked only
+by `ng build`* and *A 320px window is 280px of content* each describe one
+such tie). A class a component gives its host for a state of its own is read
+against that sheet too. The phone header's off-screen class was `hidden`:
+its `:host`, an attribute selector that weighs what one class does, set
+`display: block`, the utility came later and won, and in Karma the
+off-screen header computed `display: none`, did not slide and took no
+focus, while the app laid it out. Its spec set the host's display inline to
+agree with the app, which hid the clash. The class is `scrolled-away` now, a
+name no utility has, and the spec lays nothing out inline:
+`header.component.spec.ts` holds it by *stays laid out off screen with no
+inline style, its display block on a page whose global stylesheet answers
+the name hidden with display: none*, which reads the utility in the page
+first, so the case cannot pass on a page that does not hold it
+([ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md)).
+
 **The page holds no HTML reporter.** The karma builder's built-in
 configuration reports through `['progress', 'kjhtml']`, and `kjhtml` stands
 jasmine's HTML reporter, `div.jasmine_html-reporter`, in the document as
@@ -1629,6 +1652,68 @@ and reads all eight encodes: four qualities at the capped edge, then four at
 half of it. Through `toBlob` those encodes, nine with the photo, outlasted
 the case's five seconds on a starved run. A spec that encodes a canvas does
 the same, or leaves room for a second a call.
+
+## A slide is held half-way, not raced
+
+A case that reads the page while a CSS transition runs does not wait a part
+of its duration on a timer: on a loaded runner the reading lands before the
+slide has started or after it has ended. It takes the transition from the
+element and holds it. The phone header's tooltips stay shut for the 0.3s of
+its slide back, and `header.component.spec.ts` reads them in the middle of
+it, through the Web Animations API, in the describe *and the tooltip of the
+control focus lands on*:
+
+```ts
+const slides = () =>
+  host().getAnimations().filter((animation): animation is CSSTransition => animation instanceof CSSTransition && animation.transitionProperty === 'transform');
+
+async function holdSlideHalfWay(): Promise<void> {
+  const running = slides();
+  expect(running.length).withContext('the slide back, running').toBe(1);
+  for (const slide of running) {
+    slide.pause();
+    slide.currentTime = Number(slide.effect?.getComputedTiming().duration) / 2;
+  }
+  await afterTwoFrames();
+  const { top, bottom } = host().getBoundingClientRect();
+  expect(top).withContext("the header's top, its slide held half-way").toBeLessThan(0);
+  expect(bottom).withContext("the header's foot, its slide held half-way").toBeGreaterThan(0);
+}
+```
+
+- **The case holds what it paused.** It expects exactly one transition on
+  the host's `transform`, so a slide that never started fails there, and
+  after two frames it holds the header's top above the window's top and its
+  foot below it, so the reading is of a header part-way.
+- **A paused transition has not ended.** `getAnimations()` still lists it
+  and no `transitionend` has come, which is what the header itself reads to
+  know that it is still sliding.
+- **The end is the browser's own.** `settleAnimations(document)` (*One
+  helper per job*) finishes every transition in the page, and Chrome then
+  sends the real `transitionend`; the spec's `endSlide` gives four frames
+  after it, two calls of `afterTwoFrames`, for the event, the render that
+  answers it and the tooltip's own timer. An event a case has to place
+  between two steps, the end of the slide away arriving after focus has
+  asked for the header and before the render that brings it back, is
+  dispatched, and the case's title says *dispatched*.
+- **A spec that reads a header tooltip after a return turns
+  `fixture.autoDetectChanges()` on.** The header comes to rest by its slide's
+  `transitionend`, or, where nothing slides, by a check after the render
+  that takes the off-screen class off its host. A fixture that runs change
+  detection by hand can run that check before the render, and a header
+  whose transition is off then stays held in that fixture. With
+  `autoDetectChanges()` the fixture renders as the app does, the binding
+  that lets the tooltips go is carried by the fixture's own change
+  detection, and a missing return to the zone would show.
+- **Reduced motion still slides.** Under the app's `reduced-motion` class
+  the host's transition is 0.01ms, read as `1e-05s`, and Chrome starts it
+  and ends it with a `transitionend`: a case there waits for the end the
+  same way and does not assume the header rests at once.
+
+A pane that draws no frames holds every transition at its first frame, so
+none of this reads in a browser pane that is out of view
+([e2e.md](e2e.md#panes-and-viewports);
+[ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md)).
 
 ## Colour, as painted
 
