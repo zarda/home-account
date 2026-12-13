@@ -262,8 +262,8 @@ The pull request's first run, 49077705531, with every cache cold:
 | `smoke` | 293 s, failed | 77 s | 209 s, stopped at 751 of 991 |
 | `ci`, the gate | 14 s | | |
 
-- **From the push to the gate's result took 5 min 23 s,** and the result
-  was red. The serial job took 11 to 14 minutes.
+- **The run took 5 min 23 s from its creation to the gate's result,** and
+  the result was red. The serial job took 11 to 14 minutes.
 - **The red lane was not this change's.** The smoke lane met the Firestore
   SDK's `c050` assertion at case 745, the upstream fault that
   `docs/emulator-blind-spots.md` records: one client's queue is poisoned,
@@ -283,17 +283,41 @@ The pull request's first run, 49077705531, with every cache cold:
 - **The jars restore in 3 s,** 121 MB. What that saves is not separated
   from the suite's own spread: the smoke step took 268 s with the jars
   restored and 275 s in a run that downloaded them.
-- **A suite is not faster in a lane of its own.** The date specs took
-  100 s and 64 s in two runs against 61 s in the serial job, the smoke
-  suite 268 s and 275 s against 235 s, the unit suite 152 s and 211 s
-  against 175 s. Three runs were going at once for most of these.
 
-Three of the four drills, on throwaway branches:
+The next push's run, 49079338895, with every cache warm:
+
+| Job | Whole job | Setup | Its suite or steps |
+|---|---|---|---|
+| `changes` | 14 s | | |
+| `static` | 63 s | 10 s | lint 16 s, build 14 s |
+| `unit` | 198 s | 15 s | 169 s |
+| `dates` | 100 s | 10 s | 83 s |
+| `smoke-dates` | 119 s | 9 s | 103 s |
+| `smoke` | 307 s | 14 s | 280 s |
+| `ci`, the gate | 6 s | | |
+
+- **The run took 6 min 9 s from its creation to a green gate.** 36 s of
+  that was the wait for the run it superseded, the third drill below.
+- **A suite is slower in a lane of its own.** The smoke step took 268 s,
+  275 s and 280 s in three lanes against 235 s and 240 s in the serial
+  job; the date specs 100 s, 64 s and 83 s against 61 s and 68 s; the
+  smoke date specs 115 s, 102 s and 103 s against 87 s and 99 s. The serial job built the
+  test bundle once cold and five times over the builder's warm cache; a
+  lane builds it cold, 31 to 37 s for the smoke lane against 26 s and
+  28 s. The smoke suite's own spec time was 207 s and 210 s against 192 s
+  and 198 s.
+  Several runs were going at once for most of these readings.
+- **The smoke lane sets the run's length at about five minutes,** where
+  the estimate before any run said four and a half to five.
+
+The four drills. The first, second and fourth ran on throwaway branches,
+deleted since:
 
 | Drill | Run | What happened |
 |---|---|---|
 | A red lane: a `prefer-const` error in a file nothing imports, dispatched on `drill/ci-gate` | 49078293314 | `static` failed at *Lint* after 106 s. The four test lanes ran on and passed. The gate printed `failure    static` and failed; both deploy jobs were skipped. 6 min 24 s, with every cache cold. |
 | A cancelled run: the same branch, dispatched again and cancelled a minute in | 49078937193 | The four test lanes ended `cancelled` within eight seconds. The gate ran after them, listed each as `cancelled` and failed. It was neither skipped nor green. The run concluded `cancelled`, and so did both deploy jobs. |
+| A superseded run: the first run re-run whole, and a commit pushed to the pull request 80 s in | 49077705531, third attempt | Every lane ended `cancelled` within 22 s of the push. The gate then ran, read them and failed, so the commit that was left behind shows a red `Lint, Test & Build` and its run concluded `cancelled`. The new run was created 6 s after the push and started its first job 36 s after that, once the old gate had finished. The new run decided the pull request's check, green. |
 | A deliberate skip: one line of `docs/deploy.md`, as draft pull request #666 against this branch, closed unmerged | 49078340301 | `changes` said "none of the 1 changed path(s) can reach the suites". `static` ran in 118 s. The four test lanes were skipped. The gate printed `skipped    unit  (the change cannot reach it)` for each of them and passed. 2 min 18 s. |
 
 Neither the dispatched runs nor the draft pull request found the cache
@@ -342,11 +366,15 @@ that pull request's runs alone. Each paid `npm ci` in every lane.
 - **The npm cache is still keyed on the lockfile's hash,** by `setup-node`,
   and still misses on every bump. It is what a miss of the `node_modules`
   cache and the functions workspace's own install fall back on.
-- **A superseded run probably still shows a red gate.** A job under
-  `always()` runs when its run is cancelled, so the gate of a cancelled
-  run reads cancelled lanes and fails, on a commit nobody is waiting on.
-  The drill of a superseded run is to say whether it does, and whether the
-  newer run waits for it.
+- **A superseded run shows a red gate, and the run that replaced it waits
+  for that gate.** A job under `always()` runs when its run is cancelled,
+  so the gate of a cancelled run reads cancelled lanes and fails, on a
+  commit nobody is waiting on. The drill measured the wait at 36 s. A gate
+  under `!cancelled()` would spare both and was rejected above for what a
+  skipped gate reads as.
+- **Each lane builds the test bundle cold.** The builder's cache under
+  `.angular/cache` is not kept between runs or shared between lanes. A
+  cache for it is the next lever on the smoke lane and is not tried here.
 - **Nothing holds the premise the skip rests on.** No spec reads a path
   under `docs/`, `ios/` or `functions/` today. A spec that came to import
   from `functions/src/` would be skipped on a functions-only pull request
