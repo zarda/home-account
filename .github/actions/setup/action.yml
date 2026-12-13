@@ -1,0 +1,103 @@
+name: Setup
+description: Node 22, the root dependencies and the two environment stubs, for every lane of ci.yml
+
+inputs:
+  save-modules:
+    description: Save node_modules to the cache when this run had to install it. One lane of a run sets it.
+    default: 'false'
+
+outputs:
+  firebase-tools:
+    description: The firebase-tools version the lockfile pins, which decides the emulators' jars
+    value: ${{ steps.tree.outputs.firebase-tools }}
+
+# A local action cannot check out the repository that holds it, so each lane
+# runs its own Checkout step first and this second. The deploy jobs do not
+# use it: they install with a plain `npm ci` and write the production
+# environment from a secret.
+runs:
+  using: composite
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v6
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: |
+          package-lock.json
+          functions/package-lock.json
+
+    # The version is written in package.json and twice in the lockfile, and
+    # every deployment bumps it, so a hash of the lockfile names a new tree
+    # on every merge though `npm ci` builds the same one. The script names
+    # the tree by what decides it, the version left out, and reads the
+    # firebase-tools version the smoke lanes key the emulators' jars on.
+    - name: Name the dependency tree
+      id: tree
+      shell: bash
+      run: node scripts/dependency-key.mjs >> "$GITHUB_OUTPUT"
+
+    # Every lane installs the same tree. This restores node_modules whole
+    # instead of rebuilding it; a miss falls through to `npm ci`, as a
+    # package.json that left its lockfile behind does, since its dependency
+    # maps are in the name.
+    - name: Restore node_modules
+      id: modules
+      uses: actions/cache/restore@v6
+      with:
+        path: node_modules
+        key: node-modules-${{ runner.os }}-node22-${{ steps.tree.outputs.modules }}
+
+    - name: Install dependencies
+      if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci
+
+    # One lane saves, right after the install and before anything else can
+    # touch the tree. Five lanes saving one key would each archive a
+    # gigabyte to find the key taken.
+    - name: Save node_modules
+      if: inputs.save-modules == 'true' && steps.modules.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: node_modules
+        key: node-modules-${{ runner.os }}-node22-${{ steps.tree.outputs.modules }}
+
+    # src/environments/environment.ts re-exports from .vscode/environment
+    # (gitignored, holds local Firebase keys), so lint/test type-checking needs
+    # a stub. The production build replaces environment.ts with the gitignored
+    # environment.prod-local.ts, so the build step needs that stub too.
+    - name: Create local environment stubs
+      shell: bash
+      run: |
+        mkdir -p .vscode
+        cat > .vscode/environment.ts << 'EOF'
+        export const environment = {
+          production: false,
+          firebase: {
+            apiKey: 'ci-stub',
+            authDomain: 'ci-stub',
+            projectId: 'ci-stub',
+            storageBucket: 'ci-stub',
+            messagingSenderId: 'ci-stub',
+            appId: 'ci-stub',
+            measurementId: 'ci-stub'
+          },
+          donationUrlPaypal: ''
+        };
+        EOF
+        cat > src/environments/environment.prod-local.ts << 'EOF'
+        export const environment = {
+          production: true,
+          firebase: {
+            apiKey: 'ci-stub',
+            authDomain: 'ci-stub',
+            projectId: 'ci-stub',
+            storageBucket: 'ci-stub',
+            messagingSenderId: 'ci-stub',
+            appId: 'ci-stub',
+            measurementId: 'ci-stub'
+          },
+          donationUrlPaypal: ''
+        };
+        EOF

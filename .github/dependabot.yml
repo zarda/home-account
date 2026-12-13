@@ -20,7 +20,11 @@ updates:
         patterns:
           - "@capacitor*"
 
+  # `/` reads the workflows. The setup action the lanes share lives in a
+  # folder of its own, which Dependabot reads only when it is named.
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/setup
     schedule:
       interval: weekly
