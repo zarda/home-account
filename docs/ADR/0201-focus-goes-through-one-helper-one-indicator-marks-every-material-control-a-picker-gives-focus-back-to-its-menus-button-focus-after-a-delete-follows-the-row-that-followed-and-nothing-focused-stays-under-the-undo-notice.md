@@ -943,6 +943,12 @@ and the calendar button still named *Select Month* with *Oct 2026* chosen
 - **The filters' Custom pickers hang from hidden inputs**, as the period
   selector's did before the audit moved them: filed as
   [F32](../ui-audit/ledger-2026-11.md#f32-the-filters-custom-pickers-hang-from-a-hidden-input).
+  *Closed by
+  [0242](0242-a-picker-opens-against-the-control-its-menu-hangs-from-on-the-filters-too.md):
+  the three inputs lie unseen in Custom's own box, under the rules the
+  period selector's two lie under, now one partial of two mixins, so each
+  picker opens under Custom, from its left edge where the window has the
+  room.*
 - **A mouse click on a menu entry is not driven**; the cases and the journey
   open each picker by keys. The trigger's focus origin after Material's
   restore was not read.
