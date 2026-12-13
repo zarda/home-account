@@ -23,7 +23,18 @@ import {
   SearchAnswerRecord,
 } from '../../../models';
 import { createCategory, createTransaction } from '../../../core/services/testing/test-data';
-import { accessibleName, catalogTranslator, echoTranslation, provideNoMotion } from '../../../core/services/testing';
+import {
+  accessibleDescription,
+  accessibleName,
+  atExtraLarge,
+  brokenWords,
+  catalogTranslator,
+  echoTranslation,
+  pinToggleFace,
+  provideNoMotion,
+  settleAnimations,
+  textLines,
+} from '../../../core/services/testing';
 import {
   expectToken,
   hoverValue,
@@ -741,6 +752,140 @@ describe('AiSearchDialogComponent', () => {
   });
   });
 
+  describe('the question above the box (real template)', () => {
+    const LOCALES = ['en', 'ja', 'tc'] as const;
+    type Locale = (typeof LOCALES)[number];
+    const QUESTION = {
+      en: 'Ask about your transactions',
+      ja: '取引について質問',
+      tc: '詢問你的交易',
+    } as const;
+    /** The dialog's body in a 320px window: the window's width, which a dialog takes on a phone, less Material's 24px of padding on each side. */
+    const PHONE_BODY_PX = 272;
+    /** A body 32px narrower than the phone's, which is narrower than a scrollbar in the body leaves it. */
+    const NARROW_BODY_PX = 240;
+
+    const host = () => fixture.nativeElement as HTMLElement;
+    const body = () => host().querySelector('mat-dialog-content') as HTMLElement;
+    const question = () => host().querySelector<HTMLLabelElement>('label.search-label');
+    const box = () => host().querySelector('input[matInput]') as HTMLInputElement;
+    const field = () => host().querySelector('.search-field') as HTMLElement;
+    const hint = () => host().querySelector('.hint') as HTMLElement;
+
+    /**
+     * Builds the dialog again in `locale`'s words. The translate pipe keeps
+     * the words it first read from a stub that has no locale signal, so the
+     * dialog the outer setup built stays in keys; it is destroyed first, since
+     * the label finds its box by an id the two would share.
+     */
+    function openIn(locale: Locale): void {
+      (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(catalogTranslator(locale));
+      fixture.destroy();
+      fixture = TestBed.createComponent(AiSearchDialogComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    }
+
+    /**
+     * The dialog in `locale`, its body `widthPx` wide, in the pinned face at
+     * the text size. The template stands outside Material's dialog container
+     * here, and the container is what pads the body, so the host's width is
+     * the body's.
+     */
+    function layOut(locale: Locale, widthPx: number, scale: 1 | 1.3): void {
+      openIn(locale);
+      host().style.display = 'block';
+      host().style.width = `${widthPx}px`;
+      body().style.display = 'block';
+      pinToggleFace(host());
+      if (scale === 1.3) atExtraLarge(fixture);
+      fixture.detectChanges();
+      settleAnimations(document);
+    }
+
+    /** Fails unless the label's words are inside the body, above the field and not cut; in en, each word whole on one line. */
+    function expectWholeAboveTheField(label: HTMLElement, locale: Locale, context: string): void {
+      const inside = body().getBoundingClientRect();
+      const words = label.getBoundingClientRect();
+      expect(words.height).withContext(`${context}: the label's height, px`).toBeGreaterThan(0);
+      expect(words.left).withContext(`${context}: the label starts inside the body`).toBeGreaterThanOrEqual(inside.left - 0.5);
+      expect(words.right).withContext(`${context}: the label ends inside the body`).toBeLessThanOrEqual(inside.right + 0.5);
+      expect(words.top).withContext(`${context}: the label's first line inside the body`).toBeGreaterThanOrEqual(inside.top - 0.5);
+      expect(words.bottom)
+        .withContext(`${context}: the label's last line, px, against the field's top`)
+        .toBeLessThanOrEqual(field().getBoundingClientRect().top + 0.5);
+      expect(label.clientWidth).withContext(`${context}: the label's box, px`).toBeGreaterThan(0);
+      expect(label.scrollWidth)
+        .withContext(`${context}: the label's words, px, against its box`)
+        .toBeLessThanOrEqual(label.clientWidth);
+      if (locale === 'en') {
+        expect(brokenWords(label)).withContext(`${context}: words split across lines`).toEqual([]);
+      }
+    }
+
+    for (const locale of LOCALES) {
+      it(`names the search box by the label above it, with no placeholder, and describes it by the examples line, in ${locale}`, () => {
+        openIn(locale);
+        const t = catalogTranslator(locale);
+        const label = question();
+        const describedBy = box().getAttribute('aria-describedby');
+
+        expect(t('aiSearch.questionLabel')).withContext("the catalog's question").toBe(QUESTION[locale]);
+        expect(label?.textContent?.trim()).withContext("the label's words").toBe(QUESTION[locale]);
+        expect(label?.htmlFor).withContext('the box the label is for').toBe(box().id);
+        expect(accessibleName(box())).withContext("the box's name").toBe(QUESTION[locale]);
+        expect(box().hasAttribute('placeholder')).withContext('a placeholder on the box').toBeFalse();
+        expect(describedBy).withContext('what the box is described by, once Material has synced its ids').toBeTruthy();
+        expect(describedBy).withContext("the examples line's id").toBe(hint().id);
+        expect(accessibleDescription(box())).withContext("the box's description").toBe(t('aiSearch.examplesHint'));
+
+        component.isLoading.set(true);
+        fixture.detectChanges();
+        component.isLoading.set(false);
+        fixture.detectChanges();
+        expect(box().getAttribute('aria-describedby'))
+          .withContext('what the box is described by, after a search has disabled it and given it back')
+          .toBe(hint().id);
+      });
+
+      for (const widthPx of [PHONE_BODY_PX, NARROW_BODY_PX]) {
+        for (const scale of [1, 1.3] as const) {
+          it(`stands the question whole above the field in a ${widthPx}px body at text size ${scale}, in ${locale}`, () => {
+            layOut(locale, widthPx, scale);
+            const context = `${locale} in a ${widthPx}px body at ${scale}`;
+            const label = question();
+            expect(label).withContext(`${context}: the label above the box`).not.toBeNull();
+            if (!label) return;
+
+            expect(Math.round(body().getBoundingClientRect().width))
+              .withContext(`${context}: the body as wide as the reading`)
+              .toBe(widthPx);
+            expectWholeAboveTheField(label, locale, context);
+            expect(body().scrollWidth)
+              .withContext(`${context}: the body's content, px, against its box`)
+              .toBeLessThanOrEqual(body().clientWidth);
+          });
+        }
+      }
+
+      it(`wraps the question to a second line in a body too narrow for one, and cuts nothing, in ${locale}`, () => {
+        layOut(locale, PHONE_BODY_PX, 1.3);
+        const label = question();
+        expect(label).withContext(`${locale}: the label above the box`).not.toBeNull();
+        if (!label) return;
+
+        let widthPx = PHONE_BODY_PX;
+        while (textLines(label) < 2 && widthPx > 48) {
+          widthPx -= 8;
+          host().style.width = `${widthPx}px`;
+        }
+
+        expect(textLines(label)).withContext(`${locale}: the label's lines in a ${widthPx}px body`).toBeGreaterThanOrEqual(2);
+        expectWholeAboveTheField(label, locale, `${locale} in a ${widthPx}px body at 1.3`);
+      });
+    }
+  });
+
   describe('colours', () => {
     const THEMES = ['light', 'dark'] as const;
     let host: HTMLElement;
@@ -774,6 +919,15 @@ describe('AiSearchDialogComponent', () => {
           expectReadable(hint, `${theme} hint on the dialog`);
           expectReadable(label, `${theme} interpreted-as label on its block`);
         });
+      }
+    });
+
+    it('paints the question above the box at AA or better on the dialog, in both themes', () => {
+      const question = host.querySelector('label.search-label');
+      expect(question).withContext('the label above the box').not.toBeNull();
+      if (!question) return;
+      for (const theme of THEMES) {
+        withTheme(theme, () => expectReadable(question, `${theme} question on the dialog`));
       }
     });
 
