@@ -722,19 +722,27 @@ describe('MainLayoutComponent, its real bottom nav under a notice on a phone', (
   const el = () => fixture.nativeElement as HTMLElement;
 
   /**
-   * The answer to each media query the shell and Material's snack bar ask for. The window is a portrait
-   * phone's, so Material's Breakpoints.HandsetPortrait matches and Material marks the notice's pane as a
-   * handset's, the mark the bar's pass-through keys on. A window under 600px held sideways shows the bar
-   * too, but does not match HandsetPortrait, so its pane carries no such mark; it is not read here.
+   * Whether the window is a portrait handset's, which Material's snack bar asks through Breakpoints.HandsetPortrait,
+   * `(max-width: 599.98px) and (orientation: portrait)`: only then does it mark the notice's pane
+   * `mat-mdc-snack-bar-handset`. A case turns it off for a window under 600px that is wider than it is tall, a small
+   * phone held sideways, where the shell shows its bar all the same.
+   */
+  let handsetPortrait: boolean;
+
+  /**
+   * The answer to each media query the shell and Material's snack bar ask for. Material asks for
+   * Breakpoints.HandsetPortrait alone and is answered from `handsetPortrait`; the shell asks for the app's own
+   * breakpoints, which no orientation is part of, and is answered from `breakpoint$`.
    */
   const observe = (query: string | readonly string[]) =>
     [query].flat().includes(Breakpoints.HandsetPortrait)
-      ? of<BreakpointState>({ matches: true, breakpoints: { [Breakpoints.HandsetPortrait]: true } })
+      ? of<BreakpointState>({ matches: handsetPortrait, breakpoints: { [Breakpoints.HandsetPortrait]: handsetPortrait } })
       : breakpoint$.asObservable();
 
   beforeEach(async () => {
     localStorage.removeItem('homeaccount.sidebar-collapsed');
     breakpoint$ = new BehaviorSubject<BreakpointState>(state([DESKTOP]));
+    handsetPortrait = true;
 
     await TestBed.configureTestingModule({
       imports: [MainLayoutComponent],
@@ -788,60 +796,6 @@ describe('MainLayoutComponent, its real bottom nav under a notice on a phone', (
   const nameOf = (node: Element | null) =>
     node ? `${node.tagName.toLowerCase()}${[...node.classList].map(each => `.${each}`).join('')}` : 'nothing';
 
-  it("lets a tap on each of the bar's tabs and on Add reach it while a notice with an action stands above the bar on a portrait phone, where Material marks the notice's pane as a handset's, the notice's own Undo still taking one", async () => {
-    document.documentElement.style.setProperty('--safe-bottom', '34px');
-    let notice: ActionNotice | undefined;
-    try {
-      fixture.detectChanges();
-      breakpoint$.next(state([MOBILE]));
-      fixture.detectChanges();
-      notice = TestBed.inject(NotificationService).withAction('Deleted Coffee', 'Undo');
-      let undone = 0;
-      notice.onAction(() => (undone += 1));
-      await settled();
-
-      const bar = el().querySelector<HTMLElement>('.bottom-nav-container');
-      const container = document.querySelector<HTMLElement>('.mat-mdc-snack-bar-container');
-      const parts = Array.from(el().querySelectorAll<HTMLElement>('.bottom-nav .nav-item, .bottom-nav .action-button'));
-      expect(bar).withContext("the shell's bottom nav").not.toBeNull();
-      expect(container).withContext('the notice').not.toBeNull();
-      expect(parts.length).withContext("the bar's four tabs and its Add").toBe(5);
-      if (!bar || !container) return;
-
-      expect(container.closest('.cdk-overlay-pane')?.classList.contains('mat-mdc-snack-bar-handset'))
-        .withContext("the notice's pane, which Material marks as a handset's on a portrait phone")
-        .toBeTrue();
-      expect(bar.getBoundingClientRect().top - container.getBoundingClientRect().bottom)
-        .withContext("the bar's top edge below the notice's bottom edge, the lift a home indicator's 34px inset gives, as before")
-        .toBeCloseTo(8, 0);
-      for (const part of parts) {
-        const { landsOn, reaches } = tapAtCentre(part);
-        expect(reaches)
-          .withContext(`a tap at the centre of ${part.getAttribute('aria-label')}, past the notice's pane, which holds the lift's margin over the bar; it lands on ${nameOf(landsOn)}`)
-          .toBeTrue();
-      }
-
-      const undo = container.querySelector<HTMLElement>('button');
-      expect(undo).withContext("the notice's Undo").not.toBeNull();
-      if (!undo) return;
-      const { landsOn, reaches } = tapAtCentre(undo);
-      expect(reaches).withContext(`a tap at the centre of Undo, which lands on ${nameOf(landsOn)}`).toBeTrue();
-      (landsOn as HTMLElement | null)?.click();
-      await settled();
-      expect(undone).withContext('Undo, pressed where the tap landed').toBe(1);
-    } finally {
-      notice?.dismiss();
-      await settled();
-      document.documentElement.style.removeProperty('--safe-bottom');
-    }
-  });
-
-  /** The name of the long row: a URL whose longest unbroken piece no line of a 320px window's notice holds. */
-  const LONG_URL = 'https://example.com/billing/invoices/2026-11/receipt-000184.pdf';
-
-  /** The selector that lowers the floor of a notice's surface, off a handset's pane, which Material floors itself. */
-  const SURFACE_FLOOR = '.cdk-overlay-pane:not(.mat-mdc-snack-bar-handset) > .mat-mdc-snack-bar-container .mat-mdc-snackbar-surface';
-
   /** What a case reads of a notice with an action that stands above the phone's bar. */
   interface RaisedNotice {
     /** The wrapper the overlay lays the notice's pane in, as wide as the window unless a case holds it. */
@@ -888,6 +842,64 @@ describe('MainLayoutComponent, its real bottom nav under a notice on a phone', (
       document.documentElement.style.removeProperty('--safe-bottom');
     }
   }
+
+  /**
+   * Raises a notice with an action above the phone's bar and fails the case unless Material has marked its pane a
+   * handset's or left it unmarked, as `handset` says, the bar stands 8px under the notice, a tap at the centre of each
+   * of the bar's four tabs and of Add reaches it, and one at the centre of Undo presses it. The pane holds the lift's
+   * margin, so it lies over the bar: over the centre of one of its parts at least, or no tap would have a pane to pass.
+   */
+  async function expectTapsToReachTheBar({ handset }: { handset: boolean }): Promise<void> {
+    await withNotice('Deleted Coffee', async ({ container, undo, bar, undone }) => {
+      const parts = Array.from(el().querySelectorAll<HTMLElement>('.bottom-nav .nav-item, .bottom-nav .action-button'));
+      const pane = container.closest<HTMLElement>('.cdk-overlay-pane');
+      expect(parts.length).withContext("the bar's four tabs and its Add").toBe(5);
+      expect(pane).withContext("the notice's pane").not.toBeNull();
+      if (!pane) return;
+
+      expect(pane.classList.contains('mat-mdc-snack-bar-handset'))
+        .withContext("the notice's pane, which Material marks as a handset's on a portrait phone and nowhere else")
+        .toBe(handset);
+      expect(bar.getBoundingClientRect().top - container.getBoundingClientRect().bottom)
+        .withContext("the bar's top edge below the notice's bottom edge, the lift a home indicator's 34px inset gives, as before")
+        .toBeCloseTo(8, 0);
+      const over = pane.getBoundingClientRect();
+      const covered = parts.filter(part => {
+        const box = part.getBoundingClientRect();
+        const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+        return over.left <= x && x <= over.right && over.top <= y && y <= over.bottom;
+      });
+      expect(covered.length).withContext("the bar's parts whose centre the notice's pane lies over").toBeGreaterThan(0);
+      for (const part of parts) {
+        const { landsOn, reaches } = tapAtCentre(part);
+        expect(reaches)
+          .withContext(`a tap at the centre of ${part.getAttribute('aria-label')}, past the notice's pane, which holds the lift's margin over the bar; it lands on ${nameOf(landsOn)}`)
+          .toBeTrue();
+      }
+
+      const { landsOn, reaches } = tapAtCentre(undo);
+      expect(reaches).withContext(`a tap at the centre of Undo, which lands on ${nameOf(landsOn)}`).toBeTrue();
+      (landsOn as HTMLElement | null)?.click();
+      await settled();
+      expect(undone()).withContext('Undo, pressed where the tap landed').toBe(1);
+    });
+  }
+
+  it("lets a tap on each of the bar's tabs and on Add reach it while a notice with an action stands above the bar on a portrait phone, where Material marks the notice's pane as a handset's, the notice's own Undo still taking one", async () => {
+    await expectTapsToReachTheBar({ handset: true });
+  });
+
+  it("lets a tap on each of the bar's tabs and on Add reach it while a notice with an action stands above the bar in a window under 600px that is wider than it is tall, where Material leaves the notice's pane unmarked, the notice's own Undo still taking one", async () => {
+    handsetPortrait = false;
+
+    await expectTapsToReachTheBar({ handset: false });
+  });
+
+  /** The name of the long row: a URL whose longest unbroken piece no line of a 320px window's notice holds. */
+  const LONG_URL = 'https://example.com/billing/invoices/2026-11/receipt-000184.pdf';
+
+  /** The selector that lowers the floor of a notice's surface, off a handset's pane, which Material floors itself. */
+  const SURFACE_FLOOR = '.cdk-overlay-pane:not(.mat-mdc-snack-bar-handset) > .mat-mdc-snack-bar-container .mat-mdc-snackbar-surface';
 
   /**
    * Holds the notice's overlay wrapper to a 320px window: 320px wide from the window's left edge, and cutting what
@@ -1054,9 +1066,11 @@ describe('MainLayoutComponent, its real bottom nav under a notice on a phone', (
   });
 
   it("lowers the 344px floor of a notice's surface to the window less its margins only in a window under 360px, off a handset, read in windows 340px, 360px and 568px wide", async () => {
+    handsetPortrait = false;
+
     await withNotice('Deleted “Parking garage”', raised => {
       inOwnWindow(raised.container, ({ view, pane, container, surface, sizeTo }) => {
-        pane.classList.remove('mat-mdc-snack-bar-handset');
+        expect(pane.classList.contains('mat-mdc-snack-bar-handset')).withContext("the handset's mark on the copied pane, which Material leaves off here").toBeFalse();
         const floor = (): string => view.getComputedStyle(surface).minWidth;
 
         expect(sizeTo(340, 300)).withContext("the width the frame's window shows, under 360px and wider than it is tall").toBe(340);
