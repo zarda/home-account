@@ -522,7 +522,7 @@ body.bottom-nav-shown .mat-mdc-snack-bar-container {
   pointer-events: auto;
 }
 
-body.bottom-nav-shown .mat-mdc-snack-bar-handset {
+body.bottom-nav-shown .cdk-overlay-pane:has(> .mat-mdc-snack-bar-container) {
   pointer-events: none;
 }
 
