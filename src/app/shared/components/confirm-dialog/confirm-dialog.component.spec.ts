@@ -1,17 +1,38 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { FocusMonitor } from '@angular/cdk/a11y';
+import { OverlayContainer } from '@angular/cdk/overlay';
+import { MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { firstValueFrom } from 'rxjs';
 import { ConfirmDialogComponent, ConfirmDialogData } from './confirm-dialog.component';
+import { provideAppDialogs } from '../../../core/config/dialog.config';
+import { AccessibilityService } from '../../../core/services/accessibility.service';
+import { TranslationService } from '../../../core/services/translation.service';
 import {
+  PALETTES,
+  accessibleName,
+  afterTwoFrames,
+  axeOptions,
+  catalogTranslationStub,
+  catalogTranslator,
   channels,
+  closeEveryDialog,
   iconBox,
   iconSquare,
+  inPalette,
+  outlineClippedBy,
   paintedBackground,
   paintedColor,
+  pinToggleFace,
   provideNoMotion,
   ratio,
+  runRefusingSkips,
+  settleAnimations,
+  summarizeViolations,
+  tokenValue,
   withTheme,
 } from '../../../core/services/testing';
 import type { Rgb } from '../../../core/utils/color-contrast.utils';
+import { FONT_SCALES } from '../../../models';
 
 describe('ConfirmDialogComponent', () => {
   let component: ConfirmDialogComponent;
@@ -257,5 +278,335 @@ describe('ConfirmDialogComponent', () => {
         });
       }
     });
+  });
+});
+
+type Locale = 'en' | 'ja' | 'tc';
+
+/** The two confirms the account deletion opens in turn, as `DataManagementComponent` gives them, in `locale`'s own words. */
+function deletionConfirms(locale: Locale): Record<'backup' | 'warning', ConfirmDialogData> {
+  const t = catalogTranslator(locale, { strict: true });
+  return {
+    backup: {
+      title: t('settings.deleteAccountBackupTitle'),
+      message: t('settings.deleteAccountBackupMessage'),
+      confirmLabel: t('settings.deleteAccountBackupExport'),
+      cancelLabel: t('settings.deleteAccountBackupSkip'),
+      confirmColor: 'primary',
+      icon: 'download',
+    },
+    warning: {
+      title: t('settings.deleteAccountTitle'),
+      message: t('settings.deleteAccountWarning'),
+      confirmLabel: t('settings.deleteAccountConfirm'),
+      confirmColor: 'warn',
+      icon: 'warning',
+    },
+  };
+}
+
+/** The deletion's third confirm, the one with a field: type DELETE. */
+function typedConfirm(locale: Locale): ConfirmDialogData {
+  const t = catalogTranslator(locale, { strict: true });
+  return {
+    title: t('settings.finalConfirmation'),
+    message: t('settings.deleteAccountTypeConfirm'),
+    confirmLabel: t('settings.deleteAccountFinal'),
+    confirmColor: 'warn',
+    requireText: 'DELETE',
+  };
+}
+
+/** The height a 640px window leaves a dialog: the stylesheet's `min(90vh, 100dvh - 24px)`. */
+const PHONE_PANE_HEIGHT = 576;
+
+/**
+ * The widths a 320px window has given a dialog: 288px, the window less a
+ * 16px gutter a side, when #617 was read; 320px since a phone's dialog is
+ * as wide as its window.
+ */
+const PHONE_PANE_WIDTHS = [288, 320] as const;
+
+/**
+ * The languages and text sizes each phone pane is read at, and whether the
+ * case requires the message to scroll there. In English it must: both
+ * messages run to twice the room and more at either size, in any face. In
+ * Japanese and Traditional Chinese the glyphs come from the machine's own
+ * CJK face (Karma serves no fonts, and the pinned face has none), and the
+ * runner's is narrower, so a case that required a scroll would lean on that
+ * face: those cases hold the container to a region exactly when it scrolls.
+ * On a Mac every one of them scrolls but the two Chinese messages at the
+ * default size in the 320px pane, which fit.
+ */
+const PHONE_READINGS: readonly { locale: Locale; scale: number; mustScroll: boolean }[] = [
+  { locale: 'en', scale: FONT_SCALES[0], mustScroll: true },
+  { locale: 'en', scale: FONT_SCALES[2], mustScroll: true },
+  { locale: 'ja', scale: FONT_SCALES[0], mustScroll: false },
+  { locale: 'ja', scale: FONT_SCALES[2], mustScroll: false },
+  { locale: 'tc', scale: FONT_SCALES[0], mustScroll: false },
+  { locale: 'tc', scale: FONT_SCALES[2], mustScroll: false },
+];
+
+/** Whether `outer` holds `inner`, to half a pixel. */
+function holds(outer: DOMRectReadOnly, inner: DOMRectReadOnly): boolean {
+  return (
+    inner.left >= outer.left - 0.5 &&
+    inner.top >= outer.top - 0.5 &&
+    inner.right <= outer.right + 0.5 &&
+    inner.bottom <= outer.bottom + 0.5
+  );
+}
+
+/** What a case reads of an open confirm. */
+interface OpenConfirm {
+  pane: HTMLElement;
+  container: HTMLElement;
+  host: HTMLElement;
+  title: HTMLElement;
+  content: HTMLElement;
+  message: HTMLElement;
+  cancel: HTMLButtonElement;
+  confirm: HTMLButtonElement;
+}
+
+describe("ConfirmDialogComponent, opened through MatDialog under the app's options", () => {
+  afterEach(closeEveryDialog);
+
+  function configure(locale: Locale): void {
+    TestBed.configureTestingModule({
+      providers: [
+        provideAppDialogs(),
+        provideNoMotion(),
+        { provide: TranslationService, useValue: catalogTranslationStub(locale) },
+      ],
+    });
+  }
+
+  /**
+   * Opens a confirm as the app does, `data` alone, and gives back its parts
+   * once focus has been placed. With `phone`, the pane is the one a 640px
+   * tall window of that width gives: the width through the two variables a
+   * pane reads its width from, laid on the overlay container as the phone
+   * rule lays them on the root, and the height as the pane's own cap, which
+   * Karma's 413px window would otherwise set at 372px. Both stand before the
+   * dialog renders, so its first render is in that pane. The text size is
+   * set through the service that sets it in the app. The face is pinned on
+   * the container (Karma serves no fonts), the title's token with it.
+   *
+   * Two frames go by before the parts are read. Material marks a dialog
+   * that has an actions row with a class that lands a pass after the first
+   * render and takes the 20px of bottom padding off the message's
+   * container, so a message within 20px of its room overflows at the first
+   * render and fits a frame later, when the sizes are reported.
+   */
+  async function open(data: ConfirmDialogData, phone?: { width: number; scale: number }): Promise<OpenConfirm> {
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    pinToggleFace(overlay);
+    overlay.style.setProperty('--mat-sys-headline-small-font', overlay.style.fontFamily);
+    for (const variable of ['--dialog-width-standard', '--dialog-max-width']) {
+      if (phone) overlay.style.setProperty(variable, `${phone.width}px`);
+      else overlay.style.removeProperty(variable);
+    }
+    if (phone && phone.scale !== 1) {
+      TestBed.inject(AccessibilityService).setFontScale(phone.scale);
+      TestBed.tick();
+      settleAnimations(document);
+      expect(getComputedStyle(document.documentElement).fontSize)
+        .withContext(`the root font-size at text size ${phone.scale}`)
+        .toBe(`${16 * phone.scale}px`);
+    }
+
+    const ref = TestBed.inject(MatDialog).open(
+      ConfirmDialogComponent,
+      phone ? { data, maxHeight: `${PHONE_PANE_HEIGHT}px` } : { data }
+    );
+    TestBed.tick();
+    await firstValueFrom(ref.afterOpened());
+    TestBed.tick();
+    await afterTwoFrames();
+
+    const container = document.getElementById(ref.id) as HTMLElement;
+    const buttons = container.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button');
+    return {
+      pane: container.closest('.cdk-overlay-pane') as HTMLElement,
+      container,
+      host: container.querySelector('app-confirm-dialog') as HTMLElement,
+      title: container.querySelector('h2') as HTMLElement,
+      content: container.querySelector('mat-dialog-content') as HTMLElement,
+      message: container.querySelector('mat-dialog-content p') as HTMLElement,
+      cancel: buttons[0],
+      confirm: buttons[1],
+    };
+  }
+
+  /** The three attributes of a scroll region, as they stand on the message's container. */
+  function regionOf(content: HTMLElement): { tabindex: string | null; role: string | null; labelledby: string | null } {
+    return {
+      tabindex: content.getAttribute('tabindex'),
+      role: content.getAttribute('role'),
+      labelledby: content.getAttribute('aria-labelledby'),
+    };
+  }
+
+  /** Each element of the confirm a Tab stops on, in the document's order: `region` for the message's container, a control by its words. */
+  function tabStops({ host, content }: OpenConfirm): string[] {
+    return Array.from(host.querySelectorAll<HTMLElement>('*'))
+      .filter(el => el.tabIndex >= 0 && !el.matches(':disabled'))
+      .map(el => (el === content ? 'region' : el.tagName === 'INPUT' ? 'field' : (el.textContent ?? '').trim()));
+  }
+
+  /** The boxes between the message's container and the pane, the pane included, that have more than they show, by tag. */
+  function scrollersRound({ content, pane }: OpenConfirm): string[] {
+    const found: string[] = [];
+    for (let node = content.parentElement; node; node = node === pane ? null : node.parentElement) {
+      if (node.scrollHeight > node.clientHeight + 1) found.push(node.tagName.toLowerCase());
+    }
+    return found;
+  }
+
+  const SCROLLABLE_REGION = { type: 'rule' as const, values: ['scrollable-region-focusable'] };
+
+  for (const width of PHONE_PANE_WIDTHS) {
+    for (const { locale, scale, mustScroll } of PHONE_READINGS) {
+      for (const which of ['backup', 'warning'] as const) {
+        const held = mustScroll
+          ? `scrolls the message of the deletion's ${which} confirm, and nothing else, as a tab stop named by the title, before the buttons`
+          : `holds the message of the deletion's ${which} confirm to a tab stop named by the title, before the buttons, exactly when it scrolls, and scrolls nothing else`;
+        it(
+          `${held}, in a ${width} by ${PHONE_PANE_HEIGHT} pane (${locale}, text size ${scale}), with first focus on the first button`,
+          async () => {
+            configure(locale);
+            const data = deletionConfirms(locale)[which];
+            const opened = await open(data, { width, scale });
+            const { pane, container, title, content, message, cancel, confirm } = opened;
+            const box = pane.getBoundingClientRect();
+            const scrolls = content.scrollHeight > content.clientHeight + 1;
+
+            expect(document.activeElement).withContext('first focus, on the first button').toBe(cancel);
+
+            expect(box.width).withContext("the pane's width").toBeCloseTo(width, 0);
+            expect(box.height).withContext("the pane's height, no more than its cap").toBeLessThanOrEqual(PHONE_PANE_HEIGHT + 0.5);
+            if (mustScroll) {
+              expect(scrolls).withContext("the message's container has more than it shows").toBeTrue();
+              expect(box.height).withContext("the pane's height, its cap").toBeCloseTo(PHONE_PANE_HEIGHT, 0);
+            }
+            expect(scrollersRound(opened)).withContext('nothing round it scrolls').toEqual([]);
+
+            expect(regionOf(content))
+              .withContext(`the message's container, which ${scrolls ? 'scrolls' : 'holds its message'}`)
+              .toEqual(scrolls ? { tabindex: '0', role: 'region', labelledby: title.id } : { tabindex: null, role: null, labelledby: null });
+            expect(content.tabIndex).withContext('a tab stop when it scrolls').toBe(scrolls ? 0 : -1);
+            if (scrolls) {
+              expect(accessibleName(content)).withContext("named by the title's words").toBe(data.title);
+            }
+            expect(tabStops(opened))
+              .withContext('the tab stops, in order')
+              .toEqual([...(scrolls ? ['region'] : []), cancel.textContent!.trim(), confirm.textContent!.trim()]);
+
+            const places = () => [title, cancel, confirm].map(el => el.getBoundingClientRect().toJSON());
+            const before = places();
+            content.scrollTop = content.scrollHeight;
+            if (scrolls) {
+              expect(content.scrollTop).withContext('scrolled to its end').toBeGreaterThan(0);
+            }
+            expect(message.getBoundingClientRect().bottom)
+              .withContext("the message's last line, in view")
+              .toBeLessThanOrEqual(content.getBoundingClientRect().bottom + 1);
+            expect(places()).withContext('the title and both buttons, where they stood').toEqual(before);
+            for (const [name, part] of [['title', title], ['first button', cancel], ['second button', confirm]] as const) {
+              expect(holds(box, part.getBoundingClientRect())).withContext(`the ${name}, inside the pane`).toBeTrue();
+            }
+
+            const results = await runRefusingSkips(container, { ...axeOptions(), runOnly: SCROLLABLE_REGION });
+            expect(summarizeViolations(results)).withContext('axe over the dialog').toEqual([]);
+          },
+          15000
+        );
+      }
+    }
+  }
+
+  it('gives a short message no region in the default pane: no tab stop, no role, no name, and one tab stop fewer than a confirm whose message scrolls (pin)', async () => {
+    configure('en');
+
+    const short = await open({ title: 'Delete item', message: 'Are you sure?' });
+    expect(short.content.scrollHeight).withContext('the message, inside its container').toBeLessThanOrEqual(short.content.clientHeight);
+    expect(regionOf(short.content)).withContext("a short message's container").toEqual({ tabindex: null, role: null, labelledby: null });
+    expect(short.content.tabIndex).withContext('no tab stop').toBe(-1);
+    const t = catalogTranslator('en', { strict: true });
+    const shortStops = tabStops(short);
+    expect(shortStops).withContext('a short confirm').toEqual([t('common.cancel'), t('common.confirm')]);
+    await closeEveryDialog();
+
+    const long = await open(deletionConfirms('en').warning, { width: 288, scale: 1 });
+    expect(tabStops(long))
+      .withContext('a confirm that scrolls')
+      .toEqual(['region', t('common.cancel'), t('settings.deleteAccountConfirm')]);
+    expect(tabStops(long).length - shortStops.length).withContext('one more, the region').toBe(1);
+  });
+
+  it('puts first focus on the first button of a confirm with no field, in the default pane, whether its message fits or scrolls there (pin)', async () => {
+    configure('en');
+
+    const short = await open({ title: 'Delete item', message: 'Are you sure?' });
+    expect(document.activeElement).withContext('a short message').toBe(short.cancel);
+    await closeEveryDialog();
+
+    const long = await open(deletionConfirms('en').backup);
+    expect(long.content.scrollHeight)
+      .withContext("the backup message, past what Karma's short window leaves the default pane")
+      .toBeGreaterThan(long.content.clientHeight + 1);
+    expect(long.content.tabIndex).withContext('the region, a tab stop before the buttons').toBe(0);
+    expect(document.activeElement).withContext('a message that scrolls').toBe(long.cancel);
+  });
+
+  it('puts first focus on the type-to-confirm field, in the default pane and in a phone pane, and still when the message above the field scrolls and the region holding it is a tab stop (pin)', async () => {
+    configure('en');
+    const field = (opened: OpenConfirm) => opened.container.querySelector('input');
+
+    const inDefault = await open(typedConfirm('en'));
+    expect(field(inDefault)).withContext('the field').not.toBeNull();
+    expect(document.activeElement).withContext('the default pane').toBe(field(inDefault));
+    await closeEveryDialog();
+
+    const onPhone = await open(typedConfirm('en'), { width: 288, scale: FONT_SCALES[2] });
+    expect(document.activeElement).withContext('a 288px pane at Extra large').toBe(field(onPhone));
+    await closeEveryDialog();
+
+    const scrolling = await open({ ...deletionConfirms('en').warning, requireText: 'DELETE' }, { width: 288, scale: FONT_SCALES[2] });
+    expect(tabStops(scrolling)).withContext('the region, then the field inside it, then Cancel: Confirm waits for the word').toEqual(['region', 'field', scrolling.cancel.textContent!.trim()]);
+    expect(document.activeElement).withContext('a field under a message that scrolls').toBe(field(scrolling));
+  });
+
+  it("draws the app's focus outline round a scrolling message a key focused, 3:1 or better on the dialog and cut by nothing round it, in every palette", async () => {
+    configure('en');
+    const { content } = await open(deletionConfirms('en').warning, { width: 288, scale: 1 });
+
+    TestBed.inject(FocusMonitor).focusVia(content, 'keyboard');
+    expect(document.activeElement).withContext('focus took').toBe(content);
+    expect(content.matches(':focus-visible')).withContext('focused as a key press does').toBeTrue();
+    for (const palette of PALETTES) {
+      inPalette(palette.classes, () => {
+        settleAnimations(document);
+        const focused = getComputedStyle(content);
+        expect({
+          style: focused.outlineStyle,
+          width: focused.outlineWidth,
+          offset: focused.outlineOffset,
+          colour: focused.outlineColor,
+        })
+          .withContext(`${palette.name}: the app's own outline, in --color-primary 2px outside the region, 3px wide under high contrast`)
+          .toEqual({
+            style: 'solid',
+            width: palette.classes.includes('high-contrast') ? '3px' : '2px',
+            offset: '2px',
+            colour: tokenValue('--color-primary'),
+          });
+        expect(ratio(channels(focused.outlineColor).rgb, paintedBackground(content)))
+          .withContext(`${palette.name}: the outline on the dialog it is drawn over`)
+          .toBeGreaterThanOrEqual(3);
+        expect(outlineClippedBy(content)).withContext(`${palette.name}: what cuts the outline off`).toEqual([]);
+      });
+    }
   });
 });
