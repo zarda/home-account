@@ -39,26 +39,36 @@ import { TransactionWindowService } from './core/services/transaction-window.ser
 import { TranslationService } from './core/services/translation.service';
 import { InsightSnapshot, SEARCH_ANSWER_SCHEMA_VERSION, SearchAnswerRecord, Transaction } from './models';
 import {
+  channels,
   createCategory,
   createTransaction,
   createTranslationStub,
   createUser,
+  paintedBackground,
   provideNoMotion,
   settleAnimations,
 } from './core/services/testing';
 
-const CHECK_MARK = '✓︎';
+const CHECK_MARK = '\u2713\uFE0E';
 
-const readings: string[] = [];
+/** A colour as `rgb(r, g, b)`, for the text of an expectation. */
+const css = (rgb: readonly number[]): string => `rgb(${rgb.join(', ')})`;
 
-/** Records what forced colours drew, so a run's log says it. */
-function record(state: string, values: Record<string, string>): void {
-  readings.push(`${state}: ${Object.entries(values).map(([name, value]) => `${name}=${value}`).join(' ')}`);
+/**
+ * The opaque colour painted under `el`'s content, composited down the chain
+ * to the canvas; it throws when nothing opaque is painted, so a transparent
+ * reading can never stand in for a surface.
+ */
+function surfaceUnder(el: Element): string {
+  return css(paintedBackground(el));
 }
 
-afterAll(() => {
-  console.log(`forced colours drew\n${readings.join('\n')}`);
-});
+/** A computed colour that is opaque, as `rgb(r, g, b)`. */
+function opaque(computed: string, what: string): string {
+  const read = channels(computed);
+  expect(read.alpha).withContext(`${what} is opaque`).toBe(1);
+  return css(read.rgb.map(Math.round));
+}
 
 describe('forced colours', () => {
   it('runs in forced colours', () => {
@@ -89,7 +99,7 @@ describe("a pinned answer's pin in forced colours", () => {
     };
   }
 
-  it('draws a pinned glyph from another face than an unpinned one, the two in one system colour, off the button face', async () => {
+  it('draws a pinned glyph from another face and font-set class than an unpinned one, the two in one system colour, each off the surface under its button', async () => {
     const stored = signal<SearchAnswerRecord[]>([answer('a-1', true), answer('a-2', false)]);
     const categories = signal([createCategory({ id: 'food', name: 'Food & Drinks', type: 'expense' })]);
     await TestBed.configureTestingModule({
@@ -137,19 +147,13 @@ describe("a pinned answer's pin in forced colours", () => {
 
       expect(pinnedStyle.fontFamily).withContext('the two glyphs, by face').not.toBe(looseStyle.fontFamily);
       expect(pinnedGlyph.className).withContext('the two glyphs, by font-set class').not.toBe(looseGlyph.className);
-      expect(pinnedStyle.color).withContext('the system gives both glyphs one colour, so colour cannot tell them apart').toBe(looseStyle.color);
-      expect(pinnedStyle.color).withContext("the pinned glyph against the button's face").not.toBe(getComputedStyle(pin).backgroundColor);
-      expect(looseStyle.color).withContext("the unpinned glyph against the button's face").not.toBe(getComputedStyle(loose).backgroundColor);
-      record('pin', {
-        pinnedFace: pinnedStyle.fontFamily,
-        pinnedClass: pinnedGlyph.className,
-        pinnedGlyph: pinnedStyle.color,
-        pinnedButtonFace: getComputedStyle(pin).backgroundColor,
-        unpinnedFace: looseStyle.fontFamily,
-        unpinnedClass: looseGlyph.className,
-        unpinnedGlyph: looseStyle.color,
-        unpinnedButtonFace: getComputedStyle(loose).backgroundColor,
-      });
+      const pinnedColour = opaque(pinnedStyle.color, 'the pinned glyph');
+      const looseColour = opaque(looseStyle.color, 'the unpinned glyph');
+      expect(pinnedColour).withContext('the system gives both glyphs one colour, so colour cannot tell them apart').toBe(looseColour);
+      for (const [button, colour, which] of [[pin, pinnedColour, 'pinned'], [loose, looseColour, 'unpinned']] as const) {
+        const surface = surfaceUnder(button);
+        expect(colour).withContext(`the ${which} glyph ${colour} against the surface painted under its button ${surface}`).not.toBe(surface);
+      }
     } finally {
       fixture.destroy();
       host.remove();
@@ -173,7 +177,7 @@ describe("a chosen month's chip in forced colours", () => {
     };
   }
 
-  it('holds a drawn tick in a colour other than the chip face, and no other chip holds one', async () => {
+  it("holds a tick with a box in a colour other than the chip's painted fill, and no other chip holds one", async () => {
     await TestBed.configureTestingModule({
       imports: [SnapshotTimelineComponent],
       providers: [
@@ -197,10 +201,9 @@ describe("a chosen month's chip in forced colours", () => {
       const box = tick.getBoundingClientRect();
       expect(box.width).withContext('the tick, wide').toBeGreaterThan(0);
       expect(box.height).withContext('the tick, tall').toBeGreaterThan(0);
-      const face = getComputedStyle(chosen).backgroundColor;
-      const colour = getComputedStyle(tick).color;
-      expect(colour).withContext("the tick against the chip's face").not.toBe(face);
-      record('month', { chipFace: face, tick: colour, tickBox: `${box.width.toFixed(1)}x${box.height.toFixed(1)}` });
+      const surface = surfaceUnder(chosen);
+      const colour = opaque(getComputedStyle(tick).color, 'the tick');
+      expect(colour).withContext(`the tick ${colour} against the chip's painted fill ${surface}`).not.toBe(surface);
     } finally {
       fixture.destroy();
       host.remove();
@@ -209,7 +212,7 @@ describe("a chosen month's chip in forced colours", () => {
 });
 
 describe("a chosen period's segment in forced colours", () => {
-  it("draws Material's tick on the chosen segment alone, in a colour other than the segment's face", async () => {
+  it("draws Material's tick on the chosen segment alone, in a colour other than the segment's painted fill", async () => {
     const translation = jasmine.createSpyObj('TranslationService', ['t', 'getIntlLocale']);
     translation.t.and.callFake((key: string) => key);
     translation.getIntlLocale.and.returnValue('en-US');
@@ -240,13 +243,9 @@ describe("a chosen period's segment in forced colours", () => {
         .toEqual(['thisMonth']);
       const chosen = segments[0];
       const mark = markOf(chosen)!;
-      const face = getComputedStyle(chosen).backgroundColor;
-      expect(mark.borderBottomColor).withContext("the tick's stroke against the segment's face").not.toBe(face);
-      record('period', {
-        segmentFace: face,
-        tickStroke: mark.borderBottomColor,
-        wrapperWidth: wrapperOf(chosen)!.getBoundingClientRect().width.toFixed(1),
-      });
+      const surface = surfaceUnder(chosen);
+      const stroke = opaque(mark.borderBottomColor, "the tick's stroke");
+      expect(stroke).withContext(`the tick's stroke ${stroke} against the segment's painted fill ${surface}`).not.toBe(surface);
     } finally {
       fixture.destroy();
       host.remove();
@@ -284,7 +283,7 @@ describe("a saved row's ringed tick in forced colours", () => {
   }
 
   for (const [view, desktop] of [['phone', false], ['desktop', true]] as const) {
-    it(`draws the ${view} row's check mark in a colour other than its disc, on a solid ring of another, and none on an unmarked row`, async () => {
+    it(`draws the ${view} row's check mark and ring each in a colour other than the disc's fill, the ring also off the surface under the row, and no mark on an unmarked row`, async () => {
       await TestBed.configureTestingModule({
         imports: [TransactionListComponent],
         providers: [
@@ -327,11 +326,15 @@ describe("a saved row's ringed tick in forced colours", () => {
           expect(mark.getPropertyValue(`border-${side}-style`)).withContext(`${side} of the ring`).toBe('solid');
           expect(parseFloat(mark.getPropertyValue(`border-${side}-width`))).withContext(`${side} of the ring, px`).toBeGreaterThanOrEqual(1);
         }
-        expect(mark.borderTopColor).withContext("the ring against the disc's fill").not.toBe(mark.backgroundColor);
-        expect(mark.color).withContext("the glyph against the disc's fill").not.toBe(mark.backgroundColor);
+        const disc = opaque(mark.backgroundColor, "the disc's fill");
+        const ring = opaque(mark.borderTopColor, 'the ring');
+        const glyph = opaque(mark.color, 'the glyph');
+        const under = surfaceUnder(carrier('a'));
+        expect(ring).withContext(`the ring ${ring} against the disc's fill ${disc}`).not.toBe(disc);
+        expect(glyph).withContext(`the glyph ${glyph} against the disc's fill ${disc}`).not.toBe(disc);
+        expect(ring).withContext(`the ring ${ring} against the surface painted under the row ${under}`).not.toBe(under);
         const bare = getComputedStyle(carrier('b'), '::after');
         expect(['none', 'normal']).withContext("an unmarked row's ::after content").toContain(bare.content);
-        record(`row (${view})`, { disc: mark.backgroundColor, ring: mark.borderTopColor, glyph: mark.color, ringWidth: mark.borderTopWidth });
       } finally {
         fixture.destroy();
         host.remove();
