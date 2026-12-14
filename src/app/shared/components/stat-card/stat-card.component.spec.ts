@@ -1,10 +1,20 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { MatCardModule } from '@angular/material/card';
 import { StatCardComponent } from './stat-card.component';
 import { FitTextDirective } from '../../directives/fit-text.directive';
 import { FitTextRegistry } from '../../directives/fit-text.registry';
-import { atExtraLarge, expectGlyphSquare, expectIconHeld, overflowOf } from '../../../core/services/testing';
+import {
+  PALETTES,
+  atExtraLarge,
+  expectGlyphSquare,
+  expectIconHeld,
+  inPalette,
+  overflowOf,
+  tokenValue,
+} from '../../../core/services/testing';
+import { withAppCascade } from '../../../core/services/testing/app-cascade';
 
 @Component({
   standalone: true,
@@ -272,5 +282,68 @@ describe('StatCardComponent real layout: an amount narrower than its box', () =>
       .toBeGreaterThanOrEqual(12);
 
     expect(value.textContent).withContext('every digit is still there').toContain('-⁠NT$9,316');
+  });
+});
+
+@Component({
+  standalone: true,
+  imports: [StatCardComponent, MatCardModule],
+  template: `
+    <app-stat-card [label]="'Total Income'" [value]="'$1,234.00'" [icon]="'trending_up'" [tone]="'income'" [delta]="3" />
+    <mat-card class="twin"></mat-card>
+  `,
+})
+class TwinHostComponent {}
+
+describe('StatCardComponent as a card among the content cards', () => {
+  let fixture: ComponentFixture<TwinHostComponent>;
+
+  const root = (): HTMLElement => fixture.nativeElement.querySelector('.stat-card');
+  const twin = (): HTMLElement => fixture.nativeElement.querySelector('.twin');
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [TwinHostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(TwinHostComponent);
+    fixture.detectChanges();
+  });
+
+  it('is a mat-card', () => {
+    expect(root().tagName).toBe('MAT-CARD');
+    expect(root().classList).toContain('mat-mdc-card');
+    expect(root().classList).not.toContain('elevation-card');
+  });
+
+  const sheetOrders: readonly [string, (fn: () => void) => void][] = [
+    ['read plainly', fn => fn()],
+    ['read with the sheet where the build puts it', withAppCascade],
+  ];
+
+  for (const [order, run] of sheetOrders) {
+    for (const palette of PALETTES) {
+      it(`takes the content cards' fill, border and shadow and the 16px radius, in ${palette.name}, ${order}`, () => {
+        run(() =>
+          inPalette(palette.classes, () => {
+            const card = getComputedStyle(root());
+            const bare = getComputedStyle(twin());
+            expect(card.backgroundColor).withContext('fill').toBe(bare.backgroundColor);
+            expect(card.borderTopWidth).withContext('border width').toBe(bare.borderTopWidth);
+            expect(card.boxShadow).withContext('shadow').toBe(bare.boxShadow);
+            expect(card.borderTopLeftRadius).withContext('radius').toBe(tokenValue('--radius-lg', 'border-top-left-radius'));
+            expect(card.borderTopLeftRadius).withContext('radius, px').toBe('16px');
+          })
+        );
+      });
+    }
+  }
+
+  it('keeps its icon, label and value on a row, in that order', () => {
+    const card = getComputedStyle(root());
+    expect(card.flexDirection).toBe('row');
+    const icon = root().querySelector('.stat-icon')!.getBoundingClientRect();
+    const label = root().querySelector('.stat-label')!.getBoundingClientRect();
+    const value = root().querySelector('.stat-value')!.getBoundingClientRect();
+    expect(icon.right).withContext("the tile's right edge against the label's left").toBeLessThanOrEqual(label.left + 0.5);
+    expect(label.bottom).withContext("the label's foot against the value's top").toBeLessThanOrEqual(value.top + 0.5);
+    expect(Math.abs(label.left - value.left)).withContext('label and value share a left edge').toBeLessThan(1);
   });
 });
