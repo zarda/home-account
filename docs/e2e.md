@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 165.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 174.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -88,15 +88,19 @@ window chosen and put back, rows whose receipt slots are emptied past the
 rules, rows written for a sort, the single-key shortcuts switched off and
 on, and the app lock's PIN set through Settings for the walk; and, for
 journeys 158 to 165, the account's language and date format switched
-through the page's own write and a seeded saved answer refreshed. None of them
+through the page's own write and a seeded saved answer refreshed; and, for
+journeys 166 to 174, the account's language, text size and reduced-motion
+preference written to its profile document, and a seeded row deleted and
+brought back by **Undo**. None of them
 calls a function but journey 130, whose second half starts the functions
 emulator for the two receipt triggers it drives; and only 82, 89, 101, 103,
-121, 124, 125, 127 and 132 open a household page: 82, 101 and 121 to read a
+121, 124, 125, 127, 132 and 168 open a household page: 82, 101 and 121 to read a
 dialog they cancel, 89 to read
 the copy of a posting journey 90 shared, 103 to read how a member with no
 name is listed, where the page's own load rewrites that member's document,
 124 to read the page's headings, 125 to read its members', invites' and
-goal's names, 127 to remove a member by keys, and 132 to walk it.
+goal's names, 127 to remove a member by keys, 132 to walk it, and 168 to
+read its switcher's width.
 
 **The iPhone simulator: device journeys D1 to D4.** The same two back ends,
 driven from an iPhone 17 simulator on iOS 26.2 rather than a desktop
@@ -275,7 +279,13 @@ names, the dates, the signed figures, the stored sum, the Japanese lines
 and the tc and ja words of journeys 158 to 165 it is the served catalog
 once more:
 `(await fetch('/assets/i18n/en.json').then(r => r.json())).common.shareUnderOne`
-reads *<1%* on this branch and is `undefined` on `6f0f4551`. For
+reads *<1%* on this branch and is `undefined` on `6f0f4551`. For the long
+notice, the prompts, the switcher's width, the Reports rows, the glyphs,
+the filters' pickers, the phone header and the two scroll regions of
+journeys 166 to 174 it is the served catalog once more:
+`(await fetch('/assets/i18n/en.json').then(r => r.json())).aiSearch.questionLabel`
+reads *Ask about your transactions* on this branch and is `undefined` on
+`48be29ec`. For
 another branch it is whatever that branch added. A
 stale `.angular/cache`, or a server started before the checkout switched,
 shows yesterday's app with today's confidence.
@@ -726,7 +736,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 165 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 174 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -746,6 +756,11 @@ through the page's own write, leaving them at Traditional Chinese and
 *MM/DD/YYYY*, refresh one of his seeded saved answers, and restore a backup
 whose two rows are both skipped; their import is reviewed and never
 pressed.
+Journeys 166 to 174 write Alex's language, text size and reduced-motion
+preference to his profile document, the last put back, and delete one of
+his seeded rows and bring it back by **Undo**; the account's deletion is
+opened and cancelled, never continued past its second dialog, and *Track
+as recurring* is never pressed.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -1282,6 +1297,32 @@ Journey 163 reads the seeded answer before anything refreshes it; journey
 165's third step reads journey 160's restore in Japanese; and journey 161's
 duplicate warning is reached through journey 162's hand-off. Nothing else
 rests on another journey's writes.
+
+Journeys 166 to 174 run in an emulator session of their own, on both seeds
+([Pre-flight](#pre-flight)'s check 7), the audit's with
+`--detected-recurring`, as Alex alone, and call no function. They read the
+parts of
+[ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md)
+to
+[ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md):
+a long notice and the bar under it (166), the forms' labels and Smart
+Search's question (167), the household switcher's width and every page's
+title (168), an open category header and a recurring row that opens (169,
+which reads two records), glyphs at the largest text size (170), the
+filters' pickers (171), the phone header's class and its tooltips (172),
+and a region that scrolls, in the deletion's dialogs (173) and in Monthly
+Details (174), which share one record. [layout.md](layout.md),
+[accessibility.md](accessibility.md), [ui-overflow.md](ui-overflow.md),
+[insights.md](insights.md), [smart-search.md](smart-search.md),
+[household.md](household.md), [dashboard.md](dashboard.md) and
+[account-deletion.md](account-deletion.md) describe what they drive. A
+layout, an overlay or a transition is read with the pane in view; a reading
+taken out of view is diagnostic-grade
+([In a hidden pane](#in-a-hidden-pane)). Journey 169's detected row is
+what the audit seed's flag writes; journey 173's fifth step reads the
+confirm journey 166 opens; journey 172's last step switches reduced
+motion on and puts it back. Nothing else rests on another journey's
+writes.
 
 A run of journeys 93 to 96 alone first re-runs the steps of 87, 88 and 90
 they rest on, as regressions, in this order: journey 87's steps 4 and 5,
@@ -2532,7 +2573,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 165 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 174 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -2654,7 +2695,7 @@ trigger on an empty mail host (check 2).
    emulator tokens. [The harness README](ui-audit/tools/README.md) lists
    what it seeds.
 
-   For journeys 125 to 132 and 158 to 165, and for D3, the audit's seed
+   For journeys 125 to 132 and 158 to 174, and for D3, the audit's seed
    follows, with the same file:
 
    ```bash
@@ -2669,6 +2710,18 @@ trigger on an empty mail host (check 2).
    account, Robin Park, whose record joins the others in the file as
    `robin`. Its two feedback entries are what the feedback trigger runs on
    wherever the functions emulator runs (check 2).
+
+   For journeys 166 to 174 the audit's seed takes one flag after the file:
+
+   ```bash
+   node docs/ui-audit/tools/seed-audit.mjs <scratch>/sessions.json --detected-recurring
+   ```
+
+   With it Alex also gets five payments of $12.99 named *Streaming
+   subscription*, thirty days apart and under no rule, which Reports'
+   Patterns tab finds as a detected monthly payment: the row journey 169
+   opens. Without the flag none is written, and every figure another
+   journey pins on this seed stands.
 
 8. **The origin starts clean.** At `http://localhost:4300`, unregister the
    service worker, delete the caches and every IndexedDB database, and clear
@@ -3409,6 +3462,15 @@ here. Both are gitignored.
 | 163 | A Refresh that changes nothing (emulators) | A seeded saved answer refreshed by a real Enter, its stored value read by REST as 60.49 before and after | in-pane only |
 | 164 | Japanese lines (emulators; diagnostic-grade at 320px) | The page title, the Add menu and the feedback dialog's title in Japanese at 320px and text size 1.3 with no character alone on a line, a probe over thirteen routes finding none and nothing outside its box, and Import History's action row wrapping rather than breaking *削除* | in-pane only |
 | 165 | tc and ja words (emulators) | No 您 and no noun 分類 on twelve routes in Traditional Chinese; 記憶した on `/ai`'s two memory cards and in restore's confirmation in Japanese | in-pane only |
+| 166 | A long notice (emulators) | The delete notice for a row named by one long URL inside a 320px window, *Undo* whole and answering a real tap, at text sizes 1 and 1.3; in a window 568 wide and 320 tall, each bar item and *Undo* answering a hit test under the notice, and a real tap reaching the bar; the lift 8px | in-pane only |
+| 167 | Prompts read whole (emulators) | The budget and goal forms' labels whole inside their fields at 320px, in three languages at text sizes 1 and 1.3; Smart Search's question a label above its box, whole on one line, the box named by it and described by the examples line | in-pane only |
+| 168 | The switcher's width (emulators) | The household switcher as wide as its column at 320 and 375px and at its 28rem cap at 1024px, in a member's view and the setup view, in three languages, its value clear of the arrow; every route's title as wide as its own words, focused on arrival | in-pane only |
+| 169 | Reports at 320px and the largest text (emulators) | An open category header never shorter than closed, its name and count inside it; a recurring row's text opening its payments by a real Enter, a real Space and a tap, its amount and *Track as recurring* on one line in three languages; *Pattern history*'s header at a 248px and a 648px panel | in-pane only |
+| 170 | Glyphs at Extra large (emulators) | Seven glyphs beside words at 1.3 times their size at text size 1.3, each in a square box; the bottom bar still 64px tall; the audit's overflow and clipped probes over nine routes in three languages and a tenth in one | in-pane only |
+| 171 | Custom's pickers (emulators) | Each of the filters' three pickers opening under *Custom* at 1024 and 320px, by real keys, and Escape and a pick handing focus back to *Custom* | in-pane only |
+| 172 | The phone header (emulators) | The header scrolled away keeping `display: block` under its own class; a real Tab bringing it back, no tooltip drawn while it slides, and the tooltip below its button once it rests, at 375 and 320px and under reduced motion | in-pane only |
+| 173 | The deletion's dialogs (emulators) | Each of the account deletion's two dialogs at 320 by 640 with its message a named region one real Shift+Tab from its first focus, scrolled by real keys, and axe's `scrollable-region-focusable` rule clean; no region at 375px, where both fit; the same rule over the other dialogs at 320 by 640 | in-pane only |
+| 174 | Monthly Details' keys (emulators) | A real Tab onto the table's region at 320 and 375px, End and Home scrolling it to its ends and the arrows by steps, the page behind it not moving | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -19116,6 +19178,512 @@ controls hold the other languages to the default.
 value of `tc.json` and `ja.json`, including what no route shows at once;
 `translation-keys.spec.ts` holds tc's one word for a provider. The journey
 adds the words as the pages put them together.
+
+**The first reading of journeys 166 to 174, on 2026-12-13 and 2026-12-14,**
+drove them in the desktop browser pane against the emulators, the app served
+on port 4300 from this branch's checkout, the bundle naming only
+`demo-home-account`, seeded with `seed-household.mjs` and then
+`seed-audit.mjs` with `--detected-recurring`, as Alex. A window is given as
+its width by its height. A language, the text size (*Extra large* is
+`preferences.fontScale` 1.3, the root font then 20.8px) and reduced motion
+(`preferences.reducedMotion`) were written to Alex's profile document in
+the emulator, and the page reloaded. The keys and the taps the steps call
+real were real ones. Every step that was read met its pass but one key
+press of journey 173, and the run met one defect, fixed on this branch.
+
+**In view, and out of it.** The pane was in view for journey 166 at text
+size 1, for journeys 167, 168, 171 and 172, and for journey 169's reading of
+*Pattern history* at a 648px panel. For the rest the window that holds the
+pane had left the screen, and the page then drew two or three frames a
+second, a `ResizeObserver` still being told
+([In a hidden pane](#in-a-hidden-pane)). So journey 174, journey 173,
+journey 170's sizes and its probes, journey 169 at 320px and journey 166 at
+*Extra large* are readings taken with the pane out of view,
+diagnostic-grade; in journey 173 the page was drawing frames for the 320px
+reading and not for the 375px one. The second reading, of the final tree,
+takes each of them again in view. Journey 172 at 320px and under reduced
+motion was held back when the window left, and read once the pane was in
+view again, at 60 frames a second.
+
+**F1, met by journey 166's confirm, and journey 173's to hold.** At 320 by
+640, the confirm that deletes the audit seed's long-URL row quotes the URL
+in its message, and the URL did not break: the content was 300px wide
+inside the 272px shown, so it scrolled sideways, and since it overflowed it
+had become a region, with `tabindex="0"`, `role="region"` and a name, for a
+message that fitted downward (100 of 100px). The region is this branch's
+(`appScrollRegion` marks a content that overflows either way); the
+message's width was not read on `main`. Fixed on this branch (`3c8febed`,
+`ce4690c5`): the message takes `overflow-wrap: anywhere`. Read again after
+the fix: the pane 320 by 352, the content 100 of 100px tall and 272 of
+272px wide, no `tabindex`, role or name on it, and axe's rule clean
+(journey 173's step 5).
+
+**Read, and not passed.** In journey 173's first dialog, End pressed
+straight after ArrowDown left the message at 40 of 116px, with the pane out
+of view. The second dialog's End reached its end, 116. The first is
+recorded as read, and is read again in view.
+
+**Read before it was changed.** *Pattern history* keeps, from a 640px
+panel, the header rules it had
+([ADR 0239](ADR/0239-an-expansion-header-grows-with-its-words-open-or-closed.md#pattern-history-keeps-the-rules-it-had)),
+on the condition that a browser reads its title on one line and its count
+inside the header in the 640 to 660px band at *Extra large*. Journey 169's
+step 6 read both at a 648px panel, with the pane in view, so nothing was
+changed.
+
+Not reached, or not read: a real tap on *Undo* in the landscape window of
+journey 166, where *Undo* answered a hit test and a real tap reached the
+bar under the notice; journey 168's titles against a build of `main`, each
+being read against its own words on this branch alone; in journey 170,
+Security's `.warning-icon`, which the web does not render for this account,
+the transaction form's verify flag and its suggestion's dismiss, which need
+a scan and a suggestion, and the import review's five glyphs and its two
+20px boxes, which need a file in review, all held by their unit cases;
+journey 170's probes against a build of `main`; and, in journey 173, the
+budget form, the goal form and *Add Category* under axe's rule. Journey
+173's dialogs were read by their geometry and by axe's
+`scrollable-region-focusable` rule, not by one of the audit's probes: P9,
+the last of them, reads contrast. No device journey was run, and nothing of
+this branch was read in WebKit.
+
+The run wrote, into the emulators only: Alex's `preferences.language`,
+`preferences.fontScale` and `preferences.reducedMotion`, the last put back
+to `false` and read back; and the long-URL row's delete, undone by **Undo**
+at each text size. The account's deletion was never continued past its
+second dialog, and after it the page was still `/data` and still signed in.
+The run did not record which row raised the landscape window's notice, or
+what became of that delete.
+
+### 166. A long notice
+
+**Emulators**, as Alex on the transaction list, in English, at 320 by 640
+and then at 568 by 320
+([ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md),
+[layout.md](layout.md), #575). The row is the audit seed's long URL,
+`ovf-002` in `hostile-rows.mjs`, whose description is one unbroken address.
+A rectangle is read once the notice's opening animation has finished. In
+the first reading, steps 1 to 3 and 5 were read with the pane in view and
+step 4 with it out of view.
+
+1. **Delete it by the keyboard.** At 320 by 640 and text size 1, focus the
+   long-URL row's delete, press Enter, and confirm. The confirm itself is
+   [journey 173](#173-the-deletions-dialogs)'s step 5.
+2. **The notice.** **Pass:** the notice's pane carries
+   `mat-mdc-snack-bar-handset` and computes `pointer-events: none`; the
+   notice stands at x 8 to 312, 304px wide, and y 440 to 568; its words at
+   x 12 to 240 on five lines; *Undo* at x 240 to 304 and y 484 to 524, and
+   `document.elementFromPoint` at *Undo*'s centre answers *Undo*. The bar's
+   top is at 576, so the lift is 8px.
+3. **Undo, by a real tap.** **Pass:** the row is back, the list's count
+   from 148 to 149.
+4. **At *Extra large*.** The same row, the root font 20.8px. **Pass:** the
+   confirm's pane is 320 by 559, its content 258 of 258px wide and 182 of
+   182px tall, and not a region. The notice's pane carries the handset
+   class and `pointer-events: none`, its container `auto`; the notice
+   stands at x 8 to 312 and y 384 to 568, its words on six lines; *Undo* at
+   x 238.1 to 304 and y 456 to 496, answering the hit test at its centre;
+   the lift 8px, the bar's top at 576. A real tap on *Undo* brings the row
+   back, the rows listed from 49 to 50, and the notice goes. A shot was
+   taken in the pane.
+5. **A window wider than it is tall.** 568 by 320, with a notice standing.
+   **Pass:** the CDK's `HandsetPortrait` does not match and the bar shows;
+   the notice's pane is a plain `cdk-overlay-pane`, without the handset
+   class, and still computes `pointer-events: none`, its container `auto`;
+   the pane stands at x 104 to 464 and y 192 to 320, over the bar's middle,
+   and the notice at x 112 to 456 and y 200 to 248; the bar's top is at
+   256, the lift 8px. A hit test at the centre of *Dashboard*,
+   *Transactions*, *Add*, *Budgets*, *Reports* and *Undo* answers each
+   itself, and a real tap on *Budgets* under the notice lands on
+   `/budgets`.
+
+**What stays in the specs, and why.** `main-layout.component.spec.ts` holds
+a long-URL notice and its *Undo* inside a 320px window, and the bar's taps
+under a notice in a window under 600px that is wider than it is tall;
+`delete-undo.smoke.spec.ts` a long notice's *Undo* on the emulators. The
+journey adds the app's own face in a real window in both orientations, and
+a real tap.
+
+### 167. Prompts read whole
+
+**Emulators**, as Alex, at 320 by 640, in English, Japanese and Traditional
+Chinese at text sizes 1 and 1.3, the language and the size written to the
+profile document and the page reloaded
+([ADR 0237](ADR/0237-smart-searchs-question-is-a-label-above-its-box.md),
+[smart-search.md](smart-search.md), #590). Read with the pane in view.
+
+1. **The budget form and the goal form.** `/budgets`, *Create Budget* and
+   *Create Goal*. **Pass:** each pane is 320px wide; every floating label
+   is whole and inside its field, in each language at each size; the amount
+   stands over the currency, 264 and 112px wide at 1 and 250 and 146px at
+   1.3. In English at 1.3, *Budget Amount* is 155.4px in its 250px field,
+   *Target amount* 146.4px and *Start Date (Optional)* 197.8px.
+2. **Smart Search's question.** Open Smart Search from the header.
+   **Pass:** the question is a `label` whose `for` is
+   `ai-search-question`, on one line with no word split, inside the
+   dialog's body (x 24 to 296 at 1, 24 to 288 at 1.3), above the field and
+   not cut, its font 14px at 1 and 18.2px at 1.3, `--text-sm` at each.
+3. **The box's name and description.** **Pass:** the input has no
+   `placeholder`; its name is the label's words, *Ask about your
+   transactions*, *取引について質問* and *詢問你的交易*; and its
+   `aria-describedby` is `ai-search-hint`, the examples line, in each
+   language.
+
+**What stays in the specs, and why.** `ai-search-dialog.component.spec.ts`
+holds the question as the box's name, the examples as its description and
+the label whole above the field in a 320px window's dialog;
+`budget-form.component.spec.ts` and `goal-form.component.spec.ts` the
+amount over its currency, which this branch did not change; and
+`dialog-sizes.smoke.spec.ts` Smart Search's label on the emulators. The
+journey adds the three forms in a real 320px window, in three languages at
+both sizes.
+
+### 168. The switcher's width
+
+**Emulators**, as Alex on `/household`, in English, Japanese and
+Traditional Chinese, at 320, 375 and 1024px, in a member's view, *Chen
+home*, and in the setup view, the switcher's last choice
+([ADR 0238](ADR/0238-a-page-headers-text-takes-its-rows-free-width-and-its-title-keeps-its-own.md),
+[household.md](household.md), [layout.md](layout.md), #611). Read with the
+pane in view.
+
+1. **The switcher against its column.** In each view and language.
+   **Pass:** at 320px the switcher is 280px, its column 280px and the card
+   below it 280px, from x 16; at 375px each is 335px; at 1024px the
+   switcher is 448px, its 28rem cap, in a 712px column, 720px in the setup
+   view, whose page does not scroll.
+2. **The value and the arrow.** **Pass:** the value is never cut and stands
+   clear of the arrow everywhere. The narrowest is the setup view at 320px:
+   8px between them in English (*Start or join another household*), 40px
+   in Japanese and 73px in Traditional Chinese. In the member's view the
+   gap is 156px at 320, 211px at 375 and 324px at 1024.
+3. **Every route's title.** In English, at 1024 and at 320px, arrive on
+   `/dashboard`, `/transactions`, `/budgets`, `/reports`, `/household`,
+   `/ai`, `/data`, `/settings` and `/about`, each through its menu link.
+   **Pass:** each `h1`'s box is as wide as its own words, 109.7, 162.3,
+   83.6, 79, 109.7, 136.6, 99.7, 84 and 61.6px in that order; its left edge
+   is at 280 at 1024px, 328 on `/ai`, after its back control, and at 16 at
+   320px, 64 on `/ai`; and focus is on the `h1` after each arrival.
+4. **An arrival by a real key.** At 320px, a real Enter on the bottom bar's
+   *Budgets* link. **Pass:** focus is on the `h1`, which matches
+   `:focus-visible`, its outline solid, 2px, offset 2px; the `h1` stands at
+   x 16 to 99.6, 83.6px, in a 280px row.
+
+Step 3 reads each title against its own words on this branch. It was not
+read against a build of `main`.
+
+**What stays in the specs, and why.** `page-header.component.spec.ts` holds
+a page header's text to its row's free width, its title and subtitle to
+their own words, and its height and row break as they were;
+`household.component.spec.ts` the switcher to its column in Japanese and
+Traditional Chinese; and `phone-rows.smoke.spec.ts` the switcher's width on
+the emulators. The journey adds the real page in both of its views at three
+widths, and nine titles after a real arrival.
+
+### 169. Reports at 320px and the largest text
+
+**Emulators**, as Alex on `/reports`, at 320 by 640 and text size *Extra
+large* unless a step names another window, on the audit seed with
+`--detected-recurring`
+([ADR 0239](ADR/0239-an-expansion-header-grows-with-its-words-open-or-closed.md),
+[ADR 0240](ADR/0240-a-recurring-rows-text-opens-its-payments.md),
+[insights.md](insights.md), [ui-overflow.md](ui-overflow.md), #597). No
+step presses *Track as recurring*, which would write a rule. In the first
+reading, steps 1 to 5 were read with the pane out of view and step 6 with
+it in view.
+
+1. **Category rows, opened.** The *Categories* tab, in English: open eight
+   rows in turn. **Pass:** no header is shorter open than closed: a
+   one-line name's header is 48px closed and 64px open, a wrapped name's
+   78.4px both ways; the name is inside its header, the count above the
+   bar, and `aria-expanded` reads `true`. In Japanese the same: one line 48
+   and 64px, two lines 78.4px both ways, three lines 109.6px both ways
+   (*サブスクリプション*, *Board games & tabletop*).
+2. **The Patterns tab's rows.** In English. **Pass:** two sections, *Set up
+   by you* with three rows and *Found in your history* with one. Every
+   row's text block is a `button` with `aria-expanded="false"`, named by
+   its own words, the name, the cadence and the count; the chevron is 22.7
+   by 22.7px, on the name's first line and before the name; no word is
+   split. The detected row, *Streaming subscription* at $12.99 a month,
+   holds two buttons, the opener and *Track as recurring*; its amount,
+   69.2px wide, and *Track as recurring* share one line inside the 192px
+   row. A declared row holds one button, its amount below the text.
+3. **Opened by a real Enter, a real Space and a tap.** On the detected
+   row's text. **Pass:** Enter sets `aria-expanded` to `true` and the
+   chevron to `expand_less`, the list shows the five payments (from *Aug
+   14* in the first reading; the seed dates them from the day it runs),
+   and focus stays on the opener; Space closes it, the list gone and
+   the chevron `expand_more`; a tap on the text opens it again, five
+   payments of $12.99.
+4. **Japanese and Traditional Chinese.** **Pass:** in Japanese four rows,
+   each a `button`, the chevron first and on the name's first line, no word
+   split, and in the detected row the amount, *$12.99 1か月あたり*, 86.5px
+   wide, on one line with the row's other button; in Traditional Chinese
+   *US$12.99 每月*, 77.1px wide, on that button's line, and a declared
+   row's *US$2,200.00 每月* 102.3px wide.
+5. ***Pattern history* at 320px.** Its panel is 248px wide. **Pass:** the
+   title and the count, *8 months saved* in English, are inside the header
+   and not cut, in each of the three languages.
+6. ***Pattern history* at a 648px panel.** 1024 by 768, in English at
+   *Extra large*: the panel is 648px wide. Take a screenshot first, then
+   read. **Pass:** the header is 48px tall; the title is on one line,
+   31.2px tall on a 31.2px line, at x 337 to 523; *8 months saved* stands
+   at x 539 to 911, inside the header's 313 to 959, and is not cut.
+
+**What stays in the specs, and why.** `category-breakdown.component.spec.ts`
+holds an open row's wrapped name and count inside its header above the
+share bar in English and Japanese, the header no shorter than closed, and
+its 64px floor under the rules from 768px; `recurring-list.component.spec.ts`
+a row's opener as one button named by its own words and 40px tall, its
+chevron at the start of the name's first line, a long one-word name whole
+under it, and the amount beside *Track as recurring* in a 176px row in
+three languages; `reports-categories.smoke.spec.ts` and
+`phone-rows.smoke.spec.ts` an open header and a row that opens on the
+emulators. The journey adds real keys and a real tap on a row the detector
+found, and the one reading no spec makes: *Pattern history*'s header at a
+648px panel in the app's own face.
+
+### 170. Glyphs at Extra large
+
+**Emulators**, as Alex, at 320 by 640, in English for the sizes and in
+English, Japanese and Traditional Chinese for the probes
+([ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md),
+[accessibility.md](accessibility.md), #570). In the first reading the whole
+journey was read with the pane out of view.
+
+1. **Seven glyphs, at text size 1 and at *Extra large*.** Read each one's
+   computed `font-size`, its box and its `line-height` at both sizes.
+   **Pass:** the bottom bar's `.icon-pill mat-icon` 22 and 28.6px; a phone
+   row's `.swipe-action mat-icon` 20 and 26px; a stat card's `.delta-chip
+   mat-icon` 14 and 18.2px; About's `.feedback-item-delete mat-icon` 18 and
+   23.4px; Settings' `.section-icon` 22 and 28.6px; the *Add Category*
+   dialog's `.icon-btn mat-icon` 22 and 28.6px; and `/import/history`'s
+   `.kind-chip mat-icon` 18 and 23.4px, the glyph at x 125.4 to 148.8 and
+   y 531.1 to 554.5, inside its chip's y 526.8 to 558.8. Each is exactly
+   1.3 times its size, each box square, each `line-height` its size.
+2. **The bottom bar at *Extra large*.** **Pass:** the bar is still 64px
+   tall, y 576 to 640; the pill is 48 by 33.8px; the four links are 68.9,
+   79.3, 53.1 and 52px wide, and none overflows.
+3. **The audit's overflow and clipped probes.** P1 and P2
+   (`docs/ui-audit/tools/probes/p1-overflow.js` and `p2-clipped.js`), at
+   *Extra large* in each of the three languages, over `/dashboard`,
+   `/transactions`, `/budgets`, `/reports`, `/household`, `/ai`, `/data`,
+   `/settings` and `/about`, and over `/import/history` in Traditional
+   Chinese alone. **Pass:** neither names anything on any route but
+   `/transactions`. There both name every phone row, the same way in all
+   three languages: `transaction-row scrollWidth 424 > clientWidth 280`,
+   its text *Edit Delete*. That is the row's swipe actions, 144px wide and
+   moved 144px past the row's clip (`.row-swipe-actions`, its width and its
+   transform in px), by design, and not this branch's: its change to the
+   row's stylesheet is the glyph's three lines.
+
+Not reached in the pane: Security's `.warning-icon`, which the web does not
+render for this account; the transaction form's verify flag and its
+suggestion's dismiss, which need a scan and a suggestion; and the import
+review's five glyphs and its two 20px boxes, which need a file in review.
+Step 3 was not read against a build of `main`.
+
+**What stays in the specs, and why.** `settings.component.spec.ts`,
+`category-form-dialog.component.spec.ts`,
+`security-settings.component.spec.ts`, `about.component.spec.ts`,
+`transaction-form.component.spec.ts`, `import-history.component.spec.ts`,
+`transaction-preview-table.component.spec.ts`,
+`stat-card.component.spec.ts`, `transaction-row.component.spec.ts` and
+`bottom-nav.component.spec.ts` hold each glyph beside words to its size at
+the default text size and to 1.3 times it at *Extra large*, with the boxes
+that hold them, the glyphs this journey did not reach among them;
+`npm run font-size:check` fails a font size set in px; and
+`phone-rows.smoke.spec.ts` reads glyphs at *Extra large* on the emulators.
+The journey adds the sizes on their real pages in a real 320px window, and
+the probes over every route.
+
+### 171. Custom's pickers
+
+**Emulators**, as Alex on `/transactions?showAll=true`, in English, by real
+keys: Enter on *Custom*, and the arrows and Enter in its menu
+([ADR 0242](ADR/0242-a-picker-opens-against-the-control-its-menu-hangs-from-on-the-filters-too.md),
+[dashboard.md](dashboard.md), #595). A screenshot is taken with each day
+picker open. Read with the pane in view.
+
+1. **At 1024 by 768.** *Custom* stands at x 502.9 to 601.6 and y 162 to
+   202. Open *Pick a day*, *Select Month* and *Select Year* in turn.
+   **Pass:** each pane stands from 502.9, 202 to 798.9, 556, 296 by 354px:
+   its top on *Custom*'s foot and its left on *Custom*'s left, 0px off
+   each, and inside the window.
+2. **Escape, and a pick.** **Pass:** Escape puts focus on *Custom*, read
+   twice; picking the year 2026 by Enter puts focus on *Custom*, and the
+   list goes from 148 rows to 76.
+3. **At 320 by 640.** Scroll *Custom* into view in its row first, which
+   scrolls 318px in 208px: it then stands at x 137.4 to 236.1 and y 188 to
+   228. **Pass:** each pane stands from 8, 228 to 304, 582: its top on
+   *Custom*'s foot, 0px off, and its left at 8, since a 296px pane cannot
+   start at 137 in a 320px window and Material moves it in; inside the
+   window. Escape puts focus on *Custom*, read three times, and the page
+   does not scroll. Picking 13 December by Left and then Enter puts focus
+   on *Custom*, with 4 rows listed.
+
+At 320px the row's children after *Custom*'s span are the three
+`mat-datepicker` hosts, each 0px wide, and the menu: the 12px of empty
+scroll in the row's 318px, which ADR 0242's *Known gaps* records. Three
+Enters sent with no read between them left a year's window, 76 rows, where
+a day was meant; it did not happen again with a read between the keys, and
+is the keys arriving faster than the menu closes, not the app's.
+
+**What stays in the specs, and why.** `transaction-filters.component.spec.ts`
+holds each *Custom* picker's pane under *Custom*, by the filters' own
+template, and `transaction-overflow.smoke.spec.ts` the same on the real
+`/transactions` on the emulators. The journey adds real keys, the 320px
+window where Material moves the pane in, and focus after Escape and after a
+pick.
+
+### 172. The phone header
+
+**Emulators**, as Alex on `/transactions?showAll=true`, in English at text
+size 1, at 375 by 667 and at 320 by 640, with the pane in view
+([ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md),
+[accessibility.md](accessibility.md), #619, #620). The header's top is
+sampled on every frame, so this journey is not read out of view: in the
+first reading its 320px and reduced-motion steps waited for the pane.
+
+1. **At rest, and away.** **Pass:** at rest the header's host has no class,
+   stands at y 0 to 64 and computes `display: block`. With
+   `.main-container` scrolled to 300 its class is `scrolled-away`, not
+   `hidden`, it carries no inline style and still computes `display:
+   block`, it stands at y -64 to 0, its transition is 0.3s, and no tooltip
+   is drawn.
+2. **A real Tab from the document's start.** **Pass:** focus is on *Toggle
+   sidebar*, which matches `:focus-visible`; the header's top goes from -64
+   to 0, over 19 sampled steps at 375px and 15 at 320px; no tooltip is seen
+   on any frame while the top is under 0, and the first is seen with the
+   top at 0, at frame 21 at 375px and frame 18 at 320px. The tooltip
+   stands below its button: at 375px from 8, 60 to 104.2, 84 under the
+   button's 16, 11.5 to 56, 51.5, and at 320px from 17.6, 60 to 94.6, 79.2
+   under the same button. A hit test at the button's centre answers the
+   button, and the page is still scrolled to 300. A shot of the tooltip
+   under its button was taken at each width.
+3. **Focus keeps the header.** At 375px, with focus inside the header,
+   scroll on to 600. **Pass:** the header does not leave.
+4. **Smart Search's tooltip.** At 375px, Tab twice more, onto *Smart
+   Search*. **Pass:** its tooltip stands from 254.5, 60 to 343.5, 84 below
+   its button's 279, 11.5 to 319, 51.5, and a hit test at the button's
+   centre answers the button. The user menu has no tooltip.
+5. **Under reduced motion.** At 320px, with `preferences.reducedMotion`
+   `true` and the `.reduced-motion` class present, scrolled to 300.
+   **Pass:** the class is `scrolled-away`, `display: block`, the top at
+   -64, the transition `1e-05s`. A real Tab: the tops sampled are -64 and
+   then 0, the tooltip is first seen at frame 2 with the top at 0, below
+   its button, the hit test answers the button, and the page is still at
+   300. Put `reducedMotion` back to `false`, and read the class gone.
+
+**What stays in the specs, and why.** `header.component.spec.ts` holds the
+off-screen class to its own name and the host's `display` to `block` with
+no inline style, a tooltip closed while the header slides back, and below
+its button once it rests; `routes-arrival.smoke.spec.ts` the header's
+tooltip in the real shell on the emulators. The journey adds the slide
+itself, frame by frame in a browser in view, and the tooltip as it is
+drawn.
+
+### 173. The deletion's dialogs
+
+**Emulators**, as Alex on `/data`, in English, at 320 by 640 and at 375 by
+667
+([ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md),
+[account-deletion.md](account-deletion.md),
+[accessibility.md](accessibility.md), #617). The account is never deleted:
+the second dialog is left by **Cancel**. axe is run for its
+`scrollable-region-focusable` rule. In the first reading the whole journey
+was read with the pane out of view, the page drawing frames at 320px and
+not at 375px, and step 5's confirm was first met by journey 166 in view.
+
+1. ***Export a backup first?* at 320 by 640.** *Delete Account*, by a real
+   Enter. **Pass:** the pane is 320 by 576; the message scrolls, 360px in
+   244px; `mat-dialog-content` carries `tabindex="0"`, `role="region"` and
+   an `aria-labelledby` that is the title's id, so its name is *Export a
+   backup first?*; the title and both buttons, *Continue without backup*
+   and *Export backup*, are inside the pane; first focus is on *Continue
+   without backup*; and axe's rule reads 0 violations and 1 pass.
+2. **Onto the region, and its keys.** A real Shift+Tab. **Pass:** focus is
+   on the region, which matches `:focus-visible`, its ring drawn (a shot
+   was taken). ArrowDown scrolls it from 0 to 40, and End takes it to its
+   end, 116. `.main-container` does not move, 3859 throughout. In the
+   first reading End, pressed straight after ArrowDown, left it at 40 of
+   116: recorded as read, and to be read again in view.
+3. ***Delete this account?*** *Continue without backup*. **Pass:** the pane
+   is 320 by 576; the message scrolls, 440px in 324px, under the same
+   three attributes, its name its own title; *Cancel* and *Continue* are
+   inside the pane; first focus is on *Cancel*; axe's rule is clean, 1
+   pass. A real Shift+Tab puts focus on the region; End, a trusted keydown
+   that nothing prevents, scrolls it from 0 to 116, its end; Home to 0;
+   Page Down and the arrows at the end move nothing. Tab onto *Cancel* and
+   Enter: no dialog and no progress bar, focus back on *Delete Account*,
+   the page still `/data` and still signed in.
+4. **At 375 by 667.** Both dialogs again, each cancelled. **Pass:** both
+   fit, 280 of 280px in a pane of 375 by 580 and 340 of 340px in one of 375
+   by 592; neither content carries a `tabindex`, a role or a name; axe's
+   rule is clean, with no node to judge; and first focus lands as at
+   320px.
+5. **The other dialogs at 320 by 640.** axe's rule over the whole document
+   with each open. **Pass:** *Delete Transaction* for the long-URL row
+   (`ovf-002`), its pane 320 by 352 and its content 100 of 100px tall and
+   272 of 272px wide, with no `tabindex`, role or name: 0 violations;
+   *Edit Transaction*, whose content scrolls 1242px in 370px: 0 violations
+   and 1 pass; *Add Transaction*, 1238px in 370px: clean; Smart Search,
+   which fits: clean; the Command Palette, 1073px in 503px: clean; and
+   `/transactions` with its filters panel open: 0 violations and 8 passes.
+   Before `3c8febed` the long-URL confirm's content was 300px wide inside
+   272px, a region for a message that fitted downward: the first reading's
+   F1.
+
+Not run under axe's rule: the budget form, the goal form and *Add
+Category*.
+
+**What stays in the specs, and why.** `scroll-region.directive.spec.ts`
+holds the directive, a tab stop, a role and a name only while its host
+overflows; `confirm-dialog.component.spec.ts` a scrolling message as a
+named tab stop before the buttons, first focus where it was, a short
+message as no region, and a confirm that quotes a long URL inside its pane
+with no region where the message fits; and `dialog-sizes.smoke.spec.ts`
+the deletion's two confirms on the emulators. A spec's key is synthetic
+and scrolls nothing
+([ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md#what-a-specs-key-shows)),
+so the journey adds what only real keys show: Shift+Tab reaching the
+region, and the browser's own arrows, Home and End scrolling it.
+
+### 174. Monthly Details' keys
+
+**Emulators**, as Alex on `/reports?tab=monthly`, the period *This Month*,
+whose table has one row, at 320 by 640 and at 375 by 667
+([ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md),
+[accessibility.md](accessibility.md), #618). Every press is logged with
+the region's `scrollLeft` and `.main-container`'s `scrollTop`. In the first
+reading the whole journey was read with the pane out of view.
+
+1. **The region at 320 by 640.** **Pass:** the table's container carries
+   `tabindex="0"`, `role="region"` and
+   `aria-labelledby="monthly-details-title"`, its name *Monthly Details*;
+   it is 216px wide and scrolls 284px sideways and 0 downward.
+2. **A real Tab from the Monthly tab's label.** **Pass:** focus is on the
+   region, which matches `:focus-visible`, and the page scrolls it into
+   view, `.main-container` from 0 to 923.
+3. **Its keys.** **Pass:** End puts `scrollLeft` at 284, its most, with
+   *Balance* in view and `.main-container` still at 923; Home puts it at 0,
+   the page still at 923; Right three times reads 120, and Left then 80;
+   Up and Down move nothing, the page being at its own end and the region
+   not scrolling downward.
+4. **At 375 by 667.** **Pass:** the same container, 271px wide, scrolls
+   229px; a real Tab focuses it, `:focus-visible`, the page scrolling it
+   into view, 0 to 868; End reads 229 and Home 0, with `.main-container`
+   at 868 both times.
+
+**What stays in the specs, and why.** `monthly-comparison.component.spec.ts`
+holds Home and End to the table's ends, each prevented, and a table that
+fits to no tab stop; `scroll-region.directive.spec.ts` the keys on a host
+that overflows sideways only; `failed-reads.spec.ts` focus after a Retry on
+the Monthly tab, on the region where the table scrolls and on the tab's
+label where it fits; and `phone-rows.smoke.spec.ts` End and Home on the
+emulators. A spec's key scrolls nothing and moves no page
+([ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md#what-a-specs-key-shows)),
+so the page behind the region standing still under a real End is the
+journey's alone.
 
 ## Device journeys
 
