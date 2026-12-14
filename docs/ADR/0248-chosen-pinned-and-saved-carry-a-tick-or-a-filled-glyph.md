@@ -627,7 +627,8 @@ logging that was not kept. Widths are Verdana's where a case pins the face.
 - **The pane was not asked first whether the outlined font draws
   `push_pin`.** The plan opened the pin's work with that reading. The
   change was made on the font's declaration and the computed face, and
-  the glyph waits for journey 177.
+  the glyph was left to journey 177, whose screenshots told the filled
+  pins from the outlined one without colour, both icon fonts loaded.
 - **The period selector's stylesheet is unchanged.** The plan had the
   phone rule's paddings re-read so the tick would not cut a label. They
   were: Material pads the button and the app pads the label content, so
@@ -648,10 +649,33 @@ logging that was not kept. Widths are Verdana's where a case pins the face.
   them away; no case emulates it.
 - **A hovered row is not hovered.** The plan asked that a hovered,
   unmarked row hold no mark. The cases hold a row never marked to none and
-  every `::after` rule of the list to `.row-highlight`.
+  every `::after` rule of the list to `.row-highlight`. Journey 177's
+  second reading hovered an unmarked table row with a real pointer: it
+  matched `:hover`, took the hover fill, and its first cell's `::after`
+  was `none`.
 - **The forced-colours cases compare against painted surfaces**, where the
   plan spoke of a face colour. A button's face can be transparent, and a
   comparison with it holds nothing.
+
+## What the browser runs found
+
+Two readings on 2026-12-14 in the desktop browser pane against the
+emulators ([journey 177](../e2e.md#177-pinned-chosen-and-saved)), the
+second of the final tree, `c34843e2`. A pinned pin drew from `Material
+Icons` with `aria-pressed="true"` and an unpinned one from `Material
+Icons Outlined`, each button 40 by 40px, on `/search-history` and in
+Smart Search; a press swapped them and the screenshots told them apart
+without colour, in light and in dark high contrast. The chosen month chip
+led with a 16px `check` glyph, hidden from the accessibility tree, each
+chip 40px tall, 45.2 at text size 1.3. The chosen period segment was 30px
+wider by its tick, on it alone, at 1024, 375 and 320px in English,
+Japanese and Traditional Chinese at both sizes; at 320px and *Extra
+large* the scroller kept the chosen segment in view after each choice,
+and the page never scrolled sideways. A row saved through the real form,
+in the phone list and in the table, with motion on and under *Reduce
+motion*, carried the ringed tick, 14 by 14px, its ring at 16.12:1 or
+more and its glyph at 17.74:1, for about two seconds; a real hover over an
+unmarked row drew none.
 
 ## Known gaps
 
@@ -659,15 +683,15 @@ logging that was not kept. Widths are Verdana's where a case pins the face.
   pin's case that holds its box the same pinned and unpinned cannot see a
   difference in the two glyphs' widths. The two glyphs are read by eye in
   journey 177.
-- **What waits for journey 177**: the two pins after a screenshot, in
-  light and in dark high contrast; the chips' heights in the app's own
-  face; the period strip at 1024, 375 and 320px in en, ja and tc at text
-  sizes 1 and 1.3, the chosen segment in view after each choice and on
-  arrival and the page not scrolled sideways; the saved row's mark after a
-  real add and edit at 1024 and 375, with motion on and with *Reduce
-  motion*, what it laps, its going after two seconds, and its absence on
-  hover; the mark over a table row in select mode, where it shares the
-  checkbox cell; and whether the glyph draws as text and not as an emoji.
+- **What journey 177 did not read**: the mark over a table row in select
+  mode, where it shares the checkbox cell; a marked row under the sticky
+  select bar; either list in right to left; and, beyond the screenshots
+  of a ringed tick, whether the glyph draws as text and not as an emoji
+  on every platform. The pins, the chips' heights in the app's own face,
+  the period strip in three languages at both sizes and three widths,
+  and the saved row's mark with motion on and under *Reduce motion*, what
+  it laps, its going and its absence on hover, were read (*What the
+  browser runs found*).
 - **The saved row's mark has `z-index: 2`, the sticky select bar's**
   (`.select-bar.selecting`). A marked row scrolled under that bar could
   paint its mark over the bar for up to two seconds; 1, the row bar's,
@@ -696,7 +720,16 @@ logging that was not kept. Widths are Verdana's where a case pins the face.
   the chosen-month expression stands three times in the timeline's
   template; the 1.3 times case allows half a pixel; the chip's tick case
   reads the month by stripping the word *check* from the text.
-- **No emulator case reads the four cues in the real shell** at the
-  commits named here, and none of the cases has run on the Linux runner.
+- **What the emulator lane reads of the four cues, and what it does
+  not.** Its cases (`61707616`) read Smart Search's pinned and unpinned
+  pins from the two icon fonts and a press swapping them
+  (`dialog-sizes.smoke.spec.ts`); and the period selector's tick with the
+  chosen segment kept inside its strip at 320px in English at *Extra
+  large*, the chosen month chip's tick with every chip 40px tall, and a
+  transaction saved through the real form landing with the ringed tick
+  (`phone-rows.smoke.spec.ts`). No emulator case reads the pins on
+  `/search-history`, the period strip in Japanese or Traditional Chinese,
+  or the mark under *Reduce motion*; and none of the unit cases has run
+  on the Linux runner.
 - **Forced colours are read on this Mac alone**, in one forced palette, by
   a lane CI never runs.

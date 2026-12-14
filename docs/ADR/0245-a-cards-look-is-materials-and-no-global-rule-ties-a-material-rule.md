@@ -465,8 +465,11 @@ Read in Karma, in Chrome Headless, by the cases above:
 - **The totals on Reports change with the dashboard's.** Monthly
   Comparison's four, Spending Analysis's three and the insight cards'
   one each are `mat-card`s now.
-- **A stat card inside an insight card is a card on a card**, both in
-  Material's fill (*Known gaps*).
+- **A stat card inside an insight card is a card on a card.** Raised, in
+  its parent's fill, it read flat in dark in journey 176, told from the
+  insight card by a black shadow that barely showed, so there it is
+  outlined: the stat card takes an `appearance` input, raised by default,
+  and the insight card passes `outlined` (`dba148d5`).
 - **Every spec draws the four `mat-card`s as the app draws them.** The
   2px a spec's page took from each row inside them is back.
 - **A dialog's actions draw a top line in the app**, which they drew only
@@ -484,7 +487,8 @@ Read in Karma, in Chrome Headless, by the cases above:
   to read.** It asks that such a card compute one `border-width` in a
   spec's page and in the app. The class is retired, as the plan's call 2
   says, so the case reads a `mat-card`'s border as 0 under both orders;
-  the built app is read in journey 176.
+  the built app was read in journey 176, the forecast card's
+  `border-top-width` 0px.
 - **#643's second criterion is met in the spec and the smoke, and waits
   on `docs/layout.md`**, which still gives *216px in the app, 214px in a
   spec's page* and the paragraph that explains it, until the reference
@@ -504,15 +508,42 @@ Read in Karma, in Chrome Headless, by the cases above:
   from the testing index as every other spec does. It is the same
   function.
 
+## What the browser runs found
+
+Two readings on 2026-12-14 in the desktop browser pane against the
+emulators ([journey 176](../e2e.md#176-the-cards-one-look)), the second
+of the final tree, `c34843e2`. The dashboard's 7 cards, 3 of them stat
+cards, take one look at 1024, 375 and 320px in the four palettes: a 16px
+radius, Material's fill (`#f4f2fc` in light, `#1a1b22` in dark), a 0px
+border and one shadow, the edge only under high contrast. In the built
+app the forecast card reads `border-top-width` 0px with no
+`elevation-card`, its header 216.0px wide in a 248px card, and the
+confirms keep their centred pair at 1024px. The stat card nested in each
+insight card read flat in dark, `rgb(26, 27, 34)` on its parent's fill;
+it is now outlined there through a new `appearance` input on the stat
+card, raised by default, and the second reading read it outlined in the
+four palettes, 93px tall, with no shadow drawn. Against `main`
+([journey 175](../e2e.md#175-high-contrasts-lines-and-edges)) the stat
+cards went from a 1px border and a 12px radius to border 0 and 16px, and
+the four `mat-card`s that carried `elevation-card` read border 0 on
+`main` too, as #643 says; Reports' stat cards, which matched the 12px
+cards beside them on `main`, now stand at 16px beside them (*Known
+gaps*).
+
 ## Known gaps
 
-- **The stat card inside an insight card shares its parent's fill.** Both
-  are elevated `mat-card`s in `--mat-sys-surface-container-low`, so the
-  inner one is told from the outer by Material's level-1 shadow alone.
-  Whether that reads is a matter for the eye: journey 176 reads it from a
-  screenshot, and if it reads flat, that stat card takes
-  `appearance="outlined"` in the insight card's template, with a case.
-- **What the built app computes for a card's border is read in journey
+- **The app's cards carry three radii.** 8px on Budgets; 12px on About,
+  `/ai`, Goals and import history, and on Reports' chart, table and
+  forecast cards, as Reports' own tab container is; 16px on the
+  dashboard, the stat cards and Insights. On `main` Reports' stat cards,
+  at 12px, matched the cards beside them; they are now 16px beside 12px.
+  Matching them is the app-wide decision on one radius for every card,
+  left to a follow-up issue.
+- **The nested stat card's outline is faint outside high contrast.**
+  Journey 176 read it at 1.62:1 on its own fill and 1.54 on its parent's
+  in light, and 1.99 and 1.84 in dark; under high contrast it reads 4.6
+  and 4.36 in light and 5.73 and 5.31 in dark.
+- **What the built app computes for a card's border was read in journey
   176, not by a unit case.** A unit case reads both sheet orders through
   `withAppCascade`, which rebuilds the app's order from the sheet Karma
   serves; it cannot read the built app's own sheets.

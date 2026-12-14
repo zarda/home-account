@@ -26,7 +26,7 @@ label colour of five button kinds and the icon button's, and the outlined
 field's focus width, by Material's own tokens. **Material's own
 transparent lines**: a progress bar's outline and an elevated card's
 `::after` border take `--border-primary`, so a track gains an edge and a
-card gains one, and no box moves by a pixel; four cards that draw a
+card gains one, and no box moves by a pixel; five cards that draw a
 border of their own opt out by one custom property. A tab strip keeps one
 line, the app's, in every mode. The findings are draft
 [F9](../ui-audit/ledger-2026-11.md#f9-high-contrast-leaves-materials-own-lines-and-surfaces-as-they-were-and-the-dashboards-cards-come-in-two-looks)
@@ -310,7 +310,7 @@ card's box, so no card moves by a pixel in either mode. An outlined card
 is left out: its edge is its own border, which `--mat-sys-outline-variant`
 now draws.
 
-**Four cards draw a border of their own** and would show two edges.
+**Five cards draw a border of their own** and would show two edges.
 Each sets `--high-contrast-card-edge: transparent` on its root, which the
 rule reads first, so its `::after` stays transparent, and its own border
 is held at 3:1 instead:
@@ -325,10 +325,17 @@ is held at 3:1 instead:
   over a tinted gradient. A border at 30% alpha cannot be held at 3:1
   against what lies under it, so under `:host-context(.high-contrast)`
   each takes `border-color: var(--border-primary)`, read against both of
-  the gradient's stops and the page.
+  the gradient's stops and the page;
+- **the donate card**, `.donate-card` on `/about`, draws
+  `1px solid color-mix(in srgb, var(--color-accent) 20%, transparent)`,
+  and under `:host-context(.high-contrast)` takes
+  `border-color: var(--border-primary)` (`4b8b0369`). It was found in
+  journey 175 drawing two edges, its tinted border at 1.35:1 in light
+  high contrast and 1.34:1 in dark beside the card's `::after`, and was
+  made the fifth.
 
-The property inherits, so a `mat-card` inside one of the four would lose
-its edge too. None of the four holds one.
+The property inherits, so a `mat-card` inside one of the five would lose
+its edge too. None of the five holds one.
 
 ### A tab strip keeps one line, the app's, in every mode
 
@@ -550,7 +557,7 @@ twin.
 
 - **Every elevated card has an edge under high contrast,** in
   `--border-primary`, on the dashboard, Reports, Budgets and every other
-  page, beside the four that draw their own. Outside high contrast no
+  page, beside the five that draw their own. Outside high contrast no
   card has one (0245).
 - **Every progress bar is framed under high contrast**, its fill as it
   was.
@@ -561,7 +568,9 @@ twin.
   contrast**, 7.56:1 in light and 11.31:1 in dark on the card. What tells
   it disabled is Material's disabled container where the kind has one,
   the hover and press layers it no longer shows, and that it takes no
-  press. Whether that reads is for journey 175.
+  press. Journey 175 read the words in the `--text-disabled` token on
+  every route and in four dialogs; whether a reader tells such a button
+  disabled was not judged there.
 - **The dark high-contrast palette is lighter at every border**, so its
   edges read as light high contrast's do, 3:1 or more everywhere.
 - **The two tab strips lose a faint line in every mode.**
@@ -597,8 +606,35 @@ twin.
 - **The import wizard's track was read, not changed**, as the plan said
   it might be.
 
+## What the browser runs found
+
+Two readings on 2026-12-14 in the desktop browser pane against the
+emulators ([journey 175](../e2e.md#175-high-contrasts-lines-and-edges)),
+in light and dark high contrast, the second of the final tree,
+`c34843e2`. Over 18 routes at 1024 and at 375px every card was edged and
+every track outlined, 58 of 58 and 17 of 17 in each palette, the least
+4.36:1 inside and outside in light and 5.15 in dark, a track 4.36 and 4.8
+against the page; the tab strip showed one line, the app's, with
+Material's divider 0; four dialogs' rows drew a 1px line at 4.6 and 5.73;
+a focused outlined field's outline was 3px, 6.17:1 in light and 10.89:1
+in dark, the field 76px tall in every palette; a disabled button's words
+took the `--text-disabled` token. `/about`'s donate card drew two edges,
+and is now the fifth card that opts out and firms its own border; read
+again after the fix it shows one edge, 4.43:1 in light and 5.79:1 in
+dark, at the same 712 by 160px. Against `main`, in light and dark, nothing
+moved but what the wave meant to move. Tinted borders drawn by
+`color-mix` stay under 3:1 (*Known gaps*).
+
 ## Known gaps
 
+- **Tinted borders drawn by `color-mix` stay under 3:1 in high
+  contrast.** Journey 175 read `/data`'s danger zone at 1.48:1 in light
+  high contrast and 2.08 in dark, its smart-import section at 1.58 and
+  1.62, and `/import/history`'s errors box at 1.62 and 1.85. 24 such
+  declarations stand in 12 stylesheets, more than this change could
+  take; they are left to a follow-up issue. `/ai`'s two disabled stroked
+  buttons draw Material's 12% outline, 1.27 and 1.33, and are exempt as
+  disabled.
 - **The `/ai` provider card's dark reading is the light edge.** The case
   reads 3.83:1 in dark high contrast, which is exactly `#6b7280`, light
   high contrast's `--border-primary`, on the card's dark fill; the
@@ -632,7 +668,9 @@ twin.
   colours whatever this setting says, and are read by the local
   forced-colours lane, never in CI
   ([0247](0247-a-filled-buttons-boundary-in-forced-colours.md)).
-- **The built app is read in journey 175**, not by a unit case: the
-  edges on each route, the disabled words, a field's focus, and that
-  nothing moves when high contrast is turned on. The cards' look is read
-  in journey 176.
+- **The built app was read in journey 175**, not by a unit case: the
+  edges on each route, the disabled words, a field's focus, and the
+  routes against `main`. That nothing moves when high contrast is turned
+  on rests on the field's 76px in every palette and the donate card's
+  712 by 160px; no route's boxes were compared with high contrast on and
+  off. The cards' look was read in journey 176.

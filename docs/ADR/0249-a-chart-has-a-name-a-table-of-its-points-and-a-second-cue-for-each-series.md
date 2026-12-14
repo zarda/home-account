@@ -556,8 +556,8 @@ failed on the missing button.
   the tab's label. `docs/page-states.md`, `docs/accessibility.md` and
   `docs/testing.md` still say that the Analysis body has no control and
   that focus goes to its label there, until the reference pages are
-  brought up to date. Where the page scrolls to after that *Retry* is read
-  in journey 178.
+  brought up to date. Where the page scrolls to after that *Retry* was
+  not read in journey 178.
 - **A screen reader meets four images with names.** Monthly Comparison's
   is described by the words of its *Monthly Details* heading, which says
   where its figures are; the description is the heading, not the table.
@@ -601,6 +601,24 @@ failed on the missing button.
   Forecast's overflow cases are in `reports.overflow.spec.ts`, which runs
   green with the table under the chart.
 
+## What the browser runs found
+
+Two readings on 2026-12-14 in the desktop browser pane against the
+emulators ([journey 178](../e2e.md#178-charts-read-as-text)), the second
+of the final tree, `c34843e2`. The four canvases each carried
+`role="img"` and a name, in English, Japanese and Traditional Chinese,
+and the audit's names probe read no failure. Spending Analysis's and
+Forecast's tables opened by their button, 31 and 44 rows, each in a
+named region that scrolled inside itself at 320px; real keys on Forecast
+reached the button and the region, and ArrowDown and End scrolled it
+while the page stood still. Rows read against the charts' tooltips agreed
+at three points each, by day and by month, and at a 60-day horizon the
+table stayed open with 74 rows. The series' dashes, point shapes, hollow
+and hatched bars and the legends followed. Monthly Details' month column
+read *本月*, *this month*, in Traditional Chinese, since its header took
+`transactions.month`; it now takes `common.month`, *月份* (`7c60ac59`),
+and the second reading read *月份*.
+
 ## Known gaps
 
 - **By day, Spending Analysis's lines differ by dash alone.** The chart
@@ -612,9 +630,11 @@ failed on the missing button.
 - **The hatch tile is drawn at one device pixel ratio.** It is drawn in
   CSS pixels and Chart.js scales its context on a denser screen, so on a
   phone the stripes are the same tile scaled up, a little soft, not drawn
-  at the device's resolution. Karma runs at a ratio of 1. Journey 178
-  reads it; if it reads soft, the tile is drawn at the device's ratio and
-  scaled back through the pattern's transform.
+  at the device's resolution. Karma runs at a ratio of 1. Journey 178's
+  screenshots, at a ratio of 2, showed the bars and the legend's swatches
+  hatched, densely and sparsely, in light and dark high contrast; the
+  tile against the ratio was not read beyond them, so it is drawn as it
+  was.
 - **The tile's corners.** The lines end in butt caps, which can leave a
   half-pixel notch where a tile's corner meets the next; square caps
   would close it. The seam case reads each row's share of painted pixels
@@ -634,10 +654,13 @@ failed on the missing button.
   prints them through the app's currency formatter, as the Forecast
   summary and the stat cards do; Spending Analysis's tooltip prints the
   symbol and the number to two decimals. A currency without decimals,
-  such as the yen, reads differently in the two. Journey 178 compares
-  three points of each chart with its tooltips. The figures case holds
-  the formatter's call over the chart's own values, not the formatter's
-  output.
+  such as the yen, reads differently in the two. Journey 178 compared
+  three points of each chart with its tooltips, and they agreed by
+  figure, but Forecast's tooltip prints *4,584.01* where the table prints
+  *$4,584.01*: a tooltip with no currency sign, older than this wave and
+  left to a follow-up issue. Amounts in yen were not read. The figures
+  case holds the formatter's call over the chart's own values, not the
+  formatter's output.
 - **The box and the table are both named by the caption**, so a screen
   reader that enters a long table's region may hear the name twice.
 - **The header row is not sticky.** In a 200-row table the column heads
@@ -649,16 +672,19 @@ failed on the missing button.
 - **The keys are modelled.** The Enter and Space cases go through
   `pressKey`, which dispatches the keydown and, as the browser does,
   presses a button the key was not cancelled on. Real keys, and a real
-  Tab onto a long table's region and its arrows, are journey 178's.
+  Tab onto a long table's region and its arrows, are journey 178's, which
+  read them on Forecast.
 - **No case changes the language while a table is open** on Spending
   Analysis; the heads are held in each language from a fresh render.
 - **The wrap case reads the button's scroll sizes with no 1px
   tolerance**, where the 240px case allows one; it is self-adjusting, so
   it should hold on the Linux runner's narrower face, which has not run
   it yet.
-- **No emulator case reads the tables or the cues yet.** Journey 178
-  reads the four names with the audit's probe, the two tables opened by a
-  real Tab and Enter against the charts' tooltips, the horizon and the
-  granularity changed with the tables following, and the series' dashes,
-  points, hollow and hatched bars and the legends' swatches after a
-  screenshot in the four palettes.
+- **The emulator lane reads the tables, not the cues.**
+  `phone-rows.smoke.spec.ts` (`61707616`) opens Spending Analysis's and
+  the Forecast's tables by their buttons on `/reports`, each with a row
+  for each point the chart draws from the emulator's rows. No emulator
+  case reads the canvases' names, the series' dashes, points and fills,
+  the legends, or a real key; journey 178 read those, the cues from
+  screenshots in light and dark high contrast, not in the other two
+  palettes.

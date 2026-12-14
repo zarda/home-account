@@ -218,6 +218,15 @@ outline follows the button's text colour in each.
 - **The new case reads three buttons, not two**: the raised primary
   beside the flat pair, as the plan's reading asked.
 
+## What the browser runs found
+
+No journey read this decision. The desktop browser pane the journeys of
+2026-12-14 drove cannot emulate forced colours, so journeys 175 to 180
+read high contrast and left forced colours out
+([journey 175](../e2e.md#175-high-contrasts-lines-and-edges) reads the
+app's own setting). The local lane, `npm run test:forced-colors`, stands
+for the outline as it stood when this was written.
+
 ## Known gaps
 
 - **The lane runs on this Mac alone**, never in CI. A Material release

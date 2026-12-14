@@ -550,7 +550,8 @@ icon-labels:check` pass unchanged.
 2. **Two stacked actions share one left edge at 320px.** `expectStacked`
    holds every button of every stacked row on the content box's start
    edge and at its width, under the phone rule laid inline. Journey 179
-   reads it at 320px in the app.
+   read it at 320px in the app, one start edge and one width, 288px or
+   240px, in every pair.
 3. **A glyph and its words share a middle within 1px.** Held for the
    three buttons at text sizes 1 and 1.3.
 4. **One filled primary a step.** Held for the welcome's three steps.
@@ -699,10 +700,31 @@ still stood.
   outside a dialog container; with the forms' `display: flex` gone their
   rows stood inline, and their stand-ins for Material's row rule now
   carry its display, alignment, margin and placement. Their assertions
-  are unchanged.
+  are unchanged. The transaction form's stand-in was later deleted
+  (`d945c4ad`): a real dialog at 320px holds its claim, the waiting words
+  inside each button, and pins each language's button height there. The
+  budget form's stands.
 - **The issue's *Cancel* in one kind** is met by a rule wider than
   *Cancel*: every way out beside a filled primary, *Retake* and a *Close*
   among them, is stroked, and a lone *Close* stays text.
+
+## What the browser runs found
+
+Two readings on 2026-12-14 in the desktop browser pane against the
+emulators ([journey 179](../e2e.md#179-a-dialogs-actions)), the second of
+the final tree, `c34843e2`, over every dialog the app opens that the seed
+reaches, at 1024 and 320px, in English and then in Japanese. At 1024px
+every row was 16px 24px with an 8px gap and a 1px line, its buttons 40px
+tall with no margin, *Cancel* stroked beside the filled primary at the
+end, a lone *Close* text and the camera's lone *Cancel* stroked, and the
+three confirms kept their centred pair. At 320px every pair stacked,
+12px 16px, *Cancel* above the primary on one start edge and at one
+width, 288px or 240px, while a lone button kept its row and its width.
+The three glyphs were 18px, 0.25px from their words' middle and 8px from
+them. The welcome held one filled button on each step, its row a row at
+both widths. The receipt viewer and the receipt limit's dialog were not
+reached: the seed holds no receipt photo, and the limit needs the quota
+spent; their specs and the smoke case stand for them.
 
 ## Known gaps
 
@@ -719,13 +741,16 @@ still stood.
   not field by field. The case *stands as the budget and goal forms
   stand* opens the transaction form alone and holds it to the values the
   budget form's and the goal form's cases hold theirs to.
-- **The 320px waiting-words stand-ins are hand copies** of Material's row
-  rule, eight declarations in the transaction form's; the real-dialog
-  case at 320px holds the same claim. A review found them duplicated, and
-  they stand until they are opened as real dialogs or dropped.
-- **The waiting button's height at 320px** is held as at least 40px in
-  every language, not exactly 40 in Japanese and Chinese, and no case
-  holds that the English button was 54px before the change too.
+- **The budget form's 320px waiting-words stand-in is a hand copy** of
+  Material's row rule. The transaction form's was deleted (`d945c4ad`),
+  a real dialog at 320px holding the same claim; the budget form's stands
+  until it is opened as a real dialog or dropped.
+- **The waiting button's height at 320px**, in the transaction form's
+  real dialog, is pinned in Japanese and Traditional Chinese at 40px for
+  both buttons, their words on one line, and in English at 40px for
+  *Close*, the submit held taller than 40px to hold its words on two
+  lines. The English submit's height is held as more than 40px, not as a
+  figure, and no case holds that it was 54px before the change too.
 - **The welcome case's title claims the step counter's place**, *keeps
   them in one row with its step*, and reads the row and its stack, not
   where the counter stands.
@@ -752,11 +777,16 @@ still stood.
   reads the confirm's pane heights; with `.mt-6` gone from specs the smoke
   lane's readings may see the row 24px higher, and the lane has not run
   over this change.
-- **No emulator case reads the rows yet.** Journey 179 reads every dialog
-  the app opens at 1024 and at 320 in en and ja: *Cancel*'s kind, the
-  row's padding and line, the buttons' heights, the stacked buttons'
-  start edges and widths, the welcome's three steps and the transaction
-  form's row beside the budget form's. It also reads what no unit case
-  does for the three glyphs: the buttons' start padding with a glyph in
-  the slot, the width a button gains or loses when the spinner replaces
-  the glyph while it is busy, and the glyph's margins in right to left.
+- **What the emulator lane reads of the rows, and what it does not.**
+  `dialog-sizes.smoke.spec.ts` (`61707616`) holds a stroked *Cancel*, the
+  shared row and the phone stack's one start edge in five dialogs, each
+  opened from its page: the transaction form, Export and feedback, the
+  primary's glyph in its icon slot, and the recurring form and *Delete
+  all transactions*' confirm. `app.smoke.spec.ts` holds the welcome's
+  last step with one filled primary, *Add a transaction*, and *Done*
+  stroked. The other dialogs' rows are read on the emulators only by
+  journey 179. Neither the lane nor the journey reads the width a button
+  gains or loses when the spinner replaces its glyph while it is busy,
+  or the glyph's margins in right to left; journey 179 read the start
+  padding with a glyph in the slot, 16px in the transaction form and
+  Export.
