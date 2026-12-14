@@ -74,6 +74,7 @@ import {
   eachOptionState,
   echoKey,
   echoTranslation,
+  expectGlyphInIconSlot,
   expectGlyphSquare,
   expectIconCentred,
   expectIconHeld,
@@ -3466,6 +3467,40 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     expect(text('.dialog-header-text')).toContain('transactions.editTransaction');
     expect(submit().textContent).toContain('transactions.saveChanges');
     expect(submit().querySelector('mat-icon')?.textContent?.trim()).toBe('save');
+  });
+
+  describe('the submit button', () => {
+    for (const mode of ['add', 'edit'] as const) {
+      const words = mode === 'add' ? 'transactions.addTransaction' : 'transactions.saveChanges';
+      const data = mode === 'add'
+        ? { mode } as const
+        : { mode, transaction: createTransaction({ description: 'Coffee', amount: 4.5 }) } as const;
+
+      for (const scale of [1, 1.3]) {
+        it(`holds its ${mode} glyph in the icon slot, level with its words, at text size ${scale}`, () => {
+          render(data);
+          if (scale === 1.3) atExtraLarge(fixture);
+          expectGlyphInIconSlot(el(), submit(), `${mode} submit at ${scale}`);
+        });
+      }
+
+      it(`names the ${mode} button by its words alone`, () => {
+        render(data);
+        expect(accessibleName(submit())).toBe(words);
+      });
+
+      it(`shows no glyph while the ${mode} save runs, the spinner first in the label`, () => {
+        render(data);
+        component.isSubmitting.set(true);
+        fixture.detectChanges();
+
+        const label = submit().querySelector('.mdc-button__label') as HTMLElement;
+        const spinner = submit().querySelector('mat-spinner') as HTMLElement;
+        expect(submit().querySelector('mat-icon')).toBeNull();
+        expect(spinner.parentElement).toBe(label);
+        expect(label.firstElementChild).toBe(spinner);
+      });
+    }
   });
 
   it('fills the fields from the transaction it is editing', () => {

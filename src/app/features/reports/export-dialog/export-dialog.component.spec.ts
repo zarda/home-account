@@ -14,8 +14,11 @@ import { Transaction, Category } from '../../../models';
 import { dayKey } from '../../../core/utils/transaction-date.utils';
 import {
   accessibleDescription,
+  accessibleName,
+  atExtraLarge,
   catalogTranslationStub,
   catalogTranslator,
+  expectGlyphInIconSlot,
   expectPainted,
   hoverValue,
   provideNoMotion,
@@ -377,6 +380,35 @@ describe('ExportDialogComponent', () => {
           }
         });
       }
+    });
+  });
+
+  describe('the Export button', () => {
+    const exportButton = () =>
+      fixture.nativeElement.querySelector('mat-dialog-actions button[color="primary"]') as HTMLElement;
+
+    for (const scale of [1, 1.3]) {
+      it(`holds its glyph in the icon slot, level with its words, at text size ${scale}`, () => {
+        if (scale === 1.3) atExtraLarge(fixture);
+        expectGlyphInIconSlot(fixture.nativeElement, exportButton(), `Export at ${scale}`);
+        expect(exportButton().querySelector('mat-icon')?.textContent?.trim()).toBe('download');
+      });
+    }
+
+    it('names the button by its words alone', () => {
+      expect(accessibleName(exportButton())).toBe('common.export');
+    });
+
+    it('shows no glyph while it exports, the spinner first in the label before the words', () => {
+      component.isExporting.set(true);
+      fixture.detectChanges();
+
+      const label = exportButton().querySelector('.mdc-button__label') as HTMLElement;
+      const spinner = exportButton().querySelector('.btn-spinner') as HTMLElement;
+      expect(exportButton().querySelector('mat-icon')).toBeNull();
+      expect(spinner.parentElement).toBe(label);
+      expect(label.firstElementChild).toBe(spinner);
+      expect(label.textContent?.trim()).toBe('reports.exporting');
     });
   });
 

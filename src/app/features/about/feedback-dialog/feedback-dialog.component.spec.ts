@@ -11,7 +11,9 @@ import { AnnouncerService } from '../../../core/services/announcer.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import {
   accessibleName,
+  atExtraLarge,
   catalogTranslationStub,
+  expectGlyphInIconSlot,
   provideNoMotion,
   actionRowLook,
   expectSharedRow,
@@ -134,6 +136,35 @@ describe('FeedbackDialogComponent', () => {
   it('its way out is a stroked button beside the filled primary', async () => {
     await readDialogActions(FeedbackDialogComponent, {}, container => {
       expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['stroked', 'filled']);
+    });
+  });
+
+  describe('the Send button', () => {
+    const send = () =>
+      fixture.nativeElement.querySelector('mat-dialog-actions button[color="primary"]') as HTMLElement;
+
+    for (const scale of [1, 1.3]) {
+      it(`holds its glyph in the icon slot, level with its words, at text size ${scale}`, () => {
+        if (scale === 1.3) atExtraLarge(fixture);
+        expectGlyphInIconSlot(fixture.nativeElement, send(), `Send at ${scale}`);
+        expect(send().querySelector('mat-icon')?.textContent?.trim()).toBe('send');
+      });
+    }
+
+    it('names the button by its words alone', () => {
+      expect(accessibleName(send())).toBe('about.feedback.send');
+    });
+
+    it('shows no glyph while it sends, the spinner first in the label before the words', () => {
+      component.isSubmitting.set(true);
+      fixture.detectChanges();
+
+      const spinner = send().querySelector('mat-spinner') as HTMLElement;
+      const label = send().querySelector('.mdc-button__label') as HTMLElement;
+      expect(send().querySelector('mat-icon')).toBeNull();
+      expect(spinner.parentElement).toBe(label);
+      expect(label.firstElementChild).toBe(spinner);
+      expect(label.textContent?.trim()).toBe('about.feedback.sending');
     });
   });
 });

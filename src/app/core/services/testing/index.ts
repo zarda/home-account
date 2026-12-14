@@ -33,3 +33,4 @@ export * from './app-cascade';
 export * from './divider-edge';
 export * from './pattern-pixels';
 export * from './dialog-actions';
+export * from './button-glyph';
