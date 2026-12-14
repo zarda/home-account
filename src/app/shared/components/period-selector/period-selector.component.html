@@ -1,5 +1,5 @@
 <div class="period-controls">
-  <div #scroller class="period-toggle-scroller" (transitionend)="onStripTransitionEnd($event)">
+  <div #scroller class="period-toggle-scroller">
     <mat-button-toggle-group
       [value]="isCustomPeriod() ? null : selectedPeriod()"
       (change)="onToggleChange($event.value)"

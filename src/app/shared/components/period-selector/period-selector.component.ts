@@ -5,6 +5,7 @@ import {
   ElementRef,
   Injector,
   ViewChild,
+  afterNextRender,
   afterRenderEffect,
   computed,
   inject,
@@ -132,21 +133,44 @@ export class PeriodSelectorComponent {
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
 
   constructor() {
+    this.followChoice();
+    afterNextRender(() => this.followBoxChanges());
+  }
+
+  /**
+   * Re-runs the reveal after each render that follows a change of
+   * `selectedPeriod` or `isCustomPeriod`, the two signals that decide which
+   * segment is checked, and once on arrival.
+   */
+  private followChoice(): void {
     afterRenderEffect(() => {
       this.selectedPeriod();
+      this.isCustomPeriod();
       this.keepChosenInView();
     });
   }
 
   /**
-   * Brings the chosen segment back inside the strip once the tick Material
-   * opens in it has finished widening it. The tick's room is the button's
-   * start padding, which Material eases in over 150ms after a 45ms delay
-   * when motion is on, so the segment's box read straight after the choice
-   * is narrower than the one it settles at.
+   * Re-runs the reveal whenever the strip's box, the group's or a segment's
+   * changes size: a late face, a rotation, the labels swapping at the
+   * breakpoint, a new text size, and the chosen segment widening while
+   * Material eases its tick's room in (150ms after a 45ms delay with motion
+   * on), which a read straight after the choice cannot see. The segments are
+   * watched as well as the group because a choice moves the tick from one
+   * segment to another, so the group can keep its width while the chosen
+   * segment's edges move. Setting `scrollLeft` changes no box, so the
+   * observer cannot feed itself.
+   *
+   * Built in the render hook, so never on the server; it is disconnected
+   * with the component.
    */
-  onStripTransitionEnd(event: TransitionEvent): void {
-    if (event.propertyName.startsWith('padding')) this.keepChosenInView();
+  private followBoxChanges(): void {
+    const strip = this.scroller()?.nativeElement;
+    if (!strip || typeof ResizeObserver !== 'function') return;
+    const observer = new ResizeObserver(() => this.keepChosenInView());
+    observer.observe(strip);
+    strip.querySelectorAll<HTMLElement>('.period-toggle, mat-button-toggle').forEach(node => observer.observe(node));
+    this.destroyRef.onDestroy(() => observer.disconnect());
   }
 
   /**
