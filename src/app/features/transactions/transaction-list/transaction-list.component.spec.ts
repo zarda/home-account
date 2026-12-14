@@ -2742,6 +2742,34 @@ describe('TransactionListComponent the row a save lands on, marked still where m
         expect(rule.selectorText).withContext('only a marked row or its first cell holds an ::after').toContain('.row-highlight');
       }
     });
+
+    it("gives every engine the plain glyph in a rule outside any @supports block, and the silent form only in a rule under one that asks for generated content's alternative text", async () => {
+      await render(false);
+      const sheet = styleRules();
+      const supportsAround = (rule: CSSRule): CSSSupportsRule | null => {
+        for (let parent = rule.parentRule; parent; parent = parent.parentRule) {
+          if (parent instanceof CSSSupportsRule) return parent;
+        }
+        return null;
+      };
+      const lists = [
+        ['the phone list', /^app-transaction-row\.row-highlight\[_ngcontent-[^\]]+\]::after$/],
+        ['the table', /^tr\.row-highlight\[_ngcontent-[^\]]+\] > td\[_ngcontent-[^\]]+\]:first-child::after$/],
+      ] as const;
+      for (const [list, pattern] of lists) {
+        const rules = sheet.map(({ rule }) => rule).filter(rule => pattern.test(rule.selectorText));
+        const plain = rules.filter(rule => supportsAround(rule) === null);
+        const silent = rules.filter(rule => supportsAround(rule) !== null);
+
+        expect(plain.length).withContext(`${list}: one rule outside any @supports block`).toBe(1);
+        expect(plain[0]?.style.getPropertyValue('content')).withContext(`${list}: the glyph alone, which every engine keeps`).toBe(`"${CHECK_MARK}"`);
+
+        expect(silent.length).withContext(`${list}: one rule under an @supports block, its selector scoped`).toBe(1);
+        expect(supportsAround(silent[0])?.conditionText).withContext(`${list}: the block asks for the alternative text`).toMatch(/content:.*\/\s*""/);
+        expect(silent[0]?.style.getPropertyValue('content')).withContext(`${list}: the glyph with an empty alternative text`).toBe(`"${CHECK_MARK}" / ""`);
+        expect(silent[0]?.style.length).withContext(`${list}: the block declares content and nothing else`).toBe(1);
+      }
+    });
   });
 });
 
