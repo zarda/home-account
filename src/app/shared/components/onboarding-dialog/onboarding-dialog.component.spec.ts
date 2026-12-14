@@ -219,7 +219,7 @@ describe('OnboardingDialogComponent', () => {
     expect(element.querySelector('.start-scan')).not.toBeNull();
   });
 
-  it('gives its actions the shared padding, gap and line, and keeps them in one row with its step under the phone rule', async () => {
+  it('gives its actions the shared padding, gap and line, and the phone rule leaves its row unstacked, each button at its own width', async () => {
     await readDialogActions(OnboardingDialogComponent, {}, container => {
       expectSharedRow(actionRowLook(container), 'the welcome');
       expectNotStacked(stackedLook(container), 'the welcome');

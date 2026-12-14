@@ -4255,7 +4255,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
       });
     }
 
-    it("holds the values the budget and goal forms' cases hold, through the same helpers: the shared padding, a stroked way out and the same stack, with Material's height and the end", async () => {
+    it("holds what the budget and goal forms' cases hold, through the same helpers (the shared padding, a stroked way out and the same stack), and beyond them Material's 40px height and the row's end", async () => {
       await readDialogActions(TransactionFormComponent, { ...dialogSize('form'), data: { mode: 'add' } }, container => {
         pinFace(container);
         const look = actionRowLook(container);
