@@ -772,7 +772,9 @@ Journeys 175 to 180 skip the welcome once, press a pin and put it back on
 edit them through the real form, leaving *Journey 177 phone edit* and
 *Journey 177 table edit*; the theme, high contrast, the language, the text
 size and *Reduce motion* are set in the running page and put back, never
-written to the profile, and no destructive confirm is pressed.
+written to the profile, and no destructive confirm is pressed. Their
+second reading presses a pin and puts it back again, edits the two rows
+again leaving their words as they were, and replays the welcome.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -19923,7 +19925,29 @@ two points, so the first reading's later parts at 1024px, the charts of
 journey 178, the focused field of journey 175, the table row's mark and
 Smart Search's pins of journey 177, may have been read out of view too.
 The first reading's period strip at 320px moved its scroller after each
-choice, 0 to 23.5.
+choice, 0 to 23.5. The window was not on screen for any of the second
+reading, the pane's own tab shown in it. Measured in the page then: one
+animation frame a second (3 in 3 s), a `ResizeObserver` told once on
+`observe` and not again after a resize within 2.7 s, a 1000 ms timer
+firing at 1003 ms, and `document.visibilityState` `"visible"`. So every
+figure of the second reading is a computed style or a box read on demand,
+with timers on time. The one reading that might have waited on an
+observer, the period strip keeping its chosen segment in view, was read
+again all the same and moved its scroller as in the first reading, 0 to
+23.5 and 0 to 21.5, so it does not wait on a frame. No screenshot was
+taken again: the first reading holds them, the welcome, the nested stat
+card in light and dark, the pins, the ringed tick in the phone list and
+the table, and Monthly Comparison in light and dark high contrast.
+
+**The second reading, on the evening of 2026-12-14,** was of the final
+code tree, `c34843e2`, after the fixes to the donate card and the nested
+stat card, in the same venue. It agrees with the first on every journey,
+and the three fixes hold: the donate card shows one edge in high
+contrast, the nested stat card is outlined in the four palettes, and
+Monthly Details' month column reads *月份* in Traditional Chinese. Each
+journey's header says what it read again. Where a figure differs, the
+run's own second transaction moved it between the readings, and the
+header says so.
 
 Not read in the pane, and what stands for each: forced colours, which
 the pane cannot emulate, held by the local lane, `npm run
@@ -19947,7 +19971,10 @@ The run wrote, into the emulators only: the welcome skipped once; a pin
 pressed and put back on `/search-history` and in Smart Search; and two
 transactions added and then edited through the real form, left as
 *Journey 177 phone edit* and *Journey 177 table edit*. No destructive
-confirm was pressed.
+confirm was pressed. The second reading pressed a pin and put it back
+twice, in Smart Search and on `/search-history`, edited the two rows
+again through the real form, leaving their words as they were, and
+replayed the welcome and closed it by Escape.
 
 ### 175. High contrast's lines and edges
 
@@ -19961,7 +19988,17 @@ Light high contrast's borders read `--border-primary` `#6b7280`,
 `--border-secondary` `#7a8290`, `--border-strong` `#4b5563` and
 `--mat-sys-outline-variant` `#6b7280`, on a card of `#fff` and a page of
 `#f5f5f5`; dark high contrast's `#8f8f8f`, `#878787`, `#a3a3a3` and
-`#8f8f8f`, on `#1e1e1e` and `#121212`.
+`#8f8f8f`, on `#1e1e1e` and `#121212`. Of the first reading, step 7 may
+have been read out of view and step 8's `main` side was (*In view, and
+out of it*, above). The second reading read steps 1 to 5 again, out of
+view, over 18 routes at 1024 by 768 and at 375 by 667,
+and agrees with the first: 58 of 58 cards edged and 17 of 17 tracks
+outlined in each palette at each width, the least 4.36 inside and outside
+and 4.36 for a track in light high contrast, 5.15, 5.15 and 4.8 in dark,
+729 edges seen at 1024px, no card with two edges and none without one,
+and a disabled button's words the `--text-disabled` token; under 3:1 only
+on `/ai`, `/data` and `/import/history`, as in step 5. Steps 6 to 8 stand
+on their one reading.
 
 1. **Every route at 1024 by 768, in light high contrast.** **Pass:** the
    dashboard's 7 cards all edged, the least 4.36:1 inside and 4.43
@@ -19996,7 +20033,14 @@ Light high contrast's borders read `--border-primary` `#6b7280`,
    tinted by `color-mix`, 24 such declarations in 12 stylesheets, for a
    follow-up issue. `/ai`'s two disabled stroked buttons (*Forget all*)
    draw their outline at Material's 12%, 1.27 and 1.33: disabled, and
-   exempt.
+   exempt. Read again in the second reading, after the fix: the donate
+   card shows one edge, its own border 1px `#6b7280` at 4.43:1 inside and
+   outside in light high contrast and 1px `#8f8f8f` at 5.79:1 in dark,
+   its `::after` off in both; outside high contrast its tinted border as
+   before, `#d4d2f2` and `#282a40`, 1.35 and 1.34; 712 by 160px in all
+   four palettes, so no box moved. `/reports`' tab strip in dark high
+   contrast: Material's divider 0, one line, the app's, 1px
+   `rgb(143, 143, 143)` at 5.15:1.
 6. **Four dialogs at 375 by 667:** the transaction form and the budget
    form, both to add, Export, and a delete confirm. **Pass:** in light
    high contrast each row 12px 16px, gap 8px, a column, its top line 1px
@@ -20051,7 +20095,14 @@ donate card.
 320 by 640 in the four palettes, and on Reports
 ([ADR 0245](ADR/0245-a-cards-look-is-materials-and-no-global-rule-ties-a-material-rule.md),
 [layout.md](layout.md), [dashboard.md](dashboard.md), #572, #643). A card
-is read by its radius, fill, border and shadow.
+is read by its radius, fill, border and shadow. The second reading read
+steps 2 and 3 at 1024 by 768 and step 6's Forecast card at 320 by 640
+again, and agrees with the first: the dashboard's 7 cards in one look in the four
+palettes, the stat rows 226.7 by 145 and 280 by 145; Spending Analysis's
+and Monthly Comparison's stat cards 16px beside 12px cards; the Forecast
+card's border 0px and radius 12px, its header 216.0px in a 248.0px card.
+It read step 4's nested stat card after the fix (below). Steps 1, 5 and
+the confirm of step 6 stand on their one reading.
 
 1. **The dashboard at 375 by 667.** **Pass:** 7 cards, 3 of them stat
    cards, in one look: a 16px radius, the fill `#f4f2fc` in light and
@@ -20073,7 +20124,15 @@ is read by its radius, fill, border and shadow.
    page: a 1px border `rgb(69, 70, 82)`, the fill `rgb(18, 19, 25)`, no
    shadow, 93px tall where raised it is 91, and it reads clearly. **Fixed
    on this branch:** the stat card takes an `appearance` input, raised by
-   default, and the insight card passes `outlined`.
+   default, and the insight card passes `outlined`. Read again in the
+   second reading, after the fix: Insights' 3 cards 16px and raised, and
+   the two nested stat cards outlined in the four palettes, each 93px
+   tall, a 16px radius, no shadow drawn (Material's layers of zero size)
+   and its `::after` 0 wide; the border 1px `#c5c5d4` in light (1.62 on
+   its own fill `#fbf8ff`, 1.54 on the parent's `#f4f2fc`), `#454652` in
+   dark (1.99 on `#121319`, 1.84 on `#1a1b22`), `#6b7280` in light high
+   contrast (4.6 and 4.36) and `#8f8f8f` in dark high contrast (5.73 and
+   5.31). The dashboard's three totals stay raised.
 5. **The radii, every route at 375 by 667 in light.** **Read:** the
    dashboard's 3 stat cards and 4 cards 16px; the household's 3 stat
    cards 16px; Spending Analysis's 3 stat cards 16px, its chart card and
@@ -20113,6 +20172,23 @@ text sizes 1 and 1.3, and on a transaction added and edited at 1024 by
 [accessibility.md](accessibility.md), [smart-search.md](smart-search.md),
 #569). A period segment's tick is read by its wrapper's width: Material
 renders a 0px wrapper in every segment, and the chosen one is 30px wider.
+Of the first reading, steps 2 and 9 may have been read out of view. The
+second reading read
+steps 1 to 3, 5, 6, 8 and 9 again, out of view, and agrees with the
+first: the pins in both places, their faces, a press filling an unpinned
+one and a second press putting it back, and in dark high contrast
+`rgb(121, 134, 203)` and `rgb(243, 244, 246)`; the eight chips, which
+stand on the Spending Patterns tab under the panel *Pattern history, 8
+months saved*, closed until its header is pressed, the tick moving from
+*Nov 2026* to *Sep 2026*, and at 1.3 the row 253 wide and 205 tall in a
+page 375 of 375; the period strip at 320px with the same figures, its
+scroller moving after each choice; at 1024px *This Month* 122.4px chosen
+and 92.4 not, *This Year* 109.7 and 79.7, and in Japanese at 1.3 a strip
+of 288 of 288px, 今月 90.6 and 60.6; the phone row's mark under *Reduce
+motion* seen 198 ms after the submit, for 1999 ms; and the table row's
+mark after a real edit with motion on, seen at 254 ms, for 1994 ms, the
+same box, ring and glyph. Steps 4 and 7, and the screenshots, stand on
+their one reading.
 
 1. **The pins on `/search-history`, at 375 by 667 in light.** Both icon
    fonts loaded (`document.fonts.check` true for each). **Pass:** a
@@ -20191,7 +20267,10 @@ renders a 0px wrapper in every segment, and the chosen one is 30px wider.
    for 2006 ms, the ring at 16.87:1. An unmarked row's first cell's
    `::after` is `none`. A screenshot, the class set again by hand after
    the two seconds: the ringed tick at the first cell's top-start corner,
-   above *Today*, covering no letter.
+   above *Today*, covering no letter. In the second reading a real
+   pointer hover over an unmarked row: the row matches `:hover`, its fill
+   turns `rgb(243, 244, 246)` from `rgb(251, 248, 255)`, and its first
+   cell's `::after` is `none`, no mark on hover.
 
 Not read: the mark in select mode, a marked row under the sticky select
 bar, and either list in right to left.
@@ -20217,7 +20296,22 @@ Traditional Chinese
 ([ADR 0249](ADR/0249-a-chart-has-a-name-a-table-of-its-points-and-a-second-cue-for-each-series.md),
 [forecast.md](forecast.md), [insights.md](insights.md),
 [accessibility.md](accessibility.md), #565). The tables were opened by
-their button; the keys of step 4 are real ones.
+their button; the keys of step 4 are real ones. Of the first reading,
+the readings at 1024px, steps 4 to 6 and step 1's probe, may have been
+taken out of view. The second reading read steps 1 to 3, 5 and 6 again,
+out of view, and agrees with the first: the four names in each language
+(*月別収入と支出* and *月收入與支出*, *カテゴリ別支出* and *各類別支出* among
+them); at 320 by 640 each table's rows and heads, Spending Analysis's
+region 208px wide of 286 in English, 289 in Japanese and 323 in
+Traditional Chinese, Forecast's of 342, 371 and 353, the page 320 of
+320px and the main column 312 of 312 with a table open; at 1024 by 768
+the regions 320px tall of 1245 and 1739, the rows for Dec 1, Dec 16 and
+Dec 31 and for Dec 1, 2026, Dec 23, 2026 and Jan 13, 2027 the tooltips'
+figures; the month column *Month*, *月* and *月份*, the fix holding; and
+the series' dashes, points, fills and edges. Spending Analysis's Dec 31
+expenses read $850,492.39 in the second reading: the run's second
+transaction had added $23.45 since the first. Step 4's keys, the
+horizon's change and the screenshots stand on their one reading.
 
 1. **The four canvases' names, at 320 by 640.** **Pass:** each has
    `role="img"`. Spending Analysis's, 216 by 300px, is named by its
@@ -20309,7 +20403,13 @@ are the journey's.
 ([ADR 0250](ADR/0250-a-dialogs-actions-share-one-look-and-one-row.md),
 [layout.md](layout.md), [onboarding.md](onboarding.md), #568). A row is
 read by its padding, gap, top line and direction; a button by its kind,
-height and margin.
+height and margin. The second reading read steps 2 to 7 again, out of
+view, 28 dialogs at 1024 by 768, none missed, and 27 at 320 by 640, the note's door missed on the
+phone as the first row holds no note, and agrees with the first: every
+row, kind, height, glyph, stack and width as below, in both languages,
+and the welcome replayed at 320px as in step 2. It also read the
+confirms' centred pair in Japanese: sign out 77.7px and delete all 74.1,
+*Delete Transaction* 59 as in English. Step 1 stands on its one reading.
 
 1. **The welcome on the first boot, at 1024 by 768 in light.** **Pass:**
    the pane 520px; the row 16px 24px, gap 8px, its line 1px, a row, the
@@ -20404,7 +20504,14 @@ from its own door and in a real window, is the journey's.
 and every dialog, and then against `main`
 ([ui-overflow.md](ui-overflow.md)). The probes are the audit's P1 and P2
 (`docs/ui-audit/tools/probes/p1-overflow.js` and `p2-clipped.js`). Each
-dialog was opened in English and the language set while it was open.
+dialog was opened in English and the language set while it was open. Of
+the first reading, step 3's `main` side was read out of view. The second
+reading read steps 1 and 2 again at 320 by 640, out of view, and agrees with the first: 16 routes
+clean in each language and the same two flagged; 21 dialogs clean and 6
+carrying only the `/transactions` page's tallies behind them; the note's
+door missed on the phone. Its swipe actions were clipped 19 times, as on
+`main`: the run's second transaction, added after the first reading's
+tally, is the one row more. Step 3 stands on its one reading.
 
 1. **Eighteen routes in each language.** **Pass:** 16 clean in each. The
    same two flagged in all three: `/transactions`, where P1 names the row
