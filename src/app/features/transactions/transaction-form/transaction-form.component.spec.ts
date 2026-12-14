@@ -3924,22 +3924,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     let notifications: jasmine.SpyObj<NotificationService>;
     let issue: () => void;
     let land: () => void;
-    /**
-     * Material's own action row rule, which this fixture lacks: no dialog
-     * container is in the page, so its sheet is not either, and the row would
-     * stand as an inline element no dialog ever shows.
-     */
-    let dialogRules: HTMLStyleElement;
-
     const cancel = () => el().querySelector('.cancel-button') as HTMLButtonElement;
-
-    beforeEach(() => {
-      dialogRules = document.createElement('style');
-      dialogRules.textContent = 'mat-dialog-actions.mat-mdc-dialog-actions { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; box-sizing: border-box; margin: 0; justify-content: flex-end; }';
-      document.body.appendChild(dialogRules);
-    });
-
-    afterEach(() => dialogRules.remove());
 
     /**
      * The form, filled, in en's words. Its write is held the way the service
@@ -4157,31 +4142,6 @@ describe('TransactionFormComponent, through its own template, its note lens and 
       expect(announcer.announce).not.toHaveBeenCalled();
     });
 
-    for (const locale of ['en', 'ja', 'tc'] as const) {
-      it(`keeps the waiting words whole inside the actions row of a 320 px dialog, in ${locale}`, () => {
-        open(false, { mode: 'add' }, locale);
-        const host = el();
-        host.style.display = 'block';
-        host.style.width = '320px';
-        host.style.fontFamily = "Verdana, 'DejaVu Sans', sans-serif";
-        host.style.setProperty('--mat-sys-label-large-font', "Verdana, 'DejaVu Sans', sans-serif");
-        press(submit());
-        issueWrite();
-
-        const row = (host.querySelector('mat-dialog-actions') as HTMLElement).getBoundingClientRect();
-        expect(submit().textContent?.trim()).toBe(catalogTranslator(locale, { strict: true })('common.savingWaiting'));
-        for (const button of [cancel(), submit()]) {
-          const box = button.getBoundingClientRect();
-          expect(box.left).withContext(`${button.textContent?.trim()}: left, px`).toBeGreaterThanOrEqual(row.left + 24 - 0.5);
-          expect(box.right).withContext(`${button.textContent?.trim()}: right, px`).toBeLessThanOrEqual(row.right - 24 + 0.5);
-          const words = (button.querySelector('.mdc-button__label') as HTMLElement).getBoundingClientRect();
-          expect(words.left).withContext(`${button.textContent?.trim()}: words' left, px`).toBeGreaterThanOrEqual(box.left);
-          expect(words.right).withContext(`${button.textContent?.trim()}: words' right, px`).toBeLessThanOrEqual(box.right);
-          expect(words.top).withContext(`${button.textContent?.trim()}: words' top, px`).toBeGreaterThanOrEqual(box.top);
-          expect(words.bottom).withContext(`${button.textContent?.trim()}: words' bottom, px`).toBeLessThanOrEqual(box.bottom);
-        }
-      });
-    }
   });
 
   describe('its action row, opened as a dialog: the row every form has', () => {
@@ -4295,7 +4255,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
       });
     }
 
-    it("stands as the budget and goal forms stand: the shared padding, Material's height and the end, and the same stack", async () => {
+    it("holds the values the budget and goal forms' cases hold, through the same helpers: the shared padding, a stroked way out and the same stack, with Material's height and the end", async () => {
       await readDialogActions(TransactionFormComponent, { ...dialogSize('form'), data: { mode: 'add' } }, container => {
         pinFace(container);
         const look = actionRowLook(container);
@@ -4323,15 +4283,36 @@ describe('TransactionFormComponent, through its own template, its note lens and 
       );
     });
 
+    /**
+     * The waiting words each catalog gives the submit, and whether, at 320px
+     * under the phone rule, they still sit on one line in Material's 40px
+     * button. en's run to two lines there, and the button grows to hold
+     * them, as the app lets every Material button do.
+     */
+    const WAITING_AT_320 = { en: 'two lines', ja: 'one line', tc: 'one line' } as const;
+
+    function waitForConnection(instance: TransactionFormComponent): void {
+      instance.isSubmitting.set(true);
+      (instance as unknown as { issued: WritableSignal<boolean> }).issued.set(true);
+    }
+
+    function expectWordsInside(look: ActionRowLook, name: string): void {
+      for (const button of buttonsOf(look)) {
+        const label = button.textContent?.trim();
+        const box = button.getBoundingClientRect();
+        const words = (button.querySelector('.mdc-button__label') as HTMLElement).getBoundingClientRect();
+        expect(words.left).withContext(`${name}: ${label}: words' left, px`).toBeGreaterThanOrEqual(box.left);
+        expect(words.right).withContext(`${name}: ${label}: words' right, px`).toBeLessThanOrEqual(box.right);
+        expect(words.top).withContext(`${name}: ${label}: words' top, px`).toBeGreaterThanOrEqual(box.top);
+        expect(words.bottom).withContext(`${name}: ${label}: words' bottom, px`).toBeLessThanOrEqual(box.bottom);
+      }
+    }
+
     for (const locale of ['en', 'ja', 'tc'] as const) {
-      it(`keeps the shared row while it waits for a connection, the spinner and the waiting words held inside the submit, wide, and stacked at 320px where the submit may grow past 40px to hold its words, in ${locale}`, async () => {
+      it(`keeps the shared row while it waits for a connection, the spinner and the waiting words held inside the submit, in ${locale}`, async () => {
         TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
         online.set(false);
         const words = catalogTranslator(locale, { strict: true })('common.savingWaiting');
-        const wait = (instance: TransactionFormComponent) => {
-          instance.isSubmitting.set(true);
-          (instance as unknown as { issued: WritableSignal<boolean> }).issued.set(true);
-        };
 
         await readDialogActions(
           TransactionFormComponent,
@@ -4342,26 +4323,41 @@ describe('TransactionFormComponent, through its own template, its note lens and 
             expectSharedRow(look, `waiting, ${locale}`);
             expectWordWideAtEnd(look, `waiting, ${locale}`);
             expectHeldWithin(look, `waiting, ${locale}`, words);
+            expectWordsInside(look, `waiting, ${locale}`);
           },
-          wait
+          waitForConnection
         );
+      });
+
+      const lines = WAITING_AT_320[locale];
+      it(`keeps the waiting words whole inside the stacked actions of a 320px dialog, on ${lines} in ${locale}: ${
+        lines === 'one line' ? "both buttons Material's 40px" : 'Close 40px, the submit grown past 40px to hold them'
+      }`, async () => {
+        TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+        online.set(false);
+        const words = catalogTranslator(locale, { strict: true })('common.savingWaiting');
 
         await readDialogActions(
           TransactionFormComponent,
           { width: '320px', data: { mode: 'add' } },
           container => {
             pinFace(container);
-            expectStacked(stackedLook(container), `waiting at 320px, ${locale}`);
-            const look = actionRowLook(container);
-            underPhoneRule(look.row, () => {
+            const name = `waiting at 320px, ${locale}`;
+            expectStacked(stackedLook(container), name);
+            underPhoneRule(actionRowLook(container).row, () => {
               const stacked = actionRowLook(container);
-              for (const button of stacked.buttons) {
-                expect(button.height).withContext(`waiting at 320px, ${locale}: ${button.text} is no shorter than Material's 40px`).toBeGreaterThanOrEqual(40 - 0.5);
+              const [close, submit] = stacked.buttons;
+              expect(close.height).withContext(`${name}: ${close.text}'s height`).toBeCloseTo(40, 0);
+              if (lines === 'one line') {
+                expect(submit.height).withContext(`${name}: ${submit.text}'s height`).toBeCloseTo(40, 0);
+              } else {
+                expect(submit.height).withContext(`${name}: ${submit.text} grows to hold two lines`).toBeGreaterThan(40 + 0.5);
               }
-              expectHeldWithin(stacked, `waiting at 320px, ${locale}`, words);
+              expectHeldWithin(stacked, name, words);
+              expectWordsInside(stacked, name);
             });
           },
-          wait
+          waitForConnection
         );
       });
     }
