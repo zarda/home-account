@@ -317,6 +317,31 @@ function typedConfirm(locale: Locale): ConfirmDialogData {
   };
 }
 
+/**
+ * The confirm a transaction's Delete opens, as `TransactionListComponent`
+ * gives it, for a row whose description is a URL: one word of a hundred
+ * characters and more, with no space to break at.
+ */
+function quotedUrlConfirm(): ConfirmDialogData {
+  const t = catalogTranslator('en', { strict: true });
+  return {
+    title: t('transactions.deleteTransaction'),
+    message:
+      'Are you sure you want to delete "https://example.com/billing/invoices/2026-07-03/subscription-renewal-annual-plan-reference-A1B2C3D4E5F6"?',
+    confirmLabel: t('common.delete'),
+    cancelLabel: t('common.cancel'),
+    confirmColor: 'warn',
+    icon: 'delete',
+  };
+}
+
+/** The box round the words of `el` as they are laid out, which a word that cannot break carries past `el`'s own box. */
+function wordsOf(el: HTMLElement): DOMRect {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  return range.getBoundingClientRect();
+}
+
 /** The height a 640px window leaves a dialog: the stylesheet's `min(90vh, 100dvh - 24px)`. */
 const PHONE_PANE_HEIGHT = 576;
 
@@ -524,6 +549,57 @@ describe("ConfirmDialogComponent, opened through MatDialog under the app's optio
         );
       }
     }
+  }
+
+  for (const width of PHONE_PANE_WIDTHS) {
+    it(
+      `breaks the long word of a message that quotes a URL, so the message's container has nothing to show sideways and the words end inside it on more than one line, in a ${width} by ${PHONE_PANE_HEIGHT} pane`,
+      async () => {
+        configure('en');
+        const { pane, content, message } = await open(quotedUrlConfirm(), { width, scale: 1 });
+        const room = content.getBoundingClientRect();
+
+        expect(pane.getBoundingClientRect().width).withContext("the pane's width").toBeCloseTo(width, 0);
+        expect(content.scrollWidth)
+          .withContext(`the message's container: ${content.scrollWidth} wide inside, ${content.clientWidth} shown`)
+          .toBeLessThanOrEqual(content.clientWidth + 1);
+        expect(message.getBoundingClientRect().right)
+          .withContext("the paragraph's right edge, inside its container's")
+          .toBeLessThanOrEqual(room.right + 0.5);
+        expect(wordsOf(message).right)
+          .withContext("the words' right edge, inside their container's")
+          .toBeLessThanOrEqual(room.right + 0.5);
+        expect(wordsOf(message).left)
+          .withContext("the words' left edge, inside their container's")
+          .toBeGreaterThanOrEqual(room.left - 0.5);
+        expect(wordsOf(message).height)
+          .withContext('the message, on more than one line')
+          .toBeGreaterThan(1.5 * parseFloat(getComputedStyle(message).lineHeight));
+      },
+      15000
+    );
+
+    it(
+      `gives a message that quotes a URL no region once its long word breaks and it fits: no tab stop, no role, no name, the two buttons the only stops and first focus on the first, in a ${width} by ${PHONE_PANE_HEIGHT} pane`,
+      async () => {
+        configure('en');
+        const opened = await open(quotedUrlConfirm(), { width, scale: 1 });
+        const { content, cancel, confirm } = opened;
+
+        expect(content.scrollHeight)
+          .withContext('the message, inside its container from top to bottom')
+          .toBeLessThanOrEqual(content.clientHeight + 1);
+        expect(regionOf(content))
+          .withContext("the container of a message that fits once it wraps")
+          .toEqual({ tabindex: null, role: null, labelledby: null });
+        expect(content.tabIndex).withContext('no tab stop').toBe(-1);
+        expect(tabStops(opened))
+          .withContext('the tab stops, in order')
+          .toEqual([cancel.textContent!.trim(), confirm.textContent!.trim()]);
+        expect(document.activeElement).withContext('first focus, on the first button').toBe(cancel);
+      },
+      15000
+    );
   }
 
   it('gives a short message no region in the default pane: no tab stop, no role, no name, and one tab stop fewer than a confirm whose message scrolls (pin)', async () => {
