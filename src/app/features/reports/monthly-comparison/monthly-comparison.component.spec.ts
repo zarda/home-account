@@ -866,9 +866,9 @@ describe('MonthlyComparisonComponent, through its own template', () => {
     }
   });
 
-  it('gives the Monthly Details table no tab stop, no role and no name in a 1024px host, where it fits, and takes no key there; the same table becomes a region when the host narrows to 287px and gives that up when it widens', async () => {
+  it('gives the Monthly Details table no tab stop, no role and no name in a 1280px host, where it fits in the widest face a run draws it in, and takes no key there; the same table becomes a region when the host narrows to 287px and gives that up when it widens', async () => {
     const host = el();
-    host.style.width = '1024px';
+    host.style.width = '1280px';
     document.body.appendChild(host);
     try {
       render(mockTransactionSet);
@@ -876,7 +876,7 @@ describe('MonthlyComparisonComponent, through its own template', () => {
       const scroller = host.querySelector('.table-container') as HTMLElement;
       const given = () => ['tabindex', 'role', 'aria-labelledby'].map(name => scroller.getAttribute(name));
 
-      expect(host.getBoundingClientRect().width).withContext("the host's own width, whatever the window's").toBe(1024);
+      expect(host.getBoundingClientRect().width).withContext("the host's own width, whatever the window's").toBe(1280);
       expect(scroller.scrollWidth).withContext('the table, inside its container').toBeLessThanOrEqual(scroller.clientWidth);
       expect(given()).withContext('at the first render').toEqual([null, null, null]);
       expect(scroller.tabIndex).withContext('no tab stop').toBe(-1);
@@ -894,7 +894,7 @@ describe('MonthlyComparisonComponent, through its own template', () => {
       expect(scroller.scrollWidth).withContext('at 287px the table runs past its container').toBeGreaterThan(scroller.clientWidth + 1);
       expect(given()).withContext('narrowed to 287px').toEqual(['0', 'region', 'monthly-details-title']);
 
-      host.style.width = '1024px';
+      host.style.width = '1280px';
       await afterTwoFrames();
       expect(given()).withContext('widened again').toEqual([null, null, null]);
     } finally {
