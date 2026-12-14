@@ -31,6 +31,10 @@ import {
   summarizeViolations,
   withTheme,
   expectStandsAtShellEdge,
+  PALETTES,
+  inPalette,
+  paintedBackground,
+  withAppCascade,
 } from '../../../core/services/testing';
 import { DEFAULT_LLM_PROVIDER_PREFERENCES, ProviderSecrets } from '../../../models';
 import { LLM_PROVIDERS } from '../../../core/config/llm-providers';
@@ -223,6 +227,36 @@ describe('AiSettingsPageComponent', () => {
         expect(violations.filter(line => line.startsWith('button-name'))).withContext(locale).toEqual([]);
       });
     }
+  });
+
+  describe('its edges under high contrast (real template)', () => {
+    it("draws a provider card's border and the auto-sync row's rule at 3:1 in both high-contrast palettes", () => {
+      const page = fixture.nativeElement as HTMLElement;
+      expect(page.querySelectorAll('.info-row').length).withContext('the info rows are there').toBeGreaterThan(0);
+      expect(page.querySelectorAll('.info-row:not(:last-child)').length)
+        .withContext("each info row is its card's only row, so none draws the rule a row above another draws")
+        .toBe(0);
+      const edges = [
+        ['a provider card', '.provider-card', 'border-top-color'],
+        ["the auto-sync row's rule", '.auto-sync-row', 'border-top-color'],
+      ] as const;
+      withAppCascade(() => {
+        for (const { name, classes } of PALETTES.filter(palette => palette.classes.includes('high-contrast'))) {
+          inPalette(classes, () => {
+            for (const [label, selector, property] of edges) {
+              const node = page.querySelector<HTMLElement>(selector);
+              expect(node).withContext(`${name}: ${label}`).not.toBeNull();
+              if (!node) continue;
+              const edge = channels(getComputedStyle(node).getPropertyValue(property));
+              expect(edge.alpha).withContext(`${name}: ${label} is opaque`).toBe(1);
+              expect(ratio(edge.rgb, paintedBackground(node)))
+                .withContext(`${name}: ${label} against the surface under it`)
+                .toBeGreaterThanOrEqual(3);
+            }
+          });
+        }
+      });
+    });
   });
 
   describe('RAG insights level', () => {
