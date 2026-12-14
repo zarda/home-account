@@ -67,6 +67,12 @@
             [options]="chartOptions()"
           ></canvas>
         </div>
+
+        <app-chart-data-table
+          [caption]="'reports.incomeVsExpensesTrend' | translate"
+          [columns]="tableColumns()"
+          [rows]="tableRows()"
+        />
       </mat-card-content>
     </mat-card>
 

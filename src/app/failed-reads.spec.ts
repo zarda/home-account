@@ -786,7 +786,7 @@ describe("A period's read that fails at its listener (#564)", () => {
       expect(document.activeElement).withContext('focus').toBe(landing);
     });
 
-    it("hands focus to the tab's label on Retry when the body it loaded has no control", async () => {
+    it("hands focus to the analysis's table toggle on Retry, the first control the body it loaded has", async () => {
       const first = line(thisMonth());
       mount(ReportsComponent);
       fail(first, 'unavailable');
@@ -798,7 +798,7 @@ describe("A period's read that fails at its listener (#564)", () => {
       await landed();
 
       expect(body().querySelector('app-spending-analysis')).withContext('the analysis').not.toBeNull();
-      expect(document.activeElement).withContext('focus').toBe(tabs()[0]);
+      expect(document.activeElement).withContext('focus').toBe(body().querySelector('app-chart-data-table button'));
     });
 
     /**

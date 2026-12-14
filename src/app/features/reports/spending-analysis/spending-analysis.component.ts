@@ -7,6 +7,7 @@ import { BaseChartDirective } from 'ng2-charts';
 import { ChartConfiguration, ChartData } from 'chart.js';
 
 import { CATEGORY_FALLBACK_COLOR, Transaction, Category } from '../../../models';
+import { ChartDataTableComponent, ChartTableRow } from '../../../shared/components/chart-data-table/chart-data-table.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { StatCardComponent } from '../../../shared/components/stat-card/stat-card.component';
 import { CategoryChipComponent } from '../../../shared/components/category-chip/category-chip.component';
@@ -44,6 +45,7 @@ let nextChartTitleId = 0;
     MatCardModule,
     MatIconModule,
     BaseChartDirective,
+    ChartDataTableComponent,
     EmptyStateComponent,
     LocaleCurrencyPipe,
     LocaleNumberPipe,
@@ -378,6 +380,42 @@ export class SpendingAnalysisComponent {
       labels: data.map(d => d.month),
       datasets,
     };
+  });
+
+  /**
+   * The table's column heads: the axis's own unit first (the day or the
+   * month), then income and total expenses, and the savings rate only where
+   * the chart draws that series.
+   */
+  readonly tableColumns = computed(() => {
+    const t = (key: string) => this.translationService.t(key);
+    return [
+      t(this.granularity() === 'day' ? 'common.date' : 'common.month'),
+      t('common.income'),
+      t('common.totalExpenses'),
+      ...(this.showSavingsSeries() ? [t('reports.savingsRate')] : [])
+    ];
+  });
+
+  /**
+   * The chart's points as table rows, from the trend the chart plots: one
+   * per day or month, headed by the axis's own label, with income and total
+   * expenses in the reader's currency and, where the chart draws it, the
+   * savings rate to one decimal as its tooltip shows it. A month the chart
+   * leaves a gap for has an empty cell.
+   */
+  readonly tableRows = computed((): ChartTableRow[] => {
+    const currency = this._currency();
+    const money = (value: number) => this.currencyService.formatCurrency(value, currency);
+    const rates = this.showSavingsSeries() ? this.monthlySavingsRates() : null;
+    return this.trendData().map((point, i) => {
+      const cells: (string | null)[] = [money(point.income), money(point.expense)];
+      if (rates) {
+        const rate = rates[i];
+        cells.push(rate === null ? null : `${rate.toFixed(1)}%`);
+      }
+      return { header: point.month, cells };
+    });
   });
 
   /** Ordinary least-squares slope over arbitrary (x, y) points. */
