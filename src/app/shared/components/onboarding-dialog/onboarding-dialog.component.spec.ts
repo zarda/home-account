@@ -225,4 +225,70 @@ describe('OnboardingDialogComponent', () => {
       expectNotStacked(stackedLook(container), 'the welcome');
     });
   });
+
+  describe('one filled button a step (real template)', () => {
+    const kindOf = (button: HTMLElement): string =>
+      button.classList.contains('mat-mdc-unelevated-button')
+        ? 'filled'
+        : button.classList.contains('mat-mdc-outlined-button')
+          ? 'stroked'
+          : button.classList.contains('mat-mdc-button')
+            ? 'text'
+            : 'other';
+
+    const buttons = (): HTMLButtonElement[] =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button.mat-mdc-button-base'));
+
+    const kindsByClass = (): Record<string, string> => {
+      const found: Record<string, string> = {};
+      for (const button of buttons()) {
+        const name = ['next-action', 'done-action', 'back-action', 'skip-action', 'start-add', 'start-scan'].find(c =>
+          button.classList.contains(c)
+        );
+        if (name) found[name] = kindOf(button);
+      }
+      return found;
+    };
+
+    const filled = (): string[] => buttons().filter(button => kindOf(button) === 'filled').map(button => button.className);
+
+    function goTo(step: number): void {
+      while (component.step() < step) component.next();
+      fixture.detectChanges();
+    }
+
+    it('holds Next as the one filled button on the first step', () => {
+      expect(filled().length).withContext('filled buttons on the first step').toBe(1);
+      expect(kindsByClass()).toEqual({ 'next-action': 'filled', 'skip-action': 'text' });
+    });
+
+    it('holds Next as the one filled button on the middle step', () => {
+      goTo(1);
+      expect(filled().length).withContext('filled buttons on the middle step').toBe(1);
+      expect(kindsByClass()).toEqual({ 'next-action': 'filled', 'back-action': 'text', 'skip-action': 'text' });
+    });
+
+    it('holds Add a transaction as the one filled button on the last step, Done stroked beside it', () => {
+      goTo(2);
+      expect(filled().length).withContext('filled buttons on the last step').toBe(1);
+      expect(kindsByClass()).toEqual({
+        'start-add': 'filled',
+        'start-scan': 'stroked',
+        'back-action': 'text',
+        'done-action': 'stroked',
+      });
+    });
+
+    it('keeps the last step in the same order of focus and Done under the same words', () => {
+      goTo(2);
+      const element: HTMLElement = fixture.nativeElement;
+      const names = ['start-add', 'start-scan', 'back-action', 'done-action'];
+      const order = Array.from(element.querySelectorAll<HTMLElement>('button:not([disabled])')).map(
+        button => names.find(c => button.classList.contains(c)) ?? (button.closest('app-dialog-header') ? 'close' : 'other')
+      );
+      expect(order).toEqual(['close', 'start-add', 'start-scan', 'back-action', 'done-action']);
+      const done = element.querySelector('.done-action');
+      expect(done?.textContent?.trim()).toBe('common.done');
+    });
+  });
 });
