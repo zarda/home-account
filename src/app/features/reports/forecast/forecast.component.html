@@ -1,4 +1,4 @@
-<mat-card class="forecast-card elevation-card">
+<mat-card class="forecast-card">
   <mat-card-content>
     @if (loadFailed()) {
       <app-load-failed [message]="'reports.forecastLoadFailed' | translate" (retry)="retry()" />

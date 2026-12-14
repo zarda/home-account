@@ -683,8 +683,8 @@ describe('RecurringListComponent, through its own template', () => {
   describe("a row's label, amount and controls at a row's width, in the words and figures a reader sees", () => {
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
 
-    /** The list's width less a row's content: the card's border, its content padding and the row's padding, on both sides. */
-    const ROW_INSET_PX = 58;
+    /** The list's width less a row's content: the card's content padding and the row's padding, on both sides; the card draws no border. */
+    const ROW_INSET_PX = 56;
 
     /** A declared rent and two detected payments, the three rows a case lays out unless it names its own. */
     const PAYMENTS = [

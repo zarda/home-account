@@ -6,7 +6,7 @@
  * Budgets' Goals tab. Whichever segment is checked, each segment's label is
  * laid inside its segment and its group clips nothing; the pair's and the
  * goal form's labels sit on one line. The Forecast's three labels, in the
- * face the runner measures in, take two lines each in the 214px row a 320px
+ * face the runner measures in, take two lines each in the 216px row a 320px
  * window gives them, which the row's container rule lets them do, so theirs
  * are held to splitting no word, as the Forecast's unit spec holds them.
  *
@@ -100,10 +100,9 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
   const PAGE_WIDTH = 280;
   /**
    * The Forecast's header row in that page: the tab's 248px content less 16px
-   * of padding a side and the 1px border the card carries in a spec's page,
-   * where the app's own row is 216px; the row its unit spec holds.
+   * of padding a side; the row its unit spec holds.
    */
-  const FORECAST_ROW_WIDTH = 214;
+  const FORECAST_ROW_WIDTH = 216;
   /** A dialog's pane in a 320px window, which a phone gives its whole width. */
   const PANE_WIDTH = 320;
 
