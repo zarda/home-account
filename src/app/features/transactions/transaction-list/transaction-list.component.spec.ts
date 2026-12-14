@@ -2724,10 +2724,11 @@ describe('TransactionListComponent the row a save lands on, marked still where m
         .map(({ rule }) => rule);
     };
 
-    it('gives each list one rule for it, outside any motion query, and the row never marked none', async () => {
+    it('gives each list one rule for it outside the @supports block, outside any motion query, and the row never marked none', async () => {
       await render(false);
       const sheet = styleRules();
-      const named = (pattern: RegExp) => sheet.filter(({ rule }) => pattern.test(rule.selectorText));
+      const named = (pattern: RegExp) =>
+        sheet.filter(({ rule }) => pattern.test(rule.selectorText) && !(rule.parentRule instanceof CSSSupportsRule));
       const phone = named(/^app-transaction-row\.row-highlight\[_ngcontent-[^\]]+\]::after$/);
       const table = named(/^tr\.row-highlight\[_ngcontent-[^\]]+\] > td\[_ngcontent-[^\]]+\]:first-child::after$/);
       expect(phone.length).withContext('the phone list rule').toBe(1);

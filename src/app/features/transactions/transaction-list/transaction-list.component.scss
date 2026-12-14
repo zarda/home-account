@@ -119,7 +119,7 @@ app-transaction-row.row-selected::before,
 }
 
 @mixin saved-row-tick {
-  content: '\2713\FE0E' / '';
+  content: '\2713\FE0E';
   position: absolute;
   z-index: 2;
   inset-block-start: 2px;
@@ -138,6 +138,10 @@ app-transaction-row.row-selected::before,
   font-weight: 700;
   line-height: 1;
   pointer-events: none;
+
+  @supports (content: 'x' / '') {
+    content: '\2713\FE0E' / '';
+  }
 }
 
 app-transaction-row.row-highlight,
