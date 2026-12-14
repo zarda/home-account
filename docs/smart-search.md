@@ -251,8 +251,10 @@ than a copy. The description line returns after a refresh.
 ## Known gaps
 
 - The question's label has been read by specs alone: no screen reader has
-  listened to the box's name and description, high contrast was not read
-  for the label, and no emulator case opens the dialog. English at text
+  listened to the box's name and description, and high contrast was not
+  read for the label. One emulator case opens the dialog from the header
+  and reads the label and the box's name, in English at text size 1, and
+  not the box's description. English at text
   size 1.3 fits one line of a 272px body by 16px in the pinned face, so a
   wider face puts it on two. Two Smart Search dialogs open at once would
   share the label's two ids; the dialog is modal and nothing opens a second

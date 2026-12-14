@@ -288,7 +288,7 @@ known: a 320px window, and a short one.
 
 ### Where it is held
 
-All eight cases are in
+The eight unit cases are in
 `src/app/features/transactions/transaction-filters/transaction-filters.component.spec.ts`,
 describe *where each Custom picker opens, against Custom (real
 template)*, which stands right after the focus describe (`679d79d5`).
@@ -393,6 +393,24 @@ and 151 in the page's. `npm run build` passed.
    the precondition, `Expected 404 to be less than or equal 397.`, and
    then on `Expected 43 to be close to 50, 0.`: the calendar is pushed
    7px up over *Custom*.
+
+**On the emulators.**
+`src/app/features/transactions/transaction-overflow.smoke.spec.ts`,
+*opens each of Custom's three pickers under Custom on the real page, the
+pane's top on Custom's foot and its left edge on Custom's, with the shell
+lifted until Custom stands at the window's top, where a window this short
+has a calendar's room*. On `/transactions?showAll=true` over the file's
+61 rows, in English, each picker is opened as the unit cases open it,
+Enter on *Custom* and Enter on the entry. The overlay's own room test
+comes first, on both axes, as two preconditions. Then the pane's top is
+on *Custom*'s foot, its left edge on *Custom*'s, its right edge inside
+the window, and it is not at 0, 0; and once its backdrop has closed it,
+focus is back on *Custom* and the page has not scrolled. It read *Custom*
+at 260.34, 0, 105.2 by 40 and the pane at 260.34, 40, 296 by 354, in a
+window of 748 by 413. With the inline `display: none` back on the three
+inputs it failed, on the same three lines for each picker, the first
+`the day picker: the pane's top, on Custom's foot (pane 0,0 296x354; Custom 260.34375,0 105.203125x40; window 748x413): Expected 0 to be close to 40, 0.`
+The file ran 5 of 5, where it had held 4.
 
 ## What was rejected
 
@@ -557,6 +575,25 @@ the 712px card and 200px in the 280px one.
   form; the amendment put the CDK's test in their place and corrected
   one JSDoc.
 - **The `fix:` commit carries no spec.** No assertion that stood moved.
+- **The emulator case lifts the shell; it does not scroll the page.**
+  First written with the page scrolled until *Custom*'s top was the
+  window's, it failed with
+  `the day picker: the pane's top, on Custom's foot (pane 260.34375,43 296x354; Custom 260.34375,175 105.203125x40; window 748x413): Expected 43 to be close to 215, 0.`
+  `.main-container` has a `scroll-padding-top` of the header's 64px and
+  the top inset, so focus on a control lying in the band the header
+  covers scrolls the page to bring it out, and the menu's close and the
+  picker's hand-back both focus *Custom*. From where *Custom* then rests
+  a 354px calendar has no room under it in Karma's 413px window, and
+  Material pushes it up to 43px, the push mutation 5 read. So the case
+  sets `transform: translateY(…)` on
+  `app-main-layout`, which moves the header, the page and everything
+  fixed inside the shell together, as a taller window cut at its top
+  would show them. The overlay stands outside the shell and is placed
+  against the real window. The case's title says so.
+- **The emulator case runs at Karma's own 756px window, not at a phone's
+  breakpoint**, and holds the left edge with the window's room as a
+  stated precondition. At a phone's width the two left edges cannot agree
+  (*Known gaps*).
 - **The issue's first criterion is the browser's.** It asks for each
   calendar under *Custom* at 1024px and at 320px, read after a
   screenshot. No browser has read it yet, and at 320px "under *Custom*"
@@ -597,7 +634,11 @@ the 712px card and 200px in the 280px one.
   above.** Wherever *Custom*'s foot and 370px pass the window's height, a
   phone held sideways for one, the calendar does not fit under the
   button. That is Material's behaviour, the same for every anchored
-  picker in the app, and nothing here changes it.
+  picker in the app, and nothing here changes it. On the real page
+  against the emulators, unscrolled and at Karma's 756px of width,
+  *Custom*'s foot rests at 202px, and at 215px at a phone's breakpoint;
+  by that sum, not by a reading, a window 568px tall has no room under it
+  either.
 - **Nothing holds `flex-shrink: 0` on the anchor, and nothing can**
   (mutation 3). The anchor's automatic minimum width is its content's,
   and its one child in flow is a button that neither wraps nor shrinks,
@@ -634,19 +675,14 @@ the 712px card and 200px in the 280px one.
 - **Not read:** a real Tab through the toolbar, the browser's
   accessibility tree, a screen reader, WebKit, and the Linux runner's
   face. The cases assert relations between boxes and no width of a word,
-  but none has run on the runner. `npm run test:ci` and the smoke specs
-  were not run for this change.
+  but none has run on the runner. `npm run test:ci` and `npm run smoke`
+  have since run whole, over the tree of `cd4465c9`: 13533 of 13533 and
+  1001 of 1001.
 - **What only a browser reads.** No spec reads a calendar in a real
   window of 1024px or of 320px, in the app's own shell and face, at the
-  page's own scroll position. `transaction-overflow.smoke.spec.ts` holds
-  no case for the pickers at this commit; the emulator run is to add
-  one, on the real `/transactions`. And the browser run is to read each
+  page's own scroll position. `transaction-overflow.smoke.spec.ts` now
+  holds one case for the pickers, on the real `/transactions`, in Karma's
+  window and with the shell lifted. And the browser run is to read each
   of the three at 1024px and at 320px after a screenshot, with Escape
   and a pick handing focus back to *Custom*, as journey 171 of
   [../e2e.md](../e2e.md).
-- **The reference pages do not describe this yet.**
-  [../dashboard.md](../dashboard.md#the-period-selector-and-its-chip)
-  says where the selector's pickers open and names neither the filters
-  nor the partial, and [../accessibility.md](../accessibility.md) still
-  says the filters' *Custom* pickers hang from hidden inputs. They stand
-  until the reference pages are brought up to date.

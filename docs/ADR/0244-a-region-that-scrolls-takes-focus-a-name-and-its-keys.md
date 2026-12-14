@@ -769,6 +769,66 @@ in the whole suite.
 13531 of 13531: the 13478 before this record and 53 more, 41 for the
 dialog's region (13 and 28) and 12 for the keys (8, 3 and 1).
 
+**Focus after a Retry, 2 cases**, in `src/app/failed-reads.spec.ts`
+(`facde241`), describe *A period's read that fails at its listener
+(#564)*, *under Reports*:
+
+- *hands focus to Monthly Details' scroll region on Retry in a page too
+  narrow for the table, where the region is the body's first control*.
+  In a 320px host the table runs past its container, the container
+  carries `tabindex="0"` and is the first control in the tab's body, and
+  focus is on it.
+- *hands focus to the Monthly tab's label on Retry in a page the table
+  fits, where its container is no tab stop and the body has no control*.
+  In a 1100px host the container has no `tabindex`, and focus is on the
+  tab's label.
+
+Both passed with the product code as it stood. In the narrow page the
+container is already a tab stop when the focus helper looks, though the
+directive's hook and the helper's run in the same phase of one render:
+Angular 22.2.7 adds a view's render hooks to its ordered set at the end
+of that view's own refresh, children before parents
+(`addAfterRenderSequencesForView`, at the end of `refreshView`). The
+directive's hook belongs to the view that holds the container and the
+helper's to the view that holds the Reports host, so the directive
+measures first. Two mutations, each put back. With the directive's first
+measure moved to the later `read` phase the first case failed, focus on
+the tab's label where the container was expected. With Monthly's
+template back at three fixed attributes the second failed with
+`the container, a tab stop: Expected true to be false.` The file ran 74
+of 74, and `npm run test:ci` 13533 of 13533 over the tree of `cd4465c9`.
+
+**On the emulators, 2 cases.**
+
+- `src/app/dialog-sizes.smoke.spec.ts`, *scrolls the message of each of
+  the account deletion's two confirms as a tab stop named by the title,
+  first focus on the first button, in a 288 by 576 pane opened from
+  /data, and leaves the account and its data in the emulator once both
+  are cancelled*. A profile and one row are seeded and *Delete Account*
+  pressed on the real `/data`. For the backup offer and then the
+  warning: first focus is on the first button, the pane is 288px wide
+  and no taller than its cap, the message scrolls in a tab stop and
+  region named by the title, the region stands before the buttons in
+  the tab order, focus is still on the first button, and axe's
+  `scrollable-region-focusable` finds nothing. Both are then cancelled,
+  and the emulator still holds the signed-in account, its profile and
+  its one row. With `[appScrollRegion]` taken off the dialog's
+  `mat-dialog-content` it failed for both confirms, with
+  `the message's container, a tab stop: Expected -1 to be 0.` and axe's
+  `Expected $.length = 1 to equal 0.`
+- `src/app/phone-rows.smoke.spec.ts`, *moves Monthly Details to its far
+  edge on a dispatched End and back on a dispatched Home, each keydown
+  coming back cancelled, on /reports?tab=monthly over three seeded
+  months in a 280px page at a phone's breakpoint*. Rows are seeded in
+  the two months before this one and the three-month period chosen by a
+  click. The table has three rows with the seeded figures, and its
+  container is a region named by the card's title that overflows
+  sideways only. End comes back `defaultPrevented` with `scrollLeft` at
+  the far end and *Balance* in view, and Home likewise at 0 with *Month*
+  in view. With `event.preventDefault()` out of the directive it failed
+  with `End, cancelled: Expected false to be true.` and
+  `Home, cancelled: Expected false to be true.`
+
 ### What was read
 
 Every figure here was read in Karma, in Chrome Headless, in a window of
@@ -954,9 +1014,19 @@ and `scrollWidth - clientWidth` reads 595. The figure in the app, 300 at
   size, in any face.
 - **The pane is sized through the overlay container's
   `--dialog-width-standard` and `--dialog-max-width`, and
-  `maxHeight: '576px'` in the open config.** The lint guard of 0211
-  refuses a width in an `.open(...)` literal, in specs too, and Karma's
-  window is 413px tall, so the stylesheet's own cap would give 371.69px.
+  `maxHeight: '576px'` in the open config.** The two variables are the
+  ones a pane reads its width from, laid on the overlay container as the
+  phone rule lays them on the root, and Karma's window is 413px tall, so
+  the stylesheet's own cap would give 371.69px. The lint guard of 0211,
+  which refuses a width in an `.open(...)` literal, covers product code
+  and not specs.
+- **The emulator case opens the confirms through the app's own call**,
+  so it has no open config to set. It lays the 576px cap on the pane's
+  inline `max-height` once the app has opened it, and the pane's width
+  through the same two variables. *Both cancelled* is *Continue without
+  backup* on the backup offer, its cancel answer, which leads on to the
+  warning, and then *Cancel* on the warning: Escape on the first would
+  end the flow before the second confirm opened.
 - **A helper was added to `focus-indicator.ts`**, `outlineClippedBy`,
   with `clippersOf`'s loop moved into a `cutBy` both share.
 - **The id is followed by an effect**, since the dialog's is an input of
@@ -1048,22 +1118,12 @@ Four findings on the way changed a case or the probe:
   `MatDialogTitle` exports itself and carries an id, and the title's id
   is what names the dialog. The dialog's cases open Material's real
   dialog, so a release that changed one of these fails them.
-- **The reference pages do not describe this yet.**
-  [../accessibility.md](../accessibility.md) has no passage on a region
-  that scrolls; [../account-deletion.md](../account-deletion.md) says
-  nothing of its confirms' region;
-  [../testing.md](../testing.md#one-helper-per-job) gives `pressKey`'s
-  keys as Enter, Space and End, and has no row for `outlineClippedBy`
-  and none for the directive's spec. They stand until the reference
-  pages are brought up to date.
-- **The audit's ledger reads as filed.** Its row A02's re-read cell, its
-  rows R2-j132b-4, D2-j132c-1 and R2-j132c-1, and its drafts F54 and F55
-  still describe a container with three fixed attributes, an End that
-  scrolls the page and two dialogs that fail axe.
-- **The emulator run and the browser run are still to come.**
-  `dialog-sizes.smoke.spec.ts` and `phone-rows.smoke.spec.ts` hold no
-  case for either region at this commit; the emulator run is to add the
-  deletion's two confirms from the real `/data` page, and End and Home
-  on the real Monthly tab. And the browser run is to read the dialogs
+- **The browser run is still to come.** `dialog-sizes.smoke.spec.ts` and
+  `phone-rows.smoke.spec.ts` now hold a case for each region, the
+  deletion's two confirms from the real `/data` page and End and Home on
+  the real Monthly tab. Their keys are dispatched, the pane and the page
+  are held to their widths, and Karma's window stays 756 by 413: for the
+  Monthly tab a phone is a matched breakpoint and a 280px page, not a
+  window. And the browser run is to read the dialogs
   and the table with real keys, its pane in view, as journeys 173 and
   174 of [../e2e.md](../e2e.md).

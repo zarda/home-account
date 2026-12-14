@@ -225,7 +225,7 @@ notice each read the gap at 8px.
 
 ### Where it is held
 
-All seven cases are in
+The seven unit cases are in
 `src/app/shared/layout/main-layout/main-layout.component.spec.ts`, describe
 *MainLayoutComponent, its real bottom nav under a notice on a phone*: the
 real shell, its real bar and a notice on Material's real snack bar, raised
@@ -310,6 +310,25 @@ four other unit specs that raise a real notice under the global sheet,
 `notification.service.spec.ts`, `pending-delete.service.spec.ts`,
 `no-motion.spec.ts` and `transaction-list.component.spec.ts`, ran 420 of
 420.
+
+**On the emulators.**
+`src/app/features/transactions/delete-undo.smoke.spec.ts`, *keeps the
+notice for a deleted row named by a long URL, and its Undo, inside a 320px
+window on a phone's page, where a tap where Undo stands brings the row
+back*. The case seeds a row whose description is a long URL, opens
+`/transactions?showAll=true` in the real shell with the bottom bar shown,
+and deletes the row by the keyboard through the real confirm. With the
+notice's overlay wrapper held to 320px, as the unit case holds it, the
+label takes more than one line, the notice and its *Undo* end inside the
+wrapper, and the element at *Undo*'s centre is *Undo*. The row's document
+is still in the emulator while the notice stands, a click where that tap
+landed brings the row back to the list, and the document is still there
+once the waiting delete has been flushed. With `overflow-wrap: normal` put
+back on the label it failed with
+`the notice's right edge, inside the window's: Expected 415.734375 to be less than or equal 320.`
+and
+`a tap at the centre of Undo, which lands on div.main-container.with-bottom-nav: Expected false to be true.`
+The file ran 10 of 10, where it had held 9.
 
 ## What was rejected
 
@@ -408,6 +427,15 @@ four other unit specs that raise a real notice under the global sheet,
   wider than tall would. The issue reasoned that defect from the code, and
   its fix has been read the same way so far. These are the browser run's to
   read, as journey 166 of [../e2e.md](../e2e.md).
+- **The emulator case's phone is a breakpoint and a held width, not a
+  window.** A stand-in for the CDK's `MediaMatcher` answers as a 320px
+  window would, so the shell shows its bar and Material marks the notice's
+  pane as a handset's, and the notice's overlay wrapper is held to 320px;
+  Karma's window stays 756 by 413. `vw` reads Karma's window there as in
+  the unit cases, so the case shows the break and the tap, and neither the
+  cap nor the floor. Its words are the English catalog's, laid through the
+  real `TranslationService` since the run serves no catalog, in the pinned
+  face.
 - **A long notice takes more of a short window.** Four lines and 108px at
   320px in the pinned face, and more for longer words. Material stops the
   label at half the window's height and scrolls it from there

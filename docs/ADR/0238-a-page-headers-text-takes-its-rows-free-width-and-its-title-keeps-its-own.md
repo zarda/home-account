@@ -233,7 +233,7 @@ In `household.component.scss`, `align-self: stretch` stands where
 
 ### Where it is held
 
-Twenty-one new cases, in two specs. They assert relations, the sizes
+Twenty-one new unit cases, in two specs. They assert relations, the sizes
 their own host sets, and heights that follow from set line heights; no
 case gives a figure for a word's width, and one box is compared with
 another to within half a pixel.
@@ -361,6 +361,23 @@ Transactions' specs, `add-affordance.spec.ts` and
 `phrase-breaks.spec.ts`, 505 of 505. The seventeen other unit specs that
 render the real header or read it ran 1172 of 1172. No value an older
 case pins moved.
+
+**On the emulators.** `src/app/phone-rows.smoke.spec.ts`, *makes the
+household switcher as wide as its column, the whole of the header, in a
+280px page over a seeded household, in the keys this run renders and in
+English*. A household is made through `HouseholdService` and `/household`
+opened in the real shell, the page held to 280px. Twice, in the keys the
+run renders and then in the English catalog's words, the header's row is
+280px, its text column is as wide as the row, and the switcher is as wide
+as the column and starts where it does. Without `align-self: stretch` on
+`.household-switcher` it failed with
+`in keys: the switcher, px, against its column's: Expected 138.90625 to be close to 280, 0.`
+Against the stylesheets as they stood before the change the reading in
+keys failed with
+`in keys: the header's text column, px, against its row's: Expected 202.296875 to be close to 280, 0.`
+and the English one passed: the English subtitle wraps and fills the
+column either way, and a key is one short word, which is why the case
+reads both.
 
 ### What was read
 
@@ -592,10 +609,14 @@ actions.
 - **A word wider than the row still runs past it.** The eighth case holds
   the block and what is projected under it, not the word: its title of
   forty letters is wider than the row before and after.
-- **No emulator case reads the switcher's width at this commit**, and the
-  emulator specs were not run for it. `app.smoke.spec.ts` reads where
-  the first drawn child of `.page-header-main` starts on every page it
-  opens; no reading here moved a part across.
+- **The emulator case reads one column, in the member view, in keys and
+  in English.** The run serves no catalog, so ja and tc, where the field
+  fell short, are not read against the emulators; the reading in keys,
+  whose subtitle is one short word, is the one that fails on the old
+  stylesheets. The page is held to 280px in Karma's 756px window, and the
+  setup view is not opened. `app.smoke.spec.ts` reads where the first
+  drawn child of `.page-header-main` starts on every page it opens; no
+  reading here moved a part across.
 - **The runner's face has not read these cases.** They assert relations
   and heights that follow from set line heights. ja's setup case at 248px
   passes by the 8.05px above in one Mac's fallback face; the first run

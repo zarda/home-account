@@ -498,6 +498,19 @@ on them:
   `the word on one line, no character split from it: Expected $[0].lines = 2 to equal 1.`
   and case 2 on its reading of the chevron's display and float.
 
+**On the emulators.** `src/app/phone-rows.smoke.spec.ts`, *opens a
+detected payment's row by its text block, one button, onto the five
+payments the emulator holds, and sets its amount and Track as recurring
+on one line at Extra large, on Reports' Patterns tab in a 280px page*.
+Five monthly payments of 12.95 to 12.99 are seeded and the tab opened in
+the real shell. The row's buttons are the text block and *Track as
+recurring*; the block reads `aria-expanded` false, and true after a
+click, with five payments listed whose amounts are the five documents';
+and at Extra large the amount and the button share the row's last line,
+in that order, inside the row and under the text block. With
+`(click)="toggle(group)"` taken off the opener it failed with
+`Timed out waiting for: the row's payments`.
+
 ### What was read
 
 In Karma on one Mac, with Verdana pinned, by a probe that was not kept.
@@ -787,9 +800,11 @@ Nothing is cut or scrolled in any of them.
   names cases render rows without it. The axe pass renders one and
   reads no name.
 - **The opener names no region, and opening says nothing**, as before.
-- **No emulator case reads the opener.** `dialog-sizes.smoke.spec.ts`
-  reaches *Track as recurring* by `.row-convert`, whose class and place
-  are unchanged, and was not run for the change.
+- **The emulator case opens the row by a click, in English.** A real
+  Enter and a real Space on the opener are not in it, nor ja and tc, and
+  its row is a 280px page's in Karma's 756px window.
+  `dialog-sizes.smoke.spec.ts` reaches *Track as recurring* by
+  `.row-convert`, whose class and place are unchanged.
 - **The contrast gate has no row for the details at rest.**
   `--text-muted` on `--surface-subtle`, the details' pair in this row
   and in others, is not among the pairs `scripts/check-contrast.mjs`
@@ -798,10 +813,3 @@ Nothing is cut or scrolled in any of them.
   inline-block.** A release that made it a block or a flex item would
   set the chevron on a line of its own. Case 2 reads the computed
   display, and fails on it.
-- **Two reference pages still quote the retired name.**
-  [../accessibility.md](../accessibility.md)'s table of names gives the
-  recurring groups *Show transactions for {name}*, and
-  [../i18n.md](../i18n.md) says the recurring list keeps
-  `insights.showTransactionsFor`. They stand until the reference pages
-  are brought up to date. The audit ledger's row A105 and its draft F34
-  describe the row as it was filed.

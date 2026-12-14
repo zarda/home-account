@@ -4279,8 +4279,9 @@ and opened at the window's corner
   for every anchored picker. *Custom* itself is out of view in its row at
   320px until the row is scrolled or focus brings it in, and the row has
   12px of empty scroll after it, both older than the anchor. No browser has
-  read the filters' three pickers since the change, and no smoke case holds
-  them
+  read the filters' three pickers since the change, and one smoke case holds
+  them, on the real `/transactions` in Karma's own window with the shell
+  lifted until *Custom* stands at the window's top
   ([ADR 0242](ADR/0242-a-picker-opens-against-the-control-its-menu-hangs-from-on-the-filters-too.md)).
 - **The phone header's class and tooltips were read in Karma alone.** No
   real Tab has been read into a header a scroll took away since the
@@ -4350,13 +4351,17 @@ and opened at the window's corner
   the left end and Home to the right in a host laid out right to left,
   where the start is 0 and the end lies below it* reads the negated end,
   and no page has shown it.
-- **Most dialog specs run Material's options, not the app's.** Twelve specs
-  provide `provideAppDialogs()`: `dialog.config.spec.ts`,
+- **Most dialog specs run Material's options, not the app's.** Twenty-one
+  specs provide `provideAppDialogs()`: `dialog.config.spec.ts`,
   `dialog-header.component.spec.ts`, `app.config.spec.ts`,
   `focus-indicator.spec.ts`, `transaction-list.component.spec.ts`,
-  `delete-undo.smoke.spec.ts`, and the six whose lists hand focus on after a
+  `delete-undo.smoke.spec.ts`, the six whose lists hand focus on after a
   delete, the budgets', the recurring rules', the category manager's,
-  About's, the saved answers' and the import history's. A dialog any other
+  About's, the saved answers' and the import history's, and nine more:
+  `confirm-dialog.component.spec.ts`, `transactions.component.spec.ts`,
+  `phrase-breaks.spec.ts`, `failed-reads.spec.ts` and the smoke specs
+  `failed-reads`, `page-states`, `routes-arrival`, `dialog-sizes` and
+  `phone-rows`. A dialog any other
   spec opens traps focus only once its entrance ends, where the app's does
   as it renders, and leaves focus on the page once a menu's entry that
   opened it has gone, where the app's gives it to the menu's button.

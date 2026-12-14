@@ -472,7 +472,7 @@ and `ngOnDestroy` takes the listener off:
 
 ### Where it is held
 
-All eighteen cases are in
+The eighteen unit cases are in
 `src/app/shared/layout/header/header.component.spec.ts`.
 
 **The class, three cases** (`fc02eb9b`), in the describe
@@ -638,6 +638,30 @@ tooltips.
    cases 1 to 6 and 8, with `Expected $.length = 0 to equal 1.`
 9. **`atRest` starting true whatever `isVisible` says:** case 15.
 
+**On the emulators.** `src/app/routes-arrival.smoke.spec.ts`, *keeps the
+phone header laid out under a class of its own once a scroll of /data
+takes it off screen, brings it back for keyboard focus on each of its
+three tooltipped buttons with the page still scrolled, and opens that
+button's tooltip below it only once the header rests, the button
+answering a hit test at its centre*. It opens `/data` in the real shell
+at a phone's breakpoint. A real `scrollTop` and the real scroll event
+take the header away: the host carries `scrolled-away` and never
+`hidden`, a class the page's global stylesheet answers with
+`display: none`; it has no inline style and computes `display: block`;
+and its three tooltips are disabled. Then, for *Toggle sidebar*,
+*Command Palette* and *Smart Search* in turn, focus is placed as a key
+gives it. The header comes back to top 0 with the page's scroll
+unchanged, no tooltip is seen at any poll while the header's top is
+above the window's, and at rest one tooltip is open with the button's
+words, its top at or below the button's foot, inside the window, and the
+element at the button's centre is the button or what it holds. With
+`[matTooltipDisabled]="tooltipsHeld()"` taken off the three buttons it
+failed, for each, with
+`Toggle sidebar: a tooltip open before the header had come to rest: Expected 'a tooltip at 16 with the header's top at -6.498050689697266' to be ''.`
+and
+`Toggle sidebar: the tooltip's top against its button's foot at 51.5: Expected 16 to be greater than or equal 51.5.`
+The file ran 13 of 13, where it had held 12.
+
 ### What was read
 
 Every figure here was read in Karma, in Chrome Headless, in a window of
@@ -793,7 +817,10 @@ for all three.
   search for `class.hidden`, whose dot also matches a space, finds
   nothing in the header's folder, and the tooltips' to add *dispatched*.
 - **The slide is held half-way, not watched as it runs**, so no case
-  races 0.3s on a loaded runner.
+  races 0.3s on a loaded runner. The emulator case lets the real slide
+  run and samples it. A sample can only fail truly, on a tooltip seen
+  while the header's top is above the window's, and with the hold taken
+  off it does, at every button.
 - **More cases than the plan lists:** reduced motion (5), the coalesced
   render (8), the listener's removal (9), the tap pin (10), the two on
   the held state (14 and 15), and the third of the class's three, on
@@ -818,10 +845,12 @@ for all three.
   0.01ms transition as Chrome does is not known. If it starts none, the
   effect's fallback is what would rest the header, and no case has read
   that there.
-- **The hit test was not read in the real shell**, at 375px or at 320px:
-  the safe-area padding above the toolbar, the catalogs' own words and
-  the app's face, which set a tooltip's width, and the 8px the overlay
-  keeps from the window's edge at 320px.
+- **The hit test was read in the real shell, and not in a window of
+  375px or of 320px.** The emulator case reads it at a phone's
+  breakpoint in Karma's 756px window, in the keys the run renders. The
+  safe-area padding above the toolbar, the catalogs' own words and the
+  app's face, which set a tooltip's width, and the 8px the overlay keeps
+  from the window's edge at 320px are not in it.
 - **A long press on a phone was not read.** Material's touch gesture
   opens a tooltip through the same `show()`, which is disabled while the
   header is away or sliding and enabled again at rest.
@@ -832,15 +861,6 @@ for all three.
   called.** The older specs that call it a second time leave the first
   listener on their stand-in for the page. It is a neighbour of this
   change, older than it, and was not touched.
-- **The audit's ledger reads as filed.** Its row D2-j132b-1 and its
-  drafts F56 and F57 still describe a class named `hidden`, a spec that
-  lays its host out inline, and a tooltip over its button.
-- **The reference pages do not describe this yet.**
-  [../accessibility.md](../accessibility.md#nothing-focused-stays-under-the-undo-notice)
-  says of the phone header only that it hides for a downward scroll past
-  64px, and nothing of its return for focus or of its tooltips, and
-  [../layout.md](../layout.md) does not describe the header's leaving at
-  all. They stand until the reference pages are brought up to date.
 - **The fix rests on Material as it is at 22.2.7:** a disabled tooltip's
   `show()` returns at once, `show()` is public, and an overlay is placed
   once after it is attached. The cases open Material's real tooltip, so
@@ -849,7 +869,7 @@ for all three.
   visible browser at 375px and at 320px, a Tab into the header a scroll
   took away, the tooltip below its button once the header is back, and
   the button answering the hit test at its centre. No browser has read
-  it since the change. `routes-arrival.smoke.spec.ts` holds no case for
-  the header's tooltips at this commit; the emulator run is to add one,
-  on the real shell. And the browser run is to read it with its pane in
+  it since the change. `routes-arrival.smoke.spec.ts` now holds one case
+  for the class and the tooltips, in the real shell, with focus placed by
+  script. And the browser run is to read it with its pane in
   view, as journey 172 of [../e2e.md](../e2e.md).

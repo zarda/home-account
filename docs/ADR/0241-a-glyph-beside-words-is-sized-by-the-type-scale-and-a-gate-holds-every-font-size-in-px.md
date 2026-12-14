@@ -401,7 +401,7 @@ mat-form-field .verify-flag {
 **What it reads.** Every `.scss` and `.css` under `src`; every `.html`
 template; and, in every `.ts` that declares a `@Component` and is no
 spec, each `template:` and `styles:` string, quoted or in backticks, a
-file's second component included. Over the tree today that is 113
+file's second component included. Over the tree today that is 114
 stylesheets and 106 templates, inline ones included.
 
 **What it fails.**
@@ -468,7 +468,7 @@ issue and the plan* says why there are two).
 
 ```text
 check-font-size self-test: 147 passed
-Checked 113 stylesheets and 106 templates, inline ones included, for font sizes set in px (7 recorded: 7 that stay, none due to move to the type scale).
+Checked 114 stylesheets and 106 templates, inline ones included, for font sizes set in px (7 recorded: 7 that stay, none due to move to the type scale).
 No font size set in px that is not recorded.
 ```
 
@@ -707,6 +707,17 @@ by the testing barrel:
 **The whole suite.** `npm run test:ci` ran 13430 of 13430 after the first
 eight, 13450 of 13450 over the other eight before they were committed,
 and 13452 of 13452 after the last commit.
+
+**On the emulators.** `src/app/phone-rows.smoke.spec.ts`, *draws the
+bottom bar's four glyphs and a stat card's arrow 1.3 times their default
+size at Extra large, each in a square of its own size, on the dashboard
+at a phone's breakpoint*. Last month's rows are seeded so that a stat
+card shows its change, and the dashboard is opened in the real shell with
+the bar shown. Each of the five glyphs' font size, line height, width and
+height is read at the default text size and again at Extra large, 1.3
+times it. With `.icon-pill mat-icon` back at `font-size: 22px` it failed
+with
+`the bottom bar's glyph 1, dashboard, at Extra large, 1.3 times its 22px: fontSize, px: Expected 22 to be close to 28.6, 1.`
 
 ## What was rejected
 
@@ -967,9 +978,9 @@ gives it:
 - **A physical margin stays.** `.kind-chip mat-icon` keeps
   `margin-right: 4px`, already in `direction:check`'s baseline
   ([0071](0071-direction-comes-from-the-locale-and-physical-css-is-frozen.md)).
-- **The reference pages do not describe this yet.**
-  [../accessibility.md](../accessibility.md#font-size-is-a-variable-not-a-class)
-  says icons are in `em` and names no gate, though the script's header
-  and its failure text point there, and [../testing.md](../testing.md)
-  does not name the five helpers. They stand until the reference pages
-  are brought up to date.
+- **The emulator case reads two of the sixteen rules, as boxes.** The
+  bottom bar's glyph, on its four links, and a stat card's arrow are read
+  on the dashboard; the other fourteen are held by their unit cases
+  alone. Karma serves no icon font there either, and the case sets the
+  text size itself: Extra large chosen in Settings, stored and applied on
+  the next visit, is not in it.

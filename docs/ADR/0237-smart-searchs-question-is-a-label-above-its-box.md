@@ -222,7 +222,7 @@ journey 167 of [../e2e.md](../e2e.md).
 
 ### Where it is held
 
-The nineteen new cases are in
+The nineteen new unit cases are in
 `src/app/shared/components/ai-search-dialog/ai-search-dialog.component.spec.ts`:
 eighteen in the describe *the question above the box (real template)* and
 one in *colours*. They render the dialog's real template in the words of
@@ -277,6 +277,17 @@ the three real catalogs, through `catalogTranslator`.
 
 The file ran 71 of 71 after the change, where it had held 52, and 88 of 88
 with `translation-keys.spec.ts`.
+
+**On the emulators.** `src/app/dialog-sizes.smoke.spec.ts`, *names Smart
+Search's box by the label above it, with no placeholder, in a 320px pane
+opened from the header*. On `/data` in the real shell the case presses the
+header's Smart Search button and reads the dialog the app opens, in the
+English catalog's words: the pane 320px wide, the label's words the
+catalog's and its `for` the box's id, no placeholder, the box's accessible
+name the label's words, and the label inside the pane, not cut, above the
+field. With `for` taken off the label it failed with
+`the box the label is for: Expected '' to be 'ai-search-question'.` and
+`the box's name: Expected '' to be 'Ask about your transactions'.`
 
 **What was read.** In Karma on one Mac, with Verdana pinned, by logging
 that was not kept; no case asserts a figure below. The cases stand the
@@ -435,8 +446,12 @@ window of that width.
   label's words on one line was read in the spec's rendering alone. What
   the container gives was read once, by a probe that was not kept, in a
   pane sized by hand.
-- **No emulator case opens the dialog.** At this commit no smoke case
-  opens Smart Search from the header and reads its label.
+- **The emulator case reads the name, in one language at one text
+  size.** It opens Smart Search from the header in English at text size 1
+  and reads the label and the box's name. The examples line as the box's
+  description, text size 1.3, ja and tc are not in it. Its pane is 320px
+  by the overlay container's `--dialog-width-roomy` and
+  `--dialog-max-width`; Karma's window stays 756 by 413.
 - **Two Smart Search dialogs open at once would share the two ids**, and a
   label finds its box by that id. Nothing in
   `SmartSearchOpenerService.open()` refuses a second. It cannot happen

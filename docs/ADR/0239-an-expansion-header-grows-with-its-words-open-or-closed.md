@@ -362,6 +362,21 @@ change, where it had held 79. With
 `category-breakdown.overflow.spec.ts`, `reports.overflow.spec.ts` and
 `reports.component.spec.ts` it ran 150 of 150.
 
+**On the emulators.**
+`src/app/features/reports/reports-categories.smoke.spec.ts`, *keeps the
+header of a long-named category no shorter open than closed, its name
+inside it, at Extra large in a 280px page*. The case seeds the category
+*Board games, puzzles & tabletop* and one expense under it, opens
+`/reports?tab=categories` in English and holds the page to 280px at Extra
+large. The name takes more than one line and the closed header is no
+shorter than it; after a click on the header, the open header is no
+shorter than the closed one and the name's four edges are inside it. The
+closed header read 172.015625px, the unit cases' figure for a 232px tab
+at 1.3. Against the header's rule as it stood before the change it failed
+with
+`the open header, px, against the 172.015625px it had closed: Expected 64 to be greater than or equal 171.515625.`
+The file ran 4 of 4, where it had held 3.
+
 ### What was read
 
 In Karma on one Mac, with Verdana pinned. Each cell is the header's
@@ -509,9 +524,11 @@ Verdana.
   last, not by a media query that matches. The 326px tab under those
   rules is the block's own arrangement, a phone's tab under a wide
   window's rules; the tab a window of 768px gives was not read.
-- **No emulator case reads a header's height.**
-  `reports-categories.smoke.spec.ts` holds three cases at this commit,
-  none of them this, and was not run for the change.
+- **The emulator case reads one row, in en, in the unit cases' own
+  tab.** It holds the page to 280px in Karma's 756px window and does not
+  lay Reports' padding for a phone, so its tab is the unit cases' 232px
+  and not the 248px a 320px window gives now. ja and the rules from 768px
+  are not read against the emulators.
 - **What only a browser reads.** No spec reads the rows in the app's own
   face or in a real 320px window, and no open case runs in tc. WebKit has
   not read the rule. The browser run is to read the rows closed and open
@@ -541,7 +558,3 @@ Verdana.
   the expanded height's fallback would not move the breakdown's, which
   writes 64px itself. Case 5 finds Material's expanded rule by its
   selector and holds that it says 64px, so either change fails it.
-- **[../ui-overflow.md](../ui-overflow.md) still quotes the block's old
-  title**, *… open at Material's 64px (real template, with the real
-  chip)*, in the row of the cases the whole-app audit added. It stands
-  until the reference pages are brought up to date.
