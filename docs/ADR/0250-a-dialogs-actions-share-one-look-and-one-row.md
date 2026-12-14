@@ -533,8 +533,9 @@ order of focus and Done under the same words*.
   each touch target 48px;
 - *stacks its two actions on one edge under the phone rule, Cancel first,
   adding*, and *editing*;
-- *stands as the budget and goal forms stand: the shared padding,
-  Material's height and the end, and the same stack*;
+- *holds what the budget and goal forms' cases hold, through the same
+  helpers (the shared padding, a stroked way out and the same stack),
+  and beyond them Material's 40px height and the row's end*;
 - *keeps the shared row while it submits, the spinner held inside the
   submit*;
 - *keeps the shared row while it waits for a connection, the spinner and
@@ -742,9 +743,10 @@ spent; their specs and the smoke case stand for them.
 - **The glyph helper's margin check holds in left-to-right only**, and
   would also pass an app rule that set the same 8px.
 - **The three forms' looks are compared through shared expected values**,
-  not field by field. The case *stands as the budget and goal forms
-  stand* opens the transaction form alone and holds it to the values the
-  budget form's and the goal form's cases hold theirs to.
+  not field by field. The case *holds what the budget and goal forms'
+  cases hold, through the same helpers* opens the transaction form alone
+  and holds it to the values the budget form's and the goal form's cases
+  hold theirs to.
 - **The budget form's 320px waiting-words stand-in is a hand copy** of
   Material's row rule. The transaction form's was deleted (`d945c4ad`),
   a real dialog at 320px holding the same claim; the budget form's stands
