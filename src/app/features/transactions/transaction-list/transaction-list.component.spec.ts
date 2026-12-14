@@ -43,6 +43,7 @@ import {
   echoTranslation,
   expectPainted,
   expectTapsWithin,
+  expectEdgeFirmInHighContrast,
   expectToken,
   headingOutline,
   holdsShownWords,
@@ -590,6 +591,12 @@ describe('TransactionListComponent mobile row wiring', () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput('transactions', txns);
     fixture.detectChanges();
+  });
+
+  it('parts its rows by the border token: 3:1 on the list in both high-contrast palettes, as it was in light and dark', () => {
+    const dividers = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.mobile-divider');
+    expect(dividers.length).withContext('one divider between two rows').toBe(1);
+    expectEdgeFirmInHighContrast(dividers[0], 'background-color', 'the divider between the rows');
   });
 
   it('opts every row into swipe actions', () => {
