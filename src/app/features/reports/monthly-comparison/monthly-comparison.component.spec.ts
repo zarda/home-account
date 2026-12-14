@@ -21,6 +21,10 @@ import {
   accessibleName,
   afterTwoFrames,
   axeOptions,
+  colourChannels,
+  countNear,
+  paintedPixels,
+  pixelsOf,
   createTranslationStub,
   createLocaleFormatStub,
   expectPainted,
@@ -346,14 +350,14 @@ describe('MonthlyComparisonComponent', () => {
       expect(data.datasets[1].data[0]).toBe(300);
     });
 
-    it('fills each bar from the chart palette and edges it in the series edge', () => {
+    it('fills income plain from the chart palette, hatches expenses, and edges each bar in its series edge', () => {
       const palette = TestBed.inject(ChartThemeService).palette();
       const [income, expense] = component.chartData().datasets;
 
       expect(income.borderColor).toBe(palette.incomeEdge);
       expect(income.backgroundColor).toBe(hexToRgba(palette.income, 0.8));
       expect(expense.borderColor).toBe(palette.expenseEdge);
-      expect(expense.backgroundColor).toBe(hexToRgba(palette.expense, 0.8));
+      expect(expense.backgroundColor).toBeInstanceOf(CanvasPattern);
     });
 
     it('re-reads the palette when ThemeService flips the theme', () => {
@@ -444,7 +448,7 @@ describe('MonthlyComparisonComponent', () => {
       expect(component.hasPriorYearData()).toBeTrue();
     });
 
-    it('should add muted prior-year datasets to the chart', () => {
+    it("adds last year's income and expenses to the chart", () => {
       const data = component.chartData();
       expect(data.datasets.length).toBe(4);
       expect(data.datasets[2].label).toBe('Income (last year)');
@@ -453,14 +457,20 @@ describe('MonthlyComparisonComponent', () => {
       expect(data.datasets[2].data).toEqual([3000, 4000]);
     });
 
-    it('mutes last year in the fill alone, so its bars keep the opaque series edge', () => {
+    it('draws last year hollow and this year filled, each edged in its series edge', () => {
       const palette = TestBed.inject(ChartThemeService).palette();
-      const [, , incomeLastYear, expensesLastYear] = component.chartData().datasets;
+      const [income, expenses, incomeLastYear, expensesLastYear] = component.chartData().datasets;
 
+      expect(income.backgroundColor).withContext('income fill').toBe(hexToRgba(palette.income, 0.8));
+      expect(expenses.backgroundColor).withContext('expenses fill').toBeInstanceOf(CanvasPattern);
+      expect(pixelsOf(paintedPixels(incomeLastYear.backgroundColor)).every(pixel => pixel[3] === 0))
+        .withContext("last year's income paints nothing inside its edge")
+        .toBeTrue();
+      expect(expensesLastYear.backgroundColor).withContext("last year's expenses fill").toBeInstanceOf(CanvasPattern);
       expect(incomeLastYear.borderColor).toBe(palette.incomeEdge);
-      expect(incomeLastYear.backgroundColor).toBe(hexToRgba(palette.income, 0.35));
+      expect(incomeLastYear.borderWidth).withContext("last year's income edge").toBe(2);
       expect(expensesLastYear.borderColor).toBe(palette.expenseEdge);
-      expect(expensesLastYear.backgroundColor).toBe(hexToRgba(palette.expense, 0.35));
+      expect(expensesLastYear.borderWidth).withContext("last year's expenses edge").toBe(2);
     });
 
     it('should keep the chart at two datasets without prior-year data', () => {
@@ -914,9 +924,12 @@ describe('MonthlyComparisonComponent, through its own template', () => {
         expect(chart.data.datasets.map(d => d.borderColor))
           .withContext(`${scheme} edges`)
           .toEqual([palette.incomeEdge, palette.expenseEdge]);
-        expect(chart.data.datasets.map(d => d.backgroundColor))
-          .withContext(`${scheme} fills`)
-          .toEqual([hexToRgba(palette.income, 0.8), hexToRgba(palette.expense, 0.8)]);
+        const [income, expenses] = chart.data.datasets;
+        expect(income.backgroundColor).withContext(`${scheme} income fill`).toBe(hexToRgba(palette.income, 0.8));
+        expect(expenses.backgroundColor).withContext(`${scheme} expenses fill`).toBeInstanceOf(CanvasPattern);
+        expect(countNear(paintedPixels(expenses.backgroundColor), colourChannels(palette.expenseEdge)))
+          .withContext(`${scheme} expenses hatch`)
+          .toBeGreaterThan(0);
       });
     }
   });

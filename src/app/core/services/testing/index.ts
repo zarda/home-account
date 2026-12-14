@@ -31,3 +31,4 @@ export * from './toggle-row';
 export * from './failing-listener';
 export * from './app-cascade';
 export * from './divider-edge';
+export * from './pattern-pixels';

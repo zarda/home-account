@@ -316,7 +316,13 @@ export class SpendingAnalysisComponent {
       this.monthlySavingsRates().some(rate => rate !== null)
   );
 
-  /** Chart data as computed signal to prevent re-renders */
+  /**
+   * Chart data as computed signal to prevent re-renders. Each line is told
+   * apart by more than its colour (#565): income solid with round points,
+   * total expenses dotted with square points, the savings rate dashed. By day
+   * no points are drawn, so there the dash alone carries the difference; the
+   * legend draws each swatch's edge in the same dash.
+   */
   chartData = computed((): ChartData<'line'> => {
     const data = this.trendData();
     const palette = this.chartTheme.palette();
@@ -331,6 +337,8 @@ export class SpendingAnalysisComponent {
         fill: true,
         tension: 0.3,
         pointRadius,
+        pointStyle: 'circle',
+        borderDash: [],
       },
       {
         label: this.translationService.t('common.totalExpenses'),
@@ -340,6 +348,8 @@ export class SpendingAnalysisComponent {
         fill: true,
         tension: 0.3,
         pointRadius,
+        pointStyle: 'rect',
+        borderDash: [2, 3],
       },
     ];
 
