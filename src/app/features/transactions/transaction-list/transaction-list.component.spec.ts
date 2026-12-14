@@ -34,8 +34,10 @@ import { provideAppDialogs } from '../../../core/config/dialog.config';
 import {
   PALETTES,
   accessibleName,
+  atExtraLarge,
   catalogTranslationStub,
   catalogTranslator,
+  channels,
   closeEveryDialog,
   createTransaction,
   createTranslationStub,
@@ -2492,7 +2494,7 @@ describe('TransactionListComponent the row a save lands on, marked still where m
     createTransaction({ id: 'b', amount: 10, description: 'Apple' }),
   ];
 
-  async function render(desktop: boolean): Promise<void> {
+  async function render(desktop: boolean, households: readonly unknown[] = []): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [TransactionListComponent],
       providers: [
@@ -2511,7 +2513,7 @@ describe('TransactionListComponent the row a save lands on, marked still where m
         { provide: TranslationService, useValue: { t: (k: string) => k } },
         { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
         { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
-        { provide: FirestoreService, useValue: NO_HOUSEHOLDS },
+        { provide: FirestoreService, useValue: { subscribeToCollection: () => of(households) } },
         provideNoMotion(),
       ],
     }).compileComponents();
@@ -2578,6 +2580,167 @@ describe('TransactionListComponent the row a save lands on, marked still where m
         rule.style.backgroundColor === 'var(--surface-muted)'
     );
     expect(still.length).withContext("the list's still mark under prefers-reduced-motion").toBe(1);
+  });
+
+  const OWN_HOUSEHOLD = {
+    id: 'h1',
+    name: 'Home',
+    role: 'owner',
+    since: Timestamp.fromMillis(1_000),
+    joinedAt: Timestamp.fromMillis(1_000),
+  };
+  const CHECK_MARK = '✓︎';
+  const RING_AND_GLYPH_FLOOR = 3;
+
+  const rowOf = (id: string): HTMLElement => host.querySelector<HTMLElement>(`[data-tx-id="${id}"]`)!;
+
+  /** The element that carries the mark: the phone row's own host, or the table row's first cell. */
+  const carrier = (row: HTMLElement, desktop: boolean): HTMLElement =>
+    desktop ? row.querySelector<HTMLElement>('td:first-child')! : row;
+
+  const markOf = (row: HTMLElement, desktop: boolean): CSSStyleDeclaration =>
+    getComputedStyle(carrier(row, desktop), '::after');
+
+  /** Every box in the row, the row's own first: the marked row's are held to the unmarked row's. */
+  const boxesIn = (row: HTMLElement): string[] =>
+    [row, ...Array.from(row.querySelectorAll('*'))].map(el => {
+      const box = el.getBoundingClientRect();
+      return [box.x, box.y, box.width, box.height].map(value => value.toFixed(2)).join(',');
+    });
+
+  const px = (value: string): number => parseFloat(value);
+
+  for (const [view, desktop] of [['phone', false], ['desktop', true]] as const) {
+    describe(`the ${view} row's ringed tick`, () => {
+      it('holds a check mark in text presentation, silent to a screen reader, on a solid ring, while the row is marked', async () => {
+        await render(desktop);
+        const row = landOn('a')!;
+        const mark = markOf(row, desktop);
+
+        expect(mark.content).withContext('the mark, a check mark in text presentation').toContain(CHECK_MARK);
+        expect(mark.content).withContext('the mark, an empty alternative text').toMatch(/\/ ""$/);
+        for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
+          expect(mark.getPropertyValue(`border-${side.toLowerCase()}-style`)).withContext(`${side} of the ring`).toBe('solid');
+          expect(px(mark.getPropertyValue(`border-${side.toLowerCase()}-width`)))
+            .withContext(`${side} of the ring, px`)
+            .toBeGreaterThanOrEqual(1);
+        }
+        expect(mark.pointerEvents).withContext('the mark takes no touch').toBe('none');
+        expect(mark.borderTopLeftRadius).withContext('the mark, a disc').toBe('50%');
+      });
+
+      for (const palette of PALETTES) {
+        it(`draws the ring and the glyph at 3:1 or more against the disc, in the ${palette.name} palette`, async () => {
+          await render(desktop);
+          const row = landOn('a')!;
+          inPalette(palette.classes, () => {
+            const mark = markOf(row, desktop);
+            const disc = channels(mark.backgroundColor);
+            expect(disc.alpha).withContext('the disc is opaque').toBe(1);
+            expect(ratio(channels(mark.borderTopColor).rgb, disc.rgb))
+              .withContext('the ring against the disc')
+              .toBeGreaterThanOrEqual(RING_AND_GLYPH_FLOOR);
+            expect(ratio(channels(mark.color).rgb, disc.rgb))
+              .withContext('the glyph against the disc')
+              .toBeGreaterThanOrEqual(RING_AND_GLYPH_FLOOR);
+          });
+        });
+      }
+
+      it('is 0.875rem across at the default size and at the Extra large scale, and lies inside the box it marks', async () => {
+        await render(desktop);
+        const row = landOn('a')!;
+        const inside = (): void => {
+          const mark = markOf(row, desktop);
+          const owner = carrier(row, desktop).getBoundingClientRect();
+          const rem = px(getComputedStyle(document.documentElement).fontSize);
+          expect(px(mark.width)).withContext('the mark, wide, in rem').toBeCloseTo(0.875 * rem, 1);
+          expect(px(mark.height)).withContext('the mark, tall, in rem').toBeCloseTo(0.875 * rem, 1);
+          expect(px(mark.left)).withContext('the mark, from the start edge').toBeGreaterThanOrEqual(0);
+          expect(px(mark.top)).withContext('the mark, from the top edge').toBeGreaterThanOrEqual(0);
+          expect(px(mark.left) + px(mark.width)).withContext('the mark inside, across').toBeLessThanOrEqual(owner.width);
+          expect(px(mark.top) + px(mark.height)).withContext('the mark inside, down').toBeLessThanOrEqual(owner.height);
+        };
+        inside();
+        atExtraLarge(fixture);
+        inside();
+      });
+
+      it('is there with motion on, and under the in-app reduced motion', async () => {
+        await render(desktop);
+        expect(markOf(landOn('a')!, desktop).content).withContext('motion on').toContain(CHECK_MARK);
+        document.documentElement.classList.add('reduced-motion');
+        expect(markOf(landOn('a')!, desktop).content).withContext('in-app reduced motion').toContain(CHECK_MARK);
+      });
+
+      it('is gone with the highlight, and a row never marked holds none', async () => {
+        await render(desktop);
+        const row = landOn('a')!;
+        expect(markOf(row, desktop).content).withContext('marked').toContain(CHECK_MARK);
+        expect(markOf(rowOf('b'), desktop).content).withContext('the row never marked').toBe('none');
+        landOn(null);
+        expect(markOf(row, desktop).content).withContext('the highlight let go').toBe('none');
+      });
+
+      it('moves no box of the row when it comes and goes', async () => {
+        await render(desktop);
+        const before = boxesIn(rowOf('a'));
+        const marked = boxesIn(landOn('a')!);
+        expect(marked).withContext('the marked row, box by box').toEqual(before);
+        expect(boxesIn(landOn(null)!)).withContext('the row after the mark').toEqual(before);
+      });
+
+      it('keeps select mode\'s bar on a marked, chosen row and gains the mark beside it', async () => {
+        await render(desktop, [OWN_HOUSEHOLD]);
+        host.querySelector<HTMLButtonElement>('button.select-toggle')!.click();
+        fixture.detectChanges();
+        rowOf('a').click();
+        fixture.detectChanges();
+        const row = landOn('a')!;
+        expect(row.classList.contains('row-selected')).withContext('the row is chosen').toBeTrue();
+
+        const owner = desktop ? row.querySelector<HTMLElement>('td.col-select')! : row;
+        const bar = getComputedStyle(owner, '::before');
+        expect(bar.width).withContext('the bar').toBe('3px');
+        expect(bar.backgroundColor).withContext('the bar, in the primary colour').toBe(tokenValue('--color-primary', 'background-color'));
+        expect(markOf(row, desktop).content).withContext('the mark beside the bar').toContain(CHECK_MARK);
+        if (!desktop) {
+          expect(px(markOf(row, desktop).left)).withContext('the mark clear of the bar').toBeGreaterThanOrEqual(3);
+        }
+      });
+    });
+  }
+
+  describe("the stylesheet's two marks", () => {
+    const ownRules = (): CSSStyleRule[] => {
+      const scope = Array.from(rowOf('a').attributes).find(attr => attr.name.startsWith('_ngcontent-'))!.name;
+      return styleRules()
+        .filter(
+          ({ rule }) =>
+            rule.selectorText.includes(scope) &&
+            rule.selectorText.includes('::after') &&
+            /^(app-transaction-row|tr|td|\.table-row|\.col-|\.mat-mdc-(row|cell))/.test(rule.selectorText)
+        )
+        .map(({ rule }) => rule);
+    };
+
+    it('gives each list one rule for it, outside any motion query, and the row never marked none', async () => {
+      await render(false);
+      const sheet = styleRules();
+      const named = (pattern: RegExp) => sheet.filter(({ rule }) => pattern.test(rule.selectorText));
+      const phone = named(/^app-transaction-row\.row-highlight\[_ngcontent-[^\]]+\]::after$/);
+      const table = named(/^tr\.row-highlight\[_ngcontent-[^\]]+\] > td\[_ngcontent-[^\]]+\]:first-child::after$/);
+      expect(phone.length).withContext('the phone list rule').toBe(1);
+      expect(table.length).withContext('the table rule').toBe(1);
+      expect(phone[0].media).withContext('the phone rule, in no media query').toBeNull();
+      expect(table[0].media).withContext('the table rule, in no media query').toBeNull();
+
+      const rules = ownRules();
+      expect(rules.length).withContext("the list's own ::after rules").toBeGreaterThan(0);
+      for (const rule of rules) {
+        expect(rule.selectorText).withContext('only a marked row or its first cell holds an ::after').toContain('.row-highlight');
+      }
+    });
   });
 });
 
