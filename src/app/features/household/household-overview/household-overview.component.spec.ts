@@ -28,6 +28,7 @@ import {
   createTranslationStub,
   createUser,
   expectEdgeFirmInHighContrast,
+  expectOneRule,
   provideNoMotion,
   rulesUnder,
   TranslationStub,
@@ -754,14 +755,15 @@ describe('HouseholdOverviewComponent', () => {
       expect(strip.textContent).toContain(PHONE_PERIOD_LABELS['dashboard.lastMonthShort']);
       expect(strip.querySelector('.mat-button-toggle-checked .mat-button-toggle-checkbox-wrapper'))
         .withContext("the chosen segment's tick").not.toBeNull();
-      await underRule(
-        rulesUnder(PHONE, text => text.includes('.period-toggle') && text.includes('mat-button-toggle-label-content'))[0],
-        labels, "the selector's phone rule for its labels", () =>
-          underRule(rulesUnder(PHONE, text => /\.period-toggle\b.*mat-button-toggle(?!-)/.test(text))[0], segments,
-            "the selector's phone rule for its segments", () => {
-              expect(strip.scrollWidth).withContext('the toggle overflows its strip').toBeLessThanOrEqual(strip.clientWidth);
-              expect(strip.offsetHeight).withContext('the strip draws a horizontal scrollbar').toBe(strip.clientHeight);
-            })
+      const labelRules = rulesUnder(PHONE, text => text.includes('.period-toggle') && text.includes('mat-button-toggle-label-content'));
+      const segmentRules = rulesUnder(PHONE, text => /\.period-toggle\b.*mat-button-toggle(?!-)/.test(text));
+      expectOneRule(labelRules);
+      expectOneRule(segmentRules);
+      await underRule(labelRules[0], labels, "the selector's phone rule for its labels", () =>
+        underRule(segmentRules[0], segments, "the selector's phone rule for its segments", () => {
+          expect(strip.scrollWidth).withContext('the toggle overflows its strip').toBeLessThanOrEqual(strip.clientWidth);
+          expect(strip.offsetHeight).withContext('the strip draws a horizontal scrollbar').toBe(strip.clientHeight);
+        })
       );
     });
 
