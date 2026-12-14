@@ -786,7 +786,7 @@ describe('MonthlyComparisonComponent, through its own template', () => {
 
     expect(bodyRows().length).toBe(2);
     expect(headers()).toEqual([
-      'transactions.month', 'common.income', 'common.totalExpenses', 'common.balance', 'reports.trend',
+      'common.month', 'common.income', 'common.totalExpenses', 'common.balance', 'reports.trend',
     ]);
   });
 
@@ -804,7 +804,7 @@ describe('MonthlyComparisonComponent, through its own template', () => {
     fixture.detectChanges();
 
     expect(headers()).toEqual([
-      'transactions.month', 'common.income', 'common.totalExpenses', 'common.balance',
+      'common.month', 'common.income', 'common.totalExpenses', 'common.balance',
     ]);
   });
 
@@ -895,14 +895,14 @@ describe('MonthlyComparisonComponent, through its own template', () => {
       const scroller = host.querySelector('.table-container') as HTMLElement;
       const column = (name: string) =>
         Array.from(scroller.querySelectorAll('th[mat-header-cell]')).find(th => th.textContent?.trim() === name) as HTMLElement;
-      const month = column('transactions.month');
+      const month = column('common.month');
       const balance = column('common.balance');
       const container = () => scroller.getBoundingClientRect();
       const reach = scroller.scrollWidth - scroller.clientWidth;
 
       expect(headers())
         .withContext("a phone's columns, Balance the last")
-        .toEqual(['transactions.month', 'common.income', 'common.totalExpenses', 'common.balance']);
+        .toEqual(['common.month', 'common.income', 'common.totalExpenses', 'common.balance']);
       expect(reach).withContext('the table, at least 500px wide, runs past its container').toBeGreaterThan(1);
       expect(scroller.scrollHeight)
         .withContext('the container has nothing to scroll downward, so the browser gives End and Home to the page')
