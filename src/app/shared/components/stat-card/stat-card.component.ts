@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
+import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { pinLeadingMinus } from '../../../core/utils/money-display.utils';
 import { FitTextDirective } from '../../directives/fit-text.directive';
@@ -22,7 +23,7 @@ export type StatTone = 'neutral' | 'income' | 'expense' | 'positive' | 'negative
 @Component({
   selector: 'app-stat-card',
   standalone: true,
-  imports: [MatIconModule, LocaleNumberPipe, FitTextDirective],
+  imports: [MatCardModule, MatIconModule, LocaleNumberPipe, FitTextDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './stat-card.component.html',
   styleUrl: './stat-card.component.scss',
