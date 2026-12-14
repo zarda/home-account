@@ -3462,7 +3462,7 @@ here. Both are gitignored.
 | 163 | A Refresh that changes nothing (emulators) | A seeded saved answer refreshed by a real Enter, its stored value read by REST as 60.49 before and after | in-pane only |
 | 164 | Japanese lines (emulators; diagnostic-grade at 320px) | The page title, the Add menu and the feedback dialog's title in Japanese at 320px and text size 1.3 with no character alone on a line, a probe over thirteen routes finding none and nothing outside its box, and Import History's action row wrapping rather than breaking *削除* | in-pane only |
 | 165 | tc and ja words (emulators) | No 您 and no noun 分類 on twelve routes in Traditional Chinese; 記憶した on `/ai`'s two memory cards and in restore's confirmation in Japanese | in-pane only |
-| 166 | A long notice (emulators) | The delete notice for a row named by one long URL inside a 320px window, *Undo* whole and answering a real tap, at text sizes 1 and 1.3; in a window 568 wide and 320 tall, each bar item and *Undo* answering a hit test under the notice, and a real tap reaching the bar; the lift 8px | in-pane only |
+| 166 | A long notice (emulators) | The delete notice for a row named by one long URL inside a 320px window, *Undo* whole and answering a real tap, at text sizes 1 and 1.3; in a window 568 wide and 320 tall, each bar item and *Undo* answering a hit test under the notice, a real tap reaching the bar and another *Undo*; the lift 8px | in-pane only |
 | 167 | Prompts read whole (emulators) | The budget and goal forms' labels whole inside their fields at 320px, in three languages at text sizes 1 and 1.3; Smart Search's question a label above its box, whole on one line, the box named by it and described by the examples line | in-pane only |
 | 168 | The switcher's width (emulators) | The household switcher as wide as its column at 320 and 375px and at its 28rem cap at 1024px, in a member's view and the setup view, in three languages, its value clear of the arrow; every route's title as wide as its own words, focused on arrival | in-pane only |
 | 169 | Reports at 320px and the largest text (emulators) | An open category header never shorter than closed, its name and count inside it; a recurring row's text opening its payments by a real Enter, a real Space and a tap, its amount and *Track as recurring* on one line in three languages; *Pattern history*'s header at a 248px and a 648px panel | in-pane only |
@@ -3470,7 +3470,7 @@ here. Both are gitignored.
 | 171 | Custom's pickers (emulators) | Each of the filters' three pickers opening under *Custom* at 1024 and 320px, by real keys, and Escape and a pick handing focus back to *Custom* | in-pane only |
 | 172 | The phone header (emulators) | The header scrolled away keeping `display: block` under its own class; a real Tab bringing it back, no tooltip drawn while it slides, and the tooltip below its button once it rests, at 375 and 320px and under reduced motion | in-pane only |
 | 173 | The deletion's dialogs (emulators) | Each of the account deletion's two dialogs at 320 by 640 with its message a named region one real Shift+Tab from its first focus, scrolled by real keys, and axe's `scrollable-region-focusable` rule clean; no region at 375px, where both fit; the same rule over the other dialogs at 320 by 640 | in-pane only |
-| 174 | Monthly Details' keys (emulators) | A real Tab onto the table's region at 320 and 375px, End and Home scrolling it to its ends and the arrows by steps, the page behind it not moving | in-pane only |
+| 174 | Monthly Details' keys (emulators) | A real Tab onto the table's region at 320 and 375px, and in Japanese at the largest text size, End and Home scrolling it to its ends and the arrows by steps, the page behind it not moving | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -19200,10 +19200,12 @@ second, a `ResizeObserver` still being told
 journey 170's sizes and its probes, journey 169 at 320px and journey 166 at
 *Extra large* are readings taken with the pane out of view,
 diagnostic-grade; in journey 173 the page was drawing frames for the 320px
-reading and not for the 375px one. The second reading, of the final tree,
-takes each of them again in view. Journey 172 at 320px and under reduced
-motion was held back when the window left, and read once the pane was in
-view again, at 60 frames a second.
+reading and not for the 375px one. Journey 174 was read out of view in
+Japanese at *Extra large* too. The second reading, below, read them again,
+and again out of view. Journey 172 at 320px and under reduced motion was
+held back when the window left, and read once the pane was in view again,
+at 60 frames a second, on the final code tree, `ce4690c5`; journey 169's
+648px panel was read in view on that tree too.
 
 **F1, met by journey 166's confirm, and journey 173's to hold.** At 320 by
 640, the confirm that deletes the audit seed's long-URL row quotes the URL
@@ -19221,7 +19223,9 @@ the fix: the pane 320 by 352, the content 100 of 100px tall and 272 of
 **Read, and not passed.** In journey 173's first dialog, End pressed
 straight after ArrowDown left the message at 40 of 116px, with the pane out
 of view. The second dialog's End reached its end, 116. The first is
-recorded as read, and is read again in view.
+recorded as read. The second reading, which gave each key 3 s before it
+read, found the first dialog's End at its end too, 116 of 116: the 40 was
+the slow pane's, read before the scroll had been drawn, and not the app's.
 
 **Read before it was changed.** *Pattern history* keeps, from a 640px
 panel, the header rules it had
@@ -19233,8 +19237,9 @@ changed.
 
 Not reached, or not read: a real tap on *Undo* in the landscape window of
 journey 166, where *Undo* answered a hit test and a real tap reached the
-bar under the notice; journey 168's titles against a build of `main`, each
-being read against its own words on this branch alone; in journey 170,
+bar under the notice (the second reading took it); journey 168's titles
+against a build of `main`, each being read against its own words on this
+branch alone; in journey 170,
 Security's `.warning-icon`, which the web does not render for this account,
 the transaction form's verify flag and its suggestion's dismiss, which need
 a scan and a suggestion, and the import review's five glyphs and its two
@@ -19251,8 +19256,137 @@ The run wrote, into the emulators only: Alex's `preferences.language`,
 to `false` and read back; and the long-URL row's delete, undone by **Undo**
 at each text size. The account's deletion was never continued past its
 second dialog, and after it the page was still `/data` and still signed in.
-The run did not record which row raised the landscape window's notice, or
-what became of that delete.
+The landscape window's notice was raised by deleting another seeded row,
+*Parking garage*, which **Undo** did not bring back: the seed was run again
+for it.
+
+**The second reading, on 2026-12-14,** was of the final code tree,
+`ce4690c5`, in the desktop browser pane against the emulators. The pane was
+out of view for all of it but the two readings its first line names, and
+then drew 3 to 8 frames a second, so each key was given 3 s before its
+reading. It did not take the first reading's out-of-view steps again in
+view: it read them a second time, still out of view and still
+diagnostic-grade, and where it read them they agree with the first, but
+for the one key press it corrects.
+
+- **In view, once, on the final tree.** Journey 172 at 320px and under
+  reduced motion, at 60 frames a second, and journey 169's *Pattern
+  history* at a 648px panel. The figures in the two journeys are those
+  readings. Neither was taken twice, and nothing in the tree changed after
+  them.
+- **166.** At 320 by 640 and text size 1: the long-URL confirm's content
+  272 of 272px wide, and no region; the notice's pane with the handset
+  class and `pointer-events: none`; the notice at x 8 to 312 and y 440 to
+  568, its words on five lines; *Undo* at x 240 to 304 and y 484 to 524,
+  answering its hit test; the lift 8px; and each of the bar's five items
+  answering a hit test. A real tap on *Undo* brought the row back. At 568
+  by 320, with the long-URL row's notice standing: no handset class, the
+  pane `pointer-events: none` and its container `auto`; the pane at x 0 to
+  568 and y 172 to 320, the notice at x 8 to 560 and y 180 to 248, its
+  words on two lines; *Undo* at x 488 to 552 and y 194 to 234, answering
+  its hit test; the lift 8px; *Dashboard*, *Transactions*, *Add*, *Budgets*
+  and *Reports* each answering a hit test under the notice. **A real tap
+  on *Undo* in that window brought the row back**, the tap the first
+  reading had not made. In that 320px-tall window the delete confirm
+  overflows downward, its content 512 of 512px wide, and is a region, as
+  the directive means it to be. A first try at 320 by 640 lost the notice
+  to its own timer while a screenshot was being drawn at 3 frames a
+  second; the tap then opened a row's menu, and the row stayed deleted
+  until the seed was run again. That is the venue's, not the app's.
+- **167.** At 320 by 640, in English at text size 1: the budget form's six
+  labels and the goal form's five each whole and inside their field,
+  *Budget Amount* 119.8px in 264px, *Currency* 53.1px in 112px and *Target
+  amount* 112.9px in 264px; Smart Search's label *Ask about your
+  transactions* on one line, no word split, inside the body, above the
+  field and not cut, the box with no placeholder, named by the label and
+  described by `ai-search-hint`. In English at 1.3 (*Budget Amount* 155.4px
+  in 250px), in Japanese at 1 and 1.3 (*予算額* 73.3px in 250px at 1.3, the
+  label *取引について質問*) and in Traditional Chinese at 1 and 1.3 (the
+  label *詢問你的交易*): every label whole and inside its field, and Smart
+  Search's label on one line, unsplit, inside, above the field and not cut.
+- **168.** In Traditional Chinese and in Japanese, at 320, 375 and 1024px,
+  in both views: the switcher 280px in a 280px column, 335px in 335px, and
+  448px, its cap, in 712px, 720px in the setup view; the value never cut,
+  its gap to the arrow 156, 211 and 324px in the member's view, and in the
+  setup view 73, 128 and 241px in Traditional Chinese and 40, 95 and 208px
+  in Japanese. In English at 320px: 280px in 280px, the gap 156px in the
+  member's view and 8px in the setup view, not cut. The nine titles at
+  320px in English, each after an arrival by its link: each `h1`'s box as
+  wide as its words, the first reading's nine widths, in a 280px row, with
+  focus on the `h1`.
+- **169.** At 320 by 640 and *Extra large*, in English: eight category
+  rows, a one-line name's header 48px closed and 64px open, a wrapped
+  name's 78.4px both ways, the name inside and the count above the bar;
+  four pattern rows, each text block a `button` with
+  `aria-expanded="false"`; the detected row's two buttons, its amount and
+  *Track as recurring* on one line inside the row, the chevron on the
+  first line and no word split; a real Enter on its text setting
+  `aria-expanded` to `true` and listing five payments of $12.99, focus
+  staying, and a real Space closing it. In Traditional Chinese: four rows,
+  each a `button`, the detected row's *US$12.99 每月* on one line with its
+  button inside the row, the chevron first and on the first line, no word
+  split.
+- **170.** The seven glyphs of step 1, at text size 1 and at *Extra
+  large*: the bottom bar's 22 and 28.6px, the swipe action's 20 and 26px,
+  the delta chip's 14 and 18.2px, About's delete 18 and 23.4px, Settings'
+  section icon 22 and 28.6px, *Add Category*'s 22 and 28.6px, and
+  `/import/history`'s `.kind-chip mat-icon` 23.4px at *Extra large*; each
+  box square, each `line-height` its size. The same seven as the first
+  reading, and the same glyphs not reached.
+- **171.** At 320 by 640: *Custom* at x 137.4 to 236.1 and y 211 to 251;
+  each of the three panes from 8, 251 to 304, 605, its top on *Custom*'s
+  foot, 0px off, its left moved in to 8, inside the window. A real Escape
+  after each closed the picker and put focus on *Custom*; a real Enter on
+  the focused day closed it, put focus on *Custom* and filtered the list
+  to 1 row. At 1024 by 768: *Custom* at x 502.9 to 601.6 and y 162 to 202,
+  each pane from 502.9, 202 to 798.9, 556, its top on *Custom*'s foot and
+  its left on *Custom*'s left; a real Escape after each closed it and put
+  focus on *Custom*.
+- **172.** At 320px and under reduced motion, the readings in view above.
+  At 375 by 667 the pane was out of view, and no slide was read: the page
+  drew no frames, the shell's scroll handling did not run, and the header
+  never left, its class empty and its top at 0 with `.main-container`
+  scrolled to 300. A real Tab then put focus on *Toggle sidebar*, and its
+  tooltip opened below it, from 8, 60 to 104.2, 84 under the button's 16,
+  11.5 to 56, 51.5, the hit test answering the button. The 375px slide
+  stands on the first reading, in view, taken before `3c8febed`, which
+  touches no file of the header's.
+- **173.** At 320 by 640. *Export a backup first?*: the pane 320 by 576,
+  the message 360px in 244px, a region with `tabindex="0"`, named by its
+  title, the title inside the pane, first focus on *Continue without
+  backup*, axe's rule 0 violations and 1 pass. A real Shift+Tab: focus on
+  the region, `:focus-visible`. ArrowDown: 40. **End: 116, its end.** The
+  page did not move, 3859. Escape closed it, focus back on *Delete
+  Account*. *Delete this account?*: the pane 320 by 576, 440px in 324px,
+  the same attributes, *Cancel* and *Continue*, first focus on *Cancel*,
+  axe's rule clean, 1 pass; Shift+Tab onto the region, ArrowDown 40, End
+  116, its end; Tab onto *Cancel* and Enter: closed, focus on *Delete
+  Account*, the page `/data`, still signed in. At 375 by 667: both fit,
+  280 of 280px in a pane of 375 by 580 and 340 of 340px in one of 375 by
+  592, with none of the three attributes, axe's rule at 0 violations, and
+  first focus as at 320px; both cancelled.
+- **174.** At 320 by 640, in English at text size 1: the region with
+  `tabindex="0"` and `role="region"`, named *Monthly Details*, scrolling
+  284px. A real Tab from the tab's label: focus on the region,
+  `:focus-visible`, the page bringing it into view, 923. End: 284 of 284,
+  the page at 923. Home: 0, the page at 923. Right: 40. Left: 0. Down:
+  nothing moves, the page at its own end. A Right read 0.7 s after the key
+  still read 0, the pane drawing 3 frames a second, and 40 at 3 s: the
+  browser's own smooth scroll, not the directive.
+
+The second reading holds no figure for: journey 166 at *Extra large*;
+journey 168 in English at 375 and 1024px, its titles at 1024px and its
+arrival by a real Enter; journey 169 in Japanese, its tap, and *Pattern
+history* at 320px; journey 170's bottom bar; a pick at 1024px in journey
+171; journey 173's other dialogs, but for the long-URL confirm journey 166
+reads; and journey 174 at 375px and in Japanese. Journey 170's probes were
+not run again, the 640 to 660px band of journey 169 was not read again,
+and journey 172's slide at 375px was not read again, as its line says.
+Nothing was compared against a build of `main`, no device journey was run,
+and nothing was read in WebKit.
+
+The run put Alex's preferences back, `language` `en`, `fontScale` 1 and
+`reducedMotion` `false`, and left the long-URL row in the list.
 
 ### 166. A long notice
 
@@ -19263,7 +19397,9 @@ and then at 568 by 320
 `ovf-002` in `hostile-rows.mjs`, whose description is one unbroken address.
 A rectangle is read once the notice's opening animation has finished. In
 the first reading, steps 1 to 3 and 5 were read with the pane in view and
-step 4 with it out of view.
+step 4 with it out of view. The second reading read steps 1 to 3 and 5
+again, out of view, and agrees with the first; step 4 stands on its one
+reading, out of view.
 
 1. **Delete it by the keyboard.** At 320 by 640 and text size 1, focus the
    long-URL row's delete, press Enter, and confirm. The confirm itself is
@@ -19294,7 +19430,13 @@ step 4 with it out of view.
    256, the lift 8px. A hit test at the centre of *Dashboard*,
    *Transactions*, *Add*, *Budgets*, *Reports* and *Undo* answers each
    itself, and a real tap on *Budgets* under the notice lands on
-   `/budgets`.
+   `/budgets`. With the long-URL row's notice standing there, as in the
+   second reading: the pane stands at x 0 to 568 and y 172 to 320, the
+   notice at x 8 to 560 and y 180 to 248, its words on two lines, and
+   *Undo* at x 488 to 552 and y 194 to 234, answering its hit test, as the
+   bar's five items answer theirs; and a real tap on *Undo* brings the row
+   back. The delete confirm in this window overflows downward and is a
+   region.
 
 **What stays in the specs, and why.** `main-layout.component.spec.ts` holds
 a long-URL notice and its *Undo* inside a 320px window, and the bar's taps
@@ -19387,9 +19529,11 @@ large* unless a step names another window, on the audit seed with
 ([ADR 0239](ADR/0239-an-expansion-header-grows-with-its-words-open-or-closed.md),
 [ADR 0240](ADR/0240-a-recurring-rows-text-opens-its-payments.md),
 [insights.md](insights.md), [ui-overflow.md](ui-overflow.md), #597). No
-step presses *Track as recurring*, which would write a rule. In the first
-reading, steps 1 to 5 were read with the pane out of view and step 6 with
-it in view.
+step presses *Track as recurring*, which would write a rule. In both
+readings steps 1 to 5 were read with the pane out of view: the second read
+steps 1 to 3 in English, but for the tap, and step 4 in Traditional
+Chinese, and agrees with the first; step 5 stands on its one reading.
+Step 6 was read once, with the pane in view, on the final code tree.
 
 1. **Category rows, opened.** The *Categories* tab, in English: open eight
    rows in turn. **Pass:** no header is shorter open than closed: a
@@ -19447,8 +19591,9 @@ found, and the one reading no spec makes: *Pattern history*'s header at a
 **Emulators**, as Alex, at 320 by 640, in English for the sizes and in
 English, Japanese and Traditional Chinese for the probes
 ([ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md),
-[accessibility.md](accessibility.md), #570). In the first reading the whole
-journey was read with the pane out of view.
+[accessibility.md](accessibility.md), #570). In both readings the journey
+was read with the pane out of view. The second reading read step 1 again
+and agrees with the first; steps 2 and 3 stand on their one reading.
 
 1. **Seven glyphs, at text size 1 and at *Extra large*.** Read each one's
    computed `font-size`, its box and its `line-height` at both sizes.
@@ -19542,7 +19687,11 @@ size 1, at 375 by 667 and at 320 by 640, with the pane in view
 ([ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md),
 [accessibility.md](accessibility.md), #619, #620). The header's top is
 sampled on every frame, so this journey is not read out of view: in the
-first reading its 320px and reduced-motion steps waited for the pane.
+first reading its 320px and reduced-motion steps waited for the pane, and
+were read in view on the final code tree. Out of view at 375px, in the
+second reading, there was no slide to read: the page drew no frames, the
+shell's scroll handling did not run, and the header never left. The 375px
+steps stand on the first reading, in view.
 
 1. **At rest, and away.** **Pass:** at rest the header's host has no class,
    stands at y 0 to 64 and computes `display: block`. With
@@ -19590,9 +19739,12 @@ drawn.
 [account-deletion.md](account-deletion.md),
 [accessibility.md](accessibility.md), #617). The account is never deleted:
 the second dialog is left by **Cancel**. axe is run for its
-`scrollable-region-focusable` rule. In the first reading the whole journey
-was read with the pane out of view, the page drawing frames at 320px and
-not at 375px, and step 5's confirm was first met by journey 166 in view.
+`scrollable-region-focusable` rule. In both readings the journey was read
+with the pane out of view, the page drawing frames at 320px and not at
+375px in the first and 3 to 8 a second in the second, which gave each key
+3 s; step 5's confirm was first met by journey 166 in view. The second
+reading read steps 1 to 4 again and agrees with the first, but for step
+2's End.
 
 1. ***Export a backup first?* at 320 by 640.** *Delete Account*, by a real
    Enter. **Pass:** the pane is 320 by 576; the message scrolls, 360px in
@@ -19606,7 +19758,8 @@ not at 375px, and step 5's confirm was first met by journey 166 in view.
    was taken). ArrowDown scrolls it from 0 to 40, and End takes it to its
    end, 116. `.main-container` does not move, 3859 throughout. In the
    first reading End, pressed straight after ArrowDown, left it at 40 of
-   116: recorded as read, and to be read again in view.
+   116; in the second, read 3 s after the key, it stood at 116 of 116. The
+   40 was a reading taken before the slow pane had drawn the scroll.
 3. ***Delete this account?*** *Continue without backup*. **Pass:** the pane
    is 320 by 576; the message scrolls, 440px in 324px, under the same
    three attributes, its name its own title; *Cancel* and *Continue* are
@@ -19654,8 +19807,10 @@ region, and the browser's own arrows, Home and End scrolling it.
 whose table has one row, at 320 by 640 and at 375 by 667
 ([ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md),
 [accessibility.md](accessibility.md), #618). Every press is logged with
-the region's `scrollLeft` and `.main-container`'s `scrollTop`. In the first
-reading the whole journey was read with the pane out of view.
+the region's `scrollLeft` and `.main-container`'s `scrollTop`. In both
+readings the journey was read with the pane out of view. The second
+reading read steps 1 to 3 again, each key given 3 s, and agrees with the
+first; steps 4 and 5 stand on their one reading.
 
 1. **The region at 320 by 640.** **Pass:** the table's container carries
    `tabindex="0"`, `role="region"` and
@@ -19673,6 +19828,11 @@ reading the whole journey was read with the pane out of view.
    229px; a real Tab focuses it, `:focus-visible`, the page scrolling it
    into view, 0 to 868; End reads 229 and Home 0, with `.main-container`
    at 868 both times.
+5. **In Japanese at *Extra large*.** 320 by 640, the root font 20.8px.
+   **Pass:** the region's name is *月別詳細*, and it scrolls 284px; a real
+   Tab and then End: focus on the region, `:focus-visible`, `scrollLeft`
+   284 of 284, `.main-container` at 1021.5; Home: 0, the page still at
+   1021.5.
 
 **What stays in the specs, and why.** `monthly-comparison.component.spec.ts`
 holds Home and End to the table's ends, each prevented, and a table that
