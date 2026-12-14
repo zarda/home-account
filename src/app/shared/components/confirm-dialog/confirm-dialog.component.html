@@ -22,7 +22,7 @@
   </h2>
 
   <mat-dialog-content [appScrollRegion]="title.id">
-    <p class="text-sm text-fg-secondary text-center">{{ data.message }}</p>
+    <p class="confirm-message text-sm text-fg-secondary text-center">{{ data.message }}</p>
     @if (data.requireText) {
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="mt-4 w-full">
         <mat-label>{{ data.requireText }}</mat-label>
