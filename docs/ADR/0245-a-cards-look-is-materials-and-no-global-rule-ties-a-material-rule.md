@@ -19,8 +19,8 @@ one card in the app with a border, a white fill and a 12px corner, beside
 content cards in Material's fill with a 16px corner and no border. The
 class is gone. The four cards lost it first, and the Forecast's row is
 216px in the spec and the smoke. Then the stat card's root became a
-`mat-card` with the content cards' 16px radius, every one of its eleven
-instances with it, and both `.elevation-card` and the unused
+`mat-card` with the content cards' 16px radius, through every one of the
+stat card's eleven uses in the templates, and both `.elevation-card` and the unused
 `.elevation-card-interactive` left `src/styles.scss`. A card now has
 Material's fill, Material's shadow and no border, in either sheet order;
 high contrast gives it an edge, which is
@@ -230,7 +230,7 @@ What tells a card from the page outside high contrast is Material's
 level-1 shadow, as it was for the content cards in the app before this
 record. Under high contrast every elevated card draws an edge of at
 least 3:1 through Material's own transparent `::after` border; how, and
-the four cards that draw a border of their own, are
+the five cards that draw a border of their own, are
 [0246](0246-high-contrast-moves-materials-roles-and-its-own-borders-reach-3-1.md)'s.
 
 ### One helper gives a spec the app's sheet order
@@ -485,15 +485,16 @@ Read in Karma, in Chrome Headless, by the cases above:
 
 - **#643's first criterion is met with no `mat-card.elevation-card` left
   to read.** It asks that such a card compute one `border-width` in a
-  spec's page and in the app. The class is retired, as the plan's call 2
-  says, so the case reads a `mat-card`'s border as 0 under both orders;
+  spec's page and in the app. The class is retired, as the plan decided,
+  so the case reads a `mat-card`'s border as 0 under both orders;
   the built app was read in journey 176, the forecast card's
   `border-top-width` 0px.
-- **#643's second criterion is met in the spec and the smoke, and waits
-  on `docs/layout.md`**, which still gives *216px in the app, 214px in a
-  spec's page* and the paragraph that explains it, until the reference
-  pages are brought up to date. `docs/testing.md` quotes the old
-  describe's title the same way.
+- **#643's second criterion is met in the spec and the smoke, and waited
+  on `docs/layout.md`**, which gave *216px in the app, 214px in a spec's
+  page* and the paragraph that explained it, until the reference pages
+  were brought up to date (`71071be2`). `docs/testing.md` quoted the old
+  describe's title the same way. Both now give 216px in the spec, in the
+  smoke and in the app.
 - **The border and shadow case reads the Forecast card alone**, of the
   four `mat-card`s that lost the class. The other three lost it in the
   same commit, and `theme-aliases.spec.ts` holds that no rule of the
@@ -512,7 +513,7 @@ Read in Karma, in Chrome Headless, by the cases above:
 
 Two readings on 2026-12-14 in the desktop browser pane against the
 emulators ([journey 176](../e2e.md#176-the-cards-one-look)), the second
-of the final tree, `c34843e2`. The dashboard's 7 cards, 3 of them stat
+of the code tree at `c34843e2`. The dashboard's 7 cards, 3 of them stat
 cards, take one look at 1024, 375 and 320px in the four palettes: a 16px
 radius, Material's fill (`#f4f2fc` in light, `#1a1b22` in dark), a 0px
 border and one shadow, the edge only under high contrast. In the built

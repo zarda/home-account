@@ -202,7 +202,7 @@ outline follows the button's text colour in each.
 - **A filled button's boundary in forced colours is Material's.** It
   stands while Material's rule does, and the new case fails if it goes.
 - **The word *border* in 0210's gap is answered, not altered.** That
-  record is not edited here; its gap reads as it was written.
+  record's gap keeps its words, with a line that points here.
 
 ## Departures from the issues and the plan
 

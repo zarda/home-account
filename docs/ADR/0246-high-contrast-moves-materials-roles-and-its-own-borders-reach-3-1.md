@@ -44,9 +44,9 @@ high contrast moves no surface and no brand colour, and the
 changes is *legibility tokens only*. High contrast now also moves four of
 Material's roles by their tokens and draws two of Material's transparent
 lines, and the borders it moves are held at 3:1 by a gate.
-`docs/accessibility.md`'s *High contrast is not a second theme* says
-what 0070 said, and is rewritten for this when the reference pages are
-brought up to date.
+`docs/accessibility.md`'s *High contrast is not a second theme* said
+what 0070 said, and was rewritten for this when the reference pages were
+brought up to date (`71071be2`).
 
 Keeps the focus look of
 [0201](0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md):
@@ -610,7 +610,7 @@ twin.
 
 Two readings on 2026-12-14 in the desktop browser pane against the
 emulators ([journey 175](../e2e.md#175-high-contrasts-lines-and-edges)),
-in light and dark high contrast, the second of the final tree,
+in light and dark high contrast, the second of the code tree at
 `c34843e2`. Over 18 routes at 1024 and at 375px every card was edged and
 every track outlined, 58 of 58 and 17 of 17 in each palette, the least
 4.36:1 inside and outside in light and 5.15 in dark, a track 4.36 and 4.8

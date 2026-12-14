@@ -752,8 +752,10 @@ overrides ([performance.md](performance.md#what-a-component-declares)).
 `mat-card` (`<mat-card class="stat-card">`), laid out as a row, with
 `border-radius: var(--radius-lg)`, 16px, as each content card sets for
 itself, and Material's fill, border and shadow: no border, and Material's
-level-1 shadow to tell it from the page. All eleven stat cards take it, the
-dashboard's three totals and eight on Reports. The totals used to draw
+level-1 shadow to tell it from the page. Every stat card takes it, through
+the stat card's eleven uses in the templates: the dashboard's three totals,
+which the household overview renders as well, and eight on Reports, one of
+them inside each insight card. The totals used to draw
 their own `--surface-card` fill and a 12px corner, and the shared
 `.elevation-card` class gave them a 1px border, beside content cards in
 Material's fill with a 16px corner and no border; that class is gone from

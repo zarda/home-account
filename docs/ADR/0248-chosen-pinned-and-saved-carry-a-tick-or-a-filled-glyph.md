@@ -313,8 +313,13 @@ tr.row-highlight > td:first-child::after {
 ```
 
 - **The glyph is U+2713, in text presentation** (U+FE0E), with an empty
-  alternative text after the slash, so a screen reader says nothing of it.
-  The row's own name is unchanged.
+  alternative text after the slash, so a screen reader says nothing of it
+  where the engine takes generated content's alternative text. An engine
+  that does not drops the whole declaration, so since `1767ab80` the
+  mixin declares the glyph alone first and the slash form under
+  `@supports (content: 'x' / '')`: every engine draws the mark, and the
+  silent form stands where it is known (*Known gaps*). The row's own name
+  is unchanged.
 - **A disc of the card's colour, ringed in the text's colour**, so the
   mark stands on whatever it laps and on any fill the row takes: the
   flash, the still tint, the hover tone or a chosen row's.
@@ -661,9 +666,12 @@ logging that was not kept. Widths are Verdana's where a case pins the face.
 
 Two readings on 2026-12-14 in the desktop browser pane against the
 emulators ([journey 177](../e2e.md#177-pinned-chosen-and-saved)), the
-second of the final tree, `c34843e2`. A pinned pin drew from `Material
-Icons` with `aria-pressed="true"` and an unpinned one from `Material
-Icons Outlined`, each button 40 by 40px, on `/search-history` and in
+second of the code tree at `c34843e2`. One change to app code came after
+it, `1767ab80`, the tick's plain `content` for an engine without
+generated content's alternative text; it was read by its unit case, by
+the forced-colours lane and in the built stylesheet, not in a browser.
+A pinned pin drew from `Material Icons` with `aria-pressed="true"` and an
+unpinned one from `Material Icons Outlined`, each button 40 by 40px, on `/search-history` and in
 Smart Search; a press swapped them and the screenshots told them apart
 without colour, in light and in dark high contrast. The chosen month chip
 led with a 16px `check` glyph, hidden from the accessibility tree, each
@@ -679,6 +687,10 @@ unmarked row drew none.
 
 ## Known gaps
 
+- **Where an engine does not take generated content's alternative text**
+  (Safari before 17.4, Firefox before 128), the saved row's mark is drawn
+  from the glyph alone and its glyph is not silenced, so a screen reader
+  there may read a check mark.
 - **What a spec cannot read of a glyph.** Karma serves no fonts, so the
   pin's case that holds its box the same pinned and unpinned cannot see a
   difference in the two glyphs' widths. The two glyphs are read by eye in

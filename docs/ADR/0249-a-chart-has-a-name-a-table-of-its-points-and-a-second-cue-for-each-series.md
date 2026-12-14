@@ -14,8 +14,8 @@ them that gave their points. And two told their series apart by colour
 alone: Spending Analysis drew income and total expenses as two lines alike
 but for green against red, and Monthly Comparison drew its bars the same
 way and told this year from last by fill opacity. Each canvas is now an
-image with a name: Forecast's by the words *Forecast*, the other three by
-their card's heading. Under Forecast's chart and under Spending Analysis's
+image with a name: Forecast's by the words *Cash-flow Forecast*, the other
+three by their card's heading. Under Forecast's chart and under Spending Analysis's
 stands a text button, *Show as table*, that opens a real table of the
 chart's points, one row a point, in the reader's language and currency,
 inside a scroll region. One shared component, `ChartDataTableComponent`,
@@ -460,7 +460,7 @@ catalogs; `npm run icon-labels:check`, `npm run truncation:check`,
 **The criteria, one by one.**
 
 1. **A name and a text alternative.** Forecast's canvas is named
-   *Forecast* and Spending Analysis's by its heading, each through
+   *Cash-flow Forecast* and Spending Analysis's by its heading, each through
    `accessibleName`, the helper that computes a name as axe does; their
    text alternative is the table. The audit's probe reads them in journey
    178.
@@ -554,9 +554,10 @@ failed on the missing button.
   order is unchanged: the body now has a first control. On the Monthly
   tab, whose body has no control where the table fits, focus still takes
   the tab's label. `docs/page-states.md`, `docs/accessibility.md` and
-  `docs/testing.md` still say that the Analysis body has no control and
-  that focus goes to its label there, until the reference pages are
-  brought up to date. Where the page scrolls to after that *Retry* was
+  `docs/testing.md` said that the Analysis body had no control and that
+  focus went to its label there, until the reference pages were brought
+  up to date (`71071be2`); all three now name the *Show as table*
+  button. Where the page scrolls to after that *Retry* was
   not read in journey 178.
 - **A screen reader meets four images with names.** Monthly Comparison's
   is described by the words of its *Monthly Details* heading, which says
@@ -572,8 +573,8 @@ failed on the missing button.
 
 ## Departures from the issues and the plan
 
-- **`aria-controls` is set only while the table is open.** The plan's
-  call 15 names `aria-controls` with `aria-expanded`; since the closed
+- **`aria-controls` is set only while the table is open.** The plan
+  named `aria-controls` with `aria-expanded`; since the closed
   state has no table in the tree, the attribute is dropped while closed,
   so it never names an id that does not exist. axe is clean in both
   states.
@@ -605,7 +606,7 @@ failed on the missing button.
 
 Two readings on 2026-12-14 in the desktop browser pane against the
 emulators ([journey 178](../e2e.md#178-charts-read-as-text)), the second
-of the final tree, `c34843e2`. The four canvases each carried
+of the code tree at `c34843e2`. The four canvases each carried
 `role="img"` and a name, in English, Japanese and Traditional Chinese,
 and the audit's names probe read no failure. Spending Analysis's and
 Forecast's tables opened by their button, 31 and 44 rows, each in a

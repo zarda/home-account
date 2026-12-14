@@ -19939,9 +19939,13 @@ taken again: the first reading holds them, the welcome, the nested stat
 card in light and dark, the pins, the ringed tick in the phone list and
 the table, and Monthly Comparison in light and dark high contrast.
 
-**The second reading, on the evening of 2026-12-14,** was of the final
-code tree, `c34843e2`, after the fixes to the donate card and the nested
-stat card, in the same venue. It agrees with the first on every journey,
+**The second reading, on the evening of 2026-12-14,** was of the code
+tree at `c34843e2`, after the fixes to the donate card and the nested
+stat card, in the same venue. One change to app code came after it,
+`1767ab80`, the saved row's tick given a plain `content` for an engine
+without generated content's alternative text; that change was read by
+its unit case, by the forced-colours lane and in the built stylesheet,
+not in a browser. It agrees with the first on every journey,
 and the three fixes hold: the donate card shows one edge in high
 contrast, the nested stat card is outlined in the four palettes, and
 Monthly Details' month column reads *月份* in Traditional Chinese. Each
@@ -20080,9 +20084,11 @@ on their one reading.
    5).
 
 **What stays in the specs, and why.** `high-contrast.spec.ts` holds each
-elevated card's edge, an own-border card's one edge, the tracks, the tab
-strip's one line and the disabled words at 3:1 or more in the four
-palettes; `about.component.spec.ts` the donate card's one edge;
+elevated card's edge, an own-border card's one edge, the tracks and the
+disabled words at 3:1 or more in the four palettes, and finds the tab
+group's rule once; `tab-strip-scroll.directive.spec.ts` the tab strip's
+one line, at 3:1 in both high-contrast palettes;
+`about.component.spec.ts` the donate card's one edge;
 `npm run contrast:check` the border ramp's pairs; and
 `phone-rows.smoke.spec.ts` the dashboard's cards edged under high
 contrast on the emulators. A spec reads a host it builds, so the journey
@@ -20095,9 +20101,11 @@ donate card.
 320 by 640 in the four palettes, and on Reports
 ([ADR 0245](ADR/0245-a-cards-look-is-materials-and-no-global-rule-ties-a-material-rule.md),
 [layout.md](layout.md), [dashboard.md](dashboard.md), #572, #643). A card
-is read by its radius, fill, border and shadow. The second reading read
+is read by its radius, fill, border and shadow. Of the first reading,
+the readings at 1024 by 768, steps 2 and 3's and step 4, may have been
+read out of view. The second reading read
 steps 2 and 3 at 1024 by 768 and step 6's Forecast card at 320 by 640
-again, and agrees with the first: the dashboard's 7 cards in one look in the four
+again, out of view, and agrees with the first: the dashboard's 7 cards in one look in the four
 palettes, the stat rows 226.7 by 145 and 280 by 145; Spending Analysis's
 and Monthly Comparison's stat cards 16px beside 12px cards; the Forecast
 card's border 0px and radius 12px, its header 216.0px in a 248.0px card.
@@ -20187,7 +20195,9 @@ and 92.4 not, *This Year* 109.7 and 79.7, and in Japanese at 1.3 a strip
 of 288 of 288px, 今月 90.6 and 60.6; the phone row's mark under *Reduce
 motion* seen 198 ms after the submit, for 1999 ms; and the table row's
 mark after a real edit with motion on, seen at 254 ms, for 1994 ms, the
-same box, ring and glyph. Steps 4 and 7, and the screenshots, stand on
+same box, ring and glyph. The tick's plain `content`, `1767ab80`, came
+after this reading and was not read in a browser (*The second reading*,
+above). Steps 4 and 7, and the screenshots, stand on
 their one reading.
 
 1. **The pins on `/search-history`, at 375 by 667 in light.** Both icon
@@ -20403,8 +20413,9 @@ are the journey's.
 ([ADR 0250](ADR/0250-a-dialogs-actions-share-one-look-and-one-row.md),
 [layout.md](layout.md), [onboarding.md](onboarding.md), #568). A row is
 read by its padding, gap, top line and direction; a button by its kind,
-height and margin. The second reading read steps 2 to 7 again, out of
-view, 28 dialogs at 1024 by 768, none missed, and 27 at 320 by 640, the note's door missed on the
+height and margin. Of the first reading, the readings at 1024 by 768,
+steps 3 to 5, may have been read out of view. The second reading read
+steps 2 to 7 again, out of view, 28 dialogs at 1024 by 768, none missed, and 27 at 320 by 640, the note's door missed on the
 phone as the first row holds no note, and agrees with the first: every
 row, kind, height, glyph, stack and width as below, in both languages,
 and the welcome replayed at 320px as in step 2. It also read the

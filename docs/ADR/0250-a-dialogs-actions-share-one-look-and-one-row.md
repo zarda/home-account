@@ -712,7 +712,7 @@ still stood.
 
 Two readings on 2026-12-14 in the desktop browser pane against the
 emulators ([journey 179](../e2e.md#179-a-dialogs-actions)), the second of
-the final tree, `c34843e2`, over every dialog the app opens that the seed
+the code tree at `c34843e2`, over every dialog the app opens that the seed
 reaches, at 1024 and 320px, in English and then in Japanese. At 1024px
 every row was 16px 24px with an 8px gap and a 1px line, its buttons 40px
 tall with no margin, *Cancel* stroked beside the filled primary at the

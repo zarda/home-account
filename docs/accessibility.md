@@ -165,7 +165,9 @@ forced colours against the surface painted under it ([ADR 0248](ADR/0248-chosen-
   ([layout.md](layout.md)).
 - **A saved row is marked by a ringed tick in its top-start corner** for the
   two seconds it is marked, with motion on or off: a check mark in text
-  presentation (`'\2713\FE0E' / ''`, silent to a screen reader) on a disc
+  presentation (`'\2713\FE0E' / ''`, silent to a screen reader where the
+  engine takes generated content's alternative text; elsewhere the glyph
+  alone, `'\2713\FE0E'`, drawn all the same and not silenced) on a disc
   of `--surface-card`, ringed 1px in `--text-primary`, `0.875rem` across. It
   stands on `app-transaction-row.row-highlight::after` in the phone list and
   on `tr.row-highlight > td:first-child::after` in the table, is placed
@@ -3091,9 +3093,9 @@ which amends [ADR 0070](ADR/0070-accessibility-preferences-ride-the-account-and-
   (`.high-contrast .mdc-linear-progress`), so a track gains an edge and its
   fill is left as Material ships it. Every elevated card's transparent 1px
   `::after` border takes `--border-primary` and the card's own corner
-  (`.high-contrast .mat-mdc-card:not(.mat-mdc-card-outlined)::after`). Four
+  (`.high-contrast .mat-mdc-card:not(.mat-mdc-card-outlined)::after`). Five
   cards that draw a border of their own, the budget progress card, import
-  history, the AI summary and the insight narrative, set
+  history, the AI summary, the insight narrative and `/about`'s donate card, set
   `--high-contrast-card-edge: transparent`, which the rule reads first, so
   each shows one edge, its own, held at 3:1. Both lines are drawn where
   Material already drew them, so no box moves by a pixel in either mode.
