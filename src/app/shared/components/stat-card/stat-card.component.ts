@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { MatCardModule } from '@angular/material/card';
+import { MatCardAppearance, MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { pinLeadingMinus } from '../../../core/utils/money-display.utils';
 import { FitTextDirective } from '../../directives/fit-text.directive';
@@ -48,6 +48,12 @@ export class StatCardComponent {
    * (expenses): up renders as negative, down as positive.
    */
   invertDelta = input(false);
+  /**
+   * Material's card appearance for the root card: raised by default, outlined
+   * where the card sits on another card and its shadow alone would not tell
+   * the two apart in dark.
+   */
+  appearance = input<MatCardAppearance>('raised');
   /** Optional small third line under the value. */
   detail = input('');
   detailTone = input<'neutral' | 'positive' | 'negative'>('neutral');
