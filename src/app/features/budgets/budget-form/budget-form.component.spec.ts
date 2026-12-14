@@ -1015,7 +1015,7 @@ describe('BudgetFormComponent', () => {
     beforeEach(() => {
       dialogRules = document.createElement('style');
       dialogRules.textContent =
-        'mat-dialog-actions.mat-mdc-dialog-actions { flex-wrap: wrap; box-sizing: border-box; padding: 16px 24px; }';
+        'mat-dialog-actions.mat-mdc-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; box-sizing: border-box; padding: 16px 24px; }';
       document.body.appendChild(dialogRules);
     });
 

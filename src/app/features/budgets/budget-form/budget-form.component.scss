@@ -14,11 +14,6 @@
   }
 }
 
-mat-dialog-actions {
-  @apply flex justify-end gap-2;
-  border-color: var(--border-primary);
-}
-
 mat-dialog-actions mat-spinner {
   display: inline-block;
   vertical-align: middle;
