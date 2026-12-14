@@ -80,7 +80,17 @@ catalogs' own words, under the app's dialog options, in a pane 576px tall
 and 288 and 320px wide, in en, ja and tc at text sizes 1 and 1.3, and
 holds, wherever the message scrolls, the region, its name, the tab order
 and the title and buttons where they stood; a pin holds first focus on the
-typed confirmation's field.
+typed confirmation's field. A browser read the offer and the warning with
+real keys at 320 by 640, where both scroll, and at 375 by 667, where both
+fit, each time with its pane out of view
+([journey 173](e2e.md#173-the-deletions-dialogs)).
+
+The shared dialog's message also breaks a long word
+(`.confirm-message { overflow-wrap: anywhere; }`). Neither of these two
+messages holds one; a confirm that quotes a name or an address does, and
+without the rule one unbroken word made the message scroll sideways and a
+region of it
+([accessibility.md](accessibility.md#a-region-that-scrolls-takes-focus-a-name-and-its-keys)).
 
 ## What is deleted, and by what
 

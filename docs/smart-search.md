@@ -250,13 +250,18 @@ than a copy. The description line returns after a refresh.
 
 ## Known gaps
 
-- The question's label has been read by specs alone: no screen reader has
-  listened to the box's name and description, and high contrast was not
-  read for the label. One emulator case opens the dialog from the header
-  and reads the label and the box's name, in English at text size 1, and
-  not the box's description. English at text
+- No screen reader has listened to the box's name and description, and
+  high contrast was not read for the label. One emulator case opens the
+  dialog from the header and reads the label and the box's name, in
+  English at text size 1, and not the box's description. A browser read
+  the dialog at 320 by 640, in English, Japanese and Traditional Chinese
+  at text sizes 1 and 1.3, twice
+  ([journey 167](e2e.md#167-prompts-read-whole)): the label on one line
+  above the field and not cut, the box with no placeholder, named by the
+  label and described by the examples line. English at text
   size 1.3 fits one line of a 272px body by 16px in the pinned face, so a
-  wider face puts it on two. Two Smart Search dialogs open at once would
+  wider face puts it on two; in the app's own face the browser read it on
+  one. Two Smart Search dialogs open at once would
   share the label's two ids; the dialog is modal and nothing opens a second
   ([ADR 0237](ADR/0237-smart-searchs-question-is-a-label-above-its-box.md#known-gaps)).
 - Pinning fifty records leaves the collection unbounded: nothing prunes a

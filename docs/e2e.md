@@ -19267,7 +19267,10 @@ then drew 3 to 8 frames a second, so each key was given 3 s before its
 reading. It did not take the first reading's out-of-view steps again in
 view: it read them a second time, still out of view and still
 diagnostic-grade, and where it read them they agree with the first, but
-for the one key press it corrects.
+for the one key press it corrects. So #617's criterion on real keys and
+#618's, the page staying put under a real End and a real Home, rest on
+journeys 173 and 174 as read out of view, twice, and on no reading taken
+in view.
 
 - **In view, once, on the final tree.** Journey 172 at 320px and under
   reduced motion, at 60 frames a second, and journey 169's *Pattern

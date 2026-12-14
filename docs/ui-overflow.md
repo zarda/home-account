@@ -326,6 +326,22 @@ took three, with *Undo* at 240 to 304px; a short notice is one line at 8 to
 scrolls it from there, and no case reads a notice that long
 ([layout.md](layout.md#the-notice-above-the-bar),
 [ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md)).
+In the app's own face a browser read the long URL's notice at 8 to 312px
+on five lines, with *Undo* at 240 to 304px, and on six lines at Extra
+large ([journey 166](e2e.md#166-a-long-notice)).
+
+**A confirm's message breaks a long word too.** The shared confirm
+dialog's message is a paragraph of the class `confirm-message`, which
+`confirm-dialog.component.scss` gives `overflow-wrap: anywhere`. A
+message that quotes a description that is one long word, a URL, could not
+break it: in a 320px window the transaction list's *Delete Transaction*
+confirm held content 300px wide in the 272px shown and scrolled sideways,
+which also made a scroll region of a message that fitted downward. With
+the rule the content is 272px in 272px. Four cases in
+`confirm-dialog.component.spec.ts` hold it, in a 288 and a 320px pane.
+The dialog's title has no such rule, and three callers put a name in it
+([accessibility.md](accessibility.md#a-region-that-scrolls-takes-focus-a-name-and-its-keys),
+[ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md#what-the-browser-runs-found)).
 
 **A Japanese heading or label evens its lines.** Japanese puts no space
 between words, so by default a line breaks between any two kana or kanji and can leave one

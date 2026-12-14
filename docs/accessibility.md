@@ -1894,8 +1894,9 @@ has ended and focus a tap handed over; *HeaderComponent, through its own
 template* pins a header that never left, on keyboard focus and on hover
 ([ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md);
 [testing.md](testing.md#a-slide-is-held-half-way-not-raced) for how the
-cases hold the slide). No browser has read the class or the tooltips since
-the change (*Known gaps*).
+cases hold the slide). A browser read the class and the tooltips after the
+change, with its pane in view, once at 375px and once at 320px (*Known
+gaps*; [journey 172](e2e.md#172-the-phone-header)).
 
 ## A region that scrolls takes focus, a name and its keys
 
@@ -1997,6 +1998,19 @@ stop, no role, no name. The message overflows downward, so the directive
 takes no key there, and the arrows, the page keys, Home and End are the
 browser's.
 
+The message breaks a long word. Its paragraph carries the class
+`confirm-message`, which `confirm-dialog.component.scss` gives
+`overflow-wrap: anywhere`, so a name or an address the message quotes
+wraps inside the pane. Without the rule one unbroken word made the content
+overflow sideways, and the directive, which marks a host that overflows
+either way, made a region of a message that fitted downward. The browser
+run met that at 320px on the transaction list's *Delete Transaction*
+confirm for a row named by a URL, the content 300px wide in the 272px
+shown; with the rule it is 272px in 272px and no region
+([journey 173](e2e.md#173-the-deletions-dialogs),
+[ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md#what-the-browser-runs-found)).
+The title has no such rule (*Known gaps*).
+
 First focus stays where it was: on the first button, *Cancel* or the backup
 offer's *Continue without backup*, and on the field where a confirm has one.
 It needed a change to stay there. Material gives first focus to the first
@@ -2050,7 +2064,7 @@ lies below it*.
 
 In `confirm-dialog.component.spec.ts` the describe *ConfirmDialogComponent,
 opened through MatDialog under the app's options* opens the dialog as the
-app does, 28 cases. Twenty-four are the deletion's two confirms, in the
+app does, 32 cases. Twenty-four are the deletion's two confirms, in the
 catalogs' own words, in a 288 by 576 and a 320 by 576 pane, in en, ja and
 tc at text sizes 1 and 1.3. Each holds first focus on the first button,
 nothing round the message's container scrolling, the container a tab stop
@@ -2068,6 +2082,14 @@ field, in the default pane and in a phone pane, and still when the message
 above the field scrolls and the region holding it is a tab stop (pin)* and
 *draws the app's focus outline round a scrolling message a key focused, 3:1
 or better on the dialog and cut by nothing round it, in every palette*.
+Four hold a message that quotes a long word, the transaction list's
+*Delete Transaction* confirm quoting a URL, two in each pane: *breaks the
+long word of a message that quotes a URL, so the message's container has
+nothing to show sideways and the words end inside it on more than one
+line, in a 288 by 576 pane* and *gives a message that quotes a URL no
+region once its long word breaks and it fits: no tab stop, no role, no
+name, the two buttons the only stops and first focus on the first, in a
+288 by 576 pane*, and each again in a 320 by 576 one.
 
 In `monthly-comparison.component.spec.ts`: *scrolls Monthly Details to
 Balance on End and back to Month on Home, in a 287px host with a phone's
@@ -2082,8 +2104,10 @@ a region named by its card's title*. A key a spec sends scrolls nothing and
 moves no focus
 ([testing.md](testing.md#a-specs-key-reaches-a-handler-and-scrolls-nothing)),
 so what the cases hold of Home and End is that the directive heard the key,
-moved its host by its own scroll and cancelled the press. No real key has
-been pressed on either region since the change (*Known gaps*).
+moved its host by its own scroll and cancelled the press. Real keys were
+pressed on both regions in the browser run, each time with its pane out of
+view (*Known gaps*; journeys [173](e2e.md#173-the-deletions-dialogs) and
+[174](e2e.md#174-monthly-details-keys)).
 
 ## The period chip's clear hands focus to the quick ranges
 
@@ -3892,12 +3916,14 @@ so 11 are left, four of them drag states.
   host that overflows downward, a control inside, a modifier, any other
   key and a host that fits; and the overflow read as the key comes.
   `confirm-dialog.component.spec.ts`, *ConfirmDialogComponent, opened
-  through MatDialog under the app's options*, is 28 cases on the real
+  through MatDialog under the app's options*, is 32 cases on the real
   dialog: the deletion's two confirms in a 288 and a 320px pane 576px
-  tall, in en, ja and tc at text sizes 1 and 1.3, and four pins, a short
+  tall, in en, ja and tc at text sizes 1 and 1.3; four pins, a short
   message with no region, first focus on the first button, first focus on
   the type-to-confirm field, and the outline round a scrolling message in
-  every palette. `monthly-comparison.component.spec.ts` holds Home and End
+  every palette; and four on a message that quotes a URL, in both panes,
+  its long word broken inside the container and no region made of it.
+  `monthly-comparison.component.spec.ts` holds Home and End
   on the real table in a 287px host, a table that fits a 1024px host as no
   tab stop, and the outline, three cases beside the one that held the
   region. `key-press.spec.ts` holds `pressKey`'s Home (*presses nothing on
@@ -4266,71 +4292,103 @@ and opened at the window's corner
   of the three. A mouse click on a menu entry is not driven: the cases and
   the run open each picker by keys, and the trigger's focus origin after
   Material's restore was not read.
-- **Where a menu's picker opens was read in Karma alone, and not in a
-  narrow or a short window.** In a real 320px window a 296px calendar has
-  no room from *Custom*'s left edge, so no position fits and the CDK pushes
-  the pane inside its 8px margin, to rest at left 8px and right 304px with
-  its top on *Custom*'s foot: that is read from the CDK's code and the
-  stylesheet, not measured, and agrees with what the audit read of the
-  period selector's pickers at 320px, each opened from 8, 193 under a
-  button that stood from 153 to 193 (its row A32). A window too short for
-  the control's foot and 370px, a phone held sideways for one, has the
-  calendar pushed up over the control or opened above it, as Material does
-  for every anchored picker. *Custom* itself is out of view in its row at
-  320px until the row is scrolled or focus brings it in, and the row has
-  12px of empty scroll after it, both older than the anchor. No browser has
-  read the filters' three pickers since the change, and one smoke case holds
-  them, on the real `/transactions` in Karma's own window with the shell
-  lifted until *Custom* stands at the window's top
+- **Where a menu's picker opens was not read in a short window.** In a
+  real 320px window a 296px calendar has no room from *Custom*'s left
+  edge, so no position fits and the CDK pushes the pane inside its 8px
+  margin, to rest at left 8px and right 304px with its top on *Custom*'s
+  foot. That was read from the CDK's code and the stylesheet, and agrees
+  with what the audit read of the period selector's pickers at 320px, each
+  opened from 8, 193 under a button that stood from 153 to 193 (its row
+  A32). A browser then measured it on the filters
+  ([journey 171](e2e.md#171-customs-pickers)), twice, the first time with
+  its pane in view: at 1024 by 768 each of the three panes has its top on
+  *Custom*'s foot and its left on *Custom*'s left, and at 320 by 640 its
+  top on *Custom*'s foot and its left at 8px, under a *Custom* whose left
+  stood at 137.4px; Escape and a pick each put focus back on *Custom*. A
+  window too short for the control's foot and 370px, a phone held sideways
+  for one, has the calendar pushed up over the control or opened above it,
+  as Material does for every anchored picker; no browser read one, the
+  journey's phone window being 640px tall. *Custom* itself is out of view
+  in its row at 320px until the row is scrolled or focus brings it in, and
+  the row has 12px of empty scroll after it, both older than the anchor.
+  One smoke case holds the three pickers, on the real `/transactions` in
+  Karma's own window with the shell lifted until *Custom* stands at the
+  window's top
   ([ADR 0242](ADR/0242-a-picker-opens-against-the-control-its-menu-hangs-from-on-the-filters-too.md)).
-- **The phone header's class and tooltips were read in Karma alone.** No
-  real Tab has been read into a header a scroll took away since the
-  change, nor the app's own order of renders: the cases place focus through
-  the CDK's focus monitor, and one case stands in for the render the app
-  coalesces after a `focusin`. Reduced motion was read from the app's class
-  and not from the system's setting; nothing was read in WebKit, where
-  whether a 0.01ms slide starts and ends a transition is not known; and the
-  hit test at the button's centre was not read in the real shell at 375 or
-  320px. A long press on a phone, which opens a tooltip through the same
+- **The phone header's slide was read in a browser once at each width,
+  and only in view.** The cases place focus through the CDK's focus
+  monitor, and one case stands in for the render the app coalesces after a
+  `focusin`. A browser read a real Tab into a header a scroll took away,
+  and the app's own order of renders, with its pane in view
+  ([journey 172](e2e.md#172-the-phone-header)): at 375 by 667 in the
+  first run, and at 320 by 640 and under reduced motion on the final code
+  tree. No tooltip is seen on any frame until the header's top is back at
+  0, the tooltip then stands below its button, and the button answers the
+  hit test at its centre, in the catalog's words and the app's face.
+  Reduced motion was read from the app's class and not from the system's
+  setting, by the cases and by the journey alike; nothing was read in
+  WebKit, where whether a 0.01ms slide starts and ends a transition is not
+  known. A long press on a phone, which opens a tooltip through the same
   `show()`, was not read. A pointer resting where the header arrives gets
   no tooltip from the slide back, until it leaves the button and returns;
   `transitioncancel` is not heard, so a slide back
   cancelled without ending would leave the three tooltips held until the
   header next left and came back, which the shell, always rendering the
   header, does not do; and a pane that draws no frames never ends the
-  slide, so a browser run that reads the tooltips keeps its pane in view
+  slide, so a browser run that reads the tooltips keeps its pane in view.
+  Out of view at 375px, the second run's page drew no frames, the shell's
+  scroll handling did not run and the header never left, which is no
+  reading of the slide
   ([ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md)).
-- **No real key has been pressed on a region that scrolls.** The cases
-  focus the region by script or through the CDK's focus monitor and send
-  keys of their own, which scroll nothing and move no focus. So these are
-  unread: a real Tab and Shift+Tab through a confirm whose message scrolls,
-  the region, the first button, the second, and round the focus trap; the
-  arrows, the page keys, Home and End scrolling a dialog's message to its
-  end once the region holds focus; on Reports' Monthly tab, the shell's
-  `.main-container` staying where it is under a real End and a real Home,
-  which the cases read as each keydown coming back cancelled, and
-  ArrowRight still moving the table by the browser's own step;
-  `:focus-visible` after a real key, and the outline as painted; and the
-  region and its name as a screen reader says them, a region and the
-  dialog round it being named by the same words. Nothing was read in
-  WebKit or in Firefox: what either does with focus when a `tabindex`
-  goes, whether either focuses a scroller by itself, a right-to-left
-  `scrollLeft` there, and `behavior: 'instant'`. And every figure was read
-  in Karma's 756 by 413px window, with Verdana pinned on the dialog's
-  pane, a face with no Japanese or Chinese glyphs: whether the Japanese
-  and Chinese messages scroll in a real 320px window, and how tall the
-  message's window is there, is not known
+- **Real keys on a region that scrolls were read with the browser's pane
+  out of view.** The cases focus the region by script or through the CDK's
+  focus monitor and send keys of their own, which scroll nothing and move
+  no focus. A browser pressed real ones, on the deletion's two confirms
+  and on Monthly Details at 320 by 640
+  (journeys [173](e2e.md#173-the-deletions-dialogs) and
+  [174](e2e.md#174-monthly-details-keys)), twice, and both times with its
+  pane out of view, so the readings are diagnostic-grade and none was
+  taken in view. Read: Shift+Tab from a confirm's first button onto its
+  region, and Tab from the region onto the button; ArrowDown, End and Home
+  scrolling the message, End to its end; on Reports' Monthly tab, the
+  shell's `.main-container` staying where it is under a real End and a
+  real Home, and ArrowRight still moving the table by the browser's own
+  step, 40px; and `:focus-visible` on both regions after a real key. In a
+  real window of 320 by 640 the English messages scroll, 360px in 244px
+  and 440px in 324px, and at 375 by 667 both fit and are no region. Still
+  unread: the second button and the round of the focus trap; Page Up; the
+  outline as painted, but for one shot; the region and its name as a
+  screen reader says them, a region and the dialog round it being named by
+  the same words; and whether the Japanese and Chinese messages scroll in
+  a real 320px window, the cases' figures being Karma's, with Verdana
+  pinned on the dialog's pane, a face with no Japanese or Chinese glyphs.
+  Nothing was read in WebKit or in Firefox: what either does with focus
+  when a `tabindex` goes, whether either focuses a scroller by itself, a
+  right-to-left `scrollLeft` there, and `behavior: 'instant'`
   ([ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md#known-gaps)).
-- **Only the deletion's confirms were opened in a phone's pane**, its two
-  long ones for every reading and its third for first focus. The other 25
-  calls' messages were not, *Restore backup?*'s among them: each takes the
-  region wherever it scrolls, and none was opened to see. At Extra large
+- **Few of the confirm's calls were opened in a phone's pane.** The cases
+  open the deletion's two long ones for every reading, its third for first
+  focus, and the transaction list's *Delete Transaction* quoting a URL,
+  which the browser run met scrolling sideways before any case opened it.
+  The other 24 calls' messages were not opened, *Restore backup?*'s among
+  them: each takes the region wherever it scrolls. Every confirm that
+  quotes a name breaks a long word through the same paragraph, and only
+  the transaction Delete sentence is read with one. The confirm's title
+  breaks no long word: its `h2` has no such rule, and three callers put a
+  name in it, the household's *Remove {{name}}?* and its plans' two
+  *Delete {{name}}?*, so a member, a budget or a goal named by one long
+  unbroken word should run past the title; that is read from the code, not
+  measured. At Extra large
   in a 288px pane the region is a window of a line or two on its message,
   42px on the English backup message and 27px on the Japanese, since the
   title and the stacked buttons take the room: the message can be reached
   there, and is still read through that window. And only the confirm
   dialog and Monthly Details carry the directive; no other dialog and no
-  other scroller was given it, and none was looked for.
+  other scroller was given it. The browser run swept *Edit Transaction*,
+  *Add Transaction*, Smart Search, the Command Palette and `/transactions`
+  with its filters panel open at 320 by 640 for axe's
+  `scrollable-region-focusable`, each clean; the budget form, the goal
+  form and *Add Category* were not opened for it.
 - **What a scroll region's observers miss, and what they follow too
   well.** Content that outgrows its host with no element child changing
   size is not seen (*A region that scrolls takes focus, a name and its
@@ -4605,12 +4663,20 @@ and opened at the window's corner
   size and into its padding, so the follow-up has both to read. The six
   large glyphs keep their px by decision, and what `font-size:check` cannot
   see is listed with it (*Font size is a variable, not a class*).
-- **The glyphs' sizes were read in Karma alone.** Karma serves no icon
+- **Seven of the fifteen glyphs were read in a browser, and the rest in
+  Karma alone.** Karma serves no icon
   font, so a glyph there is its ligature's letters in a clipped box of
   `1em`: the sizes read true, and the drawing is not what a reader sees
-  ([testing.md](testing.md#karma-serves-no-fonts)). No browser has read the
-  fifteen at Extra large since the change, nor a browser whose own default
-  size is not 16px, and none of the cases has run on the Linux runner. The
+  ([testing.md](testing.md#karma-serves-no-fonts)). A browser read seven
+  of the fifteen at text size 1 and at Extra large, at 320 by 640, twice,
+  with its pane out of view
+  ([journey 170](e2e.md#170-glyphs-at-extra-large)): the bottom bar's, a
+  phone row's swipe glyph, a stat card's arrow, About's delete glyph, a
+  Settings panel's, the category dialog's and `/import/history`'s, each
+  1.3 times its size in a square box. It did not reach Security's, the
+  transaction form's two or the import review's five. No browser whose own
+  default size is not 16px has read any, and none of the cases has run on
+  the Linux runner. The
   hit area of the import review's remove, change and country buttons at
   Extra large, 40 by 46px by its rule, was computed and not measured. The
   form's type toggle in English at 320px and Extra large runs 3px past its
