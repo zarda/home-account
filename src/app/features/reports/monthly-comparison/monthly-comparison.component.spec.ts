@@ -473,6 +473,66 @@ describe('MonthlyComparisonComponent', () => {
       expect(expensesLastYear.borderWidth).withContext("last year's expenses edge").toBe(2);
     });
 
+    it("keeps this year's bars on their 1px edge, so the 2px edge is last year's alone", () => {
+      const [income, expenses] = component.chartData().datasets;
+
+      expect(income.borderWidth).withContext('income edge').toBe(1);
+      expect(expenses.borderWidth).withContext('expenses edge').toBe(1);
+    });
+
+    it("hatches this year's expenses densely over a tint and last year's sparsely over nothing", () => {
+      const palette = TestBed.inject(ChartThemeService).palette();
+      const [, expenses, , expensesLastYear] = component.chartData().datasets;
+      const hatch = colourChannels(palette.expenseEdge);
+      const tint = colourChannels(hexToRgba(palette.expense, 0.35));
+      const thisYear = paintedPixels(expenses.backgroundColor, 48);
+      const lastYear = paintedPixels(expensesLastYear.backgroundColor, 48);
+      const total = thisYear.width * thisYear.height;
+
+      expect(pixelsOf(thisYear).filter(pixel => pixel[3] === 0).length)
+        .withContext("clear pixels in this year's hatch")
+        .toBe(0);
+      expect(countNear(thisYear, tint)).withContext("tint pixels in this year's hatch").toBeGreaterThan(total * 0.1);
+      expect(countNear(thisYear, hatch)).withContext("line pixels in this year's hatch").toBeGreaterThan(0);
+
+      expect(pixelsOf(lastYear).filter(pixel => pixel[3] === 0).length)
+        .withContext("clear pixels in last year's hatch")
+        .toBeGreaterThan(total * 0.25);
+      expect(countNear(lastYear, tint)).withContext("tint pixels in last year's hatch").toBe(0);
+      expect(countNear(lastYear, hatch)).withContext("line pixels in last year's hatch").toBeGreaterThan(0);
+
+      expect(countNear(thisYear, hatch))
+        .withContext('a dense hatch paints a clearly larger share of lines than a sparse one')
+        .toBeGreaterThan(countNear(lastYear, hatch) * 1.5);
+    });
+
+    it('draws new hatches in the new colours when ThemeService flips the theme', () => {
+      const chartTheme = TestBed.inject(ChartThemeService);
+      const seen: unknown[] = [];
+      const edges: string[] = [];
+      for (const scheme of AUDIT_SCHEMES) {
+        withScheme(TestBed.inject(ThemeService), scheme, () => {
+          const edge = chartTheme.palette().expenseEdge;
+          const [, expenses, , expensesLastYear] = component.chartData().datasets;
+          for (const [name, fill] of [['this year', expenses.backgroundColor], ['last year', expensesLastYear.backgroundColor]] as const) {
+            expect(fill).withContext(`${scheme} ${name}`).toBeInstanceOf(CanvasPattern);
+            expect(seen.some(earlier => earlier === fill)).withContext(`${scheme} ${name} is a new pattern`).toBeFalse();
+            expect(countNear(paintedPixels(fill), colourChannels(edge)))
+              .withContext(`${scheme} ${name} paints ${edge}`)
+              .toBeGreaterThan(0);
+            for (const earlier of edges) {
+              expect(countNear(paintedPixels(fill), colourChannels(earlier)))
+                .withContext(`${scheme} ${name} no longer paints ${earlier}`)
+                .toBe(0);
+            }
+            seen.push(fill);
+          }
+          edges.push(edge);
+        });
+      }
+      expect(new Set(edges).size).withContext('the expense edge moved with the theme').toBe(AUDIT_SCHEMES.length);
+    });
+
     it('should keep the chart at two datasets without prior-year data', () => {
       component.priorYearTransactions = [];
       fixture.detectChanges();
@@ -691,6 +751,21 @@ describe('MonthlyComparisonComponent, through its own template', () => {
     expect(fixture.componentInstance.chartData().datasets.length).toBeGreaterThan(0);
     expect(el().querySelectorAll('.mat-mdc-card-title')[0].textContent?.trim())
       .toBe('reports.monthlyIncomeVsExpenses');
+  });
+
+  it("draws each legend swatch from its series' own fill and edge: plain, hatched, hollow and hatched over nothing", () => {
+    render(mockTransactionSet, mockPriorYearSet);
+    const chart = Chart.getChart(el().querySelector('canvas') as HTMLCanvasElement) as Chart<'bar'>;
+    const items = chart.legend!.legendItems!;
+
+    expect(items.length).toBe(4);
+    expect(typeof items[0].fillStyle).withContext('income swatch').toBe('string');
+    expect(items[1].fillStyle).withContext('expenses swatch').toBeInstanceOf(CanvasPattern);
+    expect(pixelsOf(paintedPixels(items[2].fillStyle)).every(pixel => pixel[3] === 0))
+      .withContext("last year's income swatch is hollow")
+      .toBeTrue();
+    expect(items[3].fillStyle).withContext("last year's expenses swatch").toBeInstanceOf(CanvasPattern);
+    expect(items.map(item => item.lineWidth)).withContext('swatch edges').toEqual([1, 1, 2, 2]);
   });
 
   it('renders one table row per month', () => {

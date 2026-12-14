@@ -445,6 +445,60 @@ describe('SpendingAnalysisComponent', () => {
     });
   });
 
+  describe('each series by line and point, not by colour alone', () => {
+    interface LineStyle { borderDash?: number[]; pointStyle?: unknown; pointRadius?: unknown }
+    const dashOf = (dataset: LineStyle) => dataset.borderDash ?? [];
+
+    function chartAt(granularity: 'day' | 'month'): LineStyle[] {
+      component.transactions = [
+        makeTransaction('income', 5000, new Date(2024, 0, 5)),
+        makeTransaction('expense', 4000, new Date(2024, 0, 20)),
+        makeTransaction('income', 5000, new Date(2024, 1, 5)),
+        makeTransaction('expense', 3000, new Date(2024, 1, 20)),
+      ];
+      component.categories = mockCategories;
+      component.dateRange = granularity === 'month'
+        ? { start: new Date(2024, 0, 1), end: new Date(2024, 2, 31) }
+        : { start: new Date(2024, 0, 1), end: new Date(2024, 0, 31) };
+      fixture.detectChanges();
+      expect(component.granularity()).toBe(granularity);
+      return component.chartData().datasets as LineStyle[];
+    }
+
+    it('draws income as a solid line with round points and total expenses dotted with square points, by month', () => {
+      const [income, expenses] = chartAt('month');
+
+      expect(dashOf(income)).withContext('income dash').toEqual([]);
+      expect(income.pointStyle).withContext('income point').toBe('circle');
+      expect(income.pointRadius).withContext('income point radius').toBe(3);
+      expect(dashOf(expenses)).withContext('expenses dash').toEqual([2, 3]);
+      expect(expenses.pointStyle).withContext('expenses point').toBe('rect');
+      expect(expenses.pointRadius).withContext('expenses point radius').toBe(3);
+    });
+
+    it('keeps the savings rate on dashes of its own, so all three lines differ pairwise by month', () => {
+      const datasets = chartAt('month');
+
+      expect(datasets.length).toBe(3);
+      expect(dashOf(datasets[2])).withContext('savings rate dash').toEqual([6, 4]);
+      const dashes = datasets.map(dataset => JSON.stringify(dashOf(dataset)));
+      expect(new Set(dashes).size).withContext(`dashes ${dashes.join(' ')}`).toBe(3);
+    });
+
+    it('draws no points by day, where the dash alone tells income from total expenses', () => {
+      const datasets = chartAt('day');
+
+      expect(datasets.length).toBe(2);
+      const [income, expenses] = datasets;
+      expect(income.pointRadius).withContext('income point radius').toBe(0);
+      expect(expenses.pointRadius).withContext('expenses point radius').toBe(0);
+      expect(dashOf(income)).withContext('income dash').toEqual([]);
+      expect(dashOf(expenses)).withContext('expenses dash').toEqual([2, 3]);
+      expect(income.pointStyle).withContext('income point').toBe('circle');
+      expect(expenses.pointStyle).withContext('expenses point').toBe('rect');
+    });
+  });
+
   describe('chartOptions y1 axis', () => {
     const monthGranularityRange = { start: new Date(2024, 0, 1), end: new Date(2024, 2, 31) };
 
@@ -654,6 +708,13 @@ describe('SpendingAnalysisComponent', () => {
       expect(chart).toBeDefined();
       expect(chart!.options.scales?.['y']).toBeDefined();
       expect(chart!.options.scales?.['y1']).toBeDefined();
+    });
+
+    it('draws each legend swatch in its line\'s own dash: income solid, total expenses dotted, the savings rate dashed', () => {
+      const canvas = renderFixture.nativeElement.querySelector('canvas') as HTMLCanvasElement;
+      const chart = Chart.getChart(canvas) as Chart<'line'>;
+
+      expect(chart.legend!.legendItems!.map(item => item.lineDash ?? [])).toEqual([[], [2, 3], [6, 4]]);
     });
 
     it('fills the income and expense areas', () => {
