@@ -106,42 +106,54 @@ describe('overflow guard: the period selector', () => {
       .toBeLessThanOrEqual(scroller().scrollWidth + 1);
   });
 
-  it('starts the selected segment\'s label as far in as every other segment\'s', async () => {
+  it("makes the chosen segment wider than its neighbours by its tick, and keeps its words whole", async () => {
     await setUp();
     fixture.detectChanges();
     const selector = fixture.debugElement.query(By.directive(PeriodSelectorComponent))
       .componentInstance as PeriodSelectorComponent;
+    const segments = () => Array.from(toggleGroup().querySelectorAll<HTMLElement>('mat-button-toggle'));
+    const widths = () => segments().map(segment => segment.getBoundingClientRect().width);
+
+    selector.onToggleChange('lastMonth');
+    fixture.detectChanges();
+    const unchosen = widths();
+    selector.onToggleChange('thisMonth');
+    fixture.detectChanges();
+    unchosen[1] = widths()[1];
 
     for (const option of ['thisMonth', 'last3Months'] as const) {
       selector.onToggleChange(option);
       fixture.detectChanges();
 
-      const segments = Array.from(toggleGroup().querySelectorAll<HTMLElement>('mat-button-toggle'));
-      const checked = segments.filter(segment => segment.classList.contains('mat-button-toggle-checked'));
+      const checked = segments().filter(segment => segment.classList.contains('mat-button-toggle-checked'));
       expect(checked.length).withContext(`one segment selected for ${option}`).toBe(1);
-      expect(checked[0]?.getAttribute('value')).withContext(`checked segment for ${option}`).toBe(option);
+      const chosen = checked[0];
+      if (!chosen) continue;
+      expect(chosen.getAttribute('value')).withContext(`checked segment for ${option}`).toBe(option);
+      const index = segments().indexOf(chosen);
 
-      /**
-       * The label's offset inside its own button, which sits inside the
-       * segment's divider border, so the dividers do not skew the comparison.
-       */
-      const inset = (segment: HTMLElement) => {
-        const button = segment.querySelector('.mat-button-toggle-button') as HTMLElement;
-        const label = segment.querySelector('.mat-button-toggle-label-content') as HTMLElement;
-        return {
-          padding: getComputedStyle(button).paddingInlineStart,
-          offset: label.getBoundingClientRect().left - button.getBoundingClientRect().left,
-        };
-      };
-      const unchecked = inset(segments.find(segment => !checked.includes(segment)) as HTMLElement);
-      for (const segment of segments) {
-        const name = `${option}: segment "${segment.textContent?.trim()}"`;
-        const measured = inset(segment);
-        expect(measured.padding).withContext(`${name} padding-inline-start`).toBe(unchecked.padding);
-        expect(Math.abs(measured.offset - unchecked.offset))
-          .withContext(`${name} label offset vs an unselected segment's`)
-          .toBeLessThanOrEqual(0.5);
-      }
+      const button = chosen.querySelector('.mat-button-toggle-button') as HTMLElement;
+      const wrapper = chosen.querySelector('.mat-button-toggle-checkbox-wrapper') as HTMLElement | null;
+      expect(wrapper).withContext(`${option}: the tick's box`).not.toBeNull();
+      if (!wrapper) continue;
+      const tick = wrapper.getBoundingClientRect();
+      const buttonBox = button.getBoundingClientRect();
+      expect(tick.width).withContext(`${option}: the tick's width`).toBe(18);
+
+      expect(widths()[index] - unchosen[index])
+        .withContext(`${option}: the chosen segment's width less its width unchosen, against the tick's box and inset`)
+        .toBeCloseTo(tick.right - buttonBox.left, 0);
+      widths().forEach((width, i) => {
+        if (i === index) return;
+        expect(width).withContext(`${option}: neighbour ${i} keeps its width`).toBeCloseTo(unchosen[i], 1);
+      });
+
+      const label = chosen.querySelector('.mat-button-toggle-label-content') as HTMLElement;
+      expect(label.scrollWidth).withContext(`${option}: the label's scrollWidth vs clientWidth`).toBeLessThanOrEqual(label.clientWidth);
+      const words = (chosen.querySelector('.desktop-label') as HTMLElement).getBoundingClientRect();
+      expect(words.width).withContext(`${option}: the words are shown`).toBeGreaterThan(0);
+      expect(tick.right).withContext(`${option}: the tick ends before the words start`).toBeLessThan(words.left);
+      expect(words.right).withContext(`${option}: the words end inside the segment`).toBeLessThanOrEqual(chosen.getBoundingClientRect().right);
     }
   });
 

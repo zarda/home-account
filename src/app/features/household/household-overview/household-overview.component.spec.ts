@@ -29,7 +29,9 @@ import {
   createUser,
   expectEdgeFirmInHighContrast,
   provideNoMotion,
-  TranslationStub
+  rulesUnder,
+  TranslationStub,
+  underRule
 } from '../../../core/services/testing';
 import { TransactionRowComponent } from '../../../shared/components/transaction-row/transaction-row.component';
 import { FitTextRegistry } from '../../../shared/directives/fit-text.registry';
@@ -721,6 +723,7 @@ describe('HouseholdOverviewComponent', () => {
   });
 
   describe('at a phone width', () => {
+    const PHONE = 'max-width: 599.98px';
     let host: HTMLElement;
 
     beforeEach(() => {
@@ -736,7 +739,7 @@ describe('HouseholdOverviewComponent', () => {
 
     afterEach(() => host.remove());
 
-    it('fits the period toggle in its strip, so the strip neither scrolls nor draws a scrollbar', () => {
+    it("fits the period toggle in its strip under the selector's phone rule, its chosen segment's tick and all, so the strip neither scrolls nor draws a scrollbar", async () => {
       const translation = TestBed.inject(TranslationService) as unknown as TranslationStub;
       const echo = translation.t;
       translation.t = (key, params) => PHONE_PERIOD_LABELS[key] ?? echo(key, params);
@@ -745,10 +748,21 @@ describe('HouseholdOverviewComponent', () => {
       render();
 
       const strip = element().querySelector('.period-toggle-scroller') as HTMLElement;
+      const segments = Array.from(strip.querySelectorAll<HTMLElement>('mat-button-toggle'));
+      const labels = Array.from(strip.querySelectorAll<HTMLElement>('.mat-button-toggle-label-content'));
       expect(strip.textContent).withContext('an echoed key in the strip').not.toContain('dashboard.');
       expect(strip.textContent).toContain(PHONE_PERIOD_LABELS['dashboard.lastMonthShort']);
-      expect(strip.scrollWidth).withContext('the toggle overflows its strip').toBeLessThanOrEqual(strip.clientWidth);
-      expect(strip.offsetHeight).withContext('the strip draws a horizontal scrollbar').toBe(strip.clientHeight);
+      expect(strip.querySelector('.mat-button-toggle-checked .mat-button-toggle-checkbox-wrapper'))
+        .withContext("the chosen segment's tick").not.toBeNull();
+      await underRule(
+        rulesUnder(PHONE, text => text.includes('.period-toggle') && text.includes('mat-button-toggle-label-content'))[0],
+        labels, "the selector's phone rule for its labels", () =>
+          underRule(rulesUnder(PHONE, text => /\.period-toggle\b.*mat-button-toggle(?!-)/.test(text))[0], segments,
+            "the selector's phone rule for its segments", () => {
+              expect(strip.scrollWidth).withContext('the toggle overflows its strip').toBeLessThanOrEqual(strip.clientWidth);
+              expect(strip.offsetHeight).withContext('the strip draws a horizontal scrollbar').toBe(strip.clientHeight);
+            })
+      );
     });
 
     it('keeps the heading, the period, every member line, every caption and every row inside the section', () => {

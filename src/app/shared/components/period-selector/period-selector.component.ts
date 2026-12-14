@@ -5,6 +5,7 @@ import {
   ElementRef,
   Injector,
   ViewChild,
+  afterRenderEffect,
   computed,
   inject,
   input,
@@ -126,6 +127,52 @@ export class PeriodSelectorComponent {
 
   /** The calendar button, whose menu offers the month and year pickers. */
   private readonly menuTrigger = viewChild(MatMenuTrigger);
+
+  /** The strip the quick ranges scroll sideways in when they are wider than the row. */
+  private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
+
+  constructor() {
+    afterRenderEffect(() => {
+      this.selectedPeriod();
+      this.keepChosenInView();
+    });
+  }
+
+  /**
+   * Brings the chosen segment back inside the strip once the tick Material
+   * opens in it has finished widening it. The tick's room is the button's
+   * start padding, which Material eases in over 150ms after a 45ms delay
+   * when motion is on, so the segment's box read straight after the choice
+   * is narrower than the one it settles at.
+   */
+  onStripTransitionEnd(event: TransitionEvent): void {
+    if (event.propertyName.startsWith('padding')) this.keepChosenInView();
+  }
+
+  /**
+   * Scrolls the strip by its own `scrollLeft`, never the page, just far
+   * enough that the chosen segment is whole inside it; a segment wider than
+   * the strip is shown from its start. Nothing moves when a custom period is
+   * chosen (no segment is checked) or when the strip fits. Boxes are read
+   * against the strip's visible edges and moved by their difference, which
+   * holds in either writing direction.
+   */
+  private keepChosenInView(): void {
+    const strip = this.scroller()?.nativeElement;
+    const chosen = strip?.querySelector<HTMLElement>('.mat-button-toggle-checked');
+    if (!strip || !chosen || strip.scrollWidth <= strip.clientWidth) return;
+    const box = strip.getBoundingClientRect();
+    const start = box.left + strip.clientLeft;
+    const end = start + strip.clientWidth;
+    const segment = chosen.getBoundingClientRect();
+    if (segment.width > strip.clientWidth) {
+      strip.scrollLeft += getComputedStyle(strip).direction === 'rtl' ? segment.right - end : segment.left - start;
+    } else if (segment.left < start) {
+      strip.scrollLeft += segment.left - start;
+    } else if (segment.right > end) {
+      strip.scrollLeft += segment.right - end;
+    }
+  }
 
   onToggleChange(option: PeriodOption): void {
     this.customPeriod.set(null);
