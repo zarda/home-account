@@ -278,3 +278,79 @@ describe('overflow guard: the period selector under the phone rule', () => {
     }
   }
 });
+
+describe('overflow guard: the period selector keeps the chosen segment inside its scroller, under the phone rule', () => {
+  const PHONE = 'max-width: 599.98px';
+
+  for (const [scrollerWidth, hostWidth] of SCROLLERS_AND_HOSTS) {
+    for (const arrival of [false, true] as const) {
+      const when = arrival ? 'on arrival, created with it chosen' : 'after the user chooses it';
+      it(`ends the last period's segment inside a ${scrollerWidth}px scroller (a ${hostWidth}px host) ${when}, and leaves the page where it was`, async () => {
+        await TestBed.configureTestingModule({
+          imports: [PeriodSelectorOverflowProbeComponent],
+          providers: [
+            provideNoMotion(),
+            provideNativeDateAdapter(),
+            { provide: TranslationService, useValue: catalogTranslationStub('en') },
+          ],
+        }).compileComponents();
+        const fixture = TestBed.createComponent(PeriodSelectorOverflowProbeComponent);
+        const host = fixture.nativeElement as HTMLElement;
+        document.body.appendChild(host);
+        const page = document.scrollingElement as HTMLElement;
+        const pageAt = { left: page.scrollLeft, top: page.scrollTop };
+        try {
+          fixture.componentInstance.width = hostWidth;
+          pinToggleFace(host);
+          const selector = fixture.debugElement.query(By.directive(PeriodSelectorComponent))
+            .componentInstance as PeriodSelectorComponent;
+          if (arrival) selector.selectedPeriod.set('thisYear');
+          atExtraLarge(fixture);
+
+          host.querySelectorAll<HTMLElement>('.desktop-label').forEach(label => (label.style.display = 'none'));
+          host.querySelectorAll<HTMLElement>('.mobile-label').forEach(label => (label.style.display = 'inline'));
+          const group = host.querySelector('.period-toggle') as HTMLElement;
+          const scroller = host.querySelector('.period-toggle-scroller') as HTMLElement;
+          const segments = Array.from(group.querySelectorAll<HTMLElement>('mat-button-toggle'));
+          const labels = Array.from(group.querySelectorAll<HTMLElement>('.mat-button-toggle-label-content'));
+          const last = segments[segments.length - 1];
+
+          await underRule(
+            rulesUnder(PHONE, text => text.includes('.period-toggle') && text.includes('mat-button-toggle-label-content'))[0],
+            labels, 'the phone rule for the strip labels', () =>
+              underRule(rulesUnder(PHONE, text => /\.period-toggle\b.*mat-button-toggle(?!-)/.test(text))[0], segments,
+                'the phone rule for the strip segments', () => {
+                  if (arrival) {
+                    fixture.detectChanges();
+                    TestBed.tick();
+                  } else {
+                    TestBed.tick();
+                    expect(scroller.scrollLeft).withContext('the strip starts at its start').toBe(0);
+                    fixture.autoDetectChanges();
+                    last.querySelector<HTMLElement>('.mat-button-toggle-button')!.click();
+                    TestBed.tick();
+                  }
+
+                  expect(last.classList).withContext('the last period is chosen').toContain('mat-button-toggle-checked');
+                  const visible = scroller.getBoundingClientRect();
+                  const box = last.getBoundingClientRect();
+                  expect(box.left).withContext("the chosen segment's start against the scroller's").toBeGreaterThanOrEqual(visible.left - 0.5);
+                  expect(box.right).withContext("the chosen segment's end against the scroller's").toBeLessThanOrEqual(visible.left + scroller.clientWidth + 0.5);
+
+                  const tick = last.querySelector('.mat-button-toggle-checkbox-wrapper')?.getBoundingClientRect();
+                  const words = last.querySelector('.mobile-label')!.getBoundingClientRect();
+                  expect(tick?.width).withContext("the tick's width").toBe(18);
+                  expect(tick && tick.right < words.left).withContext('the tick ends before the words start').toBeTrue();
+                  expect(words.right).withContext('the words end inside the segment').toBeLessThanOrEqual(box.right);
+
+                  expect(page.scrollLeft).withContext("the page's own scroller, sideways").toBe(pageAt.left);
+                  expect(page.scrollTop).withContext("the page's own scroller, down").toBe(pageAt.top);
+                })
+          );
+        } finally {
+          host.remove();
+        }
+      });
+    }
+  }
+});
