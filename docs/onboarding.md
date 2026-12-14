@@ -293,8 +293,8 @@ first. The About card still opens the dialog there, because it never asks.
   then hands it to Next as Back gives way on the first"; one filled button
   a step, "holds Add a transaction as the one filled button on the last
   step, Done stroked beside it", with the last step's order of focus kept;
-  and the footer's shared row, kept in one row with its step under the
-  phone rule.
+  and the footer's shared row, left unstacked under the phone rule, each
+  button at its own width.
 - `main-layout.component.spec.ts` — that the shell watches `shouldShow` and
   calls `show()`.
 - `about.component.spec.ts` — that the replay card renders with its translated

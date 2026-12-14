@@ -472,7 +472,9 @@ And:
   above 480px with no margin over it, and stacks it under the phone
   rule*, with `justify-content: center` and a row `margin-top` of 0;
 - the welcome: *gives its actions the shared padding, gap and line, and
-  keeps them in one row with its step under the phone rule*.
+  the phone rule leaves its row unstacked, each button at its own width*
+  (its title reworded in `5a3f552b`: it had claimed the step counter's
+  place, which the case does not read).
 
 **Each way out's kind** (`3570629d`), the kinds read off the row in DOM
 order:
@@ -489,8 +491,10 @@ order:
   filled Manage images*;
 - the note, *Receipt images* and Smart Search: *its Close is a text
   button, and no button of its row is filled*;
-- the receipt viewer: *its link and its Close are is a text button, and
-  no button of its row is filled*;
+- the receipt viewer: its row case, *gives its actions the shared row,
+  and stacks its link and Close on one edge under the phone rule*, reads
+  both as text buttons; a second case that repeated the reading was
+  removed in `5a3f552b`;
 - the goal form, the budget form, the goal contribute dialog, the
   currency-code dialog and the confirm dialog, already stroked: one
   line added to their row case, the first button stroked.
@@ -751,15 +755,10 @@ spent; their specs and the smoke case stand for them.
   *Close*, the submit held taller than 40px to hold its words on two
   lines. The English submit's height is held as more than 40px, not as a
   figure, and no case holds that it was 54px before the change too.
-- **The welcome case's title claims the step counter's place**, *keeps
-  them in one row with its step*, and reads the row and its stack, not
-  where the counter stands.
 - **The helper's spec pins an exact `cssText` string** for the phone
   rule's declarations, so a reordering of the same declarations fails it.
 - **A future case that pins `justify-content: flex-end` as a string**
   will fail in this Chrome, which writes `flow-end`.
-- **The receipt viewer's kind case** says *are is* in its title, and its
-  assertion repeats what its row case reads.
 - **The welcome's *Done* words case** holds the stub's key, not the
   catalog's word, and the welcome's spec repeats the helper's kind
   mapping, which the helper does not export.
@@ -773,10 +772,6 @@ spent; their specs and the smoke case stand for them.
   camera's and the household dialogs' width cases have not been run in
   Japanese and Chinese with the stroked *Cancel* under a narrower face
   such as the Linux runner's.
-- **The confirm dialog's heights in the smoke.** `dialog-sizes.smoke.spec.ts`
-  reads the confirm's pane heights; with `.mt-6` gone from specs the smoke
-  lane's readings may see the row 24px higher, and the lane has not run
-  over this change.
 - **What the emulator lane reads of the rows, and what it does not.**
   `dialog-sizes.smoke.spec.ts` (`61707616`) holds a stroked *Cancel*, the
   shared row and the phone stack's one start edge in five dialogs, each

@@ -678,10 +678,6 @@ and the second reading read *月份*.
   read them on Forecast.
 - **No case changes the language while a table is open** on Spending
   Analysis; the heads are held in each language from a fresh render.
-- **The wrap case reads the button's scroll sizes with no 1px
-  tolerance**, where the 240px case allows one; it is self-adjusting, so
-  it should hold on the Linux runner's narrower face, which has not run
-  it yet.
 - **The emulator lane reads the tables, not the cues.**
   `phone-rows.smoke.spec.ts` (`61707616`) opens Spending Analysis's and
   the Forecast's tables by their buttons on `/reports`, each with a row
