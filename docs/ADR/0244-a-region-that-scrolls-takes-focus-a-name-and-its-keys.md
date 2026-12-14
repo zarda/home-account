@@ -373,8 +373,10 @@ leaves stays a region throughout.
 
 ### The dialog's message is the region, named by the dialog's own title
 
-`confirm-dialog.component.html`, its four changed lines (the component
-imports `ScrollRegionDirective`):
+`confirm-dialog.component.html`, the four lines the region changed (the
+component imports `ScrollRegionDirective`). A fifth changed after the
+browser run, the message's paragraph, which gained the class
+`confirm-message` in `3c8febed` (*What the browser runs found*):
 
 ```html
   <h2 mat-dialog-title #title="matDialogTitle" class="text-lg font-semibold text-center mb-2">
@@ -405,8 +407,10 @@ imports `ScrollRegionDirective`):
   the field where there is one, the first button, the second. *Confirm*
   waits for the word on a type-to-confirm, so there the order ends at
   the first button until it is typed.
-- **The stylesheet is not touched**, nor `ConfirmDialogData`, nor any
-  caller.
+- **The region took no change to the stylesheet**, to
+  `ConfirmDialogData` or to any caller. The stylesheet has since gained
+  one rule, `.confirm-message { overflow-wrap: anywhere; }`, for a long
+  word in a message (`3c8febed`).
 
 ### First focus stays where it was, and says so
 
@@ -514,7 +518,8 @@ listener heard the key, that it moved the host by its own `scrollTo`,
 read from `scrollLeft` in the same task, and that it cancelled the
 press. They cannot show that the page behind the host stays put under a
 real key, that an arrow scrolls a focused region, or where a real Tab
-goes. Those are *Known gaps*, and the browser's to read.
+goes. Those were the browser's to read, and journeys 173 and 174 read
+them, with the pane out of view (*What the browser runs found*).
 
 ### Where it is held
 
@@ -578,8 +583,9 @@ Eight are in a describe nested in that one, *Home and End*:
 21. *answers by what the host overflows when the key comes, not when it
     was first rendered*
 
-**The confirm dialog, 28 new cases and the 12 it had**, in
-`confirm-dialog.component.spec.ts` (`e281f787`). The new ones are in a
+**The confirm dialog, 32 new cases and the 12 it had**, in
+`confirm-dialog.component.spec.ts`: 28 in `e281f787`, and 4 in
+`ce4690c5`, after the browser run. The new ones are in a
 describe of their own, *ConfirmDialogComponent, opened through MatDialog
 under the app's options*, which opens the dialog as the app does, `data`
 alone, under `provideAppDialogs()`.
@@ -622,6 +628,33 @@ Four are pins:
 - *draws the app's focus outline round a scrolling message a key
   focused, 3:1 or better on the dialog and cut by nothing round it, in
   every palette*
+
+Four hold a message that quotes a long word (`ce4690c5`), two by the two
+pane widths, in en at text size 1. Their confirm is the transaction
+list's *Delete Transaction*, in its own sentence, quoting a URL
+(`quotedUrlConfirm`):
+
+- *breaks the long word of a message that quotes a URL, so the message's
+  container has nothing to show sideways and the words end inside it on
+  more than one line, in a 288 by 576 pane*, and in a 320 by 576 one.
+  The words' own edges are read through a Range (`wordsOf`): the
+  paragraph is a block as wide as its container, and an unbroken word
+  spills out of it without widening it, so the paragraph's right edge
+  alone passes before the fix and after.
+- *gives a message that quotes a URL no region once its long word breaks
+  and it fits: no tab stop, no role, no name, the two buttons the only
+  stops and first focus on the first, in a 288 by 576 pane*, and in a
+  320 by 576 one. It also holds the message inside its container from
+  top to bottom, so it cannot pass on a message that scrolls downward.
+
+Before `3c8febed` the four failed and the other 40 passed, with
+`the message's container: 349 wide inside, 272 shown: Expected 349 to be less than or equal 273.`
+in the 320px pane and
+`Expected $.tabindex = '0' to equal null. Expected $.role = 'region' to equal null.`
+With the rule taken out again and the class left on the paragraph, the
+same four failed with the same lines. The pinned face lays the URL's
+line 349px wide, where the app's own read 300 in 272: one defect, in a
+wider face. The file then ran 44 of 44, twice.
 
 **Monthly Details, 3 new cases and the one it had**, in
 `monthly-comparison.component.spec.ts` (`c662cf72`), 60 in the file:
@@ -750,7 +783,8 @@ cases, each put back:
 14. **Home's legacy code wrong:** 1.
 
 **Green.** The four specs ran 125 of 125 together, twice: the
-directive's 21, the dialog's 40, Monthly's 60 and `pressKey`'s 4. With
+directive's 21, the dialog's 40 as it then stood, Monthly's 60 and
+`pressKey`'s 4. Since `ce4690c5` the dialog's spec holds 44. With
 `monthly-comparison.overflow.spec.ts`, `reports.component.spec.ts`,
 `reports.overflow.spec.ts` and `focus-when-rendered.spec.ts` they ran
 213 of 213; at the tree of `e6848c53`, the specs as they were, 179 of
@@ -797,6 +831,8 @@ the tab's label where the container was expected. With Monthly's
 template back at three fixed attributes the second failed with
 `the container, a tab stop: Expected true to be false.` The file ran 74
 of 74, and `npm run test:ci` 13533 of 13533 over the tree of `cd4465c9`.
+Both of the whole suite's totals are of trees before `ce4690c5`, whose
+four cases are in neither.
 
 **On the emulators, 2 cases.**
 
@@ -888,7 +924,8 @@ left edge at the host's left; Home reads 0 again.
 **Monthly Details under the stub.** The spec's translator echoes a key,
 and the keys do not wrap, so in the 287px host the table is 850px wide
 and `scrollWidth - clientWidth` reads 595. The figure in the app, 300 at
-320px when #618 read it, is a browser's.
+320px when #618 read it, is a browser's: journey 174 read 284 at 320 by
+640 and 229 at 375 by 667, over a table of one row.
 
 ## What was rejected
 
@@ -964,8 +1001,10 @@ and `scrollWidth - clientWidth` reads 595. The figure in the app, 300 at
 - **On a desktop Monthly Details is no tab stop**, and no region. A
   keyboard reader passes the table without a stop that scrolled nothing.
 - **On a phone Home and End move the table**, to *Month* and to
-  *Balance*, and each press is cancelled. That the page then stays put
-  under a real key is still to be read (*Known gaps*).
+  *Balance*, and each press is cancelled. Under a real End and a real
+  Home the page behind it stays put: journey 174 read `.main-container`
+  at the same place before and after each, with the pane out of view
+  (*What the browser runs found*).
 - **Focus after a Retry on Reports' Monthly tab moves on a page the
   table fits.** `focusAfterRetry` hands focus to the first control in
   the body of the tab shown and, where the body has none, to the tab's
@@ -992,7 +1031,9 @@ and `scrollWidth - clientWidth` reads 595. The figure in the app, 300 at
   share `watch` with the observers.
 - **A pane that draws no frames delivers no size reports.** There only
   the first measure runs. A browser run that reads a region after a
-  resize has to keep its pane in view.
+  resize has to keep its pane in view. Journeys 173 and 174 were read
+  with the pane out of view, and neither read a region after a resize:
+  that reading is still to be made, in view.
 - **The initial bundle grew by about 2.19 kB.** The build's warning that
   the initial bundle is over its 2.442 MB budget
   ([../performance.md](../performance.md#the-budget)) read 86.77 kB over
@@ -1072,28 +1113,154 @@ Four findings on the way changed a case or the probe:
   it.
 - **The table is 850px wide under the stub**, not 500 (*What was read*).
 
+## What the browser runs found
+
+Two readings on 2026-12-14 in the desktop browser pane against the
+emulators, [journey 173](../e2e.md#173-the-deletions-dialogs) for the
+dialogs and [journey 174](../e2e.md#174-monthly-details-keys) for the
+table, in en at text size 1 unless a line names another. Every key was
+a real one. The account was never deleted: the second dialog was left
+by *Cancel*.
+
+**Both readings were taken with the pane out of view**, so both are
+diagnostic-grade. In the first the page drew two or three frames a
+second at 320px and none at 375px. In the second, of the final code
+tree, `ce4690c5`, it drew 3 to 8 a second, and each key was given 3 s
+before its reading. What they read is the DOM, focus, the scroll
+positions and axe's rule; the one painted thing, the region's ring, is a
+shot from such a pane. So #617's criterion on real keys and #618's, the
+page staying put under a real End and a real Home, are met by readings
+taken out of view, twice, and by none taken in view.
+
+**The deletion's two dialogs at 320 by 640.** *Delete Account*, by a
+real Enter, opens *Export a backup first?*: the pane 320 by 576, the
+message scrolling, 360px in 244px; `mat-dialog-content` with
+`tabindex="0"`, `role="region"` and an `aria-labelledby` that is the
+title's id, so named *Export a backup first?*; the title and both
+buttons inside the pane; first focus on *Continue without backup*; and
+axe's `scrollable-region-focusable` at 0 violations and 1 pass. A real
+Shift+Tab puts focus on the region, which matches `:focus-visible`; in
+the first reading a shot shows its ring. ArrowDown scrolls it from 0 to
+40, and End takes it to its end, 116; `.main-container` stays at 3859.
+*Delete this account?*: the pane 320 by 576, the message 440px in 324px,
+the same three attributes, its name its own title, *Cancel* and
+*Continue* inside the pane, first focus on *Cancel*, axe's rule clean
+with 1 pass. Shift+Tab puts focus on the region; End, a trusted keydown
+that nothing prevents, scrolls it from 0 to 116, its end, and Home to 0;
+Page Down and the arrows at the end move nothing. Tab reaches *Cancel*,
+and Enter closes it: no dialog and no progress bar, focus back on
+*Delete Account*, the page still `/data` and still signed in. The second
+reading agrees wherever it read.
+
+**One key press the first reading did not pass.** In the first dialog,
+End pressed straight after ArrowDown left the message at 40 of 116px.
+The second reading, taken 3 s after the key, read 116 of 116. The 40 was
+read before the slow pane had drawn the scroll, and is not the app's.
+
+**At 375 by 667 both dialogs fit**, 280 of 280px in a pane of 375 by 580
+and 340 of 340px in one of 375 by 592: neither content carries a
+`tabindex`, a role or a name, axe's rule finds no violation, and first
+focus lands as at 320px, in both readings.
+
+**F1, a confirm that quotes a long word scrolled sideways.** At 320 by
+640 the *Delete Transaction* confirm for the audit seed's long-URL row
+quotes the URL in its message, and the URL did not break: the content
+was 300px wide inside the 272px shown. `appScrollRegion` marks a content
+that overflows either way, so it had become a region, with a `tabindex`,
+a role and a name, for a message that fitted downward, 100 of 100px.
+Fixed by `3c8febed`: the message's paragraph carries the class
+`confirm-message`, and `confirm-dialog.component.scss` gives it
+`overflow-wrap: anywhere`. `ce4690c5` holds it with four cases (*Where
+it is held*). Read again after the fix: the pane 320 by 352, the content
+100 of 100px tall and 272 of 272px wide, with no `tabindex`, role or
+name, and axe's rule at 0 violations; the second reading read 272 of
+272px and no region again. At *Extra large*, in the first reading, the
+same confirm's pane is 320 by 559 and its content 258 of 258px wide and
+182 of 182px tall, and no region. The message's width was not read on
+`main`.
+
+**The other dialogs at 320 by 640**, in the first reading, with axe's
+rule run over the whole document while each was open: *Edit
+Transaction*, whose content scrolls 1242px in 370px, 0 violations and 1
+pass; *Add Transaction*, 1238px in 370px, clean; Smart Search, which
+fits, clean; the Command Palette, 1073px in 503px, clean; and
+`/transactions` with its filters panel open, 0 violations and 8 passes.
+Not opened for the rule: the budget form, the goal form and *Add
+Category*.
+
+**A window 568 by 320.** In the second reading of
+[journey 166](../e2e.md#166-a-long-notice), the same *Delete
+Transaction* confirm, in a window 320px tall, overflows downward, its
+content 512 of 512px wide, and is a region: reachable, as the directive
+means it to be.
+
+**Monthly Details at 320 by 640**, the period *This Month*, one row.
+The table's container carries `tabindex="0"`, `role="region"` and
+`aria-labelledby="monthly-details-title"`, its name *Monthly Details*;
+it is 216px wide and scrolls 284px sideways and 0 downward. A real Tab
+from the Monthly tab's label puts focus on it, `:focus-visible`, and the
+page scrolls it into view, `.main-container` from 0 to 923. End puts
+`scrollLeft` at 284, its most, with *Balance* in view, and
+`.main-container` stays at 923; Home puts it at 0, the page still at
+923. In the first reading Right three times read 120 and Left then 80;
+in the second Right read 40 and Left 0. Up and Down move nothing, the
+page being at its own end and the region not scrolling downward. In the
+second reading a Right read 0.7 s after the key still read 0, and 40 at
+3 s: the browser's own smooth scroll in a pane drawing 3 frames a
+second, not the directive.
+
+**At 375 by 667 and in ja**, in the first reading alone. At 375px the
+container is 271px wide and scrolls 229px; a real Tab focuses it, the
+page scrolling it into view, 0 to 868; End reads 229 and Home 0, with
+`.main-container` at 868 both times. In ja at *Extra large*, at 320 by
+640, the region's name is *月別詳細* and it scrolls 284px; a real Tab
+and then End: focus on the region, `:focus-visible`, 284 of 284,
+`.main-container` at 1021.5; Home: 0, the page still at 1021.5.
+
+Not read: either journey with the pane in view; a region after a
+resize; the second button and the round of the focus trap; a screen
+reader; the deletion's dialogs in ja or tc, or at *Extra large*; the
+type-to-confirm; WebKit and Firefox; and a device.
+
 ## Known gaps
 
-- **No real key has been pressed.** What only a browser reads:
+- **No spec presses a real key, and the browser's real keys were read
+  out of view.** Journeys 173 and 174 pressed them, twice, each time
+  with the pane out of view, so each reading below is diagnostic-grade
+  (*What the browser runs found*). What only a browser reads, and what
+  they read of it:
   - a real Tab and Shift+Tab through a confirm whose message scrolls,
     the region, then the first button, then the second, and round the
-    focus trap;
+    focus trap: read from the first button back onto the region by
+    Shift+Tab, and from the region onto the first button by Tab. The
+    second button and the round of the trap were not read;
   - the arrows, the page keys, Home and End scrolling the dialog's
     message once the region holds focus, to the message's end, which is
-    #617's second criterion: a synthetic keydown scrolls nothing;
+    #617's second criterion, a synthetic keydown scrolling nothing:
+    read, ArrowDown by 40px, End to the end at 116 and Home to 0, with
+    Page Down and the arrows moving nothing at the end. Page Up was not
+    read. The criterion rests on those readings, taken out of view;
   - on `/reports`' Monthly tab, `.main-container` staying where it is
     under a real End and a real Home, which is #618's criterion (the
     cases read `defaultPrevented`), and ArrowRight still moving the
-    table by the browser's own step;
-  - `:focus-visible` after a real key, and the outline as painted;
+    table by the browser's own step: read, the page at 923 before and
+    after each key at 320px and at 868 at 375px, and Right moving the
+    table 40px. That criterion too rests on readings taken out of view;
+  - `:focus-visible` after a real key, and the outline as painted: the
+    first read on both regions, the second seen in one shot, of the
+    first dialog;
   - the region and its name as a screen reader reads them, and what it
-    makes of a region and a dialog named alike;
+    makes of a region and a dialog named alike: not read. The names
+    were read from the attributes;
   - a real 320px window, with the app's own faces and the stylesheet's
-    own cap: whether the Japanese and Chinese messages scroll there, and
-    how tall the message's window is.
+    own cap: read in en at text size 1, the message's window 244px for
+    the backup offer and 324px for the warning, in a pane 320 by 576.
+    Whether the Japanese and Chinese messages scroll there was not
+    read.
 - **Nothing here was read in WebKit or in Firefox.** What they do with
   focus when a `tabindex` goes, whether either focuses a scroller by
   itself, their right-to-left `scrollLeft`, and `behavior: 'instant'`.
+  The browser run read neither.
 - **The observers miss content that outgrows the host with no element
   child changing size** (*It measures at the first render*). Nothing
   finds a new use that holds such content.
@@ -1103,14 +1270,42 @@ Four findings on the way changed a case or the probe:
 - **None of the cases has run on the Linux runner.** The Japanese and
   Chinese cases were written not to lean on its face; whether they are
   regions or not there is not known.
-- **Only the deletion's confirms were opened in a phone's pane:** its
-  two long ones for every reading, and its third for first focus. The
-  other 25 calls' messages were not, *Restore backup?*'s among them.
-  Each takes the region where it scrolls; none was opened to see.
+- **Of the confirm's calls, the cases open four in a phone's pane:** the
+  deletion's two long ones for every reading, its third for first focus,
+  and, since `ce4690c5`, the transaction list's *Delete Transaction*
+  quoting a URL, at 288 and at 320 by 576. That last is one of the other
+  25 calls, and the browser run met its defect before any case opened it
+  (F1). The other 24 calls' messages were not opened, *Restore
+  backup?*'s among them. Each takes the region where it scrolls.
+- **Only the transaction Delete sentence is read with a long word in
+  it.** Every confirm that quotes a name gets `overflow-wrap: anywhere`
+  through the same paragraph: `transactions.deleteSplitPartMessage`,
+  `transactions.share.stopMessage` and `stopMessageOffline`,
+  `settings.deleteCategoryConfirm`, `budget.deleteConfirmMessage`,
+  `goal.deleteMessage`, `settings.deleteRecurringMessage`,
+  `import.removeRowConfirm`, `household.members.removeMessage` and
+  `household.plans.deleteContributionMessage`. No case reads one of
+  them.
+- **The confirm's title breaks no long word.** The `h2` carries
+  `text-lg font-semibold text-center mb-2` and no rule that breaks a
+  word, and three callers put a name in it:
+  `household.members.removeTitle` (*Remove {{name}}?*), and
+  `household.plans.deleteBudgetTitle` and `deleteGoalTitle` (*Delete
+  {{name}}?*). A member, a budget or a goal named by one long unbroken
+  word should run past the title as the URL ran past the message. The
+  title stands outside `mat-dialog-content`, so it would make no region.
+  This is read from the code, not measured.
+- **`overflow-wrap: anywhere` lowers the paragraph's min-content
+  width.** Nothing sizes a confirm by its content today, the panes
+  taking their width from `--dialog-width-*`, so nothing moved.
 - **Only the confirm dialog and Monthly Details carry the directive.**
-  No other dialog and no other scroller was given it, and none was
-  looked for here. A sweep of the app's other dialogs at 320 by 640 for
-  the same axe rule is the browser run's.
+  No other dialog and no other scroller was given it. The browser run
+  swept some of the app's other dialogs at 320 by 640 for the same axe
+  rule, *Edit Transaction*, *Add Transaction*, Smart Search and the
+  Command Palette, and `/transactions` with its filters panel open:
+  each clean (*What the browser runs found*). The budget form, the goal
+  form and *Add Category* were not opened for it, nor any dialog not
+  named here.
 - **A region can be a tab stop for a frame** (*Consequences*). A Tab
   pressed in that frame was not read.
 - **The fix rests on Material and the CDK as they are at 22.2.7:** the
@@ -1118,12 +1313,15 @@ Four findings on the way changed a case or the probe:
   `MatDialogTitle` exports itself and carries an id, and the title's id
   is what names the dialog. The dialog's cases open Material's real
   dialog, so a release that changed one of these fails them.
-- **The browser run is still to come.** `dialog-sizes.smoke.spec.ts` and
-  `phone-rows.smoke.spec.ts` now hold a case for each region, the
-  deletion's two confirms from the real `/data` page and End and Home on
-  the real Monthly tab. Their keys are dispatched, the pane and the page
-  are held to their widths, and Karma's window stays 756 by 413: for the
-  Monthly tab a phone is a matched breakpoint and a 280px page, not a
-  window. And the browser run is to read the dialogs
-  and the table with real keys, its pane in view, as journeys 173 and
-  174 of [../e2e.md](../e2e.md).
+- **The emulator cases dispatch their keys in Karma's window, and the
+  browser run pressed real ones with its pane out of view.**
+  `dialog-sizes.smoke.spec.ts` and `phone-rows.smoke.spec.ts` hold a
+  case for each region, the deletion's two confirms from the real
+  `/data` page and End and Home on the real Monthly tab. Their keys are
+  dispatched, the pane and the page are held to their widths, and
+  Karma's window stays 756 by 413: for the Monthly tab a phone is a
+  matched breakpoint and a 280px page, not a window. Journeys 173 and
+  174 of [../e2e.md](../e2e.md) read the dialogs and the table with real
+  keys, in real windows of 320 and 375px, twice. Neither reading was
+  taken with the pane in view, as this record had asked: a reading of
+  the two regions in view is still to be made.

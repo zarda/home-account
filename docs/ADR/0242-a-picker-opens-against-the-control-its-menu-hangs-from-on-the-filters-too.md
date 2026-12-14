@@ -539,8 +539,9 @@ the 712px card and 200px in the 280px one.
   wide whatever the card's width
   ([testing.md](../testing.md#karmas-window-is-756-px)), so the card has
   room at *Custom*'s right that a 320px window has not. There the overlay
-  is pushed in from the window's edge, which a browser reads, not these
-  cases. A JSDoc on the cases' table says so. The card also stands under
+  is pushed in from the window's edge, which journey 171 read in a
+  browser, the pane's left at 8px, and these cases do not. A JSDoc on
+  the cases' table says so. The card also stands under
   the rules of Karma's window, not of a phone's: its toolbar has the
   padding the stylesheet gives from 640px, 10px by 16px, so its row is
   200px wide.
@@ -596,8 +597,54 @@ the 712px card and 200px in the 280px one.
   (*Known gaps*).
 - **The issue's first criterion is the browser's.** It asks for each
   calendar under *Custom* at 1024px and at 320px, read after a
-  screenshot. No browser has read it yet, and at 320px "under *Custom*"
-  can mean the pane's top and not its left edge (*Known gaps*).
+  screenshot. Journey 171 read it so (*What the browser runs found*): at
+  1024px each pane's top is on *Custom*'s foot and its left on
+  *Custom*'s left, and at 320px "under *Custom*" is the pane's top and
+  not its left edge, which stands at 8px (*Known gaps*).
+
+## What the browser runs found
+
+Two readings on 2026-12-14 in the desktop browser pane against the
+emulators ([journey 171](../e2e.md#171-customs-pickers)), on
+`/transactions?showAll=true` in en at text size 1, by real keys: Enter
+on *Custom*, and the arrows and Enter in its menu. The first was read
+with the pane in view, a screenshot taken with each day picker open; the
+second, of the final code tree, `ce4690c5`, with it out of view.
+
+**At 1024 by 768.** *Custom* stands at x 502.9 to 601.6 and y 162 to
+202. *Pick a day*, *Select Month* and *Select Year* each open a pane
+from 502.9, 202 to 798.9, 556, 296 by 354px: its top on *Custom*'s foot
+and its left on *Custom*'s left, 0px off each, inside the window, in
+both readings. A real Escape puts focus back on *Custom*. In the first
+reading a year picked by Enter, 2026, put focus on *Custom* and took the
+list from 148 rows to 76.
+
+**At 320 by 640.** *Custom* is scrolled into view in its row first,
+which scrolls 318px in 208px, and then stands at x 137.4 to 236.1. Each
+of the three panes has its top on *Custom*'s foot, 0px off, and its left
+at 8px, moved in, since a 296px pane cannot start at 137.4 in a 320px
+window; it stands inside the window. In the first reading *Custom* stood
+at y 188 to 228 and each pane from 8, 228 to 304, 582; in the second at
+y 211 to 251 and each pane from 8, 251 to 304, 605. A real Escape puts
+focus on *Custom*, and the page does not scroll. A day picked by Enter
+puts focus on *Custom* and filters the list, to 4 rows in the first
+reading and to 1 in the second.
+
+A window 640px tall has the room: *Custom*'s foot and the pane's 354px
+end at 582 and at 605, inside the window's height less 16px. No shorter
+window was read, so a pane pushed up over *Custom*, or opened above it,
+was not seen in a browser.
+
+After *Custom*'s span the row's children at 320px are the three
+`mat-datepicker` hosts, each 0px wide, and the menu: the 12px of empty
+scroll in the row's 318px (*Known gaps*). Three Enters sent with no
+reading between them once left a year's window, 76 rows, where a day
+was meant. It did not happen again with a reading between the keys: the
+keys had arrived faster than the menu closes, and that is not the
+app's.
+
+No defect was met. Not read: text size 1.3; ja and tc; a real Tab
+through the toolbar; a window shorter than 640px; and WebKit.
 
 ## Known gaps
 
@@ -612,24 +659,31 @@ the 712px card and 200px in the 280px one.
   that shows the most of the pane and pushes it inside its margin, and
   the pane rests at left 8px and right 304px, whichever of the left and
   the right edge it took. Its top is on *Custom*'s foot as long as the
-  foot and 354px end inside the window's height less 16px. This is read
-  from `_getOverlayFit` and `_pushOverlayOnScreen` in `@angular/cdk`
-  22.2.7 and from the stylesheet, not measured: mutation 5 showed the
-  push on the vertical axis in Karma, and the horizontal one was not read
-  there, in a window 756px wide whatever the card's width. It agrees with
-  what the audit read of the period selector's pickers in a browser on
-  2026-11-25, in its row A32: at 320px each opened from 8, 193, under a
-  button that stood from 153 to 193. Whether a *Custom* pressed while its
-  row's end cuts it can stand where the right-edge position fits was not
-  read. So at 320px the browser run is to hold the pane's top on
-  *Custom*'s foot and the pane inside the window, and not the two left
-  edges.
+  foot and 354px end inside the window's height less 16px. This was
+  first read from `_getOverlayFit` and `_pushOverlayOnScreen` in
+  `@angular/cdk` 22.2.7 and from the stylesheet: mutation 5 showed the
+  push on the vertical axis in Karma, and the horizontal one cannot be
+  read there, in a window 756px wide whatever the card's width. It
+  agrees with what the audit read of the period selector's pickers in a
+  browser on 2026-11-25, in its row A32: at 320px each opened from 8,
+  193, under a button that stood from 153 to 193. Journey 171 then
+  measured it on the filters, in a window of 320 by 640 with *Custom*
+  scrolled into its row: each pane's left at 8px and its right at 304px,
+  under a *Custom* whose left stood at 137.4px, and its top on
+  *Custom*'s foot. A window 640px tall has room for the foot and 354px;
+  one that has not was not read (the short-window gap, below). Whether a
+  *Custom* pressed while its row's end cuts it can stand where the
+  right-edge position fits was not read. So at 320px what holds is the
+  pane's top on *Custom*'s foot, where the window has the room, and the
+  pane inside the window, and not the two left edges.
 - ***Custom* is out of view in the quick row at 320px until the row is
   scrolled.** In Verdana with the English words, *Custom* starts 224.6px
   into its row, and by the stylesheet a 320px window's row is 208px wide,
   or 216px where scrollbars overlay. A reader scrolls the row sideways to
   reach it, and keyboard focus scrolls it in. That is older than this
   record. A journey has to scroll the row before it presses *Custom*.
+  Journey 171 did: in the app's own face the row scrolls 318px in 208px,
+  and *Custom*, scrolled in, stands at x 137.4 to 236.1.
 - **A short window pushes the calendar up over *Custom*, or opens it
   above.** Wherever *Custom*'s foot and 370px pass the window's height, a
   phone held sideways for one, the calendar does not fit under the
@@ -638,7 +692,9 @@ the 712px card and 200px in the 280px one.
   against the emulators, unscrolled and at Karma's 756px of width,
   *Custom*'s foot rests at 202px, and at 215px at a phone's breakpoint;
   by that sum, not by a reading, a window 568px tall has no room under it
-  either.
+  either. Journey 171's 320px window was 640px tall, where *Custom*'s
+  foot stood at 228px and at 251px and the calendar had its room; no
+  shorter window was read in a browser.
 - **Nothing holds `flex-shrink: 0` on the anchor, and nothing can**
   (mutation 3). The anchor's automatic minimum width is its content's,
   and its one child in flow is a button that neither wraps nor shrinks,
@@ -674,15 +730,18 @@ the 712px card and 200px in the 280px one.
   Material's real calendar, so a release that changed either fails them.
 - **Not read:** a real Tab through the toolbar, the browser's
   accessibility tree, a screen reader, WebKit, and the Linux runner's
-  face. The cases assert relations between boxes and no width of a word,
-  but none has run on the runner. `npm run test:ci` and `npm run smoke`
+  face. Journey 171's real keys were Enter on *Custom*, the arrows and
+  Enter in its menu and in a calendar, and Escape. The cases assert
+  relations between boxes and no width of a word, but none has run on
+  the runner. `npm run test:ci` and `npm run smoke`
   have since run whole, over the tree of `cd4465c9`: 13533 of 13533 and
   1001 of 1001.
-- **What only a browser reads.** No spec reads a calendar in a real
-  window of 1024px or of 320px, in the app's own shell and face, at the
-  page's own scroll position. `transaction-overflow.smoke.spec.ts` now
-  holds one case for the pickers, on the real `/transactions`, in Karma's
-  window and with the shell lifted. And the browser run is to read each
-  of the three at 1024px and at 320px after a screenshot, with Escape
-  and a pick handing focus back to *Custom*, as journey 171 of
-  [../e2e.md](../e2e.md).
+- **What the specs do not read, and the browser run did.** No spec reads
+  a calendar in a real window of 1024px or of 320px, in the app's own
+  shell and face, at the page's own scroll position.
+  `transaction-overflow.smoke.spec.ts` holds one case for the pickers,
+  on the real `/transactions`, in Karma's window and with the shell
+  lifted. Journey 171 of [../e2e.md](../e2e.md) read each of the three
+  at 1024 by 768 and at 320 by 640, the first time after a screenshot,
+  with Escape and a pick handing focus back to *Custom* (*What the
+  browser runs found*). It read them in en at text size 1.

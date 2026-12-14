@@ -909,6 +909,65 @@ gives it:
 - **The two `fix(a11y)` subjects are longer than the plan's**, each
   naming its half.
 
+## What the browser runs found
+
+Two readings on 2026-12-14 in the desktop browser pane against the
+emulators ([journey 170](../e2e.md#170-glyphs-at-extra-large)), at 320 by
+640, both with the pane out of view; the second was of the final code
+tree, `ce4690c5`. Text size 1.3 is *Extra large* written to the profile
+document and applied on a reload, the root font 20.8px.
+
+**Seven of the sixteen rules were read in the pane**, in en, each by its
+computed `font-size`, its box and its `line-height`, at text size 1 and
+at 1.3, in px:
+
+| Rule | Where | At 1 | At 1.3 |
+|---|---|---|---|
+| `.icon-pill mat-icon` | the bottom bar | 22 | 28.6 |
+| `.swipe-action mat-icon` | a phone row's swipe actions | 20 | 26 |
+| `.delta-chip mat-icon` | a stat card | 14 | 18.2 |
+| `.feedback-item-delete mat-icon` | About's sent feedback | 18 | 23.4 |
+| `.section-icon` | `/settings` | 22 | 28.6 |
+| `.icon-btn mat-icon` | the *Add Category* dialog | 22 | 28.6 |
+| `.kind-chip mat-icon` | `/import/history` | 18 | 23.4 |
+
+Each is exactly 1.3 times its size, each box square, each `line-height`
+its size. `/import/history`'s glyph stood at y 531.1 to 554.5, inside
+its chip's 526.8 to 558.8. The second reading read the same seven, the
+last of them at 1.3 alone, and agrees.
+
+**The other eight that size a glyph were not reached**, and stand on
+their unit cases alone: Security's `.warning-icon`, which the web does
+not render for this account; the transaction form's verify flag and its
+suggestion's dismiss, which need a scan and a suggestion; and the import
+review's five, with its two 20px boxes, which need a file in review. The
+sixteenth is the type segment's flag, whose rule went in `11a180fe`: it
+takes the icon font's 24px at both sizes (*Known gaps*), and no reading
+reached it.
+
+**The bottom bar at 1.3**, in en, in the first reading: the bar is still
+64px tall, y 576 to 640, the pill 48 by 33.8px, and the four links 68.9,
+79.3, 53.1 and 52px wide, none overflowing.
+
+**The audit's overflow and clipped probes**
+(`docs/ui-audit/tools/probes/p1-overflow.js` and `p2-clipped.js`), in
+the first reading alone, at 1.3 in en, ja and tc, over `/dashboard`,
+`/transactions`, `/budgets`, `/reports`, `/household`, `/ai`, `/data`,
+`/settings` and `/about`, and over `/import/history` in tc alone.
+Neither names anything on any route but `/transactions`. There both name
+every phone row, the same way in all three languages,
+`transaction-row scrollWidth 424 > clientWidth 280`, its text *Edit
+Delete*: the row's swipe actions, 144px wide and moved 144px past the
+row's clip by `.row-swipe-actions`, whose width and transform are in px.
+That is by design, and those two rules are not this record's: its
+change to the row's stylesheet is the glyph's three lines. The probes
+were not run against a build of `main`, so that `main` reads the same
+there rests on the diff and not on a reading.
+
+No defect was met. Not read: the bottom bar at 1.3 in ja or tc, where a
+link is full (*The bottom bar at 320px*); *Extra large* chosen in
+Settings, not written to the profile; WebKit; and a phone.
+
 ## Known gaps
 
 - **A glyph no rule sizes keeps the icon font's 24px at any text size.**
@@ -923,8 +982,10 @@ gives it:
   that token, 24px unless set, as an icon button's own `font-size` and
   into its padding, and the app does not set it; the glyph inside takes
   the base on itself. The follow-up has both to read.
-- **The issue's first criterion is not met for the form's type flag**
-  (*Departures from the issue and the plan*).
+- **The issue's first criterion is not met for the form's type flag**,
+  one of its sixteen glyphs (*Departures from the issue and the plan*).
+  Since `11a180fe` deleted its rule it takes the icon font's 24px base,
+  and reads 24px at 1.3 as at 1. The browser run did not reach it.
 - **The six large glyphs keep their px.** At Extra large the lock's
   padlock is 48px above a title that grew, and the wizard's and the
   upload areas' glyphs likewise.
@@ -963,18 +1024,22 @@ gives it:
   and bar readings that depend on a word's width were taken on one Mac.
   The new cases assert sizes, boxes and relations, but none has run on
   the Linux runner.
-- **Not read:** the Linux runner's face, a real browser, WebKit, forced
-  colours, a real phone, and a browser whose own default size is not
-  16px.
-- **What only a browser reads.** No spec draws a glyph in the icon font,
-  in the app's own face, in a real window. Journey 170 of
-  [../e2e.md](../e2e.md) is to read the sixteen at text sizes 1 and 1.3
-  by their computed size, on `/import/history`, the bottom bar, the
-  dashboard's stat cards, a phone row's swipe actions, About's sent
-  feedback, `/settings`, the transaction form, the import review, the
-  category dialog and Security, and then to run the audit's overflow and
-  clipped-text probes over every route at 320px and 1.3 in en, ja and tc,
-  against main.
+- **Not read:** the Linux runner's face, WebKit, forced colours, a real
+  phone, and a browser whose own default size is not 16px. A real
+  browser read seven of the sixteen rules (*What the browser runs
+  found*).
+- **What the specs do not read, and what the browser run read of it.**
+  No spec draws a glyph in the icon font, in the app's own face, in a
+  real window. Journey 170 of [../e2e.md](../e2e.md) read seven of the
+  sixteen there at text sizes 1 and 1.3 by their computed size: on
+  `/import/history`, the bottom bar, a stat card, a phone row's swipe
+  actions, About's sent feedback, `/settings` and the category dialog.
+  It did not reach the transaction form's, the import review's or
+  Security's, which their unit cases hold alone. It ran the audit's
+  overflow and clipped-text probes over every route at 320px and 1.3 in
+  en, ja and tc: clean on every route but `/transactions`, whose rows
+  both probes name for their swipe actions, by rules this record does
+  not change. The probes were not run against `main`.
 - **A physical margin stays.** `.kind-chip mat-icon` keeps
   `margin-right: 4px`, already in `direction:check`'s baseline
   ([0071](0071-direction-comes-from-the-locale-and-physical-css-is-frozen.md)).
@@ -983,4 +1048,6 @@ gives it:
   on the dashboard; the other fourteen are held by their unit cases
   alone. Karma serves no icon font there either, and the case sets the
   text size itself: Extra large chosen in Settings, stored and applied on
-  the next visit, is not in it.
+  the next visit, is not in it. Journey 170 read a stored *Extra large*
+  applied on a reload, written to the profile document and not chosen in
+  Settings.

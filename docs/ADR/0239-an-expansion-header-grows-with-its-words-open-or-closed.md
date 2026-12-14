@@ -239,12 +239,14 @@ same at 648px, and at 700px in en at 1 and in ja at 1.3. By the issue,
 the title's rule the English title at 1.3, in Verdana, wrapped to two
 lines inside the 48px header there.
 
-No browser has read a panel of 640 to 660px at en 1.3, where the app's
-face may be wider than Verdana. Nothing is changed there before it is
-read. Journey 169 of [../e2e.md](../e2e.md) is to read that band. Only if
-the title wraps or the count leaves the header would the header grow at
-every panel width, by taking `height: auto` and the two floors out of the
-query, as a change of its own.
+Nothing was to change there before a browser had read a panel of 640 to
+660px at en 1.3, where the app's face may be wider than Verdana.
+Journey 169 of [../e2e.md](../e2e.md) read that band at a 648px panel:
+the title is on one line and the count inside the header (*What the
+browser runs found*). So nothing is changed there. Had the title wrapped
+or the count left the header, the header would have grown at every panel
+width, by taking `height: auto` and the two floors out of the query, as
+a change of its own.
 
 ### Where it is held
 
@@ -496,10 +498,46 @@ Verdana.
   three-line names there, *Bills & Utilities* and *サブスクリプション*,
   are among the rows cases 1, 3 and 4 open, and each failed before the
   change.
-- **Two of the issue's three criteria are not answered here.** *Pattern
-  history* from 640px waits on a browser's reading, and the recurring
-  row is record
+- **Two of the issue's three criteria are not answered by this record's
+  change.** *Pattern history* from 640px was answered by a browser's
+  reading, which found nothing to change (*What the browser runs
+  found*), and the recurring row is record
   [0240](0240-a-recurring-rows-text-opens-its-payments.md)'s.
+
+## What the browser runs found
+
+Two readings on 2026-12-14 in the desktop browser pane against the
+emulators
+([journey 169](../e2e.md#169-reports-at-320px-and-the-largest-text)), on
+`/reports` at 320 by 640 and text size *Extra large*, the root font
+20.8px. Both were read with the pane out of view; the second was of the
+final code tree, `ce4690c5`. *Pattern history* at a 648px panel was read
+once, with the pane in view, on that tree.
+
+**The category rows, opened.** In en, eight rows opened in turn: no
+header is shorter open than closed. A one-line name's header is 48px
+closed and 64px open, and a wrapped name's 78.4px both ways; the name is
+inside its header, the count above the bar, and `aria-expanded` reads
+`true`. The second reading read the same heights. In ja, in the first
+reading: one line 48 and 64px, two lines 78.4px both ways, and three
+lines 109.6px both ways (*サブスクリプション*, *Board games &
+tabletop*). They are the heights of the table under *What was read*, in
+the app's own face.
+
+***Pattern history*.** At 320 by 640 its panel is 248px wide, under the
+rules up to 639.98px: the title and the count, *8 months saved* in en,
+are inside the header and not cut, in en, ja and tc, in the first
+reading. At 1024 by 768, in en at *Extra large*, the panel is 648px
+wide, in the band this record left for a browser. Read after a
+screenshot: the header is 48px tall; the title is on one line, 31.2px
+tall on a 31.2px line, at x 337 to 523; and *8 months saved* stands at
+x 539 to 911, inside the header's 313 to 959, and is not cut. So the
+header keeps the rules it had, and nothing was changed.
+
+No defect was met. Not read: an open row in tc; a panel of the band
+other than 648px, and ja or tc in it; an open header in a window of
+768px or more; and WebKit. The recurring rows are
+[0240](0240-a-recurring-rows-text-opens-its-payments.md)'s.
 
 ## Known gaps
 
@@ -529,16 +567,17 @@ Verdana.
   lay Reports' padding for a phone, so its tab is the unit cases' 232px
   and not the 248px a 320px window gives now. ja and the rules from 768px
   are not read against the emulators.
-- **What only a browser reads.** No spec reads the rows in the app's own
-  face or in a real 320px window, and no open case runs in tc. WebKit has
-  not read the rule. The browser run is to read the rows closed and open
-  at 320px and 1.3, in en and ja, as journey 169 of
-  [../e2e.md](../e2e.md).
-- ***Pattern history* from 640px of panel has not been read in a
-  browser.** Whether the title keeps one line and the count stays inside
-  the header at 640 to 660px, at en 1.3, in the app's face, is journey
-  169's to read. This record does not say which, and changes nothing
-  there.
+- **What the specs do not read, and the browser run did.** No spec reads
+  the rows in the app's own face or in a real 320px window. Journey 169
+  of [../e2e.md](../e2e.md) read them closed and open at 320 by 640 and
+  1.3, in en and in ja (*What the browser runs found*). No open case
+  runs in tc, and the browser read no open row in tc either. WebKit has
+  not read the rule.
+- ***Pattern history* from 640px of panel was read in a browser at one
+  width.** Journey 169 read the title on one line and the count inside
+  the header at a 648px panel, at en 1.3, in the app's face, so this
+  record changes nothing there. The rest of the 640 to 660px band, and
+  ja and tc in it, were not read.
 - **The cases' tabs are the audit's, not today's.** 232 and 326px were
   the tab's widths in a 320 and a 414px window on 2026-11-26.
   [0212](0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md)
@@ -546,8 +585,8 @@ Verdana.
   [layout.md](../layout.md#a-320px-window-in-a-spec) gives Reports' tab
   body at a 320px window as 248px. The narrower tab is the harder one for
   a name, and the relations the cases hold do not turn on the width, but
-  no open case stands at the tab a 320px window gives now, and nothing
-  here read it.
+  no open case stands at the tab a 320px window gives now. Journey 169's
+  reading, in a real window of 320 by 640, is the one taken there.
 - **Two other accordions keep Material's two heights.** Settings'
   sections and the import's duplicate warning set no `height` on their
   headers, so by their sheets each is Material's 48px closed and 64px

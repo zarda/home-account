@@ -749,6 +749,45 @@ Nothing is cut or scrolled in any of them.
   `--color-expense-text` on `--surface-muted`, are scored there already,
   each for another surface.
 
+## What the browser runs found
+
+Two readings on 2026-12-14 in the desktop browser pane against the
+emulators
+([journey 169](../e2e.md#169-reports-at-320px-and-the-largest-text)), on
+Reports' Patterns tab at 320 by 640 and text size *Extra large*, over
+the audit seed with `--detected-recurring`. Both were read with the pane
+out of view; the second, of the final code tree, `ce4690c5`, gave each
+key 3 s before its reading. No step pressed *Track as recurring*, which
+would write a rule.
+
+**The rows, in en.** Two sections, *Set up by you* with three rows and
+*Found in your history* with one. Every row's text block is a `button`
+with `aria-expanded="false"`, named by its own words, the name, the
+cadence and the count; the chevron is 22.7 by 22.7px, on the name's
+first line and before the name; no word is split. The detected row,
+*Streaming subscription* at $12.99 a month, holds two buttons, the
+opener and *Track as recurring*; its amount, 69.2px wide, and *Track as
+recurring* stand on one line inside the 192px row. A declared row holds
+one button, its amount below the text.
+
+**Opened by real keys and a tap**, on the detected row's text. A real
+Enter sets `aria-expanded` to `true` and the chevron to `expand_less`,
+the list shows the five payments of $12.99, and focus stays on the
+opener. A real Space closes it, the list gone and the chevron
+`expand_more`. A tap on the text opens it again. The second reading
+pressed Enter and Space and read the same; it made no tap.
+
+**In ja and tc.** In ja four rows, each a `button`, the chevron first
+and on the name's first line, no word split, and in the detected row
+the amount, *$12.99 1か月あたり*, 86.5px wide, on one line with *Track
+as recurring*. In tc *US$12.99 每月*, 77.1px wide, on that button's
+line, and a declared row's *US$2,200.00 每月* 102.3px wide. The second
+reading read tc again, and not ja.
+
+No defect was met. Not read: a hover and its tint; a figure wide enough
+to send *Track as recurring* to a third line; a screen reader; and
+WebKit.
+
 ## Known gaps
 
 - **A figure past about 124px still sends *Track as recurring* to a
@@ -766,15 +805,17 @@ Nothing is cut or scrolled in any of them.
   [0212](0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md)
   has since taken a Reports tab body's padding on a phone from 24px to
   16px, and [layout.md](../layout.md#a-320px-window-in-a-spec) gives the
-  tab body at a 320px window as 248px. The row a 320px window gives now
-  was not read here. The narrower row is the harder one for the amount's
+  tab body at a 320px window as 248px. No case reads the row a 320px
+  window gives now; journey 169 read it, 192px wide at *Extra large*.
+  The narrower row is the harder one for the amount's
   line, and the cases' titles still call 176px a 320px window.
-- **What only a browser reads.** No spec reads a row in the app's own
-  face, in a real window, or under a real pointer or key. Journey 169 of
-  [../e2e.md](../e2e.md) is to read a detected row at 320px and 1.3: its
-  text opened by a real Enter, a real Space and a tap, the amount and
-  *Track as recurring* on one line in ja and tc, and the chevron and the
-  names' lines in three languages. No seeded account held a detected
+- **What the specs do not read, and the browser run did.** No spec reads
+  a row in the app's own face, in a real window, or under a real pointer
+  or key. Journey 169 of [../e2e.md](../e2e.md) read a detected row at
+  320px and 1.3: its text opened by a real Enter, a real Space and a
+  tap, the amount and *Track as recurring* on one line in en, ja and tc,
+  and the chevron and the names' lines in three languages (*What the
+  browser runs found*). No seeded account held a detected
   row, so `docs/ui-audit/tools/seed-audit.mjs` takes
   `--detected-recurring` (`aeef7fb5`), and under it alone writes the
   seeded account Alex five *Streaming subscription* payments of 12.99 in
@@ -782,17 +823,20 @@ Nothing is cut or scrolled in any of them.
   newest two days before the run and none under a rule. Without the
   flag none is written, so no figure another journey pins on that seed
   moves; the app's detector, run over the five outside the page, calls
-  them one detected monthly group, and the tab itself has not been
-  opened on them.
+  them one detected monthly group, and the tab, opened on them by
+  journey 169, lists one row under *Found in your history*.
 - **The tint is read from the stylesheet alone.** Karma moves no
   pointer. Under forced colours neither the fill nor the shadow would
   show, and that was not read. On a touch screen a tap can leave a
-  hover standing until the next tap elsewhere; no device read it.
+  hover standing until the next tap elsewhere; no device read it. The
+  browser run read no hover either.
 - **A spec's key is a click.** `pressKey` presses a native button by its
   click, so Enter and Space are held only as far as a native button
-  holds them.
-- **Not read:** the Linux runner's face, a real pointer, a real key, a
-  screen reader, WebKit, and a right-to-left page. The new cases assert
+  holds them. Journey 169 pressed a real Enter and a real Space on the
+  opener: the first opened it and the second closed it.
+- **Not read:** the Linux runner's face, a mouse's pointer, a screen
+  reader, WebKit, and a right-to-left page; a real key and a tap were
+  journey 169's. The new cases assert
   relations, and the long-word case sizes its own row from the word, but
   none has run on the runner. How a reader speaks the middle dot in the
   opener's name was not heard.

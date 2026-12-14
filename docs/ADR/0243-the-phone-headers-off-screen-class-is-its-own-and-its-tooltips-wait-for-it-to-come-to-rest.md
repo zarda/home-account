@@ -778,7 +778,10 @@ for all three.
 - **A pane that draws no frames never ends the slide.** A transition is
   held at its first frame there, no `transitionend` comes, and the three
   tooltips stay disabled. A browser run that reads them has to keep its
-  pane in view.
+  pane in view, as journey 172 did. Out of view at 375px, its second run
+  met no slide at all: the page drew no frames, the shell's scroll
+  handling did not run, and the header never left (*What the browser
+  runs found*).
 - **The initial bundle grew by about 0.56 kB.** The build's warning
   that the initial bundle is over its 2.442 MB budget
   ([performance.md](../performance.md#the-budget)) read 86.21 kB over
@@ -830,30 +833,99 @@ for all three.
   every header as on screen. `layOutAsTheAppDoes` goes in the `test:`
   commit.
 
+## What the browser runs found
+
+Read on 2026-12-14 in the desktop browser pane against the emulators
+([journey 172](../e2e.md#172-the-phone-header)), on
+`/transactions?showAll=true` in en at text size 1, with the pane in
+view, since a pane that draws no frames never ends the slide
+(*Consequences*). The header's top was sampled on every frame.
+
+**Which readings were in view.** #619's first criterion asks for a
+visible browser at 375px and at 320px. The reading at 375 by 667 was
+taken in view in the first run, before `3c8febed`, a change to the
+confirm dialog that touches no file of the header's.
+The reading at 320 by 640 and the one under reduced motion were taken in
+view, at 60 frames a second, on the final code tree, `ce4690c5`. Each
+was taken once.
+
+**At rest, and away.** At rest the header's host has no class, stands at
+y 0 to 64 and computes `display: block`, its transition 0.3s. With
+`.main-container` scrolled to 300 its class is `scrolled-away`, not
+`hidden`, it carries no inline style and still computes `display:
+block`, and it stands at y -64 to 0, at both widths; at 375px no tooltip
+is drawn.
+
+**A real Tab from the document's start.** Focus is on *Toggle sidebar*,
+which matches `:focus-visible`. The header's top goes from -64 to 0,
+over 19 sampled steps at 375px and 15 at 320px. No tooltip is seen on
+any frame while the top is under 0; the first is seen with the top at
+0, at frame 21 at 375px and frame 18 at 320px. The tooltip stands below
+its button: at 375px from 8, 60 to 104.2, 84 under the button's 16, 11.5
+to 56, 51.5, and at 320px from 17.6, 60 to 94.6, 79.2 under the same
+button. A hit test at the button's centre answers the button, and the
+page is still scrolled to 300. A shot of the tooltip under its button
+was taken at each width.
+
+**Focus keeps the header, and Smart Search's tooltip**, at 375px. With
+focus inside the header a further scroll to 600 does not take it away.
+Two more Tabs reach *Smart Search*: its tooltip stands from 254.5, 60 to
+343.5, 84 below its button's 279, 11.5 to 319, 51.5, and a hit test at
+the button's centre answers the button. The user menu has no tooltip.
+
+**Under reduced motion**, at 320px, with `preferences.reducedMotion`
+`true` and the `.reduced-motion` class present. Scrolled to 300, the
+class is `scrolled-away`, `display: block`, the top at -64 and the
+transition `1e-05s`. A real Tab: the tops sampled are -64 and then 0,
+the tooltip is first seen at frame 2 with the top at 0, below its
+button, the hit test answers the button, and the page is still at 300.
+The preference was put back to `false` and the class read gone.
+
+**Out of view there is no slide to read.** In the second run the 375px
+window was read with the pane out of view. The page drew no frames, the
+shell's scroll handling did not run, and the header never left: its
+class empty and its top at 0 with `.main-container` scrolled to 300. A
+real Tab put focus on *Toggle sidebar*, and its tooltip opened below it,
+from 8, 60 to 104.2, 84, the hit test answering the button. That is a
+header that never left, not a reading of the slide. The 375px slide
+stands on its one reading in view.
+
+No defect was met. Not read: a long press; a pointer resting where the
+header arrives; the system's own reduced-motion setting; text size 1.3;
+ja and tc; and WebKit.
+
 ## Known gaps
 
-- **No real Tab has been read, nor the app's own order of renders.** The
-  cases place focus through `FocusMonitor.focusVia(…, 'keyboard')`, and
-  the test bed does not coalesce change detection as the app does. Case
-  8 stands in for the gap between a `focusin` and its render with change
-  detection by hand. The real order, and `:focus-visible` after a real
-  key, are a browser's to read.
+- **No spec presses a real Tab, nor runs the app's own order of
+  renders.** The cases place focus through
+  `FocusMonitor.focusVia(…, 'keyboard')`, and the test bed does not
+  coalesce change detection as the app does. Case 8 stands in for the
+  gap between a `focusin` and its render with change detection by hand.
+  Journey 172 read the real order, in the app: after a real Tab the
+  focused button matches `:focus-visible`, and no tooltip is seen on any
+  frame until the header's top is at 0 (*What the browser runs found*).
 - **Reduced motion was read from the app's class, not from the system's
   own setting.** The media query sets the same duration; no case runs
-  under it.
+  under it. Journey 172 read it by the class too, set from the profile's
+  preference: the transition `1e-05s`, and the tooltip on the second
+  sampled frame.
 - **Nothing here was read in WebKit.** Whether it starts and ends a
   0.01ms transition as Chrome does is not known. If it starts none, the
   effect's fallback is what would rest the header, and no case has read
-  that there.
-- **The hit test was read in the real shell, and not in a window of
-  375px or of 320px.** The emulator case reads it at a phone's
-  breakpoint in Karma's 756px window, in the keys the run renders. The
-  safe-area padding above the toolbar, the catalogs' own words and the
-  app's face, which set a tooltip's width, and the 8px the overlay keeps
-  from the window's edge at 320px are not in it.
+  that there. The browser run read nothing in WebKit either: no device
+  journey was made.
+- **The emulator case reads the hit test in the real shell, and not in a
+  window of 375px or of 320px; journey 172 read it in both.** The
+  emulator case reads it at a phone's breakpoint in Karma's 756px
+  window, in the keys the run renders. Journey 172 read it in windows of
+  375 by 667 and 320 by 640, in the catalog's own words and the app's
+  face: the button answers at its centre with the tooltip below it, the
+  tooltip's left at 8px at 375px and at 17.6px at 320px. The safe-area
+  padding above the toolbar was read by neither.
 - **A long press on a phone was not read.** Material's touch gesture
   opens a tooltip through the same `show()`, which is disabled while the
-  header is away or sliding and enabled again at rest.
+  header is away or sliding and enabled again at rest. The browser run
+  made none.
 - **None of the eighteen cases has run on the Linux runner.** They
   assert relations, a top against a foot and what stands at a point, and
   no width of a word; the widths under *What was read* are one Mac's.
@@ -865,11 +937,14 @@ for all three.
   `show()` returns at once, `show()` is public, and an overlay is placed
   once after it is attached. The cases open Material's real tooltip, so
   a release that changed one of these fails them.
-- **What only a browser reads.** #619's first criterion asks for a
-  visible browser at 375px and at 320px, a Tab into the header a scroll
-  took away, the tooltip below its button once the header is back, and
-  the button answering the hit test at its centre. No browser has read
-  it since the change. `routes-arrival.smoke.spec.ts` now holds one case
-  for the class and the tooltips, in the real shell, with focus placed by
-  script. And the browser run is to read it with its pane in
-  view, as journey 172 of [../e2e.md](../e2e.md).
+- **#619's first criterion was read in a visible browser, once at each
+  width.** It asks for a visible browser at 375px and at 320px, a Tab
+  into the header a scroll took away, the tooltip below its button once
+  the header is back, and the button answering the hit test at its
+  centre. `routes-arrival.smoke.spec.ts` holds one case for the class
+  and the tooltips, in the real shell, with focus placed by script.
+  Journey 172 of [../e2e.md](../e2e.md) read the criterion with its pane
+  in view: at 375px in the first run, and at 320px and under reduced
+  motion on the final code tree. The second run's reading at 375px was
+  out of view, and no reading of the slide (*What the browser runs
+  found*).

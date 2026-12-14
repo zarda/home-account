@@ -216,17 +216,21 @@ of 22.2.7:
 
 0211's rule answers the issue's first criterion, and the eighteen cases
 named above stand as they were. This record adds no code and no case to the
-budget form or the goal form. The browser run is to read both forms' amount
-labels again at 320px, at text sizes 1 and 1.3, in en, ja and tc, as
-journey 167 of [../e2e.md](../e2e.md).
+budget form or the goal form. The browser run read both forms' labels
+again at 320px, at text sizes 1 and 1.3, in en, ja and tc, as journey 167
+of [../e2e.md](../e2e.md): each whole and inside its field (*What the
+browser runs found*).
 
 ### Where it is held
 
 The nineteen new unit cases are in
 `src/app/shared/components/ai-search-dialog/ai-search-dialog.component.spec.ts`:
 eighteen in the describe *the question above the box (real template)* and
-one in *colours*. They render the dialog's real template in the words of
-the three real catalogs, through `catalogTranslator`.
+one in *colours*. The eighteen render the dialog's real template in the
+words of the three real catalogs, through `catalogTranslator`. The one
+in *colours* reads the dialog the file's outer setup built, whose stub
+translator answers a key with the key, so the label it reads holds
+`aiSearch.questionLabel` and not a catalog's words.
 
 - **The name and the description, in each language** (three). *names the
   search box by the label above it, with no placeholder, and describes it
@@ -430,14 +434,48 @@ window of that width.
 - **The reason for the literal is narrower than the plan's.** *What was
   rejected* gives it.
 
+## What the browser runs found
+
+Two readings on 2026-12-14 in the desktop browser pane against the
+emulators ([journey 167](../e2e.md#167-prompts-read-whole)), at 320 by
+640, in en, ja and tc at text sizes 1 and 1.3, the language and the size
+written to the profile document and the page reloaded. The first was
+read with the pane in view; the second, of the final code tree,
+`ce4690c5`, with it out of view. They agree.
+
+**Smart Search.** The question is a `label` whose `for` is
+`ai-search-question`, on one line with no word split, inside the
+dialog's body, at x 24 to 296 at text size 1 and 24 to 288 at 1.3, above
+the field and not cut, its font 14px at 1 and 18.2px at 1.3. The box has
+no `placeholder`; its name is the label's words, *Ask about your
+transactions*, *取引について質問* and *詢問你的交易*; and its
+`aria-describedby` is `ai-search-hint`, the examples line, in each
+language.
+
+**The budget form and the goal form.** *Create Budget* and *Create
+Goal*, each pane 320px wide: every floating label is whole and inside
+its field, in each language at each size. The amount stands over the
+currency, 264 and 112px wide at 1 and 250 and 146px at 1.3. In en at 1,
+where the budget form has six labels and the goal form five, *Budget
+Amount* is 119.8px in its 264px field, *Currency* 53.1px in 112px and
+*Target amount* 112.9px in 264px; in en at 1.3, *Budget Amount* is
+155.4px in 250px, *Target amount* 146.4px and *Start Date (Optional)*
+197.8px; in ja at 1.3, *予算額* is 73.3px in 250px.
+
+No defect was met. The label stood on one line in every reading, so the
+wrapped label the cases hold was not seen in a browser. Not read: high
+contrast; a screen reader; and WebKit.
+
 ## Known gaps
 
-- **What only a browser reads.** No spec reads the dialog in a real 320px
-  window, in the app's own face, or with its real line breaks, and the
-  box's name and description have not been read in the dialog the app
-  opens. The budget and goal forms' amount labels in ja and tc at text
-  size 1 have been read by specs alone. These are the browser run's to
-  read, as journey 167 of [../e2e.md](../e2e.md).
+- **What the specs do not read, and the browser run did.** No spec reads
+  the dialog in a real 320px window, in the app's own face, or with its
+  real line breaks; in the dialog the app opens, the emulator case reads
+  the box's name, and no spec its description. The budget and goal
+  forms' amount labels in ja and tc at text size 1 had been read by
+  specs alone. Journey 167 of [../e2e.md](../e2e.md) read all of it at
+  320 by 640, in en, ja and tc at both text sizes, twice (*What the
+  browser runs found*).
 - **The cases stand the template outside Material's container.** The host
   is given the body's width, so the container's padding and its line
   height are in no case. In the container the label takes the body's line
@@ -464,10 +502,13 @@ window of that width.
 - **No screen reader has listened.** The name and the description are read
   from the accessibility tree axe builds. How a reader speaks the examples
   line, and how often, each time the box takes focus, was not heard.
+  Journey 167 read the box's name and its `aria-describedby` in the
+  page, in three languages, and listened to nothing.
 - **English at 1.3 fits one line of a 272px body by 16px in the pinned
   face**, and by 8px once the body has given 8px to a scrollbar. A face a
   little wider puts it on two lines, which the wrap cases hold whole. No
-  case says which it is on a phone.
+  case says which it is on a phone. In the app's own face journey 167
+  read it on one line, in a body from x 24 to 288.
 - **The runner's face has not read these cases.** They assert relations
   and no line count; the first run on the Linux runner is the reading of
   it.

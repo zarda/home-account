@@ -564,20 +564,70 @@ actions.
   (8) and the row break (9) hold `min-width: 0` and the `auto` base, the
   two declarations the plan's cases pass without.
 
+## What the browser runs found
+
+Two readings on 2026-12-14 in the desktop browser pane against the
+emulators ([journey 168](../e2e.md#168-the-switchers-width)), on
+`/household` in a member's view, *Chen home*, and in the setup view, the
+switcher's last choice, in en, ja and tc. The first was read with the
+pane in view; the second, of the final code tree, `ce4690c5`, with it
+out of view.
+
+**The switcher against its column.** In each view and each language: at
+320px the switcher is 280px, its column 280px and the card under it
+280px, from x 16; at 375px each is 335px; at 1024px the switcher is
+448px, its 28rem cap, in a 712px column, 720px in the setup view, whose
+page does not scroll. The second reading read ja and tc at all three
+widths and en at 320px, and agrees.
+
+**The value and the arrow.** The value is never cut, and stands clear of
+the arrow everywhere. In a member's view the room between them is 156px
+at 320px, 211px at 375px and 324px at 1024px. The setup view at 320px is
+the narrowest: 8px in en (*Start or join another household*), 40px in ja
+and 73px in tc. At 375 and 1024px the setup view's room, read in the
+second reading, is 95 and 208px in ja and 128 and 241px in tc; en's was
+not recorded there.
+
+**Every route's title.** In en, at 1024 and at 320px, `/dashboard`,
+`/transactions`, `/budgets`, `/reports`, `/household`, `/ai`, `/data`,
+`/settings` and `/about`, each arrived at through its menu link: each
+`h1`'s box is as wide as its own words, 109.7, 162.3, 83.6, 79, 109.7,
+136.6, 99.7, 84 and 61.6px in that order; its left edge is at 280 at
+1024px, 328 on `/ai`, after its back control, and at 16 at 320px, 64 on
+`/ai`; and focus is on the `h1` after each arrival. The second reading
+read the nine again at 320px, in a 280px row, and agrees. At 320px a
+real Enter on the bottom bar's *Budgets* link, in the first reading:
+focus on the `h1`, which matches `:focus-visible`, its outline solid,
+2px, offset 2px, the `h1` at x 16 to 99.6, 83.6px, in a 280px row.
+
+The titles were read on this branch alone, each against its own words,
+and not against a build of `main`. That a title's box used to reach the
+end of a wider subtitle (*Consequences*) is the probe's reading, and no
+browser's.
+
+No defect was met. Not read: text size 1.3 on the household page;
+Transactions' totals line on a phone; and WebKit.
+
 ## Known gaps
 
-- **What only a browser reads.** No spec reads the page in the app's own
-  face, in a real window of 320, 375 or 1024px, or against the cards
-  under the header: the cases stub the page's four sections and compare
-  the field with its column. And no spec reads any other route's title,
-  the ring it shows on arrival, or Transactions' totals line on a phone
-  in its narrower box; the cases hold the `h1`'s box, which the outline
-  follows. These are the browser run's to read, as journey 168 of
-  [../e2e.md](../e2e.md).
+- **What the specs do not read, and the browser run did.** No spec reads
+  the page in the app's own face, in a real window of 320, 375 or
+  1024px, or against the cards under the header: the cases stub the
+  page's four sections and compare the field with its column. And no
+  spec reads any other route's title, the ring it shows on arrival, or
+  Transactions' totals line on a phone in its narrower box; the cases
+  hold the `h1`'s box, which the outline follows. Journey 168 of
+  [../e2e.md](../e2e.md) read the switcher in both views at the three
+  windows in three languages, against the card under it at 320 and
+  375px, nine routes' titles, and the outline after an arrival by a real
+  Enter (*What the browser runs found*). It read the titles on this
+  branch alone, not against a build of `main`, and it did not read
+  Transactions' totals line.
 - **The cases' columns are the issue's, not today's.** 248, 303 and
   688px were the page's columns when it padded 16px a side. Since 0212 a
   320, a 375 and a 1024px window give it 280, 335 and 712px where the
-  page scrolls, by the shell's own figures: sums, not readings. The
+  page scrolls, by the shell's own figures; journey 168 read those three
+  columns, and 720px in the setup view, whose page does not scroll. The
   relation the cases hold does not turn on the column, and the narrower
   column is the harder one for the value's room, but no case stands at
   the widths the page has now.
@@ -588,7 +638,8 @@ actions.
 - **ja's setup value ends 8.05px before the arrow in a 248px column**, in
   the pinned face: twelve glyphs at 16px with 0.5px of tracking, 197.95px,
   in a value box of 206px. It is clear, and the case asks only for more
-  than 0. By the sum above the page's own column leaves about 40px.
+  than 0. By the sum above the page's own column leaves about 40px, and
+  journey 168 read 40px there.
 - **en at 688px read 448px before the change only because the pinned
   face's subtitle is wider than 28rem**: the text block read 451.14 and
   477.48px in the two views. In the app's narrower face en may have

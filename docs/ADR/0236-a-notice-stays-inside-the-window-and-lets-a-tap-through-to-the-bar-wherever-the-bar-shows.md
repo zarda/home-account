@@ -418,15 +418,72 @@ The file ran 10 of 10, where it had held 9.
   take three lines on the narrowest phone. In the pinned face the long URL
   took three before the change and takes four after.
 
+## What the browser runs found
+
+Two readings on 2026-12-14 in the desktop browser pane against the
+emulators ([journey 166](../e2e.md#166-a-long-notice)), in English, on
+the audit seed's long-URL row, deleted by the keyboard through its
+confirm. The first was read with the pane in view at text size 1 and in
+the landscape window, and out of view at *Extra large*. The second, of
+the final code tree, `ce4690c5`, was read out of view, each key given
+3 s before its reading.
+
+**At 320 by 640 and text size 1**, in both readings: the notice's pane
+carries `mat-mdc-snack-bar-handset` and computes `pointer-events: none`;
+the notice stands at x 8 to 312, 304px wide, and y 440 to 568, its words
+at x 12 to 240 on five lines; *Undo* stands at x 240 to 304 and y 484 to
+524, and a hit test at its centre answers *Undo*; the bar's top is at
+576, so the lift is 8px. A real tap on *Undo* brought the row back each
+time, the list's count from 148 to 149 in the first.
+
+**At *Extra large***, the root font 20.8px, read once and out of view:
+the notice at x 8 to 312 and y 384 to 568, its words on six lines; *Undo*
+at x 238.1 to 304 and y 456 to 496, answering its hit test; the lift
+8px; and a real tap on *Undo* bringing the row back, the rows listed
+from 49 to 50.
+
+**At 568 by 320**, where the CDK's `HandsetPortrait` does not match and
+the bar shows: the pane is a plain `cdk-overlay-pane`, without the
+handset class, and computes `pointer-events: none`, its container
+`auto`. In the first reading, under the notice for the seeded row
+*Parking garage*, the pane stood at x 104 to 464 and y 192 to 320, over
+the bar's middle, and the notice at x 112 to 456 and y 200 to 248, 344px
+wide; the bar's top was at 256 and the lift 8px; a hit test at the
+centre of *Dashboard*, *Transactions*, *Add*, *Budgets*, *Reports* and
+*Undo* answered each itself, and a real tap on *Budgets* under the
+standing notice landed on `/budgets`. In the second, under the long-URL
+row's notice, the pane stood at x 0 to 568 and y 172 to 320, and the
+notice at x 8 to 560 and y 180 to 248, 552px wide, the window less its
+two 8px margins, its words on two lines; *Undo* stood at x 488 to 552
+and y 194 to 234; the lift was 8px; the five bar items and *Undo* each
+answered a hit test; and a real tap on *Undo* brought the row back, a
+tap the first reading had not made.
+
+The run met one defect, and not in the notice: the confirm that deletes
+the long-URL row scrolled sideways at 320px. It is
+[0244](0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md)'s
+to record, and was fixed on this branch.
+
+Not read: a notice in ja or in tc; a window under 360px that is no
+portrait handset's, where the floor gives way; *Extra large* a second
+time, or in the landscape window; WebKit; and a device.
+
 ## Known gaps
 
-- **What only a browser reads.** No spec reads a notice at text size 1.3,
-  in ja or tc, in the app's own face, or raised by a real delete. And no
-  spec reads a real window of 568 by 320: the twin's window is Karma's own,
-  748 by 413, with the stand-in answering as a window under 600px that is
-  wider than tall would. The issue reasoned that defect from the code, and
-  its fix has been read the same way so far. These are the browser run's to
-  read, as journey 166 of [../e2e.md](../e2e.md).
+- **What the specs do not read, and the browser run did.** No spec reads
+  a notice at text size 1.3 or in the app's own face, and no unit case
+  one raised by a real delete: the emulator case raises its notice by a
+  real keyboard delete through the real confirm, at text size 1 in the
+  pinned face. And no spec reads a real window of 568 by 320: the twin's
+  window is Karma's own, 748 by 413, with the stand-in answering as a
+  window under 600px that is wider than tall would. The issue reasoned
+  that defect from the code. Journey 166 of [../e2e.md](../e2e.md) read
+  each of them (*What the browser runs found*): the long notice at text
+  size 1 and at *Extra large* in a window of 320 by 640, and in a window
+  of 568 by 320 the pane, the hit tests, and real taps on the bar and on
+  *Undo*.
+- **A notice in ja or tc has been read by no spec and no browser.**
+  Journey 166 ran in English.
 - **The emulator case's phone is a breakpoint and a held width, not a
   window.** A stand-in for the CDK's `MediaMatcher` answers as a 320px
   window would, so the shell shows its bar and Material marks the notice's
@@ -437,8 +494,10 @@ The file ran 10 of 10, where it had held 9.
   real `TranslationService` since the run serves no catalog, in the pinned
   face.
 - **A long notice takes more of a short window.** Four lines and 108px at
-  320px in the pinned face, and more for longer words. Material stops the
-  label at half the window's height and scrolls it from there
+  320px in the pinned face, and more for longer words: in the app's own
+  face journey 166 read the long-URL notice on five lines and 128px at
+  text size 1, and on six lines and 184px at *Extra large*. Material
+  stops the label at half the window's height and scrolls it from there
   (`max-height: 50vh; overflow: auto`); no case reads a notice that long.
 - **`100vw` counts a classic scrollbar.** Where a document itself scrolls,
   the cap is that much looser than the window, and what then holds the
@@ -468,7 +527,8 @@ The file ran 10 of 10, where it had held 9.
   it. No case reads that.
 - **The floor's giving way is read in the frame alone.** A window under
   360px that is no portrait handset's, 340 by 300 for one, is no phone's
-  window, and no browser has read a notice in one.
+  window, and no browser has read a notice in one: journey 166's two
+  windows were a portrait handset's, 320 by 640, and one 568px wide.
 - **The frame reads widths, not taps.** It holds a copy of the notice's
   overlay container and no shell, so nothing in it has a bar to reach.
 - **The runner's face has not read these cases.** The long-URL case holds
