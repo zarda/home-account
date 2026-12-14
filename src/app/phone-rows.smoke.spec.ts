@@ -75,6 +75,7 @@ import { addDays } from './core/utils/transaction-date.utils';
 import {
   FakeMediaMatcher,
   MockAuthService,
+  PALETTES,
   accessibleName,
   afterTwoFrames,
   atExtraLarge,
@@ -641,7 +642,7 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
 
         expect(columns.map(column => column.textContent?.trim()))
           .withContext("a phone's four columns, Balance the last")
-          .toEqual([say('transactions.month'), say('common.income'), say('common.totalExpenses'), say('common.balance')]);
+          .toEqual([say('common.month'), say('common.income'), say('common.totalExpenses'), say('common.balance')]);
         expect(region.getAttribute('role')).withContext("the container's role").toBe('region');
         expect(accessibleName(region)).withContext("the region's name, the card's title").toBe(say('reports.monthlyDetails'));
         expect(reach).withContext('how far the table runs past its container, px').toBeGreaterThan(1);
@@ -673,9 +674,10 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
     CASE_TIMEOUT
   );
 
-  /** The scheme the runner renders, by the theme class the page's ThemeService stamped on `<html>`. */
-  function schemeShown(): string {
-    return document.documentElement.classList.contains('dark-theme') ? 'dark' : 'light';
+  /** The palette the page is in, by the classes the page's ThemeService and AccessibilityService stamped on `<html>`. */
+  function paletteShown(): string {
+    const root = document.documentElement.classList;
+    return PALETTES.find(({ classes }) => classes.every(name => root.contains(name)) && classes.includes('high-contrast') === root.contains('high-contrast'))?.name ?? 'no palette';
   }
 
   /**
@@ -737,7 +739,7 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
         TestBed.tick();
         await waitFor('high contrast on the page', () => document.documentElement.classList.contains('high-contrast'));
         settleAnimations(document);
-        const palette = `${schemeShown()} high contrast`;
+        const palette = paletteShown();
         for (const [name, card] of [
           ...totals().map((card, index): [string, HTMLElement] => [`total ${index + 1}`, card]),
           ...content().map((card, index): [string, HTMLElement] => [`content card ${index + 1}, ${card.className}`, card])
@@ -882,7 +884,7 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
   }
 
   it(
-    "ticks the chosen period, and keeps it inside its strip once the last period is chosen, on the dashboard in a 320px page laid as a phone lays it, in English at Extra large",
+    "ticks the chosen period, and keeps it inside its strip once the last period is chosen, on the dashboard in a 320px page laid as a phone lays it, the selector held to 200px so its strip runs well past its box on any face, in English at Extra large",
     async () => {
       await bringOnline('period', aPhonesWindow());
       await harness!.navigateByUrl('/dashboard');
@@ -908,13 +910,20 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
       const scrollerOfThePage = document.scrollingElement as HTMLElement;
       const pageAt = { left: scrollerOfThePage.scrollLeft, top: scrollerOfThePage.scrollTop };
 
+      const selector = page.querySelector<HTMLElement>('app-period-selector')!;
+      selector.style.display = 'block';
+      selector.style.width = '200px';
+
       await atPhoneHeader(page, async () => {
         harness!.detectChanges();
         settleAnimations(document);
         expect(page.querySelector<HTMLElement>('app-page-header .page-header')!.getBoundingClientRect().width)
           .withContext("the header's row, px, the page's width")
           .toBeCloseTo(320, 0);
-        expect(scroller.scrollWidth).withContext(`the strip runs past its ${scroller.clientWidth}px box`).toBeGreaterThan(scroller.clientWidth + 1);
+        expect(selector.getBoundingClientRect().width).withContext("the selector's box, px").toBeCloseTo(200, 0);
+        expect(scroller.scrollWidth - scroller.clientWidth)
+          .withContext(`how far the strip runs past its ${scroller.clientWidth}px box, px`)
+          .toBeGreaterThan(40);
         expect(scroller.scrollLeft).withContext('the strip, at its start before a choice').toBe(0);
         expect(ticked()).withContext('the segments with a tick, on arrival').toEqual(['thisMonth']);
 
@@ -1033,14 +1042,13 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
       const layout = row.tagName === 'TR' ? 'the table' : 'the phone list';
       const id = (row.closest('[data-tx-id]') ?? row.querySelector('[data-tx-id]'))?.getAttribute('data-tx-id') ?? '';
       expect(row.textContent).withContext(`${layout}: the marked row, the one saved`).toContain('Rows saved row');
-      expect(await getDocumentAsOwner(`users/${uid}/transactions/${id}`)).withContext(`${layout}: the marked row's record, in the emulator`).not.toBeNull();
-
       const tick = getComputedStyle(holder, '::after');
       expect(tick.content).withContext(`${layout}: the mark's content`).toContain('✓');
       expect([tick.borderTopWidth, tick.borderTopStyle]).withContext(`${layout}: the mark's ring`).toEqual(['1px', 'solid']);
       expect(tick.borderTopColor).withContext(`${layout}: the ring, in the tick's colour`).toBe(tick.color);
       expect(channels(tick.color).alpha).withContext(`${layout}: the tick, opaque`).toBe(1);
       expect(tick.position).withContext(`${layout}: the mark, laid over the row`).toBe('absolute');
+      expect(await getDocumentAsOwner(`users/${uid}/transactions/${id}`)).withContext(`${layout}: the marked row's record, in the emulator`).not.toBeNull();
 
       await waitFor('the highlight, gone', () => !row.classList.contains('row-highlight'), 5000);
       expect(getComputedStyle(holder, '::after').content).withContext(`${layout}: the mark, once the highlight is gone`).toBe('none');

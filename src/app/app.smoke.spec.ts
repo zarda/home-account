@@ -36,10 +36,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { DateAdapter } from '@angular/material/core';
 import { MatDatepickerIntl } from '@angular/material/datepicker';
 import { MatSelect } from '@angular/material/select';
+import { MatDialog } from '@angular/material/dialog';
 import { provideAppCharts } from './core/config/chart.config';
 import { provideAppDatepicker } from './core/config/datepicker.config';
 import { provideAppDialogs } from './core/config/dialog.config';
-import { MatDialog } from '@angular/material/dialog';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
 import {
@@ -96,8 +96,8 @@ import {
   provideNoMotion
 } from './core/services/testing';
 import { BUDGET_TABS } from './features/budgets/budgets.component';
-import { DEFAULT_USER_PREFERENCES } from './models';
 import { REPORT_TABS } from './features/reports/reports.component';
+import { DEFAULT_USER_PREFERENCES } from './models';
 import { silenceFirebaseWarnings } from './core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from './core/services/testing/provider-keys';
 
