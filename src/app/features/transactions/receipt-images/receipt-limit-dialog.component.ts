@@ -35,7 +35,7 @@ import { dialogSize } from '../../../core/config/dialog.config';
       </p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button mat-button type="button" (click)="close()">
+      <button mat-stroked-button type="button" (click)="close()">
         {{ 'common.close' | translate }}
       </button>
       <button mat-flat-button color="primary" type="button" (click)="manageImages()">
