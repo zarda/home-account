@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
+import { Component, NO_ERRORS_SCHEMA, signal } from '@angular/core';
+import { MatCard } from '@angular/material/card';
 import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { provideAppCharts } from '../../../core/config/chart.config';
@@ -22,6 +23,7 @@ import {
   PALETTES,
   provideNoMotion,
   tokenValue,
+  withAppCascade,
   withScheme,
 } from '../../../core/services/testing';
 import { ChartThemeService, hexToRgba } from '../../../core/services/chart-theme.service';
@@ -427,8 +429,32 @@ describe('ForecastComponent, through its own template', () => {
     }
   });
 
-  describe('its horizon group in a 214px row, the 248px tab content at a 320px window less 16px padding a side and the 1px border the card carries in a spec\'s page, where the app\'s row is 216px', () => {
-    const ROW_WIDTH = 214;
+  it("draws its card with no border and the shadow a bare mat-card draws, in Karma's sheet order and in the app's", () => {
+    @Component({ selector: 'app-bare-card-host', imports: [MatCard], template: '<mat-card></mat-card>' })
+    class BareCardHost {}
+
+    render();
+    const bare = TestBed.createComponent(BareCardHost);
+    bare.detectChanges();
+    const host = el();
+    document.body.append(host, bare.nativeElement);
+    const card = el().querySelector('mat-card') as HTMLElement;
+    const reference = bare.nativeElement.querySelector('mat-card') as HTMLElement;
+    const read = (when: string) => {
+      expect(getComputedStyle(card).borderTopWidth).withContext(`${when}, the card's top border`).toBe('0px');
+      expect(getComputedStyle(card).boxShadow).withContext(`${when}, the card's shadow`).toBe(getComputedStyle(reference).boxShadow);
+    };
+    try {
+      read("in Karma's order");
+      withAppCascade(() => read("in the app's order"));
+    } finally {
+      bare.destroy();
+      host.remove();
+    }
+  });
+
+  describe('its horizon group in a 216px row, the 248px tab content at a 320px window less 16px padding a side', () => {
+    const ROW_WIDTH = 216;
 
     for (const locale of ['en', 'ja', 'tc'] as const) {
       for (const scale of [1, 1.3] as const) {
