@@ -1895,7 +1895,9 @@ describe('HouseholdComponent', () => {
 
   describe("the switcher against its column, in each language's own words", () => {
     /**
-     * The columns a 320px, a 375px and a 1024px window give the page. The
+     * Three column widths, the ones the audit read in a 320px, a 375px and a
+     * 1024px window. Since ADR 0212 those windows give the page 280, 335 and
+     * 712px, and the rule held here is the same at any of them. The
      * switcher stands in the page header's text block, which takes the row's
      * free width (#611), so the field is as wide as the column the cards
      * under it fill, up to its 28rem cap, whatever the header's own words
