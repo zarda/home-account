@@ -347,3 +347,69 @@ describe('StatCardComponent as a card among the content cards', () => {
     expect(Math.abs(label.left - value.left)).withContext('label and value share a left edge').toBeLessThan(1);
   });
 });
+
+@Component({
+  standalone: true,
+  imports: [StatCardComponent],
+  template: `
+    <app-stat-card
+      class="raised-one"
+      [label]="'Total Income'"
+      [value]="'$1,234.00'"
+      [icon]="'trending_up'"
+      [tone]="'income'"
+      [delta]="3"
+    />
+    <app-stat-card
+      class="outlined-one"
+      appearance="outlined"
+      [label]="'Total Income'"
+      [value]="'$1,234.00'"
+      [icon]="'trending_up'"
+      [tone]="'income'"
+      [delta]="3"
+    />
+  `,
+})
+class AppearanceHostComponent {}
+
+describe('StatCardComponent appearance', () => {
+  let fixture: ComponentFixture<AppearanceHostComponent>;
+
+  const root = (which: 'raised-one' | 'outlined-one'): HTMLElement =>
+    fixture.nativeElement.querySelector(`.${which} .stat-card`);
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [AppearanceHostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(AppearanceHostComponent);
+    fixture.detectChanges();
+  });
+
+  it('is raised unless told otherwise, with no outlined class and no border', () => {
+    expect(root('raised-one').classList).not.toContain('mat-mdc-card-outlined');
+    expect(getComputedStyle(root('raised-one')).borderTopWidth).toBe('0px');
+  });
+
+  it('passes appearance="outlined" to its root card, which draws a 1px border and no shadow', () => {
+    const card = getComputedStyle(root('outlined-one'));
+    expect(root('outlined-one').classList).toContain('mat-mdc-card-outlined');
+    expect(card.borderTopWidth).toBe('1px');
+    expect(card.borderTopStyle).toBe('solid');
+    expect(card.boxShadow.replace(/rgba?\([^)]*\)/g, '').match(/[\d.]+px/g)!.every(length => parseFloat(length) === 0))
+      .withContext(`shadow: ${card.boxShadow}`)
+      .toBeTrue();
+  });
+
+  it('keeps its radius, its row and its glyph sizes when outlined', () => {
+    const raised = root('raised-one');
+    const outlined = root('outlined-one');
+    expect(getComputedStyle(outlined).borderTopLeftRadius).toBe('16px');
+    expect(getComputedStyle(outlined).flexDirection).toBe('row');
+    for (const part of ['.stat-icon', '.stat-icon mat-icon', '.delta-chip mat-icon']) {
+      const was = raised.querySelector(part)!.getBoundingClientRect();
+      const now = outlined.querySelector(part)!.getBoundingClientRect();
+      expect(now.width).withContext(`${part} width`).toBe(was.width);
+      expect(now.height).withContext(`${part} height`).toBe(was.height);
+    }
+  });
+});
