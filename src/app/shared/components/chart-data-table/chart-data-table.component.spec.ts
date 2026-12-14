@@ -16,6 +16,7 @@ import {
   runRefusingSkips,
   standOnThePage,
   summarizeViolations,
+  textLines,
   withScheme,
 } from '../../../core/services/testing';
 
@@ -69,6 +70,22 @@ describe('ChartDataTableComponent', () => {
   const button = (): HTMLButtonElement => host().querySelector('button') as HTMLButtonElement;
   const table = (): HTMLTableElement | null => host().querySelector('table');
   const scroller = (): HTMLElement => host().querySelector('.chart-data-table-scroller') as HTMLElement;
+
+  /**
+   * How far `control`'s content runs below its box, read with Material's
+   * touch target taken out of the layout for the read and put back after.
+   * The target is 48px tall, centred on a 40px button and absolutely placed,
+   * so it reaches 4px below a one-line button and its scroll height reads 44
+   * with no word cut; what is measured here is the words and their padding.
+   */
+  function overflowBelow(control: HTMLElement): number {
+    const target = control.querySelector('.mat-mdc-button-touch-target') as HTMLElement | null;
+    const display = target?.style.display ?? '';
+    if (target) target.style.display = 'none';
+    const below = control.scrollHeight - control.clientHeight;
+    if (target) target.style.display = display;
+    return below;
+  }
 
   /** Renders a change and runs the scroll region's render hook. */
   function render(): void {
@@ -196,7 +213,7 @@ describe('ChartDataTableComponent', () => {
   }
 
   for (const locale of ['en', 'ja', 'tc'] as const) {
-    it(`in a 240px host at text size 1.3 in ${locale}, wraps the button's words whole and scrolls a wide table inside its region, not the page`, async () => {
+    it(`in a 240px host at text size 1.3 in ${locale}, fits or wraps the button's words without cutting them, and scrolls a wide table inside its region, not the page`, async () => {
       const wide = ['Date', 'Actuals to date', 'Projected', 'Income', 'Total expenses', 'Savings rate'];
       const rows = Array.from({ length: 4 }, (_, i) => ({
         header: `Dec ${i + 1}, 2026`,
@@ -207,6 +224,7 @@ describe('ChartDataTableComponent', () => {
 
       const label = button();
       expect(label.scrollWidth).withContext('the closed button clips nothing').toBeLessThanOrEqual(label.clientWidth + 1);
+      expect(overflowBelow(label)).withContext('the closed button cuts no line').toBeLessThanOrEqual(0);
       expect(label.getBoundingClientRect().right).toBeLessThanOrEqual(host().getBoundingClientRect().right + 1);
 
       label.click();
@@ -214,6 +232,7 @@ describe('ChartDataTableComponent', () => {
       await afterTwoFrames();
 
       expect(label.scrollWidth).withContext('the open button clips nothing').toBeLessThanOrEqual(label.clientWidth + 1);
+      expect(overflowBelow(label)).withContext('the open button cuts no line').toBeLessThanOrEqual(0);
       const box = scroller();
       expect(box.scrollWidth).withContext('the table scrolls sideways inside its region').toBeGreaterThan(box.clientWidth);
       expect(box.getAttribute('role')).withContext('so the region is a named tab stop').toBe('region');
@@ -221,6 +240,55 @@ describe('ChartDataTableComponent', () => {
       expect(document.documentElement.scrollWidth)
         .withContext('the document does not scroll sideways')
         .toBeLessThanOrEqual(document.documentElement.clientWidth + 1);
+    });
+  }
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`at text size 1.3 in ${locale}, grows the button with its words once a narrowing host makes them wrap, cutting none`, () => {
+      const t = catalogTranslator(locale, { strict: true });
+      create({ locale, width: 240 });
+      atExtraLarge(fixture!);
+
+      const control = button();
+      const label = control.querySelector('.mdc-button__label') as HTMLElement;
+      expect(label.textContent?.trim()).toBe(t('common.showAsTable'));
+      expect(textLines(label)).withContext('one line in the widest host').toBe(1);
+      const oneLine = control.getBoundingClientRect().height;
+
+      let width = 240;
+      while (width > 40 && textLines(label) < 2) {
+        width -= 4;
+        host().style.inlineSize = `${width}px`;
+      }
+      if (textLines(label) < 2) {
+        fail(`no host width from 240px down to ${width}px made "${t('common.showAsTable')}" wrap`);
+        return;
+      }
+
+      const outer = control.getBoundingClientRect();
+      const inner = label.getBoundingClientRect();
+      const at = `wrapped on ${textLines(label)} lines at a ${width}px host`;
+      expect(inner.top).withContext(`${at}: label top`).toBeGreaterThanOrEqual(outer.top - 0.5);
+      expect(inner.bottom).withContext(`${at}: label bottom`).toBeLessThanOrEqual(outer.bottom + 0.5);
+      expect(inner.left).withContext(`${at}: label start`).toBeGreaterThanOrEqual(outer.left - 0.5);
+      expect(inner.right).withContext(`${at}: label end`).toBeLessThanOrEqual(outer.right + 0.5);
+      expect(control.scrollHeight).withContext(`${at}: no line cut below`).toBeLessThanOrEqual(control.clientHeight);
+      expect(control.scrollWidth).withContext(`${at}: nothing cut at the side`).toBeLessThanOrEqual(control.clientWidth);
+      expect(outer.height).withContext(`${at}: at least 40px tall`).toBeGreaterThanOrEqual(40);
+      expect(outer.height).withContext(`${at}: taller than on one line (${oneLine}px)`).toBeGreaterThan(oneLine);
+
+      if (locale === 'en') {
+        const node = Array.from(label.childNodes).find(n => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()) as Text;
+        let from = 0;
+        for (const word of node.data.split(/\s+/).filter(Boolean)) {
+          const start = node.data.indexOf(word, from);
+          from = start + word.length;
+          const range = document.createRange();
+          range.setStart(node, start);
+          range.setEnd(node, from);
+          const lines = new Set(Array.from(range.getClientRects()).filter(r => r.width > 0).map(r => Math.round(r.top)));
+          expect(lines.size).withContext(`${at}: "${word}" stands on one line`).toBe(1);
+        }
+      }
     });
   }
 });
