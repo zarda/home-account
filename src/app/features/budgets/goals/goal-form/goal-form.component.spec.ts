@@ -24,6 +24,11 @@ import {
   settleAnimations,
   tokenValue,
   withTheme,
+  actionRowLook,
+  expectSharedRow,
+  expectStacked,
+  readDialogActions,
+  stackedLook,
 } from '../../../../core/services/testing';
 
 const savedGoalFixture: Goal = {
@@ -734,5 +739,13 @@ describe('GoalFormComponent, through its own template', () => {
         expectOneLine(locale, `${locale} at ${DESKTOP_DIALOG_PX} px`);
       });
     }
+  });
+
+  it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
+    await render({ mode: 'add' });
+    await readDialogActions(GoalFormComponent, { data: { mode: 'add' } }, container => {
+      expectSharedRow(actionRowLook(container), 'the goal form');
+      expectStacked(stackedLook(container), 'the goal form');
+    });
   });
 });

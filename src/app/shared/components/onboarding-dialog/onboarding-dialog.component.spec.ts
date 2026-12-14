@@ -3,7 +3,15 @@ import { MatDialogRef } from '@angular/material/dialog';
 
 import { OnboardingDialogComponent } from './onboarding-dialog.component';
 import { TranslationService } from '../../../core/services/translation.service';
-import { accessibleName, provideNoMotion } from '../../../core/services/testing';
+import {
+  accessibleName,
+  provideNoMotion,
+  actionRowLook,
+  expectNotStacked,
+  expectSharedRow,
+  readDialogActions,
+  stackedLook,
+} from '../../../core/services/testing';
 
 describe('OnboardingDialogComponent', () => {
   let fixture: ComponentFixture<OnboardingDialogComponent>;
@@ -209,5 +217,12 @@ describe('OnboardingDialogComponent', () => {
 
     expect(element.querySelector('.start-add')).not.toBeNull();
     expect(element.querySelector('.start-scan')).not.toBeNull();
+  });
+
+  it('gives its actions the shared padding, gap and line, and keeps them in one row with its step under the phone rule', async () => {
+    await readDialogActions(OnboardingDialogComponent, {}, container => {
+      expectSharedRow(actionRowLook(container), 'the welcome');
+      expectNotStacked(stackedLook(container), 'the welcome');
+    });
   });
 });

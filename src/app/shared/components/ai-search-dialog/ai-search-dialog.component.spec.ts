@@ -34,6 +34,11 @@ import {
   provideNoMotion,
   settleAnimations,
   textLines,
+  actionRowLook,
+  expectNotStacked,
+  expectSharedRow,
+  readDialogActions,
+  stackedLook,
 } from '../../../core/services/testing';
 import {
   expectToken,
@@ -1060,6 +1065,13 @@ describe('AiSearchDialogComponent', () => {
           }
         });
       }
+    });
+  });
+
+  it('gives its lone action the shared row, and leaves it unstacked and unstretched under the phone rule', async () => {
+    await readDialogActions(AiSearchDialogComponent, {}, container => {
+      expectSharedRow(actionRowLook(container), 'Smart Search');
+      expectNotStacked(stackedLook(container), 'Smart Search');
     });
   });
 });

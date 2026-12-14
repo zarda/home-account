@@ -1,0 +1,299 @@
+/// <reference types="jasmine" />
+import { EnvironmentInjector, createEnvironmentInjector, type Type } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
+import { firstValueFrom } from 'rxjs';
+
+import { dialogSize } from '../../config/dialog.config';
+import { withAppCascade } from './app-cascade';
+import { afterTwoFrames } from './frames';
+import { expectOneRule, rulesUnder } from './style-rules';
+
+/** A Material button's kind, from the host classes Material sets for its appearance. */
+export type ActionButtonKind = 'text' | 'filled' | 'stroked' | 'raised' | 'tonal' | 'icon';
+
+/** Four sides of a box's padding or margin, in px. */
+export interface Sides {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/** One button of an action row, a `button` or an `a` with a Material button class. */
+export interface ActionButtonLook {
+  kind: ActionButtonKind;
+  /** The button's text, trimmed, to name it in a failure. */
+  text: string;
+  margin: Sides;
+  /** From the start edge of the row's content box to the button's start edge, in the row's direction. */
+  start: number;
+  /** From the top of the row's content box to the button's top. */
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** A child of an action row that is not a button, such as Export's hint. */
+export interface RowChildLook {
+  className: string;
+  start: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** An action row as the browser lays it out. */
+export interface ActionRowLook {
+  row: HTMLElement;
+  padding: Sides;
+  rowGap: number;
+  columnGap: number;
+  line: { width: number; style: string; colour: string };
+  /** `--border-primary` as the row resolves it, the colour the shared line is drawn in. */
+  borderToken: string;
+  justifyContent: string;
+  flexDirection: string;
+  direction: string;
+  /** The row's content box: its width, inside the padding. */
+  contentWidth: number;
+  buttons: ActionButtonLook[];
+  /** The row's other element children that draw a box, in DOM order. */
+  others: RowChildLook[];
+}
+
+/** An action row read under the phone rule, with whether that rule's selector takes the row at all. */
+export interface StackedLook extends ActionRowLook {
+  stacks: boolean;
+}
+
+/** The media query the phone stack sits under. */
+export const PHONE_QUERY = 'max-width: 480px';
+
+const KINDS: readonly (readonly [string, ActionButtonKind])[] = [
+  ['mat-mdc-icon-button', 'icon'],
+  ['mat-mdc-unelevated-button', 'filled'],
+  ['mat-mdc-outlined-button', 'stroked'],
+  ['mat-mdc-raised-button', 'raised'],
+  ['mat-tonal-button', 'tonal'],
+  ['mat-mdc-button', 'text'],
+];
+
+function kindOf(button: HTMLElement): ActionButtonKind {
+  const found = KINDS.find(([name]) => button.classList.contains(name));
+  if (!found) throw new Error(`a dialog action that is not a Material button: ${button.className}`);
+  return found[1];
+}
+
+const px = (value: string): number => parseFloat(value) || 0;
+
+function sides(style: CSSStyleDeclaration, prop: 'padding' | 'margin'): Sides {
+  return {
+    top: px(style.getPropertyValue(`${prop}-top`)),
+    right: px(style.getPropertyValue(`${prop}-right`)),
+    bottom: px(style.getPropertyValue(`${prop}-bottom`)),
+    left: px(style.getPropertyValue(`${prop}-left`)),
+  };
+}
+
+/** The one action row under `root`; throws when there is none or more than one. */
+export function actionRow(root: Element): HTMLElement {
+  const rows = root.querySelectorAll<HTMLElement>('mat-dialog-actions');
+  if (rows.length !== 1) throw new Error(`expected one mat-dialog-actions, found ${rows.length}`);
+  return rows[0];
+}
+
+/** `--border-primary` resolved to the colour a computed style writes, through a probe in `row`. */
+function tokenColour(row: HTMLElement): string {
+  const probe = document.createElement('span');
+  probe.style.color = 'var(--border-primary)';
+  row.appendChild(probe);
+  try {
+    return getComputedStyle(probe).color;
+  } finally {
+    probe.remove();
+  }
+}
+
+function read(row: HTMLElement): ActionRowLook {
+  const style = getComputedStyle(row);
+  const padding = sides(style, 'padding');
+  const box = row.getBoundingClientRect();
+  const borderLeft = px(style.borderLeftWidth);
+  const borderRight = px(style.borderRightWidth);
+  const contentLeft = box.left + borderLeft + padding.left;
+  const contentRight = box.right - borderRight - padding.right;
+  const contentTop = box.top + px(style.borderTopWidth) + padding.top;
+  const rtl = style.direction === 'rtl';
+  const place = (node: Element) => {
+    const rect = node.getBoundingClientRect();
+    return {
+      start: rtl ? contentRight - rect.right : rect.left - contentLeft,
+      top: rect.top - contentTop,
+      width: rect.width,
+      height: rect.height,
+    };
+  };
+  const buttons = Array.from(
+    row.querySelectorAll<HTMLElement>('button.mat-mdc-button-base, a.mat-mdc-button-base'),
+    button => ({
+      kind: kindOf(button),
+      text: (button.textContent ?? '').trim(),
+      margin: sides(getComputedStyle(button), 'margin'),
+      ...place(button),
+    })
+  );
+  const others = Array.from(row.children)
+    .filter(child => !child.classList.contains('mat-mdc-button-base') && child.getBoundingClientRect().height > 0)
+    .map(child => ({ className: child.className, ...place(child) }));
+  return {
+    row,
+    padding,
+    rowGap: px(style.rowGap),
+    columnGap: px(style.columnGap),
+    line: { width: px(style.borderTopWidth), style: style.borderTopStyle, colour: style.borderTopColor },
+    borderToken: tokenColour(row),
+    justifyContent: style.justifyContent,
+    flexDirection: style.flexDirection,
+    direction: style.direction,
+    contentWidth: contentRight - contentLeft,
+    buttons,
+    others,
+  };
+}
+
+/**
+ * The one `mat-dialog-actions` under `root`, as laid out: its padding (four
+ * sides), gaps, top line, placement and direction, and each button in DOM
+ * order with its kind, height, margins, start edge and width. Throws when
+ * `root` holds no row or more than one.
+ *
+ * It serves the specs that hold every dialog to the one row
+ * `src/styles.scss` gives them all (#568). Read it inside `withAppCascade`:
+ * the shared rule out-ranks Material's by specificity, and only the app's
+ * sheet order shows a rule that wins a tie by order alone losing it.
+ */
+export function actionRowLook(root: Element): ActionRowLook {
+  return read(actionRow(root));
+}
+
+/**
+ * The global sheet's phone rule for action rows: the one style rule under
+ * `PHONE_QUERY` whose selector names `mat-dialog-actions.mat-mdc-dialog-actions`.
+ * Fails the case unless every copy the CSSOM holds declares the same.
+ */
+export function phoneStackRule(): CSSStyleRule | undefined {
+  const rules = rulesUnder(PHONE_QUERY, text => text.includes('mat-dialog-actions.mat-mdc-dialog-actions'));
+  expectOneRule(rules);
+  return rules[0];
+}
+
+/**
+ * `actionRowLook` under the phone rule. Karma's window is 756px, so the
+ * rule never applies there: when its selector takes the row
+ * (`Element.matches`, so its `:has()` and `:not()` decide), its declarations
+ * are laid inline on the row for the reading and put back after it, as
+ * `underRule` lays a rule; when it does not, the row reads as it stands and
+ * `stacks` is false. Synchronous, so it can run inside `withAppCascade`.
+ */
+export function stackedLook(root: Element): StackedLook {
+  const row = actionRow(root);
+  const rule = phoneStackRule();
+  if (!rule || !row.matches(rule.selectorText)) return { ...read(row), stacks: false };
+  const before = row.style.cssText;
+  row.style.cssText = rule.style.cssText;
+  try {
+    return { ...read(row), stacks: true };
+  } finally {
+    row.style.cssText = before;
+  }
+}
+
+const ROUND = 0.5;
+
+/**
+ * Holds a row to the shared one: 16px by 24px padding, an 8px gap, a 1px
+ * solid top line in `--border-primary`, and no margin on any side of any
+ * button.
+ */
+export function expectSharedRow(look: ActionRowLook, name: string): void {
+  expect(look.padding).withContext(`${name}: the row's padding`).toEqual({ top: 16, right: 24, bottom: 16, left: 24 });
+  expect([look.rowGap, look.columnGap]).withContext(`${name}: the row's gap`).toEqual([8, 8]);
+  expect(look.line).withContext(`${name}: the row's top line`).toEqual({ width: 1, style: 'solid', colour: look.borderToken });
+  expect(look.buttons.length).withContext(`${name}: the row's buttons`).toBeGreaterThan(0);
+  for (const button of look.buttons) {
+    expect(button.margin).withContext(`${name}: ${button.text}'s margin`).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
+  }
+}
+
+/**
+ * Holds a row of two or more buttons to the phone stack: a column with 12px
+ * by 16px padding, every button on the content box's start edge and as wide
+ * as it, standing one under another in DOM order.
+ */
+export function expectStacked(look: StackedLook, name: string): void {
+  expect(look.stacks).withContext(`${name}: the phone rule takes the row`).toBeTrue();
+  expect(look.flexDirection).withContext(`${name}: the stack's direction`).toBe('column');
+  expect(look.padding).withContext(`${name}: the stack's padding`).toEqual({ top: 12, right: 16, bottom: 12, left: 16 });
+  expect(look.buttons.length).withContext(`${name}: the stack's buttons`).toBeGreaterThan(1);
+  look.buttons.forEach((button, i) => {
+    expect(Math.abs(button.start)).withContext(`${name}: ${button.text}'s start edge`).toBeLessThan(ROUND);
+    expect(Math.abs(button.width - look.contentWidth)).withContext(`${name}: ${button.text}'s width`).toBeLessThan(ROUND);
+    if (i > 0) {
+      const above = look.buttons[i - 1];
+      expect(button.top).withContext(`${name}: ${button.text} under ${above.text}`).toBeGreaterThanOrEqual(above.top + above.height);
+    }
+  });
+}
+
+/** Holds a row of one button to standing as it stands above 480px: not stacked, its button not stretched. */
+export function expectNotStacked(look: StackedLook, name: string): void {
+  expect(look.stacks).withContext(`${name}: the phone rule leaves the row alone`).toBeFalse();
+  expect(look.flexDirection).withContext(`${name}: the row's direction`).toBe('row');
+  for (const button of look.buttons) {
+    expect(button.width).withContext(`${name}: ${button.text} keeps its own width`).toBeLessThan(look.contentWidth - ROUND);
+  }
+}
+
+/**
+ * Opens `component` through a MatDialog of its own, at the standard size
+ * unless `config` names another, so Material's own dialog rules are in the page as
+ * they are in the app (a fixture made with `createComponent` has none of
+ * them: its row is not even a flex box). The MatDialog is made in an
+ * injector of its own under the TestBed's, with an injector between them
+ * that answers MatDialog with null, so a spec that stands a spy in for
+ * MatDialog still opens a real dialog here, one that does not take the spy
+ * for a parent dialog to keep its list of open dialogs in. `prepare` gets the open
+ * dialog's instance to put it in the state the case reads; after it, a
+ * change detection pass and two frames go by. `read` then runs inside
+ * `withAppCascade`, with the dialog's container to read the row under. The
+ * dialog is closed and its injector destroyed after, whether the case
+ * passed, failed or threw.
+ */
+export async function readDialogActions<T>(
+  component: Type<T>,
+  config: MatDialogConfig,
+  read: (container: HTMLElement) => void,
+  prepare?: (instance: T) => void | Promise<void>
+): Promise<void> {
+  const cut = createEnvironmentInjector([{ provide: MatDialog, useValue: null }], TestBed.inject(EnvironmentInjector));
+  const injector = createEnvironmentInjector([MatDialog], cut);
+  const ref = injector.get(MatDialog).open(component, { ...dialogSize('standard'), ...config });
+  try {
+    TestBed.tick();
+    await firstValueFrom(ref.afterOpened());
+    await prepare?.(ref.componentInstance);
+    TestBed.tick();
+    await afterTwoFrames();
+    const container = document.getElementById(ref.id);
+    if (!container) throw new Error('the dialog container is not in the page');
+    withAppCascade(() => read(container));
+  } finally {
+    const closed = firstValueFrom(ref.afterClosed());
+    ref.close();
+    TestBed.tick();
+    await closed;
+    injector.destroy();
+    cut.destroy();
+  }
+}

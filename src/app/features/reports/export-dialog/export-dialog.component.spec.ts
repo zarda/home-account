@@ -21,6 +21,12 @@ import {
   provideNoMotion,
   settleAnimations,
   withTheme,
+  type ActionRowLook,
+  actionRowLook,
+  expectSharedRow,
+  expectStacked,
+  readDialogActions,
+  stackedLook,
 } from '../../../core/services/testing';
 
 describe('ExportDialogComponent', () => {
@@ -604,6 +610,38 @@ describe('ExportDialogComponent, opened over no transactions', () => {
     expect(cancel?.disabled).toBeFalse();
     cancel?.click();
     expect(dialogRef.close).toHaveBeenCalledOnceWith(false);
+  });
+
+  it('gives its actions the shared row and stacks them under the phone rule, its hint under the buttons at both widths', async () => {
+    await render('en');
+    await readDialogActions(
+      ExportDialogComponent,
+      {
+        data: {
+          transactions: [],
+          categories: [],
+          dateRange: { start: new Date(2024, 5, 1), end: new Date(2024, 5, 30) },
+          currency: 'USD',
+        },
+      },
+      container => {
+        const hintUnder = (look: ActionRowLook, width: string) => {
+          const hint = look.others.find(child => child.className.includes('export-hint'));
+          expect(hint).withContext(`${width}: the hint, drawn`).toBeDefined();
+          if (!hint) return;
+          const bottom = Math.max(...look.buttons.map(button => button.top + button.height));
+          expect(hint.top).withContext(`${width}: the hint, under the buttons`).toBeGreaterThanOrEqual(bottom);
+          expect(Math.abs(hint.start)).withContext(`${width}: the hint, on the row's start edge`).toBeLessThan(0.5);
+          expect(Math.abs(hint.width - look.contentWidth)).withContext(`${width}: the hint, the row's width`).toBeLessThan(0.5);
+        };
+        const wide = actionRowLook(container);
+        expectSharedRow(wide, 'Export');
+        hintUnder(wide, 'above 480px');
+        const stacked = stackedLook(container);
+        expectStacked(stacked, 'Export');
+        hintUnder(stacked, 'under the phone rule');
+      }
+    );
   });
 });
 

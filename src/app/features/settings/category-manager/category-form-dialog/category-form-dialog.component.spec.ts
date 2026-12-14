@@ -26,6 +26,11 @@ import {
   withScheme,
   withTheme,
   provideNoMotion,
+  actionRowLook,
+  expectSharedRow,
+  expectStacked,
+  readDialogActions,
+  stackedLook,
 } from '../../../../core/services/testing';
 import type { Rgb } from '../../../../core/utils/color-contrast.utils';
 import {
@@ -477,6 +482,14 @@ describe('CategoryFormDialogComponent', () => {
             .toBeGreaterThanOrEqual(3);
         });
       }
+    });
+  });
+
+  it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
+    await setup({ type: 'expense' });
+    await readDialogActions(CategoryFormDialogComponent, { data: { type: 'expense' } }, container => {
+      expectSharedRow(actionRowLook(container), 'the category form');
+      expectStacked(stackedLook(container), 'the category form');
     });
   });
 });

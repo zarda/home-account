@@ -14,7 +14,12 @@ import {
   createTranslationStub,
   paintedVerdict,
   provideNoMotion,
-  withTheme
+  withTheme,
+  actionRowLook,
+  expectSharedRow,
+  expectStacked,
+  readDialogActions,
+  stackedLook,
 } from '../../../../core/services/testing';
 import { startOfDay } from '../../../../core/utils/transaction-date.utils';
 import {
@@ -233,4 +238,11 @@ describe('HouseholdContributionDialogComponent', () => {
       expect(audit.violations).toEqual([]);
     });
   }
+
+  it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
+    await readDialogActions(HouseholdContributionDialogComponent, { data: { goalName: 'Holiday', currency: 'EUR', save } }, container => {
+      expectSharedRow(actionRowLook(container), 'the household contribution');
+      expectStacked(stackedLook(container), 'the household contribution');
+    });
+  });
 });

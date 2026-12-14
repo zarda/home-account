@@ -45,6 +45,11 @@ import {
   withScheme,
   withTheme,
   provideNoMotion,
+  actionRowLook,
+  expectSharedRow,
+  expectStacked,
+  readDialogActions,
+  stackedLook,
 } from '../../../core/services/testing';
 
 /**
@@ -1469,5 +1474,13 @@ describe('BudgetFormComponent', () => {
         expectSideBySide(locale, `${locale} at ${DESKTOP_DIALOG_PX} px`);
       });
     }
+  });
+
+  it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
+    await setupTestBed({ mode: 'add' });
+    await readDialogActions(BudgetFormComponent, { data: { mode: 'add' } }, container => {
+      expectSharedRow(actionRowLook(container), 'the budget form');
+      expectStacked(stackedLook(container), 'the budget form');
+    });
   });
 });

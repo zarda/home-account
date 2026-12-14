@@ -9,7 +9,16 @@ import { NotificationService } from '../../../core/services/notification.service
 import { TranslationService } from '../../../core/services/translation.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { PwaService } from '../../../core/services/pwa.service';
-import { accessibleName, catalogTranslationStub, provideNoMotion } from '../../../core/services/testing';
+import {
+  accessibleName,
+  catalogTranslationStub,
+  provideNoMotion,
+  actionRowLook,
+  expectSharedRow,
+  expectStacked,
+  readDialogActions,
+  stackedLook,
+} from '../../../core/services/testing';
 
 describe('FeedbackDialogComponent', () => {
   let component: FeedbackDialogComponent;
@@ -113,6 +122,13 @@ describe('FeedbackDialogComponent', () => {
 
     expect(mockDialogRef.close).toHaveBeenCalledWith(false);
     expect(mockFeedback.add).not.toHaveBeenCalled();
+  });
+
+  it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
+    await readDialogActions(FeedbackDialogComponent, {}, container => {
+      expectSharedRow(actionRowLook(container), 'feedback');
+      expectStacked(stackedLook(container), 'feedback');
+    });
   });
 });
 

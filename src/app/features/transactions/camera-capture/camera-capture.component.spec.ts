@@ -37,6 +37,11 @@ import {
   styleRules,
   textLines,
   withTheme,
+  actionRowLook,
+  expectSharedRow,
+  expectStacked,
+  readDialogActions,
+  stackedLook,
 } from '../../../core/services/testing';
 
 function attemptStub() {
@@ -1052,5 +1057,14 @@ describe('CameraCaptureComponent processing overlay', () => {
       expect(document.activeElement).withContext('focus, on Take Photo').toBe(takePhoto);
       expect(focusedName()).toBe(t('import.takePhoto'));
     });
+  });
+
+  it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
+    await readDialogActions(CameraCaptureComponent, {}, container => {
+      expectSharedRow(actionRowLook(container), 'the camera, a photo taken');
+      expectStacked(stackedLook(container), 'the camera, a photo taken');
+    }, camera =>
+      camera.capturedImages.set([{ id: 'i0', file: new File(['x'], 'r.jpg', { type: 'image/jpeg' }), previewUrl: onePixelGif }])
+    );
   });
 });

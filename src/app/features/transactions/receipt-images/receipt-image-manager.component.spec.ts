@@ -32,6 +32,11 @@ import {
   tokenValue,
   withTheme,
   provideNoMotion,
+  actionRowLook,
+  expectNotStacked,
+  expectSharedRow,
+  readDialogActions,
+  stackedLook,
 } from '../../../core/services/testing';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { CurrencyService } from '../../../core/services/currency.service';
@@ -841,6 +846,13 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
           expect(thumbnail.borderTopColor).withContext(`${theme} thumbnail edge`).toBe(border);
         });
       }
+    });
+  });
+
+  it('gives its lone action the shared row, and leaves it unstacked and unstretched under the phone rule', async () => {
+    await readDialogActions(ReceiptImageManagerComponent, {}, container => {
+      expectSharedRow(actionRowLook(container), 'the receipt images');
+      expectNotStacked(stackedLook(container), 'the receipt images');
     });
   });
 });
