@@ -455,6 +455,17 @@ describe('SpendingChartComponent', () => {
       expect(open).toHaveBeenCalledTimes(1);
     });
 
+    it("names its canvas an image by the card's heading", () => {
+      const host = realFixture.nativeElement as HTMLElement;
+      const canvas = host.querySelector('canvas') as HTMLCanvasElement;
+      const heading = host.querySelector('.card-title') as HTMLElement;
+      expect(canvas.getAttribute('role')).toBe('img');
+      expect(heading.id).withContext('the heading has an id').toBeTruthy();
+      expect(canvas.getAttribute('aria-labelledby')).toBe(heading.id);
+      expect(heading.textContent?.trim()).toBe('dashboard.spendingByCategory');
+      expect(accessibleName(canvas)).toBe('dashboard.spendingByCategory');
+    });
+
     it('projects the card actions into its header, on the title row', () => {
       mockTranslationService.t.and.callFake((key: string) =>
         key === 'dashboard.spendingByCategory' ? 'Spending by Category' : key

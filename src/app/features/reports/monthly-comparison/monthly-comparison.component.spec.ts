@@ -18,6 +18,7 @@ import { ChartThemeService, hexToRgba } from '../../../core/services/chart-theme
 import { ThemeService } from '../../../core/services/theme.service';
 import {
   AUDIT_SCHEMES,
+  accessibleDescription,
   accessibleName,
   afterTwoFrames,
   axeOptions,
@@ -751,6 +752,18 @@ describe('MonthlyComparisonComponent, through its own template', () => {
     expect(fixture.componentInstance.chartData().datasets.length).toBeGreaterThan(0);
     expect(el().querySelectorAll('.mat-mdc-card-title')[0].textContent?.trim())
       .toBe('reports.monthlyIncomeVsExpenses');
+  });
+
+  it("names its canvas an image by its card's heading, and describes it by the Monthly Details table shown with it", () => {
+    render(mockTransactionSet);
+
+    const canvas = el().querySelector('canvas') as HTMLCanvasElement;
+    expect(canvas.getAttribute('role')).toBe('img');
+    expect(accessibleName(canvas)).toBe('reports.monthlyIncomeVsExpenses');
+    const described = canvas.getAttribute('aria-describedby');
+    expect(described).withContext('described by an element').toBeTruthy();
+    expect(document.getElementById(described!)).withContext('that is in the document').not.toBeNull();
+    expect(accessibleDescription(canvas)).toBe('reports.monthlyDetails');
   });
 
   it("draws each legend swatch from its series' own fill and edge: plain, hatched, hollow and hatched over nothing", () => {

@@ -14,7 +14,9 @@ import { ChartThemeService, hexToRgba } from '../../../core/services/chart-theme
 import { ThemeService } from '../../../core/services/theme.service';
 import {
   AUDIT_SCHEMES,
+  accessibleName,
   catalogTranslationStub,
+  catalogTranslator,
   expectPainted,
   headingOutline,
   provideNoMotion,
@@ -759,6 +761,39 @@ describe('SpendingAnalysisComponent', () => {
       expect(names)
         .withContext('names from a stub that marks what it translates, so a name translated twice would read ‹‹…››')
         .toEqual(['‹common.unknownCategory›', '‹Food & Drinks›']);
+    });
+  });
+
+  describe('its canvas, named (real template)', () => {
+    it("is an image named by its card's heading, in the catalog's words", async () => {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [SpendingAnalysisComponent],
+        providers: [
+          provideAppCharts(),
+          { provide: CurrencyService, useValue: mockCurrencyService },
+          { provide: TranslationService, useValue: { ...catalogTranslationStub('en'), getIntlLocale: () => INTL_LOCALES.en } },
+          provideNoMotion()
+        ]
+      }).compileComponents();
+
+      const renderFixture = TestBed.createComponent(SpendingAnalysisComponent);
+      const instance = renderFixture.componentInstance;
+      instance.transactions = [
+        makeTransaction('income', 4000, new Date(2024, 5, 5)),
+        makeTransaction('expense', 100, new Date(2024, 5, 10))
+      ];
+      instance.categories = mockCategories;
+      instance.dateRange = { start: new Date(2024, 5, 1), end: new Date(2024, 5, 30) };
+      renderFixture.detectChanges();
+
+      const host = renderFixture.nativeElement as HTMLElement;
+      const canvas = host.querySelector('.chart-card canvas') as HTMLCanvasElement;
+      const heading = host.querySelector('.chart-card h2') as HTMLElement;
+      expect(canvas.getAttribute('role')).toBe('img');
+      expect(heading.id).withContext('the heading has an id').toBeTruthy();
+      expect(canvas.getAttribute('aria-labelledby')).toBe(heading.id);
+      expect(accessibleName(canvas)).toBe(catalogTranslator('en', { strict: true })('reports.incomeVsExpensesTrend'));
     });
   });
 

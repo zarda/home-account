@@ -349,6 +349,85 @@ describe('ForecastComponent, through its own template', () => {
       .toBe(`reports.forecastProjectedNet:${JSON.stringify({ amount: component.projectedNetLabel() })}`);
   });
 
+  it("names its canvas an image by the Forecast's own words, the card having no heading", () => {
+    render();
+
+    const canvas = el().querySelector('canvas') as HTMLCanvasElement;
+    expect(canvas.getAttribute('role')).toBe('img');
+    expect(accessibleName(canvas)).toBe('reports.forecast');
+  });
+
+  describe('its points as a table', () => {
+    const toggle = () => el().querySelector('app-chart-data-table button') as HTMLButtonElement;
+    const table = () => el().querySelector('app-chart-data-table table') as HTMLTableElement | null;
+    const rowHeads = () => Array.from(table()!.querySelectorAll('tbody th[scope="row"]')).map(th => th.textContent?.trim());
+    const cellsOf = () =>
+      Array.from(table()!.querySelectorAll('tbody tr')).map(tr =>
+        Array.from(tr.querySelectorAll('td')).map(td => td.textContent?.trim())
+      );
+    const amount = (value: number | null) => (value === null ? '' : `USD ${value}`);
+
+    function open(): void {
+      toggle().click();
+      fixture.detectChanges();
+    }
+
+    it('sits under the chart, closed, before the bucket note and the summary', () => {
+      render();
+
+      const host = el().querySelector('app-chart-data-table') as HTMLElement;
+      expect(host).withContext('the disclosure is there').not.toBeNull();
+      expect(host.previousElementSibling?.classList).withContext('directly under the chart').toContain('chart-container');
+      expect(table()).toBeNull();
+      expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it("captions the table with the Forecast's words and heads its columns with the date and the two series", () => {
+      render();
+      open();
+
+      expect(table()!.caption?.textContent?.trim()).toBe('reports.forecast');
+      expect(Array.from(table()!.querySelectorAll('thead th[scope="col"]')).map(th => th.textContent?.trim()))
+        .toEqual(['common.date', 'reports.forecastActualSeries', 'reports.forecastProjectedSeries']);
+    });
+
+    it("reads one row per point, headed by the axis's own date, with each series in the reader's currency and an empty cell where a series has no point", () => {
+      const end = new Date();
+      component.dateRange = { start: new Date(end.getFullYear(), end.getMonth(), end.getDate() - 5), end };
+      render();
+      open();
+
+      const series = component.series();
+      expect(rowHeads()).toEqual(component.chartData().labels as string[]);
+      expect(rowHeads().length).toBe(series.bucketEnds.length);
+      expect(cellsOf()).toEqual(
+        series.bucketEnds.map((_, i) => [amount(series.actualCumulative[i]), amount(series.projectedCumulative[i])])
+      );
+
+      const cells = cellsOf();
+      expect(cells[0][1]).withContext('a past point has no projection: its cell is empty').toBe('');
+      expect(cells[cells.length - 1][0]).withContext('a future point has no actual: its cell is empty').toBe('');
+      expect(cells[cells.length - 1][1]).withContext('the last projection, in the currency').toBe('USD -100');
+    });
+
+    it('rebuilds its rows when the horizon changes from 30 to 90 days', () => {
+      render();
+      open();
+      const thirty = rowHeads().length;
+      expect(thirty).toBe(component.series().bucketEnds.length);
+
+      horizonButtons()[2].click();
+      fixture.detectChanges();
+      streams.forEach(stream => stream.next([occurrenceFor()]));
+      fixture.detectChanges();
+
+      expect(component.horizon()).toBe(90);
+      expect(rowHeads().length).withContext('the 90-day buckets').toBe(component.series().bucketEnds.length);
+      expect(rowHeads().length).toBeGreaterThan(thirty);
+      expect(rowHeads()).toEqual(component.chartData().labels as string[]);
+    });
+  });
+
   it('marks the projected net as converted at today\'s rate', () => {
     render();
 
