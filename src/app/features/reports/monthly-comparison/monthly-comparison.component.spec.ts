@@ -10,7 +10,7 @@ import { MonthlyComparisonComponent } from './monthly-comparison.component';
 import { Transaction } from '../../../models';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { QuickAddService } from '../../../core/services/quick-add.service';
-import { TranslationService } from '../../../core/services/translation.service';
+import { INTL_LOCALES, TranslationService } from '../../../core/services/translation.service';
 import { APP_BREAKPOINTS } from '../../../core/layout/breakpoints';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { provideAppCharts } from '../../../core/config/chart.config';
@@ -22,6 +22,7 @@ import {
   accessibleName,
   afterTwoFrames,
   axeOptions,
+  catalogTranslationStub,
   colourChannels,
   countNear,
   paintedPixels,
@@ -1062,4 +1063,41 @@ describe('MonthlyComparisonComponent, through its own template', () => {
       }
     });
   });
+});
+
+describe('MonthlyComparisonComponent, its Monthly Details headers in the three catalogs', () => {
+  const HEADS = { en: 'Month', ja: '月', tc: '月份' } as const;
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`heads the month column "${HEADS[locale]}" in ${locale}, a column of months and not this month`, async () => {
+      await TestBed.configureTestingModule({
+        imports: [MonthlyComparisonComponent],
+        providers: [
+          provideAppCharts(),
+          {
+            provide: CurrencyService,
+            useValue: {
+              currencies: signal([{ code: 'USD', name: 'US Dollar', symbol: '$' }]),
+              getCurrencyInfo: () => ({ code: 'USD', name: 'US Dollar', symbol: '$' }),
+              convert: (amount: number) => amount,
+              amountInBase: (t: { amount: number; amountInBaseCurrency?: number }) => t.amountInBaseCurrency ?? t.amount,
+              formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}`,
+            },
+          },
+          { provide: TranslationService, useValue: { ...catalogTranslationStub(locale), getIntlLocale: () => INTL_LOCALES[locale] } },
+          { provide: LocaleFormatService, useValue: createLocaleFormatStub() },
+          { provide: BreakpointObserver, useValue: { observe: () => new BehaviorSubject(breakpointState(false)).asObservable() } },
+          provideNoMotion(),
+        ],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(MonthlyComparisonComponent);
+      fixture.componentInstance.transactions = mockTransactionSet;
+      fixture.componentInstance.currency = 'USD';
+      fixture.componentInstance.dateRange = { start: new Date(2024, 4, 1), end: new Date(2024, 5, 30) };
+      fixture.detectChanges();
+
+      const first = (fixture.nativeElement as HTMLElement).querySelector('.monthly-table th[mat-header-cell]');
+      expect(first?.textContent?.trim()).toBe(HEADS[locale]);
+    });
+  }
 });
