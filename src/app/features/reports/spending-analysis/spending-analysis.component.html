@@ -38,7 +38,7 @@
     <mat-card class="chart-card">
       <mat-card-header>
         <div class="chart-card-heading">
-          <h2 mat-card-title>{{ 'reports.incomeVsExpensesTrend' | translate }}</h2>
+          <h2 mat-card-title [id]="chartTitleId">{{ 'reports.incomeVsExpensesTrend' | translate }}</h2>
           @if (savingsTrend(); as trend) {
             <span class="trend-badge" [class]="trend">
               <mat-icon>{{
@@ -60,6 +60,8 @@
         <div class="chart-container">
           <canvas
             baseChart
+            role="img"
+            [attr.aria-labelledby]="chartTitleId"
             [type]="chartType"
             [data]="chartData()"
             [options]="chartOptions()"

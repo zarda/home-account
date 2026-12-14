@@ -31,6 +31,9 @@ interface MonthlyData {
   balance: number;
 }
 
+/** Numbers each instance's chart's card heading, which names its canvas, so two on one page name their own. */
+let nextChartTitleId = 0;
+
 @Component({
   selector: 'app-spending-analysis',
   standalone: true,
@@ -88,6 +91,9 @@ export class SpendingAnalysisComponent {
   }
 
   chartType = 'line' as const;
+
+  /** The id of the chart's card heading, which names its canvas (`role="img"`, `aria-labelledby`). */
+  readonly chartTitleId = `spending-analysis-chart-title-${nextChartTitleId++}`;
 
   /**
    * The base currency's symbol for the chart's currency axis and its currency

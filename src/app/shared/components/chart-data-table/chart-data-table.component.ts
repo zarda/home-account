@@ -1,0 +1,64 @@
+import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
+
+import { MatButtonModule } from '@angular/material/button';
+import { ScrollRegionDirective } from '../../directives/scroll-region.directive';
+import { TranslatePipe } from '../../pipes/translate.pipe';
+
+/** One point of a chart as a table row: its header (a date or a month) and its cells, `null` where it has no value. */
+export interface ChartTableRow {
+  readonly header: string;
+  readonly cells: readonly (string | null)[];
+}
+
+/** Numbers the instances made, so each table's caption and scroller have ids of their own. */
+let made = 0;
+
+/**
+ * A chart's points as a real table, behind a text button under the chart
+ * (#565): the text alternative of a chart that has no other.
+ *
+ * Closed at first, with no table in the tree. *Show as table* opens it and
+ * becomes *Hide table*; the button carries `aria-expanded`, and
+ * `aria-controls` only while the table it controls exists, so it never
+ * points at nothing. Opening leaves focus on the button, and so does
+ * closing.
+ *
+ * The caller passes plain data: the `caption` (the chart's own name), the
+ * `columns` (the first heads the row headers' column), and the `rows`, each
+ * a header and its cells already formatted. A `null` cell is drawn empty,
+ * neither a dash nor a zero. Nothing here formats a value or knows a chart.
+ *
+ * The table stands in a scroller of bounded block size that scrolls both
+ * ways, so a long or a wide table scrolls inside it and never the page; the
+ * scroller is a scroll region named by the caption, a tab stop only while
+ * it overflows.
+ */
+@Component({
+  selector: 'app-chart-data-table',
+  standalone: true,
+  imports: [MatButtonModule, ScrollRegionDirective, TranslatePipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './chart-data-table.component.html',
+  styleUrl: './chart-data-table.component.scss',
+})
+export class ChartDataTableComponent {
+  /** The chart's own name, the table's caption and its scroller's name. */
+  readonly caption = input.required<string>();
+
+  /** The column headers, the row headers' own first. */
+  readonly columns = input.required<readonly string[]>();
+
+  /** One row per point of the chart. */
+  readonly rows = input.required<readonly ChartTableRow[]>();
+
+  /** Whether the table is shown. */
+  readonly open = signal(false);
+
+  private readonly id = made++;
+  readonly captionId = `chart-data-table-caption-${this.id}`;
+  readonly regionId = `chart-data-table-region-${this.id}`;
+
+  toggle(): void {
+    this.open.update(open => !open);
+  }
+}

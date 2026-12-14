@@ -32,11 +32,19 @@
       <div class="chart-container">
         <canvas
           baseChart
+          role="img"
+          [attr.aria-label]="'reports.forecast' | translate"
           [type]="chartType"
           [data]="chartData()"
           [options]="chartOptions()"
         ></canvas>
       </div>
+
+      <app-chart-data-table
+        [caption]="'reports.forecast' | translate"
+        [columns]="tableColumns()"
+        [rows]="tableRows()"
+      />
 
       @if (bucketDays() > 1) {
         <p class="forecast-bucket-note">

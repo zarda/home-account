@@ -26,6 +26,7 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { ForecastSeries, buildForecastSeries } from '../../../core/utils/forecast-series.utils';
 import { parseDayKey, toDate } from '../../../core/utils/transaction-date.utils';
 import { RecurringOccurrence, Transaction } from '../../../models';
+import { ChartDataTableComponent, ChartTableRow } from '../../../shared/components/chart-data-table/chart-data-table.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
@@ -50,6 +51,7 @@ export type ForecastHorizon = 30 | 60 | 90;
   standalone: true,
   imports: [
     BaseChartDirective,
+    ChartDataTableComponent,
     MatButtonToggleModule,
     MatCardModule,
     EmptyStateComponent,
@@ -301,5 +303,30 @@ export class ForecastComponent implements OnInit, OnDestroy {
         }
       ]
     };
+  });
+
+  /** The table's column headers: the date, then the chart's two series by their legend's words. */
+  readonly tableColumns = computed(() => [
+    this.translationService.t('common.date'),
+    this.translationService.t('reports.forecastActualSeries'),
+    this.translationService.t('reports.forecastProjectedSeries')
+  ]);
+
+  /**
+   * The chart's points as table rows, from the series and the axis labels
+   * the chart reads: one per bucket, headed by the axis's own date, with the
+   * actuals to date and the projection in the reader's currency, and no
+   * value where the series has none (the actuals after today, the
+   * projection before it).
+   */
+  readonly tableRows = computed((): ChartTableRow[] => {
+    const series = this.series();
+    const currency = this._currency();
+    const format = (value: number | null) =>
+      value === null ? null : this.currencyService.formatCurrency(value, currency);
+    return this.bucketLabels().map((header, i) => ({
+      header,
+      cells: [format(series.actualCumulative[i]), format(series.projectedCumulative[i])]
+    }));
   });
 }

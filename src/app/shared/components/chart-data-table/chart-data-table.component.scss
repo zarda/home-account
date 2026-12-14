@@ -1,0 +1,59 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+.chart-data-table-toggle {
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+.chart-data-table-scroller {
+  max-block-size: 20rem;
+  overflow: auto;
+  margin-block-start: 8px;
+}
+
+.chart-data-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+
+  caption {
+    caption-side: top;
+    text-align: start;
+    font-weight: 600;
+    color: var(--text-primary);
+    padding-block-end: 8px;
+  }
+
+  th,
+  td {
+    padding-block: 8px;
+    padding-inline: 12px;
+    border-block-end: 1px solid var(--border-primary);
+    white-space: nowrap;
+  }
+
+  thead th {
+    font-weight: 600;
+    color: var(--text-muted);
+    text-align: end;
+  }
+
+  thead th:first-child,
+  tbody th {
+    text-align: start;
+  }
+
+  tbody th {
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
+  td {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+  }
+}
