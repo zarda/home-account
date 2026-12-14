@@ -27,6 +27,7 @@ import {
   chipRemoveIndicatorParts,
   chooseOption,
   contentWidthPx,
+  expectEdgeFirmInHighContrast,
   expectIndicatorInEveryPalette,
   expectOneRule,
   expectPainted,
@@ -2031,6 +2032,23 @@ describe('TransactionFiltersComponent', () => {
       for (const [i, remove] of removes.entries()) {
         expectIndicatorInEveryPalette(remove, `the remove of suggestion ${i + 1}`);
       }
+      flush();
+    }));
+  });
+
+  describe('the edge of the open suggestions (real template)', () => {
+    it('is the border token: 3:1 on the panel in both high-contrast palettes, as it was in light and dark', fakeAsync(() => {
+      mockSearchHistory.savedSearches.set([savedSearch('s1', 'utilities', { label: 'Bills' })]);
+      mockSearchHistory.recentSearches.set([savedSearch('r1', 'starbucks')]);
+      component.expanded.set(true);
+      fixture.detectChanges();
+      tick();
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('.search-input')?.dispatchEvent(new Event('focus'));
+      fixture.detectChanges();
+
+      const panel = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.search-suggestions');
+      expect(panel).withContext('the open suggestions').not.toBeNull();
+      expectEdgeFirmInHighContrast(panel!, 'border-top-color', 'the suggestions panel edge');
       flush();
     }));
   });

@@ -27,6 +27,7 @@ import {
   createLocaleFormatStub,
   createTranslationStub,
   createUser,
+  expectEdgeFirmInHighContrast,
   provideNoMotion,
   TranslationStub
 } from '../../../core/services/testing';
@@ -361,6 +362,20 @@ describe('HouseholdOverviewComponent', () => {
       expect((matcha.componentInstance as TransactionRowComponent).member()).toBe(sam);
       expect((pay.componentInstance as TransactionRowComponent).member()).toBe(alex);
       expect(matcha.nativeElement.querySelector('.row-meta app-member-chip')?.textContent).toContain('Sam Ito');
+    });
+  });
+
+  describe('its dividers', () => {
+    it('are the border token: 3:1 on the card in both high-contrast palettes, as they were in light and dark', () => {
+      answered();
+      render();
+
+      const lines = Array.from(element().querySelectorAll<HTMLElement>('.member-line'));
+      const rows = Array.from(element().querySelectorAll<HTMLElement>('.overview-row'));
+      expect(lines.length).withContext('two member lines').toBe(2);
+      expect(rows.length).withContext('three rows').toBe(3);
+      expectEdgeFirmInHighContrast(lines[1], 'border-block-start-color', 'the divider above the second member line');
+      expectEdgeFirmInHighContrast(rows[1], 'border-block-start-color', 'the divider above the second row');
     });
   });
 
