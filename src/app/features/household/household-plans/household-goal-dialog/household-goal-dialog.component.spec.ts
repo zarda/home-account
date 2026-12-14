@@ -359,6 +359,12 @@ describe('HouseholdGoalDialogComponent', () => {
       expectStacked(stackedLook(container), 'the household goal');
     });
   });
+
+  it('its way out is a stroked button beside the filled primary', async () => {
+    await readDialogActions(HouseholdGoalDialogComponent, { data: { currency: 'USD', save } }, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['stroked', 'filled']);
+    });
+  });
 });
 
 describe("HouseholdGoalDialogComponent's target date, typed day first", () => {

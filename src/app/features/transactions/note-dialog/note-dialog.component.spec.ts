@@ -187,4 +187,10 @@ describe("NoteDialogComponent's subtitle, read in the catalog's words", () => {
       expectNotStacked(stackedLook(container), 'the note');
     });
   });
+
+  it('its Close is a text button, and no button of its row is filled', async () => {
+    await readDialogActions(NoteDialogComponent, { data: { note: 'no idea what this was', description: 'Family Mart' } }, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['text']);
+    });
+  });
 });

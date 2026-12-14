@@ -777,4 +777,10 @@ describe('HouseholdBudgetDialogComponent', () => {
       expectStacked(stackedLook(container), 'the household budget');
     });
   });
+
+  it('its way out is a stroked button beside the filled primary', async () => {
+    await readDialogActions(HouseholdBudgetDialogComponent, { data: { currency: 'USD', save } }, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['stroked', 'filled']);
+    });
+  });
 });

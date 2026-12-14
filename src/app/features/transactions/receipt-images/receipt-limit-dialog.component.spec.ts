@@ -31,4 +31,10 @@ describe('ReceiptLimitDialogComponent', () => {
       expectStacked(stackedLook(container), 'the receipt limit');
     });
   });
+
+  it('its Close is a stroked button beside the filled Manage images', async () => {
+    await readDialogActions(ReceiptLimitDialogComponent, {}, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['stroked', 'filled']);
+    });
+  });
 });

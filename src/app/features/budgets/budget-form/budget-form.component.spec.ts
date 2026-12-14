@@ -1480,6 +1480,7 @@ describe('BudgetFormComponent', () => {
     await setupTestBed({ mode: 'add' });
     await readDialogActions(BudgetFormComponent, { data: { mode: 'add' } }, container => {
       expectSharedRow(actionRowLook(container), 'the budget form');
+      expect(actionRowLook(container).buttons[0].kind).withContext('its way out').toBe('stroked');
       expectStacked(stackedLook(container), 'the budget form');
     });
   });

@@ -124,6 +124,7 @@ describe('CurrencyCodeDialogComponent', () => {
   it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
     await readDialogActions(CurrencyCodeDialogComponent, {}, container => {
       expectSharedRow(actionRowLook(container), 'the currency code');
+      expect(actionRowLook(container).buttons[0].kind).withContext('its way out').toBe('stroked');
       expectStacked(stackedLook(container), 'the currency code');
     });
   });

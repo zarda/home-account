@@ -492,4 +492,10 @@ describe('CategoryFormDialogComponent', () => {
       expectStacked(stackedLook(container), 'the category form');
     });
   });
+
+  it('its way out is a stroked button beside the filled primary', async () => {
+    await readDialogActions(CategoryFormDialogComponent, { data: { type: 'expense' } }, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['stroked', 'filled']);
+    });
+  });
 });

@@ -540,4 +540,10 @@ describe('ReceiptViewerDialogComponent', () => {
       expectStacked(stackedLook(container), 'the receipt viewer');
     });
   });
+
+  it('its link and its Close are is a text button, and no button of its row is filled', async () => {
+    await readDialogActions(ReceiptViewerDialogComponent, { data: { transaction: twoImages() } }, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['text', 'text']);
+    });
+  });
 });

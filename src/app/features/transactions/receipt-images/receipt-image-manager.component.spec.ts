@@ -855,4 +855,10 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
       expectNotStacked(stackedLook(container), 'the receipt images');
     });
   });
+
+  it('its Close is a text button, and no button of its row is filled', async () => {
+    await readDialogActions(ReceiptImageManagerComponent, {}, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['text']);
+    });
+  });
 });

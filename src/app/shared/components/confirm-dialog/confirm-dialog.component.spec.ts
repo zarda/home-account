@@ -698,6 +698,7 @@ describe("ConfirmDialogComponent, opened through MatDialog under the app's optio
     withAppCascade(() => {
       const look = actionRowLook(container);
       expectSharedRow(look, 'the confirm');
+      expect(look.buttons[0].kind).withContext('its way out').toBe('stroked');
       expect(look.justifyContent).withContext('the pair, centred').toBe('center');
       expect(getComputedStyle(look.row).marginTop).withContext('no margin over the row').toBe('0px');
       expectStacked(stackedLook(container), 'the confirm');

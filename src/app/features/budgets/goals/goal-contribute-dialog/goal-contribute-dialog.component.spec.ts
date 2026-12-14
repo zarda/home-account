@@ -188,6 +188,7 @@ describe('GoalContributeDialogComponent, through its own template', () => {
   it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
     await readDialogActions(GoalContributeDialogComponent, { data: { goal } }, container => {
       expectSharedRow(actionRowLook(container), 'a contribution');
+      expect(actionRowLook(container).buttons[0].kind).withContext('its way out').toBe('stroked');
       expectStacked(stackedLook(container), 'a contribution');
     });
   });

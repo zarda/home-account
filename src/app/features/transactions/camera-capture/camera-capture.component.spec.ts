@@ -1067,4 +1067,15 @@ describe('CameraCaptureComponent processing overlay', () => {
       camera.capturedImages.set([{ id: 'i0', file: new File(['x'], 'r.jpg', { type: 'image/jpeg' }), previewUrl: onePixelGif }])
     );
   });
+
+  it('holds its way out stroked: Cancel alone with no image, Retake beside the filled Process with one', async () => {
+    await readDialogActions(CameraCaptureComponent, {}, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).withContext('no image').toEqual(['stroked']);
+    });
+    await readDialogActions(CameraCaptureComponent, {}, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).withContext('an image taken').toEqual(['stroked', 'filled']);
+    }, camera =>
+      camera.capturedImages.set([{ id: 'i0', file: new File(['x'], 'r.jpg', { type: 'image/jpeg' }), previewUrl: onePixelGif }])
+    );
+  });
 });

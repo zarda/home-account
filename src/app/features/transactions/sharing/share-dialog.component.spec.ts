@@ -269,4 +269,10 @@ describe('ShareDialogComponent', () => {
       expectStacked(stackedLook(container), 'sharing');
     });
   });
+
+  it('its way out is a stroked button beside the filled primary', async () => {
+    await readDialogActions(ShareDialogComponent, { data: { description: 'Dinner', targets: [{ householdId: 'h1', name: 'Home' }], shared: [] } }, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['stroked', 'filled']);
+    });
+  });
 });

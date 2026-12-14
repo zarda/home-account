@@ -1074,4 +1074,10 @@ describe('AiSearchDialogComponent', () => {
       expectNotStacked(stackedLook(container), 'Smart Search');
     });
   });
+
+  it('its Close is a text button, and no button of its row is filled', async () => {
+    await readDialogActions(AiSearchDialogComponent, {}, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['text']);
+    });
+  });
 });

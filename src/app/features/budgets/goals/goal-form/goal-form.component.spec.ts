@@ -745,6 +745,7 @@ describe('GoalFormComponent, through its own template', () => {
     await render({ mode: 'add' });
     await readDialogActions(GoalFormComponent, { data: { mode: 'add' } }, container => {
       expectSharedRow(actionRowLook(container), 'the goal form');
+      expect(actionRowLook(container).buttons[0].kind).withContext('its way out').toBe('stroked');
       expectStacked(stackedLook(container), 'the goal form');
     });
   });

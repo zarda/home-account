@@ -1098,6 +1098,12 @@ describe('RecurringFormDialogComponent, the day-of-month select through its own 
       expectStacked(stackedLook(container), 'the recurring form');
     });
   });
+
+  it('its way out is a stroked button beside the filled primary', async () => {
+    await readDialogActions(RecurringFormDialogComponent, { data: { recurring: editedRule } }, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['stroked', 'filled']);
+    });
+  });
 });
 
 describe('RecurringFormDialogComponent, a select whose empty option is a choice', () => {

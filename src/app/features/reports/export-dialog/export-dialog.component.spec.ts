@@ -643,6 +643,22 @@ describe('ExportDialogComponent, opened over no transactions', () => {
       }
     );
   });
+
+  it('holds its way out to a stroked button beside the filled primary, while it exports too', async () => {
+    await render('en');
+    const data = {
+      transactions: [],
+      categories: [],
+      dateRange: { start: new Date(2024, 5, 1), end: new Date(2024, 5, 30) },
+      currency: 'USD',
+    };
+    await readDialogActions(ExportDialogComponent, { data }, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['stroked', 'filled']);
+    });
+    await readDialogActions(ExportDialogComponent, { data }, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).withContext('exporting').toEqual(['stroked', 'filled']);
+    }, dialog => dialog.isExporting.set(true));
+  });
 });
 
 describe("ExportDialogComponent, its period in the account's Date format", () => {

@@ -130,6 +130,12 @@ describe('FeedbackDialogComponent', () => {
       expectStacked(stackedLook(container), 'feedback');
     });
   });
+
+  it('its way out is a stroked button beside the filled primary', async () => {
+    await readDialogActions(FeedbackDialogComponent, {}, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['stroked', 'filled']);
+    });
+  });
 });
 
 describe('FeedbackDialogComponent, a send that waits for a connection', () => {
