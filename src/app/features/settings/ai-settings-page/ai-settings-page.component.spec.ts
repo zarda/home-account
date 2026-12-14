@@ -34,6 +34,7 @@ import {
   PALETTES,
   inPalette,
   paintedBackground,
+  tokenValue,
   withAppCascade,
 } from '../../../core/services/testing';
 import { DEFAULT_LLM_PROVIDER_PREFERENCES, ProviderSecrets } from '../../../models';
@@ -237,17 +238,20 @@ describe('AiSettingsPageComponent', () => {
         .withContext("each info row is its card's only row, so none draws the rule a row above another draws")
         .toBe(0);
       const edges = [
-        ['a provider card', '.provider-card', 'border-top-color'],
-        ["the auto-sync row's rule", '.auto-sync-row', 'border-top-color'],
+        ['a provider card', '.provider-card', 'border-top-color', '--border-primary'],
+        ["the auto-sync row's rule", '.auto-sync-row', 'border-top-color', '--mat-sys-outline-variant'],
       ] as const;
       withAppCascade(() => {
         for (const { name, classes } of PALETTES.filter(palette => palette.classes.includes('high-contrast'))) {
           inPalette(classes, () => {
-            for (const [label, selector, property] of edges) {
+            settleAnimations(document);
+            for (const [label, selector, property, token] of edges) {
               const node = page.querySelector<HTMLElement>(selector);
               expect(node).withContext(`${name}: ${label}`).not.toBeNull();
               if (!node) continue;
-              const edge = channels(getComputedStyle(node).getPropertyValue(property));
+              const painted = getComputedStyle(node).getPropertyValue(property);
+              expect(painted).withContext(`${name}: ${label} in the palette's own ${token}, settled`).toBe(tokenValue(token));
+              const edge = channels(painted);
               expect(edge.alpha).withContext(`${name}: ${label} is opaque`).toBe(1);
               expect(ratio(edge.rgb, paintedBackground(node)))
                 .withContext(`${name}: ${label} against the surface under it`)
