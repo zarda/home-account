@@ -2094,9 +2094,10 @@ name, the two buttons the only stops and first focus on the first, in a
 In `monthly-comparison.component.spec.ts`: *scrolls Monthly Details to
 Balance on End and back to Month on Home, in a 287px host with a phone's
 columns, each key cancelled so the page behind the table stays put*, *gives
-the Monthly Details table no tab stop, no role and no name in a 1024px host,
-where it fits, and takes no key there; the same table becomes a region when
-the host narrows to 287px and gives that up when it widens*, *draws the
+the Monthly Details table no tab stop, no role and no name in a 1280px host,
+where it fits in the widest face a run draws it in, and takes no key there;
+the same table becomes a region when the host narrows to 287px and gives
+that up when it widens*, *draws the
 app's focus outline whole round the Monthly Details region a key focused in
 a 287px host: nothing round the container cuts it*, and the case that came
 with A02's fix, *lets the keys reach the table a phone scrolls sideways, as
@@ -3924,7 +3925,7 @@ so 11 are left, four of them drag states.
   every palette; and four on a message that quotes a URL, in both panes,
   its long word broken inside the container and no region made of it.
   `monthly-comparison.component.spec.ts` holds Home and End
-  on the real table in a 287px host, a table that fits a 1024px host as no
+  on the real table in a 287px host, a table that fits a 1280px host as no
   tab stop, and the outline, three cases beside the one that held the
   region. `key-press.spec.ts` holds `pressKey`'s Home (*presses nothing on
   Home: it only moves, and whatever takes it on the way can cancel it*)

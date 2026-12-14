@@ -670,9 +670,9 @@ wider face. The file then ran 44 of 44, twice.
 - *draws the app's focus outline whole round the Monthly Details region
   a key focused in a 287px host: nothing round the container cuts it*
 - *gives the Monthly Details table no tab stop, no role and no name in a
-  1024px host, where it fits, and takes no key there; the same table
-  becomes a region when the host narrows to 287px and gives that up when
-  it widens*
+  1280px host, where it fits in the widest face a run draws it in, and
+  takes no key there; the same table becomes a region when the host
+  narrows to 287px and gives that up when it widens*
 - The case 0207's row names, *lets the keys reach the table a phone
   scrolls sideways, as a region named by its card's title*, keeps every
   assertion and gains a `TestBed.tick()`. It passed against the new
@@ -714,7 +714,7 @@ Monthly's old template, 8 of 85 failed over the three specs:
 - `the host's own listeners, taken off: Expected $.length = 1 to equal 2. Expected $[1] = undefined to equal 'keydown'.`
 - Monthly: `End: scrollWidth less clientWidth: Expected 0 to be 595.`,
   `Balance's far edge, inside the container's: Expected 866.203125 to be less than or equal 271.5.`,
-  and in the 1024px host
+  and in the wide host (1024px when this was read)
   `Expected $[0] = '0' to equal null. Expected $[1] = 'region' to equal null. Expected $[2] = 'monthly-details-title' to equal null.`
   with `no tab stop: Expected 0 to be -1.`
 
@@ -1079,8 +1079,15 @@ and `scrollWidth - clientWidth` reads 595. The figure in the app, 300 at
 - **The End and Home case renders a phone's four columns**, with the
   breakpoint stub set to a phone's, where *Balance* is the last column,
   as on the phone #618 read. The older region case keeps its five.
-- **The 1024px host is the host's own width**, set by style in Karma's
-  756px window. The case also narrows it to 287px and widens it again.
+- **The wide host is 1280px, the host's own width**, set by style in
+  Karma's 756px window. The case also narrows it to 287px and widens it
+  again. It was first 1024px, and the runner failed it: the spec's
+  stand-in for the number pipe prints a change unrounded
+  (*11.11111111111111%*), so the table of the spec needs 973px in PT
+  Sans, which a Mac draws it in, and 1070px in the runner's face, against
+  the 992px a 1024px host leaves the container. Verdana forced on every
+  element reads 1076px on a Mac and stands in for the runner. The app's
+  own table rounds the change and needs 500px.
 - **Modifiers are built in the directive's spec**, by a local `keydown`
   helper. `pressKey` gained Home and nothing else.
 - **No existing assertion moved into either `fix:` commit.** The plan
