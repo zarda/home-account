@@ -58,12 +58,27 @@ class ForcedColoursHostComponent {}
     <button mat-stroked-button color="warn" type="button" data-case="stroked">Delete</button>
     <button mat-flat-button color="primary" type="button" data-case="flat-primary">Save</button>
     <button mat-stroked-button color="primary" type="button" data-case="stroked-primary">Save</button>
+    <button mat-raised-button color="primary" type="button" data-case="raised-primary">Donate</button>
   `,
 })
 class ForcedColoursWarnHostComponent {}
 
-describe('a warn button in forced colours', () => {
-  it('keeps the boundary and the readable words its primary twin has: a drawn border on a stroked one, the system face under the words of both', () => {
+describe('a button in forced colours', () => {
+  it("holds a resting filled button's boundary: Material's 1px solid outline, off its face, on a flat, a warn and a raised one", () => {
+    TestBed.configureTestingModule({ imports: [ForcedColoursWarnHostComponent], providers: [provideNoMotion()] });
+    const fixture = TestBed.createComponent(ForcedColoursWarnHostComponent);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    for (const kind of ['flat-primary', 'flat', 'raised-primary']) {
+      const style = getComputedStyle(host.querySelector<HTMLElement>(`[data-case="${kind}"]`) as HTMLElement);
+      expect(style.outlineStyle).withContext(`the ${kind} button's outline`).toBe('solid');
+      expect(parseFloat(style.outlineWidth)).withContext(`the ${kind} button's outline width`).toBeGreaterThanOrEqual(1);
+      expect(style.outlineColor).withContext(`the ${kind} button's outline against its face`).not.toBe(style.backgroundColor);
+    }
+    fixture.destroy();
+  });
+
+  it('gives a warn button the boundary and the readable words its primary twin has: a drawn border on a stroked one, an outline on a filled one, the system face under the words of both', () => {
     TestBed.configureTestingModule({ imports: [ForcedColoursWarnHostComponent], providers: [provideNoMotion()] });
     const fixture = TestBed.createComponent(ForcedColoursWarnHostComponent);
     fixture.detectChanges();
@@ -80,6 +95,9 @@ describe('a warn button in forced colours', () => {
       const twin = read(`[data-case="${primary}"]`);
       expect(own.borderTopStyle).withContext(`the ${warn} button's border style, as its primary twin's`).toBe(twin.borderTopStyle);
       expect(own.borderTopWidth).withContext(`the ${warn} button's border width, as its primary twin's`).toBe(twin.borderTopWidth);
+      expect(own.outlineStyle).withContext(`the ${warn} button's outline style, as its primary twin's`).toBe(twin.outlineStyle);
+      expect(own.outlineWidth).withContext(`the ${warn} button's outline width, as its primary twin's`).toBe(twin.outlineWidth);
+      expect(own.outlineColor).withContext(`the ${warn} button's outline colour, as its primary twin's`).toBe(twin.outlineColor);
       expect(own.color).withContext(`the ${warn} button's words, as its primary twin's`).toBe(twin.color);
       expect(own.backgroundColor).withContext(`the ${warn} button's face, as its primary twin's`).toBe(twin.backgroundColor);
       expect(own.color).withContext(`the ${warn} button's words against its face`).not.toBe(own.backgroundColor);
