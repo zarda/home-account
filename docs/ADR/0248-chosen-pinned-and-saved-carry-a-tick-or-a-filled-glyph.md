@@ -272,12 +272,12 @@ padding, 3px of which select mode's bar takes, and a table's first cell
 two seconds a row is marked, its top-start corner holds a small ringed
 tick instead.
 
-`transaction-list.component.scss` (`f4952c48`), one mixin used by two
-rules:
+`transaction-list.component.scss` (`f4952c48`, its `content` as `1767ab80`
+left it), one mixin used by two rules:
 
 ```scss
 @mixin saved-row-tick {
-  content: '\2713\FE0E' / '';
+  content: '\2713\FE0E';
   position: absolute;
   z-index: 2;
   inset-block-start: 2px;
@@ -296,6 +296,10 @@ rules:
   font-weight: 700;
   line-height: 1;
   pointer-events: none;
+
+  @supports (content: 'x' / '') {
+    content: '\2713\FE0E' / '';
+  }
 }
 
 app-transaction-row.row-highlight,

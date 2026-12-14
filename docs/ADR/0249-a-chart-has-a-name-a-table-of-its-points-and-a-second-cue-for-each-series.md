@@ -235,7 +235,8 @@ All four canvases take `role="img"` and a name (`b41c8ecc`):
 
 - **Forecast**: `[attr.aria-label]` from `reports.forecast`. Its card has
   no heading to name it by, and none was added: the tab's label already
-  says *Forecast*, and the card's header row holds the horizon group,
+  says *Cash-flow Forecast* (*Forecast* where the strip shows its short
+  labels), and the card's header row holds the horizon group,
   whose 216px row
   [0213](0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)
   and
