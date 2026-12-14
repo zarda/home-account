@@ -3916,13 +3916,18 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     let notifications: jasmine.SpyObj<NotificationService>;
     let issue: () => void;
     let land: () => void;
+    /**
+     * Material's own action row rule, which this fixture lacks: no dialog
+     * container is in the page, so its sheet is not either, and the row would
+     * stand as an inline element no dialog ever shows.
+     */
     let dialogRules: HTMLStyleElement;
 
     const cancel = () => el().querySelector('.cancel-button') as HTMLButtonElement;
 
     beforeEach(() => {
       dialogRules = document.createElement('style');
-      dialogRules.textContent = 'mat-dialog-actions.mat-mdc-dialog-actions { flex-wrap: wrap; box-sizing: border-box; }';
+      dialogRules.textContent = 'mat-dialog-actions.mat-mdc-dialog-actions { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; box-sizing: border-box; margin: 0; justify-content: flex-end; }';
       document.body.appendChild(dialogRules);
     });
 
