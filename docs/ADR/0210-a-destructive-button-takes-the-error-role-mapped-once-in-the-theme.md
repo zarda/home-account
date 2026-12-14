@@ -114,9 +114,18 @@ confirm button filled in the error role.
   the unit run and, on the Danger Zone, in the smoke, and in no gate.
 - **A filled button has no border in forced colours,** warn or primary. The
   case therefore holds a warn button to its primary twin rather than to a
-  boundary of its own; that is older than this record.
+  boundary of its own; that is older than this record. *Closed by
+  [0247](0247-a-filled-buttons-boundary-in-forced-colours.md): the button
+  has Material's 1px outline there, and the case now holds that boundary
+  too.*
   `npm run test:forced-colors` runs locally, never in CI.
 - **The painted buttons are read in a browser only by the browser run**
   (journeys 138 to 141 in [../e2e.md](../e2e.md)).
 - **Still open on the tracker:** #568 (one kind of action looks different
   from dialog to dialog) and #572 (high contrast and Material's surfaces).
+  *Closed by [0250](0250-a-dialogs-actions-share-one-look-and-one-row.md):
+  #568, a dialog's actions share one look and one row. Closed by
+  [0245](0245-a-cards-look-is-materials-and-no-global-rule-ties-a-material-rule.md):
+  #572 for the dashboard's cards. Closed by
+  [0246](0246-high-contrast-moves-materials-roles-and-its-own-borders-reach-3-1.md):
+  #572 for high contrast's roles and borders.*

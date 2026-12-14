@@ -45,10 +45,10 @@ Closes a gap of
 whose *Known gaps* carries the line *Still open on the tracker: #568 (one
 kind of action looks different from dialog to dialog)*.
 
-Keeps the sizes of
+Closes a gap of
 [0211](0211-a-dialog-is-the-phones-width-and-above-it-takes-a-named-size-from-one-config.md),
-and closes the gap its *Known gaps* names: *Still open on the tracker:
-#568, one kind of action looking different from dialog to dialog*. No
+whose *Known gaps* names it: *Still open on the tracker: #568, one kind of
+action looking different from dialog to dialog*. It keeps 0211's sizes. No
 dialog's width, cap or named size moved. The helper the cases open their
 dialogs through opens each at `dialogSize('standard')` unless the case
 names another, so the lint guard 0211 wrote is met there too.

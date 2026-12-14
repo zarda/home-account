@@ -430,7 +430,10 @@ disappearing.
   fill is `--color-income` or `--color-expense` at 80%, or at 35% for last
   year's bars, which share this year's opaque edge. So the two years are
   told apart by fill alpha, position and the legend, and no gate or spec
-  measures the fills.
+  measures the fills. *Closed by
+  [0249](0249-a-chart-has-a-name-a-table-of-its-points-and-a-second-cue-for-each-series.md)
+  in part: the two years are told apart by a hollow bar and a 2px edge and
+  the two kinds by a hatch; the fills are still held to no contrast.*
 - **A token can be the wrong token.** `color: var(--text-muted)` on a tint
   where it fails AA passes `colors:check`, and `contrast:check` scores only
   the pairs its table lists. The fill-token sweep was a reading, and
