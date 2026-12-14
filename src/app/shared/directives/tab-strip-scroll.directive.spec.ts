@@ -3,7 +3,16 @@ import { Component, signal } from '@angular/core';
 import { MatTabsModule } from '@angular/material/tabs';
 
 import { TabStripScrollDirective } from './tab-strip-scroll.directive';
-import { afterTwoFrames, provideNoMotion } from '../../core/services/testing';
+import {
+  PALETTES,
+  afterTwoFrames,
+  channels,
+  inPalette,
+  paintedBackground,
+  provideNoMotion,
+  ratio,
+  withAppCascade,
+} from '../../core/services/testing';
 
 /**
  * Everything here is geometric, so the probe measures real layout rather than
@@ -309,9 +318,21 @@ describe('TabStripScrollDirective', () => {
       .withContext('the tab list: border-block-end-width — the divider the underline rests on')
       .toBe('1px');
 
-    expect(getComputedStyle(header()).borderBottomWidth)
-      .withContext('the tab header: border-bottom-width — Material draws no second divider here')
-      .toBe('0px');
+    withAppCascade(() => {
+      for (const { name, classes } of PALETTES) {
+        inPalette(classes, () => {
+          expect(getComputedStyle(container()).borderBottomWidth)
+            .withContext(`${name}: the label container's border-bottom-width — Material draws no second divider here`)
+            .toBe('0px');
+          if (!classes.includes('high-contrast')) return;
+          const line = channels(getComputedStyle(list()).borderBlockEndColor);
+          expect(line.alpha).withContext(`${name}: the strip's line is opaque`).toBe(1);
+          expect(ratio(line.rgb, paintedBackground(list())))
+            .withContext(`${name}: the strip's line against the surface under it`)
+            .toBeGreaterThanOrEqual(3);
+        });
+      }
+    });
 
     const listRect = list().getBoundingClientRect();
     const activeTab = host.querySelector('.mdc-tab--active') as HTMLElement;

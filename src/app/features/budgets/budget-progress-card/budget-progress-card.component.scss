@@ -1,6 +1,7 @@
 .budget-card {
   @apply rounded-lg shadow-sm p-3 sm:p-4 overflow-hidden;
   border: 1px solid var(--border-primary);
+  --high-contrast-card-edge: transparent;
   min-width: 240px;
 
   .card-header {

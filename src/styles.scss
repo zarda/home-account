@@ -76,6 +76,10 @@ mat-tab-group[appTabStripScroll] .mat-mdc-tab-list {
   border-block-end: 1px solid var(--border-primary);
 }
 
+mat-tab-group[appTabStripScroll] {
+  --mat-tab-divider-height: 0;
+}
+
 .mat-mdc-form-field-type-mat-select.mat-form-field-appearance-outline .mdc-notched-outline--notched .mdc-notched-outline__notch {
   max-width: calc(100% - 24px);
 }
@@ -285,6 +289,14 @@ button.mdc-button {
   --text-secondary: #1f2937;
   --text-muted: #374151;
   --text-disabled: #4b5563;
+  --mat-sys-outline-variant: var(--border-primary);
+  --mat-button-text-disabled-label-text-color: var(--text-disabled);
+  --mat-button-filled-disabled-label-text-color: var(--text-disabled);
+  --mat-button-outlined-disabled-label-text-color: var(--text-disabled);
+  --mat-button-tonal-disabled-label-text-color: var(--text-disabled);
+  --mat-button-protected-disabled-label-text-color: var(--text-disabled);
+  --mat-icon-button-disabled-icon-color: var(--text-disabled);
+  --mat-form-field-outlined-focus-outline-width: 3px;
 }
 
 .dark-theme.high-contrast {
@@ -294,6 +306,15 @@ button.mdc-button {
   --text-secondary: #f3f4f6;
   --text-muted: #e5e7eb;
   --text-disabled: #d1d5db;
+}
+
+.high-contrast .mdc-linear-progress {
+  outline-color: var(--border-primary);
+}
+
+.high-contrast .mat-mdc-card:not(.mat-mdc-card-outlined)::after {
+  border-color: var(--high-contrast-card-edge, var(--border-primary));
+  border-radius: inherit;
 }
 
 .mat-mdc-button-base,

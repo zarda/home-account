@@ -177,9 +177,9 @@ describe('overflow guard: the budgets tab strip', () => {
       .withContext('the tab list: border-block-end-width — the divider the underline rests on')
       .toBe('1px');
 
-    const header = host.querySelector('.mat-mdc-tab-header') as HTMLElement;
-    expect(getComputedStyle(header).borderBottomWidth)
-      .withContext('the tab header: border-bottom-width — the page no longer draws its own divider here')
+    const labels = host.querySelector('.mat-mdc-tab-label-container') as HTMLElement;
+    expect(getComputedStyle(labels).borderBottomWidth)
+      .withContext("the label container: border-bottom-width — Material's divider is off, the list's line is the one")
       .toBe('0px');
   });
 

@@ -7,6 +7,11 @@
   border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
   border-radius: var(--radius-lg);
   overflow: hidden;
+  --high-contrast-card-edge: transparent;
+}
+
+:host-context(.high-contrast) .ai-summary-card {
+  border-color: var(--border-primary);
 }
 
 mat-card-header {
