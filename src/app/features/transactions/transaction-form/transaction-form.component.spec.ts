@@ -61,6 +61,7 @@ import {
   FakeNotice,
   GLYPH_PROBE_COLOURS,
   accessibleName,
+  atExtraLarge,
   catalogTranslationStub,
   channels,
   chooseOption,
@@ -73,12 +74,17 @@ import {
   eachOptionState,
   echoKey,
   echoTranslation,
+  expectGlyphSquare,
+  expectIconCentred,
+  expectIconHeld,
   expectPainted,
   expectTapsWithin,
   expectToken,
   holdsShownWords,
   hoverValue,
+  iconBox,
   keepThePageWhereFound,
+  overflowOf,
   paintedBackground,
   paintedColor,
   placeholderWidthPx,
@@ -4166,32 +4172,132 @@ describe('TransactionFormComponent, through its own template, its note lens and 
       { where: 'at a 375px phone', hostWidth: 375, padding: '16px', important: true },
     ] as const;
 
+    const textSizes = [
+      { size: 'the default text size', large: false },
+      { size: 'Extra large', large: true },
+    ] as const;
+
     for (const { where, hostWidth, padding, important } of columns) {
-      it(`keeps the toggle group and the checked segment's label where they stood when the type flag appears, ${where}`, () => {
-        renderInColumn(hostWidth, padding, important);
-        const before = stand();
-        expect(before.group.width).withContext('the group at its 320px cap').toBe(320);
-        expect(el().querySelector('.type-toggle-container .verify-flag')).toBeNull();
+      for (const { size, large } of textSizes) {
+        it(`keeps the toggle group and the checked segment's label where they stood when the type flag appears, ${where} at ${size}`, () => {
+          renderInColumn(hostWidth, padding, important);
+          if (large) atExtraLarge(fixture);
+          const before = stand();
+          expect(before.group.width).withContext('the group at its 320px cap').toBe(320);
+          expect(el().querySelector('.type-toggle-container .verify-flag')).toBeNull();
 
-        component.scanFieldConfidence.set({ type: 0.5 });
-        fixture.detectChanges();
+          component.scanFieldConfidence.set({ type: 0.5 });
+          fixture.detectChanges();
 
-        const flag = el().querySelector('mat-button-toggle.mat-button-toggle-checked .verify-flag') as HTMLElement | null;
-        expect(flag).withContext('the flag stands in the checked segment').not.toBeNull();
-        const after = stand();
-        expect(after.group.left).withContext('the group, left').toBeCloseTo(before.group.left, 1);
-        expect(after.group.width).withContext('the group, width').toBeCloseTo(before.group.width, 1);
-        expect(after.label.left).withContext("the checked segment's label, left").toBeCloseTo(before.label.left, 1);
-        expect(after.label.width).withContext("the checked segment's label, width").toBeCloseTo(before.label.width, 1);
-        if (flag) {
-          const drawn = flag.getBoundingClientRect();
-          expect(drawn.left).withContext('the flag, left of the group').toBeGreaterThanOrEqual(after.group.left);
-          expect(drawn.right).withContext('the flag, right of the group').toBeLessThanOrEqual(after.group.right);
-          expect(drawn.top).withContext('the flag, top of the group').toBeGreaterThanOrEqual(after.group.top);
-          expect(drawn.bottom).withContext('the flag, bottom of the group').toBeLessThanOrEqual(after.group.bottom);
-        }
+          const flag = el().querySelector('mat-button-toggle.mat-button-toggle-checked .verify-flag') as HTMLElement | null;
+          expect(flag).withContext('the flag stands in the checked segment').not.toBeNull();
+          const after = stand();
+          expect(after.group.left).withContext('the group, left').toBeCloseTo(before.group.left, 1);
+          expect(after.group.width).withContext('the group, width').toBeCloseTo(before.group.width, 1);
+          expect(after.label.left).withContext("the checked segment's label, left").toBeCloseTo(before.label.left, 1);
+          expect(after.label.width).withContext("the checked segment's label, width").toBeCloseTo(before.label.width, 1);
+          if (flag) {
+            const drawn = flag.getBoundingClientRect();
+            expect(drawn.left).withContext('the flag, left of the group').toBeGreaterThanOrEqual(after.group.left);
+            expect(drawn.right).withContext('the flag, right of the group').toBeLessThanOrEqual(after.group.right);
+            expect(drawn.top).withContext('the flag, top of the group').toBeGreaterThanOrEqual(after.group.top);
+            expect(drawn.bottom).withContext('the flag, bottom of the group').toBeLessThanOrEqual(after.group.bottom);
+          }
+        });
+      }
+    }
+  });
+
+  describe('its glyphs beside words, as the text size grows (real template)', () => {
+    /** The form with the scan doubting its type, amount and date, and both offers shown: every state that draws one of the glyphs. */
+    function renderDoubtedWithBothOffers(): void {
+      render();
+      component.scanFieldConfidence.set({ type: 0.2, amount: 0.2, date: 0.2 });
+      component.suggestedCurrency.set({ code: 'EUR', reason: 'receipt' } as never);
+      component.suggestedCoordinates.set({ lat: 3, lng: 4 });
+      fixture.detectChanges();
+    }
+
+    const fieldFlag = (name: string) => field(name).closest('mat-form-field')?.querySelector<HTMLElement>('.verify-flag') ?? null;
+    const fieldBox = (glyph: HTMLElement) => glyph.closest('.mat-mdc-text-field-wrapper') as HTMLElement;
+    const dismissGlyph = (index: number) =>
+      el().querySelectorAll<HTMLElement>('.ai-suggestion-container .suggestion-dismiss .mat-icon')[index] ?? null;
+    const dismissButton = (glyph: HTMLElement) => glyph.closest('.suggestion-dismiss') as HTMLElement;
+
+    const glyphs = [
+      { name: "the amount field's verify flag", size: 16, large: 20.8, holder: "the field's box", find: () => fieldFlag('amount'), holderOf: fieldBox },
+      { name: "the date field's verify flag", size: 16, large: 20.8, holder: "the field's box", find: () => fieldFlag('date'), holderOf: fieldBox },
+      { name: "the currency offer's dismiss glyph", size: 18, large: 23.4, holder: 'its button', find: () => dismissGlyph(0), holderOf: dismissButton },
+      { name: "the location offer's dismiss glyph", size: 18, large: 23.4, holder: 'its button', find: () => dismissGlyph(1), holderOf: dismissButton },
+    ] as const;
+
+    for (const { name, size, large, holder, find, holderOf } of glyphs) {
+      it(`draws ${name} in a square of ${size}px at the default text size and of ${large}px, 1.3 times it, at Extra large, whole inside ${holder}`, () => {
+        renderDoubtedWithBothOffers();
+        const glyph = find();
+        expect(glyph).withContext(name).not.toBeNull();
+        if (!glyph) return;
+        const atDefault = overflowOf(holderOf(glyph));
+        expectGlyphSquare(glyph, size, 'default text size');
+
+        atExtraLarge(fixture);
+
+        expect(large / size).withContext('the two sizes this case holds, one against the other').toBeCloseTo(1.3, 5);
+        expectGlyphSquare(glyph, large, 'Extra large');
+        expectIconHeld(holderOf(glyph), glyph, 'Extra large', atDefault);
       });
     }
+
+    it("draws the checked type segment's verify flag in the box of the glyph it stands in for, which is the other segment's glyph's box, at the default text size and at Extra large, whole inside its segment", () => {
+      render();
+      const segment = () => el().querySelector('mat-button-toggle.mat-button-toggle-checked') as HTMLElement;
+      const otherGlyph = () => el().querySelector('mat-button-toggle:not(.mat-button-toggle-checked) mat-icon') as HTMLElement;
+      const doubtType = (doubted: boolean) => {
+        component.scanFieldConfidence.set(doubted ? { type: 0.2 } : null);
+        fixture.detectChanges();
+      };
+      const textSizes = [
+        { size: 'default text size', grow: () => undefined },
+        { size: 'Extra large', grow: () => atExtraLarge(fixture) },
+      ];
+
+      for (const { size, grow } of textSizes) {
+        doubtType(false);
+        grow();
+        const replaced = segment().querySelector('mat-icon') as HTMLElement;
+        expect(replaced.classList).withContext(`${size}: the checked segment's own glyph, before the flag`).not.toContain('verify-flag');
+        const stoodInFor = iconBox(replaced);
+        const atRest = overflowOf(segment());
+
+        doubtType(true);
+
+        const flag = segment().querySelector<HTMLElement>('.verify-flag');
+        expect(flag).withContext(`${size}: the flag stands in the checked segment`).not.toBeNull();
+        if (!flag) return;
+        expect(iconBox(flag)).withContext(`${size}: the flag's box against the box of the glyph it replaced`).toEqual(stoodInFor);
+        expect(iconBox(flag)).withContext(`${size}: the flag's box against the other segment's glyph's`).toEqual(iconBox(otherGlyph()));
+        expectGlyphSquare(flag, stoodInFor.fontSize, size);
+        expectIconHeld(segment(), flag, size, atRest);
+      }
+    });
+
+    it("keeps each offer's dismiss its 32px square at Extra large, the glyph whole in its middle", () => {
+      renderDoubtedWithBothOffers();
+      const buttons = Array.from(el().querySelectorAll<HTMLElement>('.ai-suggestion-container .suggestion-dismiss'));
+      expect(buttons.length).withContext('both offers shown').toBe(2);
+      const atDefault = buttons.map(button => overflowOf(button));
+
+      atExtraLarge(fixture);
+
+      buttons.forEach((button, index) => {
+        const name = `${button.getAttribute('aria-label')}, Extra large`;
+        const glyph = button.querySelector('.mat-icon') as HTMLElement;
+        const box = button.getBoundingClientRect();
+        expect([box.width, box.height]).withContext(`${name}: the button's box, px`).toEqual([32, 32]);
+        expectIconHeld(button, glyph, name, atDefault[index]);
+        expectIconCentred(button, glyph, name);
+      });
+    });
   });
 
   describe('the Shared with control', () => {

@@ -746,6 +746,11 @@ the hide running on a frame callback in a pane whose frames were throttled:
   wheel down took the header away.
 - At 1024 it never hid, at a scroll of 500 or 1500.
 
+*The class these readings name is `scrolled-away` since
+[0243](0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md):
+`hidden` is also the name of the global stylesheet's `display: none`
+utility. Focus entering the header brings it back as it did.*
+
 Not driven: a real tap, since the pane's clicks are a mouse's; the
 drawer's focus restore to *Toggle sidebar*; and the Shift+Tab from the
 page's first control.
@@ -914,6 +919,11 @@ and the calendar button still named *Select Month* with *Oct 2026* chosen
 - **The tooltip focus opens on the returning header covers its button**,
   placed while the header was still off screen: drafted for filing as
   [F56](../ui-audit/ledger-2026-11.md#f56-the-tooltip-focus-opens-on-the-returning-phone-header-covers-the-button-it-names).
+  *Closed by
+  [0243](0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md):
+  the header's three tooltips are held shut from the moment it leaves
+  until its slide back has ended, and the one whose button holds keyboard
+  focus is opened then, below its button.*
 
 ### The focus indicator
 
@@ -943,6 +953,12 @@ and the calendar button still named *Select Month* with *Oct 2026* chosen
 - **The filters' Custom pickers hang from hidden inputs**, as the period
   selector's did before the audit moved them: filed as
   [F32](../ui-audit/ledger-2026-11.md#f32-the-filters-custom-pickers-hang-from-a-hidden-input).
+  *Closed by
+  [0242](0242-a-picker-opens-against-the-control-its-menu-hangs-from-on-the-filters-too.md):
+  the three inputs lie unseen in Custom's own box, under the rules the
+  period selector's two lie under, now one partial of two mixins, so each
+  picker opens under Custom, from its left edge where the window has the
+  room.*
 - **A mouse click on a menu entry is not driven**; the cases and the journey
   open each picker by keys. The trigger's focus origin after Material's
   restore was not read.

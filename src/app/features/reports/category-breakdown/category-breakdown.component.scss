@@ -65,10 +65,11 @@
     .mat-expansion-panel-header {
       position: relative;
       padding: 4px 12px;
+      height: auto;
       min-height: 48px;
 
-      &:not(.mat-expanded) {
-        height: auto;
+      &.mat-expanded {
+        min-height: var(--mat-expansion-header-expanded-state-height, 64px);
       }
     }
 

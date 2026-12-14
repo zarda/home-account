@@ -42,20 +42,21 @@
             [color]="categoryColor(group.categoryId)"
           />
 
-          <div class="row-text">
-            <span class="row-label">{{ group.label }}</span>
-            <span class="row-meta">
-              {{ cadenceLabel(group) }}
-              &middot;
-              {{ 'insights.occurrences' | translate:{ count: group.occurrenceCount } }}
-              @if (group.priceIncreased) {
-                <span class="row-flag">
-                  <mat-icon>trending_up</mat-icon>
-                  {{ 'insights.priceIncreased' | translate }}
-                </span>
-              }
-            </span>
-          </div>
+          @if (canExpand(group)) {
+            <button
+              type="button"
+              class="row-text"
+              (click)="toggle(group)"
+              [attr.aria-expanded]="isExpanded(group)"
+            >
+              <mat-icon class="row-chevron" aria-hidden="true">{{ isExpanded(group) ? 'expand_less' : 'expand_more' }}</mat-icon>
+              <ng-container [ngTemplateOutlet]="words" [ngTemplateOutletContext]="{ group: group }" />
+            </button>
+          } @else {
+            <div class="row-text">
+              <ng-container [ngTemplateOutlet]="words" [ngTemplateOutletContext]="{ group: group }" />
+            </div>
+          }
 
           <div class="row-amount">
             <span class="row-monthly">
@@ -76,18 +77,6 @@
               <mat-icon>add_task</mat-icon>
             </button>
           }
-
-          @if (canExpand(group)) {
-            <button
-              mat-icon-button
-              class="row-toggle"
-              (click)="toggle(group)"
-              [attr.aria-expanded]="isExpanded(group)"
-              [attr.aria-label]="'insights.showTransactionsFor' | translate: { name: group.label }"
-            >
-              <mat-icon>{{ isExpanded(group) ? 'expand_less' : 'expand_more' }}</mat-icon>
-            </button>
-          }
         </div>
 
         @if (isExpanded(group)) {
@@ -99,4 +88,19 @@
       </div>
     }
   </div>
+</ng-template>
+
+<ng-template #words let-group="group">
+  <span class="row-label">{{ group.label }}</span>
+  <span class="row-meta">
+    {{ cadenceLabel(group) }}
+    &middot;
+    {{ 'insights.occurrences' | translate:{ count: group.occurrenceCount } }}
+    @if (group.priceIncreased) {
+      <span class="row-flag">
+        <mat-icon>trending_up</mat-icon>
+        {{ 'insights.priceIncreased' | translate }}
+      </span>
+    }
+  </span>
 </ng-template>

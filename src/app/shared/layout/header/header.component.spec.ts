@@ -16,11 +16,14 @@ import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcu
 import { APP_BREAKPOINTS, AppBreakpointName } from '../../../core/layout/breakpoints';
 import {
   AUDIT_SCHEMES,
+  afterTwoFrames,
   createTranslationStub,
   expectIndicatorInEveryPalette,
   provideNoMotion,
   provideNoPendingDelete,
   runAxe,
+  settleAnimations,
+  styleRules,
   summarizeViolations,
   withTheme,
 } from '../../../core/services/testing';
@@ -102,6 +105,22 @@ describe('HeaderComponent', () => {
     expect(component.isHidden).toBeFalse();
     component.isVisible.set(false);
     expect(component.isHidden).toBeTrue();
+  });
+
+  it('holds its tooltips from the moment it leaves, and still while it is on its way back', () => {
+    expect(component.tooltipsHeld()).withContext('on screen, never moved').toBeFalse();
+
+    component.isVisible.set(false);
+    expect(component.tooltipsHeld()).withContext('off screen').toBeTrue();
+
+    component.isVisible.set(true);
+    expect(component.tooltipsHeld()).withContext('asked back, nothing yet at rest').toBeTrue();
+  });
+
+  it('holds its tooltips when it is first read off screen', () => {
+    component.isVisible.set(false);
+
+    expect(component.tooltipsHeld()).toBeTrue();
   });
 
   it('resets visibility on navigation end', () => {
@@ -213,7 +232,7 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
   /** Whether the header is on screen, read from the host class its stylesheet moves it off screen by. */
   function shown(): boolean {
     fixture.detectChanges();
-    return !host().classList.contains('hidden');
+    return !host().classList.contains('scrolled-away');
   }
 
   /** The page's scroll as the header reads it: its frame, run as the existing cases run it. */
@@ -240,18 +259,6 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     TestBed.inject(FocusMonitor).focusVia(target, 'touch', noIndicator);
     expect(document.activeElement).withContext('focus took').toBe(target);
     expect(target.matches(':focus-visible')).withContext('no focus indicator, as after a tap').toBeFalse();
-  }
-
-  /**
-   * Karma links styles.css in the body, after the component's own sheet in the head, so Tailwind's
-   * `.hidden` (display: none) beats the header's `:host { display: block }` here, and no focus could
-   * enter a header the scroll took off screen. The build links styles.css in the head, before the
-   * component's sheet, and the app's header stays laid out while it is off screen: the second browser
-   * run read it at translateY(-64px), the User menu focused at y -52. The host's own display, set
-   * inline, gives this page the app's cascade.
-   */
-  function layOutAsTheAppDoes(): void {
-    host().style.display = 'block';
   }
 
   beforeEach(async () => {
@@ -289,7 +296,6 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     fixture = TestBed.createComponent(HeaderComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-    layOutAsTheAppDoes();
 
     scrollTo(200);
     expect(shown()).withContext('a phone scrolled down past 64px takes the header off screen').toBeFalse();
@@ -298,6 +304,39 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
   afterEach(() => {
     (document.activeElement as HTMLElement | null)?.blur();
     document.querySelectorAll('.main-container').forEach(el => el.remove());
+  });
+
+  it('is marked off screen by a class of its own, scrolled-away, and never by hidden, the name of a display utility', () => {
+    expect(host().classList.contains('scrolled-away')).withContext('scrolled-away, off screen').toBeTrue();
+    expect(host().classList.contains('hidden')).withContext('hidden, off screen').toBeFalse();
+
+    focus(control('.menu-button'));
+    fixture.detectChanges();
+    expect(host().classList.contains('scrolled-away')).withContext('scrolled-away, back on screen').toBeFalse();
+    expect(host().classList.contains('hidden')).withContext('hidden, back on screen').toBeFalse();
+  });
+
+  it('stays laid out off screen with no inline style, its display block on a page whose global stylesheet answers the name hidden with display: none', () => {
+    const utility = document.createElement('div');
+    utility.className = 'hidden';
+    document.body.appendChild(utility);
+    const utilityDisplay = getComputedStyle(utility).display;
+    utility.remove();
+    expect(utilityDisplay).withContext("the display the page's global stylesheet gives an element whose class is the word hidden").toBe('none');
+
+    expect(host().getAttribute('style')).withContext("the host's inline style").toBeNull();
+    expect(getComputedStyle(host()).display).withContext("the off-screen host's computed display").toBe('block');
+  });
+
+  it("is moved off screen by a rule of its own stylesheet, the page's only rule for scrolled-away", () => {
+    const naming = styleRules()
+      .map(({ rule }) => rule.selectorText)
+      .filter(selector => selector.includes('scrolled-away'));
+
+    expect(naming.length).withContext('rules that name scrolled-away').toBeGreaterThan(0);
+    expect(naming.filter(selector => !/^\.scrolled-away\[_nghost-[^\]]+\]$/.test(selector)))
+      .withContext("rules that name scrolled-away outside the header's own host selector")
+      .toEqual([]);
   });
 
   it('comes back on screen when keyboard focus enters it', () => {
@@ -334,6 +373,208 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
 
     scrollTo(300);
     expect(shown()).withContext('an upward scroll brings it back').toBeTrue();
+  });
+
+  describe('and the tooltip of the control focus lands on', () => {
+    const TOOLTIPPED = [
+      ['Toggle sidebar', '.menu-button', 'common.toggleSidebar'],
+      ['Command Palette', '.palette-button', 'palette.title'],
+      ['Smart Search', '[aria-label="aiSearch.title"]', 'aiSearch.title'],
+    ] as const;
+
+    /** The words of every tooltip the page holds, open or on its way to opening. */
+    const tooltips = () => Array.from(document.querySelectorAll('.mat-mdc-tooltip-surface'), surface => surface.textContent?.trim() ?? '');
+
+    /** Whether each of the three tooltips is disabled, read from the class Material gives a disabled tooltip's button. */
+    const heldShut = () => TOOLTIPPED.map(([, selector]) => control(selector).classList.contains('mat-mdc-tooltip-disabled'));
+
+    /** The header's slide: the transitions the host holds on its transform. */
+    const slides = () =>
+      host().getAnimations().filter((animation): animation is CSSTransition => animation instanceof CSSTransition && animation.transitionProperty === 'transform');
+
+    /**
+     * Stops the header's slide half-way and gives two frames, so a reading taken while it runs does not
+     * race its 0.3s, and a tooltip opening on a timer of its own has had its turn.
+     */
+    async function holdSlideHalfWay(): Promise<void> {
+      const running = slides();
+      expect(running.length).withContext('the slide back, running').toBe(1);
+      for (const slide of running) {
+        slide.pause();
+        slide.currentTime = Number(slide.effect?.getComputedTiming().duration) / 2;
+      }
+      await afterTwoFrames();
+      const { top, bottom } = host().getBoundingClientRect();
+      expect(top).withContext("the header's top, its slide held half-way").toBeLessThan(0);
+      expect(bottom).withContext("the header's foot, its slide held half-way").toBeGreaterThan(0);
+    }
+
+    /**
+     * Ends every transition in the page as the clock would, then gives the frames its `transitionend`,
+     * the render that answers it and the tooltip's own timer take.
+     */
+    async function endSlide(): Promise<void> {
+      settleAnimations(document);
+      await afterTwoFrames();
+      await afterTwoFrames();
+    }
+
+    /** Reads the one open tooltip against `button`: its surface below the button's foot, and the button on top at its own centre. */
+    function expectTooltipBelow(button: HTMLElement, words: string): void {
+      expect(tooltips()).withContext('the tooltips open').toEqual([words]);
+      const surface = document.querySelector('.mat-mdc-tooltip-surface');
+      const box = button.getBoundingClientRect();
+      const tip = surface?.getBoundingClientRect();
+      expect(box.top).withContext("the button's top, the header back on screen").toBeGreaterThanOrEqual(0);
+      expect(tip?.height).withContext("the tooltip's height").toBeGreaterThan(0);
+      expect(tip?.top).withContext(`the tooltip's top against its button's foot at ${box.bottom}`).toBeGreaterThanOrEqual(box.bottom);
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      expect(button.contains(hit))
+        .withContext(`the element at the button's centre is the button or its content, and it is ${hit?.className}`)
+        .toBeTrue();
+    }
+
+    beforeEach(async () => {
+      fixture.autoDetectChanges();
+      await endSlide();
+      expect(host().getBoundingClientRect().bottom).withContext("the header's foot, its slide away ended").toBeLessThanOrEqual(0);
+    });
+
+    for (const [name, selector, words] of TOOLTIPPED) {
+      it(`keeps the tooltip of ${name} shut while the header slides back, and opens it below its button once the slide has ended, the button answering a hit test at its centre`, async () => {
+        const button = control(selector);
+        expect(heldShut()).withContext('the three tooltips disabled, the header away').toEqual([true, true, true]);
+
+        focus(button);
+        await holdSlideHalfWay();
+        expect(tooltips()).withContext('the tooltips open, the slide held half-way').toEqual([]);
+        expect(heldShut()).withContext('the three tooltips disabled, the slide held half-way').toEqual([true, true, true]);
+
+        await endSlide();
+        expect(host().getBoundingClientRect().top).withContext("the header's top, its slide ended").toBe(0);
+        expect(heldShut()).withContext('the three tooltips disabled, the header at rest').toEqual([false, false, false]);
+        expectTooltipBelow(button, words);
+      });
+    }
+
+    it("opens the tooltip below its button with no slide to wait for when the host's transition is off, and no transitionend comes", async () => {
+      host().style.transition = 'none';
+      let ends = 0;
+      host().addEventListener('transitionend', () => (ends += 1));
+      const button = control('.menu-button');
+      expect(heldShut()).withContext('the three tooltips disabled, the header away').toEqual([true, true, true]);
+
+      focus(button);
+      expect(slides().length).withContext('slides running').toBe(0);
+      await afterTwoFrames();
+      await afterTwoFrames();
+
+      expect(ends).withContext('transitionend events on the host').toBe(0);
+      expect(heldShut()).withContext('the three tooltips disabled, the header at rest').toEqual([false, false, false]);
+      expectTooltipBelow(button, 'common.toggleSidebar');
+    });
+
+    it("opens the tooltip below its button under the app's reduced-motion class, whose 0.01ms slide still comes to rest", async () => {
+      const root = document.documentElement;
+      root.classList.add('reduced-motion');
+      try {
+        const button = control('.palette-button');
+        expect(parseFloat(getComputedStyle(host()).transitionDuration))
+          .withContext("the host's transition, in seconds, under the reduced-motion class")
+          .toBeLessThan(0.001);
+
+        focus(button);
+        await afterTwoFrames();
+        await afterTwoFrames();
+
+        expect(host().getBoundingClientRect().top).withContext("the header's top, its slide ended").toBe(0);
+        expect(heldShut()).withContext('the three tooltips disabled, the header at rest').toEqual([false, false, false]);
+        expectTooltipBelow(button, 'palette.title');
+      } finally {
+        root.classList.remove('reduced-motion');
+      }
+    });
+
+    it("stays shut for a dispatched transitionend that is not the header's own slide: one from inside the header, for transform or for opacity, or the host's for another property, while the header is away and while it slides back", async () => {
+      const button = control('.menu-button');
+      const ripple = button.querySelector('.mat-mdc-button-persistent-ripple') as HTMLElement;
+      const end = (target: Element, propertyName: string) =>
+        target.dispatchEvent(new TransitionEvent('transitionend', { propertyName, bubbles: true }));
+      expect(ripple).withContext("the button's ripple surface").not.toBeNull();
+
+      end(button, 'transform');
+      end(ripple, 'opacity');
+      await afterTwoFrames();
+      expect(heldShut()).withContext('the three tooltips disabled, the header away').toEqual([true, true, true]);
+
+      focus(button);
+      await holdSlideHalfWay();
+      end(button, 'transform');
+      end(ripple, 'opacity');
+      end(host(), 'opacity');
+      await afterTwoFrames();
+      await afterTwoFrames();
+      expect(tooltips()).withContext('the tooltips open, the slide held half-way').toEqual([]);
+      expect(heldShut()).withContext('the three tooltips disabled, the slide held half-way').toEqual([true, true, true]);
+
+      await endSlide();
+      expectTooltipBelow(button, 'common.toggleSidebar');
+    });
+
+    it('stays shut when the header leaves again before its slide back has ended, through the end of the slide that takes it away', async () => {
+      const slidesEnded: string[] = [];
+      host().addEventListener('transitionend', event => {
+        if (event.target === host()) slidesEnded.push(event.propertyName);
+      });
+
+      focus(control('.menu-button'));
+      await holdSlideHalfWay();
+      focus(pageControl);
+      scrollTo(400);
+      expect(shown()).withContext('focus back on the page, scrolled down to 400').toBeFalse();
+
+      await endSlide();
+      expect(slidesEnded).withContext("the host's own transitions that ended").toEqual(['transform']);
+      expect(host().getBoundingClientRect().bottom).withContext("the header's foot, its slide away ended").toBeLessThanOrEqual(0);
+      expect(tooltips()).withContext('the tooltips open').toEqual([]);
+      expect(heldShut()).withContext('the three tooltips disabled, the header away again').toEqual([true, true, true]);
+    });
+
+    it('stays shut when the slide that took the header away ends, by a dispatched transitionend, after focus has asked for the header back and before the render that brings it back, as when the app coalesces the change detection an event starts', async () => {
+      fixture.autoDetectChanges(false);
+      const button = control('.menu-button');
+
+      focus(button);
+      expect(component.isVisible()).withContext('the header, asked back').toBeTrue();
+      expect(host().classList.contains('scrolled-away')).withContext('the off-screen class, the render still to come').toBeTrue();
+      host().dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'transform', bubbles: true }));
+      expect(component.tooltipsHeld()).withContext('the tooltips held, the slide away ended and the render still to come').toBeTrue();
+
+      fixture.autoDetectChanges();
+      await holdSlideHalfWay();
+      expect(tooltips()).withContext('the tooltips open, the slide held half-way').toEqual([]);
+      expect(heldShut()).withContext('the three tooltips disabled, the slide held half-way').toEqual([true, true, true]);
+
+      await endSlide();
+      expectTooltipBelow(button, 'common.toggleSidebar');
+    });
+
+    it('stops listening for the end of a slide once it is destroyed', () => {
+      const removed = spyOn(host(), 'removeEventListener').and.callThrough();
+
+      fixture.destroy();
+
+      expect(removed).toHaveBeenCalledWith('transitionend', jasmine.any(Function));
+    });
+
+    it('opens no tooltip once the header rests for focus a tap handed to a control, which shows no indicator (pin)', async () => {
+      focusAsAfterATap(control('.menu-button'));
+      await endSlide();
+
+      expect(host().getBoundingClientRect().top).withContext("the header's top, its slide ended").toBe(0);
+      expect(heldShut()).withContext('the three tooltips disabled, the header at rest').toEqual([false, false, false]);
+      expect(tooltips()).withContext('the tooltips open').toEqual([]);
+    });
   });
 });
 
@@ -385,6 +626,40 @@ describe('HeaderComponent, through its own template', () => {
     fixture = TestBed.createComponent(HeaderComponent);
     component = fixture.componentInstance;
   });
+
+  for (const [name, selector, words] of [
+    ['Toggle sidebar', '.menu-button', 'common.toggleSidebar'],
+    ['Command Palette', '.palette-button', 'palette.title'],
+    ['Smart Search', '[aria-label="aiSearch.title"]', 'aiSearch.title'],
+  ] as const) {
+    it(`opens the tooltip of ${name} below its button on keyboard focus and on hover, in a header that never left the screen (pin)`, async () => {
+      fixture.autoDetectChanges();
+      const button = el().querySelector(selector) as HTMLButtonElement;
+      const tooltips = () => Array.from(document.querySelectorAll('.mat-mdc-tooltip-surface'), surface => surface.textContent?.trim() ?? '');
+      const expectBelow = (door: string) => {
+        expect(tooltips()).withContext(`the tooltips open, ${door}`).toEqual([words]);
+        const tip = (document.querySelector('.mat-mdc-tooltip-surface') as HTMLElement).getBoundingClientRect();
+        expect(tip.height).withContext(`the tooltip's height, ${door}`).toBeGreaterThan(0);
+        expect(tip.top).withContext(`the tooltip's top against its button's foot, ${door}`).toBeGreaterThanOrEqual(button.getBoundingClientRect().bottom);
+      };
+      expect(button.classList.contains('mat-mdc-tooltip-disabled')).withContext('the tooltip disabled').toBeFalse();
+
+      TestBed.inject(FocusMonitor).focusVia(button, 'keyboard');
+      await afterTwoFrames();
+      await afterTwoFrames();
+      expectBelow('on keyboard focus');
+
+      button.blur();
+      await afterTwoFrames();
+      await afterTwoFrames();
+      expect(tooltips()).withContext('the tooltips open, focus gone').toEqual([]);
+
+      button.dispatchEvent(new MouseEvent('mouseenter'));
+      await afterTwoFrames();
+      await afterTwoFrames();
+      expectBelow('on hover');
+    });
+  }
 
   it('names the app and labels its two always-present controls', () => {
     fixture.detectChanges();

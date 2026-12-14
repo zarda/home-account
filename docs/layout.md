@@ -6,15 +6,23 @@ share. A dialog takes one of six named sizes and is the window's width on a
 phone. A toggle group in a narrow row tightens by one shared rule, and the
 bottom bar shares a narrow window by its words.
 
-Why each rule is the rule, and what was turned down, is in four records:
+Why each rule is the rule, and what was turned down, is in eight records:
 [ADR 0210](ADR/0210-a-destructive-button-takes-the-error-role-mapped-once-in-the-theme.md)
 (the destructive colour),
 [ADR 0211](ADR/0211-a-dialog-is-the-phones-width-and-above-it-takes-a-named-size-from-one-config.md)
 (dialog sizes),
 [ADR 0212](ADR/0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md)
-(the page frame, the title, the totals and the category manager) and
+(the page frame, the title, the totals and the category manager),
 [ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)
-(toggle rows, the period strip and the bar). What the app does when content
+(toggle rows, the period strip and the bar),
+[ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md)
+(the notice above the bar),
+[ADR 0238](ADR/0238-a-page-headers-text-takes-its-rows-free-width-and-its-title-keeps-its-own.md)
+(the widths inside the page title),
+[ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md)
+(the bar's pill as the text grows) and
+[ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md)
+(the phone header's off-screen class). What the app does when content
 does not fit is [ui-overflow.md](ui-overflow.md); how a spec measures a
 width is [testing.md](testing.md); colour and forced colours are
 [accessibility.md](accessibility.md). This document is the part you need
@@ -104,6 +112,34 @@ its own `h1`.
 </app-page-header>
 ```
 
+The title row (`.page-header-main`) and the text block in it
+(`.page-header-text`) take the free width of the header's row: the whole row
+where a page projects no actions, and what a leading control, the actions
+and the gaps between them leave where it projects them. Both grow from a
+base size of `auto` (`flex: 1 1 auto`), so the row breaks on its content as
+it did: actions that fit beside the words stay on the row, and go under
+them, at the row's start, when they do not. The text block may be narrower
+than its longest word (`min-width: 0`), so a title of one long word widens
+neither the block nor what a page projects under it.
+
+The text block is a column whose children start at its start
+(`align-items: flex-start`), so **the title, the subtitle and a line a page
+projects under them are each as wide as their own words**, and wrap at the
+block's width. The `h1` holds the title and its suffix, so its box, and the
+focus ring a page shows on arrival
+([accessibility.md](accessibility.md#arriving-at-a-page-says-its-name-and-focuses-its-heading)),
+ends with the title's last word, or with the count on Transactions, not
+with a wider subtitle under it. **A block a page projects under the title
+gets the block's width only by asking for it**, with `align-self: stretch`;
+one that does not ask is as wide as its content. The household switcher
+alone asks, and is as wide as the column under the header up to its own
+28rem ([household.md](household.md#several-households-and-the-switcher),
+[ADR 0238](ADR/0238-a-page-headers-text-takes-its-rows-free-width-and-its-title-keeps-its-own.md)).
+On the dashboard from 600px and on Reports from 768px the page puts
+`.header-section`, a flex row from that width, on the header's host, and
+the header is an item of it that does not grow, so it may have no free
+width to take; no case lays either page's header out.
+
 A Material card with a `mat-card-avatar` has its title's line height set to
 `normal` by Material's own rule
 (`.mat-mdc-card-avatar ~ .mat-mdc-card-header-text .mat-mdc-card-title`).
@@ -115,7 +151,18 @@ to the page header's `h1` in size, weight and colour, the back button ahead
 of it and the subtitle under it, and `/ai`'s card titles to a plain card's
 28px line height; and, on the emulators, by the walk in `app.smoke.spec.ts`,
 which holds every page it opens to one `h1` whose row starts where the
-dashboard's does, in the dashboard's size, weight and colour.
+dashboard's does, in the dashboard's size, weight and colour. The widths
+are held by `page-header.component.spec.ts`, *PageHeaderComponent, in its
+row*: in a 320px and a 688px row the text block as wide as the row, or as
+what a leading control and the actions leave of it, the title, the subtitle
+and a projected line each as wide as their own words, a projected block
+that asks for the width as wide as the row up to its 28rem, and the
+header as tall as it was; and in a 320px row a long title wrapping inside
+the row, a title of one word the row cannot hold widening nothing, and the
+row breaking a pixel either side of where the words, the gap and the
+actions fit. `household.component.spec.ts`, *the switcher against its
+column, in each language's own words*, holds the switcher to its column in
+en, ja and tc.
 
 ## Pages that pad inside themselves
 
@@ -349,6 +396,51 @@ scroller, the scroller taking all its room and the group's end reached by
 scrolling. The case chooses between the two by what it measures, not by the
 language: English at 1.3 scrolls in the pinned face and fits in the app's.
 
+## The header on a phone
+
+The app's header (`src/app/shared/layout/header`) is fixed to the top of the
+window, 64px tall plus the top inset. Under 600px a downward scroll of the
+page past 64px takes it off screen, and an upward scroll, the top of the
+page, a navigation or keyboard focus entering it brings it back. From 600px
+it never leaves
+([ADR 0136](ADR/0136-the-shell-paints-the-status-bar-band-and-the-header-may-leave.md)).
+
+- **The class that marks it off screen is `scrolled-away`.** The host
+  carries it while the header is away (`SCROLLED_AWAY` in
+  `header.component.ts`), and under that class the header's own stylesheet
+  moves the host up by its own height, `transform: translateY(-100%)`.
+- **The name is the header's own, and no utility has it.** The class was
+  `hidden`, which is also the name of Tailwind's `display: none` utility in
+  the global stylesheet. Angular compiles `:host` to an attribute selector,
+  which weighs what one class does, so the utility tied with the host's own
+  `display: block` and the sheet that came later won: the built app, which
+  links the global sheet first, laid the off-screen header out, and a page
+  that links it last, as Karma's does
+  ([testing.md](testing.md#the-page-a-spec-starts-on)), took it out of
+  layout. The global sheet holds no rule for the new name, so the header is
+  laid out off screen whichever sheet comes later.
+- **It leaves by a slide, and stays laid out.** The host's
+  `transition: transform 0.3s ease-in-out` carries it out and back, 0.01ms
+  under reduced motion, and off screen it keeps its box, moved up by its
+  own height, so its controls can still take focus.
+- **Its tooltips wait for the slide back to end.** The three tooltips, on
+  *Toggle sidebar*, *Command Palette* and *Smart Search*, are held shut
+  from the moment the header leaves until it rests, since a tooltip opened
+  before then is placed where its button stood off screen; the one whose
+  button holds keyboard focus then opens below it
+  ([accessibility.md](accessibility.md#the-phone-header-comes-back-for-keyboard-focus-and-its-tooltips-wait-for-it-to-rest)).
+
+**Enforced by** `header.component.spec.ts`, *HeaderComponent, keyboard
+focus inside the phone header a downward scroll took off screen*: *is
+marked off screen by a class of its own, scrolled-away, and never by
+hidden, the name of a display utility*; *stays laid out off screen with no
+inline style, its display block on a page whose global stylesheet answers
+the name hidden with display: none*; and *is moved off screen by a rule of
+its own stylesheet, the page's only rule for scrolled-away*
+([ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md)).
+`stylesheet:check` still records `.hidden` among the class selectors
+Tailwind's layer ships, and holds no `scrolled-away`.
+
 ## The bottom bar
 
 The bar (`bottom-nav.component.scss`) holds four links and *Add*. *Add* is a
@@ -367,14 +459,88 @@ The bar (`bottom-nav.component.scss`) holds four links and *Add*. *Add* is a
 A label too long for the bar even then takes a shorter word, not a wrap
 ([ui-overflow.md](ui-overflow.md#using-appfittext)).
 
+**A link's pill grows taller with the text, and no wider.** A link is a
+column of the pill its glyph stands in (`.icon-pill`), a 2px gap and its
+label, 52px tall in a bar of 64px. The pill is 48px wide and `1.625rem`
+tall round a glyph of `1.375rem`: 48 by 26px round a 22px glyph at the
+default text size, and 48 by 33.8px round a 28.6px glyph at Extra large,
+where a pill of 26px would have been outgrown. The link and the bar do not
+grow, and across the bar nothing changes: in a 320px window four pills of
+48px, their links' 4px of padding each, *Add* at 48px and the bar's 16px
+come to 272px at both sizes. Read in Karma with Verdana pinned, at Extra
+large a ja or tc link is full: the pill, the gap and the 15.6px label take
+51.39px of its 52px, with 0.3px to spare above and as much below; in en the
+label is fitted to 12.0 to 12.14px and 2.0 to 2.1px stand above and below.
+A taller pill or label line would not overflow the link: the link is a flex
+column, which flattens the pill, so the cases pin the pill's height
+([ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md);
+[accessibility.md](accessibility.md#font-size-is-a-variable-not-a-class)).
+
 **Enforced by** `bottom-nav.overflow.spec.ts`, *at the narrowest bar the
 decision promises to hold*: in en, ja and tc at text size 1.3, in the
 narrowest bar the labels allow (worked out from the labels in the pinned
 face, never under 320px), *Add* 48 by 48 and round, every label on one line
 at 12px or more inside its link, no sideways scroll, and a second fit
 changing nothing; *Add* 48 by 48 at 280, 300 and 320px; and four equal links
-at 390px in ja and tc. The bar at a true 320px in PT Sans is the browser
-run's to read.
+at 390px in ja and tc. Six more cases of that describe hold the pill, in
+en, ja and tc at text size 1 and 1.3 in a 320 by 64px bar: the bar 64px
+tall, each pill 48px wide and 26 or 33.8px tall with its 22 or 28.6px glyph
+whole in its middle, each link's pill and label inside its 52px box, and
+four pills and *Add* inside the bar. The bar at a true 320px in PT Sans is
+the browser run's to read.
+
+### The notice above the bar
+
+While the shell shows the bar it marks the page `bottom-nav-shown`, and a
+notice (Material's snack bar, the *Undo* after a delete among them) stands
+8px above the bar: `src/styles.scss` lifts its container by the bar's 64px,
+the safe-area inset and 8px. Three rules there keep the notice inside the
+window
+([ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md)):
+
+- **A cap.** The container is at most the window less Material's two 8px
+  margins, `max-width: calc(100vw - 16px)`, in every window and both of
+  Material's layouts.
+- **A floor that gives way.** Off Material's handset layout the surface
+  keeps Material's 344px, or the cap where the cap is less,
+  `min-width: min(344px, calc(100vw - 16px))`. So the floor only moves in a
+  window under 360px: at 360px and above a notice is as wide as it was.
+- **A long word breaks.** The label takes `overflow-wrap: anywhere`, so a
+  description that is one long word, a URL, breaks at a line's end and
+  leaves the action its room.
+
+In a 320px window, in a spec's pinned face, a notice that names a long URL
+stands from 8 to 312px on four lines, 108px tall, with *Undo* from 240 to
+304px; a short notice is one line, 48px tall, between the same edges. In a
+window 340px wide that Material does not mark as a handset's a short notice
+stands from 8 to 332px, and in one 568px wide and 320px tall, a phone on
+its side, it is 344px wide in the window's middle.
+
+**A tap under the notice's pane reaches the bar wherever the bar shows.**
+The lift is a margin inside the notice's overlay pane, so the pane reaches
+down over the bar: over all of it on a portrait phone, where Material makes
+the pane the window's width, and over its middle items in a window wider
+than it is tall. The pane that holds a notice takes no pointer events while
+the page is marked
+`bottom-nav-shown`
+(`body.bottom-nav-shown .cdk-overlay-pane:has(> .mat-mdc-snack-bar-container)`),
+and the notice's container takes them back, so *Undo* still presses. The
+rule follows the shell's own mark and not Material's handset class, which
+Material sets only on a portrait phone: the shell shows the bar under 600px
+in either orientation. Off the phone, where no bar shows, the pane takes
+taps as it did.
+
+**Enforced by** `main-layout.component.spec.ts`, *MainLayoutComponent, its
+real bottom nav under a notice on a phone*: a tap on each of the bar's tabs
+and on *Add* reaching the bar under a notice, on a portrait phone and in a
+window under 600px that is wider than it is tall, with *Undo* still taking
+its own; a long-URL notice and its *Undo* inside a 320px window, and a
+short one as it stood; the cap and the floor as the stylesheet declares
+them; and both read in a window of their own width, 320, 340, 360 and
+568px, which Karma's window cannot give a `vw`
+([testing.md](testing.md#a-rule-in-vw-is-read-in-a-window-of-its-own)).
+What the notice does for a keyboard is
+[accessibility.md](accessibility.md#nothing-focused-stays-under-the-undo-notice).
 
 ## "A 320px window" in a spec
 

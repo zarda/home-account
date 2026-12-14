@@ -36,16 +36,20 @@ import { CollectionWithMetadata, FirestoreService } from '../../core/services/fi
 import { PwaService } from '../../core/services/pwa.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { RecurringService } from '../../core/services/recurring.service';
-import { TranslationService } from '../../core/services/translation.service';
+import { type SupportedLocale, TranslationService } from '../../core/services/translation.service';
 import {
   PALETTES,
+  catalogTranslator,
   createTranslationStub,
   eachOptionState,
   expectPainted,
   inPalette,
   type OptionState,
+  pinToggleFace,
   provideNoMotion,
   expectStandsAtShellEdge,
+  type TranslationStub,
+  type Translator,
 } from '../../core/services/testing';
 import { planWindow } from '../../core/utils/household-plans.utils';
 import { Household, HouseholdBudget, HouseholdMember, HouseholdMembership } from '../../models';
@@ -1887,6 +1891,93 @@ describe('HouseholdComponent', () => {
         expect(option.scrollWidth).withContext('nothing overflows the choice').toBeLessThanOrEqual(option.clientWidth + 1);
       }
     });
+  });
+
+  describe("the switcher against its column, in each language's own words", () => {
+    /**
+     * Three column widths, the ones the audit read in a 320px, a 375px and a
+     * 1024px window. Since ADR 0212 those windows give the page 280, 335 and
+     * 712px, and the rule held here is the same at any of them. The
+     * switcher stands in the page header's text block, which takes the row's
+     * free width (#611), so the field is as wide as the column the cards
+     * under it fill, up to its 28rem cap, whatever the header's own words
+     * measure. In en those words already made the field as wide as a phone's
+     * column, so en's cases hold what it had; in ja and tc the field was as
+     * wide as its own value, or as the subtitle.
+     */
+    const COLUMNS = [248, 303, 688];
+    let host: HTMLElement;
+
+    beforeEach(() => {
+      host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      pinToggleFace(host);
+      document.body.appendChild(host);
+    });
+
+    afterEach(() => host.remove());
+
+    /** Has the page say everything again in `locale`'s shipped words, as a language switch does. */
+    function speak(locale: SupportedLocale): Translator {
+      const translation = TestBed.inject(TranslationService) as unknown as TranslationStub;
+      translation.t = catalogTranslator(locale, { strict: true });
+      translation.currentLocale.set(locale);
+      translation.translationsVersion.update(version => version + 1);
+      host.lang = locale === 'tc' ? 'zh-Hant' : locale;
+      return translation.t;
+    }
+
+    /** A household's own page, or the setup opened from the switcher beside two live memberships. */
+    async function show(view: 'setup' | 'member', t: Translator): Promise<void> {
+      showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+      await settleRoute();
+      if (view === 'setup') {
+        choose(t('household.switcher.setup'));
+        await settleRoute();
+      }
+      expect(switcherValue())
+        .withContext(`the switcher's value in the ${view} view`)
+        .toBe(view === 'setup' ? t('household.switcher.setup') : HOUSEHOLD.name);
+      expect(heading()).withContext("the page's title").toBe(t('household.title'));
+    }
+
+    /** The column, the switcher's field, and the room between its value's last word and its arrow. */
+    function read(): { column: DOMRect; field: DOMRect; clear: number } {
+      const column = (element().querySelector('.page-container') as HTMLElement).getBoundingClientRect();
+      const field = (element().querySelector('mat-form-field.household-switcher') as HTMLElement).getBoundingClientRect();
+      const words = document.createRange();
+      words.selectNodeContents(switcher()?.querySelector('.mat-mdc-select-value-text') as HTMLElement);
+      const arrow = (switcher()?.querySelector('.mat-mdc-select-arrow') as HTMLElement).getBoundingClientRect();
+      return { column, field, clear: arrow.left - words.getBoundingClientRect().right };
+    }
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      for (const view of ['setup', 'member'] as const) {
+        it(`is as wide as its column, or 28rem in a wider one, in ${locale} in the ${view} view, its value ending clear of the arrow`, async () => {
+          await show(view, speak(locale));
+          const cap = 28 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+
+          for (const width of COLUMNS) {
+            host.style.width = `${width}px`;
+            render();
+            const { column, field, clear } = read();
+            const where = `${locale}, the ${view} view, a ${width}px column`;
+
+            expect(column.width).withContext(`${where}: the column`).toBeCloseTo(width, 0);
+            if (view === 'member') {
+              expect((element().querySelector('.member-view') as HTMLElement).getBoundingClientRect().width)
+                .withContext(`${where}: the sections under the header fill the column`)
+                .toBeCloseTo(column.width, 0);
+            }
+            expect(field.width)
+              .withContext(`${where}: the switcher, against its column or its 28rem cap`)
+              .toBeCloseTo(Math.min(column.width, cap), 0);
+            expect(field.left).withContext(`${where}: the switcher starts where its column does`).toBeCloseTo(column.left, 0);
+            expect(clear).withContext(`${where}: the room between the value's last word and the arrow, px`).toBeGreaterThan(0);
+          }
+        });
+      }
+    }
   });
 });
 

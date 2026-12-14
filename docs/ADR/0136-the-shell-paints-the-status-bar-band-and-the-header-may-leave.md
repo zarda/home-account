@@ -15,6 +15,11 @@ hiding on scroll — the mobile-only scroll handler adds `.hidden`, which
 `transform: translateY(-100%)` slides fully off-screen, header and safe-area
 band together.
 
+*The class is `scrolled-away` since
+[0243](0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md):
+`hidden` is also the name of the global stylesheet's `display: none`
+utility. The transform is as it was.*
+
 That is also exactly the defect. The band was never a fixed part of the
 screen; it was a property of the header's own box, and the header's hide
 animation is designed to remove that box from view. Scrolling on a page tall

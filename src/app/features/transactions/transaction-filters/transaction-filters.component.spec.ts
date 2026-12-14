@@ -20,6 +20,7 @@ import { Category, Goal, SavedSearch, TransactionFilters } from '../../../models
 import {
   accessibleDescription,
   accessibleName,
+  atExtraLarge,
   catalogTranslator,
   channels,
   chipIndicatorParts,
@@ -2099,6 +2100,47 @@ describe('TransactionFiltersComponent', () => {
     });
   });
 
+  /** An element as a failure names it: its tag and its classes. */
+  const nameOf = (el: Element | null) =>
+    el ? `${el.tagName.toLowerCase()}${[...el.classList].map(each => `.${each}`).join('')}` : 'nothing';
+
+  /** Lets the menu leave the page and the calendar focus its active cell, each a task after a render. */
+  const settle = async () => {
+    fixture.detectChanges();
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+  };
+
+  /**
+   * Opens Custom's menu by the keyboard and chooses `entry` by Enter, as a
+   * keyboard user does, and gives back Custom and the calendar cell holding
+   * focus once the menu, the entry with it, has left the page. By then the
+   * panel's own first filter, This Month a task after it renders, is
+   * applied, so a filter emitted after this is the picker's.
+   */
+  const openFromTheMenu = async (entry: string) => {
+    const custom = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.custom-btn');
+    expect(custom).withContext('the Custom button').not.toBeNull();
+    custom!.focus();
+    pressKey(custom!, 'Enter', { legacyKeyCode: true });
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(custom!.getAttribute('aria-expanded')).withContext("Custom's menu, open").toBe('true');
+    const item = [...document.querySelectorAll<HTMLElement>('.mat-mdc-menu-panel .mat-mdc-menu-item')]
+      .find(each => each.querySelector(':scope > span')?.textContent?.trim() === entry);
+    expect(item).withContext(`the menu's ${entry}`).toBeDefined();
+    item!.focus();
+    pressKey(item!, 'Enter', { legacyKeyCode: true });
+    await settle();
+    expect(item!.isConnected).withContext('the entry, gone with its menu').toBeFalse();
+    const cell = document.activeElement as HTMLElement;
+    expect(cell.matches('.mat-datepicker-content .mat-calendar-body-active'))
+      .withContext(`focus, on the calendar's active cell, found on ${nameOf(cell)}`)
+      .toBeTrue();
+    return { custom: custom!, cell };
+  };
+
   describe('hands focus back to Custom once a picker its menu opened closes (real template)', () => {
     /** The window from the start of `from`'s day to the last millisecond of `last`'s, as times. */
     const through = (from: Date, last: Date) => [
@@ -2126,47 +2168,6 @@ describe('TransactionFiltersComponent', () => {
       cell.dispatchEvent(
         new KeyboardEvent(type, { key, keyCode: key === 'Escape' ? 27 : 13, bubbles: true, cancelable: true })
       );
-
-    /** An element as a failure names it: its tag and its classes. */
-    const nameOf = (el: Element | null) =>
-      el ? `${el.tagName.toLowerCase()}${[...el.classList].map(each => `.${each}`).join('')}` : 'nothing';
-
-    /** Lets the menu leave the page and the calendar focus its active cell, each a task after a render. */
-    const settle = async () => {
-      fixture.detectChanges();
-      TestBed.tick();
-      await new Promise(resolve => setTimeout(resolve));
-      fixture.detectChanges();
-    };
-
-    /**
-     * Opens Custom's menu by the keyboard and chooses `entry` by Enter, as a
-     * keyboard user does, and gives back Custom and the calendar cell holding
-     * focus once the menu, the entry with it, has left the page. By then the
-     * panel's own first filter, This Month a task after it renders, is
-     * applied, so a filter emitted after this is the picker's.
-     */
-    const openFromTheMenu = async (entry: string) => {
-      const custom = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.custom-btn');
-      expect(custom).withContext('the Custom button').not.toBeNull();
-      custom!.focus();
-      pressKey(custom!, 'Enter', { legacyKeyCode: true });
-      fixture.detectChanges();
-      TestBed.tick();
-      expect(custom!.getAttribute('aria-expanded')).withContext("Custom's menu, open").toBe('true');
-      const item = [...document.querySelectorAll<HTMLElement>('.mat-mdc-menu-panel .mat-mdc-menu-item')]
-        .find(each => each.querySelector(':scope > span')?.textContent?.trim() === entry);
-      expect(item).withContext(`the menu's ${entry}`).toBeDefined();
-      item!.focus();
-      pressKey(item!, 'Enter', { legacyKeyCode: true });
-      await settle();
-      expect(item!.isConnected).withContext('the entry, gone with its menu').toBeFalse();
-      const cell = document.activeElement as HTMLElement;
-      expect(cell.matches('.mat-datepicker-content .mat-calendar-body-active'))
-        .withContext(`focus, on the calendar's active cell, found on ${nameOf(cell)}`)
-        .toBeTrue();
-      return { custom: custom!, cell };
-    };
 
     afterEach(() => {
       (document.activeElement as HTMLElement | null)?.blur();
@@ -2204,6 +2205,128 @@ describe('TransactionFiltersComponent', () => {
         expect(document.activeElement)
           .withContext(`focus, on Custom, found on ${nameOf(document.activeElement)}`)
           .toBe(custom);
+      });
+    }
+  });
+
+  describe('where each Custom picker opens, against Custom (real template)', () => {
+    /**
+     * The filters' card as two windows leave it: 712px in a 1024px window, less the docked 256px
+     * sidebar, an 8px scrollbar and the page's two 24px gutters, and 280px in a 320px one, less the
+     * scrollbar and two 16px gutters. Karma's own window stays 756px wide whatever the card's width,
+     * so the 280px card has room at Custom's right that a 320px window does not give: there the
+     * overlay is pushed in from the window's edge by its 8px margin, which a browser reads, not this.
+     */
+    const CARDS = [
+      { card: 712, windowWidth: 1024 },
+      { card: 280, windowWidth: 320 },
+    ] as const;
+
+    const ENTRIES = [
+      ['day', 'transactions.pickDay'],
+      ['month', 'dashboard.selectMonth'],
+      ['year', 'dashboard.selectYear'],
+    ] as const;
+
+    /**
+     * Lays the card out `width` px wide, 16px in from the window's start, and lifts it until
+     * Custom's top is the window's. The overlay counts its room from the window's top to the
+     * window's height less its 8px margin twice, 397px of Karma's 413px, and a calendar is 354px
+     * tall: it fits under a Custom whose foot is no lower than 43px, and the toolbar's own 10px
+     * above Custom would put that foot at 50px.
+     */
+    const layOutCard = (width: number) => {
+      const host = fixture.nativeElement as HTMLElement;
+      Object.assign(host.style, { position: 'fixed', top: '0px', left: '16px', width: `${width}px` });
+      const custom = host.querySelector<HTMLButtonElement>('.custom-btn');
+      expect(custom).withContext('the Custom button').not.toBeNull();
+      host.style.top = `${-(custom?.getBoundingClientRect().top ?? 0)}px`;
+    };
+
+    afterEach(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+    });
+
+    for (const { card, windowWidth } of CARDS) {
+      for (const [picker, entry] of ENTRIES) {
+        it(`opens the ${picker} picker under Custom, from its left edge, not over the window's top corner, in the ${card}px card a ${windowWidth}px window leaves`, async () => {
+          layOutCard(card);
+          const { custom } = await openFromTheMenu(entry);
+
+          const pane = document.querySelector('.mat-datepicker-content')?.closest('.cdk-overlay-pane');
+          expect(pane).withContext(`the ${picker} picker's pane`).not.toBeNull();
+          const row = custom.closest('.quick-filters')?.getBoundingClientRect();
+          expect(row).withContext("Custom's row").toBeDefined();
+          if (!pane || !row) return;
+          const at = pane.getBoundingClientRect();
+          const by = custom.getBoundingClientRect();
+          const reading = `pane ${at.left},${at.top} ${at.width}x${at.height}; Custom ${by.left},${by.top} ${by.width}x${by.height}; window ${innerWidth}x${innerHeight}`;
+          expect(by.left >= row.left - 0.5 && by.left < row.right)
+            .withContext(`Custom's left edge, in view in its row, which scrolls sideways (row ${row.left} to ${row.right}; ${reading})`)
+            .toBeTrue();
+          const { clientWidth, clientHeight } = document.documentElement;
+          expect(by.bottom + at.height)
+            .withContext(`a pane under Custom, inside the height the overlay counts as its room, the window's less its 8px margin twice, which this case needs (${reading})`)
+            .toBeLessThanOrEqual(clientHeight - 16);
+          expect(by.left + at.width)
+            .withContext(`a pane from Custom's left edge, inside the width the overlay counts as its room, the window's less its 8px margin twice, which this case needs (${reading})`)
+            .toBeLessThanOrEqual(clientWidth - 16);
+          expect(at.top).withContext(`the pane's top, on Custom's foot (${reading})`).toBeCloseTo(by.bottom, 0);
+          expect(at.left).withContext(`the pane's left edge, on Custom's (${reading})`).toBeCloseTo(by.left, 0);
+          expect([at.left, at.top])
+            .withContext(`the pane, off the window's top corner, where an origin with no box left it (${reading})`)
+            .not.toEqual([0, 0]);
+        });
+      }
+    }
+
+    for (const scale of [1, 1.3] as const) {
+      it(`holds the anchor and the three pickers' inputs to Custom's own box, the inputs out of sight, taking no focus and no press, and the row clean under axe, in the 280px card, whose row scrolls sideways, at text size ${scale}`, async () => {
+        if (scale === 1.3) atExtraLarge(fixture);
+        layOutCard(280);
+        const host = fixture.nativeElement as HTMLElement;
+        const custom = host.querySelector<HTMLButtonElement>('.custom-btn');
+        const row = host.querySelector<HTMLElement>('.quick-filters');
+        const anchor = custom?.parentElement;
+        expect(row).withContext("Custom's row").not.toBeNull();
+        expect(anchor?.parentElement === row)
+          .withContext(`Custom's anchor, an item of the row, found in ${nameOf(anchor?.parentElement ?? null)}`)
+          .toBeTrue();
+        if (!custom || !row || !anchor) return;
+        expect(row.scrollWidth).withContext('the row, wider than its card leaves it, so it scrolls').toBeGreaterThan(row.clientWidth);
+        custom.scrollIntoView({ block: 'nearest', inline: 'center' });
+
+        const box = (el: Element) => {
+          const { left, top, width, height } = el.getBoundingClientRect();
+          return [left, top, width, height];
+        };
+        const onCustom = (el: Element, what: string) =>
+          box(el).forEach((value, index) =>
+            expect(value)
+              .withContext(`${what}: ${['left', 'top', 'width', 'height'][index]}, against Custom's (${box(el)} against ${box(custom)})`)
+              .toBeCloseTo(box(custom)[index], 0)
+          );
+
+        onCustom(anchor, 'the anchor');
+        const inputs = [...row.querySelectorAll<HTMLInputElement>('input')];
+        expect(inputs.map(input => input.parentElement === anchor))
+          .withContext('the day, month and year inputs, each in the anchor')
+          .toEqual([true, true, true]);
+        for (const [index, input] of inputs.entries()) {
+          const which = `the ${ENTRIES[index]?.[0]} picker's input`;
+          onCustom(input, which);
+          expect(getComputedStyle(input).visibility).withContext(`${which}: out of sight and of the accessibility tree`).toBe('hidden');
+          input.focus();
+          expect(document.activeElement === input).withContext(`${which}: focus, which it does not take`).toBeFalse();
+        }
+
+        const [left, top, width, height] = box(custom);
+        const pressed = document.elementFromPoint(left + width / 2, top + height / 2);
+        expect(pressed === custom || custom.contains(pressed))
+          .withContext(`a press at Custom's centre, on Custom, found on ${nameOf(pressed)}`)
+          .toBeTrue();
+        expect(summarizeViolations(await runAxe(row))).withContext("axe, over Custom's row").toEqual([]);
       });
     }
   });

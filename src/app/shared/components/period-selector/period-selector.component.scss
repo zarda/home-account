@@ -1,4 +1,5 @@
 @use 'breakpoints' as bp;
+@use 'picker-anchor' as pa;
 
 .period-controls {
   display: flex;
@@ -53,19 +54,11 @@
   }
 
   .picker-anchor {
-    position: relative;
-    display: flex;
+    @include pa.anchor;
   }
 
   .picker-origin {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    visibility: hidden;
+    @include pa.origin;
   }
 }
 

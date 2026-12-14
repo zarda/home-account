@@ -1,6 +1,6 @@
 {
   "name": "home-account",
-  "version": "26.12.196",
+  "version": "26.12.197",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
@@ -36,6 +36,7 @@
     "dates:check": "node scripts/check-dates.mjs --self-test && node scripts/check-dates.mjs",
     "motion:check": "node scripts/check-motion.mjs --self-test && node scripts/check-motion.mjs",
     "opacity:check": "node scripts/check-opacity.mjs --self-test && node scripts/check-opacity.mjs",
+    "font-size:check": "node scripts/check-font-size.mjs --self-test && node scripts/check-font-size.mjs",
     "contrast:check": "node scripts/check-contrast.mjs --self-test && node scripts/check-contrast.mjs",
     "colors:check": "node scripts/check-colors.mjs --self-test && node scripts/check-colors.mjs",
     "stylesheet:check": "node scripts/check-stylesheet.mjs --self-test && node scripts/check-stylesheet.mjs",

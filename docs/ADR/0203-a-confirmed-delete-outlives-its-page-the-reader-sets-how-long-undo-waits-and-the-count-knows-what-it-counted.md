@@ -900,6 +900,13 @@ figures were run 1's, and its steps 3 and 9 now say what holds.
   rests on a breakpoint double that answers every query true. The audit
   drafts it with a notice whose long label holds Undo off a 320px screen, as
   [F12](../ui-audit/ledger-2026-11.md#f12-a-notice-on-a-phone-can-hold-undo-off-the-screen-and-in-a-narrow-window-that-is-not-portrait-it-still-covers-the-bottom-bar).
+  *Closed by
+  [0236](0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md):
+  the pass-through is keyed on the shell's mark and the notice's own pane,
+  so it answers wherever the bar shows; a second case holds a window under
+  600px that is wider than it is tall, with Material's query answered
+  false; and a long word in a notice breaks, so Undo stays inside a 320px
+  window.*
 - **Nothing has run on iOS 15.** This Mac runs only iOS 26.2, and whether
   iOS 15 can run the app at all waits on the floor #559 asks to be settled.
   `notification.service.spec.ts` still names the premise in a case title,

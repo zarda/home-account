@@ -763,6 +763,14 @@ out inline as the app does. Whether the hidden header stays laid out rests on
 the sheets' order: drafted for filing as
 [F57](../ui-audit/ledger-2026-11.md#f57-the-phone-headers-hidden-class-shares-a-tailwind-utilitys-name).
 
+*Followed by
+[0243](0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md):
+the class is `scrolled-away`, a name the global stylesheet holds no rule
+for, so the header stays laid out in either order of the sheets. Its spec
+lays nothing out inline, and reads the off-screen host's `display` as
+`block` on a page whose global sheet answers `hidden` with
+`display: none`.*
+
 ## Departures from the issue
 
 - **Three of the six unsettled reads take `expectToken`, not

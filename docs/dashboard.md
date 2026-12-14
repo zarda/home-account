@@ -78,6 +78,44 @@ calendar button's menu hands focus back to the calendar button as the
 picker closes, by Escape or by a pick, and each picker opens under the
 button, from its left edge.
 
+**Where a picker opens is one rule, and the transactions filters use it
+too.** Material hangs a calendar from its picker's input, and no field
+shows what these pickers pick: an input is there only because a datepicker
+cannot open without one. Left out of the page with `display: none` it has
+no box, and the calendar opened at the window's top-left corner, at 0, 0.
+So the calendar button stands in a `span.picker-anchor`, and the month's
+and the year's inputs, `input.picker-origin`, lie over the anchor's box,
+unseen. The rules are a partial of two mixins,
+`src/theme/_picker-anchor.scss`, which a stylesheet reaches as
+`@use 'picker-anchor' as pa`:
+
+| Mixin | On | What it sets |
+|---|---|---|
+| `pa.anchor` | the element that wraps the control and its inputs | `position: relative` and `display: flex`, so the anchor's box is the control's |
+| `pa.origin` | each picker's input | `position: absolute` and `inset: 0` at the anchor's whole width and height, with no margin, padding or border, under `visibility: hidden`, which keeps the box and leaves the input out of sight, taking no focus and no press |
+
+The filters' *Custom* on `/transactions` is the second user. *Custom* and
+the inputs of its day, month and year pickers stand in the same anchor, the
+fourth item of the quick row, which like the row's buttons does not shrink
+(`flex-shrink: 0`), so each calendar opens with its top on *Custom*'s foot
+and its left edge on *Custom*'s, with no offset. Nothing in the quick row
+moved, at the default text size or at Extra large: the inputs add nothing
+to its scroll width. The filters have no page of their own here;
+[accessibility.md](accessibility.md#a-dialog-is-named-by-its-title-alone)
+holds the hand-back of focus and what is tested. A third picker opened from
+a menu wraps its control and its input and includes the two mixins
+([ADR 0242](ADR/0242-a-picker-opens-against-the-control-its-menu-hangs-from-on-the-filters-too.md)).
+
+That is where the window has the room. A calendar's pane is 296 by 354px,
+and the datepicker asks for 8px between it and the window's edge. On this
+selector at 320px the audit read each picker opened from 8, 193, under a
+button that stood from 153 to 193 (its row A32). On the filters at 320px a
+pane has no room from *Custom*'s left edge either, and by the CDK's code it
+is pushed to rest at left 8px and right 304px with its top on *Custom*'s
+foot; that was read from the code, not measured. A window too short for the
+button's foot and the calendar has it pushed up over the button, or opened
+above it, as for every anchored picker in the app.
+
 The calendar button is named for what it opens, in every state:
 `dashboard.choosePeriod`, *Choose a month or year*, ja *月または年を選択*,
 tc *選擇月份或年份*. It read *Select Month*, its menu's first entry, with a
@@ -95,7 +133,14 @@ clear, both hand-offs and the held key (*keeps a held Enter's repeats,
 as Chrome sends them, from This Month's toggle once the clear has handed it
 focus*), the tap (*the chip's clear, a 24px box, takes a tap 20px from its
 centre each way, in a phone page's 16px gutter*), the picker's hand-back
-and where it opens.
+and where it opens (*where each picker opens, against the calendar button
+its menu hangs from (real template)*). The filters' three are held in
+`transaction-filters.component.spec.ts`, *where each Custom picker opens,
+against Custom (real template)*: each calendar under *Custom* from its left
+edge, in the 712px card a 1024px window leaves and in the 280px card a
+320px window leaves, and the anchor and the three inputs held to *Custom*'s
+own box, the inputs out of sight. Those two anchor cases are the only unit
+hold on the mixin's `visibility: hidden`, for both components.
 
 ## What each card reads
 

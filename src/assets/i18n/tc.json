@@ -1189,7 +1189,7 @@
   },
   "aiSearch": {
     "title": "智慧搜尋",
-    "placeholder": "詢問你的交易…",
+    "questionLabel": "詢問你的交易",
     "searchAction": "搜尋",
     "examplesHint": "試試：「上個月買菜花了多少錢」或「3月超過50美元的交易」",
     "interpreting": "正在解讀你的問題…",
@@ -1842,7 +1842,6 @@
     "viewTransactionsNamed": "查看交易：「{{name}}」",
     "viewTransactionsNamedWith": "查看交易：「{{name}}」（{{detail}}）",
     "showTransactions": "顯示交易",
-    "showTransactionsFor": "顯示「{{name}}」的交易",
     "showTransactionsNamed": "顯示交易：「{{name}}」",
     "showTransactionsNamedWith": "顯示交易：「{{name}}」（{{detail}}）",
     "hideTransactions": "隱藏交易",

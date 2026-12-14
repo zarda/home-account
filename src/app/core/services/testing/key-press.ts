@@ -1,12 +1,15 @@
 /** The legacy `keyCode` Chrome also puts on each key's keydown. */
-const LEGACY_KEY_CODES = { Enter: 13, ' ': 32, End: 35 } as const;
+const LEGACY_KEY_CODES = { Enter: 13, ' ': 32, End: 35, Home: 36 } as const;
 
 /**
  * A key as the browser delivers it to a focused control. Its keydown bubbles
  * and can be cancelled, and a button then presses itself, on Enter's keypress
  * or on Space's keyup, unless something on the way cancelled that keydown. A
  * synthetic keydown presses nothing, so the press is the button's own click.
- * End only moves (a key manager to its last item) and presses nothing.
+ * End and Home only move (a key manager to its last item and its first, a
+ * scroll region to its end and its start) and press nothing. A synthetic
+ * keydown scrolls nothing either: what the browser would have scrolled is
+ * read from whether the keydown came back cancelled.
  *
  * `repeat` is a held key's auto-repeat. Chrome and WebKit send each repeat as
  * a further keydown to whatever holds focus by then, and a repeated Enter
@@ -24,7 +27,7 @@ const LEGACY_KEY_CODES = { Enter: 13, ' ': 32, End: 35 } as const;
  */
 export function pressKey(
   target: Element,
-  key: 'Enter' | ' ' | 'End',
+  key: 'Enter' | ' ' | 'End' | 'Home',
   { repeat = false, legacyKeyCode = false }: { repeat?: boolean; legacyKeyCode?: boolean } = {}
 ): KeyboardEvent {
   const keydown = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });

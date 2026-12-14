@@ -203,9 +203,14 @@ describe('truncation guard: text that wraps', () => {
     expect(getComputedStyle(label).whiteSpace).withContext('allowed to wrap').not.toBe('nowrap');
 
     expect(label.getBoundingClientRect().height).withContext('it did wrap').toBeGreaterThan(24);
-    expect(label.scrollWidth)
+    const block = host.querySelector('.row-text') as HTMLElement;
+    expect(getComputedStyle(label).display).withContext('the label, text in its block').toBe('inline');
+    expect(label.getBoundingClientRect().right)
+      .withContext("the label's last character inside its block")
+      .toBeLessThanOrEqual(block.getBoundingClientRect().right + 1);
+    expect(block.scrollWidth)
       .withContext('nothing hiding past the right edge')
-      .toBeLessThanOrEqual(label.clientWidth + 1);
+      .toBeLessThanOrEqual(block.clientWidth + 1);
   });
 
   it('does not push the monthly figure out of the row', () => {

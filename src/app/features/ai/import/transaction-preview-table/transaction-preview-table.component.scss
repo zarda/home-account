@@ -205,9 +205,9 @@
     flex-shrink: 0;
 
     mat-icon {
-      font-size: 16px;
-      width: 16px;
-      height: 16px;
+      font-size: var(--text-base);
+      width: 1em;
+      height: 1em;
     }
 
     &:focus-visible {
@@ -350,9 +350,9 @@
   gap: 2px;
 
   .chip-caret {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
+    font-size: var(--text-lg);
+    width: 1em;
+    height: 1em;
   }
 
   &.fell-back {
@@ -448,9 +448,9 @@
   }
 
   mat-icon {
-    font-size: 16px;
-    width: 16px;
-    height: 16px;
+    font-size: var(--text-base);
+    width: 1em;
+    height: 1em;
     vertical-align: text-bottom;
     margin-inline-end: 4px;
   }
@@ -554,8 +554,8 @@
 
 .extra-remove,
 .extra-country {
-  width: 20px;
-  height: 20px;
+  width: 1.25rem;
+  height: 1.25rem;
   padding: 0;
   border: 0;
   background: none;
@@ -568,9 +568,9 @@
   position: relative;
 
   mat-icon {
-    font-size: 16px;
-    width: 16px;
-    height: 16px;
+    font-size: var(--text-base);
+    width: 1em;
+    height: 1em;
   }
 
   &::after {
@@ -743,9 +743,9 @@
 }
 
 .verify-flag {
-  font-size: 16px;
-  width: 16px;
-  height: 16px;
+  font-size: var(--text-base);
+  width: 1em;
+  height: 1em;
   color: var(--color-warning-text);
   cursor: help;
   flex-shrink: 0;

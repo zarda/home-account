@@ -2,7 +2,9 @@
   <button
     mat-icon-button
     (click)="toggleSidebar.emit()"
+    #sidebarTooltip="matTooltip"
     [matTooltip]="'common.toggleSidebar' | translate"
+    [matTooltipDisabled]="tooltipsHeld()"
     [attr.aria-label]="'common.toggleSidebar' | translate"
     [attr.aria-expanded]="isSidebarOpen"
     class="menu-button"
@@ -36,7 +38,9 @@
       class="palette-button"
       aria-haspopup="dialog"
       (click)="openPalette()"
+      #paletteTooltip="matTooltip"
       [matTooltip]="'palette.title' | translate"
+      [matTooltipDisabled]="tooltipsHeld()"
       [attr.aria-label]="'palette.title' | translate"
     >
       <mat-icon>bolt</mat-icon>
@@ -46,7 +50,9 @@
   <button
     mat-icon-button
     (click)="openSearchDialog()"
+    #searchTooltip="matTooltip"
     [matTooltip]="'aiSearch.title' | translate"
+    [matTooltipDisabled]="tooltipsHeld()"
     [attr.aria-label]="'aiSearch.title' | translate"
   >
     <mat-icon>travel_explore</mat-icon>

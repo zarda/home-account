@@ -8,6 +8,13 @@
   }
 }
 
+.search-label {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
 .search-row {
   display: flex;
   align-items: center;

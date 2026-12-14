@@ -195,6 +195,20 @@ automatic minimum to zero: beside text in a tight row the icon shrank and,
 clipped rather than scaled, thinned to a sliver, as the locale and the viewport
 decided.
 
+The glyph's own size follows the text as well. A glyph that stands beside
+words takes the step of the type scale that is its size (`var(--text-lg)` for
+18px, `1.375rem` for 22px, which the scale has no step for) and never a size
+in px, which stays put while the words beside it grow; a component that sets
+the size sets `width: 1em` and `height: 1em` with it, since its own px box
+would outrank the global rule. A box sized in px for the glyph it holds grows
+with it: the bottom bar's pill is `1.625rem` tall and the box of the import
+review's remove, change and country buttons `1.25rem`, each 2px clear of its
+glyph above and below at the default text size and 2.6px at Extra large. A
+glyph no rule sizes keeps the icon font's 24px, and `npm run font-size:check`
+fails a font size in px anywhere under `src`
+([accessibility.md](accessibility.md#font-size-is-a-variable-not-a-class),
+[ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md)).
+
 ---
 
 ### G2 — `1fr` is never written bare, and `minmax(0, 1fr)` is not always the fix
@@ -295,6 +309,39 @@ to 320px, and its value sets `white-space: normal` and
 `overflow-wrap: anywhere` on `.mat-mdc-select-value` and
 `.mat-mdc-select-value-text`, so no length is cut at the largest text size
 ([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
+
+**A notice breaks a long word and stays inside the window.** Material's
+snack bar shrinks into its pane only while its words can break. A
+description that is one long word, a URL, could not: in a 320px window the
+notice ran from 8 to 328px and its *Undo* stood off the screen. Three rules
+in `styles.scss` hold every notice. Its label takes
+`overflow-wrap: anywhere`. Its container is capped at the window less
+Material's two 8px margins, `max-width: calc(100vw - 16px)`. And off
+Material's handset layout the surface's 344px floor gives way to that cap
+in a window under 360px, `min-width: min(344px, calc(100vw - 16px))`, where
+a short notice ran past the edge too. In a spec's pinned face the long
+URL's notice stands at 8 to 312px in a 320px window, on four lines where it
+took three, with *Undo* at 240 to 304px; a short notice is one line at 8 to
+312px, as it was. Material stops a label at half the window's height and
+scrolls it from there, and no case reads a notice that long
+([layout.md](layout.md#the-notice-above-the-bar),
+[ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md)).
+In the app's own face a browser read the long URL's notice at 8 to 312px
+on five lines, with *Undo* at 240 to 304px, and on six lines at Extra
+large ([journey 166](e2e.md#166-a-long-notice)).
+
+**A confirm's message breaks a long word too.** The shared confirm
+dialog's message is a paragraph of the class `confirm-message`, which
+`confirm-dialog.component.scss` gives `overflow-wrap: anywhere`. A
+message that quotes a description that is one long word, a URL, could not
+break it: in a 320px window the transaction list's *Delete Transaction*
+confirm held content 300px wide in the 272px shown and scrolled sideways,
+which also made a scroll region of a message that fitted downward. With
+the rule the content is 272px in 272px. Four cases in
+`confirm-dialog.component.spec.ts` hold it, in a 288 and a 320px pane.
+The dialog's title has no such rule, and three callers put a name in it
+([accessibility.md](accessibility.md#a-region-that-scrolls-takes-focus-a-name-and-its-keys),
+[ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md#what-the-browser-runs-found)).
 
 **A Japanese heading or label evens its lines.** Japanese puts no space
 between words, so by default a line breaks between any two kana or kanji and can leave one
@@ -650,6 +697,30 @@ label on one line and takes a line of its own, still at the end, where the
 two do not fit side by side
 ([ADR 0192](ADR/0192-a-control-repeated-per-item-names-its-item-in-its-own-text-too-a-button-is-named-in-every-branch-and-an-unlabelled-switch-fails-the-axe-pass.md)).
 
+**An expansion header grows with its words, open or closed.** Material
+fixes a panel header's height twice, 48px closed and 64px open, centres
+what the header holds, and the panel is `overflow: hidden`: a name taller
+than its header is cut by the same amount above and below. In Reports'
+category breakdown a name wraps beside its share, so its header takes
+`height: auto` in both states, over the breakdown's own floor closed
+(`min-height: 48px`, 56px from 768px) and Material's own figure open
+(`min-height: var(--mat-expansion-header-expanded-state-height, 64px)`). A
+row whose name keeps one line is 48px closed and 64px open, as Material
+has it, and 56px closed from 768px. A row whose name wraps is the height
+its lines need in both states, so a row that opens is never shorter than
+it was closed: in a 232px tab at text size 1.3, in a spec's pinned face, a
+two-line name's header is 78.4px either way, where the open one stood at
+64px with the count 1px into the share bar, and a five-line name's is
+172px, where 46px of it was cut at each end. The open rule holds by its
+weight, (0,4,0) against Material's (0,2,0), not by its place in the page.
+The header's height does not ease: a one-line row steps from 48 to 64px at
+once. *Pattern history* on the Spending Patterns tab has the same shape
+under 640px of its own panel, a container query, and keeps Material's two
+heights from 640px, where its title is held to one line. Settings'
+sections and the import's duplicate warning set no height on their
+headers and keep Material's two
+([ADR 0239](ADR/0239-an-expansion-header-grows-with-its-words-open-or-closed.md)).
+
 **Check:** no `scrollbar-width: none` or `::-webkit-scrollbar { display: none }`
 on a scrolling element.
 
@@ -718,6 +789,23 @@ the height left and scrolls inside it. The content's `max-height: none` is
 `!important` because Material injects its component style into `<head>` after
 `styles.scss`, where an equally specific rule loses on source order.
 
+**A content box that scrolls is reached by the keyboard too.** axe's
+`scrollable-region-focusable` asks that a box that scrolls take focus or hold
+something that does. A form's content holds its fields. A confirm dialog's is
+a paragraph, with a field only where a word is to be typed, and in a pane too
+short for it the message scrolled in a box no key could be counted on to move:
+the account deletion's two long confirms, at 320 by 640. `mat-dialog-content`
+in the confirm dialog now carries `appScrollRegion`, which makes its host a
+tab stop and a region named by the dialog's title for as long as the host has
+more than it shows, and neither once the message fits. The title
+and the buttons keep their places as before, and the stylesheet rule above is
+as it was. The directive measures its host, so it also serves a box that
+scrolls sideways: the container of Reports' *Monthly Details* table, a table
+500px wide at least in a phone's card, carries it too, and there Home and End
+scroll the table to its two ends
+([accessibility.md](accessibility.md#a-region-that-scrolls-takes-focus-a-name-and-its-keys),
+[ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md)).
+
 **Check:** every `[0-9]vh` is immediately followed by a `dvh` line; every
 `position: fixed` block references a `--safe-*` or is nested inside one that
 does.
@@ -777,6 +865,26 @@ for the chip's sake moved every avatar down beside a wrapped title's second
 line, at 320px 8px lower at the default text size and 31px at Extra large
 ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)).
 
+**A control that leaves the trailing group leaves it room.** Reports'
+recurring list stacks a row under 400px of its own width
+(`@container recurring-row (max-width: 399.98px)`): the name beside its
+chip, the amount and the row's controls on a line below. A detected row
+held two 40px buttons there, *Track as recurring* and a chevron that
+opened its payments, and in a 176px row, the row the audit read in a 320px
+window, they left the amount 72px: at text size 1.3 one button stood alone
+on a third line in en, ja and tc. The row's name and details are the
+opener now, one native button with its chevron at the start of the name's
+line, so the amount's line holds the amount and *Track as recurring* and
+the amount has 124px, 176 less the button's 40px and its 12px gap. The
+chevron is inline, not floated, so a first word that does not fit beside
+it goes whole to the next line. **One gap is left: an amount wider than
+about 124px still sends *Track as recurring* to a third line.** In the
+pinned face at 1.3, `$12,345.67` stays beside the button in en and ja and
+`$123,456.78` does not; in tc `US$999.99` stays and `US$1,234.56` does not.
+Only USD was read
+([insights.md](insights.md#the-recurring-lists-row),
+[ADR 0240](ADR/0240-a-recurring-rows-text-opens-its-payments.md)).
+
 **Check:** in any wrapping flex row, no trailing item carries `margin-left:
 auto` while a sibling that must stay beside it does not. And assert the
 control's *position*, not its containment — a control at the wrong edge is
@@ -815,6 +923,15 @@ carry it. On the period toggle the scroller and the pill are two different
 elements (`.period-toggle-scroller` wraps `.period-toggle`): the gutter lives
 on the scroller, outside the pill's rounded border, so the pill's own height
 still matches its segments' instead of growing a blank band inside the frame.
+
+On `.quick-filters` the fourth item is not a button but the anchor round
+*Custom* and the inputs of the three pickers its menu opens
+(`span.picker-anchor`). It says `flex-shrink: 0` as the row's buttons do, the
+inputs lie over *Custom*'s own box, and the anchor adds nothing to the strip:
+*Custom*'s box, the row's box and its scroll width read the same with it and
+without, at the default text size and at Extra large
+([dashboard.md](dashboard.md#the-period-selector-and-its-chip),
+[ADR 0242](ADR/0242-a-picker-opens-against-the-control-its-menu-hangs-from-on-the-filters-too.md)).
 
 The period toggle is a strip, so a narrow row does not wrap it. On a phone
 (`bp.mobile` in `period-selector.component.scss`) its words pad 8px a side,
@@ -925,7 +1042,7 @@ swipe keeps a non-gesture route — the pinned menu.
 | cases in `import-wizard.component.spec.ts`, *the step headers under the phone rule* | a viewport rule no window of Karma's reaches, laid on the nodes it styles: the 599.98px rule that clips the wizard's step labels is found in the CSSOM with the shared `styleRules()` helper (`core/services/testing/style-rules.ts`, every style rule of the page's sheets in order, each with its innermost media condition), and its declarations are written inline on the rendered labels, then measured and swept — each step header as wide as the same header with its label at `display: none`, each label at most 1px, and axe over the tab list in both schemes finding nothing. Inline declarations skip the cascade, so the case proves what the rule declares; a 375px browser window is what proves the cascade ([accessibility.md](accessibility.md)) |
 | `src/app/phrase-breaks.spec.ts` | the Japanese rule on the real page header, dialog header and Add menu at text size 1.3, with the fonts pinned: each narrowed 4px at a time to a box of four characters, with no line of one character and nothing outside its box at any step, the dialog title clear of its close button; the three line holders compute `balance` under ja, and the default `wrap` under en and zh-Hant |
 | `scripts/check-grid-tracks.mjs` | both halves of G2 across the whole source — the nested `minmax()` and a bare `fr` track with no floor — `npm run grid:check` |
-| `shared/layout/bottom-nav/bottom-nav.overflow.spec.ts`, `shared/components/period-selector/period-selector.overflow.spec.ts` | the two rows the account's own font scale breaks: a gutter between two fitted nav labels at 1.3 and at the default, and the calendar button staying beside the toggle group at 1.3 while the group stops at its content width on a desktop row. And the two at 320px: under *at the narrowest bar the decision promises to hold*, in en, ja and tc at 1.3, the narrowest bar the labels allow in the pinned face, never under 320px, with *Add* 48 by 48 and round, every label on one line at 12px or more inside its link, no sideways scroll and a second fit changing nothing; *Add* 48 by 48 at 280, 300 and 320px; and four equal links at 390px in ja and tc. Under *the period selector under the phone rule*, in a 216 and a 224px scroller in en, ja and tc at 1 and 1.3, the group on one line with every segment at least 40px, inside its scroller but for en at 1.3, which scrolls to its end ([ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)) |
+| `shared/layout/bottom-nav/bottom-nav.overflow.spec.ts`, `shared/components/period-selector/period-selector.overflow.spec.ts` | the two rows the account's own font scale breaks: a gutter between two fitted nav labels at 1.3 and at the default, and the calendar button staying beside the toggle group at 1.3 while the group stops at its content width on a desktop row. And the two at 320px: under *at the narrowest bar the decision promises to hold*, in en, ja and tc at 1.3, the narrowest bar the labels allow in the pinned face, never under 320px, with *Add* 48 by 48 and round, every label on one line at 12px or more inside its link, no sideways scroll and a second fit changing nothing; *Add* 48 by 48 at 280, 300 and 320px; four equal links at 390px in ja and tc; and, in en, ja and tc at 1 and 1.3 in a 320 by 64px bar, the bar 64px tall, each pill 48px wide and 26 or 33.8px tall with its 22 or 28.6px glyph whole in its middle, each link's pill and label inside its 52px box, and four pills and *Add* inside the bar ([ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md)). Under *the period selector under the phone rule*, in a 216 and a 224px scroller in en, ja and tc at 1 and 1.3, the group on one line with every segment at least 40px, inside its scroller but for en at 1.3, which scrolls to its end ([ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)) |
 | cases in `category-breakdown.component.spec.ts`, `forecast.component.spec.ts`, `goal-form.component.spec.ts` and `category-manager.component.spec.ts`, each a describe named for its row's width | the four toggle groups that take the narrow rule, each in the row a 320px window gives it (248, 214, 272 and 256px, and the kind's 249.6px at 1.3), in the pinned face, in en, ja and tc at 1 and 1.3: with each segment checked in turn, the group inside its row, every segment's words whole and the checked label at weight 600, through `expectGroupHeldToRow` (`core/services/testing/toggle-row.ts`) ([ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)) |
 | cases in `category-manager.component.spec.ts`, *a row's words whole, the manager 256px wide as at a 320px window under the phone rule*, and in `settings.component.spec.ts`, *a panel's body under the phone rule* | the category manager's names in a 256px manager, with the fonts pinned: every word of every default name on one line unless the word alone is wider than the column, in en, ja and tc at 1 and 1.3, the badge's word likewise, the row's 8px padding and 6px gap under the phone query, and the name's column at 112px or more (122px at text size 1 and 116px at 1.3, where the old 12px spacing gave 96 and 90); and a Settings panel's body at 12px a side on a phone ([ADR 0212](ADR/0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md)) |
 | `financial-summary.component.spec.ts`, *the three totals at the strip's own width (real stat cards)* | G2 by the strip's own width: the three totals in one column below 712px and one row from 712px, never two and one, at 280, 552, 711, 712, 720 and 1000px, and at 712px and 1.3 every figure, label and comparison line inside its card ([ADR 0212](ADR/0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md)) |
@@ -951,7 +1068,11 @@ swipe keeps a non-gesture route — the pinned menu.
 | cases in `data-hub.component.spec.ts`, *DataHubComponent, in the words a reader sees* | the Data page's rows at a 320px page in en, ja and tc, the fonts pinned: each row's description given at least half the row and nothing running out of its box; and, at a tablet's page, the count kept at the row's end, level with its middle (G1) |
 | cases in `transactions.component.spec.ts`, *the phone's totals line, wrapped* | the phone's period totals: no line starts with a dot at a 320px page or where the first figure fills its line, in en, ja and tc, and an action that starts or ends a line keeps its whole focus outline, the first its tap overhang too. A hit test reads only a point inside the window, so the describe brings its line inside the window first and puts the page back after, and proves it again with 3000px of page above the fixture (G4) |
 | cases in `import-wizard.component.spec.ts`, *starts the upload area on a 320 x 568 phone's first screen*, under *what the import can do, over the steps* | the import's first screen on a phone: a 320 by 568 screen leaves 424px under the wizard's top, between the app bar, the page's gutter and the bottom nav, and at a 288px page the upload area and its 40px of padding start within it, in en, ja and tc, with the fonts pinned. The four features over the steps were Material chips, whose set wraps inside its own `.mdc-evolution-chip-set__chips`, so a `flex-wrap: nowrap` on the host never held and en's four stood one 32px row each; they are a list of words now, wrapping as words do, and in the pinned face, Verdana on the Mac, the upload area starts 358px under the wizard's top in en, 330 in ja and 294 in tc, where en's started at 480 and ja's at 434; the runner's DejaVu Sans wraps en's subtitle a line more, so under the wizard's 768px rule the word list stands 16px over the steps, not 24 ([ADR 0193](ADR/0193-a-row-that-is-no-photo-is-no-drag-item-the-receipt-or-statement-chips-are-measured-and-the-upload-area-shows-where-a-photo-will-land.md)) |
-| the cases the whole-app audit added, each red before its fix: in `category-breakdown.component.spec.ts`, *a row's header at a phone's width (real template)*, *an open row's four figures at a phone's width (real template)*, *sets the share and the count one under the other, each the grid's width, in a 287px tab (a 375px window) in en at text size 1, where two would fit* and *a row's header and its name, closed in a 232 or 326px tab in each catalog's words and under the rules from 768px, open at Material's 64px (real template, with the real chip)*; in `spending-chart.component.spec.ts`, *keeps every name in whole words beside a six-figure amount in ${where}, a ${width}px row, the amount inside it*; in `category-manager.component.spec.ts`, *gives the name the whole width beside the handle, the tile and the menu, with the badge under it* and *the Default badge in the words of each catalog, as the text size grows*; in `budget-alert-banner.component.spec.ts`, *the message and the actions at a row's width, in the words a reader sees (real template)*; in `import-history.component.spec.ts`, *keeps the time of day and its AM or PM on one line at every card width from a 320px phone to a 430px one, in en*; in `recurring-list.component.spec.ts`, *a row's label, amount and controls at a row's width, in the words and figures a reader sees*; in `insights-tab.component.spec.ts`, *the history panel's header at a panel's width, in each catalog's words*; in `transaction-list.component.spec.ts`, *wraps a tag chip with no room left onto the next line whole, each chip's word on one line, in a 704 px table*; in `transaction-filters.component.spec.ts`, *the fields that share a row with the Tags field's words, each outline its own height (real template)*; and in `accessibility-settings.overflow.spec.ts` and `profile-settings.overflow.spec.ts`, *each option's press target, under the narrow container's rule* and *each option's press target beside a label that wraps, as the Text size group's below it* | the rows its walk found squeezed at 320 and 375px, at text size 1.3 and in ja and tc: a name that wraps beside its share, its badge or its amount rather than running under it or being cut, figures that take a row of their own where two do not fit, a time kept whole beside its AM or PM, and a toggle segment's press target the whole segment beside a neighbour whose words wrap ([ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md#what-the-audit-fixed), whose table names each row's fix; the audit's ledger drafts the rest to file) |
+| the cases the whole-app audit added, each red before its fix: in `category-breakdown.component.spec.ts`, *a row's header at a phone's width (real template)*, *an open row's four figures at a phone's width (real template)*, *sets the share and the count one under the other, each the grid's width, in a 287px tab (a 375px window) in en at text size 1, where two would fit* and *a row's header and its name, closed in a 232 or 326px tab in each catalog's words and under the rules from 768px, open at the height its name needs and never under 64px (real template, with the real chip)*; in `spending-chart.component.spec.ts`, *keeps every name in whole words beside a six-figure amount in ${where}, a ${width}px row, the amount inside it*; in `category-manager.component.spec.ts`, *gives the name the whole width beside the handle, the tile and the menu, with the badge under it* and *the Default badge in the words of each catalog, as the text size grows*; in `budget-alert-banner.component.spec.ts`, *the message and the actions at a row's width, in the words a reader sees (real template)*; in `import-history.component.spec.ts`, *keeps the time of day and its AM or PM on one line at every card width from a 320px phone to a 430px one, in en*; in `recurring-list.component.spec.ts`, *a row's label, amount and controls at a row's width, in the words and figures a reader sees*; in `insights-tab.component.spec.ts`, *the history panel's header at a panel's width, in each catalog's words*; in `transaction-list.component.spec.ts`, *wraps a tag chip with no room left onto the next line whole, each chip's word on one line, in a 704 px table*; in `transaction-filters.component.spec.ts`, *the fields that share a row with the Tags field's words, each outline its own height (real template)*; and in `accessibility-settings.overflow.spec.ts` and `profile-settings.overflow.spec.ts`, *each option's press target, under the narrow container's rule* and *each option's press target beside a label that wraps, as the Text size group's below it* | the rows its walk found squeezed at 320 and 375px, at text size 1.3 and in ja and tc: a name that wraps beside its share, its badge or its amount rather than running under it or being cut, figures that take a row of their own where two do not fit, a time kept whole beside its AM or PM, and a toggle segment's press target the whole segment beside a neighbour whose words wrap ([ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md#what-the-audit-fixed), whose table names each row's fix; the audit's ledger drafts the rest to file) |
+| cases in `main-layout.component.spec.ts`, *MainLayoutComponent, its real bottom nav under a notice on a phone*: *keeps a notice that names a long URL, and its Undo, inside a 320px window: the URL breaks where a line ends, and a tap on Undo presses it*, *leaves a short notice in a 320px window as it stood: on one line, as wide as the window less its margins, 8px above the bar*, *declares one cap for a notice's container, the window less Material's two 8px margins, and one floor for its surface off a handset, 344px or that cap where the cap is less*, *caps a long-URL notice at the window less Material's two 8px margins in a window 320px wide, read in a window of that width: the notice and its Undo end inside it* and *lowers the 344px floor of a notice's surface to the window less its margins only in a window under 360px, off a handset, read in windows 340px, 360px and 568px wide* | a notice inside the window: the long word broken, the container no wider than the window less its margins, *Undo* whole and pressed by a tap at its centre, and the floor Material's own from 360px up; the two rules in `vw` read in an inline frame of the window's width, which Karma's 756px window cannot give them ([testing.md](testing.md#a-rule-in-vw-is-read-in-a-window-of-its-own), [ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md)) |
+| cases in `category-breakdown.component.spec.ts`, in the block *a row's header and its name, …* above, for an open row: *an open row's header is the height its name needs and never under 64px in a ${tabWidth}px tab, in en at text size ${scale}*, *cuts nothing of an open row's wrapped name above its header or below it, in a 232px tab in en at text size 1.3*, *holds an open row's name and its count inside its header and above the share bar, under each name that wraps, in a 232px tab in ${locale} at text size 1.3*, *opening a row whose name wraps leaves its header no shorter than it was closed, in a 232px tab in ${locale} at text size 1.3*, *takes an open header's height from the breakdown's own rule by its weight, not its place: with Material's expanded height written again after it, a wrapped name's open header is still the height the name needs, in a 232px tab in en at text size 1.3* and *keeps an open one-line row at 64px over the closed row's 56px and grows a wrapped name's open header to its lines and 12px above and below them under the rules from 768px, written after the breakdown's own, in a 326px tab in en at text size 1.3* | an open category header as tall as its name needs and never under 64px, nothing of a wrapped name cut, its count above the share bar, in en and ja; the rule winning by weight with Material's written again after it, and the open floor over the 56px from 768px, read through the cascade ([testing.md](testing.md#a-rule-held-through-the-cascade-is-written-again-last), [ADR 0239](ADR/0239-an-expansion-header-grows-with-its-words-open-or-closed.md)) |
+| cases in `recurring-list.component.spec.ts`, in the block *a row's label, amount and controls at a row's width, in the words and figures a reader sees* above: *sets the amount and Track as recurring on one line under the name, and nothing on a third, in a 176px row (a 320px window), in ${locale} at text size 1.3*, *stands the chevron at the start of the name's first line, a square 1.25 times the name's size, in a ${rowWidth}px row, in ${locale} at text size ${scale}*, *sets the chevron on the name's line without making that line taller: the details start as far under the block's top with it as without, to a pixel, at text size ${scale}* and *sets a name of one long word whole on the line under the chevron where it fits the column and not the space beside the chevron, in ${locale} at text size ${scale}* | the recurring row with one button on the amount's line: the amount and *Track as recurring* together under the name in a 176px row in en, ja and tc, the chevron at the start of the name's first line and no taller than it, and a long first word whole on the next line ([ADR 0240](ADR/0240-a-recurring-rows-text-opens-its-payments.md)) |
+| cases in `confirm-dialog.component.spec.ts`, *ConfirmDialogComponent, opened through MatDialog under the app's options* | a confirm in a phone's pane, opened through the real dialog with the fonts pinned: the account deletion's two long messages in a pane 288 and 320px wide under a 576px cap, what a 640px window leaves a dialog, in en, ja and tc at text sizes 1 and 1.3. The pane is no taller than its cap, and at it where the message must scroll; nothing between the message's container and the pane scrolls; with the message scrolled to its end, its last line is in view and the title and both buttons stand where they stood, inside the pane; and the container is a tab stop and a region named by the title exactly when it scrolls, clean under axe's `scrollable-region-focusable`. Karma's window is 413px tall, so the pane's height is set as its own cap, and its width through the two variables a pane reads its width from (G5, [ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md)) |
 | `docs/ui-audit/tools/capture-overflow.mjs` | five pages × seven widths × (en, ja, faked insets), run before/after a layout change |
 
 Every row but the harness runs in CI: the unit specs through `test:ci`, the
@@ -1057,3 +1178,13 @@ words and shrink together while the directive fits each label. *Add* is
 had been squeezed to 24 by 48 at 320px
 ([layout.md](layout.md#the-bottom-bar),
 [ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)).
+
+The pill above each label is `1.625rem` tall, so at Extra large it is 48 by
+33.8px round a 28.6px glyph where it was 48 by 26px, in a link that stays
+52px tall. Read at 320px in Karma with Verdana pinned, a ja or tc link is
+then full: the pill, the 2px gap and the 15.6px label take 51.39px of the
+52px, 0.3px to spare above the pill and as much under the label. An en
+link's label is fitted to 12.0 to 12.14px, and 2.0 to 2.1px stand above and
+below. The link is a flex column, so a pill or a label line any taller would
+not run past the link but flatten the pill
+([ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md)).

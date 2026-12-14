@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 import { StatCardComponent } from './stat-card.component';
 import { FitTextDirective } from '../../directives/fit-text.directive';
 import { FitTextRegistry } from '../../directives/fit-text.registry';
+import { atExtraLarge, expectGlyphSquare, expectIconHeld, overflowOf } from '../../../core/services/testing';
 
 @Component({
   standalone: true,
@@ -177,6 +178,46 @@ describe('StatCardComponent delta chip', () => {
 
     expect(el('.delta-figure')!.textContent).toContain('0.0%');
     expect(el('.delta-chip')!.textContent).toContain('arrow_upward');
+  });
+
+  for (const [delta, arrow] of [
+    [12.34, 'arrow_upward'],
+    [-48.6, 'arrow_downward'],
+  ] as const) {
+    it(`draws the chip's ${arrow} in a 14px square at the default text size and of 18.2px, 1.3 times it, at Extra large`, () => {
+      host.delta.set(delta);
+      fixture.detectChanges();
+      const glyph = el('.delta-chip mat-icon')!;
+      expect(glyph.textContent?.trim()).toBe(arrow);
+      expectGlyphSquare(glyph, 14, 'default text size');
+
+      atExtraLarge(fixture);
+
+      expectGlyphSquare(glyph, 18.2, 'Extra large');
+    });
+  }
+
+  it('holds the arrow whole inside its chip before the figure, and the chip inside its card, at Extra large', () => {
+    host.delta.set(-48.6);
+    fixture.detectChanges();
+    const chip = el('.delta-chip')!;
+    const glyph = el('.delta-chip mat-icon')!;
+    const atDefault = overflowOf(chip);
+
+    atExtraLarge(fixture);
+
+    expectIconHeld(chip, glyph, 'Extra large', atDefault);
+    const drawn = glyph.getBoundingClientRect();
+    const figure = el('.delta-figure')!.getBoundingClientRect();
+    const box = chip.getBoundingClientRect();
+    const card = el('.stat-card')!.getBoundingClientRect();
+    expect(drawn.right).withContext("the arrow's right edge against the figure's left").toBeLessThanOrEqual(figure.left + 0.5);
+    expect(figure.right).withContext("the figure's right edge against its chip's").toBeLessThanOrEqual(box.right + 0.5);
+    expect(box.height).withContext("the chip's height against its arrow's, px").toBeGreaterThanOrEqual(drawn.height);
+    expect(box.left).withContext("the chip's left edge against its card's").toBeGreaterThanOrEqual(card.left - 0.5);
+    expect(box.right).withContext("the chip's right edge against its card's").toBeLessThanOrEqual(card.right + 0.5);
+    expect(box.top).withContext("the chip's top against its card's").toBeGreaterThanOrEqual(card.top - 0.5);
+    expect(box.bottom).withContext("the chip's foot against its card's").toBeLessThanOrEqual(card.bottom + 0.5);
   });
 });
 

@@ -4,7 +4,8 @@
  * category id order, in both panels and the donut's legend, on each side of the
  * toggle. Unlike the stubbed doubles of category-breakdown.component.spec.ts,
  * the emulator hands the window back date-descending, so an order by first-seen
- * row would show here.
+ * row would show here. A category with a long name, opened at Extra large in
+ * a 280px page, keeps its header as tall as its name needs (#597).
  *
  * No module is torn down after a case, since a Firestore timer firing into a
  * torn-down injector fails with NG0205; each case destroys its routed page by
@@ -35,7 +36,16 @@ import { routes } from '../../app.routes';
 import { AuthService } from '../../core/services/auth.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { startOfDay } from '../../core/utils/transaction-date.utils';
-import { CATALOGS, MockAuthService, createMockUser, keepTheThemeWhereFound, provideNoMotion } from '../../core/services/testing';
+import {
+  CATALOGS,
+  MockAuthService,
+  atExtraLarge,
+  createMockUser,
+  keepTheThemeWhereFound,
+  pinToggleFace,
+  provideNoMotion,
+  textLines
+} from '../../core/services/testing';
 import { DEFAULT_USER_PREFERENCES } from '../../models';
 import { silenceFirebaseWarnings } from '../../core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from '../../core/services/testing/provider-keys';
@@ -393,6 +403,91 @@ describe('reports Categories tab (emulator smoke test)', () => {
         for (const id of categoryIds) {
           await deleteDoc(doc(firestore, `users/${uid}/categories/${id}`)).catch(() => undefined);
         }
+        await new Promise(resolve => setTimeout(resolve, 200));
+      }
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    'keeps the header of a long-named category no shorter open than closed, its name inside it, at Extra large in a 280px page',
+    async () => {
+      const categoryId = 'smoke-long-name';
+      const LONG_NAME = 'Board games, puzzles & tabletop';
+      const transactionIds: string[] = [];
+      const foundLang = document.documentElement.lang;
+
+      try {
+        await setDoc(doc(firestore, `users/${uid}/categories/${categoryId}`), {
+          userId: uid,
+          name: LONG_NAME,
+          icon: 'category',
+          color: '#607D8B',
+          type: 'expense',
+          order: 1,
+          isActive: true,
+          isDefault: false
+        });
+        const ref = await addDoc(collection(firestore, `users/${uid}/transactions`), {
+          userId: uid,
+          type: 'expense',
+          categoryId,
+          date: Timestamp.now(),
+          createdAt: Timestamp.now(),
+          updatedAt: Timestamp.now(),
+          isRecurring: false,
+          amount: 48,
+          currency: 'USD',
+          amountInBaseCurrency: 48,
+          exchangeRate: 1,
+          description: 'Smoke long name'
+        });
+        transactionIds.push(ref.id);
+
+        await TestBed.inject(TranslationService).setLocale('en');
+        mockAuth.setMockUser(createMockUser(uid, {
+          preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true }
+        }));
+
+        await harness.navigateByUrl('/reports?tab=categories');
+        const page = harness.routeNativeElement!.ownerDocument;
+        const panel = (): HTMLElement | undefined =>
+          Array.from(page.querySelectorAll<HTMLElement>('app-category-breakdown mat-expansion-panel')).find(candidate =>
+            (candidate.querySelector('.category-name')?.textContent ?? '').trim().startsWith(LONG_NAME)
+          );
+        await waitForDom("the long-named category's panel", () => !!panel());
+
+        const reports = page.querySelector<HTMLElement>('app-reports')!;
+        reports.style.display = 'block';
+        reports.style.width = '280px';
+        pinToggleFace(reports);
+        atExtraLarge(harness.fixture);
+
+        const header = panel()!.querySelector<HTMLElement>('mat-expansion-panel-header')!;
+        const name = panel()!.querySelector<HTMLElement>('.category-name')!;
+        expect(reports.getBoundingClientRect().width).withContext("the page's width, px").toBe(280);
+        expect(panel()!.classList.contains('mat-expanded')).withContext('the panel, closed').toBeFalse();
+        expect(textLines(name)).withContext('the lines the name takes in a page this narrow').toBeGreaterThan(1);
+        const closed = header.getBoundingClientRect().height;
+        expect(closed).withContext("the closed header, px, against its wrapped name's").toBeGreaterThanOrEqual(name.getBoundingClientRect().height);
+
+        header.click();
+        await waitForDom('the panel, open', () => panel()!.classList.contains('mat-expanded') && header.classList.contains('mat-expanded'));
+
+        const open = header.getBoundingClientRect();
+        const words = name.getBoundingClientRect();
+        expect(open.height).withContext(`the open header, px, against the ${closed}px it had closed`).toBeGreaterThanOrEqual(closed - 0.5);
+        expect(words.top).withContext("the name's top against its open header's").toBeGreaterThanOrEqual(open.top - 0.5);
+        expect(words.bottom).withContext("the name's foot against its open header's").toBeLessThanOrEqual(open.bottom + 0.5);
+        expect(words.left).withContext("the name's near edge against its open header's").toBeGreaterThanOrEqual(open.left - 0.5);
+        expect(words.right).withContext("the name's far edge against its open header's").toBeLessThanOrEqual(open.right + 0.5);
+      } finally {
+        harness.fixture.destroy();
+        document.documentElement.lang = foundLang;
+        for (const id of transactionIds) {
+          await deleteDoc(doc(firestore, `users/${uid}/transactions/${id}`)).catch(() => undefined);
+        }
+        await deleteDoc(doc(firestore, `users/${uid}/categories/${categoryId}`)).catch(() => undefined);
         await new Promise(resolve => setTimeout(resolve, 200));
       }
     },

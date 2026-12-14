@@ -27,14 +27,19 @@ import {
   GLYPH_PROBE_COLOURS,
   accessibleDescription,
   accessibleName,
+  atExtraLarge,
   catalogTranslator,
   channels,
   contentWidthPx,
   echoTranslation,
   expectEachContrastScored,
+  expectGlyphSquare,
+  expectIconCentred,
+  expectIconHeld,
   expectPainted,
   holdsShownWords,
   hoverValue,
+  overflowOf,
   paintedBackground,
   paintedColor,
   placeholderWidthPx,
@@ -6322,6 +6327,111 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
         });
       });
     }
+  });
+
+  describe('its glyphs beside words, as the text size grows (real template)', () => {
+    /**
+     * A row that draws every glyph one of the card's rules sizes beside
+     * words: a duplicate badge, a currency that fell back, a doubted amount,
+     * a recurring link, a place with no country and a tag. A second row's
+     * assumed date asks, which draws the change glyph.
+     */
+    function renderEveryGlyph(): void {
+      component.transactions = [
+        makeRow({
+          id: 'full',
+          isDuplicate: true,
+          duplicateOf: 'stored-1',
+          currencyFellBack: true,
+          fieldConfidence: { amount: 0.2 },
+          recurringMatch: { id: 'rule-1', name: 'Netflix' },
+          location: { name: 'Corner shop' },
+          tags: ['coffee'],
+        }),
+        makeRow({ id: 'asked', dateAssumed: true }),
+      ];
+      component.categories = [];
+      fixture.detectChanges();
+    }
+
+    const all = (selector: string) =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(selector));
+    const drawnBy = (glyph: HTMLElement) => glyph.textContent?.trim() ?? '';
+
+    const glyphs = [
+      {
+        name: "the duplicate badge's clear glyph",
+        selector: '.duplicate-badge .duplicate-clear mat-icon',
+        drawn: ['close'],
+        size: 16,
+        large: 20.8,
+      },
+      {
+        name: "each currency chip's caret",
+        selector: '.currency-chip .chip-caret',
+        drawn: ['arrow_drop_down', 'arrow_drop_down'],
+        size: 18,
+        large: 23.4,
+      },
+      { name: "the recurring link's glyph", selector: '.recurring-link mat-icon', drawn: ['autorenew'], size: 16, large: 20.8 },
+      {
+        name: "the glyph in a chip's remove, change and country buttons",
+        selector: '.extra-remove mat-icon, .extra-country mat-icon',
+        drawn: ['close', 'close', 'edit_calendar', 'public'],
+        size: 16,
+        large: 20.8,
+      },
+      {
+        name: 'the verify flag beside the amount and in the currency chip',
+        selector: '.amount-section .verify-flag, .currency-chip .verify-flag',
+        drawn: ['error_outline', 'error_outline'],
+        size: 16,
+        large: 20.8,
+      },
+    ] as const;
+
+    for (const { name, selector, drawn, size, large } of glyphs) {
+      it(`draws ${name} in a square of ${size}px at the default text size and of ${large}px, 1.3 times it, at Extra large`, () => {
+        renderEveryGlyph();
+        const found = all(selector);
+        expect(found.map(drawnBy).sort()).withContext(`${selector}, by the glyph each draws`).toEqual([...drawn]);
+        for (const glyph of found) expectGlyphSquare(glyph, size, `${drawnBy(glyph)}, default text size`);
+
+        atExtraLarge(fixture);
+
+        expect(large / size).withContext('the two sizes this case holds, one against the other').toBeCloseTo(1.3, 5);
+        for (const glyph of found) expectGlyphSquare(glyph, large, `${drawnBy(glyph)}, Extra large`);
+      });
+    }
+
+    it("grows a chip's remove, change and country buttons with their glyph: 20px tall at the default text size, 26px at Extra large, each no smaller than its glyph and the glyph whole in its middle", () => {
+      renderEveryGlyph();
+      const buttons = all('.extra-remove, .extra-country').filter(button => button.querySelector('mat-icon'));
+      const glyphOf = (button: HTMLElement) => button.querySelector('mat-icon') as HTMLElement;
+      expect(buttons.map(button => drawnBy(glyphOf(button))).sort())
+        .withContext('the buttons that hold a glyph, by the glyph each draws')
+        .toEqual(['close', 'close', 'edit_calendar', 'public']);
+      const atDefault = buttons.map(button => overflowOf(button));
+      for (const button of buttons) {
+        expect(button.getBoundingClientRect().height)
+          .withContext(`${drawnBy(glyphOf(button))}, default text size: the button's height, px`)
+          .toBeCloseTo(20, 1);
+      }
+
+      atExtraLarge(fixture);
+
+      buttons.forEach((button, index) => {
+        const glyph = glyphOf(button);
+        const name = `${drawnBy(glyph)}, Extra large`;
+        const box = button.getBoundingClientRect();
+        const drawn = glyph.getBoundingClientRect();
+        expect(box.height).withContext(`${name}: the button's height, px`).toBeCloseTo(26, 1);
+        expect(box.height).withContext(`${name}: the button's height against its glyph's, px`).toBeGreaterThanOrEqual(drawn.height);
+        expect(box.width).withContext(`${name}: the button's width against its glyph's, px`).toBeGreaterThanOrEqual(drawn.width);
+        expectIconHeld(button, glyph, name, atDefault[index]);
+        expectIconCentred(button, glyph, name);
+      });
+    });
   });
 });
 

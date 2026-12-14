@@ -9,7 +9,10 @@
  * width as its cap, is drawn at its size's cap in Karma's 756px window, and
  * with the phone rule's values laid in its way is as wide as the window.
  * /data's Delete all transactions opens the app's default size, and its
- * confirm button is filled in the error role (#571).
+ * confirm button is filled in the error role (#571). Smart Search, opened
+ * from the header in a 320px pane, names its box by a label (#590), and the
+ * account deletion's two confirms, opened from /data in a 288 by 576 pane,
+ * scroll their message as a named tab stop (#617).
  *
  * Each case brings a client of its own online, seeds what its page needs
  * and deletes the client in afterEach, so no case's streams hold one of
@@ -19,6 +22,7 @@
  * injector fails with NG0205; afterEach destroys the routed page by hand.
  */
 import { TestBed } from '@angular/core/testing';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -45,19 +49,30 @@ import { AuthService } from './core/services/auth.service';
 import { CurrencyService } from './core/services/currency.service';
 import { HouseholdPlansService } from './core/services/household-plans.service';
 import { HouseholdService } from './core/services/household.service';
+import { TranslationService } from './core/services/translation.service';
 import { addDays } from './core/utils/transaction-date.utils';
 import {
   MockAuthService,
   PALETTES,
+  type Translator,
+  accessibleName,
+  afterTwoFrames,
+  axeOptions,
+  catalogTranslator,
   closeEveryDialog,
   createMockUser,
   expectOneRule,
   expectPainted,
+  getDocumentAsOwner,
   inPalette,
   keepTheThemeWhereFound,
+  listDocumentIdsAsOwner,
+  pinToggleFace,
   pressMenuEntry,
   provideNoMotion,
   rulesUnder,
+  runRefusingSkips,
+  summarizeViolations,
   tokenValue,
   underRule
 } from './core/services/testing';
@@ -196,6 +211,91 @@ describe('dialog sizes, through the doors of #567 (emulator smoke test)', () => 
   async function closeDialogs(): Promise<void> {
     await closeEveryDialog();
     await waitFor('every dialog closed', () => panes().length === 0);
+  }
+
+  /**
+   * Renders the page in the English catalog's words and hands back that catalog's reader. This run
+   * serves no catalog, so a page shows each key as it stands: one unbroken word, which names nothing
+   * and never wraps. Called before the page is opened.
+   */
+  function inEnglish(): Translator {
+    spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator('en'));
+    return catalogTranslator('en', { strict: true });
+  }
+
+  /**
+   * Gives every dialog of `size` a pane `width`px wide, as a window of that width gives it: the
+   * size's variable and the max width's, laid on the overlay container every pane stands in and
+   * reads both from. Karma's own window stays 756px wide. The container's words take the face a
+   * width case pins (docs/testing.md, Karma serves no fonts). Hands back what puts the container
+   * as it was.
+   */
+  function sizeDialogs(size: DialogSize, width: number): () => void {
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    const found = overlay.getAttribute('style');
+    pinToggleFace(overlay);
+    overlay.style.setProperty('--mat-sys-headline-small-font', overlay.style.fontFamily);
+    overlay.style.setProperty(`--dialog-width-${size}`, `${width}px`);
+    overlay.style.setProperty('--dialog-max-width', `${width}px`);
+    return () => {
+      if (found === null) overlay.removeAttribute('style');
+      else overlay.setAttribute('style', found);
+    };
+  }
+
+  /** The open pane whose dialog is titled `title`, or nothing. */
+  function paneTitled(title: string): HTMLElement | undefined {
+    return panes().find(pane => pane.querySelector('[mat-dialog-title]')?.textContent?.trim() === title);
+  }
+
+  const SCROLLABLE_REGION = { type: 'rule' as const, values: ['scrollable-region-focusable'] };
+
+  /** The height the account deletion's confirms are read in: a 320 by 568 phone's, less the room round a dialog. */
+  const PHONE_PANE_HEIGHT = 576;
+
+  /**
+   * Waits for the confirm titled `title`, caps its pane at PHONE_PANE_HEIGHT as a window that tall
+   * caps it (Karma's is 413px tall, and the app opens the dialog, so the cap is laid on the pane the
+   * way an open's `maxHeight` lays it), and fails the case unless the pane is `width`px wide and no
+   * taller than the cap, first focus is on the first button, the message's container has more than
+   * it shows and is a tab stop before the buttons, a region named by the title, and axe's
+   * scrollable-region-focusable finds nothing in the dialog. Hands back the confirm's buttons.
+   */
+  async function expectScrollingConfirm(title: string, width: number): Promise<HTMLButtonElement[]> {
+    await waitFor(`the confirm titled "${title}"`, () => !!paneTitled(title));
+    TestBed.tick();
+    const pane = paneTitled(title)!;
+    const container = pane.querySelector<HTMLElement>('mat-dialog-container')!;
+    const heading = pane.querySelector<HTMLElement>('[mat-dialog-title]')!;
+    const content = pane.querySelector<HTMLElement>('mat-dialog-content')!;
+    const buttons = Array.from(pane.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button'));
+    expect(buttons.length).withContext(`${title}: its two answers`).toBe(2);
+    expect(document.activeElement).withContext(`${title}: first focus, on the first button`).toBe(buttons[0]);
+
+    pane.style.maxHeight = `${PHONE_PANE_HEIGHT}px`;
+    harness?.detectChanges();
+    await afterTwoFrames();
+    harness?.detectChanges();
+
+    const box = pane.getBoundingClientRect();
+    expect(box.width).withContext(`${title}: the pane's width, px`).toBeCloseTo(width, 0);
+    expect(box.height).withContext(`${title}: the pane's height, no more than its cap`).toBeLessThanOrEqual(PHONE_PANE_HEIGHT + 0.5);
+    expect(content.scrollHeight)
+      .withContext(`${title}: the message's container has more than the ${content.clientHeight}px it shows`)
+      .toBeGreaterThan(content.clientHeight + 1);
+    expect([content.getAttribute('tabindex'), content.getAttribute('role'), content.getAttribute('aria-labelledby')])
+      .withContext(`${title}: the message's container, a tab stop and a region named by the title`)
+      .toEqual(['0', 'region', heading.id]);
+    expect(content.tabIndex).withContext(`${title}: the message's container, a tab stop`).toBe(0);
+    expect(accessibleName(content)).withContext(`${title}: the region's name, the title's words`).toBe(title);
+    expect(!!(content.compareDocumentPosition(buttons[0]) & Node.DOCUMENT_POSITION_FOLLOWING))
+      .withContext(`${title}: the region, before the buttons in the tab order`)
+      .toBeTrue();
+    expect(document.activeElement).withContext(`${title}: focus, still on the first button`).toBe(buttons[0]);
+
+    const results = await runRefusingSkips(container, { ...axeOptions(), runOnly: SCROLLABLE_REGION });
+    expect(summarizeViolations(results)).withContext(`${title}: axe's scrollable-region-focusable over the dialog`).toEqual([]);
+    return buttons;
   }
 
   beforeAll(() => {
@@ -423,6 +523,120 @@ describe('dialog sizes, through the doors of #567 (emulator smoke test)', () => 
         });
       }
       await closeDialogs();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "names Smart Search's box by the label above it, with no placeholder, in a 320px pane opened from the header",
+    async () => {
+      await bringOnline('smart-search');
+      const say = inEnglish();
+      await open('/data', 'app-data-management .danger-zone');
+      const restore = sizeDialogs('roomy', 320);
+      try {
+        const door = Array.from(document.querySelectorAll<HTMLElement>('app-header button')).find(
+          button => button.getAttribute('aria-label') === say('aiSearch.title')
+        );
+        expect(door).withContext("the header's Smart Search").toBeDefined();
+        door?.click();
+        await waitFor('Smart Search, open', () => panes().some(pane => !!pane.querySelector('#ai-search-question')));
+        TestBed.tick();
+        const pane = panes().find(candidate => !!candidate.querySelector('#ai-search-question'))!;
+        const box = pane.querySelector<HTMLInputElement>('#ai-search-question')!;
+        const label = pane.querySelector<HTMLLabelElement>('label.search-label');
+        const field = box.closest<HTMLElement>('mat-form-field');
+        if (!label || !field) throw new Error("Smart Search has no label over its box, or no field round it");
+
+        expect(pane.getBoundingClientRect().width).withContext("the pane's width, px").toBeCloseTo(320, 0);
+        expect(label.textContent?.trim()).withContext("the label's words").toBe(say('aiSearch.questionLabel'));
+        expect(label.htmlFor).withContext('the box the label is for').toBe(box.id);
+        expect(box.placeholder).withContext("the box's placeholder").toBe('');
+        expect(accessibleName(box)).withContext("the box's name").toBe(say('aiSearch.questionLabel'));
+
+        const edge = pane.getBoundingClientRect();
+        const words = label.getBoundingClientRect();
+        expect(words.height).withContext("the label's height, px").toBeGreaterThan(0);
+        expect(words.left).withContext("the label's left edge, inside the pane's").toBeGreaterThanOrEqual(edge.left);
+        expect(words.right).withContext("the label's right edge, inside the pane's").toBeLessThanOrEqual(edge.right);
+        expect(label.scrollWidth).withContext("the label's words, none cut").toBeLessThanOrEqual(label.clientWidth + 1);
+        expect(words.bottom)
+          .withContext("the label's foot, above the box's field")
+          .toBeLessThanOrEqual(field.getBoundingClientRect().top + 1);
+        await closeDialogs();
+      } finally {
+        restore();
+      }
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "scrolls the message of each of the account deletion's two confirms as a tab stop named by the title, first focus on the first button, in a 288 by 576 pane opened from /data, and leaves the account and its data in the emulator once both are cancelled",
+    async () => {
+      const { firestore, uid } = await bringOnline('account-deletion');
+      const say = inEnglish();
+      const today = Timestamp.now();
+      await setDoc(doc(firestore, `users/${uid}`), {
+        email: 'test@example.com',
+        displayName: 'Test User',
+        createdAt: today,
+        lastLoginAt: today,
+        preferences: { baseCurrency: 'USD', language: 'en' }
+      });
+      const row = await addDoc(collection(firestore, `users/${uid}/transactions`), {
+        userId: uid,
+        type: 'expense',
+        categoryId: 'entertainment',
+        amount: 12.99,
+        currency: 'USD',
+        amountInBaseCurrency: 12.99,
+        exchangeRate: 1,
+        description: 'Kept row',
+        date: today,
+        createdAt: today,
+        updatedAt: today,
+        isRecurring: false
+      });
+      const page = await open('/data', 'app-data-management .danger-zone');
+      const restore = sizeDialogs('standard', 288);
+      try {
+        const door = Array.from(page.querySelectorAll<HTMLElement>('app-data-management .danger-zone .danger-item button')).find(
+          button => button.textContent?.trim() === say('settings.deleteAccount')
+        );
+        expect(door).withContext("/data's Delete Account").toBeDefined();
+        door?.click();
+
+        const backup = await expectScrollingConfirm(say('settings.deleteAccountBackupTitle'), 288);
+        expect(backup.map(button => button.textContent?.trim()))
+          .withContext("the backup offer's answers, the one that exports nothing first")
+          .toEqual([say('settings.deleteAccountBackupSkip'), say('settings.deleteAccountBackupExport')]);
+        backup[0].click();
+
+        const warning = await expectScrollingConfirm(say('settings.deleteAccountTitle'), 288);
+        expect(warning.map(button => button.textContent?.trim()))
+          .withContext("the warning's answers, Cancel first")
+          .toEqual([say('common.cancel'), say('settings.deleteAccountConfirm')]);
+        warning[0].click();
+
+        await waitFor('both confirms closed', () => panes().length === 0);
+        await afterTwoFrames();
+        harness!.detectChanges();
+        expect(panes().length).withContext('the dialogs open once the warning is cancelled').toBe(0);
+        expect(page.querySelector('app-data-management .danger-zone mat-progress-bar'))
+          .withContext('the bar a running deletion shows')
+          .toBeNull();
+      } finally {
+        restore();
+      }
+
+      const account = TestBed.inject(Auth).currentUser;
+      await account?.reload();
+      expect(account?.uid).withContext("the account, read back from the emulator's sign-in").toBe(uid);
+      expect(await getDocumentAsOwner(`users/${uid}`)).withContext("the account's profile, in the emulator").not.toBeNull();
+      expect(await listDocumentIdsAsOwner(`users/${uid}/transactions`))
+        .withContext("the account's transactions, in the emulator")
+        .toEqual([row.id]);
     },
     CASE_TIMEOUT
   );

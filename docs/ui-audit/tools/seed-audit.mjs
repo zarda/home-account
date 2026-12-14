@@ -2,7 +2,7 @@
  * Seeds what the whole-app audit reads and no other seed writes, into the
  * Auth, Firestore and Storage emulators of the demo project, after
  * seed-household.mjs and from the sessions file it wrote:
- * `node seed-audit.mjs <sessions.json outside the repo>`.
+ * `node seed-audit.mjs <sessions.json outside the repo> [--detected-recurring]`.
  *
  * For Alex: per-user goals, one custom category with two rows this month, a
  * budget on it that the rows exceed and a paused rule on it, a year of rows
@@ -18,6 +18,12 @@
  * empty fourth account, Robin Park, with only its first sign-in in
  * Firestore, whose session record joins the others in the sessions file as
  * `robin`.
+ *
+ * With `--detected-recurring`, wherever it stands on the command line, Alex
+ * also gets five payments to one merchant, thirty days apart and under no
+ * rule, which Reports' Patterns tab finds as a detected monthly payment.
+ * Without the flag none of them is written, and every figure a journey pins
+ * on this seed stands.
  *
  * Every date is computed from the moment the script runs. Everything is
  * written past the rules, with the owner bypass, to the loopback emulator
@@ -79,6 +85,22 @@ const APP_VERSION = JSON.parse(fs.readFileSync(new URL('../../../package.json', 
 const CUSTOM = { id: 'audit-board-games', name: 'Board games & tabletop', icon: 'sports_esports', color: '#8b5cf6' };
 
 /**
+ * The payments `--detected-recurring` adds, sized against
+ * DEFAULT_RECURRING_OPTIONS and CADENCE_RANGES in
+ * src/app/core/utils/recurring-pattern.utils.ts: five where a detected
+ * cluster needs three, one description and one amount where the detector
+ * allows a similar name and 15% either way, and every gap thirty days where
+ * monthly is a median gap of 26 to 35. The newest stands two days back, so
+ * the oldest is 122 days old, inside the six months and more that
+ * insightWindow (src/app/core/services/insights.service.ts) reads back from
+ * today.
+ */
+const DETECTED = {
+  flag: '--detected-recurring', cat: 'subscriptions', desc: 'Streaming subscription', amount: 12.99,
+  count: 5, everyDays: 30, newestDaysAgo: 2,
+};
+
+/**
  * The real path of `p`, or of its nearest existing ancestor with the rest
  * appended. The native call returns the on-disk case: on a case-insensitive
  * volume the JS realpath keeps the case as typed, so a differently-cased path
@@ -115,7 +137,7 @@ function repoRoots() {
  */
 function sessionsPath(arg) {
   if (!arg) {
-    console.error('usage: node seed-audit.mjs <the sessions.json seed-household.mjs wrote, outside the repo>');
+    console.error(`usage: node seed-audit.mjs <the sessions.json seed-household.mjs wrote, outside the repo> [${DETECTED.flag}]`);
     process.exit(1);
   }
   const resolved = realish(arg);
@@ -131,7 +153,13 @@ function sessionsPath(arg) {
   return resolved;
 }
 
-const outPath = sessionsPath(process.argv[2]);
+/**
+ * The flag is taken out wherever it stands, before or after the path, so the
+ * sessions path is the first of what is left.
+ */
+const args = process.argv.slice(2);
+const withDetected = args.includes(DETECTED.flag);
+const outPath = sessionsPath(args.find((arg) => arg !== DETECTED.flag));
 const sessions = JSON.parse(fs.readFileSync(outPath, 'utf8'));
 for (const key of ['alex', 'sam', 'kai']) {
   if (!sessions[key]?.value?.uid) {
@@ -683,6 +711,34 @@ async function seedHostileRows() {
 }
 
 /**
+ * Only under `--detected-recurring`: DETECTED's payments, entered by hand as
+ * the custom category's rows are, in Alex's base and the built-in
+ * Subscriptions category seed.mjs's rows use. None carries a `recurringId`
+ * and none is ticked `isRecurring`, so computeRecurringGroups
+ * (src/app/core/utils/recurring-pattern.utils.ts) clusters them by their
+ * description as a detected group, never a declared one, and the group's
+ * transaction ids are the payments its row opens. No active rule seed.mjs
+ * writes (Rent, Salary, Netflix, Gym) matches the name, so isGroupCovered
+ * (src/app/core/utils/recurring-conversion.utils.ts) leaves the group in the
+ * list. Each stands at ten in the morning of a local day, so every gap is
+ * thirty whole days across a clock change and none is in the future. A row's
+ * id names its distance from the newest, `audit-streaming-0` to
+ * `audit-streaming-4`, so a later run moves the same five documents.
+ */
+async function seedDetectedRecurring() {
+  const rows = [];
+  for (let back = 0; back < DETECTED.count; back++) {
+    const daysAgo = DETECTED.newestDaysAgo + DETECTED.everyDays * back;
+    rows.push({
+      id: `audit-streaming-${back}`, cat: DETECTED.cat, desc: DETECTED.desc, amount: DETECTED.amount,
+      date: new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo, 10),
+    });
+  }
+  for (const row of rows) await put(`users/${alex.uid}/transactions/${row.id}`, rowFields(row));
+  return rows;
+}
+
+/**
  * Two invites at `householdInvites/{householdId}_{inviteeUid}`, each field as
  * handleHouseholdInvite writes it (HouseholdInviteRecord in
  * functions/src/household-invite-handler.ts; HouseholdInvite in
@@ -723,6 +779,7 @@ await seedSavedSearches();
 await seedFeedback();
 await seedSecurityEvents();
 await seedHostileRows();
+const detected = withDetected ? await seedDetectedRecurring() : [];
 const invites = await seedInvites();
 
 const emptyIdp = await signIn(EMPTY);
@@ -737,6 +794,11 @@ console.log(`alex ${alex.uid}: category ${CUSTOM.id} with ${customRows.length} r
 console.log(`alex: paused rule audit-board-game-club; ${goalCount} goals; ${HOSTILE.length} hostile rows this month`);
 console.log(`alex: ${imported.length + photographed.length} rows from ${monthKey(first)} to ${monthKey(last)}, ${imported.length} through the CSV import audit-import-csv, ${photographed.length} with ${RECEIPT_IMAGES} receipt photos in Storage`);
 console.log(`alex: quota ${quota} of ${FREE_LIMIT}; failed import audit-import-receipt; 3 saved answers (the sum pinned), 2 saved searches, 2 feedback entries, 3 sign-ins`);
+if (detected.length > 0) {
+  const newest = detected[0];
+  const oldest = detected[detected.length - 1];
+  console.log(`alex: ${detected.length} payments "${DETECTED.desc}" of ${DETECTED.amount} ${BASE} in ${DETECTED.cat}, ${oldest.id} on ${dayKey(oldest.date)} to ${newest.id} on ${dayKey(newest.date)}, ${DETECTED.everyDays} days apart, under no rule`);
+}
 console.log(`sam, kai: one sign-in each, audit-signin-session`);
 for (const i of invites) {
   console.log(`invite ${i.household}_${i.invitee.uid}: ${i.inviter.name} -> ${i.invitee.name}, mail ${i.mail}`);

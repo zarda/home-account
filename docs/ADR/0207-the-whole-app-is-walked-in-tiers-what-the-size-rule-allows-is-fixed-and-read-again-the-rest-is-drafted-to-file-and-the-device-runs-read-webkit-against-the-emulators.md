@@ -245,6 +245,13 @@ each took a second fix.
 sync's read untracked, a first load could end in the browser's language, and
 the last language asked for is now the one shown.*
 
+*A02 is amended by
+[0244](0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md): the
+container is a tab stop and a named region only while the table runs past
+it, by a directive that measures it, so a table that fits is no stop. And
+Home and End on the region scroll it to its ends, where Run 2 of the
+journeys read End scrolling the page behind it.*
+
 D129-1, which journey 129 met, was fixed beside these rows by `bf4ae10c` and
 `7015ba0c`: on a portrait phone the bottom nav takes a tap while a notice
 stands above it.
@@ -796,6 +803,10 @@ drafted (*Known gaps*).
 - **The audit is a walk, not a gate.** Nothing stops a new `routerLink` on a
   `div`, a hint that only hover shows, a `px` font size or a pressed state
   shown by colour alone. F7 proposes a rule for one of them.
+  *Narrowed by
+  [0241](0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md):
+  `font-size:check` fails a font size set in px anywhere under `src`, bar
+  seven it records by name. Nothing stops the other three.*
 
 ### What the fixes left
 

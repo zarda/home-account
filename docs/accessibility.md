@@ -48,7 +48,9 @@ labels, and the bottom nav uses the translate pipe
 A move to another page used to change what was drawn and nothing else:
 focus stayed on the link that was pressed, or fell to the document when that
 link went with the old page, and a screen reader heard nothing of the page it
-was now on. Now an arrival does three things
+was now on (the audit's row A50 and its draft
+[F10](ui-audit/ledger-2026-11.md#f10-every-page-is-titled-homeaccount-and-a-route-change-says-nothing)).
+Now an arrival does three things
 ([ADR 0219](ADR/0219-every-route-has-a-title-in-the-readers-language-and-arrival-says-the-pages-name-and-focuses-its-heading.md)):
 
 - **The tab's title names the page**, as `<page> · <app's name>` in the
@@ -64,6 +66,10 @@ was now on. Now an arrival does three things
   `focusWhenRendered`. `app-page-header` draws the `h1` with `tabindex="-1"`,
   so script can focus it and Tab never stops on it; it shows the app's
   ordinary `:focus-visible` ring, and the next Tab goes on into the page.
+  The ring is drawn round the heading's own box, which ends with the
+  title's last word, or with the count on Transactions, and not with a
+  wider subtitle or line under it ([layout.md](layout.md#the-page-title),
+  [ADR 0238](ADR/0238-a-page-headers-text-takes-its-rows-free-width-and-its-title-keeps-its-own.md)).
 
 An arrival is a navigation that ends on a different titled route from the one
 before. The app's first page, a change of query alone, `/household` to one of
@@ -273,7 +279,7 @@ row shows, and a control that shows words keeps them whole inside its name
 | The goal form's items | the item's place, since its name is a field being typed; each of the row's two fields keeps its shown label and takes a name that holds it | *Item {position}*, *Amount of item {position}*, *Delete item {position}* |
 | A split purchase's parts | the part's place; the category select and the amount keep their shown labels and take a name that holds them | *Category of part {position}*, *Amount of part {position}*, *Remove part {position}* |
 | The goal card's Edit, Delete, *View Transactions* and *Contribute* | the goal's name | *Edit {name}*, *Delete {name}*, *View Transactions for {name}*, *Contribute to {name}* |
-| The recurring groups | the group's label | *Track {name} as recurring*, *Show transactions for {name}* |
+| The recurring groups | the group's label; the row's opener is the row's own name and details, a button with `aria-expanded` and no `aria-label`, so its name is the words it shows, which begin with the label | *Track {name} as recurring*; the opener reads *Rent monthly · 4 payments* |
 | An insight card's *View transactions* and its show or hide toggle | the insight's title, and what tells it from another card of its kind: its category, and a recurring payment's merchant and its figure a month | *View transactions: {name} ({detail})*, *Show transactions: {name}* |
 | An import record's *View transaction*, *View transactions* and *Delete* | the file's name and when it came in, since two photos can share a file name and two records a count | *View transactions ({count}) from {name} ({date})*, *Delete {name} ({date}) from import history* |
 | The dashboard's two *View All* links | the card's title | *View All {name}* |
@@ -555,7 +561,7 @@ npm run icon-labels:check
 ```
 
 `scripts/check-icon-labels.mjs` holds twelve rules over every template,
-inline templates included, and its self-test has 554 cases. Every freeze
+inline templates included, and its self-test has 556 cases. Every freeze
 list it keeps is empty:
 
 - a `mat-icon` carrying `role="img"` or a label also carries a literal
@@ -756,11 +762,11 @@ list it keeps is empty:
   alone fails. Its freeze, `UNNAMED_FROZEN`, is empty and stays so: the
   slider and the switch it froze are named. The run reads *Checked 40
   checkbox, slide toggle, radio button and button toggle tag(s), 5 chip
-  option(s) and chip row(s), 353 button(s), link(s) and element(s) with a
-  control's role, and 1 slider(s) across 103 template(s): 251 take their
-  name from what they hold, 19 of them hold a control-flow block; 0 name
+  option(s) and chip row(s), 357 button(s), link(s) and element(s) with a
+  control's role, and 1 slider(s) across 105 template(s): 256 take their
+  name from what they hold, 20 of them hold a control-flow block; 0 name
   nothing in some state of their blocks or in all, 0 frozen by name*, the
-  19 being every such control that holds a block at any depth, whether or
+  20 being every such control that holds a block at any depth, whether or
   not words outside every block name it
   ([ADR 0192](ADR/0192-a-control-repeated-per-item-names-its-item-in-its-own-text-too-a-button-is-named-in-every-branch-and-an-unlabelled-switch-fails-the-axe-pass.md));
 - two controls that can render at once, in one template or in two
@@ -806,9 +812,9 @@ list it keeps is empty:
   *Close* do; a handler that reads a name the template declares, a second
   event binding, a route, a menu or stepper trigger, a copy, a `type` other
   than `button` or a two-way binding makes two actions. It has no freeze.
-  The run reads *Checked 287 control(s) rendered once and named by an
+  The run reads *Checked 285 control(s) rendered once and named by an
   aria-label or by their own text, or as a field by its mat-label, with a
-  key with no parameters across 103 template(s), each template read alone
+  key with no parameters across 105 template(s), each template read alone
   and with the components it stamps once: 0 share a key with a control that
   can show beside them (0 named by their own text, 0 beside one of another
   component on their page)*. Run over the tree as it stood before it read
@@ -832,8 +838,8 @@ list it keeps is empty:
   and a role bound in a template or a host, which the gate cannot evaluate,
   is refused (`scanBoundRoles`): nothing binds a role today. The run reads
   *Checked 12 single-choice group(s), toggle groups that may be single, radio
-  groups and elements with role="radiogroup", across 103 template(s), and
-  the host metadata of 108 component and directive source(s): 0 carry no
+  groups and elements with role="radiogroup", across 105 template(s), and
+  the host metadata of 111 component and directive source(s): 0 carry no
   name, and 0 role(s) are bound where the gate cannot read them*
   ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md),
   [ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md));
@@ -893,7 +899,7 @@ list it keeps is empty:
   reads no `#fileInput`, while `browse(fileInput)`, which hands it to a
   method, does; a reference with a value names a directive, not the input.
   Nothing is frozen. The run reads *Checked 7 input(s) with a literal
-  type="file" across 103 template(s), 7 of them declaring a reference: 0
+  type="file" across 105 template(s), 7 of them declaring a reference: 0
   time(s) an element around one reads its reference in a (click) or an
   on-click*
   ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md)).
@@ -1009,6 +1015,28 @@ dialog gives focus back to what opened it
 ([ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)).
 The calendar button says what it opens and is described by the period
 chosen (*The calendar button says what it opens, and the period chosen*).
+
+Each of those pickers also opens against the control its menu hangs from.
+Material places a calendar against its picker's input. No field shows what
+these pickers pick, so each has an input only because a datepicker cannot
+open without one, and the inputs were `display: none`, a box of 0 by 0 at
+the window's top-left corner: the calendar opened there, at 0, 0, over the
+app's header and sidebar and away from the control that opened it (the
+audit's row A32 for the period selector, and its draft
+[F32](ui-audit/ledger-2026-11.md#f32-the-filters-custom-pickers-hang-from-a-hidden-input)
+for the filters). Now the control stands in an anchor (`.picker-anchor`)
+and the inputs (`.picker-origin`) lie over the anchor's box under
+`visibility: hidden`, so they have the control's box and stay out of sight,
+taking no focus and no press. On `/transactions` the three inputs lie in
+*Custom*'s box, and each calendar opens with its top on *Custom*'s foot and
+its left edge on *Custom*'s; the period selector's two lie in its calendar
+button's. One partial, `src/theme/_picker-anchor.scss`, holds the rules as
+two mixins that both stylesheets include
+([dashboard.md](dashboard.md#the-period-selector-and-its-chip),
+[ADR 0242](ADR/0242-a-picker-opens-against-the-control-its-menu-hangs-from-on-the-filters-too.md)).
+Where the window has no room for a 296px calendar from the control's left
+edge, a 320px window for one, Material's other positions and the CDK's push
+decide (*Known gaps*).
 
 Pinned in `dialog-header.component.spec.ts`, `dialog.config.spec.ts`,
 `app.config.spec.ts`, for the menu's button
@@ -1427,6 +1455,43 @@ by *names the search box with its placeholder taken away* and the describe
 *the save-search box's caption (real template)*, in en, ja and tc
 ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)).
 
+## Smart Search's box is named by the question above it
+
+The Smart Search dialog's box had no name but its placeholder, *Ask about
+your transactions…*, and on a phone the box cut it: at 320px in English at
+text size 1 it showed *Ask about your tra* beside *Search* (the audit's row
+A63 and its draft
+[F27](ui-audit/ledger-2026-11.md#f27-field-prompts-are-cut-on-a-phone-and-smart-searchs-box-is-named-only-by-its-placeholder)).
+The question now stands above the field as a real
+`<label for>`, `aiSearch.questionLabel`: *Ask about your transactions*, ja
+*取引について質問*, tc *詢問你的交易*, the placeholder's words less their
+ellipsis. It is the box's name, shown whatever the box holds, and it wraps
+to a second line where the dialog's body is too narrow for one. The box has
+no placeholder, and `aiSearch.placeholder` is gone from the three catalogs.
+
+The examples line under the row, `aiSearch.examplesHint`, was a paragraph
+nothing tied to the box. The box now points at it with a literal
+`aria-describedby`, so the examples are the box's description, and the box
+takes focus as the dialog opens with its name and its description. Both
+ids are literal, `ai-search-question` and `ai-search-hint`, and the seventh
+rule of `icon-labels:check` holds each to an `id` in its own template. The
+label takes the look of the Accessibility section's row labels, `--text-sm`
+at weight 500 in `--text-secondary`, and reads 9.80 to 1 on the dialog in
+light and 14.97 to 1 in dark. The dialog is taller by the label, 20px at
+text size 1 and 26px at 1.3 where the question takes one line.
+
+Pinned in `ai-search-dialog.component.spec.ts`, describe *the question
+above the box (real template)*, in the catalogs' own words: *names the
+search box by the label above it, with no placeholder, and describes it by
+the examples line, in en*, and in ja and tc; *stands the question whole
+above the field in a 272px body at text size 1, in en* and its eleven
+siblings, in a 272px and a 240px body at text sizes 1 and 1.3; and *wraps
+the question to a second line in a body too narrow for one, and cuts
+nothing, in en*, and in ja and tc. Its colour is held in *colours*, by
+*paints the question above the box at AA or better on the dialog, in both
+themes*
+([ADR 0237](ADR/0237-smart-searchs-question-is-a-label-above-its-box.md)).
+
 ## The filter panel hands focus on when its controls go
 
 A focused control that its own handler takes off the page drops focus to the
@@ -1610,7 +1675,9 @@ each spec holds it, *hands focus to the menu button of the card now in its
 place* in the budgets' and the recurring rules', and its kin in the other
 four.
 
-**Six more actions hand focus on** (#576). Five took away the control that
+**Six more actions hand focus on** (#576, the audit's draft
+[F13](ui-audit/ledger-2026-11.md#f13-focus-falls-to-the-page-after-a-first-add-clear-history-a-preview-delete-or-the-recaps-dismiss-and-a-budgets-tab-link-leaves-it-on-the-old-tab)).
+Five took away the control that
 held focus and moved nothing, so focus fell to the page; the sixth, a tab
 link, left focus on a tab Enter could no longer choose, or let it fall with
 the tab body it took away. Each goes through `focusWhenRendered`
@@ -1703,7 +1770,9 @@ whatever takes focus clear of it (`keepClear`,
   no room (*Known gaps*).
 
 The clearing scroll is the page's own, so on a phone the header, which hides
-for a downward scroll past 64px, may slide out of view. The room goes with
+for a downward scroll past 64px, may slide out of view; focus that then
+enters it brings it back (*The phone header comes back for keyboard focus,
+and its tooltips wait for it to rest*, below). The room goes with
 the notice, so a page scrolled into it settles back as the notice goes, by
 up to the room's height: 40px measured for a one-line notice and 100px for
 three. Focus is not lost and the row stays in view; keeping the room until
@@ -1721,9 +1790,325 @@ while a notice with an action is up, so the last row scrolls clear of it*.
 The browser run of 25 November 2026 deleted a row in the bottom band by
 keys at 375 × 812 and found focus on the row that followed, its menu button
 at 644 to 684 and the notice at 692 to 740, 8px clear (journey 127 in
-[e2e.md](e2e.md)). The notice's pane on a portrait phone lets a tap reach
-the bottom nav under it
-([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
+[e2e.md](e2e.md)).
+
+The notice's pane lets a tap reach the bottom nav under it wherever the
+shell shows the bar: on a portrait phone
+([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md))
+and in a window under 600px that is wider than it is tall, where Material
+does not mark the pane as a handset's and the pane used to take the taps
+meant for the bar's middle items. The rule is on the pane that holds a
+notice, under the shell's own `bottom-nav-shown`, and the notice takes its
+taps back, so Undo still presses. A notice also stays inside the window: its
+container is capped at the window less Material's two 8px margins and its
+label breaks a long word, so a notice that names a long URL ends 8px inside
+each edge of a 320px window with Undo whole beside it, where Undo stood off
+the screen ([layout.md](layout.md#the-notice-above-the-bar),
+[ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md);
+the audit's row A54 and its draft
+[F12](ui-audit/ledger-2026-11.md#f12-a-notice-on-a-phone-can-hold-undo-off-the-screen-and-in-a-narrow-window-that-is-not-portrait-it-still-covers-the-bottom-bar)).
+Pinned in
+`main-layout.component.spec.ts`, describe *MainLayoutComponent, its real
+bottom nav under a notice on a phone*, among them *keeps a notice that names
+a long URL, and its Undo, inside a 320px window: the URL breaks where a line
+ends, and a tap on Undo presses it* and the two cases that tap each of the
+bar's tabs and Add under a notice, one in each orientation.
+
+## The phone header comes back for keyboard focus, and its tooltips wait for it to rest
+
+Under 600px (`APP_BREAKPOINTS.mobile`) a downward scroll of the page past
+64px takes the app's header off screen, by a transform over 0.3s, and an
+upward scroll, the top of the page or a navigation brings it back
+([ADR 0136](ADR/0136-the-shell-paints-the-status-bar-band-and-the-header-may-leave.md)).
+Its four controls stay in the tab order while it is away, and a Tab past the
+bottom bar's last item used to put focus on one of them out of view. Focus
+that enters the header now brings it back (`showForFocus`, on the host's
+`focusin`), and a further downward scroll leaves it on screen while a
+control inside it holds focus that matches `:focus-visible`. Focus a tap
+hands back to a control, as a menu closed by a tap does, shows no indicator
+and does not hold it. From 600px the header never leaves
+([ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md);
+the audit's row D2-j132b-1, read on 2026-11-28 at 375 and 320px).
+
+- **The class that marks it off screen is its own.** The host carries
+  `scrolled-away` (`SCROLLED_AWAY` in `header.component.ts`), under which
+  its stylesheet moves it up by its own height. The class was `hidden`,
+  which is also the name of the global stylesheet's `display: none`
+  utility, and that rule weighs what the host's own `display: block`
+  weighs, so the sheet that came later won. The built app links the global
+  sheet first and kept the header laid out; a page that links it last, as
+  Karma's does, took the off-screen header out of layout, where it does not
+  slide and focus cannot enter it. No utility has the new name, so the
+  header is laid out off screen in either order (the audit's draft
+  [F57](ui-audit/ledger-2026-11.md#f57-the-phone-headers-hidden-class-shares-a-tailwind-utilitys-name)).
+- **Its three tooltips are held while it is away and until it rests.**
+  *Toggle sidebar*, *Command Palette* and *Smart Search* each carry a
+  tooltip that repeats the button's name. Material opens one for keyboard
+  focus and places it once, against the button's box as it then stands, so
+  a Tab into the header while it was away placed the tooltip at the
+  window's top, and it stayed there as the header slid back under it, over
+  the button it named and taking that button's presses (the audit's draft
+  [F56](ui-audit/ledger-2026-11.md#f56-the-tooltip-focus-opens-on-the-returning-phone-header-covers-the-button-it-names)).
+  The three are now disabled (`[matTooltipDisabled]="tooltipsHeld()"`) from
+  the moment the header leaves until its slide back has ended, and a
+  tooltip open as the header leaves goes with it.
+- **The header is at rest when its own slide ends.** That is the host's own
+  `transitionend` for `transform`, heard while the header is coming back: a
+  ripple's or a state layer's transition ending inside the header, and the
+  end of the slide that takes the header away, bring nothing to rest. Where
+  nothing slides, on a host whose transition is off, the header rests after
+  the render that brings it back. Under reduced motion the slide is 0.01ms
+  and still ends with the event.
+- **The focused control's tooltip then opens below it.** Once a render has
+  let the three go, the tooltip of the button that matches `:focus-visible`
+  is opened through Material's public `show()`, and is placed against a
+  button that is back on screen: its surface stands below the button's
+  foot, and the button takes a press at its centre. Focus a tap handed over
+  opens none, the *User menu*'s button has no tooltip, and a header an
+  upward scroll brought back has its three let go and none shown.
+- **What a reader gets.** Each of the three buttons is named by its
+  `aria-label` and the tooltip repeats that name for the eye, so nothing a
+  screen reader hears moved. For the length of the slide, 0.3s where motion
+  is not reduced, a keyboard reader sees the focus indicator and no
+  tooltip. A header that never left opens its tooltips on keyboard focus
+  and on hover, as it did.
+
+Pinned in `header.component.spec.ts`. The describe *HeaderComponent,
+keyboard focus inside the phone header a downward scroll took off screen*
+holds the return (*comes back on screen when keyboard focus enters it*,
+*stays on screen through a further downward scroll while focus is inside
+it, as it moves between its controls*, *goes off screen on a downward
+scroll while focus a tap handed back to the User menu is inside it, as that
+focus shows no indicator*) and the class (*is marked off screen by a class
+of its own, scrolled-away, and never by hidden, the name of a display
+utility*, *stays laid out off screen with no inline style, its display
+block on a page whose global stylesheet answers the name hidden with
+display: none*), on a host no case lays out inline. Its nested describe
+*and the tooltip of the control focus lands on* holds the tooltips, for each
+of the three buttons by *keeps the tooltip of Toggle sidebar shut while the
+header slides back, and opens it below its button once the slide has ended,
+the button answering a hit test at its centre*, and beside them a host whose
+transition is off, the app's reduced-motion class, a `transitionend` that is
+not the header's own slide, a header that leaves again before its slide back
+has ended and focus a tap handed over; *HeaderComponent, through its own
+template* pins a header that never left, on keyboard focus and on hover
+([ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md);
+[testing.md](testing.md#a-slide-is-held-half-way-not-raced) for how the
+cases hold the slide). A browser read the class and the tooltips after the
+change, with its pane in view, once at 375px and once at 320px (*Known
+gaps*; [journey 172](e2e.md#172-the-phone-header)).
+
+## A region that scrolls takes focus, a name and its keys
+
+A box that scrolls and holds nothing a key can focus is a box the keyboard
+cannot be counted on to scroll: whether a key scrolls it is left to the
+browser, and axe's `scrollable-region-focusable` fails it. Two stood in the
+app. On a phone the account deletion's two long confirms scrolled their
+message in a container that was no tab stop (the audit's draft
+[F54](ui-audit/ledger-2026-11.md#f54-the-account-deletions-two-dialogs-at-320-hold-a-region-the-keyboard-cannot-reach)).
+And the container of Reports' *Monthly Details* table, which the audit's
+row A02 had made a tab stop and a named region at every width, left End to
+the page behind it (its draft
+[F55](ui-audit/ledger-2026-11.md#f55-end-in-monthly-details-scrolls-the-page-not-the-table)).
+One directive, `appScrollRegion`
+(`src/app/shared/directives/scroll-region.directive.ts`), now stands on both
+containers
+([ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md)):
+
+```html
+<h2 mat-card-title id="monthly-details-title">{{ 'reports.monthlyDetails' | translate }}</h2>
+<div class="table-container" [appScrollRegion]="'monthly-details-title'">
+```
+
+- **The host is the scroller, and the one input is an id.** The host's own
+  stylesheet gives it `overflow`; the directive gives it no style and
+  nothing to scroll with. Its input is the id of the element whose words
+  name the region, and it is required, since a region has to be named.
+- **A tab stop, a role and a name, only while the host overflows.** While
+  the host has more than it shows, down or sideways, it carries
+  `tabindex="0"`, `role="region"` and an `aria-labelledby` that holds the
+  id, and once it has focus the browser's own arrow and page keys scroll
+  it. A host that fits carries none of the three: a tab stop that scrolls
+  nothing is a stop for nothing, and a named region is a landmark a screen
+  reader lists. The same host is both in turn, a message that fits a
+  desktop's window and scrolls on a phone, a table that fits its card at
+  1024px and runs past it at 320px, so the host is measured and not
+  declared.
+- **It measures at its first render and on every report of a size.** First
+  in the render hook, which needs no frame, so a host that overflows as it
+  is first drawn is a region before any size has been reported. Then on
+  each `ResizeObserver` report, of the host's size and of each element
+  child's, since content that grows inside a host whose own box stays put
+  resizes a child and not the host; a `MutationObserver` on the host's
+  child list observes the children anew whenever one is added or removed,
+  and measures. Overflow is more than a pixel of rounding (`ROUNDING_PX`):
+  the scroll size and the client size are whole pixels, each rounded on its
+  own, so content one pixel past the host reads as fitting and two pixels
+  past as overflowing. The name follows its id: when the id changes, a host
+  that is a region is renamed and a host that fits is given nothing. The
+  attributes are written on the element and the listeners added by hand in
+  the render hook, outside the zone, so a size report, a blur or a key
+  starts no change detection, and all of it is taken off when the directive
+  is destroyed.
+- **What it cannot see.** Content that outgrows the host with no element
+  child changing size: text that stands in the host with no element round
+  it, a descendant that spills out of a child of fixed size, one placed out
+  of flow. Neither use has any: the dialog's message is a `p` and its field
+  a `mat-form-field`, and the table is its container's one child. A new use
+  gives such content an element child of its own size. A browser with no
+  `ResizeObserver` or no `MutationObserver` gets the first measure and
+  nothing after it, the keys included.
+- **A region that stops overflowing while it holds focus keeps all three
+  until focus leaves.** Without its `tabindex` a box that no longer scrolls
+  cannot hold focus, and the browser drops focus to the page at once: a
+  reader who had the region focused as its content came to fit, in a window
+  just widened, say, would start the next Tab from the top of the document,
+  or of the dialog. So the attributes stay on a focused host that fits, and
+  go when its `blur` comes. For that long the host is a stop that scrolls
+  nothing.
+- **Home and End, where the browser would spend them elsewhere.** The two
+  are the browser's keys for a scroller's top and its bottom, so on a host
+  that overflows sideways and not downward they find nothing to scroll in
+  it and scroll the page behind it. There the host's own `keydown` takes
+  them, pressed on the host itself with no modifier held: Home scrolls to
+  the start of the line and End to its end, at once (`behavior:
+  'instant'`), and the press is cancelled, which is what keeps the page
+  where it is. The ends are the line's and not the window's: where the
+  host's computed `direction` is `rtl` the start is 0 and the end lies
+  below it. On a host that overflows downward, alone or both ways, Home and
+  End stay the browser's; a key from a control inside the host is that
+  control's; Ctrl, Meta, Alt or Shift held makes the press another command;
+  and the arrows, the page keys and Space are never taken.
+
+**A confirm dialog's message is the first use.** `ConfirmDialogComponent`,
+which 28 calls open, holds its message in `mat-dialog-content`, with the
+field under it where a confirm asks for a word to be typed, between its
+title and its two buttons. A dialog's panel is capped to the window, and in
+a pane too short for the dialog the title and the buttons keep their height
+while the content takes what is left and scrolls inside it
+([ui-overflow.md](ui-overflow.md#g5--screen-sized-boxes-use-dvh-and-inset-by---safe-)).
+That content carries the directive, given the id of the dialog's own title:
+`MatDialogTitle` exports itself as `matDialogTitle` with the id Material
+generates and names the dialog by, the template reads it
+(`[appScrollRegion]="title.id"`), and so the region and the dialog are named
+by one element and no id is invented (*A dialog is named by its title
+alone*). Every confirm whose message scrolls has the region, not the
+deletion's two alone, and one whose message fits its pane gains nothing: no
+stop, no role, no name. The message overflows downward, so the directive
+takes no key there, and the arrows, the page keys, Home and End are the
+browser's.
+
+The message breaks a long word. Its paragraph carries the class
+`confirm-message`, which `confirm-dialog.component.scss` gives
+`overflow-wrap: anywhere`, so a name or an address the message quotes
+wraps inside the pane. Without the rule one unbroken word made the content
+overflow sideways, and the directive, which marks a host that overflows
+either way, made a region of a message that fitted downward. The browser
+run met that at 320px on the transaction list's *Delete Transaction*
+confirm for a row named by a URL, the content 300px wide in the 272px
+shown; with the rule it is 272px in 272px and no region
+([journey 173](e2e.md#173-the-deletions-dialogs),
+[ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md#what-the-browser-runs-found)).
+The title has no such rule (*Known gaps*).
+
+First focus stays where it was: on the first button, *Cancel* or the backup
+offer's *Continue without backup*, and on the field where a confirm has one.
+It needed a change to stay there. Material gives first focus to the first
+tab stop in a dialog, and a region now comes before the buttons; but the
+focus trap first asks the dialog for an element that carries
+`cdkFocusInitial`, so the field carries it, and the first button carries it
+whenever there is no field
+(`[attr.cdkFocusInitial]="data.requireText ? null : ''"`), in every confirm,
+the ones whose message fits among them. The region is one Shift+Tab back
+from where a reader starts. Had first focus gone to the region, the same
+dialog would open on its message in a short window and on its first button
+in a tall one, by the window's height and the text's size, and a
+type-to-confirm would open on its message with its field a Tab away. The
+tab order of a confirm whose message scrolls is the region, the field where
+there is one, the first button, the second; a type-to-confirm's second
+button waits for the word, so there the order ends at the first button
+until it is typed.
+
+**Monthly Details is the second.** The table's stylesheet gives
+`.table-container` `overflow-x: auto` and `.monthly-table` a `min-width` of
+500px, so on a phone the table runs past its card. The container had
+`tabindex="0"`, `role="region"` and `aria-labelledby` written into its
+template, so it was a tab stop and a region on a desktop too, where the
+table fits and the stop scrolled nothing. It carries the directive in their
+place, named by its card's title as before: a tab stop and a region while
+the table runs past it, and neither where the table fits, so a keyboard
+reader on a desktop passes the table with no stop. Where it scrolls, End
+scrolls the table to its last column, *Balance* on a phone, and Home back
+to *Month*, each press cancelled; End used to leave the table where it
+stood and scroll the page behind it, the container having nothing to scroll
+downward. The arrows, the page keys and Space are still the browser's, the
+arrows by its own step, 40px a press when the audit logged them.
+
+Pinned in `scroll-region.directive.spec.ts`, 21 cases on a probe whose
+heights and widths the case sets, so that geometry alone decides each one.
+Thirteen hold the attributes, among them *gives a host that fits no tab
+stop, no role and no name, at its first render and once its sizes have been
+reported*, *follows a block that grows and shrinks inside a host whose own
+box stays as it was, with no node added or removed*, *reads content one
+pixel past the host as fitting, since both sizes are rounded, and two pixels
+past as overflowing*, *passes axe's scrollable-region-focusable on a host
+that overflows, a rule the same host fails with the three attributes taken
+off it by hand* and *keeps the tab stop while the region itself holds focus
+and stops overflowing, so focus does not fall to the page, and gives it up
+when focus leaves*. Eight are in the nested describe *Home and End*, among
+them *scrolls a host that overflows sideways only to its end on End and to
+its start on Home, in the task of the keydown, and cancels each so nothing
+behind the host scrolls* and *takes End to the left end and Home to the
+right in a host laid out right to left, where the start is 0 and the end
+lies below it*.
+
+In `confirm-dialog.component.spec.ts` the describe *ConfirmDialogComponent,
+opened through MatDialog under the app's options* opens the dialog as the
+app does, 32 cases. Twenty-four are the deletion's two confirms, in the
+catalogs' own words, in a 288 by 576 and a 320 by 576 pane, in en, ja and
+tc at text sizes 1 and 1.3. Each holds first focus on the first button,
+nothing round the message's container scrolling, the container a tab stop
+and a region named by the title's words exactly when it scrolls, the tab
+stops in order, the title and both buttons where they stood and inside the
+pane with the message scrolled to its end, and axe's rule over the dialog.
+The English cases require the scroll; the Japanese and Chinese ones, whose
+glyphs come from the machine's own face, hold the container to a region
+exactly when it scrolls. Four are pins: *gives a short message no region in
+the default pane: no tab stop, no role, no name, and one tab stop fewer than
+a confirm whose message scrolls (pin)*, *puts first focus on the first
+button of a confirm with no field, in the default pane, whether its message
+fits or scrolls there (pin)*, *puts first focus on the type-to-confirm
+field, in the default pane and in a phone pane, and still when the message
+above the field scrolls and the region holding it is a tab stop (pin)* and
+*draws the app's focus outline round a scrolling message a key focused, 3:1
+or better on the dialog and cut by nothing round it, in every palette*.
+Four hold a message that quotes a long word, the transaction list's
+*Delete Transaction* confirm quoting a URL, two in each pane: *breaks the
+long word of a message that quotes a URL, so the message's container has
+nothing to show sideways and the words end inside it on more than one
+line, in a 288 by 576 pane* and *gives a message that quotes a URL no
+region once its long word breaks and it fits: no tab stop, no role, no
+name, the two buttons the only stops and first focus on the first, in a
+288 by 576 pane*, and each again in a 320 by 576 one.
+
+In `monthly-comparison.component.spec.ts`: *scrolls Monthly Details to
+Balance on End and back to Month on Home, in a 287px host with a phone's
+columns, each key cancelled so the page behind the table stays put*, *gives
+the Monthly Details table no tab stop, no role and no name in a 1280px host,
+where it fits in the widest face a run draws it in, and takes no key there;
+the same table becomes a region when the host narrows to 287px and gives
+that up when it widens*, *draws the
+app's focus outline whole round the Monthly Details region a key focused in
+a 287px host: nothing round the container cuts it*, and the case that came
+with A02's fix, *lets the keys reach the table a phone scrolls sideways, as
+a region named by its card's title*. A key a spec sends scrolls nothing and
+moves no focus
+([testing.md](testing.md#a-specs-key-reaches-a-handler-and-scrolls-nothing)),
+so what the cases hold of Home and End is that the directive heard the key,
+moved its host by its own scroll and cancelled the press. Real keys were
+pressed on both regions in the browser run, each time with its pane out of
+view (*Known gaps*; journeys [173](e2e.md#173-the-deletions-dialogs) and
+[174](e2e.md#174-monthly-details-keys)).
 
 ## The period chip's clear hands focus to the quick ranges
 
@@ -2284,7 +2669,12 @@ loaded, else to the empty state's button, else to *Retry* again when the
 read failed again. On Reports a body with no control of its own takes
 focus on its tab's label; the dashboard's period *Retry* hands it to the
 chosen period, and its Recent Transactions card's own *Retry* to the
-first row.
+first row. On Reports' Monthly tab the answer turns on the table's width:
+where the table runs past its container, the container is a scroll region,
+the body's first control, and takes focus; where the table fits, the
+container is no tab stop, the body has no control, and focus goes to the
+tab's label (*A region that scrolls takes focus, a name and its keys*;
+[page-states.md](page-states.md#retry-and-focus)).
 
 **Offline is a status region that is always there.** The shell's
 `p.offline-line` carries `role="status"` and is in the page online and
@@ -2395,6 +2785,148 @@ it. That is also why the type scale is expressed in `rem` and icons in `em`: a
 non-16px effective root carries every one of them along with it. At the default
 scale the property is *removed* rather than set to `1`, so the CSS fallback
 stays in control.
+
+**A glyph beside words follows the text.** A `mat-icon`'s box is `1em`
+(`mat-icon.mat-icon` in `src/styles.scss`), so a glyph is as large as the
+`font-size` its rule gives it, and a size in px stays put while the words
+beside it grow. Sixteen glyphs beside words were sized that way (the audit's
+row A27 and its draft
+[F7](ui-audit/ledger-2026-11.md#f7-glyph-sizes-set-in-px-stay-put-when-the-text-grows)).
+Fifteen now take the step of the type scale that is their size, with
+`width: 1em` and `height: 1em` beside it, since a component's own
+`width: 18px` outranks the global rule and would hold the box while the font
+grew
+([ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md)):
+
+| The glyph | Its rule's `font-size` | At Extra large | Which |
+|---|---|---|---|
+| 14px | `var(--text-sm)` | 18.2px | a stat card's delta arrow |
+| 16px | `var(--text-base)` | 20.8px | the transaction form's verify flags on its amount and date fields; in the import review, the verify flags, the duplicate badge's clear, the recurring link's glyph and a chip's remove, change and country buttons |
+| 18px | `var(--text-lg)` | 23.4px | Security's lock notice, About's delete on a sent entry, the form's suggestion dismiss, the import history's file-type and engine glyphs and the import review's currency caret |
+| 20px | `var(--text-xl)` | 26px | a phone row's swipe actions |
+| 22px | `1.375rem` | 28.6px | a Settings panel's glyph, the category form's icon options and the bottom bar's links |
+
+The scale steps from 20px to 24px, so a 22px glyph is written `1.375rem`,
+which follows the root as a step does, and the scale gains no step. At the
+default text size nothing moved.
+
+**Two boxes grow with their glyph.** Each was sized in px for the glyph it
+holds, with 2px to spare above and below it, and would have been outgrown at
+Extra large. The bottom bar's pill (`.icon-pill`) is `height: 1.625rem` and
+keeps its 48px width: 48 by 26px at the default size and 48 by 33.8px at
+Extra large, in a link that stays 52px tall and a bar that stays 64px
+([layout.md](layout.md#the-bottom-bar)). The box of the import review's
+remove, change and country buttons (`.extra-remove, .extra-country`) is
+`1.25rem` tall, so each button is 28 by 20px and then 28 by 26px, and its
+`::after` hit area is as it was. The import history's glyph is set on its
+line by `vertical-align: -0.2222em`, two ninths of its own size, where the
+offset was `-4px`. No other holder changed: a 32px button holds a 23.4px
+glyph with 4.3px clear a side, and a chip that is as large as its content
+grows with its glyph.
+
+**What still does not follow.** A glyph no rule sizes keeps the icon font's
+24px base (`%material-icon-base` in `src/theme/_fonts.scss`) at every text
+size: Material's icon buttons, the header's and every row menu's among them,
+the Smart Search title's glyph and the transaction form's two trend glyphs.
+The form's type flag is the sixteenth glyph, and takes no size of its own
+by decision: it stands in the checked segment in place of that segment's
+trend glyph, so it keeps the trend glyph's 24px box at every text size and
+its arrival moves neither the group nor the checked word (the flag is
+[ADR 0185](ADR/0185-a-refund-is-asked-about-at-every-door-and-a-category-follows-its-rows-side-there-and-back.md)'s;
+sized by the scale it was 31.2px at Extra large beside a 24px trend glyph,
+and slid the segment's word 7.19px in English). Six large glyphs keep their
+px too, each an illustration above its words and not a glyph beside them:
+the lock screen's padlock, the import wizard's three and the two upload
+areas' (the table below).
+
+**Check:**
+
+```bash
+npm run font-size:check
+```
+
+`scripts/check-font-size.mjs` fails a font size set in px, by
+[ADR 0145](ADR/0145-a-class-found-by-reading-becomes-a-gate.md)'s rule: such
+a size compiles, lints, passes every spec at the default text size and
+looks right in a screenshot taken there, and it is readable from one file.
+It runs in CI's *Check font sizes* step, in the `static` job, after *Check
+resting opacity* and before *Check colour contrast*.
+
+- **What fails.** A `font-size` in a rule, at any depth of nesting; the
+  size in a `font` shorthand, read up to its `/`, so `font: 14px/1.5 Roboto`
+  fails; Tailwind's arbitrary `text-[18px]`, with its variants, `!` and a
+  `length:` hint, and the arbitrary properties `[font-size:…]` and
+  `[font:…]`, in a template or a stylesheet's `@apply`; in a template, a
+  declaration in a static `style` attribute, `[style.font-size.px]`, a
+  style binding to one quoted literal and a `<style>` element, read as a
+  stylesheet; and a size token where it is declared, that is, a custom
+  property whose name holds the words `font-size`, ends in `text-size` as
+  Material's label and title sizes do, or is a step of the type scale,
+  `--text-xs` to `--text-9xl`, the same token in an override mixin's map
+  included. Every other absolute unit fails as px does, pt, pc, in, cm, mm
+  and Q, each a fixed multiple of a px, and so does a px anywhere in the
+  size: a term of a `calc()`, a bound of a `clamp()`, `min()` or `max()`, a
+  `var()`'s fallback.
+- **What passes.** `rem`, `em`, `%`, a keyword, a step of the scale, `0`
+  and `0px`, and `vw`, which follows the window and not the reader. A named
+  utility (`text-lg`) is a rem from Tailwind's scale. `line-height` and
+  `letter-spacing` in px pass, the line height after the shorthand's slash
+  with them (`font: 1rem/20px Roboto`, `text-lg/[20px]`), and so do
+  `width`, `height` and every other length: the gate reads the font size a
+  rule sets and nothing else. A custom property of any other name passes
+  (`--mat-icon-button-state-layer-size: 40px` is a box), a px inside any
+  other call is not read (`rem(18px)`), and a commented-out declaration is
+  not counted.
+- **What it reads.** Every `.scss`, `.css` and `.html` under `src`, and
+  every `template:` and `styles:` string, quoted or in backticks, in a
+  non-spec file that declares a `@Component`, a second component's
+  included. Each declaration is read with every selector above it, the way
+  `opacity:check` reads a stylesheet.
+- **`KEPT`, `DUE_TO_MOVE` and their ratchet.** A size in px that the tree
+  holds is recorded by name in one of two tables, each row with its
+  reason. `KEPT` holds the seven that are in px on purpose, in the table
+  below. `DUE_TO_MOVE` holds the sizes a repair has yet to reach, and holds
+  no row: the sixteen glyphs were recorded there when the gate landed, and
+  the commit that converted a rule deleted its row. A row is one rule,
+  keyed by its file and its resolved selector, `&` standing for the level
+  above and `@media` left out, so it outlives a moved line and a changed
+  breakpoint and does not outlive a renamed selector. A count may only go
+  down: a px size under a rule with no row fails, as does one more than a
+  row's count, and a row whose rule holds fewer, or none, or whose file is
+  clean or gone, fails as stale, so a repair edits the table in its own
+  commit.
+- **What it cannot see**: a glyph no rule sizes, above; a size that arrives
+  from elsewhere, that is, `font-size: var(--x)` under a name that does not
+  say font size, a Sass variable, a mixin's argument, a function's result,
+  a unit joined on by interpolation (`#{$n}px`) and Sass's nested
+  `font: { size: 18px }`; Material's `icon-size` tokens, some of which size
+  a glyph's font with its box and the rest a box alone, and its system
+  tokens, whose names end in a bare `size`; a size set from TypeScript,
+  `element.style.fontSize` among them, which `FitTextDirective` writes in
+  px from the size it measures, down to a 12px floor, a host binding,
+  `[ngStyle]`, a `[style.font-size]` bound to anything but one quoted
+  literal, and a class named in code and not in a template; text that is
+  not CSS text, a chart's labels, which Chart.js draws on a canvas, and an
+  SVG `font-size` attribute; Tailwind's own scale, since
+  `tailwind.config.js` is outside `src`; a `template:` that is not a
+  string literal; and a spec's host template.
+
+| File | Rule | Size | What it is |
+|---|---|---|---|
+| `src/theme/_fonts.scss` | `%material-icon-base` | 24px | the icon font's base, which every glyph no rule sizes keeps |
+| `app-lock.component.scss` | `.lock-icon` | 48px | the lock screen's padlock, above its title |
+| `import-wizard.component.scss` | `.ai-icon` | 48px | the wizard's glyph while a file is read |
+| `import-wizard.component.scss` | `.success-icon` | 72px | the wizard's tick when a read has finished |
+| `import-wizard.component.scss` | `.error-icon` | 72px | the wizard's mark when a read failed or found nothing |
+| `file-dropzone.component.scss` | `.upload-icon` | 40px | the import upload area's glyph |
+| `data-management.component.scss` | `.import-dropzone mat-icon` | 40px | the data import upload area's glyph |
+
+The run reads *Checked 114 stylesheets and 106 templates, inline ones
+included, for font sizes set in px (7 recorded: 7 that stay, none due to
+move to the type scale)*; its self-test has 147 cases. A finding names its
+file, its line and the rule it stands in, and the advice under it is to set
+the size in rem or em, or take a step of the scale, and give a glyph a `1em`
+box.
 
 ### High contrast is not a second theme
 
@@ -2981,7 +3513,7 @@ opacity* step.
   constant, or the strings of a concatenation after its first); and a spec's
   host template.
 
-The run reads *Checked 107 stylesheets and 104 templates, inline ones
+The run reads *Checked 114 stylesheets and 106 templates, inline ones
 included, for resting fades (1 recorded)*; its self-test has 153 cases. The
 five other gates that read stylesheets, `direction:check`, `grid:check`,
 `motion:check`, `colors:check` and `truncation:check`, now step over an
@@ -3254,7 +3786,21 @@ so 11 are left, four of them drag states.
   back to the calendar button once a picker its menu opened closes (real
   template)* in `period-selector.component.spec.ts` open each picker from
   its menu by keyboard and close it by Escape and by a pick, ten cases, each
-  red on `<body>` before the change.
+  red on `<body>` before the change. Where each opens is held beside them.
+  *where each Custom picker opens, against Custom (real template)* is eight
+  cases in the filters' spec. Six open the day, the month and the year
+  picker from the menu, in the 712px card a 1024px window leaves and in the
+  280px card a 320px window leaves, and hold the calendar's top to
+  *Custom*'s foot and its left edge to *Custom*'s, each to half a pixel,
+  where the pane had stood at 0, 0. Two hold the anchor and the three
+  inputs to *Custom*'s own box, the inputs out of sight and taking no focus
+  and no press, a press at *Custom*'s centre landing on *Custom*, and the
+  row clean under axe, at the default text size and at Extra large; those
+  two are also the only unit hold on the inputs' `visibility: hidden`, for
+  both components. *where each picker opens, against the calendar button its
+  menu hangs from (real template)* in `period-selector.component.spec.ts`
+  holds the selector's two
+  ([ADR 0242](ADR/0242-a-picker-opens-against-the-control-its-menu-hangs-from-on-the-filters-too.md)).
 - Where focus goes once a press takes the pressed control off the page, or
   disables it, is read as `document.activeElement` after the render the
   press asks for, in the real template: `file-dropzone.component.spec.ts`
@@ -3293,9 +3839,102 @@ so 11 are left, four of them drag states.
 - Focus not obscured: `notification.service.spec.ts` and
   `main-layout.component.spec.ts` (*Nothing focused stays under the Undo
   notice*).
+- The notice above the bar: `main-layout.component.spec.ts`,
+  *MainLayoutComponent, its real bottom nav under a notice on a phone*: a
+  tap reaching each of the bar's tabs and Add under a standing notice, on
+  a portrait phone and in a window under 600px that is wider than it is
+  tall, and a notice that names a long URL inside a 320px window with its
+  Undo
+  ([ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md)).
+- Smart Search's question: `ai-search-dialog.component.spec.ts`, *the
+  question above the box (real template)*: the box's name, its description
+  and no placeholder, and the label whole above the field, in en, ja and tc
+  ([ADR 0237](ADR/0237-smart-searchs-question-is-a-label-above-its-box.md)).
+- The recurring list's opener: `recurring-list.component.spec.ts`,
+  *RecurringListComponent, through its own template*: *opens a row in place
+  and closes it again by a click, by Enter and by Space on its text, the
+  same button each time*; *names each row's convert by the group's label
+  and its opener by its own words in en*, and in ja and tc; and, under *a
+  row with payments to show*, the opener held to 40px of height, the app's
+  focus outline round it in every palette, and the shared axe pass with a
+  row closed and with it open
+  ([ADR 0240](ADR/0240-a-recurring-rows-text-opens-its-payments.md)).
+- A glyph beside words at both ends of the text size: each of the fifteen
+  is drawn through its component's real template and stylesheet, read at
+  the default text size and again at Extra large on one render, and held
+  to a square of its size, its font size, line box, width and height each
+  to a tenth of a pixel; where a button, an option, a chip or a field holds
+  it, the glyph is held whole inside that holder, and in the middle of one
+  that is a fixed box (`expectGlyphSquare`, `expectIconHeld` and
+  `expectIconCentred` in [testing.md](testing.md#one-helper-per-job)). The
+  cases are in `settings.component.spec.ts` (*a panel's glyph beside its
+  title, as the text size grows (real template)*),
+  `category-form-dialog.component.spec.ts`
+  (*an icon option's glyph, as the text size grows*, every option read),
+  `security-settings.component.spec.ts` (*the lock notice's glyph, as the
+  text size grows*), `about.component.spec.ts` (*a sent entry's delete
+  glyph, as the text size grows*), `import-history.component.spec.ts`
+  (*ImportHistoryComponent, a record's file-type and engine glyphs as the
+  text size grows (real template)*), `transaction-form.component.spec.ts`
+  and `transaction-preview-table.component.spec.ts` (each under *its glyphs
+  beside words, as the text size grows (real template)*),
+  `stat-card.component.spec.ts`, `transaction-row.component.spec.ts` and
+  `bottom-nav.component.spec.ts` (*draws every link's glyph in a 22px
+  square at the default text size and of 28.6px, 1.3 times it, at Extra
+  large*). The two boxes that grow are held with them: the import review's
+  by *grows a chip's remove, change and country buttons with their glyph:
+  20px tall at the default text size, 26px at Extra large, each no smaller
+  than its glyph and the glyph whole in its middle*, and the bottom bar's
+  pill by the six cases of `bottom-nav.overflow.spec.ts`'s *at the
+  narrowest bar the decision promises to hold*, en, ja and tc at the two
+  sizes in a 320 by 64px bar ([layout.md](layout.md#the-bottom-bar)). The
+  form's type flag is held to the box of the trend glyph it stands in for,
+  with no figure in px (*draws the checked type segment's verify flag in
+  the box of the glyph it stands in for, which is the other segment's
+  glyph's box, at the default text size and at Extra large, whole inside
+  its segment*), and four cases of *the type toggle when the scan doubts
+  the type* hold the group and the checked label where they stood as the
+  flag appears, in the 500px dialog and at a 375px phone, at both sizes.
+  `font-size:check` holds every other font size, and its self-test its
+  own rules
+  ([ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md)).
+- The phone header: `header.component.spec.ts` holds the class that marks
+  it off screen, its return for keyboard focus and its three tooltips, shut
+  while it is away and while it slides back and open below the focused
+  button once it rests, eighteen cases for the class and the tooltips (*The
+  phone header comes back for keyboard focus, and its tooltips wait for it
+  to rest*;
+  [ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md)).
+- A region that scrolls: `scroll-region.directive.spec.ts` holds the
+  directive on a probe, 21 cases. Thirteen are for the three attributes:
+  given only while the host overflows, at the first render and after; a
+  block that leaves, grows or is added later; a host that grows and
+  shrinks; the one pixel of rounding; axe's `scrollable-region-focusable`;
+  the hold while focused; the name that follows its id; what is taken off
+  on destroy; and the focus outline, cut by nothing while there is room
+  round the region. Eight are under *Home and End*: both ends, left to
+  right and right to left, each press cancelled; what is left alone, a
+  host that overflows downward, a control inside, a modifier, any other
+  key and a host that fits; and the overflow read as the key comes.
+  `confirm-dialog.component.spec.ts`, *ConfirmDialogComponent, opened
+  through MatDialog under the app's options*, is 32 cases on the real
+  dialog: the deletion's two confirms in a 288 and a 320px pane 576px
+  tall, in en, ja and tc at text sizes 1 and 1.3; four pins, a short
+  message with no region, first focus on the first button, first focus on
+  the type-to-confirm field, and the outline round a scrolling message in
+  every palette; and four on a message that quotes a URL, in both panes,
+  its long word broken inside the container and no region made of it.
+  `monthly-comparison.component.spec.ts` holds Home and End
+  on the real table in a 287px host, a table that fits a 1280px host as no
+  tab stop, and the outline, three cases beside the one that held the
+  region. `key-press.spec.ts` holds `pressKey`'s Home (*presses nothing on
+  Home: it only moves, and whatever takes it on the way can cancel it*)
+  (*A region that scrolls takes focus, a name and its keys*;
+  [ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md)).
 - A page's states: `load-failed.component.spec.ts` (the alert, the
   description, the labels); `failed-reads.spec.ts` (where focus lands
-  after each *Retry*, and back on *Retry* when the read fails again);
+  after each *Retry*, on Reports' Monthly tab by whether its table
+  scrolls, and back on *Retry* when the read fails again);
   `offline-line.component.spec.ts` and `main-layout.component.spec.ts`
   (the region, empty online and filled offline, first in the scroller);
   `pending-save.spec.ts` and the *a save that waits for a connection*
@@ -3335,6 +3974,9 @@ under a bare `<mat-label>`, two receipts of one shop, day and amount
 sharing their names, the calendar button that named no chosen period, and
 the two pairs of insight headings that read alike
 ([ADR 0223](ADR/0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md)).
+And one more: the filters' *Custom* pickers that hung from hidden inputs
+and opened at the window's corner
+([ADR 0242](ADR/0242-a-picker-opens-against-the-control-its-menu-hangs-from-on-the-filters-too.md)).
 
 ### The sweeps and the gates
 
@@ -3650,16 +4292,135 @@ the two pairs of insight headings that read alike
   `restoreFocus: false` are outside the dialogs' rule, and the app has none
   of the three. A mouse click on a menu entry is not driven: the cases and
   the run open each picker by keys, and the trigger's focus origin after
-  Material's restore was not read. The filters' *Custom* pickers hang from
-  hidden inputs
-  ([F32](ui-audit/ledger-2026-11.md#f32-the-filters-custom-pickers-hang-from-a-hidden-input)).
-- **Most dialog specs run Material's options, not the app's.** Twelve specs
-  provide `provideAppDialogs()`: `dialog.config.spec.ts`,
+  Material's restore was not read.
+- **Where a menu's picker opens was not read in a short window.** In a
+  real 320px window a 296px calendar has no room from *Custom*'s left
+  edge, so no position fits and the CDK pushes the pane inside its 8px
+  margin, to rest at left 8px and right 304px with its top on *Custom*'s
+  foot. That was read from the CDK's code and the stylesheet, and agrees
+  with what the audit read of the period selector's pickers at 320px, each
+  opened from 8, 193 under a button that stood from 153 to 193 (its row
+  A32). A browser then measured it on the filters
+  ([journey 171](e2e.md#171-customs-pickers)), twice, the first time with
+  its pane in view: at 1024 by 768 each of the three panes has its top on
+  *Custom*'s foot and its left on *Custom*'s left, and at 320 by 640 its
+  top on *Custom*'s foot and its left at 8px, under a *Custom* whose left
+  stood at 137.4px; Escape and a pick each put focus back on *Custom*. A
+  window too short for the control's foot and 370px, a phone held sideways
+  for one, has the calendar pushed up over the control or opened above it,
+  as Material does for every anchored picker; no browser read one, the
+  journey's phone window being 640px tall. *Custom* itself is out of view
+  in its row at 320px until the row is scrolled or focus brings it in, and
+  the row has 12px of empty scroll after it, both older than the anchor.
+  One smoke case holds the three pickers, on the real `/transactions` in
+  Karma's own window with the shell lifted until *Custom* stands at the
+  window's top
+  ([ADR 0242](ADR/0242-a-picker-opens-against-the-control-its-menu-hangs-from-on-the-filters-too.md)).
+- **The phone header's slide was read in a browser once at each width,
+  and only in view.** The cases place focus through the CDK's focus
+  monitor, and one case stands in for the render the app coalesces after a
+  `focusin`. A browser read a real Tab into a header a scroll took away,
+  and the app's own order of renders, with its pane in view
+  ([journey 172](e2e.md#172-the-phone-header)): at 375 by 667 in the
+  first run, and at 320 by 640 and under reduced motion on the final code
+  tree. No tooltip is seen on any frame until the header's top is back at
+  0, the tooltip then stands below its button, and the button answers the
+  hit test at its centre, in the catalog's words and the app's face.
+  Reduced motion was read from the app's class and not from the system's
+  setting, by the cases and by the journey alike; nothing was read in
+  WebKit, where whether a 0.01ms slide starts and ends a transition is not
+  known. A long press on a phone, which opens a tooltip through the same
+  `show()`, was not read. A pointer resting where the header arrives gets
+  no tooltip from the slide back, until it leaves the button and returns;
+  `transitioncancel` is not heard, so a slide back
+  cancelled without ending would leave the three tooltips held until the
+  header next left and came back, which the shell, always rendering the
+  header, does not do; and a pane that draws no frames never ends the
+  slide, so a browser run that reads the tooltips keeps its pane in view.
+  Out of view at 375px, the second run's page drew no frames, the shell's
+  scroll handling did not run and the header never left, which is no
+  reading of the slide
+  ([ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md)).
+- **Real keys on a region that scrolls were read with the browser's pane
+  out of view.** The cases focus the region by script or through the CDK's
+  focus monitor and send keys of their own, which scroll nothing and move
+  no focus. A browser pressed real ones, on the deletion's two confirms
+  and on Monthly Details at 320 by 640
+  (journeys [173](e2e.md#173-the-deletions-dialogs) and
+  [174](e2e.md#174-monthly-details-keys)), twice, and both times with its
+  pane out of view, so the readings are diagnostic-grade and none was
+  taken in view. Read: Shift+Tab from a confirm's first button onto its
+  region, and Tab from the region onto the button; ArrowDown, End and Home
+  scrolling the message, End to its end; on Reports' Monthly tab, the
+  shell's `.main-container` staying where it is under a real End and a
+  real Home, and ArrowRight still moving the table by the browser's own
+  step, 40px; and `:focus-visible` on both regions after a real key. In a
+  real window of 320 by 640 the English messages scroll, 360px in 244px
+  and 440px in 324px, and at 375 by 667 both fit and are no region. Still
+  unread: the second button and the round of the focus trap; Page Up; the
+  outline as painted, but for one shot; the region and its name as a
+  screen reader says them, a region and the dialog round it being named by
+  the same words; and whether the Japanese and Chinese messages scroll in
+  a real 320px window, the cases' figures being Karma's, with Verdana
+  pinned on the dialog's pane, a face with no Japanese or Chinese glyphs.
+  Nothing was read in WebKit or in Firefox: what either does with focus
+  when a `tabindex` goes, whether either focuses a scroller by itself, a
+  right-to-left `scrollLeft` there, and `behavior: 'instant'`
+  ([ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md#known-gaps)).
+- **Few of the confirm's calls were opened in a phone's pane.** The cases
+  open the deletion's two long ones for every reading, its third for first
+  focus, and the transaction list's *Delete Transaction* quoting a URL,
+  which the browser run met scrolling sideways before any case opened it.
+  The other 24 calls' messages were not opened, *Restore backup?*'s among
+  them: each takes the region wherever it scrolls. Every confirm that
+  quotes a name breaks a long word through the same paragraph, and only
+  the transaction Delete sentence is read with one. The confirm's title
+  breaks no long word: its `h2` has no such rule, and three callers put a
+  name in it, the household's *Remove {{name}}?* and its plans' two
+  *Delete {{name}}?*, so a member, a budget or a goal named by one long
+  unbroken word should run past the title; that is read from the code, not
+  measured. At Extra large
+  in a 288px pane the region is a window of a line or two on its message,
+  42px on the English backup message and 27px on the Japanese, since the
+  title and the stacked buttons take the room: the message can be reached
+  there, and is still read through that window. And only the confirm
+  dialog and Monthly Details carry the directive; no other dialog and no
+  other scroller was given it. The browser run swept *Edit Transaction*,
+  *Add Transaction*, Smart Search, the Command Palette and `/transactions`
+  with its filters panel open at 320 by 640 for axe's
+  `scrollable-region-focusable`, each clean; the budget form, the goal
+  form and *Add Category* were not opened for it.
+- **What a scroll region's observers miss, and what they follow too
+  well.** Content that outgrows its host with no element child changing
+  size is not seen (*A region that scrolls takes focus, a name and its
+  keys*), and nothing finds a new use that holds such content. A message
+  within 20px of its room is a region for one frame: Material marks a
+  dialog that has an actions row with a class that lands a pass after the
+  first render and takes 20px of bottom padding off the content, so the
+  Chinese warning at text size 1 in a 320px pane overflows at its first
+  render and fits a frame later, and the directive follows it. First focus
+  is not touched, since the button carries `cdkFocusInitial`; a Tab pressed
+  in that frame was not read. And the dialog's part rests on Material and
+  the CDK as they are at 22.2.7: the focus trap asks for `cdkFocusInitial`
+  before it looks for a tab stop, and `MatDialogTitle` exports itself with
+  the id that names the dialog. The dialog's cases open Material's real
+  dialog, so a release that changed either fails them.
+- **Right to left is held by one probe case.** The app ships no
+  right-to-left language ([rtl.md](rtl.md)), so nothing but *takes End to
+  the left end and Home to the right in a host laid out right to left,
+  where the start is 0 and the end lies below it* reads the negated end,
+  and no page has shown it.
+- **Most dialog specs run Material's options, not the app's.** Twenty-one
+  specs provide `provideAppDialogs()`: `dialog.config.spec.ts`,
   `dialog-header.component.spec.ts`, `app.config.spec.ts`,
   `focus-indicator.spec.ts`, `transaction-list.component.spec.ts`,
-  `delete-undo.smoke.spec.ts`, and the six whose lists hand focus on after a
+  `delete-undo.smoke.spec.ts`, the six whose lists hand focus on after a
   delete, the budgets', the recurring rules', the category manager's,
-  About's, the saved answers' and the import history's. A dialog any other
+  About's, the saved answers' and the import history's, and nine more:
+  `confirm-dialog.component.spec.ts`, `transactions.component.spec.ts`,
+  `phrase-breaks.spec.ts`, `failed-reads.spec.ts` and the smoke specs
+  `failed-reads`, `page-states`, `routes-arrival`, `dialog-sizes` and
+  `phone-rows`. A dialog any other
   spec opens traps focus only once its entrance ends, where the app's does
   as it renders, and leaves focus on the page once a menu's entry that
   opened it has gone, where the app's gives it to the menu's button.
@@ -3741,9 +4502,18 @@ the two pairs of insight headings that read alike
   Ctrl+Z, an IME composition on a device and the search box's own undo from a
   real key were not driven; journey 129's steps are diagnostic-grade
   ([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
-- **On a phone a long notice can hold Undo off the screen**, and in a narrow
-  window that is not portrait the notice's pane still covers the bottom bar
-  ([F12](ui-audit/ledger-2026-11.md#f12-a-notice-on-a-phone-can-hold-undo-off-the-screen-and-in-a-narrow-window-that-is-not-portrait-it-still-covers-the-bottom-bar)).
+- **A long notice is taller, and the pass-through needs `:has()`.** A
+  notice that names a long URL takes four lines and 108px in a 320px
+  window, in a spec's pinned face, where it took three and 88px, and
+  Material stops a label at half the window's height and scrolls it from
+  there; no case reads a notice that long. A browser that does not parse
+  `:has()` gets the lift and no pass-through, so the notice's pane covers
+  the bar there. Off the phone, where no bar shows, the pane takes taps
+  over the notice and Material's 8px margin around it, as before. No spec
+  reads a notice at text size 1.3, in ja or tc, or in a real window 568px
+  wide and 320px tall: the case for a window wider than tall answers
+  Material's query for it in Karma's own window
+  ([ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md#known-gaps)).
 - **The room leaves with the notice, and desktop gains none.** A page
   scrolled into the room settles back as the notice goes, 40px for a
   one-line notice and 100px for three. Desktop and tablet pages gain no room,
@@ -3847,15 +4617,8 @@ the two pairs of insight headings that read alike
   (the Forecast and Analysis charts say nothing to a screen reader),
   [F6](ui-audit/ledger-2026-11.md#f6-pressed-selected-and-saved-show-by-colour-alone)
   (pressed, selected and saved show by colour alone),
-  [F10](ui-audit/ledger-2026-11.md#f10-every-page-is-titled-homeaccount-and-a-route-change-says-nothing)
-  (every page is titled HomeAccount, and a route change says nothing),
   [F11](ui-audit/ledger-2026-11.md#f11-a-save-or-a-delete-on-several-pages-says-nothing)
-  (a save or a delete on several pages says nothing),
-  [F13](ui-audit/ledger-2026-11.md#f13-focus-falls-to-the-page-after-a-first-add-clear-history-a-preview-delete-or-the-recaps-dismiss-and-a-budgets-tab-link-leaves-it-on-the-old-tab)
-  (focus falls to the page after a first add, Clear history, a preview
-  delete or the recap's dismiss),
-  [F27](ui-audit/ledger-2026-11.md#f27-field-prompts-are-cut-on-a-phone-and-smart-searchs-box-is-named-only-by-its-placeholder)
-  (Smart Search's box is named only by its placeholder) and
+  (a save or a delete on several pages says nothing) and
   [F33](ui-audit/ledger-2026-11.md#f33-a-repeated-sign-in-failure-in-the-same-words-may-not-be-heard-again)
   (a repeated sign-in failure in the same words may not be heard again)
   ([ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md)).
@@ -3891,6 +4654,36 @@ the two pairs of insight headings that read alike
 - **Selected shown by colour alone** stays open on #569, beyond the weight a
   narrow row's checked segment now takes. Material's surfaces in high
   contrast are #572.
+- **A glyph no rule sizes stays 24px at every text size.** That is every
+  `mat-icon` without a size of its own: Material's icon buttons, the Smart
+  Search title's glyph, the transaction form's two trend glyphs and its
+  type flag, each 24px beside words that grew. The follow-up is to move the
+  icon font's base to `rem`, which resizes all of them at once and takes
+  the base's row out of the gate's `KEPT`; Material writes its own
+  `--mat-icon-button-icon-size`, 24px unless set, as an icon button's font
+  size and into its padding, so the follow-up has both to read. The six
+  large glyphs keep their px by decision, and what `font-size:check` cannot
+  see is listed with it (*Font size is a variable, not a class*).
+- **Seven of the fifteen glyphs were read in a browser, and the rest in
+  Karma alone.** Karma serves no icon
+  font, so a glyph there is its ligature's letters in a clipped box of
+  `1em`: the sizes read true, and the drawing is not what a reader sees
+  ([testing.md](testing.md#karma-serves-no-fonts)). A browser read seven
+  of the fifteen at text size 1 and at Extra large, at 320 by 640, twice,
+  with its pane out of view
+  ([journey 170](e2e.md#170-glyphs-at-extra-large)): the bottom bar's, a
+  phone row's swipe glyph, a stat card's arrow, About's delete glyph, a
+  Settings panel's, the category dialog's and `/import/history`'s, each
+  1.3 times its size in a square box. It did not reach Security's, the
+  transaction form's two or the import review's five. No browser whose own
+  default size is not 16px has read any, and none of the cases has run on
+  the Linux runner. The
+  hit area of the import review's remove, change and country buttons at
+  Extra large, 40 by 46px by its rule, was computed and not measured. The
+  form's type toggle in English at 320px and Extra large runs 3px past its
+  group in Verdana, 289 against 286px, with no flag at all; it is older
+  than the change and was not touched
+  ([ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md)).
 
 - **Nothing sweeps for the next animation CSS cannot reach.** Chart.js and the
   Material tab strips were found by reading the code; a new WAAPI duration or

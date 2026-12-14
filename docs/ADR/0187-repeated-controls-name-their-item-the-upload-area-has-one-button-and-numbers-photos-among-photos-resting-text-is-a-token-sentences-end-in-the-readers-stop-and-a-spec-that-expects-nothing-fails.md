@@ -1142,6 +1142,11 @@ only the split field's name is also read in en, ja and tc.
    - The recurring groups: `insights.convertToRuleFor`, *Track {name} as
      recurring*, and `insights.showTransactionsFor`, *Show transactions for
      {name}*, by the group's label.
+     *Amended by
+     [0240](0240-a-recurring-rows-text-opens-its-payments.md):
+     `insights.showTransactionsFor` is retired with its button. A group's
+     name and details are the button that opens its payments, named by
+     those words, the group's label first.*
    - The filter panel's suggestions: `transactions.removeSavedSearch`,
      *Remove saved search {name}*, by its label or else its query, and
      `transactions.removeRecentSearch`, *Remove recent search {query}*.

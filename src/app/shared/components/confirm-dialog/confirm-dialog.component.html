@@ -17,17 +17,18 @@
     </div>
   }
 
-  <h2 mat-dialog-title class="text-lg font-semibold text-center mb-2">
+  <h2 mat-dialog-title #title="matDialogTitle" class="text-lg font-semibold text-center mb-2">
     {{ data.title }}
   </h2>
 
-  <mat-dialog-content>
-    <p class="text-sm text-fg-secondary text-center">{{ data.message }}</p>
+  <mat-dialog-content [appScrollRegion]="title.id">
+    <p class="confirm-message text-sm text-fg-secondary text-center">{{ data.message }}</p>
     @if (data.requireText) {
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="mt-4 w-full">
         <mat-label>{{ data.requireText }}</mat-label>
         <input
           matInput
+          cdkFocusInitial
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
@@ -38,7 +39,7 @@
   </mat-dialog-content>
 
   <mat-dialog-actions align="center" class="mt-6 gap-3">
-    <button mat-stroked-button (click)="onCancel()">
+    <button mat-stroked-button [attr.cdkFocusInitial]="data.requireText ? null : ''" (click)="onCancel()">
       {{ data.cancelLabel || ('common.cancel' | translate) }}
     </button>
     <button

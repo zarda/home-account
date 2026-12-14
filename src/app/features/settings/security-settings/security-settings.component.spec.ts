@@ -10,7 +10,10 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { User, UserPreferences } from '../../../models';
 import {
   accessibleName,
+  atExtraLarge,
   catalogTranslator,
+  expectGlyphSquare,
+  expectIconHeld,
   headingOutline,
   holdsShownWords,
   provideNoMotion,
@@ -313,6 +316,23 @@ describe('SecuritySettingsComponent', () => {
 
       expect(field('newPin')).withContext('the form the switch opened').toBeTruthy();
       expect(document.activeElement).toBe(toggle);
+    });
+  });
+
+  describe("the lock notice's glyph, as the text size grows", () => {
+    it('draws it in an 18px square at the default text size and 1.3 times it at Extra large, inside the notice it leads', () => {
+      method.set('none');
+      fixture.detectChanges();
+      const notice = (fixture.nativeElement as HTMLElement).querySelector('.lock-warning') as HTMLElement | null;
+      const glyph = notice?.querySelector<HTMLElement>('.warning-icon') ?? null;
+      expect(glyph).withContext('the notice of a lock with no PIN, and its glyph').not.toBeNull();
+      if (!notice || !glyph) return;
+      expectGlyphSquare(glyph, 18, 'default text size');
+
+      atExtraLarge(fixture);
+
+      expectGlyphSquare(glyph, 23.4, 'Extra large');
+      expectIconHeld(notice, glyph, 'Extra large');
     });
   });
 

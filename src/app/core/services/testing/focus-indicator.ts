@@ -285,13 +285,34 @@ function containingBlockOf(el: Element): Element | null {
  * box is held to the border box.
  */
 function clippersOf(indicator: Element, margin: number): string[] {
-  const box = lineBoxOf(indicator, margin);
+  return cutBy(indicator, lineBoxOf(indicator, margin));
+}
+
+/**
+ * The ancestors that cut off the focus outline `el` draws round itself, by
+ * class. The outline is drawn outside the border box, `outline-offset` away
+ * and `outline-width` thick, so the element's own overflow cuts none of it
+ * and the first box that can is its parent. Read it with the element focused
+ * as a key press focuses it: the width and the offset are computed from the
+ * rule that applies then. An outline takes no room in the layout, so no
+ * scroller scrolls to show a part of it an ancestor cuts.
+ */
+export function outlineClippedBy(el: Element): string[] {
+  const style = getComputedStyle(el);
+  const reach = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+  const rect = el.getBoundingClientRect();
+  const box = new DOMRect(rect.left - reach, rect.top - reach, rect.width + 2 * reach, rect.height + 2 * reach);
+  return el.parentElement ? cutBy(el.parentElement, box) : [];
+}
+
+/** The ancestors from `from` to the body that cut off `box`, a box placed against `from`, each by its tag and classes. */
+function cutBy(from: Element, box: DOMRectReadOnly): string[] {
   const placedThrough = new Set<Element>();
-  for (let node: Element | null = indicator; node && node !== document.body; node = containingBlockOf(node)) {
+  for (let node: Element | null = from; node && node !== document.body; node = containingBlockOf(node)) {
     placedThrough.add(node);
   }
   const cut: string[] = [];
-  for (let node: Element | null = indicator; node && node !== document.body; node = node.parentElement) {
+  for (let node: Element | null = from; node && node !== document.body; node = node.parentElement) {
     const style = getComputedStyle(node);
     const byPaddingBox =
       placedThrough.has(node) &&

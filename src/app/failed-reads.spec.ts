@@ -801,6 +801,51 @@ describe("A period's read that fails at its listener (#564)", () => {
       expect(document.activeElement).withContext('focus').toBe(tabs()[0]);
     });
 
+    /**
+     * Fails the period's first read, opens the Monthly tab in a page `width`px
+     * wide, presses Retry and answers it, and hands back Monthly Details'
+     * scroll container as the retried read drew it.
+     */
+    async function retryOnMonthly(width: number): Promise<HTMLElement> {
+      const first = line(thisMonth());
+      mount(ReportsComponent);
+      host().style.display = 'block';
+      host().style.width = `${width}px`;
+      fail(first, 'unavailable');
+      await landed();
+      await openTab(2);
+      const second = line(thisMonth());
+
+      press('.reports-tabs .load-failed-retry');
+      second.emit(lunch());
+      await landed();
+
+      const container = body().querySelector<HTMLElement>('app-monthly-comparison .table-container');
+      expect(container).withContext("Monthly Details' scroll container").not.toBeNull();
+      expect(tabs()[2].getAttribute('aria-selected')).withContext('the Monthly tab, selected').toBe('true');
+      return container!;
+    }
+
+    it("hands focus to Monthly Details' scroll region on Retry in a page too narrow for the table, where the region is the body's first control", async () => {
+      const container = await retryOnMonthly(320);
+
+      expect(container.scrollWidth - container.clientWidth)
+        .withContext('how far the table runs past its container, px')
+        .toBeGreaterThan(1);
+      expect(container.getAttribute('tabindex')).withContext('the container, a tab stop').toBe('0');
+      expect(document.activeElement).withContext('focus').toBe(container);
+    });
+
+    it("hands focus to the Monthly tab's label on Retry in a page the table fits, where its container is no tab stop and the body has no control", async () => {
+      const container = await retryOnMonthly(1100);
+
+      expect(container.scrollWidth - container.clientWidth)
+        .withContext('how far the table runs past its container, px')
+        .toBeLessThanOrEqual(1);
+      expect(container.hasAttribute('tabindex')).withContext('the container, a tab stop').toBeFalse();
+      expect(document.activeElement).withContext('focus').toBe(tabs()[2]);
+    });
+
     it('hands focus back to Retry when the retried read fails again', async () => {
       const first = line(thisMonth());
       mount(ReportsComponent);

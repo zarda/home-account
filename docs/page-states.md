@@ -229,6 +229,38 @@ private focusAfterRetry(): void {
 }
 ```
 
+Reports draws a different body under each tab, so it names no control of
+its own. Its `focusAfterRetry` looks for the first control in the body of
+the tab shown, then for that tab's own label in the strip, then for
+*Retry*:
+
+```ts
+private focusAfterRetry(): void {
+  const control = ':is(button, a[href], input, select, textarea, [tabindex="0"]):not([disabled])';
+  focusWhenRendered(
+    this.focus,
+    [`.mat-mdc-tab-body-active ${control}`, '.mat-mdc-tab[aria-selected="true"]', '.load-failed-retry'],
+    { onlyIfDropped: true }
+  );
+}
+```
+
+On the Monthly tab the answer turns on the table's width. The container of
+the *Monthly Details* table is a scroll region, with `tabindex="0"`, only
+while the table runs past it
+([accessibility.md](accessibility.md#a-region-that-scrolls-takes-focus-a-name-and-its-keys)).
+Where it does, as on a phone, the container is the body's first control and
+takes focus. Where the table fits, the container is no tab stop, the body
+has no control, and focus goes to the tab's label, which is the list's own
+next choice: the order above is the same at every width.
+`failed-reads.spec.ts` holds both, under *A period's read that fails at its
+listener (#564)*, *under Reports*: *hands focus to Monthly Details' scroll
+region on Retry in a page too narrow for the table, where the region is the
+body's first control*, in a page 320px wide, and *hands focus to the Monthly
+tab's label on Retry in a page the table fits, where its container is no tab
+stop and the body has no control*, in one 1100px wide
+([ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md)).
+
 ### A client that shut down
 
 Clearing the site's storage under an open page shuts the Firestore client

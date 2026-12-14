@@ -4,6 +4,7 @@ import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angular/materia
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { ScrollRegionDirective } from '../../directives/scroll-region.directive';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 
 export interface ConfirmDialogData {
@@ -24,7 +25,7 @@ export interface ConfirmDialogData {
 @Component({
   selector: 'app-confirm-dialog',
   standalone: true,
-  imports: [MatDialogModule, MatButtonModule, MatIconModule, MatInputModule, TranslatePipe],
+  imports: [MatDialogModule, MatButtonModule, MatIconModule, MatInputModule, ScrollRegionDirective, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './confirm-dialog.component.html',
   styleUrl: './confirm-dialog.component.scss',

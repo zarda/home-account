@@ -6,7 +6,7 @@ import { BottomNavComponent } from './bottom-nav.component';
 import { QuickAddService } from '../../../core/services/quick-add.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { FitTextRegistry } from '../../directives/fit-text.registry';
-import { provideNoMotion } from '../../../core/services/testing';
+import { expectGlyphSquare, expectIconCentred, expectIconHeld, provideNoMotion } from '../../../core/services/testing';
 import { catalogTranslationStub } from '../../../core/services/testing/catalog-translator';
 import { pinToggleFace, atExtraLarge } from '../../../core/services/testing/toggle-row';
 import { textLines } from '../../../core/services/testing/text-lines';
@@ -249,6 +249,63 @@ describe('overflow guard: the bottom nav', () => {
         registry.flush();
         expectAddRound(`${locale} at ${width}px`);
       });
+    }
+
+    /** The height the layout gives the bar above the safe area: its container's own. */
+    const BAR_HEIGHT_PX = 64;
+    const LINK_HEIGHT_PX = 52;
+
+    function setBarHeight(px: number): void {
+      (host.firstElementChild as HTMLElement).style.height = `${px}px`;
+    }
+
+    for (const locale of LOCALES) {
+      for (const [scale, pillHeight, glyphSize] of [
+        [1, 26, 22],
+        [1.3, 33.8, 28.6],
+      ] as const) {
+        it(`holds ${locale} at 320px at text size ${scale}: the bar 64px tall, each pill 48px wide and ${pillHeight}px tall with its ${glyphSize}px glyph whole in its middle, each link's pill and label inside its 52px box, and four pills and Add inside the bar`, async () => {
+          await setUpPinned(locale, scale);
+          setBarWidth(WINDOW_FLOOR_PX);
+          setBarHeight(BAR_HEIGHT_PX);
+          fixture.detectChanges();
+          registry.flush();
+
+          const at = `${locale} at text size ${scale}`;
+          const barBox = bar().getBoundingClientRect();
+          expect(barBox.height).withContext(`${at}: the bar's height, px`).toBeCloseTo(BAR_HEIGHT_PX, 1);
+          expect(bar().scrollHeight).withContext(`${at}: the bar's content against its box, down`).toBeLessThanOrEqual(bar().clientHeight);
+
+          const links = items();
+          expect(links.length).withContext('the four links').toBe(4);
+          let taken = BAR_PADDING_PX + addButton().getBoundingClientRect().width;
+          for (const link of links) {
+            const pill = link.querySelector('.icon-pill') as HTMLElement;
+            const glyph = pill.querySelector('mat-icon') as HTMLElement;
+            const label = link.querySelector('.nav-label') as HTMLElement;
+            const name = `${at}, "${label.textContent?.trim()}"`;
+            const box = link.getBoundingClientRect();
+            const pillBox = pill.getBoundingClientRect();
+            const labelBox = label.getBoundingClientRect();
+            taken += pillBox.width + LINK_PADDING_PX;
+
+            expect(box.height).withContext(`${name}: the link's height, px`).toBeCloseTo(LINK_HEIGHT_PX, 1);
+            expect(pillBox.width).withContext(`${name}: the pill's width, px`).toBeCloseTo(PILL_PX, 1);
+            expect(pillBox.height).withContext(`${name}: the pill's height, px`).toBeCloseTo(pillHeight, 1);
+            expectGlyphSquare(glyph, glyphSize, name);
+            expectIconHeld(pill, glyph, name);
+            expectIconCentred(pill, glyph, name);
+            expect(pillBox.top).withContext(`${name}: the pill's top against its link's`).toBeGreaterThanOrEqual(box.top - 0.5);
+            expect(labelBox.top).withContext(`${name}: the label's top against its pill's foot`).toBeGreaterThanOrEqual(pillBox.bottom - 0.5);
+            expect(labelBox.bottom).withContext(`${name}: the label's foot against its link's`).toBeLessThanOrEqual(box.bottom + 0.5);
+            expect(box.top).withContext(`${name}: the link's top against the bar's`).toBeGreaterThanOrEqual(barBox.top - 0.5);
+            expect(box.bottom).withContext(`${name}: the link's foot against the bar's`).toBeLessThanOrEqual(barBox.bottom + 0.5);
+          }
+          expect(taken)
+            .withContext(`${at}: four pills, their links' padding, Add and the bar's padding against the bar, px`)
+            .toBeLessThanOrEqual(barBox.width);
+        });
+      }
     }
 
     for (const locale of ['ja', 'tc'] as const) {

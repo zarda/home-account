@@ -225,6 +225,20 @@ jobs:
       - name: Check resting opacity
         run: npm run opacity:check
 
+      # A font size set in px: Settings' text size scales the root, and a
+      # size in px does not follow it, so at the largest size the words grow
+      # and the glyph beside them stays put. Nothing else here can see one:
+      # it compiles, lints and passes every spec at the default text size.
+      # This reads `font-size`, the `font` shorthand, a size token's
+      # declaration and Tailwind's `text-[18px]` in every stylesheet,
+      # template and inline style, and fails px and the other absolute
+      # units. The sizes kept on purpose are frozen by rule in the script's
+      # two tables, which ratchet: a row must match its rule's count
+      # exactly, so a new px size fails, and so does a conversion that
+      # leaves its row behind.
+      - name: Check font sizes
+        run: npm run font-size:check
+
       # Contrast is a property of a PAIR, so no stylesheet can state it and
       # no reviewer sees it: a token is chosen on its own, against whichever
       # background the author had on screen. Three dark-mode chips shipped

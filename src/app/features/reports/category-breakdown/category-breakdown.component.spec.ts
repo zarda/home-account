@@ -25,6 +25,7 @@ import {
   headingOutline,
   provideNoMotion,
   rulesUnder,
+  styleRules,
   textLines,
   tokenValue,
   underRule,
@@ -873,9 +874,11 @@ describe('CategoryBreakdownComponent', () => {
     }
   });
 
-  describe("a row's header and its name, closed in a 232 or 326px tab in each catalog's words and under the rules from 768px, open at Material's 64px (real template, with the real chip)", () => {
+  describe("a row's header and its name, closed in a 232 or 326px tab in each catalog's words and under the rules from 768px, open at the height its name needs and never under 64px (real template, with the real chip)", () => {
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
     const WIDE = 'min-width: 768px';
+    const LONG = 'Board games, puzzles & tabletop';
+    const NARROWEST_TAB_PX = 160;
     let realFixture: ComponentFixture<CategoryBreakdownComponent>;
     let host: HTMLElement;
 
@@ -897,7 +900,7 @@ describe('CategoryBreakdownComponent', () => {
       'categoryNames.moviesAndShows',
       'categoryNames.booksAndSupplies',
       'categoryNames.groceries',
-      'Board games, puzzles & tabletop',
+      LONG,
       'Tea',
     ];
 
@@ -978,8 +981,117 @@ describe('CategoryBreakdownComponent', () => {
       document.documentElement.style.removeProperty('--app-font-scale');
     });
 
+    /**
+     * An entry of NAMES that wraps in a 232px tab at text size 1.3, for each
+     * language an open row is read in: the long custom name in en, and in ja
+     * the catalog's own サブスクリプション, since a custom name is data and
+     * reads the same in every language.
+     */
+    const WRAPPING = [['en', LONG], ['ja', 'categoryNames.subscriptions']] as const;
+
     const headerOf = (panel: HTMLElement) => panel.querySelector('mat-expansion-panel-header') as HTMLElement;
     const nameOf = (panel: HTMLElement) => panel.querySelector('.category-name') as HTMLElement;
+    const heightOf = (element: HTMLElement) => element.getBoundingClientRect().height;
+
+    /**
+     * Opens `panel`, one of `panels`, which closes whichever of them was open
+     * (the accordion keeps one), and fails unless its header then says so.
+     */
+    function openRow(panels: HTMLElement[], panel: HTMLElement): void {
+      realFixture.debugElement.queryAll(By.css('mat-expansion-panel'))[panels.indexOf(panel)].componentInstance.open();
+      realFixture.detectChanges();
+      expect(headerOf(panel).getAttribute('aria-expanded')).withContext(`${nameOf(panel).textContent?.trim()}: open`).toBe('true');
+    }
+
+    /**
+     * The px a header adds to the height of its name's lines: its own padding
+     * above and below, and the name's margin above and below, as computed.
+     */
+    function roomAround(panel: HTMLElement): number {
+      const header = getComputedStyle(headerOf(panel));
+      const name = getComputedStyle(nameOf(panel));
+      return [header.paddingTop, header.paddingBottom, name.marginTop, name.marginBottom].reduce((sum, px) => sum + parseFloat(px), 0);
+    }
+
+    /**
+     * Opens each row in turn and fails unless its header is then its name's
+     * lines and `room` px above and below them, or 64px where those are less,
+     * `room` being half of what the header's padding and the name's margin
+     * come to as computed.
+     */
+    function expectEachOpenRowTheHeightItsNameNeeds(panels: HTMLElement[], room: number): void {
+      for (const panel of panels) {
+        openRow(panels, panel);
+        const label = `${nameOf(panel).textContent?.trim()}, open`;
+        expect(roomAround(panel))
+          .withContext(`${label}: the header's padding and the name's margin, above and below together, px`)
+          .toBe(2 * room);
+        expect(heightOf(headerOf(panel)))
+          .withContext(`${label}: the header its name's lines and ${room}px above and below them, or 64px`)
+          .toBeCloseTo(Math.max(64, heightOf(nameOf(panel)) + roomAround(panel)), 0);
+      }
+    }
+
+    /**
+     * Lays the tab out as `layOut` does and answers its panels with the one
+     * that shows `key`, an entry of NAMES, its name wrapped. Whether a name
+     * wraps in a tab is the face's to say, and the Linux runner's face is
+     * narrower than the one pinned here, so where the name keeps one line the
+     * tab is narrowed 8px at a time until it breaks. Fails unless it does.
+     */
+    async function layOutWrapped(
+      tabWidth: number,
+      locale: SupportedLocale,
+      scale: string,
+      key = LONG
+    ): Promise<{ panels: HTMLElement[]; row: HTMLElement }> {
+      const panels = await layOut(tabWidth, locale, scale);
+      const row = panels[NAMES.indexOf(key)];
+      let width = tabWidth;
+      while (textLines(nameOf(row)) < 2 && width - 8 >= NARROWEST_TAB_PX) {
+        width -= 8;
+        host.style.width = `${width}px`;
+      }
+      expect(textLines(nameOf(row)))
+        .withContext(`${nameOf(row).textContent?.trim()}: the lines of its name in a ${width}px tab`)
+        .toBeGreaterThan(1);
+      return { panels, row };
+    }
+
+    /** The attribute emulated encapsulation writes on the breakdown's own nodes and into its selectors. */
+    const scopeOf = (panels: HTMLElement[]) =>
+      Array.from(nameOf(panels[0]).attributes).find(attribute => attribute.name.startsWith('_ngcontent'))?.name;
+
+    /** Where `sheet` stands among the page's sheets, a later one winning a tie of weight; -1 for none. */
+    const placeOf = (sheet: CSSStyleSheet | null) => Array.from(document.styleSheets).indexOf(sheet as CSSStyleSheet);
+
+    /**
+     * Runs `fn` with `rules` written again in a sheet of their own at the end
+     * of `<head>`, after every component's sheet and outside any media query,
+     * and hands it that sheet. Each rule keeps its selector, so its weight,
+     * and gains the later place: a rule from 768px is then in force in Karma's
+     * 756px window through the cascade, where `underRule` lays it inline,
+     * above every selector, and a rule that still loses to an earlier one
+     * loses by weight. Fails unless the copy stands after the sheet each rule
+     * came from.
+     */
+    async function writtenLast(rules: readonly CSSStyleRule[], fn: (copy: CSSStyleSheet) => unknown): Promise<void> {
+      const style = document.createElement('style');
+      style.textContent = rules.map(rule => rule.cssText).join('\n');
+      document.head.append(style);
+      try {
+        const copy = style.sheet as CSSStyleSheet;
+        expect(copy.cssRules.length).withContext('the rules written again').toBe(rules.length);
+        for (const rule of rules) {
+          expect(placeOf(copy))
+            .withContext(`${rule.selectorText}: the copy's sheet against the one it came from`)
+            .toBeGreaterThan(placeOf(rule.parentStyleSheet));
+        }
+        await fn(copy);
+      } finally {
+        style.remove();
+      }
+    }
 
     /**
      * Fails unless some row's name wraps and some row's keeps one line, and
@@ -1031,17 +1143,93 @@ describe('CategoryBreakdownComponent', () => {
     }
 
     for (const [tabWidth, scale] of [[232, '1.3'], [326, '1']] as const) {
-      it(`keeps an open row's header at Material's 64px in a ${tabWidth}px tab, in en at text size ${scale}`, async () => {
+      it(`an open row's header is the height its name needs and never under 64px in a ${tabWidth}px tab, in en at text size ${scale}`, async () => {
         const panels = await layOut(tabWidth, 'en', scale);
         const tea = panels[panels.length - 1];
         expect(nameOf(tea).textContent?.trim()).withContext('the last panel').toBe('Tea (1)');
-        realFixture.debugElement.queryAll(By.css('mat-expansion-panel'))[panels.length - 1].componentInstance.open();
-        realFixture.detectChanges();
 
-        expect(headerOf(tea).getAttribute('aria-expanded')).withContext('open').toBe('true');
-        expect(headerOf(tea).getBoundingClientRect().height).withContext("the open header's height").toBeCloseTo(64, 0);
+        expectEachOpenRowTheHeightItsNameNeeds(panels, 8);
+        expect(heightOf(headerOf(tea))).withContext("a one-line name's open header").toBeCloseTo(64, 0);
       });
     }
+
+    it("cuts nothing of an open row's wrapped name above its header or below it, in a 232px tab in en at text size 1.3", async () => {
+      const { panels, row } = await layOutWrapped(232, 'en', '1.3');
+      openRow(panels, row);
+      const header = headerOf(row).getBoundingClientRect();
+      const name = nameOf(row).getBoundingClientRect();
+
+      expect(name.top).withContext("the name's top against its open header's").toBeGreaterThanOrEqual(header.top - 0.5);
+      expect(name.bottom).withContext("the name's foot against its open header's").toBeLessThanOrEqual(header.bottom + 0.5);
+      expect(name.top)
+        .withContext("the name's top against the panel's, which cuts what passes it")
+        .toBeGreaterThanOrEqual(row.getBoundingClientRect().top - 0.5);
+    });
+
+    for (const [locale, key] of WRAPPING) {
+      it(`holds an open row's name and its count inside its header and above the share bar, under each name that wraps, in a 232px tab in ${locale} at text size 1.3`, async () => {
+        const { panels, row } = await layOutWrapped(232, locale, '1.3', key);
+        const wrapped = panels.filter(panel => textLines(nameOf(panel)) > 1);
+        expect(wrapped.includes(row)).withContext(`${nameOf(row).textContent?.trim()} among the rows whose names wrap`).toBeTrue();
+
+        for (const panel of wrapped) {
+          openRow(panels, panel);
+          const label = `${nameOf(panel).textContent?.trim()}, open`;
+          const header = headerOf(panel).getBoundingClientRect();
+          const nameBox = nameOf(panel).getBoundingClientRect();
+          const countBox = (nameOf(panel).querySelector('.category-count') as HTMLElement).getBoundingClientRect();
+          const bar = (headerOf(panel).querySelector('.row-bar') as HTMLElement).getBoundingClientRect();
+
+          expect(header.bottom - bar.bottom).withContext(`${label}: the share bar's foot 4px above the header's`).toBeCloseTo(4, 0);
+          for (const [part, rect] of [['name', nameBox], ['count', countBox]] as const) {
+            expect(rect.top).withContext(`${label}: its ${part} starts inside the header`).toBeGreaterThanOrEqual(header.top - 0.5);
+            expect(rect.bottom).withContext(`${label}: its ${part} ends above the share bar`).toBeLessThanOrEqual(bar.top + 0.5);
+          }
+        }
+      });
+    }
+
+    for (const [locale, key] of WRAPPING) {
+      it(`opening a row whose name wraps leaves its header no shorter than it was closed, in a 232px tab in ${locale} at text size 1.3`, async () => {
+        const { panels, row } = await layOutWrapped(232, locale, '1.3', key);
+        const wrapped = panels.filter(panel => textLines(nameOf(panel)) > 1);
+        expect(wrapped.includes(row)).withContext(`${nameOf(row).textContent?.trim()} among the rows whose names wrap`).toBeTrue();
+
+        for (const panel of wrapped) {
+          const closed = heightOf(headerOf(panel));
+          openRow(panels, panel);
+          expect(heightOf(headerOf(panel)))
+            .withContext(`${nameOf(panel).textContent?.trim()}: its open header against the ${closed}px it had closed`)
+            .toBeGreaterThanOrEqual(closed - 0.5);
+        }
+      });
+    }
+
+    it("takes an open header's height from the breakdown's own rule by its weight, not its place: with Material's expanded height written again after it, a wrapped name's open header is still the height the name needs, in a 232px tab in en at text size 1.3", async () => {
+      const { panels, row } = await layOutWrapped(232, 'en', '1.3');
+      const heightRules = (selector: string) =>
+        styleRules()
+          .filter(({ media, rule }) => media === null && rule.selectorText === selector && rule.style.height !== '')
+          .map(({ rule }) => rule);
+      const own = heightRules(`.categories-accordion[${scopeOf(panels)}] .mat-expansion-panel-header`);
+      const material = heightRules('.mat-expansion-panel-header.mat-expanded');
+      expectOneRule(own);
+      expectOneRule(material);
+      expect(own[0]?.style.height).withContext("the breakdown's height for a header, closed or open").toBe('auto');
+      expect(material[0]?.style.height).withContext("Material's height for an open header").toContain('64px');
+      openRow(panels, row);
+
+      await writtenLast(material.slice(0, 1), copy => {
+        expect(placeOf(copy))
+          .withContext("Material's rule written again, against the breakdown's own sheet")
+          .toBeGreaterThan(placeOf(own[0]?.parentStyleSheet ?? null));
+        expect(headerOf(row).computedStyleMap().get('height')?.toString()).withContext("the open header's computed height").toBe('auto');
+        expect(heightOf(headerOf(row)))
+          .withContext("the open header against its name's lines and what stands around them")
+          .toBeCloseTo(heightOf(nameOf(row)) + roomAround(row), 0);
+        expect(heightOf(headerOf(row))).withContext("the open header against Material's 64px").toBeGreaterThan(64);
+      });
+    });
 
     it("holds each closed name above the bar, a wrapped name's header its lines and 12px above and below them and a one-line row at 56px under the rules from 768px, laid on the nodes, in a 326px tab in en at text size 1.3", async () => {
       const panels = await layOut(326, 'en', '1.3');
@@ -1054,6 +1242,29 @@ describe('CategoryBreakdownComponent', () => {
       await underRule(headerRules[0], panels.map(headerOf), 'the header rule from 768px', () =>
         underRule(nameRules[0], panels.map(nameOf), 'the name rule from 768px', () => expectEachClosedRowHoldsItsName(panels, 56, 12))
       );
+    });
+
+    it("keeps an open one-line row at 64px over the closed row's 56px and grows a wrapped name's open header to its lines and 12px above and below them under the rules from 768px, written after the breakdown's own, in a 326px tab in en at text size 1.3", async () => {
+      const { panels, row } = await layOutWrapped(326, 'en', '1.3');
+      const tea = panels[panels.length - 1];
+      expect(nameOf(tea).textContent?.trim()).withContext('the last panel').toBe('Tea (1)');
+      const headerRules = rulesUnder(WIDE, text => text.includes(`.categories-accordion[${scopeOf(panels)}] .mat-expansion-panel-header`));
+      const nameRules = rulesUnder(WIDE, text => text === `.category-name[${scopeOf(panels)}]`);
+      expectOneRule(headerRules);
+      expectOneRule(nameRules);
+
+      await writtenLast([headerRules[0], nameRules[0]], () => {
+        expect(textLines(nameOf(tea))).withContext("Tea's lines under the rules from 768px").toBe(1);
+        expect(textLines(nameOf(row))).withContext(`${LONG}'s lines under the rules from 768px`).toBeGreaterThan(1);
+        expect(getComputedStyle(headerOf(tea)).minHeight).withContext("a closed header's floor from 768px").toBe('56px');
+        expect(heightOf(headerOf(tea))).withContext("a one-line name's closed header").toBeCloseTo(56, 0);
+
+        expectEachOpenRowTheHeightItsNameNeeds(panels, 12);
+        expect(getComputedStyle(headerOf(tea)).minHeight).withContext("an open header's floor from 768px").toBe('64px');
+        expect(heightOf(headerOf(tea))).withContext("a one-line name's open header").toBeCloseTo(64, 0);
+        openRow(panels, row);
+        expect(heightOf(headerOf(row))).withContext("a wrapped name's open header against 64px").toBeGreaterThan(64);
+      });
     });
   });
 

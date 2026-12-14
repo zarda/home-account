@@ -298,6 +298,62 @@ The amount filter compares raw native amounts while a threshold is in base
 currency, so narrowing by amount is only honest when the two agree — the
 `filterSafe` flag.
 
+## The recurring list's row
+
+Under the cards, `RecurringListComponent` lists every recurring group the
+summary carries, *All recurring payments*: the ones a rule declares under
+*Set up by you*, and the ones the detector found under *Found in your
+history*. A row is the category's chip, the group's name over its details
+(the cadence, the count of payments, and *went up* where the price rose),
+and its figure a month
+([ADR 0240](ADR/0240-a-recurring-rows-text-opens-its-payments.md)).
+
+- **The row's text opens its payments.** Where a row has payments to show
+  (`canExpand`: the list is live and the group has drill-down ids), its
+  name and details are one native button, `button.row-text`, with
+  `aria-expanded`. A click, Enter or Space opens the group's payments in
+  place under the row, one row at a time, and the same press closes them.
+  The button carries no `aria-label`: its name is the words it shows,
+  *Rent monthly · 4 payments* (*Rent 毎月 · 4回の支払い*, *Rent 每月 · 4
+  次支付*), and its state says whether it is open. It is never under 40px
+  tall, looks like the text it holds, takes the app's own focus outline,
+  and is tinted `--surface-muted` under a pointer.
+- **A chevron stands at the start of the name's line**, inside the button
+  and before the name: a decorative glyph, `expand_more` closed and
+  `expand_less` open, 1.25 times the name's size. It is inline and takes
+  1.5em of the name's first line, so a first word that does not fit beside
+  it goes whole to the next line.
+- ***Track as recurring* stays on a detected row** of the live list, a
+  glyph button named for its group
+  ([recurring.md](recurring.md#from-detection-to-a-rule)). It shares the
+  amount's line, and the opener comes before it in the Tab order. A
+  declared row has no button beside its amount.
+- **A group with nothing to show keeps a plain block.** A frozen
+  snapshot's row, which keeps no transaction ids, and a live group with no
+  ids have no button, no state and no chevron: the name starts at the
+  block's edge, and on a frozen snapshot nothing converts either.
+
+The row is a container, `recurring-row`. Under 400px of its own width the
+name stands beside its chip and the amount and *Track as recurring* on a
+line below; from 400px everything is on one line. With one button on the
+amount's line, a 176px row leaves the amount 124px, and an amount wider
+than that still sends *Track as recurring* to a third line
+([ui-overflow.md](ui-overflow.md#g6--a-trailing-control-group-travels-as-one-flex-item)).
+
+The row once ended in a second button, a chevron named *Show transactions
+for {name}*. It is gone with its key, `insights.showTransactionsFor`; the
+insight card's own `insights.showTransactionsNamed` is untouched.
+`recurring-list.component.spec.ts`, *RecurringListComponent, through its
+own template*, holds the row: *opens a row in place and closes it again by
+a click, by Enter and by Space on its text, the same button each time*,
+*sets a group with no payments to show in a plain block, with no button to
+open it and no chevron*, *leaves a frozen snapshot row no button at all:
+its text is a plain block and nothing converts*, the names in en, ja and
+tc, and, under *a row with payments to show*, *holds one button besides
+Track as recurring: its name and details, with the chip and the amount
+outside it* and *keeps the chevron out of the name: a decorative glyph set
+before the label, whose text is the name alone*.
+
 ## When the tab's read stops
 
 The tab, *Spending Patterns* in the strip, reads its window through

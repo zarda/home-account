@@ -4,13 +4,15 @@
 </h2>
 
 <mat-dialog-content>
+  <label class="search-label" for="ai-search-question">{{ 'aiSearch.questionLabel' | translate }}</label>
   <div class="search-row">
     <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
       <input
         matInput
         cdkFocusInitial
+        id="ai-search-question"
+        aria-describedby="ai-search-hint"
         [(ngModel)]="query"
-        [placeholder]="'aiSearch.placeholder' | translate"
         [disabled]="isLoading()"
         (keydown.enter)="onEnter($event)"
       />
@@ -25,7 +27,7 @@
       {{ 'aiSearch.searchAction' | translate }}
     </button>
   </div>
-  <p class="hint">{{ 'aiSearch.examplesHint' | translate }}</p>
+  <p class="hint" id="ai-search-hint">{{ 'aiSearch.examplesHint' | translate }}</p>
 
   @if (isLoading()) {
     <div class="loading" role="status">

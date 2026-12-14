@@ -15,6 +15,7 @@ import { APP_BREAKPOINTS } from '../../../core/layout/breakpoints';
 import { Transaction } from '../../../models';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { StatCardComponent } from '../../../shared/components/stat-card/stat-card.component';
+import { ScrollRegionDirective } from '../../../shared/directives/scroll-region.directive';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { QuickAddService } from '../../../core/services/quick-add.service';
 import { ChartThemeService, hexToRgba } from '../../../core/services/chart-theme.service';
@@ -51,6 +52,7 @@ interface MonthlyComparison {
     MatTableModule,
     BaseChartDirective,
     EmptyStateComponent,
+    ScrollRegionDirective,
     LocaleCurrencyPipe,
     LocaleNumberPipe,
     TranslatePipe

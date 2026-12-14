@@ -1279,7 +1279,7 @@
   },
   "aiSearch": {
     "title": "Smart Search",
-    "placeholder": "Ask about your transactions…",
+    "questionLabel": "Ask about your transactions",
     "searchAction": "Search",
     "examplesHint": "Try: \"how much did I spend on groceries last month\" or \"transactions over $50 in March\"",
     "interpreting": "Interpreting your question…",
@@ -2001,7 +2001,6 @@
     "viewTransactionsNamed": "View transactions: {{name}}",
     "viewTransactionsNamedWith": "View transactions: {{name}} ({{detail}})",
     "showTransactions": "Show transactions",
-    "showTransactionsFor": "Show transactions for {{name}}",
     "showTransactionsNamed": "Show transactions: {{name}}",
     "showTransactionsNamedWith": "Show transactions: {{name}} ({{detail}})",
     "hideTransactions": "Hide transactions",
