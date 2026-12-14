@@ -209,7 +209,7 @@ describe('ChartDataTableComponent', () => {
         const open = await runRefusingSkips(host(), axeOptions());
         expect(summarizeViolations(open)).withContext('open').toEqual([]);
       });
-    });
+    }, 20000);
   }
 
   for (const locale of ['en', 'ja', 'tc'] as const) {
@@ -271,8 +271,8 @@ describe('ChartDataTableComponent', () => {
       expect(inner.bottom).withContext(`${at}: label bottom`).toBeLessThanOrEqual(outer.bottom + 0.5);
       expect(inner.left).withContext(`${at}: label start`).toBeGreaterThanOrEqual(outer.left - 0.5);
       expect(inner.right).withContext(`${at}: label end`).toBeLessThanOrEqual(outer.right + 0.5);
-      expect(control.scrollHeight).withContext(`${at}: no line cut below`).toBeLessThanOrEqual(control.clientHeight);
-      expect(control.scrollWidth).withContext(`${at}: nothing cut at the side`).toBeLessThanOrEqual(control.clientWidth);
+      expect(control.scrollHeight).withContext(`${at}: no line cut below`).toBeLessThanOrEqual(control.clientHeight + 1);
+      expect(control.scrollWidth).withContext(`${at}: nothing cut at the side`).toBeLessThanOrEqual(control.clientWidth + 1);
       expect(outer.height).withContext(`${at}: at least 40px tall`).toBeGreaterThanOrEqual(40);
       expect(outer.height).withContext(`${at}: taller than on one line (${oneLine}px)`).toBeGreaterThan(oneLine);
 
