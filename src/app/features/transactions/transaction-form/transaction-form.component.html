@@ -478,16 +478,16 @@
         [attr.aria-label]="isSubmitting() ? pending.buttonLabel('') : null"
         class="submit-button"
       >
+        @if (!isSubmitting()) {
+          <mat-icon>{{ data.mode === 'add' ? 'add' : 'save' }}</mat-icon>
+        }
         @if (isSubmitting()) {
           <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>
           @if (pending.waiting()) {
             {{ pending.buttonLabel('') }}
           }
         } @else {
-          <ng-container>
-            <mat-icon>{{ data.mode === 'add' ? 'add' : 'save' }}</mat-icon>
-            {{ data.mode === 'add' ? ('transactions.addTransaction' | translate) : ('transactions.saveChanges' | translate) }}
-          </ng-container>
+          {{ data.mode === 'add' ? ('transactions.addTransaction' | translate) : ('transactions.saveChanges' | translate) }}
         }
       </button>
     </mat-dialog-actions>

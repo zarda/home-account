@@ -53,14 +53,14 @@
     [disabledInteractive]="nothingToExport"
     [attr.aria-describedby]="nothingToExport ? hintId : null"
   >
+    @if (!isExporting()) {
+      <mat-icon>download</mat-icon>
+    }
     @if (isExporting()) {
       <mat-spinner diameter="20" class="btn-spinner" aria-hidden="true"></mat-spinner>
       {{ 'reports.exporting' | translate }}
     } @else {
-      <ng-container>
-        <mat-icon>download</mat-icon>
-        {{ 'common.export' | translate }}
-      </ng-container>
+      {{ 'common.export' | translate }}
     }
   </button>
   @if (nothingToExport) {
