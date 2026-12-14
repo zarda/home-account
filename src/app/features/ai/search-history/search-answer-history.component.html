@@ -49,7 +49,7 @@
               "
               (click)="togglePin(record)"
             >
-              <mat-icon>push_pin</mat-icon>
+              <mat-icon [fontSet]="record.pinned ? '' : 'material-icons-outlined'">push_pin</mat-icon>
             </button>
             <button
               mat-icon-button
