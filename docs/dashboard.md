@@ -748,6 +748,26 @@ class rounds the corner at `--radius-lg`, as the other cards' do, where
 `material:check` fails a card part whose utility Material's card sheet
 overrides ([performance.md](performance.md#what-a-component-declares)).
 
+**The three totals are cards like the rest.** The stat card's root is a
+`mat-card` (`<mat-card class="stat-card">`), laid out as a row, with
+`border-radius: var(--radius-lg)`, 16px, as each content card sets for
+itself, and Material's fill, border and shadow: no border, and Material's
+level-1 shadow to tell it from the page. All eleven stat cards take it, the
+dashboard's three totals and eight on Reports. The totals used to draw
+their own `--surface-card` fill and a 12px corner, and the shared
+`.elevation-card` class gave them a 1px border, beside content cards in
+Material's fill with a 16px corner and no border; that class is gone from
+`src/styles.scss` and from every template ([ADR 0245](ADR/0245-a-cards-look-is-materials-and-no-global-rule-ties-a-material-rule.md)). Under high
+contrast every elevated card, the totals among them, draws a 1px edge in
+`--border-primary` through Material's own `::after` border, at least 3:1 on
+its fill and on the page, and no box moves; AI Insights draws its own
+border and opts out of that edge, so it shows one ([ADR 0246](ADR/0246-high-contrast-moves-materials-roles-and-its-own-borders-reach-3-1.md),
+[accessibility.md](accessibility.md#high-contrast-is-not-a-second-theme)).
+`stat-card.component.spec.ts`, *StatCardComponent as a card among the
+content cards*, holds the root to a `mat-card` and its fill, border, shadow
+and radius to a bare card's beside it, in the four palettes and in both
+sheet orders.
+
 **The two View All links name their card.** Each shows *View All* and is
 named `dashboard.viewAllNamed` with the card's title: *View All Recent
 Transactions* and *View All Upcoming Bills*, ja *{{name}}をすべて表示*, tc
@@ -926,7 +946,3 @@ buttons on 2026-12-06.
 - **No case drives a refusal under an open page.** The emulator case shuts
   Firestore down; a sign-out under the page, and every code other than
   `aborted`, are held over fakes in the unit specs (ADR 0204).
-- **Under high contrast the cards come in two looks.** The totals are
-  bordered white cards and the content cards borderless Material cards
-  whose fill reads 1.02:1 on the page; drafted for filing as the audit's
-  [F9](ui-audit/ledger-2026-11.md#f9-high-contrast-leaves-materials-own-lines-and-surfaces-as-they-were-and-the-dashboards-cards-come-in-two-looks).

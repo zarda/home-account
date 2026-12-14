@@ -228,6 +228,19 @@ the same actions: open, pin, and delete (with confirmation; deleting a record
 never touches transactions), plus refresh and view-transactions on an
 aggregate.
 
+**A pinned record's pin is filled, an unpinned one's outlined**, in both
+places: the button's `push_pin` glyph is drawn from the default icon font
+when the record is pinned and from the outlined one the app already ships
+otherwise (`[fontSet]="record.pinned ? '' : 'material-icons-outlined'"`), so
+the state reads by shape and not by the pin's colour alone. The button's
+name, its `aria-pressed` and its colour are as they were, and a press swaps
+the face and the pressed state together. Karma serves no fonts, so
+`search-answer-history.component.spec.ts` and
+`ai-search-dialog.component.spec.ts` read the computed `font-family` and the
+font-set class in the four palettes, with the button's name and box
+unchanged; `state-cues.forced-colors.spec.ts` reads the two faces in forced
+colours ([ADR 0248](ADR/0248-chosen-pinned-and-saved-carry-a-tick-or-a-filled-glyph.md)).
+
 One visible seam: a reopened `max`/`min` snapshot shows the extreme figure
 but not the row's description, because the record keeps the row's id rather
 than a copy. The description line returns after a refresh.

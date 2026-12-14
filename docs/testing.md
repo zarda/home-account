@@ -639,7 +639,7 @@ Each job below had a copy in some spec, and each has one helper now
 [ADR 0187](ADR/0187-repeated-controls-name-their-item-the-upload-area-has-one-button-and-numbers-photos-among-photos-resting-text-is-a-token-sentences-end-in-the-readers-stop-and-a-spec-that-expects-nothing-fails.md),
 [ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md),
 [ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)).
-The first twenty-four rows reach a spec through the barrel's `index.ts`;
+The first twenty-nine rows reach a spec through the barrel's `index.ts`;
 `silenceFirebaseWarnings` is imported from its own file, the page guard by
 the test main alone, `withEveryCardShown` lives beside the card it serves,
 and the last two are app code. A new case uses them; a local copy is a
@@ -676,6 +676,11 @@ exclusion the config holds*).
 | `pressMenuEntry(fixture, trigger, entry)`, `closeEveryDialog()` | `menu-dialog.ts` | A dialog opened from a menu's entry, as a press opens it, given back once the menu has left the page, and every dialog closed after a case. A synthetic click moves no focus, so the trigger and the entry are focused before each is clicked, as a press focuses them, and the entry is what the dialog records as where focus goes back. What keeps a case about that return honest is the `TestBed.tick()` after the entry's click, which runs the dialog's focus trap (zone-mode `detectChanges` runs no render hook), and the check that focus is then inside the dialog: without them, focus stays on the trigger the menu's close focused, the dialog skips its restore, and the case passes whatever the app does. `dialog.config.spec.ts` and `transaction-list.component.spec.ts` read them. |
 | `FakeNotice`, `provideNoPendingDelete()` | `fake-notice.ts`, `no-pending-delete.ts` | A notice with an action as its caller sees one, driven by the spec: `press()` presses its action, `left()` is the dismissal Material reports once the notice has gone, which may come after the next notice has opened, and `hold()` is the pointer or focus holding it. `pending-delete.service.spec.ts` and `transactions.component.spec.ts` read it. And a `PendingDeleteService` with no delete waiting or running, for a component with a sign-out door whose spec is not about that door: the real one would bring the transaction write path, and Firestore, with it. The header's specs and the settings page's read it ([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md)). |
 | `quietConsole(method, prefixes)`, `consoleLines(spy, prefix)`, `unreadLines(spy)`, `expectEveryHeldLineRead(spy)` | `console-quiet.ts` | A spy on `console.warn` or `console.error` for a spec whose cases make the code under test warn on purpose. It holds back every line whose first argument starts with one of `prefixes`, expected or not, and hands any other line to the method the console had before the spy, so a line nobody expected still prints: a bare spy would hide it, and `callThrough` would print the expected lines into the run. `consoleLines` gives the held lines that start with one prefix, each as its arguments, and marks them read. A held line prints nothing, so a spec that holds lines calls `expectEveryHeldLineRead` in its `afterEach`, and a held line no case read fails the case that caused it. `console-quiet.spec.ts` holds both methods, and shows `expectEveryHeldLineRead` fail on a line left unread and pass once every line was read, with the global `expect` stood in for while it runs so that its expectation is read rather than made. The household ledger's and plans' specs and the export spec read it (*The noise floor*, below). |
+| `withAppCascade(fn)` | `app-cascade.ts` | The app's sheet order: the global sheet copied rule for rule to the head of `<head>`, its link disabled while `fn` runs and put back after, a throw included. A case about a global rule that meets a Material rule reads under it, since Karma links the global sheet last (*A global rule that ties a Material rule*, below). Synchronous: `inPalette` nests inside it, `underRule` does not. |
+| `actionRowLook(root)`, `stackedLook(root)`, `expectSharedRow`, `expectStacked`, `expectNotStacked`, `readDialogActions(component, config, read, prepare?)`, `phoneStackRule()` | `dialog-actions.ts` | A dialog's action row ([layout.md](layout.md#the-action-row)). `actionRowLook` reads the one `mat-dialog-actions` under `root`: its padding, gap, top line, placement, and each button's kind (from Material's host classes), height, margin and start edge. `stackedLook` reads it under the 480px phone rule, laid inline when the rule's selector takes the row, so it can run inside `withAppCascade`. `expectSharedRow` holds 16px by 24px padding, an 8px gap, a 1px solid line in `--border-primary` and no margin on any button; `expectStacked` a column with 12px by 16px padding, each button on the start edge and the content's width, in DOM order; `expectNotStacked` a lone button left its own width. `readDialogActions` opens the dialog through a `MatDialog` of its own, so Material's dialog sheet is in the page, and reads it inside `withAppCascade`. |
+| `expectGlyphInIconSlot(host, button, name)` | `button-glyph.ts` | A primary button's glyph in Material's icon slot: Verdana pinned on `host`, the `mat-icon` a direct child of the button before its label, the margins Material sets on a filled button's glyph (8px after, -8px before), and its middle within 1px of the words', refusing an empty glyph box or words box. |
+| `paintedPixels(fill, size?)`, `colourChannels`, `pixelsOf`, `isNear`, `countNear` | `pattern-pixels.ts` | What a chart dataset's fill paints. A `CanvasPattern` keeps its tile to itself, so the fill is painted on a canvas and its pixels counted against a colour, to a tolerance that absorbs a part-clear colour's rounding (`chart-pattern.utils.spec.ts`, the Monthly Comparison hatch). |
+| `expectEdgeFirmInHighContrast(el, property, label, was?)` | `divider-edge.ts` | A divider in the four palettes: in light and dark the colour of the token it was drawn in before (`--surface-muted` by default), in both high-contrast palettes at least 3:1 against what is painted under it, or under the box's parent for a line drawn as a 1px box's fill. |
 | `silenceFirebaseWarnings()` | `silence-firebase-warnings.ts` | AngularFire's injection-context lines, called at module scope by each file that prints them (*The noise floor*, below). |
 | The page guard; `pageSnapshot`, `pageChanges`, `putPageBack`, `settlePage`, `leftBehindFailure`, `seedReporter` | `page-guard.ts`, imported by `src/test-main.ts` alone; `page-state.ts` | Puts the page back before every spec of every run and fails the run a spec left changed, and prints a failing run's seed (*The page guard*, below). No spec imports the guard; `page-state.ts` registers nothing, so `page-state.spec.ts` calls each of its functions on the page as it stands. |
 | `withEveryCardShown(root, pass)` | `features/ai/import/transaction-preview-table/transaction-preview-table.testing.ts`, beside the review card | A pass over the whole review list. The list clips at its `70dvh` cap, about two cards in Karma's frame, and axe takes a clipped card as off screen; this lets the list out to its full height for the pass, checks that every card then sits inside the container, and puts the cap back. It throws when there is no review list under `root`. |
@@ -1024,10 +1029,12 @@ the two kinds of surface:
   card among them: the failed state in place of a figure of zero, the
   next period's failure not drawn over the period left, the tab strip
   kept when the period is changed over a client that shut down, and what
-  each *Retry* opens again and where it leaves focus. On Reports' Monthly
-  tab that is read at two widths of the page, 320px, where the table's
-  scroll region takes focus, and 1100px, where the table fits and the
-  tab's label does ([page-states.md](page-states.md#retry-and-focus)).
+  each *Retry* opens again and where it leaves focus. On Reports' Analysis
+  tab focus lands on the trend table's *Show as table* button, the first
+  control of the body it loaded. On the Monthly tab it is read at two
+  widths of the page, 320px, where the table's scroll region takes focus,
+  and 1100px, where the table fits and the tab's label does
+  ([page-states.md](page-states.md#retry-and-focus)).
 
 A new surface is one row of the first table: its component, its
 collection, its sentence's key and a row to look for.
@@ -1172,12 +1179,11 @@ still lays them with `underRule`, where nothing has to beat them
 scrollbar less the shell's two 16px gutters. A phone with overlay scrollbars
 gets 288px. **A spec that claims "a 320px window" holds at 280px**, the
 narrower, and states its row's arithmetic in its describe's title: *its
-horizon group in a 214px row, the 248px tab content at a 320px window less
-16px padding a side and the 1px border the card carries in a spec's page,
-where the app's row is 216px*.
-That border is a spec's alone: `.elevation-card`'s 1px border ties with
-Material's `border-width: 0` on a card, the build links the global sheet
-first and Karma last, so the app's card draws none and its row is 216px.
+horizon group in a 216px row, the 248px tab content at a 320px window less
+16px padding a side*. The row is 216px in the spec, in the smoke and in the
+app; it was 214px in a spec's page while a shared card class drew a 1px
+border there that the app never drew (*A global rule that ties a Material
+rule*, below; [ADR 0245](ADR/0245-a-cards-look-is-materials-and-no-global-rule-ties-a-material-rule.md)).
 The rows the toggle
 groups, the category manager and the period strip are measured in are
 tabled in [layout.md](layout.md#a-320px-window-in-a-spec). A dialog is the
@@ -1189,6 +1195,58 @@ A case that passes at 288px can fail in a browser at 280: the category
 manager's words-whole cases ran at 264px and passed on the old spacing, and
 moved to 256px with a pin on the name's column that the old spacing fails
 ([ADR 0212](ADR/0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md#known-gaps)).
+
+## A global rule that ties a Material rule
+
+The build links the global sheet, `src/styles.scss`, in `<head>` before the
+sheets Material's components add as they render; Karma links it at the end
+of `<body>`, after them. So a global rule that weighs what a Material rule
+weighs wins the tie in every spec and loses it in the app, and a look a spec
+holds is not the look the app draws. `.elevation-card` was such a rule: on a
+`mat-card` its 1px border and small shadow tied Material's `border-width: 0`
+and shadow, so every spec's page drew them and the app drew neither, and the
+Forecast header's row was 214px in a spec and 216px in the app. The class is
+gone ([ADR 0245](ADR/0245-a-cards-look-is-materials-and-no-global-rule-ties-a-material-rule.md); *Templates are type-checked only by `ng build`* and *The
+page a spec starts on* describe two older ties, with utilities).
+
+**The rule.** A rule added to `src/styles.scss` over a Material selector
+counts at least one class or element more than the Material rule it meets,
+so it wins wherever the sheets stand: the dialogs' action row is
+`mat-dialog-actions.mat-mdc-dialog-actions`, (0,1,1), against Material's
+`.mat-mdc-dialog-actions`, (0,1,0); high contrast's card edge is
+`.high-contrast .mat-mdc-card:not(.mat-mdc-card-outlined)::after`, (0,3,1),
+against `.mat-mdc-card::after`, (0,1,1). The case that holds such a rule
+reads it under the app's sheet order.
+
+**`withAppCascade(fn)`** (`core/services/testing/app-cascade.ts`, from the
+barrel) gives a spec that order. It finds the `<link rel="stylesheet">`
+whose path ends in `/styles.css` and throws if there is none; copies its
+parsed rules, as `cssText`, into a `<style>` prepended to `<head>`, ahead of
+every component `<style>`, and throws unless the copy holds as many rules as
+the sheet; disables the link; runs `fn`; and in a `finally` enables the link
+and removes the copy. `app-cascade.spec.ts` holds the copy rule for rule and
+the link back on after a return and after a throw. A case reads under both
+orders by running its reads twice:
+
+```ts
+read("in Karma's order");
+withAppCascade(() => read("in the app's order"));
+```
+
+or by looping over the two, as `stat-card.component.spec.ts` does for the
+card's fill, border, shadow and radius in each palette, and
+`forecast.component.spec.ts`, *draws its card with no border and the shadow
+a bare mat-card draws, in Karma's sheet order and in the app's*. The helper
+is synchronous, so `fn` cannot `await`: a case nests `inPalette` inside it,
+never `underRule`, which restores after an `await`. A rule under a phone
+query is laid inline instead (as `stackedLook` lays the dialog row's stack),
+which no sheet order moves, and its selector's weight is held by counting
+it. `high-contrast.spec.ts`, the tab strip's spec, the dialog rows' cases
+(through `readDialogActions`), the confirm dialog's, the period selector's,
+the AI summary's, the insight narrative's, `/ai`'s and the transaction
+form's read through it. The sign-in card's spec keeps a helper of its own,
+`inTheAppSheetOrder`, which moves Material's card sheet after the global one
+instead of copying the global sheet ahead of it.
 
 ## The call-site guard for dialog widths
 
@@ -1442,8 +1500,8 @@ the class `hidden` computes `display: none` there. Karma links that sheet in
 the body, after the `<style>` a component adds to the head, where the build
 links it in the head first, so a utility that ties with a component's own
 rule wins in a spec and loses in the app (*Templates are type-checked only
-by `ng build`* and *A 320px window is 280px of content* each describe one
-such tie). A class a component gives its host for a state of its own is read
+by `ng build`* and *A global rule that ties a Material rule* each describe
+one such tie). A class a component gives its host for a state of its own is read
 against that sheet too. The phone header's off-screen class was `hidden`:
 its `:host`, an attribute selector that weighs what one class does, set
 `display: block`, the utility came later and won, and in Karma the
@@ -1941,9 +1999,22 @@ A new case uses the shared helpers
 Which palettes a read loops over follows the token: a token high contrast
 overrides (`--text-secondary`, `--text-muted`) is read in the four of
 `PALETTES`, as the household switcher's choices, the phone row's date and
-the palette's keys are; a `--mat-sys-*` token, which high contrast leaves
-alone, in plain light and dark, as the budget and plan dialogs' values and
-suffixes are. The budget form's slider case focuses its thumb with
+the palette's keys are; a `--mat-sys-*` token high contrast leaves alone, in
+plain light and dark, as the budget and plan dialogs' values and suffixes
+are. High contrast moves `--mat-sys-outline-variant`, the buttons' disabled
+label colours, a field's focus width and two of Material's transparent
+lines, so a read of any of those runs in the four palettes:
+`src/app/high-contrast.spec.ts` holds them over one host, an elevated card
+with a progress bar on it, an outlined card, a card with a border of its own,
+a bar on the page, a disabled button of five kinds and an outlined field, in
+a 360px column, every read inside `withAppCascade` with the palette's classes
+on `<html>` as the app sets them: the card's `::after` edge and the outlined
+card's border at 3:1 on the card and the page, the own-border card's
+`::after` transparent, the bars' outline, the disabled words in
+`--text-disabled`, the field's focus 3px under high contrast and 2px outside
+it, no box moved between a palette and its high-contrast twin, and each new
+rule found once
+([ADR 0246](ADR/0246-high-contrast-moves-materials-roles-and-its-own-borders-reach-3-1.md)). The budget form's slider case focuses its thumb with
 `preventScroll` and keeps the page's scroll, since a plain `focus()` there
 scrolled Karma's page 258px (*The page a spec starts on*).
 
@@ -2083,11 +2154,21 @@ That flag turns `(forced-colors: active)` on in ChromeHeadless on macOS, and
 so does `--blink-settings=inForcedColors=true`; `--force-prefers-contrast`
 and `--enable-features=ForcedColors` turn nothing on. `test:ci` leaves these
 specs out with its second `--exclude`, and CI never runs them: the lane is
-local, like `test:ios`. `focus-indicator.forced-colors.spec.ts` first reads
-that it *runs in forced colours*, so a run in a browser that renders none
-fails rather than passes, then that *a focused Material button keeps an
-outline*, every kind the app holds, and that a sidebar link's indicator
-stands inside the outline that marks the page's own link.
+local, like `test:ios`. Two files, twelve cases.
+`focus-indicator.forced-colors.spec.ts` first reads that it *runs in forced
+colours*, so a run in a browser that renders none fails rather than passes,
+then that *a focused Material button keeps an outline*, every kind the app
+holds; that a sidebar link's indicator stands inside the outline that marks
+the page's own link; that a resting filled button, flat, warn or raised,
+keeps the 1px solid outline Material's own sheet draws round it there, off
+its face, and a warn button the boundary and words of its primary twin
+([ADR 0247](ADR/0247-a-filled-buttons-boundary-in-forced-colours.md)); and that a narrow toggle row keeps Material's band on its checked
+segment. `state-cues.forced-colors.spec.ts` reads its own *runs in forced
+colours*, then the four state cues through the real components, each mark
+against the surface painted under it (`paintedBackground`, every colour
+asserted opaque first): a pinned and an unpinned pin by face and font-set
+class, the chosen month chip's tick, the chosen period's tick, and the
+saved row's ring and glyph in the phone list and in the table ([ADR 0248](ADR/0248-chosen-pinned-and-saved-carry-a-tick-or-a-filled-glyph.md)).
 
 ### An option or a menu item in a state
 
@@ -2361,3 +2442,17 @@ hand-listed so unused Chart.js pieces tree-shake, and a missing controller
 throws. Chart.js does draw a real
 `<canvas>` headless, so a chart component renders in full; it needs no partial
 template.
+
+**A series' second cue is read from its dataset, and a hatch from its
+pixels.** A chart's dash, point style and edge are plain dataset fields, so
+`spending-analysis.component.spec.ts` and
+`monthly-comparison.component.spec.ts` read `borderDash`, `pointStyle`,
+`pointRadius`, `borderWidth` and `backgroundColor` off `chartData()` at each
+granularity, and that the three lines' dashes differ. A hatched fill is a
+`CanvasPattern`, which shows nothing of its tile, so
+`chart-pattern.utils.spec.ts` and the Monthly Comparison cases paint it on a
+canvas through `paintedPixels` (`pattern-pixels.ts`) and count the pixels in
+the series' colour, the tint's and clear ones: a dense tile paints more of
+the line's colour than a sparse one, and a theme change redraws the pattern
+in the new colours
+([accessibility.md](accessibility.md#a-chart-reads-as-text)).

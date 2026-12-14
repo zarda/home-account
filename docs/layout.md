@@ -3,10 +3,11 @@
 The shell decides where a page stands and how wide it may be. A page adds no
 padding and no cap of its own, except the one reading column five pages
 share. A dialog takes one of six named sizes and is the window's width on a
-phone. A toggle group in a narrow row tightens by one shared rule, and the
-bottom bar shares a narrow window by its words.
+phone, and every dialog's actions share one row. A toggle group in a narrow
+row tightens by one shared rule, and the bottom bar shares a narrow window by
+its words.
 
-Why each rule is the rule, and what was turned down, is in eight records:
+Why each rule is the rule, and what was turned down, is in eleven records:
 [ADR 0210](ADR/0210-a-destructive-button-takes-the-error-role-mapped-once-in-the-theme.md)
 (the destructive colour),
 [ADR 0211](ADR/0211-a-dialog-is-the-phones-width-and-above-it-takes-a-named-size-from-one-config.md)
@@ -20,9 +21,15 @@ Why each rule is the rule, and what was turned down, is in eight records:
 [ADR 0238](ADR/0238-a-page-headers-text-takes-its-rows-free-width-and-its-title-keeps-its-own.md)
 (the widths inside the page title),
 [ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md)
-(the bar's pill as the text grows) and
+(the bar's pill as the text grows),
 [ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md)
-(the phone header's off-screen class). What the app does when content
+(the phone header's off-screen class),
+[ADR 0245](ADR/0245-a-cards-look-is-materials-and-no-global-rule-ties-a-material-rule.md)
+(a card's look, and a global rule's weight against Material's),
+[ADR 0248](ADR/0248-chosen-pinned-and-saved-carry-a-tick-or-a-filled-glyph.md)
+(the period strip's tick) and
+[ADR 0250](ADR/0250-a-dialogs-actions-share-one-look-and-one-row.md)
+(a dialog's action row). What the app does when content
 does not fit is [ui-overflow.md](ui-overflow.md); how a spec measures a
 width is [testing.md](testing.md); colour and forced colours are
 [accessibility.md](accessibility.md). This document is the part you need
@@ -286,6 +293,89 @@ margin, since CI lays text in another face.
   browser run reads the pane
   ([ADR 0211](ADR/0211-a-dialog-is-the-phones-width-and-above-it-takes-a-named-size-from-one-config.md#known-gaps)).
 
+### The action row
+
+Every dialog's `mat-dialog-actions` takes one shared rule in
+`src/styles.scss` ([ADR 0250](ADR/0250-a-dialogs-actions-share-one-look-and-one-row.md)):
+
+```scss
+mat-dialog-actions.mat-mdc-dialog-actions {
+  padding: 16px 24px;
+  gap: 8px;
+  border-block-start: 1px solid var(--border-primary);
+}
+
+:root mat-dialog-actions.mat-mdc-dialog-actions .mat-mdc-button-base + .mat-mdc-button-base {
+  margin: 0;
+}
+```
+
+The row keeps Material's own placement: the end, or the centre where a
+dialog asks for it, as the confirm dialog's `align="center"` does. The
+second rule takes away Material's 8px margin between neighbours, which stood
+beside the 8px gap. Each selector counts more than the Material rule it
+meets (the margin's, (0,4,1), out-ranks Material's (0,3,0) and its
+`[dir=rtl]` twin's (0,4,0)), so the row is the same in a spec and in the
+app, where the old rule, one class against one class, lost its top line to
+Material's transparent one ([ADR 0245](ADR/0245-a-cards-look-is-materials-and-no-global-rule-ties-a-material-rule.md)). No dialog sets a padding, a gap, a
+margin or an `!important` of its own on its row.
+
+**On a phone the row stacks.** At 480px and under, a row of two or more
+buttons is a column, each button the row's width, in the order it is read,
+with 12px by 16px padding: the way out above, the primary below, so the order
+of focus is the order on screen. A row of one button keeps its own width.
+The welcome's row, which holds its step count beside its buttons, is left out
+by name:
+
+```scss
+@media (max-width: 480px) {
+  mat-dialog-actions.mat-mdc-dialog-actions:not(.onboarding-actions):has(.mat-mdc-button-base ~ .mat-mdc-button-base) {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px 16px;
+  }
+}
+```
+
+Export's buttons no longer stand in a reversed column, and its hint stays
+under them at both widths.
+
+**One kind for the way out.** *Cancel* is a stroked button
+(`mat-stroked-button`) in every dialog, and so is any other way out that
+stands beside a filled primary: the camera's *Retake* and *Cancel*, and the
+receipt limit's *Close* beside *Manage receipt images*. A *Close* with no
+filled primary beside it stays a text button: the note, the receipt viewer
+beside its *Open in new tab* link, the receipt images and Smart Search. The
+welcome's *Back* and *Skip* stay text, and its last step holds one filled
+primary, *Add a transaction* in the step's body, with *Done* stroked in the
+row ([onboarding.md](onboarding.md)).
+
+**A primary button's glyph rides in Material's icon slot.** The transaction
+form's *Add* and *Save*, Export's *Export* and feedback's *Send* hold their
+`mat-icon` as the button's direct child, before the words, so Material
+places it with its own margins and centres it on the words; the glyphs'
+margins of their own are gone. While the action runs, the spinner stands
+where it stood and no glyph shows.
+
+**The transaction form's row is every form's row.** Its 48px buttons and its
+one-to-two split are gone: it takes Material's 40px buttons, each as wide as
+its words, at the end, and stacks on a phone like the rest. The classes
+`.dialog-actions`, `.cancel-button` and `.submit-button` stay, as the hooks
+its specs and a smoke case select.
+
+**Enforced by** a case in each dialog's spec through `dialog-actions.ts`
+(`actionRowLook`, `stackedLook`, `readDialogActions`,
+[testing.md](testing.md#one-helper-per-job)), read under the app's sheet
+order: *gives its actions the shared row, and stacks them on one edge under
+the phone rule*, and *its way out is a stroked button beside the filled
+primary*, or a text *Close* where it stands alone; `dialog-actions.spec.ts`,
+which holds the stack (a link among the buttons), a lone button and the
+welcome left out, and the phone rule's selector and weight; the three
+primaries' glyphs through `expectGlyphInIconSlot` (`button-glyph.ts`) at
+text sizes 1 and 1.3; the welcome's spec, one filled button a step; and the
+transaction form's spec, its row the budget form's and the goal form's,
+above 480px, under the phone rule and while it saves.
+
 ## The three totals
 
 `app-financial-summary` (the dashboard and the household overview) is a
@@ -364,7 +454,7 @@ row's width in a 320px window, in en, ja and tc, at text sizes 1 and 1.3
 ([testing.md](testing.md#one-helper-per-job)).
 
 **Enforced by** a describe in each of the four components' specs, which
-lays the row out at its 320px width (248, 214, 272 and 256px; the kind's
+lays the row out at its 320px width (248, 216, 272 and 256px; the kind's
 row at 249.6px at text size 1.3) in the pinned face and, with each segment checked in turn, holds the group inside
 its row, every segment's words whole, and the checked label at weight 600;
 and by `focus-indicator.forced-colors.spec.ts`, *a toggle group in a narrow
@@ -383,10 +473,27 @@ It does not take the mixin. Its own phone rule, under `bp.mobile` in
 `period-selector.component.scss`, pads each segment's words 8px a side,
 gives each segment a 40px floor and keeps the words on one line.
 
-At 320px the scroller is 216 to 224px wide. Every language and text size
-fits it on one line with every segment at least 40px, except English at the
-largest text size, whose group is 231.6px in the pinned face and scrolls
-sideways, as the strip is meant to.
+**The chosen segment carries Material's tick at every width.** The group no
+longer sets `hideSingleSelectionIndicator`, so Material draws its selection
+tick in the chosen segment, an 18px box 12px in from the segment's start,
+and pads the chosen button's start 30px to make room. The phone rule pads
+the label content, a different element, so the two never compete: on a
+phone the words of the chosen segment start at 38px, at desktop width at
+42px. The chosen segment is 30px wider than it is unchosen, and its
+neighbours keep their widths ([ADR 0248](ADR/0248-chosen-pinned-and-saved-carry-a-tick-or-a-filled-glyph.md)).
+
+At 320px the scroller is 216 to 224px wide, and the group, one segment of it
+wider by its tick, fits it on one line or scrolls sideways, as the strip is
+meant to: English at the largest text size scrolls in the pinned face. **The
+chosen segment is kept in view** by the strip's own scroll:
+`keepChosenInView()` sets the scroller's `scrollLeft`, never
+`scrollIntoView`, which would move the page too, just far enough that the
+chosen segment is whole inside, from a box difference that holds in either
+writing direction. It runs after a choice and on arrival, and one
+`ResizeObserver` on the scroller, the group and each segment runs it again
+after a later change of their boxes: a late face, a rotation, a new text
+size, or the tick's room easing in with motion on. With *Custom* chosen, or
+a strip that fits, it does nothing.
 
 **Enforced by** `period-selector.overflow.spec.ts`, *the period selector
 under the phone rule*: in a 216 and a 224px scroller, in en, ja and tc at 1
@@ -394,7 +501,13 @@ and 1.3, the group on one line, each segment at least 40px, and the group
 inside its scroller, or, where the face lays the group wider than its
 scroller, the scroller taking all its room and the group's end reached by
 scrolling. The case chooses between the two by what it measures, not by the
-language: English at 1.3 scrolls in the pinned face and fits in the app's.
+language. *Overflow guard: the period selector*, *makes the chosen segment
+wider than its neighbours by its tick, and keeps its words whole*, holds the
+tick's 30px and the neighbours' widths; and *the period selector keeps the
+chosen segment inside its scroller, under the phone rule* narrows the
+scroller until the last period is out of view, then holds it whole inside
+after the reader chooses it, on arrival, after the scroller narrows, after a
+custom month and with motion on, the page's own scroll unmoved.
 
 ## The header on a phone
 
@@ -554,20 +667,19 @@ the scrollbar less two 16px gutters); a phone with overlay scrollbars gets
 | the shell's content | 280px |
 | a Settings panel's body, and the category manager in it | 256px |
 | Reports' tab body, and its *Expense* / *Income* pair | 248px |
-| the Forecast tab's header | 216px in the app, 214px in a spec's page |
+| the Forecast tab's header | 216px |
 | the period strip's scroller | 216px (224px beside an overlay scrollbar) |
 | a dialog | 320px, the window, with no scrollbar of the page's |
 | the goal form's kind row, in a dialog padded 24px a side | 272px |
 | a form's row in a dialog whose content scrolls | 264px |
 | the same rows at text size 1.3, the padding being in rem | about 250px |
 
-The Forecast's header is 2px narrower in a spec than in the app.
-`.elevation-card` gives a card a 1px border, which ties in specificity with
-Material's own `border-width: 0` on a card: the build links the global sheet
-first, so in the app Material's rule wins and the card draws no border;
-Karma links it last, so a spec's page draws one
-([testing.md](testing.md#a-320px-window-is-280px-of-content)). The spec
-holds the narrower row and says so in its describe's title.
+The Forecast's header is 216px in the spec, in the smoke and in the app. It
+was 2px narrower in a spec while the shared `.elevation-card` class gave its
+card a 1px border that tied Material's `border-width: 0`, and so drew in a
+spec's page and never in the app; the class is gone, and a card draws no
+border in either sheet order ([ADR 0245](ADR/0245-a-cards-look-is-materials-and-no-global-rule-ties-a-material-rule.md),
+[testing.md](testing.md#a-global-rule-that-ties-a-material-rule)).
 
 A new case states its row's arithmetic in its describe's title, as the
 existing ones do, and hosts the row at that width: Karma's window is 756px,
