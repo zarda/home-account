@@ -14,13 +14,22 @@ import { Transaction, Category } from '../../../models';
 import { dayKey } from '../../../core/utils/transaction-date.utils';
 import {
   accessibleDescription,
+  accessibleName,
+  atExtraLarge,
   catalogTranslationStub,
   catalogTranslator,
+  expectGlyphInIconSlot,
   expectPainted,
   hoverValue,
   provideNoMotion,
   settleAnimations,
   withTheme,
+  type ActionRowLook,
+  actionRowLook,
+  expectSharedRow,
+  expectStacked,
+  readDialogActions,
+  stackedLook,
 } from '../../../core/services/testing';
 
 describe('ExportDialogComponent', () => {
@@ -374,6 +383,35 @@ describe('ExportDialogComponent', () => {
     });
   });
 
+  describe('the Export button', () => {
+    const exportButton = () =>
+      fixture.nativeElement.querySelector('mat-dialog-actions button[color="primary"]') as HTMLElement;
+
+    for (const scale of [1, 1.3]) {
+      it(`holds its glyph in the icon slot, level with its words, at text size ${scale}`, () => {
+        if (scale === 1.3) atExtraLarge(fixture);
+        expectGlyphInIconSlot(fixture.nativeElement, exportButton(), `Export at ${scale}`);
+        expect(exportButton().querySelector('mat-icon')?.textContent?.trim()).toBe('download');
+      });
+    }
+
+    it('names the button by its words alone', () => {
+      expect(accessibleName(exportButton())).toBe('common.export');
+    });
+
+    it('shows no glyph while it exports, the spinner first in the label before the words', () => {
+      component.isExporting.set(true);
+      fixture.detectChanges();
+
+      const label = exportButton().querySelector('.mdc-button__label') as HTMLElement;
+      const spinner = exportButton().querySelector('.btn-spinner') as HTMLElement;
+      expect(exportButton().querySelector('mat-icon')).toBeNull();
+      expect(spinner.parentElement).toBe(label);
+      expect(label.firstElementChild).toBe(spinner);
+      expect(label.textContent?.trim()).toBe('reports.exporting');
+    });
+  });
+
   describe('cancel', () => {
     it('should close dialog with false', () => {
       component.cancel();
@@ -604,6 +642,54 @@ describe('ExportDialogComponent, opened over no transactions', () => {
     expect(cancel?.disabled).toBeFalse();
     cancel?.click();
     expect(dialogRef.close).toHaveBeenCalledOnceWith(false);
+  });
+
+  it('gives its actions the shared row and stacks them under the phone rule, its hint under the buttons at both widths', async () => {
+    await render('en');
+    await readDialogActions(
+      ExportDialogComponent,
+      {
+        data: {
+          transactions: [],
+          categories: [],
+          dateRange: { start: new Date(2024, 5, 1), end: new Date(2024, 5, 30) },
+          currency: 'USD',
+        },
+      },
+      container => {
+        const hintUnder = (look: ActionRowLook, width: string) => {
+          const hint = look.others.find(child => child.className.includes('export-hint'));
+          expect(hint).withContext(`${width}: the hint, drawn`).toBeDefined();
+          if (!hint) return;
+          const bottom = Math.max(...look.buttons.map(button => button.top + button.height));
+          expect(hint.top).withContext(`${width}: the hint, under the buttons`).toBeGreaterThanOrEqual(bottom);
+          expect(Math.abs(hint.start)).withContext(`${width}: the hint, on the row's start edge`).toBeLessThan(0.5);
+          expect(Math.abs(hint.width - look.contentWidth)).withContext(`${width}: the hint, the row's width`).toBeLessThan(0.5);
+        };
+        const wide = actionRowLook(container);
+        expectSharedRow(wide, 'Export');
+        hintUnder(wide, 'above 480px');
+        const stacked = stackedLook(container);
+        expectStacked(stacked, 'Export');
+        hintUnder(stacked, 'under the phone rule');
+      }
+    );
+  });
+
+  it('holds its way out to a stroked button beside the filled primary, while it exports too', async () => {
+    await render('en');
+    const data = {
+      transactions: [],
+      categories: [],
+      dateRange: { start: new Date(2024, 5, 1), end: new Date(2024, 5, 30) },
+      currency: 'USD',
+    };
+    await readDialogActions(ExportDialogComponent, { data }, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['stroked', 'filled']);
+    });
+    await readDialogActions(ExportDialogComponent, { data }, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).withContext('exporting').toEqual(['stroked', 'filled']);
+    }, dialog => dialog.isExporting.set(true));
   });
 });
 

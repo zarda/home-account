@@ -6,7 +6,7 @@
  * Budgets' Goals tab. Whichever segment is checked, each segment's label is
  * laid inside its segment and its group clips nothing; the pair's and the
  * goal form's labels sit on one line. The Forecast's three labels, in the
- * face the runner measures in, take two lines each in the 214px row a 320px
+ * face the runner measures in, take two lines each in the 216px row a 320px
  * window gives them, which the row's container rule lets them do, so theirs
  * are held to splitting no word, as the Forecast's unit spec holds them.
  *
@@ -15,6 +15,18 @@
  * Reports' Patterns tab, whose text opens its payments (#597), the bottom
  * bar's glyphs and a stat card's arrow at Extra large (#570), and Monthly
  * Details' scroll region under End and Home (#618).
+ *
+ * And what ADRs 0245, 0246, 0248 and 0249 changed, read on the real pages
+ * over seeded rows: the dashboard's three totals and its content cards in
+ * one look, and each card's edge at 3:1 once high contrast is set through
+ * the AccessibilityService the settings page calls, with a card that draws
+ * its own border showing that border alone; Spending Analysis's and the
+ * Forecast's tables, opened by their buttons and holding a row for each
+ * point the chart was given; the period selector's tick on the chosen
+ * period, kept inside its strip in a 320px page; the chosen month chip's
+ * tick over the months the app's own backfill saved; and a transaction
+ * saved through the real form, marked by the ringed tick until the
+ * highlight goes.
  *
  * The smoke run serves no catalog, so a page renders its keys, and Reports'
  * pair is read for the key it carries, `common.expense`. A key is one long
@@ -48,12 +60,14 @@ import {
 } from '@angular/fire/firestore';
 import { getStorage, connectStorageEmulator, Storage } from '@angular/fire/storage';
 import { BehaviorSubject } from 'rxjs';
+import { Chart } from 'chart.js';
 import { routes } from './app.routes';
 import { provideAppCharts } from './core/config/chart.config';
 import { provideAppDatepicker } from './core/config/datepicker.config';
 import { provideAppDialogs } from './core/config/dialog.config';
 import { AccessibilityService } from './core/services/accessibility.service';
 import { AuthService } from './core/services/auth.service';
+import { BudgetService } from './core/services/budget.service';
 import { CurrencyService } from './core/services/currency.service';
 import { HouseholdService } from './core/services/household.service';
 import { TranslationService } from './core/services/translation.service';
@@ -61,10 +75,13 @@ import { addDays } from './core/utils/transaction-date.utils';
 import {
   FakeMediaMatcher,
   MockAuthService,
+  PALETTES,
   accessibleName,
+  afterTwoFrames,
   atExtraLarge,
   brokenWords,
   catalogTranslator,
+  channels,
   closeEveryDialog,
   createMockUser,
   expectGlyphSquare,
@@ -72,9 +89,12 @@ import {
   getDocumentAsOwner,
   glyphBox,
   keepTheThemeWhereFound,
+  listDocumentIdsAsOwner,
+  paintedBackground,
   pinToggleFace,
   pressKey,
   provideNoMotion,
+  ratio,
   rulesUnder,
   settleAnimations,
   textLines,
@@ -100,10 +120,9 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
   const PAGE_WIDTH = 280;
   /**
    * The Forecast's header row in that page: the tab's 248px content less 16px
-   * of padding a side and the 1px border the card carries in a spec's page,
-   * where the app's own row is 216px; the row its unit spec holds.
+   * of padding a side; the row its unit spec holds.
    */
-  const FORECAST_ROW_WIDTH = 214;
+  const FORECAST_ROW_WIDTH = 216;
   /** A dialog's pane in a 320px window, which a phone gives its whole width. */
   const PANE_WIDTH = 320;
 
@@ -623,7 +642,7 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
 
         expect(columns.map(column => column.textContent?.trim()))
           .withContext("a phone's four columns, Balance the last")
-          .toEqual([say('transactions.month'), say('common.income'), say('common.totalExpenses'), say('common.balance')]);
+          .toEqual([say('common.month'), say('common.income'), say('common.totalExpenses'), say('common.balance')]);
         expect(region.getAttribute('role')).withContext("the container's role").toBe('region');
         expect(accessibleName(region)).withContext("the region's name, the card's title").toBe(say('reports.monthlyDetails'));
         expect(reach).withContext('how far the table runs past its container, px').toBeGreaterThan(1);
@@ -651,6 +670,390 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
           .withContext("Month's near edge after Home, inside the container's")
           .toBeGreaterThanOrEqual(box().left - 0.5);
       });
+    },
+    CASE_TIMEOUT
+  );
+
+  /** The palette the page is in, by the classes the page's ThemeService and AccessibilityService stamped on `<html>`. */
+  function paletteShown(): string {
+    const root = document.documentElement.classList;
+    return PALETTES.find(({ classes }) => classes.every(name => root.contains(name)) && classes.includes('high-contrast') === root.contains('high-contrast'))?.name ?? 'no palette';
+  }
+
+  /**
+   * Fails the case unless `colour`, an edge's, is opaque and reads at 3:1 or
+   * better against the fill painted under `card` and against the page under
+   * the card's host, in the palette the page is in.
+   */
+  function expectEdgeAtThreeToOne(colour: string, card: HTMLElement, name: string): void {
+    const page = card.parentElement!;
+    expect(channels(colour).alpha).withContext(`${name}: opaque, ${colour}`).toBe(1);
+    expect(ratio(channels(colour).rgb, paintedBackground(card)))
+      .withContext(`${name}: against the card's fill`)
+      .toBeGreaterThanOrEqual(3);
+    expect(ratio(channels(colour).rgb, paintedBackground(page)))
+      .withContext(`${name}: against the page`)
+      .toBeGreaterThanOrEqual(3);
+  }
+
+  it(
+    "gives the dashboard's three totals the content cards' radius, fill and border, firms every card's edge to 3:1 against its fill and the page once high contrast is set as the settings page sets it, and leaves a budget card, which draws its own border, one edge",
+    async () => {
+      await bringOnline('cards');
+      await TestBed.inject(BudgetService).createBudget({
+        categoryId: 'rows-spent',
+        name: 'Rows budget',
+        amount: 100,
+        currency: 'USD',
+        period: 'monthly'
+      });
+      const accessibility = TestBed.inject(AccessibilityService);
+      await harness!.navigateByUrl('/dashboard');
+      const totals = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('app-financial-summary app-stat-card > mat-card'));
+      const content = (): HTMLElement[] =>
+        Array.from(document.querySelectorAll<HTMLElement>('app-dashboard .dashboard-grid mat-card:not(.mat-mdc-card-outlined)'));
+      await waitFor("the dashboard's three totals and its content cards, over the seeded rows", () =>
+        totals().length === 3 && content().length > 1 && !document.querySelector('app-dashboard app-loading-spinner'));
+      settleAnimations(document);
+
+      const look = (card: HTMLElement) => {
+        const style = getComputedStyle(card);
+        return { radius: style.borderTopLeftRadius, fill: style.backgroundColor, border: style.borderTopWidth };
+      };
+      const model = look(content()[0]);
+      expect(model.radius).withContext('the first content card\'s radius, the 16px every card takes').toBe('16px');
+      for (const [index, card] of content().entries()) {
+        expect(look(card)).withContext(`content card ${index + 1}, ${card.className}, against the first`).toEqual(model);
+        expect(getComputedStyle(card, '::after').borderTopColor)
+          .withContext(`content card ${index + 1}'s edge before high contrast, transparent as Material ships it`)
+          .toBe('rgba(0, 0, 0, 0)');
+      }
+      for (const [index, card] of totals().entries()) {
+        expect(card.classList).withContext(`total ${index + 1}: a Material card`).toContain('mat-mdc-card');
+        expect(card.classList).withContext(`total ${index + 1}: no elevation-card class`).not.toContain('elevation-card');
+        expect(look(card)).withContext(`total ${index + 1}, against the first content card`).toEqual(model);
+      }
+
+      try {
+        accessibility.setHighContrast(true);
+        TestBed.tick();
+        await waitFor('high contrast on the page', () => document.documentElement.classList.contains('high-contrast'));
+        settleAnimations(document);
+        const palette = paletteShown();
+        for (const [name, card] of [
+          ...totals().map((card, index): [string, HTMLElement] => [`total ${index + 1}`, card]),
+          ...content().map((card, index): [string, HTMLElement] => [`content card ${index + 1}, ${card.className}`, card])
+        ]) {
+          const edge = getComputedStyle(card, '::after');
+          expect([edge.borderTopStyle, edge.borderTopWidth]).withContext(`${palette}: ${name}'s edge, style and width`).toEqual(['solid', '1px']);
+          expect(edge.borderTopLeftRadius).withContext(`${palette}: ${name}'s edge follows its corner`).toBe(getComputedStyle(card).borderTopLeftRadius);
+          expectEdgeAtThreeToOne(edge.borderTopColor, card, `${palette}: ${name}'s edge`);
+        }
+
+        await harness!.navigateByUrl('/budgets');
+        const own = (): HTMLElement | null => document.querySelector<HTMLElement>('app-budget-progress-card mat-card.budget-card');
+        await waitFor("Budgets' card for the seeded budget", () => !!own() && (own()!.textContent ?? '').includes('Rows budget'));
+        settleAnimations(document);
+        const card = own()!;
+        expect(getComputedStyle(card, '::after').borderTopColor)
+          .withContext(`${palette}: the budget card's Material edge, left off, so one edge shows`)
+          .toBe('rgba(0, 0, 0, 0)');
+        expect(getComputedStyle(card).borderTopWidth).withContext(`${palette}: the budget card's own border, its width`).toBe('1px');
+        expectEdgeAtThreeToOne(getComputedStyle(card).borderTopColor, card, `${palette}: the budget card's own border`);
+      } finally {
+        accessibility.setHighContrast(false);
+        TestBed.tick();
+        harness!.detectChanges();
+      }
+      expect(document.documentElement.classList.contains('high-contrast')).withContext('high contrast, off again').toBeFalse();
+    },
+    CASE_TIMEOUT
+  );
+
+  /**
+   * Opens the chart table in `page` by its button, a real click, and fails
+   * the case unless the button says it is open and names the scroll region it
+   * opened, the table has its caption and a column head for each column, and
+   * it holds one row for each label the chart beside it was drawn with,
+   * headed by that label, first to last. Closes it again by the same button.
+   * Hands back the rows' cells, by row.
+   */
+  async function expectTableOfTheChart(page: string, name: string): Promise<string[][]> {
+    const root = document.querySelector<HTMLElement>(`${page} app-chart-data-table`)!.parentElement!;
+    const canvas = root.querySelector<HTMLCanvasElement>('canvas')!;
+    await waitFor(`${name}: the chart, drawn with its labels`, () => (Chart.getChart(canvas)?.data.labels?.length ?? 0) > 0);
+    const labels = (Chart.getChart(canvas)!.data.labels ?? []).map(label => String(label));
+    expect(canvas.getAttribute('role')).withContext(`${name}: the canvas's role`).toBe('img');
+    expect(accessibleName(canvas)).withContext(`${name}: the canvas's name`).not.toBe('');
+
+    const button = root.querySelector<HTMLButtonElement>('app-chart-data-table button.chart-data-table-toggle')!;
+    expect(button.textContent?.trim()).withContext(`${name}: the button, closed`).toBe('common.showAsTable');
+    expect(button.getAttribute('aria-expanded')).withContext(`${name}: aria-expanded, closed`).toBe('false');
+    expect(root.querySelector('app-chart-data-table table')).withContext(`${name}: no table before the press`).toBeNull();
+
+    button.click();
+    await waitFor(`${name}: the table`, () => !!root.querySelector('app-chart-data-table table'));
+    const region = root.querySelector<HTMLElement>('app-chart-data-table .chart-data-table-scroller')!;
+    const table = region.querySelector<HTMLTableElement>('table')!;
+    expect(button.textContent?.trim()).withContext(`${name}: the button, open`).toBe('common.hideTable');
+    expect(button.getAttribute('aria-expanded')).withContext(`${name}: aria-expanded, open`).toBe('true');
+    expect(button.getAttribute('aria-controls')).withContext(`${name}: aria-controls, the region it opened`).toBe(region.id);
+    expect(table.caption?.textContent?.trim()).withContext(`${name}: the caption`).not.toBe('');
+    const heads = Array.from(table.querySelectorAll('thead th'));
+    expect(heads.length).withContext(`${name}: column heads`).toBeGreaterThan(1);
+    expect(heads.every(head => head.getAttribute('scope') === 'col')).withContext(`${name}: every column head scoped to its column`).toBeTrue();
+    const rows = Array.from(table.querySelectorAll('tbody tr'));
+    const headers = rows.map(row => row.querySelector('th[scope="row"]')?.textContent?.trim() ?? '');
+    expect(rows.length).withContext(`${name}: a row for each of the chart's ${labels.length} points`).toBe(labels.length);
+    expect(headers[0]).withContext(`${name}: the first row's header, the chart's first label`).toBe(labels[0]);
+    expect(headers.at(-1)).withContext(`${name}: the last row's header, the chart's last label`).toBe(labels.at(-1));
+    expect(headers).withContext(`${name}: every row's header, the chart's labels in order`).toEqual(labels);
+    const cells = rows.map(row => Array.from(row.querySelectorAll('td'), cell => cell.textContent?.trim() ?? ''));
+    expect(cells.every(row => row.length === heads.length - 1)).withContext(`${name}: a cell under each head after the first`).toBeTrue();
+
+    button.click();
+    await waitFor(`${name}: the table, closed again`, () => !root.querySelector('app-chart-data-table table'));
+    expect(button.getAttribute('aria-expanded')).withContext(`${name}: aria-expanded, closed again`).toBe('false');
+    expect(button.getAttribute('aria-controls')).withContext(`${name}: aria-controls, closed again`).toBeNull();
+    return cells;
+  }
+
+  it(
+    "opens Spending Analysis's and the Forecast's tables by their buttons on /reports, each with a row for each point the chart draws from the emulator's rows",
+    async () => {
+      const { firestore, uid } = await bringOnline('chart-tables');
+      const inThreeDays = Timestamp.fromDate(addDays(new Date(), 3));
+      await addDoc(collection(firestore, `users/${uid}/recurring`), {
+        userId: uid,
+        name: 'Rows rent',
+        type: 'expense',
+        amount: 700,
+        currency: 'USD',
+        categoryId: 'rows-spent',
+        description: 'Rent',
+        frequency: { type: 'monthly', interval: 1 },
+        startDate: inThreeDays,
+        nextOccurrence: inThreeDays,
+        isActive: true,
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now()
+      });
+
+      await harness!.navigateByUrl('/reports?tab=analysis');
+      await waitFor("Spending Analysis's table button, over the seeded rows", () =>
+        !!document.querySelector('app-spending-analysis app-chart-data-table button')
+        && !document.querySelector('app-reports app-loading-spinner'));
+      const trend = await expectTableOfTheChart('app-spending-analysis', 'Spending Analysis');
+      expect(trend.some(row => row.some(cell => cell.includes('900.00'))))
+        .withContext("Spending Analysis's cells, the seeded income of 900 among them")
+        .toBeTrue();
+
+      await harness!.navigateByUrl('/reports?tab=forecast');
+      await waitFor("the Forecast's table button, once the seeded rule is drawn", () =>
+        !!document.querySelector('app-forecast app-chart-data-table button'));
+      const forecast = await expectTableOfTheChart('app-forecast', 'the Forecast');
+      expect(forecast.some(row => row.some(cell => cell.includes('700.00'))))
+        .withContext("the Forecast's cells, the seeded rule's 700 projected among them")
+        .toBeTrue();
+    },
+    CASE_TIMEOUT
+  );
+
+  /**
+   * Runs `fn` with the dashboard's header as a phone lays it, in the page
+   * `page`: the header's host back in the column its base rule sets, which
+   * the tablet rule Karma's 756px window meets lays in a row, the period
+   * selector's short labels in place of its long ones, and the selector's
+   * two phone rules for its segments and their labels laid on them.
+   */
+  async function atPhoneHeader(page: HTMLElement, fn: () => Promise<void>): Promise<void> {
+    const header = page.querySelector<HTMLElement>('app-page-header')!;
+    header.style.flexDirection = 'column';
+    header.style.alignItems = 'stretch';
+    page.querySelectorAll<HTMLElement>('app-period-selector .desktop-label').forEach(label => (label.style.display = 'none'));
+    page.querySelectorAll<HTMLElement>('app-period-selector .mobile-label').forEach(label => (label.style.display = 'inline'));
+    const phone = 'max-width: 599.98px';
+    const labels = Array.from(page.querySelectorAll<HTMLElement>('app-period-selector .mat-button-toggle-label-content'));
+    const segments = Array.from(page.querySelectorAll<HTMLElement>('app-period-selector mat-button-toggle'));
+    await underRule(
+      rulesUnder(phone, text => text.includes('.period-toggle') && text.includes('mat-button-toggle-label-content'))[0],
+      labels, "the period selector's phone rule for its labels", () =>
+        underRule(rulesUnder(phone, text => /\.period-toggle\b.*mat-button-toggle(?!-)/.test(text))[0], segments,
+          "the period selector's phone rule for its segments", fn)
+    );
+  }
+
+  it(
+    "ticks the chosen period, and keeps it inside its strip once the last period is chosen, on the dashboard in a 320px page laid as a phone lays it, the selector held to 200px so its strip runs well past its box on any face, in English at Extra large",
+    async () => {
+      await bringOnline('period', aPhonesWindow());
+      await harness!.navigateByUrl('/dashboard');
+      await waitFor("the dashboard's period selector", () =>
+        document.querySelectorAll('app-dashboard app-period-selector mat-button-toggle').length === 4);
+      const page = document.querySelector<HTMLElement>('app-dashboard')!;
+      page.style.display = 'block';
+      page.style.width = '320px';
+      pinToggleFace(page);
+      inEnglishWords();
+      atExtraLarge(harness!.fixture);
+
+      const scroller = page.querySelector<HTMLElement>('app-period-selector .period-toggle-scroller')!;
+      const segments = (): HTMLElement[] => Array.from(scroller.querySelectorAll<HTMLElement>('mat-button-toggle'));
+      const ticked = (): (string | null)[] =>
+        segments().filter(segment => {
+          const wrapper = segment.querySelector<HTMLElement>('.mat-button-toggle-checkbox-wrapper');
+          const pseudo = wrapper?.querySelector('mat-pseudo-checkbox');
+          const mark = pseudo ? getComputedStyle(pseudo, '::after') : null;
+          return !!wrapper && wrapper.getBoundingClientRect().width > 0 && !!mark
+            && mark.opacity === '1' && parseFloat(mark.borderBottomWidth) > 0 && parseFloat(mark.borderLeftWidth) > 0;
+        }).map(segment => segment.getAttribute('value'));
+      const scrollerOfThePage = document.scrollingElement as HTMLElement;
+      const pageAt = { left: scrollerOfThePage.scrollLeft, top: scrollerOfThePage.scrollTop };
+
+      const selector = page.querySelector<HTMLElement>('app-period-selector')!;
+      selector.style.display = 'block';
+      selector.style.width = '200px';
+
+      await atPhoneHeader(page, async () => {
+        harness!.detectChanges();
+        settleAnimations(document);
+        expect(page.querySelector<HTMLElement>('app-page-header .page-header')!.getBoundingClientRect().width)
+          .withContext("the header's row, px, the page's width")
+          .toBeCloseTo(320, 0);
+        expect(selector.getBoundingClientRect().width).withContext("the selector's box, px").toBeCloseTo(200, 0);
+        expect(scroller.scrollWidth - scroller.clientWidth)
+          .withContext(
+            `how far the strip runs past its ${scroller.clientWidth}px box, px: about 126 in this Mac's face, and over 40 in a narrower one, which still proves the strip scrolls`
+          )
+          .toBeGreaterThan(40);
+        expect(scroller.scrollLeft).withContext('the strip, at its start before a choice').toBe(0);
+        expect(ticked()).withContext('the segments with a tick, on arrival').toEqual(['thisMonth']);
+
+        const last = segments()[3];
+        last.querySelector<HTMLElement>('.mat-button-toggle-button')!.click();
+        await waitFor('the last period, chosen', () => last.classList.contains('mat-button-toggle-checked'));
+        await afterTwoFrames();
+        harness!.detectChanges();
+        settleAnimations(document);
+
+        expect(ticked()).withContext('the segments with a tick, after the choice').toEqual(['thisYear']);
+        const visible = scroller.getBoundingClientRect();
+        const box = last.getBoundingClientRect();
+        expect(scroller.scrollLeft).withContext("the strip's own scroll, moved").toBeGreaterThan(0);
+        expect(box.left).withContext("the chosen segment's start against the strip's").toBeGreaterThanOrEqual(visible.left - 0.5);
+        expect(box.right)
+          .withContext("the chosen segment's end against the strip's")
+          .toBeLessThanOrEqual(visible.left + scroller.clientLeft + scroller.clientWidth + 0.5);
+        expect(scrollerOfThePage.scrollLeft).withContext("the page's own scroller, sideways").toBe(pageAt.left);
+        expect(scrollerOfThePage.scrollTop).withContext("the page's own scroller, down").toBe(pageAt.top);
+      });
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "leads the chosen month chip with a check glyph and holds every chip 40px tall, over the closed months the app's own backfill saves from the seeded rows",
+    async () => {
+      const { firestore, uid } = await bringOnline('months');
+      await addRow(firestore, uid, { type: 'expense', amount: 31, description: 'Rows expense, a month back', on: firstOfMonth(1) });
+      await addRow(firestore, uid, { type: 'expense', amount: 62, description: 'Rows expense, two months back', on: firstOfMonth(2) });
+
+      await harness!.navigateByUrl('/dashboard');
+      const deadline = Date.now() + 15000;
+      let saved: string[] = [];
+      while (saved.length < 2 && Date.now() < deadline) {
+        harness!.detectChanges();
+        saved = await listDocumentIdsAsOwner(`users/${uid}/insightSnapshots`);
+        if (saved.length < 2) await new Promise(resolve => setTimeout(resolve, 200));
+      }
+      const month = (back: number): string => {
+        const at = firstOfMonth(back);
+        return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}`;
+      };
+      expect([...saved].sort()).withContext("the months the dashboard's backfill saved").toEqual([month(2), month(1)]);
+
+      await harness!.navigateByUrl('/reports?tab=insights');
+      const chips = (): HTMLButtonElement[] => Array.from(document.querySelectorAll<HTMLButtonElement>('app-snapshot-timeline .month-chip'));
+      await waitFor('a chip for each saved month', () => chips().length === saved.length);
+
+      const read = (where: string, chosen: number | null): void => {
+        chips().forEach((chip, index) => {
+          const name = `${where}, chip ${index + 1}`;
+          const glyph = chip.querySelector('mat-icon');
+          expect(chip.getBoundingClientRect().height).withContext(`${name}: its height, px`).toBeGreaterThanOrEqual(40);
+          if (index === chosen) {
+            expect(chip.getAttribute('aria-pressed')).withContext(`${name}: aria-pressed`).toBe('true');
+            expect(glyph?.textContent?.trim()).withContext(`${name}: its glyph`).toBe('check');
+            expect(chip.firstElementChild).withContext(`${name}: the glyph, its first element`).toBe(glyph);
+            const words = Array.from(chip.childNodes).find(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
+            expect(!!words && !!glyph && !!(glyph.compareDocumentPosition(words) & Node.DOCUMENT_POSITION_FOLLOWING))
+              .withContext(`${name}: the glyph before the month's words`)
+              .toBeTrue();
+            expect(glyph!.getBoundingClientRect().width).withContext(`${name}: the glyph's width, px`).toBeGreaterThan(0);
+          } else {
+            expect(chip.getAttribute('aria-pressed')).withContext(`${name}: aria-pressed`).toBe('false');
+            expect(glyph).withContext(`${name}: no glyph`).toBeNull();
+          }
+        });
+      };
+      read('before a choice', null);
+      chips()[0].click();
+      await waitFor('the first chip, chosen', () => chips()[0].getAttribute('aria-pressed') === 'true');
+      read('the first chosen', 0);
+      chips()[1].click();
+      await waitFor('the second chip, chosen', () => chips()[1].getAttribute('aria-pressed') === 'true');
+      read('the second chosen', 1);
+    },
+    CASE_TIMEOUT
+  );
+
+  /** Sets an input's value and tells the form, as typing ends. */
+  function typeInto(input: HTMLInputElement | null, text: string): void {
+    if (!input) throw new Error(`No input to type ${text} into`);
+    input.value = text;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('blur'));
+  }
+
+  it(
+    "marks a transaction saved through the real form with the ringed tick, in the layout the lane renders, until the highlight goes",
+    async () => {
+      const { uid } = await bringOnline('saved-row');
+      await harness!.navigateByUrl('/transactions');
+      const listed = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('app-transaction-list [data-tx-id]'));
+      await waitFor('the two seeded rows', () => listed().length === 2);
+
+      document.querySelector<HTMLElement>('app-transactions .add-fab')!.click();
+      await waitFor('the add menu', () => !!document.querySelector('.mat-mdc-menu-panel button.mat-mdc-menu-item'));
+      document.querySelector<HTMLElement>('.mat-mdc-menu-panel button.mat-mdc-menu-item')!.click();
+      const form = (): HTMLElement | null => document.querySelector<HTMLElement>('mat-dialog-container app-transaction-form');
+      const submit = (): HTMLButtonElement | null => form()?.querySelector<HTMLButtonElement>('button.submit-button') ?? null;
+      await waitFor('the add form', () => !!submit());
+      typeInto(form()!.querySelector<HTMLInputElement>('input[formcontrolname="amount"]'), '6.4');
+      typeInto(form()!.querySelector<HTMLInputElement>('input[formcontrolname="description"]'), 'Rows saved row');
+      form()!.querySelector<HTMLElement>('mat-select[formcontrolname="categoryId"] .mat-mdc-select-trigger')!.click();
+      await waitFor('the category options', () => !!document.querySelector('.mat-mdc-select-panel mat-option'));
+      document.querySelector<HTMLElement>('.mat-mdc-select-panel mat-option')!.click();
+      await waitFor('the form valid', () => submit()?.disabled === false);
+      submit()!.click();
+
+      const marked = (): HTMLElement | null => document.querySelector<HTMLElement>('app-transaction-list .row-highlight');
+      await waitFor('the saved row, marked', () => !document.querySelector('mat-dialog-container') && !!marked(), 10000);
+      const row = marked()!;
+      const holder = row.tagName === 'TR' ? row.querySelector<HTMLElement>('td')! : row;
+      const layout = row.tagName === 'TR' ? 'the table' : 'the phone list';
+      const id = (row.closest('[data-tx-id]') ?? row.querySelector('[data-tx-id]'))?.getAttribute('data-tx-id') ?? '';
+      expect(row.textContent).withContext(`${layout}: the marked row, the one saved`).toContain('Rows saved row');
+      const tick = getComputedStyle(holder, '::after');
+      expect(tick.content).withContext(`${layout}: the mark's content`).toContain('✓');
+      expect([tick.borderTopWidth, tick.borderTopStyle]).withContext(`${layout}: the mark's ring`).toEqual(['1px', 'solid']);
+      expect(tick.borderTopColor).withContext(`${layout}: the ring, in the tick's colour`).toBe(tick.color);
+      expect(channels(tick.color).alpha).withContext(`${layout}: the tick, opaque`).toBe(1);
+      expect(tick.position).withContext(`${layout}: the mark, laid over the row`).toBe('absolute');
+      expect(await getDocumentAsOwner(`users/${uid}/transactions/${id}`)).withContext(`${layout}: the marked row's record, in the emulator`).not.toBeNull();
+
+      await waitFor('the highlight, gone', () => !row.classList.contains('row-highlight'), 5000);
+      expect(getComputedStyle(holder, '::after').content).withContext(`${layout}: the mark, once the highlight is gone`).toBe('none');
     },
     CASE_TIMEOUT
   );

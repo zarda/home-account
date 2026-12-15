@@ -189,4 +189,6 @@ dialog's content at 560px.
   `.open` passes it, and so does a width set by a stylesheet on a dialog's
   own pane.
 - **Still open on the tracker:** #568, one kind of action looking different
-  from dialog to dialog.
+  from dialog to dialog. *Closed by
+  [0250](0250-a-dialogs-actions-share-one-look-and-one-row.md): every
+  dialog's action row is one rule, and no dialog's size moved.*

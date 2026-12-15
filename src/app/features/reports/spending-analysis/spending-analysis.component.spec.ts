@@ -14,7 +14,9 @@ import { ChartThemeService, hexToRgba } from '../../../core/services/chart-theme
 import { ThemeService } from '../../../core/services/theme.service';
 import {
   AUDIT_SCHEMES,
+  accessibleName,
   catalogTranslationStub,
+  catalogTranslator,
   expectPainted,
   headingOutline,
   provideNoMotion,
@@ -445,6 +447,60 @@ describe('SpendingAnalysisComponent', () => {
     });
   });
 
+  describe('each series by line and point, not by colour alone', () => {
+    interface LineStyle { borderDash?: number[]; pointStyle?: unknown; pointRadius?: unknown }
+    const dashOf = (dataset: LineStyle) => dataset.borderDash ?? [];
+
+    function chartAt(granularity: 'day' | 'month'): LineStyle[] {
+      component.transactions = [
+        makeTransaction('income', 5000, new Date(2024, 0, 5)),
+        makeTransaction('expense', 4000, new Date(2024, 0, 20)),
+        makeTransaction('income', 5000, new Date(2024, 1, 5)),
+        makeTransaction('expense', 3000, new Date(2024, 1, 20)),
+      ];
+      component.categories = mockCategories;
+      component.dateRange = granularity === 'month'
+        ? { start: new Date(2024, 0, 1), end: new Date(2024, 2, 31) }
+        : { start: new Date(2024, 0, 1), end: new Date(2024, 0, 31) };
+      fixture.detectChanges();
+      expect(component.granularity()).toBe(granularity);
+      return component.chartData().datasets as LineStyle[];
+    }
+
+    it('draws income as a solid line with round points and total expenses dotted with square points, by month', () => {
+      const [income, expenses] = chartAt('month');
+
+      expect(dashOf(income)).withContext('income dash').toEqual([]);
+      expect(income.pointStyle).withContext('income point').toBe('circle');
+      expect(income.pointRadius).withContext('income point radius').toBe(3);
+      expect(dashOf(expenses)).withContext('expenses dash').toEqual([2, 3]);
+      expect(expenses.pointStyle).withContext('expenses point').toBe('rect');
+      expect(expenses.pointRadius).withContext('expenses point radius').toBe(3);
+    });
+
+    it('keeps the savings rate on dashes of its own, so all three lines differ pairwise by month', () => {
+      const datasets = chartAt('month');
+
+      expect(datasets.length).toBe(3);
+      expect(dashOf(datasets[2])).withContext('savings rate dash').toEqual([6, 4]);
+      const dashes = datasets.map(dataset => JSON.stringify(dashOf(dataset)));
+      expect(new Set(dashes).size).withContext(`dashes ${dashes.join(' ')}`).toBe(3);
+    });
+
+    it('draws no points by day, where the dash alone tells income from total expenses', () => {
+      const datasets = chartAt('day');
+
+      expect(datasets.length).toBe(2);
+      const [income, expenses] = datasets;
+      expect(income.pointRadius).withContext('income point radius').toBe(0);
+      expect(expenses.pointRadius).withContext('expenses point radius').toBe(0);
+      expect(dashOf(income)).withContext('income dash').toEqual([]);
+      expect(dashOf(expenses)).withContext('expenses dash').toEqual([2, 3]);
+      expect(income.pointStyle).withContext('income point').toBe('circle');
+      expect(expenses.pointStyle).withContext('expenses point').toBe('rect');
+    });
+  });
+
   describe('chartOptions y1 axis', () => {
     const monthGranularityRange = { start: new Date(2024, 0, 1), end: new Date(2024, 2, 31) };
 
@@ -656,6 +712,13 @@ describe('SpendingAnalysisComponent', () => {
       expect(chart!.options.scales?.['y1']).toBeDefined();
     });
 
+    it('draws each legend swatch in its line\'s own dash: income solid, total expenses dotted, the savings rate dashed', () => {
+      const canvas = renderFixture.nativeElement.querySelector('canvas') as HTMLCanvasElement;
+      const chart = Chart.getChart(canvas) as Chart<'line'>;
+
+      expect(chart.legend!.legendItems!.map(item => item.lineDash ?? [])).toEqual([[], [2, 3], [6, 4]]);
+    });
+
     it('fills the income and expense areas', () => {
       const canvas = renderFixture.nativeElement.querySelector('canvas') as HTMLCanvasElement;
       const chart = Chart.getChart(canvas) as Chart<'line'>;
@@ -698,6 +761,208 @@ describe('SpendingAnalysisComponent', () => {
       expect(names)
         .withContext('names from a stub that marks what it translates, so a name translated twice would read ‹‹…››')
         .toEqual(['‹common.unknownCategory›', '‹Food & Drinks›']);
+    });
+  });
+
+  describe('its canvas, named (real template)', () => {
+    it("is an image named by its card's heading, in the catalog's words", async () => {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [SpendingAnalysisComponent],
+        providers: [
+          provideAppCharts(),
+          { provide: CurrencyService, useValue: mockCurrencyService },
+          { provide: TranslationService, useValue: { ...catalogTranslationStub('en'), getIntlLocale: () => INTL_LOCALES.en } },
+          provideNoMotion()
+        ]
+      }).compileComponents();
+
+      const renderFixture = TestBed.createComponent(SpendingAnalysisComponent);
+      const instance = renderFixture.componentInstance;
+      instance.transactions = [
+        makeTransaction('income', 4000, new Date(2024, 5, 5)),
+        makeTransaction('expense', 100, new Date(2024, 5, 10))
+      ];
+      instance.categories = mockCategories;
+      instance.dateRange = { start: new Date(2024, 5, 1), end: new Date(2024, 5, 30) };
+      renderFixture.detectChanges();
+
+      const host = renderFixture.nativeElement as HTMLElement;
+      const canvas = host.querySelector('.chart-card canvas') as HTMLCanvasElement;
+      const heading = host.querySelector('.chart-card h2') as HTMLElement;
+      expect(canvas.getAttribute('role')).toBe('img');
+      expect(heading.id).withContext('the heading has an id').toBeTruthy();
+      expect(canvas.getAttribute('aria-labelledby')).toBe(heading.id);
+      expect(accessibleName(canvas)).toBe(catalogTranslator('en', { strict: true })('reports.incomeVsExpensesTrend'));
+    });
+  });
+
+  describe('its trend as a table (real template)', () => {
+    const dayRange = { start: new Date(2024, 5, 1), end: new Date(2024, 5, 30) };
+    const monthRange = { start: new Date(2024, 0, 1), end: new Date(2024, 2, 31) };
+    const wideRange = { start: new Date(2024, 0, 1), end: new Date(2024, 5, 30) };
+
+    let instance: SpendingAnalysisComponent;
+    let renderFixture: ComponentFixture<SpendingAnalysisComponent>;
+
+    async function render(
+      locale: SupportedLocale,
+      transactions: Transaction[],
+      range: { start: Date; end: Date }
+    ): Promise<void> {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [SpendingAnalysisComponent],
+        providers: [
+          provideAppCharts(),
+          { provide: CurrencyService, useValue: mockCurrencyService },
+          { provide: TranslationService, useValue: { ...catalogTranslationStub(locale), getIntlLocale: () => INTL_LOCALES[locale] } },
+          provideNoMotion()
+        ]
+      }).compileComponents();
+      renderFixture = TestBed.createComponent(SpendingAnalysisComponent);
+      instance = renderFixture.componentInstance;
+      instance.transactions = transactions;
+      instance.categories = mockCategories;
+      instance.dateRange = range;
+      renderFixture.detectChanges();
+      (host().querySelector('app-chart-data-table button') as HTMLButtonElement).click();
+      renderFixture.detectChanges();
+    }
+
+    const host = () => renderFixture.nativeElement as HTMLElement;
+    const table = () => host().querySelector('app-chart-data-table table') as HTMLTableElement;
+    const heads = () =>
+      Array.from(table().querySelectorAll('thead th[scope="col"]')).map(th => th.textContent?.trim());
+    const rowHeads = () =>
+      Array.from(table().querySelectorAll('tbody th[scope="row"]')).map(th => th.textContent?.trim());
+    const bodyRows = () =>
+      Array.from(table().querySelectorAll('tbody tr')).map(tr =>
+        Array.from(tr.querySelectorAll('td')).map(td => td.textContent?.trim())
+      );
+
+    const monthTransactions = () => [
+      makeTransaction('income', 4000, new Date(2024, 0, 5)),
+      makeTransaction('expense', 1000, new Date(2024, 0, 10)),
+      makeTransaction('income', 4000, new Date(2024, 1, 5)),
+      makeTransaction('expense', 2000, new Date(2024, 1, 10)),
+      makeTransaction('expense', 100, new Date(2024, 2, 10))
+    ];
+    const dayTransactions = () => [
+      makeTransaction('income', 4000, new Date(2024, 5, 5)),
+      makeTransaction('expense', 100, new Date(2024, 5, 10))
+    ];
+
+    it('has a row for each day the chart plots at day granularity, headed Date, with no savings-rate column', async () => {
+      await render('en', dayTransactions(), dayRange);
+
+      expect(instance.granularity()).toBe('day');
+      const labels = instance.chartData().labels as string[];
+      expect(labels.length).toBe(30);
+      expect(rowHeads()).toEqual(labels);
+      expect(heads()).toEqual(['Date', 'Income', 'Total Expenses']);
+      expect(bodyRows().every(cells => cells.length === 2)).toBeTrue();
+    });
+
+    it('has a row for each month at month granularity, headed Month, with the savings-rate column the chart draws', async () => {
+      await render('en', monthTransactions(), monthRange);
+
+      expect(instance.granularity()).toBe('month');
+      expect(instance.showSavingsSeries()).toBeTrue();
+      expect(rowHeads()).toEqual(instance.chartData().labels as string[]);
+      expect(rowHeads().length).toBe(3);
+      expect(heads()).toEqual(['Month', 'Income', 'Total Expenses', 'Savings Rate']);
+      expect(bodyRows().every(cells => cells.length === 3)).toBeTrue();
+    });
+
+    it('leaves the savings-rate column out when the chart draws no such series', async () => {
+      await render('en', [makeTransaction('expense', 100, new Date(2024, 0, 10))], monthRange);
+
+      expect(instance.granularity()).toBe('month');
+      expect(instance.chartData().datasets.length).toBe(2);
+      expect(heads()).toEqual(['Month', 'Income', 'Total Expenses']);
+      expect(bodyRows().every(cells => cells.length === 2)).toBeTrue();
+    });
+
+    it("shows the chart's own figures: each series' value at its index, formatted, and a gap as an empty cell", async () => {
+      await render('en', monthTransactions(), monthRange);
+
+      const [income, expense, savings] = instance.chartData().datasets.map(d => d.data as (number | null)[]);
+      expect(income).toEqual([4000, 4000, 0]);
+      const rows = bodyRows();
+      rows.forEach((cells, i) => {
+        expect(cells[0]).toBe(mockCurrencyService.formatCurrency(income[i]!, 'USD'));
+        expect(cells[1]).toBe(mockCurrencyService.formatCurrency(expense[i]!, 'USD'));
+      });
+      expect(rows[0][2]).toBe(`${savings[0]!.toFixed(1)}%`);
+      expect(rows[0][2]).toBe('75.0%');
+      expect(rows[1][2]).toBe('50.0%');
+      expect(savings[2]).toBeNull();
+      expect(rows[2][2]).toBe('');
+    });
+
+    it('draws a month with no income as an empty cell, not a figure', async () => {
+      await render(
+        'en',
+        [
+          makeTransaction('income', 4000, new Date(2024, 0, 5)),
+          makeTransaction('expense', 1000, new Date(2024, 0, 10)),
+          makeTransaction('expense', 100, new Date(2024, 2, 10))
+        ],
+        monthRange
+      );
+
+      const savings = instance.chartData().datasets[2].data as (number | null)[];
+      expect(savings).toEqual([75, null, null]);
+      expect(bodyRows().map(cells => cells[2])).toEqual(['75.0%', '', '']);
+    });
+
+    it("captions the table with the chart's own name, the canvas's accessible name", async () => {
+      await render('en', monthTransactions(), monthRange);
+
+      const canvas = host().querySelector('.chart-card canvas') as HTMLCanvasElement;
+      expect(table().caption?.textContent?.trim()).toBe(accessibleName(canvas));
+      expect(table().caption?.textContent?.trim()).toBe(
+        catalogTranslator('en', { strict: true })('reports.incomeVsExpensesTrend')
+      );
+    });
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`heads its columns in ${locale}'s words, from the catalog`, async () => {
+        const t = catalogTranslator(locale, { strict: true });
+        await render(locale, monthTransactions(), monthRange);
+        expect(heads()).toEqual([
+          t('common.month'),
+          t('common.income'),
+          t('common.totalExpenses'),
+          t('reports.savingsRate')
+        ]);
+        expect(table().caption?.textContent?.trim()).toBe(t('reports.incomeVsExpensesTrend'));
+
+        instance.dateRange = dayRange;
+        instance.transactions = dayTransactions();
+        renderFixture.detectChanges();
+        expect(heads()[0]).toBe(t('common.date'));
+      });
+    }
+
+    it('heads the month column 月份 in tc', async () => {
+      await render('tc', monthTransactions(), monthRange);
+      expect(heads()[0]).toBe('月份');
+    });
+
+    it('rebuilds its rows and swaps the first head when the range widens past 45 days', async () => {
+      await render('en', dayTransactions(), dayRange);
+      expect(heads()[0]).toBe('Date');
+      expect(rowHeads().length).toBe(30);
+
+      instance.dateRange = wideRange;
+      renderFixture.detectChanges();
+
+      expect(instance.granularity()).toBe('month');
+      expect(heads()).toEqual(['Month', 'Income', 'Total Expenses', 'Savings Rate']);
+      expect(rowHeads()).toEqual(instance.chartData().labels as string[]);
+      expect(rowHeads().length).toBe(6);
     });
   });
 

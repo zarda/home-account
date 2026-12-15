@@ -25,6 +25,7 @@ import { LocaleCurrencyPipe } from '../../../shared/pipes/locale-currency.pipe';
 import { LocaleNumberPipe } from '../../../shared/pipes/locale-number.pipe';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { addMonths, monthKey, parseMonthKey } from '../../../core/utils/transaction-date.utils';
+import { diagonalHatch } from '../../../core/utils/chart-pattern.utils';
 
 interface MonthlyComparison {
   month: string;
@@ -40,6 +41,9 @@ interface MonthlyComparison {
   yoyIncomeChange: number | null;
   yoyExpenseChange: number | null;
 }
+
+/** Numbers each instance's chart's card heading, which names its canvas, so two on one page name their own. */
+let nextChartTitleId = 0;
 
 @Component({
   selector: 'app-monthly-comparison',
@@ -104,6 +108,9 @@ export class MonthlyComparisonComponent {
   }
 
   chartType = 'bar' as const;
+
+  /** The id of the chart's card heading, which names its canvas (`role="img"`, `aria-labelledby`). */
+  readonly chartTitleId = `monthly-comparison-chart-title-${nextChartTitleId++}`;
 
   /** Mobile drops the Trend column so the table fits without a 500px scroll. */
   private isMobile = toSignal(
@@ -317,7 +324,14 @@ export class MonthlyComparisonComponent {
     return result;
   });
 
-  /** Chart data as computed signal to prevent re-renders */
+  /**
+   * Chart data as computed signal to prevent re-renders. Four series are told
+   * apart by two cues besides colour (#565): the year by fill, this year's
+   * bars filled and last year's hollow inside a 2px edge, and the kind by
+   * hatch, income plain and expenses hatched, densely over a tint this year
+   * and sparsely over nothing last year. The legend draws each swatch from
+   * the same fill and edge.
+   */
   chartData = computed((): ChartData<'bar'> => {
     const data = this.monthlyData();
     const palette = this.chartTheme.palette();
@@ -334,7 +348,10 @@ export class MonthlyComparisonComponent {
       {
         label: this.translationService.t('common.totalExpenses'),
         data: data.map(d => d.expense),
-        backgroundColor: hexToRgba(palette.expense, 0.8),
+        backgroundColor: diagonalHatch(palette.expenseEdge, {
+          density: 'dense',
+          tint: hexToRgba(palette.expense, 0.35),
+        }),
         borderColor: palette.expenseEdge,
         borderWidth: 1,
         maxBarThickness: 32,
@@ -346,17 +363,17 @@ export class MonthlyComparisonComponent {
         {
           label: this.translationService.t('reports.incomeLastYear'),
           data: data.map(d => d.prevYearIncome ?? 0),
-          backgroundColor: hexToRgba(palette.income, 0.35),
+          backgroundColor: 'transparent',
           borderColor: palette.incomeEdge,
-          borderWidth: 1,
+          borderWidth: 2,
           maxBarThickness: 32,
         },
         {
           label: this.translationService.t('reports.expensesLastYear'),
           data: data.map(d => d.prevYearExpense ?? 0),
-          backgroundColor: hexToRgba(palette.expense, 0.35),
+          backgroundColor: diagonalHatch(palette.expenseEdge, { density: 'sparse' }),
           borderColor: palette.expenseEdge,
-          borderWidth: 1,
+          borderWidth: 2,
           maxBarThickness: 32,
         }
       );

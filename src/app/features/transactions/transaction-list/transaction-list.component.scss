@@ -118,6 +118,45 @@ app-transaction-row.row-selected::before,
   pointer-events: none;
 }
 
+@mixin saved-row-tick {
+  content: '\2713\FE0E';
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 2px;
+  inset-inline-start: 4px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  border: 1px solid var(--text-primary);
+  border-radius: 50%;
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+
+  @supports (content: 'x' / '') {
+    content: '\2713\FE0E' / '';
+  }
+}
+
+app-transaction-row.row-highlight,
+tr.row-highlight > td:first-child {
+  position: relative;
+}
+
+app-transaction-row.row-highlight::after {
+  @include saved-row-tick;
+}
+
+tr.row-highlight > td:first-child::after {
+  @include saved-row-tick;
+}
+
 .row-highlight {
   animation: row-flash 2s ease-out;
 }
@@ -151,7 +190,7 @@ app-transaction-row.row-selected::before,
 
 .mobile-divider {
   height: 1px;
-  background: var(--surface-muted);
+  background: var(--border-secondary);
   margin: 0 16px;
 }
 

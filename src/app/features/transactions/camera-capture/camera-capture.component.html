@@ -202,11 +202,11 @@
 
 <mat-dialog-actions align="end">
   @if (!hasImages()) {
-    <button mat-button (click)="cancel()">
+    <button mat-stroked-button (click)="cancel()">
       {{ 'common.cancel' | translate }}
     </button>
   } @else {
-    <button mat-button (click)="retake()" [disabled]="isProcessing()">
+    <button mat-stroked-button (click)="retake()" [disabled]="isProcessing()">
       {{ 'import.retake' | translate }}
     </button>
     <button

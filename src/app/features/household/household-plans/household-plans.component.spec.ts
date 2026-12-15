@@ -33,6 +33,7 @@ import {
   createTranslationStub,
   createUser,
   echoTranslation,
+  expectEdgeFirmInHighContrast,
   holdsShownWords,
   paintedBackground,
   provideNoMotion,
@@ -504,6 +505,17 @@ describe('HouseholdPlansComponent', () => {
     expect(reachable.map(node => node.outerHTML.slice(0, 120)))
       .withContext('what Tab reaches; a progress bar\'s tabindex="-1" is reachable from script only')
       .toEqual([]);
+  });
+
+  describe("a goal's contributions", () => {
+    it('are parted by the border token: 3:1 on the card in both high-contrast palettes, as they were in light and dark', () => {
+      plans.goals.set([goalFigures()]);
+      render();
+
+      const rows = Array.from(element().querySelectorAll<HTMLElement>('.plans-goals li.contribution'));
+      expect(rows.length).withContext('two contributions').toBe(2);
+      expectEdgeFirmInHighContrast(rows[1], 'border-block-start-color', 'the divider above the second contribution');
+    });
   });
 
   describe("a live member's controls", () => {

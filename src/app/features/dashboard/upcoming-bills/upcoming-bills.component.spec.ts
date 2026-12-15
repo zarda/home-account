@@ -26,6 +26,7 @@ import {
   AUDIT_SCHEMES,
   accessibleName,
   catalogTranslator,
+  expectEdgeFirmInHighContrast,
   expectOneRule,
   expectPainted,
   headingOutline,
@@ -660,6 +661,16 @@ describe('UpcomingBillsComponent', () => {
       .toBeGreaterThan(base);
     await underRule(phone[0], [header], "the header's rule at 480px and under", () => {
       expect(getComputedStyle(header).padding).withContext('header at 480px and under').toBe('14px 14px 10px');
+    });
+  });
+
+  describe('the net footer divider', () => {
+    it('is the border token: 3:1 on the card in both high-contrast palettes, as it was in light and dark', () => {
+      render([occurrence()], -742.5);
+
+      const footer = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.net-footer');
+      expect(footer).withContext('the net footer').not.toBeNull();
+      expectEdgeFirmInHighContrast(footer!, 'border-block-start-color', 'the net footer divider');
     });
   });
 

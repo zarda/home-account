@@ -11,6 +11,11 @@ import {
   catalogTranslator,
   createTranslationStub,
   provideNoMotion,
+  actionRowLook,
+  expectNotStacked,
+  expectSharedRow,
+  readDialogActions,
+  stackedLook,
 } from '../../../core/services/testing';
 
 describe('NoteDialogComponent', () => {
@@ -175,4 +180,17 @@ describe("NoteDialogComponent's subtitle, read in the catalog's words", () => {
       expect(subtitle()).withContext('in ja, with the note still open').toBe(say('ja')('transactions.untitledRow'));
     });
   }
+
+  it('gives its lone action the shared row, and leaves it unstacked and unstretched under the phone rule', async () => {
+    await readDialogActions(NoteDialogComponent, { data: { note: 'no idea what this was', description: 'Family Mart' } }, container => {
+      expectSharedRow(actionRowLook(container), 'the note');
+      expectNotStacked(stackedLook(container), 'the note');
+    });
+  });
+
+  it('its Close is a text button, and no button of its row is filled', async () => {
+    await readDialogActions(NoteDialogComponent, { data: { note: 'no idea what this was', description: 'Family Mart' } }, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['text']);
+    });
+  });
 });

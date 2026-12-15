@@ -102,7 +102,7 @@ app-period-selector {
   padding-block: 12px;
 
   & + & {
-    border-block-start: 1px solid var(--surface-muted);
+    border-block-start: 1px solid var(--border-secondary);
   }
 }
 
@@ -183,7 +183,7 @@ app-period-selector {
 }
 
 .overview-row + .overview-row {
-  border-block-start: 1px solid var(--surface-muted);
+  border-block-start: 1px solid var(--border-secondary);
 }
 
 .row-goal-btn {

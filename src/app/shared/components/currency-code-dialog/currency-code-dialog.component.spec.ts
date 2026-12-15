@@ -5,7 +5,14 @@ import { CurrencyCodeDialogComponent } from './currency-code-dialog.component';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { createTranslationStub } from '../../../core/services/testing/translation-stub';
-import { provideNoMotion } from '../../../core/services/testing';
+import {
+  provideNoMotion,
+  actionRowLook,
+  expectSharedRow,
+  expectStacked,
+  readDialogActions,
+  stackedLook,
+} from '../../../core/services/testing';
 
 describe('CurrencyCodeDialogComponent', () => {
   let fixture: ComponentFixture<CurrencyCodeDialogComponent>;
@@ -112,5 +119,13 @@ describe('CurrencyCodeDialogComponent', () => {
     cancelButton().click();
 
     expect(dialogRef.close).toHaveBeenCalledOnceWith(undefined);
+  });
+
+  it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
+    await readDialogActions(CurrencyCodeDialogComponent, {}, container => {
+      expectSharedRow(actionRowLook(container), 'the currency code');
+      expect(actionRowLook(container).buttons[0].kind).withContext('its way out').toBe('stroked');
+      expectStacked(stackedLook(container), 'the currency code');
+    });
   });
 });

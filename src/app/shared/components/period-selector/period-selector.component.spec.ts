@@ -12,15 +12,24 @@ import {
 } from './period-selector.component';
 import { INTL_LOCALES, TranslationService } from '../../../core/services/translation.service';
 import {
+  PALETTES,
   accessibleDescription,
   accessibleName,
   catalogTranslator,
+  channels,
   expectIndicatorInEveryPalette,
   expectTapsWithin,
   holdsShownWords,
+  inPalette,
   keepThePageWhereFound,
+  paintedBackground,
   pressKey,
   provideNoMotion,
+  ratio,
+  rulesUnder,
+  settleAnimations,
+  underRule,
+  withAppCascade,
 } from '../../../core/services/testing';
 
 /** Two selectors on one page, as nothing stops a page from holding. */
@@ -366,6 +375,97 @@ describe('PeriodSelectorComponent', () => {
       } finally {
         (document.activeElement as HTMLElement | null)?.blur();
       }
+    });
+  });
+
+  describe("the chosen period's tick (real template)", () => {
+    const PHONE = 'max-width: 599.98px';
+
+    const host = () => fixture.nativeElement as HTMLElement;
+    const segments = () => Array.from(host().querySelectorAll<HTMLElement>('mat-button-toggle'));
+    const wrapperOf = (segment: HTMLElement) =>
+      segment.querySelector<HTMLElement>('.mat-button-toggle-checkbox-wrapper');
+
+    /** The tick's mark: the pseudo-checkbox's `::after`, drawn by its two borders. */
+    const markOf = (segment: HTMLElement) => {
+      const pseudo = segment.querySelector<HTMLElement>('.mat-button-toggle-checkbox-wrapper mat-pseudo-checkbox');
+      return pseudo ? getComputedStyle(pseudo, '::after') : null;
+    };
+
+    /** The segments that show a tick: a wrapper with room and a mark drawn in it. */
+    const ticked = () =>
+      segments().filter(segment => {
+        const wrapper = wrapperOf(segment);
+        const mark = markOf(segment);
+        return !!wrapper && wrapper.getBoundingClientRect().width > 0 && !!mark
+          && mark.opacity === '1' && parseFloat(mark.borderBottomWidth) > 0 && parseFloat(mark.borderLeftWidth) > 0;
+      }).map(segment => segment.getAttribute('value'));
+
+    /** Runs `fn` at a phone width: a 224px host, the short labels, and the phone rules laid on. */
+    async function atPhoneWidth(fn: () => void): Promise<void> {
+      host().style.display = 'block';
+      host().style.width = '224px';
+      host().querySelectorAll<HTMLElement>('.desktop-label').forEach(label => (label.style.display = 'none'));
+      host().querySelectorAll<HTMLElement>('.mobile-label').forEach(label => (label.style.display = 'inline'));
+      const labels = Array.from(host().querySelectorAll<HTMLElement>('.mat-button-toggle-label-content'));
+      try {
+        await underRule(
+          rulesUnder(PHONE, text => text.includes('.period-toggle') && text.includes('mat-button-toggle-label-content'))[0],
+          labels, 'the phone rule for the strip labels', () =>
+            underRule(rulesUnder(PHONE, text => /\.period-toggle\b.*mat-button-toggle(?!-)/.test(text))[0], segments(),
+              'the phone rule for the strip segments', fn)
+        );
+      } finally {
+        host().removeAttribute('style');
+        host().querySelectorAll<HTMLElement>('.desktop-label, .mobile-label').forEach(label => label.removeAttribute('style'));
+      }
+    }
+
+    function expectTheTick(where: string): void {
+      expect(ticked()).withContext(`${where}: the segments with a tick`).toEqual(['thisMonth']);
+      const chosen = segments()[0];
+      const mark = markOf(chosen);
+      expect(mark).withContext(`${where}: the chosen segment's mark`).not.toBeNull();
+      if (!mark) return;
+      const tick = channels(mark.color);
+      expect(tick.alpha).withContext(`${where}: the tick's alpha`).toBe(1);
+      expect(ratio(tick.rgb, paintedBackground(chosen)))
+        .withContext(`${where}: the tick against the chosen segment's fill`)
+        .toBeGreaterThanOrEqual(3);
+    }
+
+    for (const palette of PALETTES) {
+      it(`holds Material's tick in the chosen segment and in no other, 3:1 on its fill, at a desktop width, in ${palette.name}`, () => {
+        withAppCascade(() => inPalette(palette.classes, () => {
+          settleAnimations(document);
+          expectTheTick(`desktop, ${palette.name}`);
+        }));
+      });
+
+      it(`holds Material's tick in the chosen segment and in no other, 3:1 on its fill, at a phone width, in ${palette.name}`, async () => {
+        await atPhoneWidth(() => withAppCascade(() => inPalette(palette.classes, () => {
+          settleAnimations(document);
+          expectTheTick(`phone, ${palette.name}`);
+        })));
+      });
+    }
+
+    it('holds no tick on any period while a custom month is chosen', () => {
+      component.onMonthSelected(new Date(2026, 2, 1), fakePicker);
+      fixture.detectChanges();
+
+      expect(segments().filter(segment => segment.classList.contains('mat-button-toggle-checked')).length).toBe(0);
+      expect(ticked()).toEqual([]);
+    });
+
+    it('moves the tick to the segment the user clicks', () => {
+      expect(ticked()).toEqual(['thisMonth']);
+
+      segments()[3].querySelector<HTMLElement>('.mat-button-toggle-button')!.click();
+      fixture.detectChanges();
+
+      expect(component.selectedPeriod()).toBe('thisYear');
+      expect(ticked()).toEqual(['thisYear']);
     });
   });
 

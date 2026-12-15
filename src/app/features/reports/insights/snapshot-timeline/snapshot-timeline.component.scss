@@ -11,6 +11,10 @@
 }
 
 .month-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
   padding: 6px 14px;
   border: 1px solid var(--border-primary);
   border-radius: var(--radius-full);
@@ -28,6 +32,13 @@
     background: var(--color-primary);
     border-color: var(--color-primary);
     color: var(--text-inverse);
+  }
+
+  mat-icon {
+    font-size: var(--text-base);
+    width: 1em;
+    height: 1em;
+    line-height: 1em;
   }
 }
 

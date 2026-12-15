@@ -19,6 +19,7 @@ import { BudgetAlert, Category, RecurringOccurrence } from '../../../models';
 import {
   accessibleName,
   catalogTranslator,
+  expectEdgeFirmInHighContrast,
   headingOutline,
   paintedBackground,
   paintedColor,
@@ -592,6 +593,16 @@ describe('WeeklyRecapComponent', () => {
       render();
 
       expectLines([['see transactions', '.recap-see-transactions .mdc-button__label', '--color-accent']]);
+    });
+  });
+
+  describe('the footer divider', () => {
+    it('is the border token: 3:1 on the card in both high-contrast palettes, as it was in light and dark', () => {
+      render();
+
+      const footer = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.card-footer');
+      expect(footer).withContext('the footer').not.toBeNull();
+      expectEdgeFirmInHighContrast(footer!, 'border-block-start-color', 'the footer divider');
     });
   });
 });

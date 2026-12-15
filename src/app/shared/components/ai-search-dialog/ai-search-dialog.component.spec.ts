@@ -34,12 +34,19 @@ import {
   provideNoMotion,
   settleAnimations,
   textLines,
+  actionRowLook,
+  expectNotStacked,
+  expectSharedRow,
+  readDialogActions,
+  stackedLook,
 } from '../../../core/services/testing';
 import {
   expectToken,
   hoverValue,
   paintedBackground,
   paintedColor,
+  PALETTES,
+  inPalette,
   ratio,
   withTheme,
 } from '../../../core/services/testing/painted-contrast';
@@ -61,6 +68,7 @@ describe('AiSearchDialogComponent', () => {
     touch: jasmine.Spy;
     refreshAnswer: jasmine.Spy;
     deleteAnswer: jasmine.Spy;
+    togglePin: jasmine.Spy;
   };
   let goalService: { goals: jasmine.Spy; listAll: jasmine.Spy };
   let catalogFeed: Subject<Category[]>;
@@ -91,6 +99,9 @@ describe('AiSearchDialogComponent', () => {
       touch: jasmine.createSpy('touch').and.resolveTo(),
       refreshAnswer: jasmine.createSpy('refreshAnswer').and.resolveTo(),
       deleteAnswer: jasmine.createSpy('deleteAnswer').and.resolveTo(),
+      togglePin: jasmine.createSpy('togglePin').and.callFake(async (id: string, pinned: boolean) => {
+        storedAnswers.update(list => list.map(each => (each.id === id ? { ...each, pinned } : each)));
+      }),
     };
     goalService = {
       goals: jasmine.createSpy('goals').and.returnValue([]),
@@ -698,6 +709,78 @@ describe('AiSearchDialogComponent', () => {
       });
     }
 
+    describe("a saved answer's pin, filled when pinned and outlined when not", () => {
+      const FILLED = 'Material Icons';
+      const OUTLINED = 'Material Icons Outlined';
+
+      const pinOf = (id: string): HTMLButtonElement => {
+        const rows = Array.from(fixture.nativeElement.querySelectorAll('.history-row')) as HTMLElement[];
+        const row = rows.find(each => each.textContent?.includes(`question ${id}`))!;
+        return row.querySelector('.history-pin') as HTMLButtonElement;
+      };
+      const glyphOf = (pin: HTMLElement): HTMLElement => pin.querySelector('mat-icon') as HTMLElement;
+      const familyOf = (glyph: HTMLElement): string =>
+        getComputedStyle(glyph).fontFamily.split(',')[0].replace(/["']/g, '').trim();
+      const boxOf = (element: HTMLElement) => {
+        const { width, height } = element.getBoundingClientRect();
+        return { width, height };
+      };
+
+      beforeEach(() => {
+        storedAnswers.set([rec('a-1', 2_000, { pinned: true }), rec('a-2', 1_000)]);
+        fixture.detectChanges();
+      });
+
+      for (const palette of PALETTES) {
+        it(`draws a pinned answer's glyph from the filled icon font and an unpinned one's from the outlined, in ${palette.name}`, () => {
+          inPalette(palette.classes, () => {
+            const pinned = glyphOf(pinOf('a-1'));
+            const loose = glyphOf(pinOf('a-2'));
+
+            expect(familyOf(pinned)).withContext('the pinned glyph').toBe(FILLED);
+            expect(familyOf(loose)).withContext('the unpinned glyph').toBe(OUTLINED);
+            expect(familyOf(pinned)).withContext('the two differ by more than colour').not.toBe(familyOf(loose));
+          });
+        });
+      }
+
+      it('swaps the face and aria-pressed together on a press, and back on the next', () => {
+        const state = () => ({
+          family: familyOf(glyphOf(pinOf('a-2'))),
+          pressed: pinOf('a-2').getAttribute('aria-pressed'),
+        });
+        expect(state()).toEqual({ family: OUTLINED, pressed: 'false' });
+
+        pinOf('a-2').click();
+        fixture.detectChanges();
+        expect(answerHistory.togglePin).toHaveBeenCalledWith('a-2', true);
+        expect(state()).withContext('after the first press').toEqual({ family: FILLED, pressed: 'true' });
+
+        pinOf('a-2').click();
+        fixture.detectChanges();
+        expect(answerHistory.togglePin).toHaveBeenCalledWith('a-2', false);
+        expect(state()).withContext('after the second press').toEqual({ family: OUTLINED, pressed: 'false' });
+      });
+
+      it('keeps its name, its ligature, its hidden glyph and both boxes the same pinned and unpinned', () => {
+        const read = () => ({
+          name: accessibleName(pinOf('a-2')),
+          ligature: glyphOf(pinOf('a-2')).textContent?.trim(),
+          hidden: glyphOf(pinOf('a-2')).getAttribute('aria-hidden'),
+          button: boxOf(pinOf('a-2')),
+          glyph: boxOf(glyphOf(pinOf('a-2'))),
+        });
+        const loose = read();
+        expect(loose.ligature).toBe('push_pin');
+        expect(loose.hidden).toBe('true');
+
+        pinOf('a-2').click();
+        fixture.detectChanges();
+        expect(pinOf('a-2').getAttribute('aria-pressed')).toBe('true');
+        expect(read()).toEqual(loose);
+      });
+    });
+
     it('see-all closes the dialog and navigates to the history page', () => {
       storedAnswers.set([rec('a-1', 1_000_000)]);
       fixture.detectChanges();
@@ -982,6 +1065,19 @@ describe('AiSearchDialogComponent', () => {
           }
         });
       }
+    });
+  });
+
+  it('gives its lone action the shared row, and leaves it unstacked and unstretched under the phone rule', async () => {
+    await readDialogActions(AiSearchDialogComponent, {}, container => {
+      expectSharedRow(actionRowLook(container), 'Smart Search');
+      expectNotStacked(stackedLook(container), 'Smart Search');
+    });
+  });
+
+  it('its Close is a text button, and no button of its row is filled', async () => {
+    await readDialogActions(AiSearchDialogComponent, {}, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['text']);
     });
   });
 });

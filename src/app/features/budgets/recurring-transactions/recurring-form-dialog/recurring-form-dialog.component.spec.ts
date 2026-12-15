@@ -31,6 +31,11 @@ import {
   ratio,
   withScheme,
   provideNoMotion,
+  actionRowLook,
+  expectSharedRow,
+  expectStacked,
+  readDialogActions,
+  stackedLook,
 } from '../../../../core/services/testing';
 
 describe('RecurringFormDialogComponent', () => {
@@ -1084,6 +1089,19 @@ describe('RecurringFormDialogComponent, the day-of-month select through its own 
           }
         });
       }
+    });
+  });
+
+  it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
+    await readDialogActions(RecurringFormDialogComponent, { data: { recurring: editedRule } }, container => {
+      expectSharedRow(actionRowLook(container), 'the recurring form');
+      expectStacked(stackedLook(container), 'the recurring form');
+    });
+  });
+
+  it('its way out is a stroked button beside the filled primary', async () => {
+    await readDialogActions(RecurringFormDialogComponent, { data: { recurring: editedRule } }, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['stroked', 'filled']);
     });
   });
 });

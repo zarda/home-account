@@ -340,29 +340,6 @@ mat-option > mat-icon {
   height: 1em;
 }
 
-.dialog-actions {
-  display: flex;
-  gap: 12px;
-  padding: 16px 24px !important;
-  border-top: 1px solid var(--border-primary);
-  margin: 0 !important;
-  flex-shrink: 0;
-}
-
-.cancel-button {
-  flex: 1;
-  height: 48px;
-}
-
-.submit-button {
-  flex: 2;
-  height: 48px;
-}
-
-.submit-button mat-icon {
-  margin-right: 8px;
-}
-
 .submit-button mat-spinner {
   display: inline-block;
   margin-right: 8px;
@@ -407,17 +384,6 @@ mat-option > mat-icon {
 @media (max-width: 480px) {
   .dialog-content {
     padding: 16px !important;
-  }
-
-  .dialog-actions {
-    padding: 12px 16px !important;
-    flex-direction: column;
-  }
-
-  .cancel-button,
-  .submit-button {
-    flex: none;
-    width: 100%;
   }
 
   .amount-row {

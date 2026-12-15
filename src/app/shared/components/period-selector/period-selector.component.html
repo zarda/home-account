@@ -1,10 +1,9 @@
 <div class="period-controls">
-  <div class="period-toggle-scroller">
+  <div #scroller class="period-toggle-scroller">
     <mat-button-toggle-group
       [value]="isCustomPeriod() ? null : selectedPeriod()"
       (change)="onToggleChange($event.value)"
       class="period-toggle"
-      hideSingleSelectionIndicator
       [attr.aria-label]="'dashboard.period' | translate"
     >
       <mat-button-toggle value="thisMonth">

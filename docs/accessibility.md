@@ -130,8 +130,129 @@ and the tick's absence does not take it away
 ([ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)). Each of the four groups that take the
 rule holds the weight in its spec; `focus-indicator.forced-colors.spec.ts`,
 *a toggle group in a narrow row, in forced colours*, holds the band in a
-local run. Weight is the only cue added: a reader who cannot tell 600 from
-500 still has only colour, which #569 keeps open.
+local run. Weight is the only cue added there, and it stays so: the four
+states that showed by colour alone now carry a tick or a filled glyph (*A
+state shows without its colour*), and the narrow rows keep weight 600 and,
+in forced colours, Material's band, a property other than colour
+([ADR 0248](ADR/0248-chosen-pinned-and-saved-carry-a-tick-or-a-filled-glyph.md)).
+
+## A state shows without its colour
+
+Four states were once told from their neighbours by a colour alone; each now
+carries a shape that says so, in every palette, and each mark was read in
+forced colours against the surface painted under it ([ADR 0248](ADR/0248-chosen-pinned-and-saved-carry-a-tick-or-a-filled-glyph.md)):
+
+- **A pinned answer's pin is the filled glyph, an unpinned one's the
+  outlined**, on `/search-history` and in the Smart Search dialog's *Past
+  answers*. The `mat-icon` takes `[fontSet]="record.pinned ? '' :
+  'material-icons-outlined'"`, the outlined icon font the app already ships
+  (`src/theme/_fonts.scss`); the ligature stays `push_pin`, and the button's
+  name, `aria-pressed` and colour are as they were
+  ([smart-search.md](smart-search.md)).
+- **A chosen month leads with a tick.** On the insights' snapshot timeline
+  the chosen `.month-chip` holds a `mat-icon` *check* before its month,
+  hidden from assistive technology, so the chip's name stays the month and
+  `aria-pressed` still says the state. The tick is sized by the type scale
+  (`--text-base` in a `1em` box), and every chip is at least 40px tall
+  ([insights.md](insights.md)).
+- **A chosen period shows Material's tick at every width.** The period
+  selector no longer sets `hideSingleSelectionIndicator`, so the chosen
+  segment carries Material's selection tick and is 30px wider than it is
+  unchosen. The strip keeps it in view by setting its own `scrollLeft`,
+  never `scrollIntoView`, after a choice, on arrival and, through one
+  `ResizeObserver`, after any later change of the strip's, the group's or a
+  segment's box; on a 320px phone the strip scrolls sideways
+  ([layout.md](layout.md)).
+- **A saved row is marked by a ringed tick in its top-start corner** for the
+  two seconds it is marked, with motion on or off: a check mark in text
+  presentation (`'\2713\FE0E' / ''`, silent to a screen reader where the
+  engine takes generated content's alternative text; elsewhere the glyph
+  alone, `'\2713\FE0E'`, drawn all the same and not silenced) on a disc
+  of `--surface-card`, ringed 1px in `--text-primary`, `0.875rem` across. It
+  stands on `app-transaction-row.row-highlight::after` in the phone list and
+  on `tr.row-highlight > td:first-child::after` in the table, is placed
+  absolutely in logical properties, moves no box, and leaves select mode's
+  bar, the row's `::before`, in place. A hovered row has none. Under reduced
+  motion the row keeps its still tint as well.
+
+What forced colours keep: the two pins differ by face and font-set class
+(the system gives both one colour); the chosen chip's tick and the chosen
+period's tick are drawn in a colour other than their element's painted fill;
+the saved row's ring and glyph stand in a colour other than the disc's fill,
+the ring also off the surface under the row. The narrow toggle rows of
+*Active state is never conveyed by colour alone* keep weight 600 and
+Material's band, and carry no tick.
+
+Held in `search-answer-history.component.spec.ts` and
+`ai-search-dialog.component.spec.ts` (the computed `font-family` and
+font-set class in the four palettes, since Karma serves no fonts, and a
+press swapping the face with `aria-pressed`), `snapshot-timeline.component.spec.ts`
+(the tick, its silence, a 40px chip at text sizes 1 and 1.3),
+`period-selector.component.spec.ts` and `period-selector.overflow.spec.ts`
+(the tick in the four palettes, whole words, the chosen segment inside the
+scroller after a choice, on arrival and after a resize, with motion on),
+`transaction-list.component.spec.ts` (the ringed tick in the list and the
+table, its silence, the row's unmoved box), and in forced colours by
+`src/app/state-cues.forced-colors.spec.ts` (*Forced colours are rendered in
+a local run*).
+
+## A chart reads as text
+
+Each of the app's four canvases, Forecast's, Spending Analysis's trend,
+Monthly Comparison's bars and the dashboard's spending donut, has
+`role="img"` and a name: Forecast's from `reports.forecast` as an
+`aria-label`, since its card has no heading, and the other three from their
+card's heading through `aria-labelledby`. Monthly Comparison's canvas is
+described by its *Monthly Details* table's heading as well
+([ADR 0249](ADR/0249-a-chart-has-a-name-a-table-of-its-points-and-a-second-cue-for-each-series.md)).
+
+**Two charts open as a table.** Under Forecast's chart and Spending
+Analysis's trend stands `app-chart-data-table`
+(`shared/components/chart-data-table/`): a text button, *Show as table*,
+that opens a real `<table>` and turns to *Hide table*
+(`common.showAsTable`, `common.hideTable`). It is closed at first, with no
+table in the tree; it carries `aria-expanded`, and `aria-controls` only while
+the table exists, and focus stays on it either way. The table has the
+chart's name as its caption, a `scope="col"` header per column and a
+`scope="row"` header per point, and a value the series lacks is an empty
+cell, neither a dash nor a zero. It stands in a scroller at most `20rem`
+tall that scrolls both ways, a scroll region named by the caption, which is
+a tab stop only while it overflows (*A region that scrolls takes focus, a
+name and its keys*). Forecast's rows are its points, up to 200, headed by
+the axis's own dates, with the actuals to date and the projection in the
+reader's currency ([forecast.md](forecast.md)); Spending Analysis's are its
+days or months, headed *Date* or *Month* (`common.month`), with income,
+total expenses and, where the chart draws it, the savings rate. Each
+rebuilds from the same computed state the chart reads, so a horizon or a
+granularity change reaches both. The button's words wrap whole in a narrow
+card at Extra large, and the button grows with them.
+
+**Each series has a second cue.** Spending Analysis's income is a solid line
+with round points, its total expenses a dotted line (`borderDash: [2, 3]`)
+with square points, and its savings rate dashed (`[6, 4]`). Monthly
+Comparison tells its four series apart by fill and by hatch: this year's
+bars are filled and last year's hollow, with a 2px edge; income is plain and
+expenses are hatched, densely over a tint this year and sparsely over
+nothing last year, by `diagonalHatch` in `core/utils/chart-pattern.utils.ts`.
+The legends follow, since Chart.js draws each swatch from its dataset's
+fill and dash.
+
+**Known gaps.** By day Spending Analysis draws no points, so there its two
+lines differ by dash alone. The donut and Monthly Comparison gain no new
+table: their text is the donut's legend rows and the *Monthly Details*
+table they already had. The hatch's tile is drawn in CSS pixels, so on a
+denser screen Chart.js scales it up a little soft rather than drawing it at
+the device's ratio.
+
+Held in `chart-data-table.component.spec.ts` (closed at first; a press,
+Enter and Space opening it in en, ja and tc; the caption and scopes; a
+200-row table a named tab stop and a short one not; axe in both states;
+the button's words in a narrow host at 1.3), `forecast.component.spec.ts`
+and `spending-analysis.component.spec.ts` (each canvas's name, the table's
+rows against the chart's, a horizon or granularity change),
+`monthly-comparison.component.spec.ts` and `spending-chart.component.spec.ts`
+(the canvases' names), `chart-pattern.utils.spec.ts` (the hatch's pixels)
+and the two charts' specs for each dataset's dash, point and fill.
 
 ## Accessible names come from the catalog
 
@@ -1334,12 +1455,20 @@ runs `**/*.forced-colors.spec.ts` under `karma.forced-colors.conf.cjs`, the
 builder's Karma configuration with a ChromeHeadless launcher started with
 `--force-high-contrast`, which forces colours on macOS, and without the
 HTML reporter, as every run is; `test:ci` leaves the
-pattern out, so CI never runs it. `focus-indicator.forced-colors.spec.ts`
-holds three cases: *runs in forced colours*, red where the launcher forces
-nothing; *a focused Material button keeps an outline*, for the text, flat,
-stroked, raised and icon buttons, which Material outlines in a solid line
-there; and *a focused link draws its indicator 2px or more inside the
-outline that marks the page's own link*.
+pattern out, so CI never runs it. The lane holds two files and twelve
+cases. `focus-indicator.forced-colors.spec.ts` holds six: *runs in forced
+colours*, red where the launcher forces nothing; *a focused Material button
+keeps an outline*, for the text, flat, stroked, raised and icon buttons,
+which Material outlines in a solid line there; *a focused link draws its
+indicator 2px or more inside the outline that marks the page's own link*;
+two under *a button in forced colours*, which hold a resting filled button's
+boundary, Material's 1px solid outline off its face, on a flat, a warn and a
+raised one, and a warn button's boundary and words to its primary twin's
+([ADR 0247](ADR/0247-a-filled-buttons-boundary-in-forced-colours.md)); and the narrow toggle row's band (*Active state is never conveyed
+by colour alone*). `state-cues.forced-colors.spec.ts` holds six: its own
+*runs in forced colours*, and the four states of *A state shows without its
+colour*, the saved row once in the phone list and once in the table, each
+mark read against the surface painted under it.
 
 ## The category dot says where its grade came from
 
@@ -2559,8 +2688,10 @@ page ("reads each receipt-or-statement chip's label at AA and the checkmark
 at 3:1 in the four palettes, in both states"). At rest, in every palette
 and with either chip picked, the picked label reads 7.22:1 on its fill and
 its checkmark 7.22:1, and the other label 8.56:1 on the page in light and
-14.52:1 in dark; high contrast leaves Material's `--mat-sys-*` tokens alone,
-so its palettes paint the chips as their bases do
+14.52:1 in dark; high contrast moves none of the Material roles the chips'
+labels, checkmark and fill are painted in (of the `--mat-sys-*` tokens it
+moves only `--mat-sys-outline-variant`), so its palettes paint those as their
+bases do
 ([ADR 0193](ADR/0193-a-row-that-is-no-photo-is-no-drag-item-the-receipt-or-statement-chips-are-measured-and-the-upload-area-shows-where-a-photo-will-land.md)).
 A focused chip paints Material's state layer over its fill, a sibling of
 the label the painted walk does not see, so *reads a focused
@@ -2667,7 +2798,9 @@ as the read opens. Once the read lands the page hands focus, through
 `focusWhenRendered` with `onlyIfDropped`, to the first control of what
 loaded, else to the empty state's button, else to *Retry* again when the
 read failed again. On Reports a body with no control of its own takes
-focus on its tab's label; the dashboard's period *Retry* hands it to the
+focus on its tab's label; the Analysis tab's body has one, the *Show as
+table* button under its trend, which takes focus there (*A chart reads as
+text*); the dashboard's period *Retry* hands it to the
 chosen period, and its Recent Transactions card's own *Retry* to the
 first row. On Reports' Monthly tab the answer turns on the table's width:
 where the table runs past its container, the container is a scroll region,
@@ -2930,13 +3063,52 @@ box.
 
 ### High contrast is not a second theme
 
-It moves legibility tokens only — `--border-primary`, `--border-secondary`,
-`--border-strong`, `--text-secondary`, `--text-muted`, `--text-disabled` —
-each further along the ramp its own theme already uses, plus a 3px focus
-ring, and a 3px focus indicator inside a Material button. Surfaces and brand
-colours are untouched, and a
-`.dark-theme.high-contrast` block continues the dark-neutral ramp, so
-contrast and theme multiply rather than fight.
+It moves no surface and no brand colour, and a `.dark-theme.high-contrast`
+block continues the dark-neutral ramp, so contrast and theme multiply rather
+than fight. What it moves, all in `src/styles.scss`
+([ADR 0246](ADR/0246-high-contrast-moves-materials-roles-and-its-own-borders-reach-3-1.md),
+which amends [ADR 0070](ADR/0070-accessibility-preferences-ride-the-account-and-land-on-the-root.md)'s
+*legibility tokens only*):
+
+- **The app's six legibility tokens**, `--border-primary`,
+  `--border-secondary`, `--border-strong`, `--text-secondary`, `--text-muted`
+  and `--text-disabled`, each further along the ramp its own theme already
+  uses. The three borders read at least 3:1 on each of five surfaces
+  (`--surface-card`, `--surface-background`, `--surface-muted`,
+  `--surface-strong` and `--surface-hover`) in both palettes, and
+  `npm run contrast:check` scores those thirty pairings in a table of its
+  own, `HIGH_CONTRAST_EDGES`, in `light-hc` and `dark-hc` only (*Colour
+  contrast is a property of a pair*). Eight dividers once drawn in
+  `--surface-muted`, a surface's colour high contrast never moved, are drawn
+  in `--border-secondary`, the same colour outside high contrast.
+- **Four of Material's roles, by their own tokens**, in the `.high-contrast`
+  block: `--mat-sys-outline-variant` takes `--border-primary` (an outlined
+  card's border, `/ai`'s rules, every other Material hairline); the disabled
+  label colour of the text, filled, stroked, tonal and raised buttons and the
+  icon button's disabled icon colour take `--text-disabled`; and an outlined
+  form field's focus outline is 3px
+  (`--mat-form-field-outlined-focus-outline-width`).
+- **Two of Material's transparent lines.** A progress bar's own 1px
+  transparent outline takes `--border-primary`
+  (`.high-contrast .mdc-linear-progress`), so a track gains an edge and its
+  fill is left as Material ships it. Every elevated card's transparent 1px
+  `::after` border takes `--border-primary` and the card's own corner
+  (`.high-contrast .mat-mdc-card:not(.mat-mdc-card-outlined)::after`). Five
+  cards that draw a border of their own, the budget progress card, import
+  history, the AI summary, the insight narrative and `/about`'s donate card, set
+  `--high-contrast-card-edge: transparent`, which the rule reads first, so
+  each shows one edge, its own, held at 3:1. Both lines are drawn where
+  Material already drew them, so no box moves by a pixel in either mode.
+- **A 3px focus ring**, and a 3px focus indicator inside a Material button
+  (*A focused control shows one indicator*).
+
+A tab strip keeps one line, the app's: `--mat-tab-divider-height: 0` on
+`mat-tab-group[appTabStripScroll]` switches Material's faint divider off in
+every mode, so high contrast firms one line and not two. Each rule over a
+Material selector counts more than the rule it meets, and
+`src/app/high-contrast.spec.ts` reads the cards' edges, the outlined card's
+border, the tracks, the disabled words, the field's focus and the boxes in
+the four palettes under the app's sheet order ([testing.md](testing.md)).
 
 It is unrelated to forced-colors mode, which replaces author colours with
 system ones regardless of this setting.
@@ -2995,7 +3167,7 @@ indicator 4px inside the link under `forced-colors: active`, clear of the
 outline that marks the page's own link. A gate demanding it of the rest
 would be a gate that asserts nothing. `npm run test:forced-colors` renders
 the buttons' and the link's in a local run (*A focused control shows one
-indicator*).
+indicator*), and the four state cues' (*A state shows without its colour*).
 
 ### Colour contrast is a property of a pair
 
@@ -3020,8 +3192,9 @@ dark + high contrast. Three things about that are worth knowing:
   `.dark-theme.high-contrast` are separate blocks resolving to different
   palettes.
 - The two high-contrast blocks declare **zero** `--color-*` tokens — they
-  override `--border-*` and `--text-*` only — so the colour tokens are
-  identical there to the ones underneath.
+  override `--border-*` and `--text-*`, and `.high-contrast`, which holds in
+  both palettes, a few of Material's `--mat-*` tokens — so the colour tokens
+  are identical there to the ones underneath.
 - Pairing cannot be derived from the names. The base token is a **fill**,
   `-light` is a **tinted background**, `-text` is the AA-corrected
   **foreground**. Scoring every token as a foreground on `--surface-card`
@@ -3074,6 +3247,19 @@ route the walkthrough renders fails the smoke walkthrough instead, and is
 frozen, if at all, in `axe.ts`'s `KNOWN_VIOLATIONS`, by rule id per route with
 its reason — never in `KNOWN_FAILURES`. `--color-income` and `--color-expense`
 are named as fills in `NOT_PAINTED`: nothing paints either as text.
+
+**High contrast's edges are scored in a table of their own.**
+`HIGH_CONTRAST_EDGES` lists each of `--border-primary`, `--border-secondary`
+and `--border-strong` on each of `--surface-card`, `--surface-background`,
+`--surface-muted`, `--surface-strong` and `--surface-hover`, fifteen rows,
+each with its reason, and `edgeFindings` scores them at 3:1 in `light-hc`
+and `dark-hc` only, thirty pairings, on a report line of their own
+(*Scored 30 high-contrast edge pairings … at 3:1.*). The table is kept apart
+from `PAIRS`, whose rows are scored in all four modes: outside high contrast
+a border is a hairline, and the `EXEMPT` rows that say so keep holding. Eight
+self-test rows hold the table, among them that an edge under 3:1 is a finding
+in a high-contrast mode only and that a row naming an unknown token is one
+([ADR 0246](ADR/0246-high-contrast-moves-materials-roles-and-its-own-borders-reach-3-1.md)).
 
 Dark `--text-muted` is not a Tailwind gray. Gray-400 measured 4.28:1 on
 `--surface-hover`, where muted copy sits on the review card's resting chips
@@ -3300,10 +3486,13 @@ in its token, with a primary filled button beside them still primary.
 `confirm-dialog.component.spec.ts` holds the confirm button to the error role
 for `warn` and the primary role for the default, in both themes. In forced
 colours the system colours replace both roles, so
-`focus-indicator.forced-colors.spec.ts`, *a warn button in forced colours*,
-holds a warn button to its primary twin's border, words and face, and a
-stroked one to a solid border. A filled button, warn or primary, has no
-border there.
+`focus-indicator.forced-colors.spec.ts`, *a button in forced colours*,
+holds a warn button to its primary twin's boundary, words and face: a
+stroked one to a solid border, a filled one to an outline. A filled button,
+warn or primary, draws no border there; its boundary is the 1px solid
+outline Material's own sheet draws round a filled and a raised button in
+forced colours, off the button's face, and no border was added inside it
+([ADR 0247](ADR/0247-a-filled-buttons-boundary-in-forced-colours.md)).
 
 **A literal that has to stay is marked where it stands**, with
 `colors:allow(<kind>) <reason>` on its line, or
@@ -3933,8 +4122,9 @@ so 11 are left, four of them drag states.
   [ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md)).
 - A page's states: `load-failed.component.spec.ts` (the alert, the
   description, the labels); `failed-reads.spec.ts` (where focus lands
-  after each *Retry*, on Reports' Monthly tab by whether its table
-  scrolls, and back on *Retry* when the read fails again);
+  after each *Retry*, on Reports' Analysis tab on its table's button, on
+  the Monthly tab by whether its table scrolls, and back on *Retry* when
+  the read fails again);
   `offline-line.component.spec.ts` and `main-layout.component.spec.ts`
   (the region, empty online and filled offline, first in the scroller);
   `pending-save.spec.ts` and the *a save that waits for a connection*
@@ -4284,9 +4474,7 @@ and opened at the window's corner
   each. The sort headers' 1px underline is read from its tokens, not
   rendered.
 - **Forced colours are read on macOS alone**, by a run CI never makes, and
-  the FAB and the mini FAB were not read in them. A form field's focus
-  outline stays 2px under high contrast, where every other control's is 3px
-  ([F9](ui-audit/ledger-2026-11.md#f9-high-contrast-leaves-materials-own-lines-and-surfaces-as-they-were-and-the-dashboards-cards-come-in-two-looks)).
+  the FAB and the mini FAB were not read in them.
 - **The return to a menu's button has shapes it does not cover.** A dialog
   closed before its menu has left the page, a submenu's entry and
   `restoreFocus: false` are outside the dialogs' rule, and the app has none
@@ -4614,9 +4802,11 @@ and opened at the window's corner
   ledger's *To file*, to be filed only on the owner's word after the merge;
   among the drafts that are accessibility's:
   [F2](ui-audit/ledger-2026-11.md#f2-the-forecast-and-analysis-charts-say-nothing-to-a-screen-reader-and-two-charts-tell-their-series-apart-by-colour-alone)
-  (the Forecast and Analysis charts say nothing to a screen reader),
+  (the Forecast and Analysis charts said nothing to a screen reader, since
+  fixed: *A chart reads as text*),
   [F6](ui-audit/ledger-2026-11.md#f6-pressed-selected-and-saved-show-by-colour-alone)
-  (pressed, selected and saved show by colour alone),
+  (pressed, selected and saved showed by colour alone, since fixed: *A state
+  shows without its colour*),
   [F11](ui-audit/ledger-2026-11.md#f11-a-save-or-a-delete-on-several-pages-says-nothing)
   (a save or a delete on several pages says nothing) and
   [F33](ui-audit/ledger-2026-11.md#f33-a-repeated-sign-in-failure-in-the-same-words-may-not-be-heard-again)
@@ -4651,9 +4841,13 @@ and opened at the window's corner
   cannot read Material's tokens, so an error role that fell under 4.5:1
   fails in the unit run only, and its forced-colours case runs locally only
   ([ADR 0210](ADR/0210-a-destructive-button-takes-the-error-role-mapped-once-in-the-theme.md)).
-- **Selected shown by colour alone** stays open on #569, beyond the weight a
-  narrow row's checked segment now takes. Material's surfaces in high
-  contrast are #572.
+- **A narrow toggle row's checked segment is told by weight**, 600 against
+  Material's 500, and in forced colours by Material's band; it carries no
+  tick, by decision, so outside forced colours a reader who cannot tell 600
+  from 500 is left with its colour ([ADR 0248](ADR/0248-chosen-pinned-and-saved-carry-a-tick-or-a-filled-glyph.md)). High
+  contrast moves Material's outline-variant role, its disabled words and two
+  of its transparent lines, and leaves its surfaces and its other roles as
+  they were ([ADR 0246](ADR/0246-high-contrast-moves-materials-roles-and-its-own-borders-reach-3-1.md)).
 - **A glyph no rule sizes stays 24px at every text size.** That is every
   `mat-icon` without a size of its own: Material's icon buttons, the Smart
   Search title's glyph, the transaction form's two trend glyphs and its

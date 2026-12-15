@@ -1,10 +1,20 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { MatCardModule } from '@angular/material/card';
 import { StatCardComponent } from './stat-card.component';
 import { FitTextDirective } from '../../directives/fit-text.directive';
 import { FitTextRegistry } from '../../directives/fit-text.registry';
-import { atExtraLarge, expectGlyphSquare, expectIconHeld, overflowOf } from '../../../core/services/testing';
+import {
+  PALETTES,
+  atExtraLarge,
+  expectGlyphSquare,
+  expectIconHeld,
+  inPalette,
+  overflowOf,
+  tokenValue,
+} from '../../../core/services/testing';
+import { withAppCascade } from '../../../core/services/testing/app-cascade';
 
 @Component({
   standalone: true,
@@ -272,5 +282,134 @@ describe('StatCardComponent real layout: an amount narrower than its box', () =>
       .toBeGreaterThanOrEqual(12);
 
     expect(value.textContent).withContext('every digit is still there').toContain('-⁠NT$9,316');
+  });
+});
+
+@Component({
+  standalone: true,
+  imports: [StatCardComponent, MatCardModule],
+  template: `
+    <app-stat-card [label]="'Total Income'" [value]="'$1,234.00'" [icon]="'trending_up'" [tone]="'income'" [delta]="3" />
+    <mat-card class="twin"></mat-card>
+  `,
+})
+class TwinHostComponent {}
+
+describe('StatCardComponent as a card among the content cards', () => {
+  let fixture: ComponentFixture<TwinHostComponent>;
+
+  const root = (): HTMLElement => fixture.nativeElement.querySelector('.stat-card');
+  const twin = (): HTMLElement => fixture.nativeElement.querySelector('.twin');
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [TwinHostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(TwinHostComponent);
+    fixture.detectChanges();
+  });
+
+  it('is a mat-card', () => {
+    expect(root().tagName).toBe('MAT-CARD');
+    expect(root().classList).toContain('mat-mdc-card');
+    expect(root().classList).not.toContain('elevation-card');
+  });
+
+  const sheetOrders: readonly [string, (fn: () => void) => void][] = [
+    ['read plainly', fn => fn()],
+    ['read with the sheet where the build puts it', withAppCascade],
+  ];
+
+  for (const [order, run] of sheetOrders) {
+    for (const palette of PALETTES) {
+      it(`takes the content cards' fill, border and shadow and the 16px radius, in ${palette.name}, ${order}`, () => {
+        run(() =>
+          inPalette(palette.classes, () => {
+            const card = getComputedStyle(root());
+            const bare = getComputedStyle(twin());
+            expect(card.backgroundColor).withContext('fill').toBe(bare.backgroundColor);
+            expect(card.borderTopWidth).withContext('border width').toBe(bare.borderTopWidth);
+            expect(card.boxShadow).withContext('shadow').toBe(bare.boxShadow);
+            expect(card.borderTopLeftRadius).withContext('radius').toBe(tokenValue('--radius-lg', 'border-top-left-radius'));
+            expect(card.borderTopLeftRadius).withContext('radius, px').toBe('16px');
+          })
+        );
+      });
+    }
+  }
+
+  it('keeps its icon, label and value on a row, in that order', () => {
+    const card = getComputedStyle(root());
+    expect(card.flexDirection).toBe('row');
+    const icon = root().querySelector('.stat-icon')!.getBoundingClientRect();
+    const label = root().querySelector('.stat-label')!.getBoundingClientRect();
+    const value = root().querySelector('.stat-value')!.getBoundingClientRect();
+    expect(icon.right).withContext("the tile's right edge against the label's left").toBeLessThanOrEqual(label.left + 0.5);
+    expect(label.bottom).withContext("the label's foot against the value's top").toBeLessThanOrEqual(value.top + 0.5);
+    expect(Math.abs(label.left - value.left)).withContext('label and value share a left edge').toBeLessThan(1);
+  });
+});
+
+@Component({
+  standalone: true,
+  imports: [StatCardComponent],
+  template: `
+    <app-stat-card
+      class="raised-one"
+      [label]="'Total Income'"
+      [value]="'$1,234.00'"
+      [icon]="'trending_up'"
+      [tone]="'income'"
+      [delta]="3"
+    />
+    <app-stat-card
+      class="outlined-one"
+      appearance="outlined"
+      [label]="'Total Income'"
+      [value]="'$1,234.00'"
+      [icon]="'trending_up'"
+      [tone]="'income'"
+      [delta]="3"
+    />
+  `,
+})
+class AppearanceHostComponent {}
+
+describe('StatCardComponent appearance', () => {
+  let fixture: ComponentFixture<AppearanceHostComponent>;
+
+  const root = (which: 'raised-one' | 'outlined-one'): HTMLElement =>
+    fixture.nativeElement.querySelector(`.${which} .stat-card`);
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [AppearanceHostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(AppearanceHostComponent);
+    fixture.detectChanges();
+  });
+
+  it('is raised unless told otherwise, with no outlined class and no border', () => {
+    expect(root('raised-one').classList).not.toContain('mat-mdc-card-outlined');
+    expect(getComputedStyle(root('raised-one')).borderTopWidth).toBe('0px');
+  });
+
+  it('passes appearance="outlined" to its root card, which draws a 1px border and no shadow', () => {
+    const card = getComputedStyle(root('outlined-one'));
+    expect(root('outlined-one').classList).toContain('mat-mdc-card-outlined');
+    expect(card.borderTopWidth).toBe('1px');
+    expect(card.borderTopStyle).toBe('solid');
+    expect(card.boxShadow.replace(/rgba?\([^)]*\)/g, '').match(/[\d.]+px/g)!.every(length => parseFloat(length) === 0))
+      .withContext(`shadow: ${card.boxShadow}`)
+      .toBeTrue();
+  });
+
+  it('keeps its radius, its row and its glyph sizes when outlined', () => {
+    const raised = root('raised-one');
+    const outlined = root('outlined-one');
+    expect(getComputedStyle(outlined).borderTopLeftRadius).toBe('16px');
+    expect(getComputedStyle(outlined).flexDirection).toBe('row');
+    for (const part of ['.stat-icon', '.stat-icon mat-icon', '.delta-chip mat-icon']) {
+      const was = raised.querySelector(part)!.getBoundingClientRect();
+      const now = outlined.querySelector(part)!.getBoundingClientRect();
+      expect(now.width).withContext(`${part} width`).toBe(was.width);
+      expect(now.height).withContext(`${part} height`).toBe(was.height);
+    }
   });
 });

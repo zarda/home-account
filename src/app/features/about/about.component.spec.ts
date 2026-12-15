@@ -43,6 +43,12 @@ import {
   withScheme,
   withTheme,
   expectStandsAtShellEdge,
+  PALETTES,
+  inPalette,
+  withAppCascade,
+  channels,
+  ratio,
+  paintedBackground,
 } from '../../core/services/testing';
 import packageJson from '../../../../package.json';
 
@@ -714,6 +720,45 @@ describe('AboutComponent', () => {
           }
         });
       }
+    });
+
+    it("draws the donate card's one edge, its own border, at 3:1 over both stops and the page under high contrast, and as it was in light and dark", () => {
+      const card = renderDonateCard();
+      const was = 'color-mix(in srgb, var(--color-accent) 20%, transparent)';
+      const ends = [
+        'color-mix(in srgb, var(--color-accent) 10%, var(--surface-card))',
+        'color-mix(in srgb, var(--color-primary) 10%, var(--surface-card))',
+      ];
+      withAppCascade(() => {
+        for (const { name, classes } of PALETTES) {
+          inPalette(classes, () => {
+            expect(getComputedStyle(card, '::after').borderTopColor)
+              .withContext(`${name}: Material's edge stays off, so the card shows one`)
+              .toBe('rgba(0, 0, 0, 0)');
+            const border = getComputedStyle(card).borderTopColor;
+            if (!classes.includes('high-contrast')) {
+              expect(border).withContext(`${name}: the border as it was`).toBe(computedAs(was, 'border-top-color'));
+              return;
+            }
+            expect(border).withContext(`${name}: the border`).toBe(tokenValue('--border-primary', 'border-top-color'));
+            const edge = channels(border);
+            expect(edge.alpha).withContext(`${name}: the border is opaque`).toBe(1);
+            expect(ratio(edge.rgb, paintedBackground(fixture.nativeElement as HTMLElement)))
+              .withContext(`${name}: the border against the page`)
+              .toBeGreaterThanOrEqual(3);
+            for (const end of ends) {
+              card.style.setProperty('background', end);
+              try {
+                expect(ratio(edge.rgb, paintedBackground(card)))
+                  .withContext(`${name}: the border against ${end}`)
+                  .toBeGreaterThanOrEqual(3);
+              } finally {
+                card.style.removeProperty('background');
+              }
+            }
+          });
+        }
+      });
     });
   });
 });

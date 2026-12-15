@@ -100,6 +100,12 @@ already uses, plus a 3px focus ring. Surfaces and brand colours are untouched.
 A `.dark-theme.high-contrast` block continues the dark-neutral ramp rather than
 inventing stops, so the two multiply instead of fighting.
 
+*This paragraph is amended by
+[0246](0246-high-contrast-moves-materials-roles-and-its-own-borders-reach-3-1.md):
+high contrast still moves no surface and no brand colour, and now also moves
+four of Material's roles by their tokens, draws two of Material's transparent
+lines, and holds the borders it moves at 3:1.*
+
 ### Reduced motion ORs, and reaches past CSS through one signal
 
 `AccessibilityService.reducedMotion()` is `computed(() => storedPreference ||

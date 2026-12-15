@@ -10,6 +10,11 @@ import { TranslationService } from '../../../core/services/translation.service';
 import {
   PALETTES,
   accessibleName,
+  actionRowLook,
+  expectSharedRow,
+  expectStacked,
+  stackedLook,
+  withAppCascade,
   afterTwoFrames,
   axeOptions,
   catalogTranslationStub,
@@ -684,5 +689,19 @@ describe("ConfirmDialogComponent, opened through MatDialog under the app's optio
         expect(outlineClippedBy(content)).withContext(`${palette.name}: what cuts the outline off`).toEqual([]);
       });
     }
+  });
+
+  it("gives its pair the shared action row, centred above 480px with no margin over it, and stacks it under the phone rule", async () => {
+    configure('en');
+    const { container } = await open({ title: 'Delete item', message: 'Are you sure?' });
+
+    withAppCascade(() => {
+      const look = actionRowLook(container);
+      expectSharedRow(look, 'the confirm');
+      expect(look.buttons[0].kind).withContext('its way out').toBe('stroked');
+      expect(look.justifyContent).withContext('the pair, centred').toBe('center');
+      expect(getComputedStyle(look.row).marginTop).withContext('no margin over the row').toBe('0px');
+      expectStacked(stackedLook(container), 'the confirm');
+    });
   });
 });

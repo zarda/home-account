@@ -1,0 +1,35 @@
+<button
+  mat-button
+  type="button"
+  class="chart-data-table-toggle"
+  [attr.aria-expanded]="open()"
+  [attr.aria-controls]="open() ? regionId : null"
+  (click)="toggle()"
+>
+  {{ (open() ? 'common.hideTable' : 'common.showAsTable') | translate }}
+</button>
+
+@if (open()) {
+  <div class="chart-data-table-scroller" [id]="regionId" [appScrollRegion]="captionId">
+    <table class="chart-data-table">
+      <caption [id]="captionId">{{ caption() }}</caption>
+      <thead>
+        <tr>
+          @for (column of columns(); track $index) {
+            <th scope="col">{{ column }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track $index) {
+          <tr>
+            <th scope="row">{{ row.header }}</th>
+            @for (cell of row.cells; track $index) {
+              <td>{{ cell ?? '' }}</td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

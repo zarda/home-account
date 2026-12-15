@@ -1,4 +1,4 @@
-<mat-card class="insight-card elevation-card">
+<mat-card class="insight-card">
   <mat-card-header>
     <div class="card-heading">
       <mat-icon class="card-icon">{{ icon() }}</mat-icon>
@@ -23,6 +23,7 @@
       @if (headline(); as figure) {
         <app-stat-card
           class="card-headline"
+          appearance="outlined"
           [label]="figure.label"
           [labelSuffix]="currency()"
           [value]="figure.value | localeCurrency:currency()"

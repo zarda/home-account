@@ -9,6 +9,9 @@
           [attr.aria-pressed]="selectedMonth() === snapshot.monthKey"
           (click)="select(snapshot.monthKey)"
         >
+          @if (selectedMonth() === snapshot.monthKey) {
+            <mat-icon>check</mat-icon>
+          }
           {{ monthLabel(snapshot.monthKey) }}
         </button>
       }

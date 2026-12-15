@@ -1349,8 +1349,10 @@ the failure happens
   forced colours keep is read by `npm run test:forced-colors` alone, which
   starts ChromeHeadless with `--force-high-contrast` over
   `focus-indicator.forced-colors.spec.ts` (a focused Material button of
-  each kind, and the sidebar's links), and which CI does not run. No pass
-  renders a page in forced colours.
+  each kind, a resting filled button's outline, the sidebar's links and a
+  narrow toggle row's band) and `state-cues.forced-colors.spec.ts` (a
+  pinned answer's pin, a chosen month, a chosen period and a saved row),
+  and which CI does not run. No pass renders a page in forced colours.
 - **What a screen reader speaks.** The specs compute a name or a
   description (`accessibleName`, `accessibleDescription`) and axe judges
   them, and what a page announces is read off `LiveAnnouncer`. No run
@@ -1480,7 +1482,7 @@ close:
 | The Undo notice on a phone: a focused control kept clear of it, its lift over the bottom nav, the last row's room | measured in Karma's window, the safe area set by hand; the landing clear of the notice at 375 by 812 in a driven journey; the notice above the tab bar in Mobile Safari and in the app's web view on the simulator; WebKit's order of its own scroll into view and `focusin` in no run | `notification.service.spec.ts`, `main-layout.component.spec.ts`, [e2e.md](e2e.md) journey 127, D3 and D4, above |
 | A service worker's message against the idle task | a stand-in worker in the spec; a message dispatched on an armed page in a driven journey (diagnostic-grade); a real worker against a real idle callback in no run | `app.config.spec.ts`, [e2e.md](e2e.md) journey 131, above |
 | A notification booked on a device: the re-booked reminder, the recap nudge | the real sweep over stored rules with the plugin a spy; the pending request, the banner and its tap on the native build on the simulator; the re-booked words in a new language on a device in no run (#560) | `reminder.service.smoke.spec.ts`, [e2e.md](e2e.md) D4, above |
-| Forced colours | a local lane over the focused button and the sidebar's links, which CI does not run | `npm run test:forced-colors`, above |
+| Forced colours | a local lane over the buttons, the sidebar's links, a narrow toggle row and the four state cues, which CI does not run | `npm run test:forced-colors`, above |
 | What a screen reader speaks | nothing listens: names and descriptions are computed, announcements read off `LiveAnnouncer`; the simulator has no VoiceOver | above |
 | A real pointer: a hover fill, `:focus-visible` after a mouse press, focus while the file picker is open | `:hover` rules read from the stylesheet and measured; the focus hand-offs with dispatched presses; the upload area's hover under the in-app browser's pointer in a driven journey; the step header after a mouse press, and an open file picker, in no run | `painted-contrast.ts`, `import-wizard.component.spec.ts`, `file-dropzone.component.spec.ts`, [e2e.md](e2e.md) journey 126, above |
 | A key the operating system sends | dispatched `KeyboardEvent`s, a held key's repeat among them; the keys the in-app browser can send, Cmd+Z and `n` among them, in driven journeys; a held key and an input method's composition in no run | [e2e.md](e2e.md) journeys 127, 129 and 131, above |

@@ -58,6 +58,8 @@ import { MAX_RECEIPTS_PER_TRANSACTION } from '../../../core/services/storage.ser
 import { Transaction, Category, Goal, User } from '../../../models';
 import {
   AUDIT_SCHEMES,
+  type ActionRowLook,
+  actionRowLook,
   FakeNotice,
   GLYPH_PROBE_COLOURS,
   accessibleName,
@@ -74,10 +76,13 @@ import {
   eachOptionState,
   echoKey,
   echoTranslation,
+  expectGlyphInIconSlot,
   expectGlyphSquare,
   expectIconCentred,
   expectIconHeld,
   expectPainted,
+  expectSharedRow,
+  expectStacked,
   expectTapsWithin,
   expectToken,
   holdsShownWords,
@@ -87,19 +92,24 @@ import {
   overflowOf,
   paintedBackground,
   paintedColor,
+  phoneStackRule,
   placeholderWidthPx,
   ratio,
+  readDialogActions,
   runAxe,
   settleAnimations,
   shownRuns,
+  stackedLook,
   summarizeViolations,
   tokenValue,
   withScheme,
+  withAppCascade,
   withTheme,
   provideNoMotion,
 } from '../../../core/services/testing';
 import type { Rgb } from '../../../core/utils/color-contrast.utils';
 import { ThemeService } from '../../../core/services/theme.service';
+import { dialogSize } from '../../../core/config/dialog.config';
 import { CategoryGlyphPipe } from '../../../shared/pipes/category-glyph.pipe';
 
 const renderExpenseCategory = createCategory({ id: 'food', type: 'expense', name: 'food' });
@@ -3467,6 +3477,40 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     expect(submit().querySelector('mat-icon')?.textContent?.trim()).toBe('save');
   });
 
+  describe('the submit button', () => {
+    for (const mode of ['add', 'edit'] as const) {
+      const words = mode === 'add' ? 'transactions.addTransaction' : 'transactions.saveChanges';
+      const data = mode === 'add'
+        ? { mode } as const
+        : { mode, transaction: createTransaction({ description: 'Coffee', amount: 4.5 }) } as const;
+
+      for (const scale of [1, 1.3]) {
+        it(`holds its ${mode} glyph in the icon slot, level with its words, at text size ${scale}`, () => {
+          render(data);
+          if (scale === 1.3) atExtraLarge(fixture);
+          expectGlyphInIconSlot(el(), submit(), `${mode} submit at ${scale}`);
+        });
+      }
+
+      it(`names the ${mode} button by its words alone`, () => {
+        render(data);
+        expect(accessibleName(submit())).toBe(words);
+      });
+
+      it(`shows no glyph while the ${mode} save runs, the spinner first in the label`, () => {
+        render(data);
+        component.isSubmitting.set(true);
+        fixture.detectChanges();
+
+        const label = submit().querySelector('.mdc-button__label') as HTMLElement;
+        const spinner = submit().querySelector('mat-spinner') as HTMLElement;
+        expect(submit().querySelector('mat-icon')).toBeNull();
+        expect(spinner.parentElement).toBe(label);
+        expect(label.firstElementChild).toBe(spinner);
+      });
+    }
+  });
+
   it('fills the fields from the transaction it is editing', () => {
     render({
       mode: 'edit',
@@ -3880,17 +3924,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     let notifications: jasmine.SpyObj<NotificationService>;
     let issue: () => void;
     let land: () => void;
-    let dialogRules: HTMLStyleElement;
-
     const cancel = () => el().querySelector('.cancel-button') as HTMLButtonElement;
-
-    beforeEach(() => {
-      dialogRules = document.createElement('style');
-      dialogRules.textContent = 'mat-dialog-actions.mat-mdc-dialog-actions { flex-wrap: wrap; box-sizing: border-box; }';
-      document.body.appendChild(dialogRules);
-    });
-
-    afterEach(() => dialogRules.remove());
 
     /**
      * The form, filled, in en's words. Its write is held the way the service
@@ -4108,29 +4142,223 @@ describe('TransactionFormComponent, through its own template, its note lens and 
       expect(announcer.announce).not.toHaveBeenCalled();
     });
 
-    for (const locale of ['en', 'ja', 'tc'] as const) {
-      it(`keeps the waiting words whole inside the actions row of a 320 px dialog, in ${locale}`, () => {
-        open(false, { mode: 'add' }, locale);
-        const host = el();
-        host.style.display = 'block';
-        host.style.width = '320px';
-        host.style.fontFamily = "Verdana, 'DejaVu Sans', sans-serif";
-        host.style.setProperty('--mat-sys-label-large-font', "Verdana, 'DejaVu Sans', sans-serif");
-        press(submit());
-        issueWrite();
+  });
 
-        const row = (host.querySelector('mat-dialog-actions') as HTMLElement).getBoundingClientRect();
-        expect(submit().textContent?.trim()).toBe(catalogTranslator(locale, { strict: true })('common.savingWaiting'));
-        for (const button of [cancel(), submit()]) {
-          const box = button.getBoundingClientRect();
-          expect(box.left).withContext(`${button.textContent?.trim()}: left, px`).toBeGreaterThanOrEqual(row.left + 24 - 0.5);
-          expect(box.right).withContext(`${button.textContent?.trim()}: right, px`).toBeLessThanOrEqual(row.right - 24 + 0.5);
-          const words = (button.querySelector('.mdc-button__label') as HTMLElement).getBoundingClientRect();
-          expect(words.left).withContext(`${button.textContent?.trim()}: words' left, px`).toBeGreaterThanOrEqual(box.left);
-          expect(words.right).withContext(`${button.textContent?.trim()}: words' right, px`).toBeLessThanOrEqual(box.right);
-          expect(words.top).withContext(`${button.textContent?.trim()}: words' top, px`).toBeGreaterThanOrEqual(box.top);
-          expect(words.bottom).withContext(`${button.textContent?.trim()}: words' bottom, px`).toBeLessThanOrEqual(box.bottom);
-        }
+  describe('its action row, opened as a dialog: the row every form has', () => {
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+    const ROUND = 1;
+    const edit = () => ({
+      mode: 'edit' as const,
+      transaction: createTransaction({ description: 'Coffee', amount: 4.5, categoryId: 'food' }),
+    });
+
+    function pinFace(container: HTMLElement): void {
+      container.style.fontFamily = FACE;
+      container.style.setProperty('--mat-sys-label-large-font', FACE);
+    }
+
+    function buttonsOf(look: ActionRowLook): HTMLElement[] {
+      return Array.from(look.row.querySelectorAll<HTMLElement>('.mat-mdc-button-base'));
+    }
+
+    /**
+     * Material's own row, as the budget and goal forms stand in it: two
+     * buttons 40px tall, each as wide as its words, standing 8px apart at
+     * the row's end. Chrome names the end placement by another keyword than
+     * the one written, so the positions decide, not the string.
+     */
+    function expectWordWideAtEnd(look: ActionRowLook, name: string): void {
+      expect(look.buttons.map(button => button.kind)).withContext(`${name}: Cancel stroked, the submit filled`).toEqual(['stroked', 'filled']);
+      for (const button of look.buttons) {
+        expect(button.height).withContext(`${name}: ${button.text}'s height`).toBeCloseTo(40, 0);
+        expect(button.width).withContext(`${name}: ${button.text} is narrower than the row`).toBeLessThan(look.contentWidth - ROUND);
+      }
+      const [cancel, submit] = look.buttons;
+      expect(submit.start + submit.width).withContext(`${name}: the submit's end edge on the row's end`).toBeCloseTo(look.contentWidth, 0);
+      expect(cancel.start).withContext(`${name}: the pair leaves the row's start empty`).toBeGreaterThan(ROUND);
+      expect(submit.start - (cancel.start + cancel.width)).withContext(`${name}: the space between the two`).toBeCloseTo(8, 0);
+      expect(cancel.top).withContext(`${name}: the two on one line`).toBeCloseTo(submit.top, 0);
+    }
+
+    function expectTouchTargets(look: ActionRowLook, name: string): void {
+      for (const button of buttonsOf(look)) {
+        const target = button.querySelector('.mat-mdc-button-touch-target') as HTMLElement | null;
+        expect(target).withContext(`${name}: ${button.textContent?.trim()} has a touch target`).not.toBeNull();
+        expect(target?.getBoundingClientRect().height).withContext(`${name}: ${button.textContent?.trim()}'s touch target`).toBeCloseTo(48, 0);
+      }
+    }
+
+    /** How far a button's content runs past its box, Material's touch target, which overhangs on purpose, left out. */
+    function overflow(button: HTMLElement): { across: number; below: number } {
+      const target = button.querySelector('.mat-mdc-button-touch-target') as HTMLElement | null;
+      const display = target?.style.display ?? '';
+      if (target) target.style.display = 'none';
+      try {
+        return { across: button.scrollWidth - button.clientWidth, below: button.scrollHeight - button.clientHeight };
+      } finally {
+        if (target) target.style.display = display;
+      }
+    }
+
+    function expectHeldWithin(look: ActionRowLook, name: string, words?: string): void {
+      const submit = look.row.querySelector('.submit-button') as HTMLElement;
+      const box = submit.getBoundingClientRect();
+      const spinner = submit.querySelector('mat-spinner') as HTMLElement | null;
+      expect(spinner).withContext(`${name}: the submit shows its spinner`).not.toBeNull();
+      const drawn = spinner!.getBoundingClientRect();
+      expect(drawn.left).withContext(`${name}: the spinner's left`).toBeGreaterThanOrEqual(box.left - 0.5);
+      expect(drawn.right).withContext(`${name}: the spinner's right`).toBeLessThanOrEqual(box.right + 0.5);
+      if (words !== undefined) {
+        expect(submit.textContent?.trim()).withContext(`${name}: the waiting words`).toBe(words);
+      }
+      const { across, below } = overflow(submit);
+      expect(across).withContext(`${name}: the submit's content across`).toBeLessThanOrEqual(0);
+      expect(below).withContext(`${name}: the submit's content below`).toBeLessThanOrEqual(0);
+    }
+
+    /** The phone rule laid inline on the row while `read` runs, as `stackedLook` lays it, then taken away. */
+    function underPhoneRule(row: HTMLElement, read: () => void): void {
+      const rule = phoneStackRule();
+      expect(rule).withContext('the phone rule').toBeDefined();
+      expect(row.matches(rule!.selectorText)).withContext('the phone rule takes the row').toBeTrue();
+      const before = row.style.cssText;
+      row.style.cssText = rule!.style.cssText;
+      try {
+        read();
+      } finally {
+        row.style.cssText = before;
+      }
+    }
+
+    for (const [mode, data] of [
+      ['adding', () => ({ mode: 'add' as const })],
+      ['editing', edit],
+    ] as const) {
+      it(`gives its actions the shared row, Material's 40px buttons each as wide as its words at the row's end, ${mode}`, async () => {
+        await readDialogActions(TransactionFormComponent, { ...dialogSize('form'), data: data() }, container => {
+          pinFace(container);
+          const look = actionRowLook(container);
+          expectSharedRow(look, `the transaction form, ${mode}`);
+          expectWordWideAtEnd(look, `the transaction form, ${mode}`);
+          expectTouchTargets(look, `the transaction form, ${mode}`);
+        });
+      });
+
+      it(`stacks its two actions on one edge under the phone rule, Cancel first, ${mode}`, async () => {
+        await readDialogActions(TransactionFormComponent, { ...dialogSize('form'), data: data() }, container => {
+          pinFace(container);
+          const look = stackedLook(container);
+          expectStacked(look, `the transaction form, ${mode}`);
+          expect(look.buttons.map(button => button.kind)).withContext('Cancel above, the submit below').toEqual(['stroked', 'filled']);
+          expectTouchTargets(look, `the transaction form stacked, ${mode}`);
+        });
+      });
+    }
+
+    it("holds what the budget and goal forms' cases hold, through the same helpers (the shared padding, a stroked way out and the same stack), and beyond them Material's 40px height and the row's end", async () => {
+      await readDialogActions(TransactionFormComponent, { ...dialogSize('form'), data: { mode: 'add' } }, container => {
+        pinFace(container);
+        const look = actionRowLook(container);
+        const stacked = stackedLook(container);
+        expectSharedRow(look, 'the transaction form');
+        expect(look.flexDirection).withContext("the row's direction").toBe('row');
+        expect(look.buttons[0].kind).withContext('its way out').toBe('stroked');
+        expectStacked(stacked, 'the transaction form');
+        expectWordWideAtEnd(look, 'the transaction form');
+      });
+    });
+
+    it('keeps the shared row while it submits, the spinner held inside the submit', async () => {
+      await readDialogActions(
+        TransactionFormComponent,
+        { ...dialogSize('form'), data: { mode: 'add' } },
+        container => {
+          pinFace(container);
+          const look = actionRowLook(container);
+          expectSharedRow(look, 'submitting');
+          expectWordWideAtEnd(look, 'submitting');
+          expectHeldWithin(look, 'submitting');
+        },
+        instance => instance.isSubmitting.set(true)
+      );
+    });
+
+    /**
+     * The waiting words each catalog gives the submit, and whether, at 320px
+     * under the phone rule, they still sit on one line in Material's 40px
+     * button. en's run to two lines there, and the button grows to hold
+     * them, as the app lets every Material button do.
+     */
+    const WAITING_AT_320 = { en: 'two lines', ja: 'one line', tc: 'one line' } as const;
+
+    function waitForConnection(instance: TransactionFormComponent): void {
+      instance.isSubmitting.set(true);
+      (instance as unknown as { issued: WritableSignal<boolean> }).issued.set(true);
+    }
+
+    function expectWordsInside(look: ActionRowLook, name: string): void {
+      for (const button of buttonsOf(look)) {
+        const label = button.textContent?.trim();
+        const box = button.getBoundingClientRect();
+        const words = (button.querySelector('.mdc-button__label') as HTMLElement).getBoundingClientRect();
+        expect(words.left).withContext(`${name}: ${label}: words' left, px`).toBeGreaterThanOrEqual(box.left);
+        expect(words.right).withContext(`${name}: ${label}: words' right, px`).toBeLessThanOrEqual(box.right);
+        expect(words.top).withContext(`${name}: ${label}: words' top, px`).toBeGreaterThanOrEqual(box.top);
+        expect(words.bottom).withContext(`${name}: ${label}: words' bottom, px`).toBeLessThanOrEqual(box.bottom);
+      }
+    }
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`keeps the shared row while it waits for a connection, the spinner and the waiting words held inside the submit, in ${locale}`, async () => {
+        TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+        online.set(false);
+        const words = catalogTranslator(locale, { strict: true })('common.savingWaiting');
+
+        await readDialogActions(
+          TransactionFormComponent,
+          { ...dialogSize('form'), data: { mode: 'add' } },
+          container => {
+            pinFace(container);
+            const look = actionRowLook(container);
+            expectSharedRow(look, `waiting, ${locale}`);
+            expectWordWideAtEnd(look, `waiting, ${locale}`);
+            expectHeldWithin(look, `waiting, ${locale}`, words);
+            expectWordsInside(look, `waiting, ${locale}`);
+          },
+          waitForConnection
+        );
+      });
+
+      const lines = WAITING_AT_320[locale];
+      it(`keeps the waiting words whole inside the stacked actions of a 320px dialog, on ${lines} in ${locale}: ${
+        lines === 'one line' ? "both buttons Material's 40px" : 'Close 40px, the submit grown past 40px to hold them'
+      }`, async () => {
+        TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+        online.set(false);
+        const words = catalogTranslator(locale, { strict: true })('common.savingWaiting');
+
+        await readDialogActions(
+          TransactionFormComponent,
+          { width: '320px', data: { mode: 'add' } },
+          container => {
+            pinFace(container);
+            const name = `waiting at 320px, ${locale}`;
+            expectStacked(stackedLook(container), name);
+            underPhoneRule(actionRowLook(container).row, () => {
+              const stacked = actionRowLook(container);
+              const [close, submit] = stacked.buttons;
+              expect(close.height).withContext(`${name}: ${close.text}'s height`).toBeCloseTo(40, 0);
+              if (lines === 'one line') {
+                expect(submit.height).withContext(`${name}: ${submit.text}'s height`).toBeCloseTo(40, 0);
+              } else {
+                expect(submit.height).withContext(`${name}: ${submit.text} grows to hold two lines`).toBeGreaterThan(40 + 0.5);
+              }
+              expectHeldWithin(stacked, name, words);
+              expectWordsInside(stacked, name);
+            });
+          },
+          waitForConnection
+        );
       });
     }
   });
@@ -5027,36 +5255,6 @@ describe('TransactionFormComponent, through its own template, its note lens and 
       probe.remove();
       const mix = (i: 0 | 1 | 2) => Math.round(rgb[i] * alpha + fill[i] * (1 - alpha));
       return [mix(0), mix(1), mix(2)];
-    }
-
-    /**
-     * Runs `fn` with the global stylesheet where the app has it: first in
-     * <head>, ahead of every component stylesheet Angular appends there.
-     * Karma links it at the end of <body> instead, after them, so on its own
-     * a styles.scss rule wins every tie with a Material component's rule that
-     * it loses in the app. The sheet's parsed rules are copied into a <style>
-     * at the head of <head>, which applies at once, and the link is disabled
-     * until `fn` returns.
-     */
-    function withAppCascade(fn: () => void): void {
-      const link = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'))
-        .find(node => new URL(node.href).pathname.endsWith('/styles.css'));
-      if (!link?.sheet) throw new Error('the global stylesheet is not linked');
-      const sheet = link.sheet;
-      const copy = document.createElement('style');
-      copy.textContent = Array.from(sheet.cssRules, rule => rule.cssText).join('\n');
-      document.head.prepend(copy);
-      if (copy.sheet?.cssRules.length !== sheet.cssRules.length) {
-        copy.remove();
-        throw new Error('the global stylesheet did not copy rule for rule');
-      }
-      sheet.disabled = true;
-      try {
-        fn();
-      } finally {
-        sheet.disabled = false;
-        copy.remove();
-      }
     }
 
     /** Renders the form on the dialog with a category of each probe colour on the expense side. */

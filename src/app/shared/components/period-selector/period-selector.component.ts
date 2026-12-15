@@ -5,6 +5,8 @@ import {
   ElementRef,
   Injector,
   ViewChild,
+  afterNextRender,
+  afterRenderEffect,
   computed,
   inject,
   input,
@@ -126,6 +128,75 @@ export class PeriodSelectorComponent {
 
   /** The calendar button, whose menu offers the month and year pickers. */
   private readonly menuTrigger = viewChild(MatMenuTrigger);
+
+  /** The strip the quick ranges scroll sideways in when they are wider than the row. */
+  private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
+
+  constructor() {
+    this.followChoice();
+    afterNextRender(() => this.followBoxChanges());
+  }
+
+  /**
+   * Re-runs the reveal after each render that follows a change of
+   * `selectedPeriod` or `isCustomPeriod`, the two signals that decide which
+   * segment is checked, and once on arrival.
+   */
+  private followChoice(): void {
+    afterRenderEffect(() => {
+      this.selectedPeriod();
+      this.isCustomPeriod();
+      this.keepChosenInView();
+    });
+  }
+
+  /**
+   * Re-runs the reveal whenever the strip's box, the group's or a segment's
+   * changes size: a late face, a rotation, the labels swapping at the
+   * breakpoint, a new text size, and the chosen segment widening while
+   * Material eases its tick's room in (150ms after a 45ms delay with motion
+   * on), which a read straight after the choice cannot see. The segments are
+   * watched as well as the group because a choice moves the tick from one
+   * segment to another, so the group can keep its width while the chosen
+   * segment's edges move. Setting `scrollLeft` changes no box, so the
+   * observer cannot feed itself.
+   *
+   * Built in the render hook, so never on the server; it is disconnected
+   * with the component.
+   */
+  private followBoxChanges(): void {
+    const strip = this.scroller()?.nativeElement;
+    if (!strip || typeof ResizeObserver !== 'function') return;
+    const observer = new ResizeObserver(() => this.keepChosenInView());
+    observer.observe(strip);
+    strip.querySelectorAll<HTMLElement>('.period-toggle, mat-button-toggle').forEach(node => observer.observe(node));
+    this.destroyRef.onDestroy(() => observer.disconnect());
+  }
+
+  /**
+   * Scrolls the strip by its own `scrollLeft`, never the page, just far
+   * enough that the chosen segment is whole inside it; a segment wider than
+   * the strip is shown from its start. Nothing moves when a custom period is
+   * chosen (no segment is checked) or when the strip fits. Boxes are read
+   * against the strip's visible edges and moved by their difference, which
+   * holds in either writing direction.
+   */
+  private keepChosenInView(): void {
+    const strip = this.scroller()?.nativeElement;
+    const chosen = strip?.querySelector<HTMLElement>('.mat-button-toggle-checked');
+    if (!strip || !chosen || strip.scrollWidth <= strip.clientWidth) return;
+    const box = strip.getBoundingClientRect();
+    const start = box.left + strip.clientLeft;
+    const end = start + strip.clientWidth;
+    const segment = chosen.getBoundingClientRect();
+    if (segment.width > strip.clientWidth) {
+      strip.scrollLeft += getComputedStyle(strip).direction === 'rtl' ? segment.right - end : segment.left - start;
+    } else if (segment.left < start) {
+      strip.scrollLeft += segment.left - start;
+    } else if (segment.right > end) {
+      strip.scrollLeft += segment.right - end;
+    }
+  }
 
   onToggleChange(option: PeriodOption): void {
     this.customPeriod.set(null);

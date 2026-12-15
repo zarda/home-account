@@ -92,6 +92,12 @@ const DOC = 'docs/accessibility.md';
 /** WCAG 2.1 thresholds. */
 const AA_NORMAL = 4.5;
 
+/** WCAG 2.1 1.4.11's floor for the edge of a component. */
+const NON_TEXT = 3;
+
+/** The two modes whose borders are held at NON_TEXT; the default palettes keep their hairlines. */
+const EDGE_MODES = ['light-hc', 'dark-hc'];
+
 /**
  * The four palettes the app can render, each as the cascade order of the
  * blocks that build it. `.dark-theme.high-contrast` outranks `.high-contrast`
@@ -305,6 +311,29 @@ const PAIRS = [
     bg: '--surface-subtle',
     why: "the dashboard budget widget's percentage once a budget is over its limit",
   },
+];
+
+/**
+ * Edges high contrast draws, each held at 3:1 on every surface it can bound,
+ * in the two high-contrast modes only. The default palettes keep their
+ * hairlines, which EXEMPT records, so these rows are scored apart from PAIRS.
+ */
+export const HIGH_CONTRAST_EDGES = [
+  { fg: '--border-primary', bg: '--surface-card', why: 'the hairline that divides rows and outlines inputs, on a card, in high contrast' },
+  { fg: '--border-primary', bg: '--surface-background', why: 'the hairline that divides rows and outlines inputs, on the page, in high contrast' },
+  { fg: '--border-primary', bg: '--surface-muted', why: 'the hairline that divides rows and outlines inputs, on a nested chip or stat tile, in high contrast' },
+  { fg: '--border-primary', bg: '--surface-strong', why: 'the hairline that divides rows and outlines inputs, on a badge or a pressed control, in high contrast' },
+  { fg: '--border-primary', bg: '--surface-hover', why: 'the hairline that divides rows and outlines inputs, on a hovered row, in high contrast' },
+  { fg: '--border-secondary', bg: '--surface-card', why: 'the quieter edge of a chip, a tile and a nested panel, on a card, in high contrast' },
+  { fg: '--border-secondary', bg: '--surface-background', why: 'the quieter edge of a chip, a tile and a nested panel, on the page, in high contrast' },
+  { fg: '--border-secondary', bg: '--surface-muted', why: 'the quieter edge of a chip, a tile and a nested panel, on a nested chip or stat tile, in high contrast' },
+  { fg: '--border-secondary', bg: '--surface-strong', why: 'the quieter edge of a chip, a tile and a nested panel, on a badge or a pressed control, in high contrast' },
+  { fg: '--border-secondary', bg: '--surface-hover', why: 'the quieter edge of a chip, a tile and a nested panel, on a hovered row, in high contrast' },
+  { fg: '--border-strong', bg: '--surface-card', why: 'the hover outline and the dashed edge of a control, on a card, in high contrast' },
+  { fg: '--border-strong', bg: '--surface-background', why: 'the hover outline and the dashed edge of a control, on the page, in high contrast' },
+  { fg: '--border-strong', bg: '--surface-muted', why: 'the hover outline and the dashed edge of a control, on a nested chip or stat tile, in high contrast' },
+  { fg: '--border-strong', bg: '--surface-strong', why: 'the hover outline and the dashed edge of a control, on a badge or a pressed control, in high contrast' },
+  { fg: '--border-strong', bg: '--surface-hover', why: 'the hover outline and the dashed edge of a control, on a hovered row, in high contrast' },
 ];
 
 /** Pairs recorded and not scored, each with the reason it is not a rule. */
@@ -560,14 +589,33 @@ export function findingsFor(pairs, knownFailures, resolved) {
   return { findings, scored };
 }
 
+/** The edge table scored at 3:1 in the high-contrast palettes among `resolved`, and no other. */
+export function edgeFindings(resolved, rows = HIGH_CONTRAST_EDGES) {
+  const modes = Object.fromEntries(EDGE_MODES.filter(mode => mode in resolved).map(mode => [mode, resolved[mode]]));
+  return findingsFor(
+    rows.map(row => ({ ...row, threshold: NON_TEXT })),
+    [],
+    modes
+  );
+}
+
 function run() {
   const source = readFileSync(STYLESHEET, 'utf8');
-  const { findings, scored } = findingsFor(PAIRS, KNOWN_FAILURES, palettes(source));
+  const resolved = palettes(source);
+  const main = findingsFor(PAIRS, KNOWN_FAILURES, resolved);
+  const edges = edgeFindings(resolved);
+  const findings = [...main.findings, ...edges.findings];
+  const scored = main.scored;
 
   console.log(
     `Scored ${scored} colour pairings across ${Object.keys(MODES).length} rendered modes ` +
       `(${PAIRS.length} required, ${KNOWN_FAILURES.length} frozen, ${EXEMPT.length} exempt, ` +
       `${Object.keys(NOT_PAINTED).length} tokens painted only as fills).`
+  );
+
+  console.log(
+    `Scored ${edges.scored} high-contrast edge pairings (${HIGH_CONTRAST_EDGES.length} edges on surfaces, ` +
+      `in ${EDGE_MODES.join(' and ')} only) at ${NON_TEXT}:1.`
   );
 
   if (findings.length > 0) {
@@ -719,6 +767,45 @@ function selfTest() {
     'the loop scores a frozen row only in the modes it names a floor for',
     findingsFor([], [frozen], { light: on('#777777'), dark: on('#888888') }).scored,
     1
+  );
+
+  const edge = { fg: '--edge', bg: '--bg', why: 'a fixture edge for the table' };
+  const edgeOn = colour => [{ '--edge': colour, '--bg': '#ffffff' }];
+  check('the edge fixture is under 3:1 on white', contrastRatio('#9ca3af', '#ffffff'), 2.54);
+  check(
+    'an edge under 3:1 on the card is a finding in a high-contrast mode only',
+    texts(edgeFindings({ 'light-hc': edgeOn('#9ca3af'), light: edgeOn('#9ca3af') }, [edge])),
+    ['light-hc: #9ca3af on #ffffff is 2.54:1, under 3:1 — a fixture edge for the table']
+  );
+  check(
+    'an edge that clears 3:1 is no finding in a high-contrast mode',
+    texts(edgeFindings({ 'light-hc': edgeOn('#7a8290') }, [edge])),
+    []
+  );
+  check(
+    'the production edge table scores nothing in light or dark',
+    edgeFindings({ light: edgeOn('#9ca3af'), dark: edgeOn('#9ca3af') }).scored,
+    0
+  );
+  check(
+    'a high-contrast edge row that names an unknown token is a finding',
+    texts(edgeFindings({ 'light-hc': edgeOn('#7a8290') }, [{ ...edge, fg: '--nope' }])),
+    ['light-hc: --nope is not declared']
+  );
+  check(
+    'every edge row carries a reason',
+    HIGH_CONTRAST_EDGES.filter(row => !row.why || row.why.length < 15),
+    []
+  );
+  check(
+    'the edge table names each border on each of five surfaces',
+    HIGH_CONTRAST_EDGES.length,
+    15
+  );
+  check(
+    'no edge row is also scored or exempt under the same name',
+    HIGH_CONTRAST_EDGES.map(pairKey).filter(key => scoredPairs.has(key)),
+    []
   );
 
   let failed = 0;

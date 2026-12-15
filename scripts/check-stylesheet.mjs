@@ -82,7 +82,6 @@ const RECORDED = String.raw`
 .-mt-2
 .\!h-12
 .\!min-w-0
-.\!pb-4
 .\!px-6
 .\!py-4
 .\!w-12
@@ -119,7 +118,6 @@ const RECORDED = String.raw`
 .font-semibold
 .gap-1\.5
 .gap-2
-.gap-3
 .gap-4
 .grid
 .grow
@@ -149,7 +147,6 @@ const RECORDED = String.raw`
 .mt-1
 .mt-2
 .mt-4
-.mt-6
 .opacity-80
 .outline
 .p-4

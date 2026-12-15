@@ -206,6 +206,15 @@ describe('the stylesheet', () => {
       )
       .toEqual([]);
   });
+
+  it('holds no rule whose selector names elevation-card', () => {
+    const selectors = styleRules().map(({ rule }) => rule.selectorText);
+
+    expect(selectors.some(selector => selector === '.text-fg-disabled'))
+      .withContext('the Tailwind sheet is read: a safelisted alias is in it')
+      .toBeTrue();
+    expect(selectors.filter(selector => /elevation-card/.test(selector))).toEqual([]);
+  });
 });
 
 describe('the dialog size variables', () => {

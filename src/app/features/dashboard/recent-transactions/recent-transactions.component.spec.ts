@@ -19,6 +19,7 @@ import {
   accessibleName,
   catalogTranslator,
   createUser,
+  expectEdgeFirmInHighContrast,
   expectOneRule,
   expectPainted,
   headingOutline,
@@ -253,6 +254,20 @@ describe('RecentTransactionsComponent', () => {
     const txn = { date: new Date(2026, 0, 5) } as unknown as Transaction;
     component.onTransactionClick(txn);
     expect(navSpy).toHaveBeenCalledWith(['/transactions'], { queryParams: { date: '2026-01-05' } });
+  });
+
+  describe('the divider between rows', () => {
+    it('is the border token: 3:1 on the card in both high-contrast palettes, as it was in light and dark', () => {
+      fixture.componentRef.setInput('transactions', [
+        { id: 't1', description: 'Dinner', amount: 5, currency: 'USD', type: 'expense', categoryId: 'c1', date: Timestamp.now() } as Transaction,
+        { id: 't2', description: 'Coffee', amount: 3, currency: 'USD', type: 'expense', categoryId: 'c1', date: Timestamp.now() } as Transaction,
+      ]);
+      fixture.detectChanges();
+
+      const dividers = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.divider');
+      expect(dividers.length).withContext('one divider between two rows').toBe(1);
+      expectEdgeFirmInHighContrast(dividers[0], 'background-color', 'the divider between the rows');
+    });
   });
 
   describe('colours', () => {

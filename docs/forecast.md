@@ -27,6 +27,39 @@ that pretended to be a balance would be an invented number. What the
 schedule honestly knows is the *direction and size of upcoming change*, so
 that is what the chart shows, and the on-page note says so.
 
+## The chart as text
+
+The canvas is an image named by the tab's own words: `role="img"` and
+`aria-label` from `reports.forecast` (*Cash-flow Forecast*), since its card
+has no heading and none was added. Under it stands the shared
+`app-chart-data-table`: a text button, *Show as table*, closed at first,
+that opens the chart's points as a real table and turns to *Hide table*
+([ADR 0249](ADR/0249-a-chart-has-a-name-a-table-of-its-points-and-a-second-cue-for-each-series.md); [accessibility.md](accessibility.md#a-chart-reads-as-text)).
+
+- **The caption** is the canvas's name, *Cash-flow Forecast*.
+- **The columns** are *Date* (`common.date`), *Actuals to date* and
+  *Projected change*, the series' own names.
+- **The rows** are the chart's points, one per bucket, up to the 200 of
+  [Granularity](#granularity), each headed by the axis's own date (the day
+  a bucket ends on) and holding the two running totals in the reader's
+  currency. A point a series has no value for is an empty cell: the actuals
+  after today, the projection before it.
+- **A long table scrolls inside its region.** The table stands in a box at
+  most `20rem` tall that scrolls both ways; once it overflows, the box is a
+  scroll region named by the caption and a tab stop the arrow keys scroll,
+  so 200 rows never lengthen the page.
+- **It follows the chart.** The rows are built from the same series and
+  labels the chart reads (`tableRows` beside `chartData`), so a horizon
+  change from 30 to 90 days, or a new period, rebuilds both.
+
+`forecast.component.spec.ts`, *its points as a table*, holds the disclosure
+under the chart and closed, the caption and the column heads, one row per
+point against the chart's labels and series with the empty cells, and the
+rows rebuilt on a horizon change; *names its canvas an image by the
+Forecast's own words, the card having no heading* holds the name.
+`chart-data-table.component.spec.ts` holds the 200-row table as a named tab
+stop.
+
 ## The seam rules
 
 - Occurrences **on or before today are dropped** from the projection. The

@@ -11,7 +11,15 @@ import { ReceiptTranslationService } from '../../../core/services/receipt-transl
 import { TranslationService } from '../../../core/services/translation.service';
 import { NoteTranslation } from '../../../core/services/llm-provider.interface';
 import { createTransaction } from '../../../core/services/testing/test-data';
-import { catalogTranslator, provideNoMotion } from '../../../core/services/testing';
+import {
+  catalogTranslator,
+  provideNoMotion,
+  actionRowLook,
+  expectSharedRow,
+  expectStacked,
+  readDialogActions,
+  stackedLook,
+} from '../../../core/services/testing';
 import { Transaction } from '../../../models';
 import { dialogSize } from '../../../core/config/dialog.config';
 
@@ -521,6 +529,15 @@ describe('ReceiptViewerDialogComponent', () => {
         ...dialogSize('viewer'),
         data,
       });
+    });
+  });
+
+  it("gives its actions the shared row, and stacks its link and Close on one edge under the phone rule", async () => {
+    await readDialogActions(ReceiptViewerDialogComponent, { data: { transaction: twoImages() } }, container => {
+      const look = actionRowLook(container);
+      expectSharedRow(look, 'the receipt viewer');
+      expect(look.buttons.map(button => button.kind)).withContext('a link and a button, both text').toEqual(['text', 'text']);
+      expectStacked(stackedLook(container), 'the receipt viewer');
     });
   });
 });

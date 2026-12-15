@@ -245,6 +245,12 @@ private focusAfterRetry(): void {
 }
 ```
 
+On the Analysis tab the body's first control is the *Show as table* button
+under Spending Analysis's trend, so focus lands there once the read lands;
+before that button, the body held no control and focus went to the tab's
+label. `failed-reads.spec.ts` holds it, *hands focus to the analysis's table
+toggle on Retry, the first control the body it loaded has* ([ADR 0249](ADR/0249-a-chart-has-a-name-a-table-of-its-points-and-a-second-cue-for-each-series.md)).
+
 On the Monthly tab the answer turns on the table's width. The container of
 the *Monthly Details* table is a scroll region, with `tabindex="0"`, only
 while the table runs past it

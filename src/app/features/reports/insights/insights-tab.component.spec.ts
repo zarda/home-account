@@ -1133,7 +1133,7 @@ describe('InsightsTabComponent, with its cards and its recurring list drawn', ()
       fixture.detectChanges();
       const el = fixture.nativeElement as HTMLElement;
 
-      expect(el.querySelectorAll('app-insight-card mat-card').length).withContext('the cards drawn').toBe(5);
+      expect(el.querySelectorAll('app-insight-card > mat-card').length).withContext('the cards drawn').toBe(5);
       expect(el.querySelectorAll('app-recurring-list mat-card').length).withContext('the list drawn').toBe(1);
       const read = headingOutline(el).filter(line => line.startsWith('h2 ')).map(line => line.slice(3));
 

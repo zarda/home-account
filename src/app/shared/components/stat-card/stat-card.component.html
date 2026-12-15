@@ -1,4 +1,4 @@
-<div class="stat-card elevation-card">
+<mat-card class="stat-card" [appearance]="appearance()">
   @if (icon()) {
     <div class="stat-icon" [class]="'tone-' + tone()">
       <mat-icon>{{ icon() }}</mat-icon>
@@ -30,4 +30,4 @@
       }
     </div>
   }
-</div>
+</mat-card>

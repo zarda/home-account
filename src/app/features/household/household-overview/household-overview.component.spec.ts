@@ -27,8 +27,12 @@ import {
   createLocaleFormatStub,
   createTranslationStub,
   createUser,
+  expectEdgeFirmInHighContrast,
+  expectOneRule,
   provideNoMotion,
-  TranslationStub
+  rulesUnder,
+  TranslationStub,
+  underRule
 } from '../../../core/services/testing';
 import { TransactionRowComponent } from '../../../shared/components/transaction-row/transaction-row.component';
 import { FitTextRegistry } from '../../../shared/directives/fit-text.registry';
@@ -361,6 +365,20 @@ describe('HouseholdOverviewComponent', () => {
       expect((matcha.componentInstance as TransactionRowComponent).member()).toBe(sam);
       expect((pay.componentInstance as TransactionRowComponent).member()).toBe(alex);
       expect(matcha.nativeElement.querySelector('.row-meta app-member-chip')?.textContent).toContain('Sam Ito');
+    });
+  });
+
+  describe('its dividers', () => {
+    it('are the border token: 3:1 on the card in both high-contrast palettes, as they were in light and dark', () => {
+      answered();
+      render();
+
+      const lines = Array.from(element().querySelectorAll<HTMLElement>('.member-line'));
+      const rows = Array.from(element().querySelectorAll<HTMLElement>('.overview-row'));
+      expect(lines.length).withContext('two member lines').toBe(2);
+      expect(rows.length).withContext('three rows').toBe(3);
+      expectEdgeFirmInHighContrast(lines[1], 'border-block-start-color', 'the divider above the second member line');
+      expectEdgeFirmInHighContrast(rows[1], 'border-block-start-color', 'the divider above the second row');
     });
   });
 
@@ -706,6 +724,7 @@ describe('HouseholdOverviewComponent', () => {
   });
 
   describe('at a phone width', () => {
+    const PHONE = 'max-width: 599.98px';
     let host: HTMLElement;
 
     beforeEach(() => {
@@ -721,7 +740,7 @@ describe('HouseholdOverviewComponent', () => {
 
     afterEach(() => host.remove());
 
-    it('fits the period toggle in its strip, so the strip neither scrolls nor draws a scrollbar', () => {
+    it("fits the period toggle in its strip under the selector's phone rule, its chosen segment's tick and all, so the strip neither scrolls nor draws a scrollbar", async () => {
       const translation = TestBed.inject(TranslationService) as unknown as TranslationStub;
       const echo = translation.t;
       translation.t = (key, params) => PHONE_PERIOD_LABELS[key] ?? echo(key, params);
@@ -730,10 +749,22 @@ describe('HouseholdOverviewComponent', () => {
       render();
 
       const strip = element().querySelector('.period-toggle-scroller') as HTMLElement;
+      const segments = Array.from(strip.querySelectorAll<HTMLElement>('mat-button-toggle'));
+      const labels = Array.from(strip.querySelectorAll<HTMLElement>('.mat-button-toggle-label-content'));
       expect(strip.textContent).withContext('an echoed key in the strip').not.toContain('dashboard.');
       expect(strip.textContent).toContain(PHONE_PERIOD_LABELS['dashboard.lastMonthShort']);
-      expect(strip.scrollWidth).withContext('the toggle overflows its strip').toBeLessThanOrEqual(strip.clientWidth);
-      expect(strip.offsetHeight).withContext('the strip draws a horizontal scrollbar').toBe(strip.clientHeight);
+      expect(strip.querySelector('.mat-button-toggle-checked .mat-button-toggle-checkbox-wrapper'))
+        .withContext("the chosen segment's tick").not.toBeNull();
+      const labelRules = rulesUnder(PHONE, text => text.includes('.period-toggle') && text.includes('mat-button-toggle-label-content'));
+      const segmentRules = rulesUnder(PHONE, text => /\.period-toggle\b.*mat-button-toggle(?!-)/.test(text));
+      expectOneRule(labelRules);
+      expectOneRule(segmentRules);
+      await underRule(labelRules[0], labels, "the selector's phone rule for its labels", () =>
+        underRule(segmentRules[0], segments, "the selector's phone rule for its segments", () => {
+          expect(strip.scrollWidth).withContext('the toggle overflows its strip').toBeLessThanOrEqual(strip.clientWidth);
+          expect(strip.offsetHeight).withContext('the strip draws a horizontal scrollbar').toBe(strip.clientHeight);
+        })
+      );
     });
 
     it('keeps the heading, the period, every member line, every caption and every row inside the section', () => {

@@ -2,12 +2,15 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideNativeDateAdapter } from '@angular/material/core';
+import { MatDatepicker } from '@angular/material/datepicker';
 
 import { PeriodSelectorComponent } from './period-selector.component';
 import { TranslationService } from '../../../core/services/translation.service';
 import {
+  afterTwoFrames,
   atExtraLarge,
   catalogTranslationStub,
+  expectOneRule,
   pinToggleFace,
   provideNoMotion,
   rulesUnder,
@@ -106,42 +109,54 @@ describe('overflow guard: the period selector', () => {
       .toBeLessThanOrEqual(scroller().scrollWidth + 1);
   });
 
-  it('starts the selected segment\'s label as far in as every other segment\'s', async () => {
+  it("makes the chosen segment wider than its neighbours by its tick, and keeps its words whole", async () => {
     await setUp();
     fixture.detectChanges();
     const selector = fixture.debugElement.query(By.directive(PeriodSelectorComponent))
       .componentInstance as PeriodSelectorComponent;
+    const segments = () => Array.from(toggleGroup().querySelectorAll<HTMLElement>('mat-button-toggle'));
+    const widths = () => segments().map(segment => segment.getBoundingClientRect().width);
+
+    selector.onToggleChange('lastMonth');
+    fixture.detectChanges();
+    const unchosen = widths();
+    selector.onToggleChange('thisMonth');
+    fixture.detectChanges();
+    unchosen[1] = widths()[1];
 
     for (const option of ['thisMonth', 'last3Months'] as const) {
       selector.onToggleChange(option);
       fixture.detectChanges();
 
-      const segments = Array.from(toggleGroup().querySelectorAll<HTMLElement>('mat-button-toggle'));
-      const checked = segments.filter(segment => segment.classList.contains('mat-button-toggle-checked'));
+      const checked = segments().filter(segment => segment.classList.contains('mat-button-toggle-checked'));
       expect(checked.length).withContext(`one segment selected for ${option}`).toBe(1);
-      expect(checked[0]?.getAttribute('value')).withContext(`checked segment for ${option}`).toBe(option);
+      const chosen = checked[0];
+      if (!chosen) continue;
+      expect(chosen.getAttribute('value')).withContext(`checked segment for ${option}`).toBe(option);
+      const index = segments().indexOf(chosen);
 
-      /**
-       * The label's offset inside its own button, which sits inside the
-       * segment's divider border, so the dividers do not skew the comparison.
-       */
-      const inset = (segment: HTMLElement) => {
-        const button = segment.querySelector('.mat-button-toggle-button') as HTMLElement;
-        const label = segment.querySelector('.mat-button-toggle-label-content') as HTMLElement;
-        return {
-          padding: getComputedStyle(button).paddingInlineStart,
-          offset: label.getBoundingClientRect().left - button.getBoundingClientRect().left,
-        };
-      };
-      const unchecked = inset(segments.find(segment => !checked.includes(segment)) as HTMLElement);
-      for (const segment of segments) {
-        const name = `${option}: segment "${segment.textContent?.trim()}"`;
-        const measured = inset(segment);
-        expect(measured.padding).withContext(`${name} padding-inline-start`).toBe(unchecked.padding);
-        expect(Math.abs(measured.offset - unchecked.offset))
-          .withContext(`${name} label offset vs an unselected segment's`)
-          .toBeLessThanOrEqual(0.5);
-      }
+      const button = chosen.querySelector('.mat-button-toggle-button') as HTMLElement;
+      const wrapper = chosen.querySelector('.mat-button-toggle-checkbox-wrapper') as HTMLElement | null;
+      expect(wrapper).withContext(`${option}: the tick's box`).not.toBeNull();
+      if (!wrapper) continue;
+      const tick = wrapper.getBoundingClientRect();
+      const buttonBox = button.getBoundingClientRect();
+      expect(tick.width).withContext(`${option}: the tick's width`).toBe(18);
+
+      expect(widths()[index] - unchosen[index])
+        .withContext(`${option}: the chosen segment's width less its width unchosen, against the tick's box and inset`)
+        .toBeCloseTo(tick.right - buttonBox.left, 0);
+      widths().forEach((width, i) => {
+        if (i === index) return;
+        expect(width).withContext(`${option}: neighbour ${i} keeps its width`).toBeCloseTo(unchosen[i], 1);
+      });
+
+      const label = chosen.querySelector('.mat-button-toggle-label-content') as HTMLElement;
+      expect(label.scrollWidth).withContext(`${option}: the label's scrollWidth vs clientWidth`).toBeLessThanOrEqual(label.clientWidth);
+      const words = (chosen.querySelector('.desktop-label') as HTMLElement).getBoundingClientRect();
+      expect(words.width).withContext(`${option}: the words are shown`).toBeGreaterThan(0);
+      expect(tick.right).withContext(`${option}: the tick ends before the words start`).toBeLessThan(words.left);
+      expect(words.right).withContext(`${option}: the words end inside the segment`).toBeLessThanOrEqual(chosen.getBoundingClientRect().right);
     }
   });
 
@@ -265,4 +280,307 @@ describe('overflow guard: the period selector under the phone rule', () => {
       }
     }
   }
+});
+
+describe('overflow guard: the period selector keeps the chosen segment inside its scroller, under the phone rule', () => {
+  const PHONE = 'max-width: 599.98px';
+
+  /**
+   * How far a scroller that the group fits in the face in use is narrowed
+   * below the group's width: more than half of the shortest last segment, so
+   * the segment is out of view until something scrolls the strip.
+   */
+  const NARROWING_PX = 40;
+
+  /** How long a case waits for Material's padding transition before it fails. */
+  const TRANSITION_WAIT_MS = 2000;
+
+  interface Strip {
+    fixture: ComponentFixture<PeriodSelectorOverflowProbeComponent>;
+    host: HTMLElement;
+    selector: PeriodSelectorComponent;
+    group: HTMLElement;
+    scroller: HTMLElement;
+    segments: HTMLElement[];
+    last: HTMLElement;
+  }
+
+  const page = () => document.scrollingElement as HTMLElement;
+
+  /**
+   * Builds the selector in a `hostWidth` host in English at Extra large with
+   * the short labels shown, `before` run on it ahead of its first render.
+   * `atExtraLarge` changes detection, but no render hook has run by the time
+   * this returns: a zone-mode `detectChanges` runs none, and the first is the
+   * case's own `TestBed.tick()`.
+   */
+  async function mount(hostWidth: number, motion: boolean, before?: (selector: PeriodSelectorComponent) => void): Promise<Strip> {
+    await TestBed.configureTestingModule({
+      imports: [PeriodSelectorOverflowProbeComponent],
+      providers: [
+        ...(motion ? [] : [provideNoMotion()]),
+        provideNativeDateAdapter(),
+        { provide: TranslationService, useValue: Object.assign(catalogTranslationStub('en'), { getIntlLocale: () => 'en-US' }) },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(PeriodSelectorOverflowProbeComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    fixture.componentInstance.width = hostWidth;
+    pinToggleFace(host);
+    const selector = fixture.debugElement.query(By.directive(PeriodSelectorComponent))
+      .componentInstance as PeriodSelectorComponent;
+    before?.(selector);
+    atExtraLarge(fixture);
+    host.querySelectorAll<HTMLElement>('.desktop-label').forEach(label => (label.style.display = 'none'));
+    host.querySelectorAll<HTMLElement>('.mobile-label').forEach(label => (label.style.display = 'inline'));
+    const group = host.querySelector('.period-toggle') as HTMLElement;
+    const segments = Array.from(group.querySelectorAll<HTMLElement>('mat-button-toggle'));
+    return {
+      fixture,
+      host,
+      selector,
+      group,
+      scroller: host.querySelector('.period-toggle-scroller') as HTMLElement,
+      segments,
+      last: segments[segments.length - 1],
+    };
+  }
+
+  /** Runs `fn` with the selector's phone rules for its labels and its segments laid on. */
+  async function underThePhoneRule(strip: Strip, fn: () => unknown): Promise<void> {
+    const labels = Array.from(strip.group.querySelectorAll<HTMLElement>('.mat-button-toggle-label-content'));
+    const labelRules = rulesUnder(PHONE, text => text.includes('.period-toggle') && text.includes('mat-button-toggle-label-content'));
+    const segmentRules = rulesUnder(PHONE, text => /\.period-toggle\b.*mat-button-toggle(?!-)/.test(text));
+    expectOneRule(labelRules);
+    expectOneRule(segmentRules);
+    await underRule(labelRules[0], labels, 'the phone rule for the strip labels', () =>
+      underRule(segmentRules[0], strip.segments, 'the phone rule for the strip segments', fn)
+    );
+  }
+
+  /**
+   * Narrows the scroller below the group's width when the group fits it in
+   * the face in use, so every case has a strip to scroll whatever face the
+   * machine lays the labels in, and fails the case unless the strip overflows.
+   */
+  function makeItOverflow(strip: Strip): void {
+    if (strip.scroller.scrollWidth <= strip.scroller.clientWidth) {
+      strip.scroller.style.maxWidth = `${strip.group.getBoundingClientRect().width - NARROWING_PX}px`;
+    }
+    expect(strip.scroller.scrollWidth).withContext('the strip overflows its scroller').toBeGreaterThan(strip.scroller.clientWidth);
+  }
+
+  /** The viewport x of the scroller's visible inline start and end. */
+  function visible(scroller: HTMLElement): { start: number; end: number } {
+    const start = scroller.getBoundingClientRect().left + scroller.clientLeft;
+    return { start, end: start + scroller.clientWidth };
+  }
+
+  function isWholeInside(strip: Strip): boolean {
+    const box = strip.last.getBoundingClientRect();
+    const { start, end } = visible(strip.scroller);
+    return box.left >= start - 0.5 && box.right <= end + 0.5;
+  }
+
+  function expectWholeInside(strip: Strip, where: string): void {
+    expect(strip.last.classList).withContext(`${where}: the last period is chosen`).toContain('mat-button-toggle-checked');
+    const box = strip.last.getBoundingClientRect();
+    const { start, end } = visible(strip.scroller);
+    expect(box.left).withContext(`${where}: the chosen segment's start against the scroller's`).toBeGreaterThanOrEqual(start - 0.5);
+    expect(box.right).withContext(`${where}: the chosen segment's end against the scroller's`).toBeLessThanOrEqual(end + 0.5);
+  }
+
+  function expectTheTickBeforeTheWords(strip: Strip): void {
+    const tick = strip.last.querySelector('.mat-button-toggle-checkbox-wrapper')?.getBoundingClientRect();
+    const words = strip.last.querySelector('.mobile-label')!.getBoundingClientRect();
+    expect(tick?.width).withContext("the tick's width").toBe(18);
+    expect(!!tick && tick.right < words.left).withContext('the tick ends before the words start').toBeTrue();
+    expect(words.right).withContext('the words end inside the segment').toBeLessThanOrEqual(strip.last.getBoundingClientRect().right);
+  }
+
+  /** The class a strip built into the phone layout from its first render carries. */
+  const ARRIVAL_CLASS = 'phone-layout-from-the-start';
+
+  /**
+   * A sheet that gives a strip carrying `ARRIVAL_CLASS` the layout `twin` is
+   * measured in, from its first render: the short labels, the phone rules'
+   * declarations and the scroller's width, each `!important` so the order
+   * of the sheets decides nothing. Read while the phone rules are laid on
+   * `twin`, which gives the rules' declarations and any narrowing
+   * `makeItOverflow` set. The text size needs no sheet: the
+   * AccessibilityService `twin` set it on is the TestBed's.
+   */
+  function phoneLayoutSheet(twin: Strip): string {
+    const important = (node: HTMLElement) =>
+      Array.from(node.style).map(name => `${name}: ${node.style.getPropertyValue(name)} !important;`).join(' ');
+    const label = twin.group.querySelector<HTMLElement>('.mat-button-toggle-label-content')!;
+    const scope = `.${ARRIVAL_CLASS}`;
+    return [
+      `${scope} .desktop-label { display: none !important; }`,
+      `${scope} .mobile-label { display: inline !important; }`,
+      `${scope} .mat-button-toggle-label-content { ${important(label)} }`,
+      `${scope} .period-toggle mat-button-toggle { ${important(twin.segments[0])} }`,
+      `${scope} .period-toggle-scroller { ${important(twin.scroller)} }`,
+    ].join('\n');
+  }
+
+  /** Resolves on the first `propertyName` transition to end on `node`, or fails the case after `TRANSITION_WAIT_MS`. */
+  function transitionEnd(node: HTMLElement, propertyName: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        node.removeEventListener('transitionend', done);
+        reject(new Error(`no ${propertyName} transition ended within ${TRANSITION_WAIT_MS}ms`));
+      }, TRANSITION_WAIT_MS);
+      const done = (event: TransitionEvent) => {
+        if (event.propertyName !== propertyName) return;
+        clearTimeout(timer);
+        node.removeEventListener('transitionend', done);
+        resolve();
+      };
+      node.addEventListener('transitionend', done);
+    });
+  }
+
+  /** Runs `fn` on a mounted strip and fails the case if the page's own scroller moved. */
+  async function onTheStrip(strip: Strip, fn: () => unknown): Promise<void> {
+    const at = { left: page().scrollLeft, top: page().scrollTop };
+    try {
+      await underThePhoneRule(strip, fn);
+      expect(page().scrollLeft).withContext("the page's own scroller, sideways").toBe(at.left);
+      expect(page().scrollTop).withContext("the page's own scroller, down").toBe(at.top);
+    } finally {
+      strip.host.remove();
+    }
+  }
+
+  for (const [scrollerWidth, hostWidth] of SCROLLERS_AND_HOSTS) {
+    it(`ends the last period's segment inside a ${scrollerWidth}px scroller (a ${hostWidth}px host) after the user chooses it, out of view before, and leaves the page where it was`, async () => {
+      const strip = await mount(hostWidth, false);
+      await onTheStrip(strip, () => {
+        makeItOverflow(strip);
+        TestBed.tick();
+        expect(strip.scroller.scrollLeft).withContext('the strip starts at its start').toBe(0);
+        expect(isWholeInside(strip)).withContext('the last segment, before the choice, is out of view').toBeFalse();
+
+        strip.fixture.autoDetectChanges();
+        strip.last.querySelector<HTMLElement>('.mat-button-toggle-button')!.click();
+        TestBed.tick();
+
+        expectWholeInside(strip, 'after the choice');
+        expectTheTickBeforeTheWords(strip);
+      });
+    });
+
+    it(`ends the last period's segment inside a ${scrollerWidth}px scroller (a ${hostWidth}px host) on arrival, created with it chosen, and leaves the page where it was`, async () => {
+      const twin = await mount(hostWidth, false, selector => selector.selectedPeriod.set('thisYear'));
+      let layout = '';
+      await underThePhoneRule(twin, () => {
+        makeItOverflow(twin);
+        layout = phoneLayoutSheet(twin);
+      });
+      twin.host.remove();
+
+      const sheet = document.createElement('style');
+      sheet.textContent = layout;
+      document.head.appendChild(sheet);
+      const fixture = TestBed.createComponent(PeriodSelectorOverflowProbeComponent);
+      const host = fixture.nativeElement as HTMLElement;
+      host.classList.add(ARRIVAL_CLASS);
+      document.body.appendChild(host);
+      const at = { left: page().scrollLeft, top: page().scrollTop };
+      try {
+        fixture.componentInstance.width = hostWidth;
+        pinToggleFace(host);
+        const selector = fixture.debugElement.query(By.directive(PeriodSelectorComponent))
+          .componentInstance as PeriodSelectorComponent;
+        selector.selectedPeriod.set('thisYear');
+        fixture.detectChanges();
+        TestBed.tick();
+
+        const group = host.querySelector('.period-toggle') as HTMLElement;
+        const segments = Array.from(group.querySelectorAll<HTMLElement>('mat-button-toggle'));
+        const strip: Strip = {
+          fixture, host, selector, group, segments,
+          scroller: host.querySelector('.period-toggle-scroller') as HTMLElement,
+          last: segments[segments.length - 1],
+        };
+        expect(getComputedStyle(strip.last.querySelector('.mobile-label')!).display).withContext('the short label, shown from the first render').toBe('inline');
+        expect(strip.scroller.scrollWidth).withContext('the strip overflows its scroller from the first render').toBeGreaterThan(strip.scroller.clientWidth);
+        expect(strip.scroller.scrollLeft).withContext('the strip, scrolled by the arrival').toBeGreaterThan(0);
+        expectWholeInside(strip, 'on arrival');
+        expectTheTickBeforeTheWords(strip);
+        expect(page().scrollLeft).withContext("the page's own scroller, sideways").toBe(at.left);
+        expect(page().scrollTop).withContext("the page's own scroller, down").toBe(at.top);
+      } finally {
+        host.remove();
+        sheet.remove();
+      }
+    });
+  }
+
+  it('brings the chosen segment back inside once its scroller narrows after arrival, and leaves the page where it was', async () => {
+    const strip = await mount(288, false, selector => selector.selectedPeriod.set('thisYear'));
+    await onTheStrip(strip, async () => {
+      makeItOverflow(strip);
+      TestBed.tick();
+      await afterTwoFrames();
+      expectWholeInside(strip, 'on arrival');
+
+      strip.scroller.style.maxWidth = `${strip.scroller.clientWidth - NARROWING_PX}px`;
+      expect(isWholeInside(strip)).withContext('the chosen segment, once the scroller narrows, is out of view').toBeFalse();
+
+      await afterTwoFrames();
+
+      expectWholeInside(strip, 'once the scroller has narrowed');
+    });
+  });
+
+  it('brings the chosen segment into view when the period chosen before a custom month is chosen again', async () => {
+    const strip = await mount(288, false, selector => selector.selectedPeriod.set('thisYear'));
+    await onTheStrip(strip, async () => {
+      makeItOverflow(strip);
+      TestBed.tick();
+      await afterTwoFrames();
+      expectWholeInside(strip, 'on arrival');
+
+      strip.selector.onMonthSelected(new Date(2026, 2, 1), { close: () => undefined } as unknown as MatDatepicker<Date>);
+      strip.fixture.detectChanges();
+      TestBed.tick();
+      expect(strip.group.querySelector('.mat-button-toggle-checked')).withContext('no period is checked with a custom month').toBeNull();
+      strip.scroller.scrollLeft = 0;
+      makeItOverflow(strip);
+      expect(isWholeInside(strip)).withContext('the last segment, with the strip at its start, is out of view').toBeFalse();
+
+      strip.selector.onToggleChange('thisYear');
+      strip.fixture.detectChanges();
+      TestBed.tick();
+
+      expectWholeInside(strip, 'chosen again');
+    });
+  });
+
+  it("with motion on, ends the last period's segment whole inside the scroller once Material's tick has finished widening it", async () => {
+    const strip = await mount(288, true, selector => selector.selectedPeriod.set('custom'));
+    await onTheStrip(strip, async () => {
+      makeItOverflow(strip);
+      TestBed.tick();
+      const button = strip.last.querySelector<HTMLElement>('.mat-button-toggle-button')!;
+      expect(strip.last.classList).withContext("Material's motion, on").toContain('mat-button-toggle-animations-enabled');
+      const settled = transitionEnd(button, 'padding-left');
+
+      strip.fixture.autoDetectChanges();
+      button.click();
+      TestBed.tick();
+      expect(parseFloat(getComputedStyle(button).paddingInlineStart))
+        .withContext("the tick's room, still easing in straight after the choice").toBeLessThan(30);
+
+      await settled;
+      await afterTwoFrames();
+
+      expect(getComputedStyle(button).paddingInlineStart).withContext("the tick's room, settled").toBe('30px');
+      expectWholeInside(strip, 'once the tick has settled');
+      expectTheTickBeforeTheWords(strip);
+    });
+  });
 });

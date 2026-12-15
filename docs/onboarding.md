@@ -21,6 +21,14 @@ for the replay.
 
 The footer carries a `1/3` indicator, **Back** from pane 2 on, **Skip** until
 the last pane, and **Next** / **Done**. The header carries the usual close-X.
+**Each step holds one filled primary.** On panes 1 and 2 it is **Next**, a
+filled button; on pane 3 it is **Add a transaction** in the pane's body,
+and **Done** in the footer is a stroked button, as **Scan a receipt** is, so
+the reader is not offered two filled buttons at once. **Back** and **Skip**
+are text buttons. The footer takes the padding, gap
+and top line every dialog's action row shares, and is left out of the phone
+stack by name (`.onboarding-actions`), so its step count stays beside its
+buttons ([ADR 0250](ADR/0250-a-dialogs-actions-share-one-look-and-one-row.md); [layout.md](layout.md#the-action-row)).
 The panes differ in height, so the content keeps a floor
 (`min-block-size: 180px`) and the footer does not jump as the reader steps
 through them.
@@ -282,7 +290,11 @@ first. The About card still opens the dialog there, because it never asks.
   outline, "heads the welcome h2 and each pane h3"; and the two hand-offs,
   "keeps focus on Next to the middle step, then hands it to Done as Next
   gives way to it on the last" and "keeps focus on Back to the middle step,
-  then hands it to Next as Back gives way on the first".
+  then hands it to Next as Back gives way on the first"; one filled button
+  a step, "holds Add a transaction as the one filled button on the last
+  step, Done stroked beside it", with the last step's order of focus kept;
+  and the footer's shared row, left unstacked under the phone rule, each
+  button at its own width.
 - `main-layout.component.spec.ts` — that the shell watches `shouldShow` and
   calls `show()`.
 - `about.component.spec.ts` — that the replay card renders with its translated

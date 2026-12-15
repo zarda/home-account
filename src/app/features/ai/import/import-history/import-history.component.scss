@@ -19,6 +19,7 @@
 
 .history-item {
   border: 1px solid var(--border-primary);
+  --high-contrast-card-edge: transparent;
   background: var(--surface-card);
 
   mat-icon[mat-card-avatar] {

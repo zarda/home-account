@@ -137,6 +137,29 @@ from the same pure functions the live tab uses. Model in
   alone rather than reported as a failure. See
   [backup-restore.md](backup-restore.md).
 
+### The month chips
+
+The tab lists each stored month as a chip in a labelled group
+(`insights.timelineLabel`), and a chip opens that month's frozen cards; the
+same chip again goes back to the live tab. **The chosen chip leads with a
+tick**, a `mat-icon` *check* before its month, so the choice does not rest on
+its fill alone: the tick is hidden from assistive technology, the chip's name
+stays the month as it is when not chosen, and `aria-pressed` still says the
+state. Only the chosen chip holds one, and none does while no month is
+chosen. The tick is sized by the type scale (`--text-base` in a `1em` box)
+and stands in the chip's text colour on its fill. **Every chip is at least
+40px tall** (`min-height: 40px`, `display: inline-flex`, centred, a 4px gap
+before the month), and the row wraps as it did ([ADR 0248](ADR/0248-chosen-pinned-and-saved-carry-a-tick-or-a-filled-glyph.md);
+[accessibility.md](accessibility.md#a-state-shows-without-its-colour)).
+
+`snapshot-timeline.component.spec.ts` holds one hidden tick before the
+chosen month and none on the others or with no month chosen, the chip's
+name, the tick and `aria-pressed` moving together, a 40px chip at the
+default text size and at Extra large with the tick following the text, the
+row wrapping in a 280px host, and the tick at 3:1 or more on the chosen
+chip's fill in the four palettes; `state-cues.forced-colors.spec.ts` holds
+the tick in forced colours.
+
 ### Generation waits for a loaded profile, and asks the server what exists
 
 Beyond a signed-in `userId`, generation also returns early while

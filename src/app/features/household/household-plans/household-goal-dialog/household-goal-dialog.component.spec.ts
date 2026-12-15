@@ -16,7 +16,12 @@ import {
   expectPainted,
   provideAppDatepickerForTests,
   provideNoMotion,
-  withTheme
+  withTheme,
+  actionRowLook,
+  expectSharedRow,
+  expectStacked,
+  readDialogActions,
+  stackedLook,
 } from '../../../../core/services/testing';
 import { HouseholdGoal } from '../../../../models';
 import {
@@ -347,6 +352,19 @@ describe('HouseholdGoalDialogComponent', () => {
       expect(audit.violations).toEqual([]);
     });
   }
+
+  it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
+    await readDialogActions(HouseholdGoalDialogComponent, { data: { currency: 'USD', save } }, container => {
+      expectSharedRow(actionRowLook(container), 'the household goal');
+      expectStacked(stackedLook(container), 'the household goal');
+    });
+  });
+
+  it('its way out is a stroked button beside the filled primary', async () => {
+    await readDialogActions(HouseholdGoalDialogComponent, { data: { currency: 'USD', save } }, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['stroked', 'filled']);
+    });
+  });
 });
 
 describe("HouseholdGoalDialogComponent's target date, typed day first", () => {

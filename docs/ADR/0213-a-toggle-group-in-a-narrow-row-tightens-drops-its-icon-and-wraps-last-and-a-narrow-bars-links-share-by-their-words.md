@@ -124,6 +124,10 @@ not a media query, so the spec can lay the bar out at the width it promises.
   checked in turn holds the group inside its row, every segment's words
   whole and the checked label at weight 600, through the shared
   `expectGroupHeldToRow` (`core/services/testing/toggle-row.ts`).
+  *The horizon's row is amended by
+  [0245](0245-a-cards-look-is-materials-and-no-global-rule-ties-a-material-rule.md):
+  it is 216px in the spec and in the smoke now, and no page draws that
+  border.*
 - **Forced colours.** `focus-indicator.forced-colors.spec.ts`, *a toggle group
   in a narrow row, in forced colours*, holds the band Material draws on a
   checked segment once the row has dropped the tick.
@@ -186,4 +190,7 @@ not a media query, so the spec can lay the bar out at the width it promises.
 - **A new group is not covered until it adopts the mixin.** Nothing finds a
   toggle group in a row that can narrow without it.
 - **Still open on the tracker:** #569, selected shown by colour alone beyond
-  the weight this record adds.
+  the weight this record adds. Answered by
+  [0248](0248-chosen-pinned-and-saved-carry-a-tick-or-a-filled-glyph.md),
+  which keeps this record's narrow toggle rows on weight and Material's band
+  and gives the other four states a tick or a filled glyph.

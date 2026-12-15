@@ -14,6 +14,17 @@
  * account deletion's two confirms, opened from /data in a 288 by 576 pane,
  * scroll their message as a named tab stop (#617).
  *
+ * With them, the one action row every dialog shares (ADR 0250):
+ * the transaction form from Transactions' Add, Export on Reports, feedback
+ * on About, the recurring form from Recurring's Add and Delete all
+ * transactions' confirm on /data, each opened from its page, hold the
+ * shared padding, gap, line and button margins, a stroked Cancel, and under
+ * the phone rule one start edge for every button; the three primaries that
+ * carry a glyph hold it in Material's icon slot. And Smart Search, over
+ * saved answers the case writes, draws the pinned one's pin from the filled
+ * icon font and the others' from the outlined, and a press swaps them with
+ * the emulator's record following (ADR 0248).
+ *
  * Each case brings a client of its own online, seeds what its page needs
  * and deletes the client in afterEach, so no case's streams hold one of
  * Chrome's six connections to the emulator through a later case
@@ -56,13 +67,17 @@ import {
   PALETTES,
   type Translator,
   accessibleName,
+  actionRowLook,
   afterTwoFrames,
   axeOptions,
   catalogTranslator,
   closeEveryDialog,
   createMockUser,
+  expectGlyphInIconSlot,
   expectOneRule,
   expectPainted,
+  expectSharedRow,
+  expectStacked,
   getDocumentAsOwner,
   inPalette,
   keepTheThemeWhereFound,
@@ -72,9 +87,11 @@ import {
   provideNoMotion,
   rulesUnder,
   runRefusingSkips,
+  stackedLook,
   summarizeViolations,
   tokenValue,
-  underRule
+  underRule,
+  withAppCascade
 } from './core/services/testing';
 import { DEFAULT_USER_PREFERENCES } from './models';
 import { silenceFirebaseWarnings } from './core/services/testing/silence-firebase-warnings';
@@ -637,6 +654,208 @@ describe('dialog sizes, through the doors of #567 (emulator smoke test)', () => 
       expect(await listDocumentIdsAsOwner(`users/${uid}/transactions`))
         .withContext("the account's transactions, in the emulator")
         .toEqual([row.id]);
+    },
+    CASE_TIMEOUT
+  );
+
+  /** Writes one expense of today, so a page that lists or exports the period has a row. */
+  async function addTodaysRow(firestore: Firestore, uid: string, description: string): Promise<void> {
+    const today = Timestamp.now();
+    await addDoc(collection(firestore, `users/${uid}/transactions`), {
+      userId: uid,
+      type: 'expense',
+      categoryId: 'entertainment',
+      amount: 12.99,
+      currency: 'USD',
+      amountInBaseCurrency: 12.99,
+      exchangeRate: 1,
+      description,
+      date: today,
+      createdAt: today,
+      updatedAt: today,
+      isRecurring: false
+    });
+  }
+
+  /**
+   * Opens a dialog by `press` and fails the case unless its action row, read
+   * from the overlay under the app's sheet order, holds the shared row, its
+   * Cancel (the key this run renders) is one stroked button, and with the
+   * phone rule laid on the row its buttons stand in a column on one start
+   * edge, each the row's width. With `glyphed`, the selector of the primary
+   * that carries a glyph, that glyph is held in Material's icon slot. The
+   * dialog is closed after.
+   */
+  async function expectActionRow(door: string, press: () => void | Promise<void>, glyphed?: string): Promise<void> {
+    const before = new Set(panes());
+    await press();
+    await waitFor(`${door}: its dialog`, () => panes().some(pane => !before.has(pane) && !!pane.querySelector('mat-dialog-actions button')));
+    TestBed.tick();
+    await afterTwoFrames();
+    harness!.detectChanges();
+    const pane = panes().find(candidate => !before.has(candidate))!;
+    withAppCascade(() => {
+      const look = actionRowLook(pane);
+      expectSharedRow(look, door);
+      expect(look.buttons.filter(button => button.text === 'common.cancel').map(button => button.kind))
+        .withContext(`${door}: its Cancel, by kind`)
+        .toEqual(['stroked']);
+      expectStacked(stackedLook(pane), `${door}, under the phone rule`);
+    });
+    if (glyphed) {
+      const primary = pane.querySelector<HTMLElement>(glyphed);
+      expect(primary).withContext(`${door}: its primary, ${glyphed}`).toBeTruthy();
+      if (primary) expectGlyphInIconSlot(pane, primary, `${door}: its primary's glyph`);
+    }
+    await closeDialogs();
+  }
+
+  it(
+    "holds the transaction form's, Export's and feedback's action rows to the shared row, a stroked Cancel and one start edge under the phone rule, each opened from its page, the primary's glyph in its icon slot",
+    async () => {
+      const { firestore, uid } = await bringOnline('action-rows');
+      await addTodaysRow(firestore, uid, 'Row for the action rows');
+      const page = await open('/transactions', 'app-transactions .add-fab');
+
+      await expectActionRow(
+        "the transaction form, from Transactions' Add",
+        async () => {
+          page.querySelector<HTMLElement>('app-transactions .add-fab')!.click();
+          await waitFor('the add menu', () => !!document.querySelector('.mat-mdc-menu-panel button.mat-mdc-menu-item'));
+          document.querySelector<HTMLElement>('.mat-mdc-menu-panel button.mat-mdc-menu-item')!.click();
+        },
+        'app-transaction-form mat-dialog-actions button.submit-button'
+      );
+
+      await harness!.navigateByUrl('/reports');
+      await waitFor("Reports' Export, its page loaded", () =>
+        !!document.querySelector('app-reports app-page-header .export-btn') && !document.querySelector('app-reports app-loading-spinner'));
+      await expectActionRow(
+        'Export, on Reports',
+        () => document.querySelector<HTMLElement>('app-reports app-page-header .export-btn')!.click(),
+        'mat-dialog-actions button.mat-mdc-unelevated-button'
+      );
+
+      await harness!.navigateByUrl('/about');
+      await waitFor("About's feedback button", () => !!document.querySelector('app-about .feedback-button') && !document.querySelector('app-about app-loading-spinner'));
+      await expectActionRow(
+        'feedback, on About',
+        () => document.querySelector<HTMLElement>('app-about .feedback-button')!.click(),
+        'mat-dialog-actions button.mat-mdc-unelevated-button'
+      );
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "holds the recurring form's and Delete all transactions' confirm's action rows to the shared row, a stroked Cancel and one start edge under the phone rule, each opened from its page",
+    async () => {
+      const { firestore, uid } = await bringOnline('action-rows-two');
+      await addTodaysRow(firestore, uid, 'Row for the confirm');
+      const page = await open('/budgets?tab=recurring', 'app-recurring-transactions .add-btn');
+
+      await expectActionRow("the recurring form, from Recurring's Add", () => {
+        page.querySelector<HTMLElement>('app-recurring-transactions .add-btn')!.click();
+      });
+
+      await harness!.navigateByUrl('/data');
+      await waitFor("/data's Danger Zone", () => !!document.querySelector('app-data-management .danger-zone .danger-item button'));
+      await expectActionRow('Delete all transactions, its confirm', () => {
+        document.querySelector<HTMLElement>('app-data-management .danger-zone .danger-item button')!.click();
+      });
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "draws the pinned saved answer's pin from the filled icon font and the others' from the outlined in Smart Search, swaps them on a press, and the emulator's records follow",
+    async () => {
+      const { firestore, uid } = await bringOnline('pins');
+      const at = (day: number) => Timestamp.fromMillis(Date.UTC(2026, 7, day, 12));
+      const answers = [
+        { id: 'pin-held', query: 'how much on food in august', pinned: true, day: 3 },
+        { id: 'pin-loose-one', query: 'how much on rent in august', pinned: false, day: 4 },
+        { id: 'pin-loose-two', query: 'how much on fuel in august', pinned: false, day: 5 }
+      ];
+      for (const answer of answers) {
+        await setDoc(doc(firestore, `users/${uid}/searchAnswers/${answer.id}`), {
+          userId: uid,
+          schemaVersion: 2,
+          kind: 'aggregate',
+          query: answer.query,
+          operation: 'sum',
+          limit: 3,
+          scope: { startDate: '2026-08-01', endDate: '2026-08-31' },
+          baseCurrency: 'USD',
+          value: 100,
+          currency: 'USD',
+          transactionCount: 1,
+          pinned: answer.pinned,
+          computedAt: at(answer.day),
+          lastUsedAt: at(answer.day)
+        });
+      }
+      await open('/data', 'app-data-management .danger-zone');
+      const door = Array.from(document.querySelectorAll<HTMLElement>('app-header button')).find(
+        button => button.getAttribute('aria-label') === 'aiSearch.title'
+      );
+      expect(door).withContext("the header's Smart Search").toBeDefined();
+      door?.click();
+
+      const FILLED = 'Material Icons';
+      const OUTLINED = 'Material Icons Outlined';
+      const pinOf = (query: string): HTMLButtonElement | null =>
+        Array.from(document.querySelectorAll<HTMLElement>('app-ai-search-dialog .history-row'))
+          .find(row => row.querySelector('.history-query')?.textContent?.trim() === query)
+          ?.querySelector<HTMLButtonElement>('.history-pin') ?? null;
+      const state = (query: string) => {
+        const pin = pinOf(query)!;
+        const glyph = pin.querySelector<HTMLElement>('mat-icon')!;
+        return {
+          face: getComputedStyle(glyph).fontFamily.split(',')[0].replace(/["']/g, '').trim(),
+          pressed: pin.getAttribute('aria-pressed')
+        };
+      };
+      const faces = () => answers.map(answer => state(answer.query));
+      await waitFor("Smart Search's saved answers, all three", () => answers.every(answer => !!pinOf(answer.query)));
+
+      expect(faces()).withContext('the three pins, as written: the first pinned').toEqual([
+        { face: FILLED, pressed: 'true' },
+        { face: OUTLINED, pressed: 'false' },
+        { face: OUTLINED, pressed: 'false' }
+      ]);
+
+      const storedPin = async (id: string, want: boolean): Promise<boolean | undefined> => {
+        const deadline = Date.now() + 10000;
+        let held: boolean | undefined;
+        do {
+          const stored = await getDocumentAsOwner(`users/${uid}/searchAnswers/${id}`);
+          held = (stored?.['pinned'] as { booleanValue?: boolean } | undefined)?.booleanValue;
+          if (held === want) return held;
+          await new Promise(resolve => setTimeout(resolve, 200));
+        } while (Date.now() < deadline);
+        return held;
+      };
+
+      pinOf(answers[1].query)!.click();
+      await waitFor('the second pin, pinned', () => state(answers[1].query).pressed === 'true');
+      expect(faces()).withContext('after pinning the second').toEqual([
+        { face: FILLED, pressed: 'true' },
+        { face: FILLED, pressed: 'true' },
+        { face: OUTLINED, pressed: 'false' }
+      ]);
+      expect(await storedPin(answers[1].id, true)).withContext("the second's record in the emulator, pinned").toBeTrue();
+
+      pinOf(answers[0].query)!.click();
+      await waitFor('the first pin, let go', () => state(answers[0].query).pressed === 'false');
+      expect(faces()).withContext('after letting the first go').toEqual([
+        { face: OUTLINED, pressed: 'false' },
+        { face: FILLED, pressed: 'true' },
+        { face: OUTLINED, pressed: 'false' }
+      ]);
+      expect(await storedPin(answers[0].id, false)).withContext("the first's record in the emulator, let go").toBeFalse();
+      expect(await storedPin(answers[2].id, false)).withContext("the third's record in the emulator, untouched").toBeFalse();
+      await closeDialogs();
     },
     CASE_TIMEOUT
   );

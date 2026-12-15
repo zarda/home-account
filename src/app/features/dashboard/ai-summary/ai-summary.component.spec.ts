@@ -13,7 +13,8 @@ import { Category, Goal, RAG_TIER_CONFIGS, Transaction, User } from '../../../mo
 import {
   channels, consoleLines, createCategory, createTimestamp, createTransaction, createUser,
   createTranslationStub, expectEveryHeldLineRead, expectToken, headingOutline, hoverValue, paintedBackground,
-  paintedColor, quietConsole, ratio, tokenValue, withTheme, provideNoMotion,
+  paintedColor, quietConsole, ratio, tokenValue, withTheme, provideNoMotion, PALETTES, computedAs, inPalette,
+  withAppCascade,
 } from '../../../core/services/testing';
 
 describe('AiSummaryComponent', () => {
@@ -1034,6 +1035,37 @@ describe('AiSummaryComponent, through its own template', () => {
           }
         });
       }
+    });
+
+    it("draws the card's one edge, its own border, at 3:1 over every stop and the page under high contrast, and as it was in light and dark", () => {
+      showContent();
+      const card = find('.ai-summary-card');
+      const was = 'color-mix(in srgb, var(--color-primary) 30%, transparent)';
+      withAppCascade(() => {
+        for (const { name, classes } of PALETTES) {
+          inPalette(classes, () => {
+            expect(getComputedStyle(card, '::after').borderTopColor)
+              .withContext(`${name}: Material's edge stays off, so the card shows one`)
+              .toBe('rgba(0, 0, 0, 0)');
+            const border = getComputedStyle(card).borderTopColor;
+            if (!classes.includes('high-contrast')) {
+              expect(border).withContext(`${name}: the border as it was`).toBe(computedAs(was, 'border-top-color'));
+              return;
+            }
+            expect(border).withContext(`${name}: the border`).toBe(tokenValue('--border-primary', 'border-top-color'));
+            const edge = channels(border);
+            expect(edge.alpha).withContext(`${name}: the border is opaque`).toBe(1);
+            expect(ratio(edge.rgb, paintedBackground(el())))
+              .withContext(`${name}: the border against the page`)
+              .toBeGreaterThanOrEqual(3);
+            overEveryStop(name, stop => {
+              expect(ratio(edge.rgb, paintedBackground(card)))
+                .withContext(`${name}: the border against ${stop}`)
+                .toBeGreaterThanOrEqual(3);
+            });
+          });
+        }
+      });
     });
   });
 });

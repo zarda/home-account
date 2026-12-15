@@ -27,7 +27,7 @@
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">
-    <button mat-button type="button" class="plan-dialog-cancel" (click)="cancel()" [disabled]="saving()" disabledInteractive>
+    <button mat-stroked-button type="button" class="plan-dialog-cancel" (click)="cancel()" [disabled]="saving()" disabledInteractive>
       {{ 'common.cancel' | translate }}
     </button>
     <button mat-flat-button type="submit" class="plan-dialog-save" [disabled]="saving()" disabledInteractive>

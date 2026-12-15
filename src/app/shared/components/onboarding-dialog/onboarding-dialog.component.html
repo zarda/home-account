@@ -47,7 +47,7 @@
     }
   </mat-dialog-content>
 
-  <mat-dialog-actions class="onboarding-actions !px-6 !pb-4">
+  <mat-dialog-actions class="onboarding-actions">
     <span class="step-indicator" role="status">
       <span class="step-sentence">{{
         'onboarding.stepOf' | translate: { current: step() + 1, total: totalSteps }
@@ -66,7 +66,7 @@
       </button>
     }
     @if (isLastStep()) {
-      <button mat-flat-button color="primary" class="done-action" (click)="done()">
+      <button mat-stroked-button class="done-action" (click)="done()">
         {{ 'common.done' | translate }}
       </button>
     } @else {

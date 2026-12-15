@@ -35,6 +35,11 @@ import {
   withScheme,
   withTheme,
   provideNoMotion,
+  actionRowLook,
+  expectSharedRow,
+  expectStacked,
+  readDialogActions,
+  stackedLook,
 } from '../../../../core/services/testing';
 import { defaultCategories } from '../../../../core/utils/category-merge.utils';
 import { defaultBudgetStart } from '../../../../core/utils/transaction-date.utils';
@@ -765,4 +770,17 @@ describe('HouseholdBudgetDialogComponent', () => {
       expect(audit.violations).toEqual([]);
     });
   }
+
+  it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
+    await readDialogActions(HouseholdBudgetDialogComponent, { data: { currency: 'USD', save } }, container => {
+      expectSharedRow(actionRowLook(container), 'the household budget');
+      expectStacked(stackedLook(container), 'the household budget');
+    });
+  });
+
+  it('its way out is a stroked button beside the filled primary', async () => {
+    await readDialogActions(HouseholdBudgetDialogComponent, { data: { currency: 'USD', save } }, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['stroked', 'filled']);
+    });
+  });
 });

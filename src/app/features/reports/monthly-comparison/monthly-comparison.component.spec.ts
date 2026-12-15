@@ -10,7 +10,7 @@ import { MonthlyComparisonComponent } from './monthly-comparison.component';
 import { Transaction } from '../../../models';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { QuickAddService } from '../../../core/services/quick-add.service';
-import { TranslationService } from '../../../core/services/translation.service';
+import { INTL_LOCALES, TranslationService } from '../../../core/services/translation.service';
 import { APP_BREAKPOINTS } from '../../../core/layout/breakpoints';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { provideAppCharts } from '../../../core/config/chart.config';
@@ -18,9 +18,15 @@ import { ChartThemeService, hexToRgba } from '../../../core/services/chart-theme
 import { ThemeService } from '../../../core/services/theme.service';
 import {
   AUDIT_SCHEMES,
+  accessibleDescription,
   accessibleName,
   afterTwoFrames,
   axeOptions,
+  catalogTranslationStub,
+  colourChannels,
+  countNear,
+  paintedPixels,
+  pixelsOf,
   createTranslationStub,
   createLocaleFormatStub,
   expectPainted,
@@ -346,14 +352,14 @@ describe('MonthlyComparisonComponent', () => {
       expect(data.datasets[1].data[0]).toBe(300);
     });
 
-    it('fills each bar from the chart palette and edges it in the series edge', () => {
+    it('fills income plain from the chart palette, hatches expenses, and edges each bar in its series edge', () => {
       const palette = TestBed.inject(ChartThemeService).palette();
       const [income, expense] = component.chartData().datasets;
 
       expect(income.borderColor).toBe(palette.incomeEdge);
       expect(income.backgroundColor).toBe(hexToRgba(palette.income, 0.8));
       expect(expense.borderColor).toBe(palette.expenseEdge);
-      expect(expense.backgroundColor).toBe(hexToRgba(palette.expense, 0.8));
+      expect(expense.backgroundColor).toBeInstanceOf(CanvasPattern);
     });
 
     it('re-reads the palette when ThemeService flips the theme', () => {
@@ -444,7 +450,7 @@ describe('MonthlyComparisonComponent', () => {
       expect(component.hasPriorYearData()).toBeTrue();
     });
 
-    it('should add muted prior-year datasets to the chart', () => {
+    it("adds last year's income and expenses to the chart", () => {
       const data = component.chartData();
       expect(data.datasets.length).toBe(4);
       expect(data.datasets[2].label).toBe('Income (last year)');
@@ -453,14 +459,80 @@ describe('MonthlyComparisonComponent', () => {
       expect(data.datasets[2].data).toEqual([3000, 4000]);
     });
 
-    it('mutes last year in the fill alone, so its bars keep the opaque series edge', () => {
+    it('draws last year hollow and this year filled, each edged in its series edge', () => {
       const palette = TestBed.inject(ChartThemeService).palette();
-      const [, , incomeLastYear, expensesLastYear] = component.chartData().datasets;
+      const [income, expenses, incomeLastYear, expensesLastYear] = component.chartData().datasets;
 
+      expect(income.backgroundColor).withContext('income fill').toBe(hexToRgba(palette.income, 0.8));
+      expect(expenses.backgroundColor).withContext('expenses fill').toBeInstanceOf(CanvasPattern);
+      expect(pixelsOf(paintedPixels(incomeLastYear.backgroundColor)).every(pixel => pixel[3] === 0))
+        .withContext("last year's income paints nothing inside its edge")
+        .toBeTrue();
+      expect(expensesLastYear.backgroundColor).withContext("last year's expenses fill").toBeInstanceOf(CanvasPattern);
       expect(incomeLastYear.borderColor).toBe(palette.incomeEdge);
-      expect(incomeLastYear.backgroundColor).toBe(hexToRgba(palette.income, 0.35));
+      expect(incomeLastYear.borderWidth).withContext("last year's income edge").toBe(2);
       expect(expensesLastYear.borderColor).toBe(palette.expenseEdge);
-      expect(expensesLastYear.backgroundColor).toBe(hexToRgba(palette.expense, 0.35));
+      expect(expensesLastYear.borderWidth).withContext("last year's expenses edge").toBe(2);
+    });
+
+    it("keeps this year's bars on their 1px edge, so the 2px edge is last year's alone", () => {
+      const [income, expenses] = component.chartData().datasets;
+
+      expect(income.borderWidth).withContext('income edge').toBe(1);
+      expect(expenses.borderWidth).withContext('expenses edge').toBe(1);
+    });
+
+    it("hatches this year's expenses densely over a tint and last year's sparsely over nothing", () => {
+      const palette = TestBed.inject(ChartThemeService).palette();
+      const [, expenses, , expensesLastYear] = component.chartData().datasets;
+      const hatch = colourChannels(palette.expenseEdge);
+      const tint = colourChannels(hexToRgba(palette.expense, 0.35));
+      const thisYear = paintedPixels(expenses.backgroundColor, 48);
+      const lastYear = paintedPixels(expensesLastYear.backgroundColor, 48);
+      const total = thisYear.width * thisYear.height;
+
+      expect(pixelsOf(thisYear).filter(pixel => pixel[3] === 0).length)
+        .withContext("clear pixels in this year's hatch")
+        .toBe(0);
+      expect(countNear(thisYear, tint)).withContext("tint pixels in this year's hatch").toBeGreaterThan(total * 0.1);
+      expect(countNear(thisYear, hatch)).withContext("line pixels in this year's hatch").toBeGreaterThan(0);
+
+      expect(pixelsOf(lastYear).filter(pixel => pixel[3] === 0).length)
+        .withContext("clear pixels in last year's hatch")
+        .toBeGreaterThan(total * 0.25);
+      expect(countNear(lastYear, tint)).withContext("tint pixels in last year's hatch").toBe(0);
+      expect(countNear(lastYear, hatch)).withContext("line pixels in last year's hatch").toBeGreaterThan(0);
+
+      expect(countNear(thisYear, hatch))
+        .withContext('a dense hatch paints a clearly larger share of lines than a sparse one')
+        .toBeGreaterThan(countNear(lastYear, hatch) * 1.5);
+    });
+
+    it('draws new hatches in the new colours when ThemeService flips the theme', () => {
+      const chartTheme = TestBed.inject(ChartThemeService);
+      const seen: unknown[] = [];
+      const edges: string[] = [];
+      for (const scheme of AUDIT_SCHEMES) {
+        withScheme(TestBed.inject(ThemeService), scheme, () => {
+          const edge = chartTheme.palette().expenseEdge;
+          const [, expenses, , expensesLastYear] = component.chartData().datasets;
+          for (const [name, fill] of [['this year', expenses.backgroundColor], ['last year', expensesLastYear.backgroundColor]] as const) {
+            expect(fill).withContext(`${scheme} ${name}`).toBeInstanceOf(CanvasPattern);
+            expect(seen.some(earlier => earlier === fill)).withContext(`${scheme} ${name} is a new pattern`).toBeFalse();
+            expect(countNear(paintedPixels(fill), colourChannels(edge)))
+              .withContext(`${scheme} ${name} paints ${edge}`)
+              .toBeGreaterThan(0);
+            for (const earlier of edges) {
+              expect(countNear(paintedPixels(fill), colourChannels(earlier)))
+                .withContext(`${scheme} ${name} no longer paints ${earlier}`)
+                .toBe(0);
+            }
+            seen.push(fill);
+          }
+          edges.push(edge);
+        });
+      }
+      expect(new Set(edges).size).withContext('the expense edge moved with the theme').toBe(AUDIT_SCHEMES.length);
     });
 
     it('should keep the chart at two datasets without prior-year data', () => {
@@ -683,12 +755,39 @@ describe('MonthlyComparisonComponent, through its own template', () => {
       .toBe('reports.monthlyIncomeVsExpenses');
   });
 
+  it("names its canvas an image by its card's heading, and describes it by the Monthly Details table shown with it", () => {
+    render(mockTransactionSet);
+
+    const canvas = el().querySelector('canvas') as HTMLCanvasElement;
+    expect(canvas.getAttribute('role')).toBe('img');
+    expect(accessibleName(canvas)).toBe('reports.monthlyIncomeVsExpenses');
+    const described = canvas.getAttribute('aria-describedby');
+    expect(described).withContext('described by an element').toBeTruthy();
+    expect(document.getElementById(described!)).withContext('that is in the document').not.toBeNull();
+    expect(accessibleDescription(canvas)).toBe('reports.monthlyDetails');
+  });
+
+  it("draws each legend swatch from its series' own fill and edge: plain, hatched, hollow and hatched over nothing", () => {
+    render(mockTransactionSet, mockPriorYearSet);
+    const chart = Chart.getChart(el().querySelector('canvas') as HTMLCanvasElement) as Chart<'bar'>;
+    const items = chart.legend!.legendItems!;
+
+    expect(items.length).toBe(4);
+    expect(typeof items[0].fillStyle).withContext('income swatch').toBe('string');
+    expect(items[1].fillStyle).withContext('expenses swatch').toBeInstanceOf(CanvasPattern);
+    expect(pixelsOf(paintedPixels(items[2].fillStyle)).every(pixel => pixel[3] === 0))
+      .withContext("last year's income swatch is hollow")
+      .toBeTrue();
+    expect(items[3].fillStyle).withContext("last year's expenses swatch").toBeInstanceOf(CanvasPattern);
+    expect(items.map(item => item.lineWidth)).withContext('swatch edges').toEqual([1, 1, 2, 2]);
+  });
+
   it('renders one table row per month', () => {
     render(mockTransactionSet);
 
     expect(bodyRows().length).toBe(2);
     expect(headers()).toEqual([
-      'transactions.month', 'common.income', 'common.totalExpenses', 'common.balance', 'reports.trend',
+      'common.month', 'common.income', 'common.totalExpenses', 'common.balance', 'reports.trend',
     ]);
   });
 
@@ -706,7 +805,7 @@ describe('MonthlyComparisonComponent, through its own template', () => {
     fixture.detectChanges();
 
     expect(headers()).toEqual([
-      'transactions.month', 'common.income', 'common.totalExpenses', 'common.balance',
+      'common.month', 'common.income', 'common.totalExpenses', 'common.balance',
     ]);
   });
 
@@ -797,14 +896,14 @@ describe('MonthlyComparisonComponent, through its own template', () => {
       const scroller = host.querySelector('.table-container') as HTMLElement;
       const column = (name: string) =>
         Array.from(scroller.querySelectorAll('th[mat-header-cell]')).find(th => th.textContent?.trim() === name) as HTMLElement;
-      const month = column('transactions.month');
+      const month = column('common.month');
       const balance = column('common.balance');
       const container = () => scroller.getBoundingClientRect();
       const reach = scroller.scrollWidth - scroller.clientWidth;
 
       expect(headers())
         .withContext("a phone's columns, Balance the last")
-        .toEqual(['transactions.month', 'common.income', 'common.totalExpenses', 'common.balance']);
+        .toEqual(['common.month', 'common.income', 'common.totalExpenses', 'common.balance']);
       expect(reach).withContext('the table, at least 500px wide, runs past its container').toBeGreaterThan(1);
       expect(scroller.scrollHeight)
         .withContext('the container has nothing to scroll downward, so the browser gives End and Home to the page')
@@ -914,9 +1013,12 @@ describe('MonthlyComparisonComponent, through its own template', () => {
         expect(chart.data.datasets.map(d => d.borderColor))
           .withContext(`${scheme} edges`)
           .toEqual([palette.incomeEdge, palette.expenseEdge]);
-        expect(chart.data.datasets.map(d => d.backgroundColor))
-          .withContext(`${scheme} fills`)
-          .toEqual([hexToRgba(palette.income, 0.8), hexToRgba(palette.expense, 0.8)]);
+        const [income, expenses] = chart.data.datasets;
+        expect(income.backgroundColor).withContext(`${scheme} income fill`).toBe(hexToRgba(palette.income, 0.8));
+        expect(expenses.backgroundColor).withContext(`${scheme} expenses fill`).toBeInstanceOf(CanvasPattern);
+        expect(countNear(paintedPixels(expenses.backgroundColor), colourChannels(palette.expenseEdge)))
+          .withContext(`${scheme} expenses hatch`)
+          .toBeGreaterThan(0);
       });
     }
   });
@@ -961,4 +1063,41 @@ describe('MonthlyComparisonComponent, through its own template', () => {
       }
     });
   });
+});
+
+describe('MonthlyComparisonComponent, its Monthly Details headers in the three catalogs', () => {
+  const HEADS = { en: 'Month', ja: '月', tc: '月份' } as const;
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`heads the month column "${HEADS[locale]}" in ${locale}, a column of months and not this month`, async () => {
+      await TestBed.configureTestingModule({
+        imports: [MonthlyComparisonComponent],
+        providers: [
+          provideAppCharts(),
+          {
+            provide: CurrencyService,
+            useValue: {
+              currencies: signal([{ code: 'USD', name: 'US Dollar', symbol: '$' }]),
+              getCurrencyInfo: () => ({ code: 'USD', name: 'US Dollar', symbol: '$' }),
+              convert: (amount: number) => amount,
+              amountInBase: (t: { amount: number; amountInBaseCurrency?: number }) => t.amountInBaseCurrency ?? t.amount,
+              formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}`,
+            },
+          },
+          { provide: TranslationService, useValue: { ...catalogTranslationStub(locale), getIntlLocale: () => INTL_LOCALES[locale] } },
+          { provide: LocaleFormatService, useValue: createLocaleFormatStub() },
+          { provide: BreakpointObserver, useValue: { observe: () => new BehaviorSubject(breakpointState(false)).asObservable() } },
+          provideNoMotion(),
+        ],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(MonthlyComparisonComponent);
+      fixture.componentInstance.transactions = mockTransactionSet;
+      fixture.componentInstance.currency = 'USD';
+      fixture.componentInstance.dateRange = { start: new Date(2024, 4, 1), end: new Date(2024, 5, 30) };
+      fixture.detectChanges();
+
+      const first = (fixture.nativeElement as HTMLElement).querySelector('.monthly-table th[mat-header-cell]');
+      expect(first?.textContent?.trim()).toBe(HEADS[locale]);
+    });
+  }
 });

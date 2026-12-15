@@ -16,6 +16,12 @@ import {
   createTranslationStub,
   headingOutline,
   holdsShownWords,
+  PALETTES,
+  inPalette,
+  withAppCascade,
+  channels,
+  ratio,
+  paintedBackground,
   provideNoMotion,
   settleAnimations,
   tokenValue,
@@ -359,6 +365,35 @@ describe('InsightCardComponent, through its own template', () => {
     const headline = el().querySelector('app-stat-card.card-headline') as HTMLElement;
     expect(headline).not.toBeNull();
     expect(headline.textContent).toContain('USD 118.00');
+  });
+
+  it("outlines the headline stat card, its border painted apart from the insight card's fill in each palette, at 3:1 under high contrast, with no edge of Material's beside it", () => {
+    render(insight());
+    const parent = el().querySelector('mat-card.insight-card') as HTMLElement;
+    const stat = el().querySelector('app-stat-card.card-headline mat-card.stat-card') as HTMLElement;
+    expect(stat.classList).toContain('mat-mdc-card-outlined');
+    withAppCascade(() => {
+      for (const { name, classes } of PALETTES) {
+        inPalette(classes, () => {
+          const border = getComputedStyle(stat).borderTopColor;
+          const edge = channels(border);
+          const fill = paintedBackground(parent);
+          expect(getComputedStyle(stat).borderTopWidth).withContext(`${name}: border width`).toBe('1px');
+          expect(edge.alpha).withContext(`${name}: border is opaque`).toBe(1);
+          expect(edge.rgb).withContext(`${name}: border differs from the insight card's fill`).not.toEqual(fill);
+          const shadow = getComputedStyle(stat).boxShadow.replace(/rgba?\([^)]*\)/g, '');
+          expect((shadow.match(/[\d.]+px/g) ?? []).every(length => parseFloat(length) === 0))
+            .withContext(`${name}: no shadow, ${shadow}`)
+            .toBeTrue();
+          expect(getComputedStyle(stat, '::after').borderTopWidth)
+            .withContext(`${name}: no edge of its own beside the border`)
+            .toBe('0px');
+          if (classes.includes('high-contrast')) {
+            expect(ratio(edge.rgb, fill)).withContext(`${name}: border against the insight card`).toBeGreaterThanOrEqual(3);
+          }
+        });
+      }
+    });
   });
 
   it('falls back to the raw metrics rather than blank for a kind it does not know', () => {

@@ -6,7 +6,16 @@ import { Timestamp } from '@angular/fire/firestore';
 import { GoalContributeDialogComponent } from './goal-contribute-dialog.component';
 import { Goal } from '../../../../models';
 import { TranslationService } from '../../../../core/services/translation.service';
-import { accessibleName, createTranslationStub, provideNoMotion } from '../../../../core/services/testing';
+import {
+  accessibleName,
+  createTranslationStub,
+  provideNoMotion,
+  actionRowLook,
+  expectSharedRow,
+  expectStacked,
+  readDialogActions,
+  stackedLook,
+} from '../../../../core/services/testing';
 
 const goal: Goal = {
   id: 'g1',
@@ -174,5 +183,13 @@ describe('GoalContributeDialogComponent, through its own template', () => {
     dialogRef.close.calls.reset();
     (el().querySelector('.dialog-header-close') as HTMLButtonElement).click();
     expect(dialogRef.close).toHaveBeenCalledWith();
+  });
+
+  it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
+    await readDialogActions(GoalContributeDialogComponent, { data: { goal } }, container => {
+      expectSharedRow(actionRowLook(container), 'a contribution');
+      expect(actionRowLook(container).buttons[0].kind).withContext('its way out').toBe('stroked');
+      expectStacked(stackedLook(container), 'a contribution');
+    });
   });
 });

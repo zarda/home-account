@@ -9,6 +9,11 @@ import {
   catalogTranslator,
   createTranslationStub,
   provideNoMotion,
+  actionRowLook,
+  expectSharedRow,
+  expectStacked,
+  readDialogActions,
+  stackedLook,
 } from '../../../core/services/testing';
 
 describe('ShareDialogComponent', () => {
@@ -256,5 +261,18 @@ describe('ShareDialogComponent', () => {
         expect(rowLine()).withContext('in ja, with the dialog still open').toBe(say('ja')('transactions.untitledRow'));
       });
     }
+  });
+
+  it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
+    await readDialogActions(ShareDialogComponent, { data: { description: 'Dinner', targets: [{ householdId: 'h1', name: 'Home' }], shared: [] } }, container => {
+      expectSharedRow(actionRowLook(container), 'sharing');
+      expectStacked(stackedLook(container), 'sharing');
+    });
+  });
+
+  it('its way out is a stroked button beside the filled primary', async () => {
+    await readDialogActions(ShareDialogComponent, { data: { description: 'Dinner', targets: [{ householdId: 'h1', name: 'Home' }], shared: [] } }, container => {
+      expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['stroked', 'filled']);
+    });
   });
 });

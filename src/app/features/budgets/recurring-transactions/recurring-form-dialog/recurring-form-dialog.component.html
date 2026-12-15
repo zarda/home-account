@@ -175,7 +175,7 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <button mat-button (click)="cancel()">{{ 'common.cancel' | translate }}</button>
+  <button mat-stroked-button (click)="cancel()">{{ 'common.cancel' | translate }}</button>
   <button mat-flat-button color="primary" (click)="save()" [disabled]="!isValid">
     {{ isEdit ? ('settings.saveChanges' | translate) : ('settings.create' | translate) }}
   </button>

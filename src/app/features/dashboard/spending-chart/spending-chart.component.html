@@ -1,6 +1,6 @@
 <mat-card class="card">
   <div class="card-header">
-    <h2 class="card-title">{{ 'dashboard.spendingByCategory' | translate }}</h2>
+    <h2 class="card-title" [id]="titleId">{{ 'dashboard.spendingByCategory' | translate }}</h2>
     <ng-content select="[card-actions]" />
   </div>
 
@@ -21,6 +21,8 @@
         <div class="chart-wrapper">
           <canvas
             baseChart
+            role="img"
+            [attr.aria-labelledby]="titleId"
             [data]="chartData()"
             [type]="chartType"
             [options]="chartOptions()"

@@ -8,7 +8,8 @@ import en from '../../../../../assets/i18n/en.json';
 import ja from '../../../../../assets/i18n/ja.json';
 import tc from '../../../../../assets/i18n/tc.json';
 import {
-  channels, createTranslationStub, expectPainted, paintedBackground, paintedColor, ratio, withTheme,
+  PALETTES, accessibleName, atExtraLarge, channels, createTranslationStub, expectPainted, iconBox, inPalette,
+  paintedBackground, paintedColor, ratio, settleAnimations, withTheme,
 } from '../../../../core/services/testing';
 
 /**
@@ -340,6 +341,98 @@ describe('SnapshotTimelineComponent, through its own template', () => {
     const regenerate = el().querySelector('.stale-strip button') as HTMLElement;
     expect(regenerate).toBeTruthy();
     expect(regenerate.classList.contains('mat-warn')).toBeFalse();
+  });
+
+  describe('the month chip', () => {
+    const months = ['2026-06', '2026-05', '2026-04'];
+    const ticks = (chip: HTMLElement) => Array.from(chip.querySelectorAll('mat-icon'));
+
+    it('holds one hidden tick before the chosen month and no other chip holds one', () => {
+      render(months.map(snap), '2026-05');
+
+      expect(chips().map(c => ticks(c).length)).toEqual([0, 1, 0]);
+      const tick = ticks(chips()[1])[0];
+      expect(tick.textContent?.trim()).toBe('check');
+      expect(tick.getAttribute('aria-hidden')).toBe('true');
+      expect(chips()[1].firstElementChild).toBe(tick);
+      expect(chips()[1].textContent?.replace('check', '').trim()).toBe('May 2026');
+    });
+
+    it('holds no tick on any chip while no month is chosen', () => {
+      render(months.map(snap));
+
+      expect(el().querySelectorAll('.month-chip mat-icon').length).toBe(0);
+    });
+
+    it('names the chosen chip for its month alone, as it is named when not chosen', () => {
+      render(months.map(snap));
+      const unchosen = accessibleName(chips()[1]);
+      render(months.map(snap), '2026-05');
+
+      expect(accessibleName(chips()[1])).toBe('May 2026');
+      expect(accessibleName(chips()[1])).toBe(unchosen);
+    });
+
+    it('moves the tick and aria-pressed to the chip that is clicked', () => {
+      fixture.componentRef.setInput('snapshots', months.map(snap));
+      fixture.componentRef.setInput('selectedMonth', '2026-06');
+      component.monthSelected.subscribe(m => fixture.componentRef.setInput('selectedMonth', m));
+      fixture.detectChanges();
+      expect(chips().map(c => ticks(c).length)).toEqual([1, 0, 0]);
+
+      chips()[2].click();
+      fixture.detectChanges();
+
+      expect(chips().map(c => ticks(c).length)).toEqual([0, 0, 1]);
+      expect(chips().map(c => c.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
+    });
+
+    it('is at least 40px tall at the default text size and at Extra large, and the tick follows the text', () => {
+      render(months.map(snap), '2026-05');
+      for (const chip of chips()) {
+        expect(chip.getBoundingClientRect().height).withContext(`${chip.textContent?.trim()} at 1`).toBeGreaterThanOrEqual(40);
+      }
+      const atOne = iconBox(ticks(chips()[1])[0]);
+
+      atExtraLarge(fixture);
+
+      for (const chip of chips()) {
+        expect(chip.getBoundingClientRect().height).withContext(`${chip.textContent?.trim()} at 1.3`).toBeGreaterThanOrEqual(40);
+      }
+      const atLarge = iconBox(ticks(chips()[1])[0]);
+      for (const reading of ['fontSize', 'lineHeight', 'width', 'height'] as const) {
+        expect(atLarge[reading]).withContext(`tick ${reading}`).toBeCloseTo(atOne[reading] * 1.3, 0);
+      }
+    });
+
+    it('wraps in a 280px host and keeps every chip inside the row, with the tick shown', () => {
+      const host = el();
+      host.style.display = 'block';
+      host.style.width = '280px';
+      host.style.fontFamily = "Verdana, 'DejaVu Sans', sans-serif";
+      render(['2026-12', '2026-11', '2026-10', '2026-09', '2026-08', '2026-07', '2026-06'].map(snap), '2026-12');
+      const row = el().querySelector('.chip-row') as HTMLElement;
+
+      expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+      for (const chip of chips()) {
+        expect(chip.getBoundingClientRect().width).toBeLessThanOrEqual(row.clientWidth);
+      }
+      expect(ticks(chips()[0]).length).toBe(1);
+    });
+
+    for (const palette of PALETTES) {
+      it(`paints the tick in the chosen chip's text on its fill, at 3:1 or more, in ${palette.name}`, () => {
+        render(months.map(snap), '2026-05');
+        inPalette(palette.classes, () => {
+          settleAnimations(document);
+          const chip = chips()[1];
+          const tick = ticks(chip)[0] as HTMLElement;
+
+          expect(paintedColor(tick)).toEqual(paintedColor(chip));
+          expect(ratio(paintedColor(tick), paintedBackground(tick))).toBeGreaterThanOrEqual(3);
+        });
+      });
+    }
   });
 
   describe('colours', () => {
