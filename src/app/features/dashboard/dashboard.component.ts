@@ -262,18 +262,36 @@ export class DashboardComponent implements OnInit {
   );
 
   /**
+   * A Retry's read of the bills was refused and nothing has answered since.
+   * The refusal lowers `billsNotRead`, so no spinner is left turning with
+   * nothing out, but the bills are no more read than before: the widget
+   * stays held (`widgetHeld`) until an answer, or until the read is no
+   * longer wanted.
+   */
+  private billsRefused = signal(false);
+
+  /** A Retry's read of the budgets was refused and nothing has answered since, kept as `billsRefused` is. */
+  private budgetsRefused = signal(false);
+
+  /**
    * Whether the iOS widget is told nothing for now (#637): the bills or the
    * budgets are not read, a Retry held open included, and that read's card is
    * not hidden. A snapshot published then would say "no budgets" or "nothing
    * scheduled" of a list nobody read, so the widget keeps its last figures
-   * until the read answers. A hidden card is left out of the snapshot
-   * whatever its read did, so it holds nothing back and leaves the home
-   * screen at once.
+   * until the read answers. A Retry that ends in a refusal, as a sign-out
+   * under way ends it, holds the widget too (`billsRefused`,
+   * `budgetsRefused`): the read is let go on the page, and an empty list
+   * published in the instant before the account leaves would say the same
+   * untruth. A hidden card is left out of the snapshot whatever its read
+   * did, so it holds nothing back and leaves the home screen at once.
    */
   private widgetHeld = computed(() => {
     const hiddenCards = this.layout().hidden;
-    return (this.billsNotRead() && !hiddenCards.includes('upcoming')) ||
-      (this.budgetsNotRead() && !hiddenCards.includes('budgets'));
+    const billsMissing = this.billsNotRead() || this.billsRefused();
+    const budgetsMissing = this.budgetsNotRead() ||
+      (this.budgetsRefused() && this.budgetService.budgets().length === 0);
+    return (billsMissing && !hiddenCards.includes('upcoming')) ||
+      (budgetsMissing && !hiddenCards.includes('budgets'));
   });
 
   /** Full-page spinner on the first load, and on the load after a failed one. */
@@ -598,6 +616,7 @@ export class DashboardComponent implements OnInit {
         this.upcomingSchedule.set({ occurrences: [], olderCount: 0 });
         this.billsReadFailed.set(false);
         this.billsNotRead.set(false);
+        this.billsRefused.set(false);
         return;
       }
       untracked(() => this.loadUpcomingSchedule());
@@ -773,6 +792,7 @@ export class DashboardComponent implements OnInit {
           const first = !answered;
           answered = true;
           this.budgetsUnanswered.set(false);
+          this.budgetsRefused.set(false);
           if (first && retried) this.focusAfterBudgetsRetry();
         },
         error: (error: unknown) => {
@@ -782,6 +802,7 @@ export class DashboardComponent implements OnInit {
           if (outcome === 'asItStood') return;
           this.budgetsReadFailed.set(outcome === 'failed');
           this.budgetsUnanswered.set(outcome === 'failed');
+          this.budgetsRefused.set(outcome === 'letGo');
           if (retried) this.focusAfterBudgetsRetry();
         },
       });
@@ -795,7 +816,7 @@ export class DashboardComponent implements OnInit {
    * the client shutting down, which FirestoreService has marked by then, so
    * the read stands failed again and its failed state offers the reload; a
    * refusal is a sign-out under way, and the read is quietly no longer held
-   * as not read.
+   * as not read, though the widget stays held over it (`widgetHeld`).
    */
   private stoppedUnanswered(failed: boolean, notRead: boolean): 'failed' | 'asItStood' | 'letGo' {
     if (failed) return 'failed';
@@ -949,6 +970,7 @@ export class DashboardComponent implements OnInit {
           const first = !answered;
           answered = true;
           this.billsNotRead.set(false);
+          this.billsRefused.set(false);
           this.upcomingSchedule.set(schedule);
           this.upcomingArrived = true;
           this.bindRequestedBill();
@@ -960,6 +982,7 @@ export class DashboardComponent implements OnInit {
           if (outcome === 'asItStood') return;
           this.billsReadFailed.set(outcome === 'failed');
           this.billsNotRead.set(outcome === 'failed');
+          this.billsRefused.set(outcome === 'letGo');
           if (retried) this.focusAfterBillsRetry();
         },
       });

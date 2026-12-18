@@ -2088,6 +2088,58 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(published().budgets.length).withContext('budgets published').toBe(1);
       });
 
+      it("publishes nothing when the bills' Retry is refused, as a sign-out under way refuses it, though the card's spinner is gone", () => {
+        const period = line(thisMonth(), failingListener<unknown>(lunch()));
+        const first = line(RULES);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(RULES);
+        press('app-upcoming-bills .load-failed-retry');
+        publish().calls.reset();
+
+        fail(second, 'permission-denied');
+        period.emit(lunch());
+        settle();
+
+        expect(host().querySelector('app-upcoming-bills app-loading-spinner')).withContext("the card's spinner").toBeNull();
+        expect(host().querySelector('app-upcoming-bills app-load-failed')).withContext("the card's failed state").toBeNull();
+        expect(publish()).withContext('publishes, of bills nobody read').not.toHaveBeenCalled();
+        const third = line(RULES);
+
+        page().retryBills();
+        third.emit([]);
+        settle();
+
+        expect(publish()).withContext('publishes, once the bills answered').toHaveBeenCalled();
+        expect(published().upcoming).withContext('bills published').toEqual([]);
+      });
+
+      it("publishes nothing when the budgets' Retry is refused, though the card's spinner is gone", () => {
+        const period = line(thisMonth(), failingListener<unknown>(lunch()));
+        const first = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(BUDGETS);
+        press('app-budget-progress .load-failed-retry');
+        publish().calls.reset();
+
+        fail(second, 'permission-denied');
+        period.emit(lunch());
+        settle();
+
+        expect(host().querySelector('app-budget-progress app-loading-spinner')).withContext("the card's spinner").toBeNull();
+        expect(host().querySelector('app-budget-progress app-load-failed')).withContext("the card's failed state").toBeNull();
+        expect(publish()).withContext('publishes, of budgets nobody read').not.toHaveBeenCalled();
+        const third = line(BUDGETS);
+
+        page().retryBudgets();
+        third.emit([createBudget({ id: 'books', name: 'Books' })]);
+        settle();
+
+        expect(publish()).withContext('publishes, once the budgets answered').toHaveBeenCalledTimes(1);
+        expect(published().budgets.length).withContext('budgets published').toBe(1);
+      });
+
       it('goes on publishing over budgets another page left held, whatever became of its own read', () => {
         TestBed.inject(BudgetService).budgets.set([createBudget({ id: 'books', name: 'Books' })]);
         const period = line(thisMonth(), failingListener<unknown>(lunch()));
