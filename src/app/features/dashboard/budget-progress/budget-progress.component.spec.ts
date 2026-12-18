@@ -14,6 +14,7 @@ import {
   GLYPH_PROBE_COLOURS,
   PALETTES,
   accessibleName,
+  catalogTranslator,
   channels,
   expectOneRule,
   expectToken,
@@ -751,5 +752,84 @@ describe('BudgetProgressComponent', () => {
       expect(compiled.textContent).toContain('Budget 1');
       expect(compiled.textContent).toContain('Budget 2');
     });
+  });
+
+  describe('a read of the budgets that failed', () => {
+    const card = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    it('draws neither the failed state nor a spinner unless it is told so', () => {
+      setBudgets([createMockBudget()]);
+      fixture.detectChanges();
+
+      expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+      expect(card().querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+      expect(card().querySelector('.budget-item')).withContext('a row').not.toBeNull();
+    });
+
+    it('says so as an alert under its heading and beside Manage', () => {
+      fixture.componentRef.setInput('loadFailed', true);
+      fixture.detectChanges();
+
+      expect(card().querySelector('app-load-failed [role="alert"]')?.textContent?.trim()).toBe('budget.loadFailed');
+      expect(card().querySelector('h2')?.textContent?.trim()).toBe('dashboard.budgetProgress');
+      expect(card().querySelector('.view-all-link')).withContext('Manage').not.toBeNull();
+    });
+
+    it('says so in place of rows it was also given', () => {
+      setBudgets([createMockBudget()]);
+      fixture.componentRef.setInput('loadFailed', true);
+      fixture.detectChanges();
+
+      expect(card().querySelector('app-load-failed')).not.toBeNull();
+      expect(card().querySelector('.budget-item')).withContext('a row').toBeNull();
+    });
+
+    it('asks for the read again when Retry is pressed, once a press', () => {
+      const retried = jasmine.createSpy('retry');
+      component.retry.subscribe(retried);
+      fixture.componentRef.setInput('loadFailed', true);
+      fixture.detectChanges();
+
+      card().querySelector<HTMLElement>('.load-failed-retry')!.click();
+
+      expect(retried).toHaveBeenCalledTimes(1);
+    });
+
+    it('draws a small named spinner, and not the failed state, while the read is out again', () => {
+      fixture.componentRef.setInput('loading', true);
+      fixture.detectChanges();
+
+      const spinner = card().querySelector('app-loading-spinner mat-spinner');
+      expect(spinner).withContext('the spinner').not.toBeNull();
+      expect(spinner!.getAttribute('aria-label')).withContext("the spinner's name").toBe('common.loading');
+      expect(spinner!.getBoundingClientRect().width).withContext("the spinner's width").toBe(24);
+      expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+      expect(card().querySelector('h2')?.textContent?.trim()).toBe('dashboard.budgetProgress');
+    });
+
+    it('says the read failed, not that it is out, when told both', () => {
+      fixture.componentRef.setInput('loadFailed', true);
+      fixture.componentRef.setInput('loading', true);
+      fixture.detectChanges();
+
+      expect(card().querySelector('app-load-failed')).withContext('the failed state').not.toBeNull();
+      expect(card().querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+    });
+
+    const WORDS = {
+      en: "Couldn't load budgets",
+      ja: '予算を読み込めませんでした',
+      tc: '無法載入預算',
+    } as const;
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`names the budgets as what could not be loaded in ${locale}`, () => {
+        spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator(locale, { strict: true }));
+        fixture.componentRef.setInput('loadFailed', true);
+        fixture.detectChanges();
+
+        expect(card().querySelector('app-load-failed [role="alert"]')?.textContent?.trim()).toBe(WORDS[locale]);
+      });
+    }
   });
 });

@@ -288,6 +288,89 @@ describe('UpcomingBillsComponent', () => {
     expect(link.textContent).toContain('dashboard.viewAll');
   });
 
+  describe('a read of the rules that failed', () => {
+    const card = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    it('draws neither the failed state nor a spinner unless it is told so', () => {
+      render([]);
+
+      expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+      expect(card().querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+      expect(card().querySelector('app-empty-state')).withContext('the empty state').not.toBeNull();
+    });
+
+    it('says so as an alert in place of the empty state, under its heading and beside View All', () => {
+      fixture.componentRef.setInput('loadFailed', true);
+      render([]);
+
+      expect(card().querySelector('app-load-failed [role="alert"]')?.textContent?.trim()).toBe('dashboard.upcomingLoadFailed');
+      expect(card().querySelector('app-empty-state')).withContext('the empty state').toBeNull();
+      expect(card().textContent).withContext('the card').not.toContain('dashboard.noUpcomingBills');
+      expect(headingOutline(card())).toEqual(['h2 dashboard.upcomingBills']);
+      expect(card().querySelector('.view-all-link')).withContext('View All').not.toBeNull();
+    });
+
+    it('says so in place of rows and of the note of older ones it was also given', () => {
+      fixture.componentRef.setInput('loadFailed', true);
+      render([occurrence()], -1200, 3);
+
+      expect(card().querySelector('app-load-failed')).not.toBeNull();
+      expect(card().querySelector('.bill-row')).withContext('a row').toBeNull();
+      expect(card().querySelector('.older-note')).withContext('the note').toBeNull();
+      expect(card().querySelector('.net-footer')).withContext('the net').toBeNull();
+    });
+
+    it('asks for the read again when Retry is pressed, once a press', () => {
+      const retried = jasmine.createSpy('retry');
+      component.retry.subscribe(retried);
+      fixture.componentRef.setInput('loadFailed', true);
+      render([]);
+
+      card().querySelector<HTMLElement>('.load-failed-retry')!.click();
+
+      expect(retried).toHaveBeenCalledTimes(1);
+    });
+
+    it('draws a small named spinner, and neither the empty state nor the failed one, while the read is out again', () => {
+      fixture.componentRef.setInput('loading', true);
+      render([]);
+
+      const spinner = card().querySelector('app-loading-spinner mat-spinner');
+      expect(spinner).withContext('the spinner').not.toBeNull();
+      expect(spinner!.getAttribute('aria-label')).withContext("the spinner's name").toBe('common.loading');
+      expect(spinner!.getBoundingClientRect().width).withContext("the spinner's width").toBe(24);
+      expect(card().querySelector('app-empty-state')).withContext('the empty state').toBeNull();
+      expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+      expect(headingOutline(card())).toEqual(['h2 dashboard.upcomingBills']);
+    });
+
+    it('says the read failed, not that it is out, when told both', () => {
+      fixture.componentRef.setInput('loadFailed', true);
+      fixture.componentRef.setInput('loading', true);
+      render([]);
+
+      expect(card().querySelector('app-load-failed')).withContext('the failed state').not.toBeNull();
+      expect(card().querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+    });
+
+    const WORDS = {
+      en: "Couldn't load upcoming bills",
+      ja: '今後の予定を読み込めませんでした',
+      tc: '無法載入近期排程',
+    } as const;
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`names the upcoming bills as what could not be loaded in ${locale}`, () => {
+        const say = catalogTranslator(locale, { strict: true });
+        (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(say);
+        fixture.componentRef.setInput('loadFailed', true);
+        render([]);
+
+        expect(card().querySelector('app-load-failed [role="alert"]')?.textContent?.trim()).toBe(WORDS[locale]);
+      });
+    }
+  });
+
   describe('a link to one rule', () => {
     let attached: HTMLElement;
     let outcomes: RuleFocusOutcome[];
