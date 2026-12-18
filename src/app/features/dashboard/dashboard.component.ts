@@ -252,6 +252,16 @@ export class DashboardComponent implements OnInit {
   readonly budgetsLoading = computed(() => this.budgetsNotRead() && !this.budgetsReadFailed());
 
   /**
+   * Whether AI Insights' note offers its Retry: a read the summary leaves
+   * out, the goals or the budgets, stands failed. False while every such
+   * read has been reopened and is out.
+   */
+  readonly insightsCanRetry = computed(() =>
+    (this.goalsNotRead() && this.goalsReadFailed()) ||
+    (this.budgetsNotRead() && this.budgetsReadFailed())
+  );
+
+  /**
    * Whether the iOS widget is told nothing for now (#637): the bills or the
    * budgets are not read, a Retry held open included, and that read's card is
    * not hidden. A snapshot published then would say "no budgets" or "nothing
@@ -729,6 +739,17 @@ export class DashboardComponent implements OnInit {
   /** Opens the goals read again, on a new listener. No card here draws the goals, so focus is the caller's. */
   retryGoals(): void {
     this.loadGoals();
+  }
+
+  /**
+   * From the Retry in AI Insights' note: opens again, each on one new
+   * listener, the goals and the budgets reads the summary leaves out that
+   * stand failed, and no other. Focus is the insights card's to place, so
+   * the budgets read is not opened as Budget Progress's own Retry opens it.
+   */
+  retryInsights(): void {
+    if (this.goalsNotRead() && this.goalsReadFailed()) this.loadGoals();
+    if (this.budgetsNotRead() && this.budgetsReadFailed()) this.loadBudgets();
   }
 
   /**

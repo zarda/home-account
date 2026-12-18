@@ -2,9 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
+  ElementRef,
   inject,
+  Injector,
   input,
+  output,
   SecurityContext,
   signal,
   untracked,
@@ -41,12 +45,25 @@ import {
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
+import { focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
+
+/** What a summary was written without, because the page could not read it. */
+type LeftOut = 'goals' | 'budgets' | 'goalsAndBudgets';
+
+/** The sentence that says so, by what was left out. */
+const LEFT_OUT_SENTENCES: Record<LeftOut, string> = {
+  goals: 'ai.goalsLeftOut',
+  budgets: 'ai.budgetsLeftOut',
+  goalsAndBudgets: 'ai.goalsAndBudgetsLeftOut',
+};
 
 @Component({
   selector: 'app-ai-summary',
   standalone: true,
   imports: [
     LoadingSpinnerComponent,
+    LoadFailedComponent,
     EmptyStateComponent,
     CommonModule,
     MatCardModule,
@@ -67,6 +84,9 @@ export class AiSummaryComponent {
   private ragContextService = inject(RagContextService);
   private analytics = inject(AnalyticsService);
   private sanitizer = inject(DomSanitizer);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private injector = inject(Injector);
+  private destroyRef = inject(DestroyRef);
 
   /**
    * The period's transactions the summary describes; under three, the card says there is too
@@ -84,6 +104,21 @@ export class AiSummaryComponent {
   historicalExpenses = input<Transaction[] | null>(null);
   budgets = input<Budget[]>([]);
   goals = input<Goal[]>([]);
+  /**
+   * The page's goals read failed before it answered, none has answered since
+   * and no goal is held (#637): `goals` is empty because nothing was read.
+   * The summary is still written, and the card says it leaves goals out.
+   */
+  goalsNotRead = input(false);
+  /** The same of the budgets. */
+  budgetsNotRead = input(false);
+  /**
+   * Whether a read the summary leaves out stands failed, so the note's Retry
+   * has something to reopen; false while the retried read is out.
+   */
+  canRetryLeftOut = input(false);
+  /** The note's Retry was pressed: the page reopens each left-out read that stands failed. */
+  readonly retryLeftOut = output<void>();
 
   /**
    * The summary's markdown, from this session's cache or the provider, or a localized failure
@@ -93,6 +128,25 @@ export class AiSummaryComponent {
   advice = signal<string>('');
   isLoading = signal(false);
   hasError = signal(false);
+
+  /** What the summary on screen was written without, or null when both reads are in. */
+  private leftOut = computed<LeftOut | null>(() => {
+    if (this.goalsNotRead()) return this.budgetsNotRead() ? 'goalsAndBudgets' : 'goals';
+    return this.budgetsNotRead() ? 'budgets' : null;
+  });
+
+  /**
+   * The catalog key of the note the card heads its insights with, or null:
+   * nothing is said where nothing is left out, an account with no goals
+   * included, nor under three rows, where there are no insights.
+   */
+  leftOutNote = computed(() => {
+    const leftOut = this.leftOut();
+    return leftOut !== null && this.hasEnoughData() ? LEFT_OUT_SENTENCES[leftOut] : null;
+  });
+
+  /** Up from a press of the note's Retry until the reads it reopened have landed. */
+  private awaitingRetry = signal(false);
 
   /**
    * Bumped by every load. A generation captures it before its first await and
@@ -125,6 +179,12 @@ export class AiSummaryComponent {
    * Every transaction's id and revision is in it, not only the first few, and so is each goal's
    * progress and target, since goals feed the prompt: a later row, a contribution, a linked
    * transaction or a target change each regenerates the summary rather than serving the cached one.
+   *
+   * So is what of each budget the prompt reads (its name, category, limit and currency; what was
+   * spent it takes from the rows), so a summary written before the budgets arrived is not served
+   * once they have. And so is what the summary leaves out (#637): one written without the goals or
+   * the budgets is kept under a key of its own, and is never served once that read has answered,
+   * even with nothing.
    */
   private cacheKey = computed(() => {
     const txFingerprint = transactionFingerprint(this.transactions());
@@ -135,7 +195,12 @@ export class AiSummaryComponent {
       .map(g => `${g.id}:${goalProgressAmount(g)}/${g.targetAmount}`)
       .sort()
       .join(',');
-    return `ai-summary-${this.period()}-${locale}-${grounding}-${provider}-${goalsFingerprint}-${txFingerprint}`;
+    const budgetsFingerprint = this.budgets()
+      .map(b => `${b.id}:${b.categoryId}:${b.amount}${b.currency}:${b.name}`)
+      .sort()
+      .join(',');
+    const leaves = `leaves-${this.leftOut() ?? 'nothing'}`;
+    return `ai-summary-${this.period()}-${locale}-${grounding}-${provider}-${leaves}-${goalsFingerprint}-${budgetsFingerprint}-${txFingerprint}`;
   });
 
   /** Check if any cloud AI provider is available */
@@ -165,6 +230,32 @@ export class AiSummaryComponent {
         }
       });
     });
+
+    effect(() => {
+      if (!this.awaitingRetry()) return;
+      if (this.leftOutNote() !== null && !this.canRetryLeftOut()) return;
+      untracked(() => {
+        this.awaitingRetry.set(false);
+        focusWhenRendered(
+          { host: this.host.nativeElement, injector: this.injector, destroyRef: this.destroyRef },
+          ['.left-out-note .load-failed-landing', '.refresh-btn:not(:disabled)', '.title'],
+          { onlyIfDropped: true }
+        );
+      });
+    });
+  }
+
+  /**
+   * The note's Retry. The button leaves the card while the reads it reopened
+   * are out, and focus with it. Once they have landed, focus that was dropped
+   * goes to the Retry again if one failed again; else, the note gone, to the
+   * card's first control, refresh, or to its heading while refresh is
+   * disabled over a summary being written again. Focus the reader has put
+   * anywhere else stays there.
+   */
+  retryLeftOutReads(): void {
+    this.retryLeftOut.emit();
+    this.awaitingRetry.set(true);
   }
 
   /**

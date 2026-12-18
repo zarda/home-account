@@ -65,6 +65,10 @@
                 [historicalExpenses]="historicalExpenses()"
                 [budgets]="activeBudgets()"
                 [goals]="activeGoals()"
+                [goalsNotRead]="goalsNotRead()"
+                [budgetsNotRead]="budgetsNotRead()"
+                [canRetryLeftOut]="insightsCanRetry()"
+                (retryLeftOut)="retryInsights()"
               >
                 @if (insightsHasContent()) {
                   <app-dashboard-card-menu

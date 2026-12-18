@@ -1984,6 +1984,280 @@ describe("A period's read that fails at its listener (#564)", () => {
       });
     });
 
+    describe('in its AI Insights card (#637)', () => {
+      const NOTE = 'app-ai-summary .left-out-note';
+      const NOTE_RETRY = `${NOTE} .load-failed-retry`;
+      const card = (): HTMLElement | null => host().querySelector<HTMLElement>('app-ai-summary');
+      const note = (): HTMLElement | null => host().querySelector<HTMLElement>(NOTE);
+      const sentence = (): string | undefined => note()?.querySelector('[role="alert"]')?.textContent?.trim();
+      const books = () => [createBudget({ id: 'books', name: 'Books' })];
+      let summarise: jasmine.Spy;
+
+      /** Three rows of this month: the fewest the card writes a summary of. */
+      const threeRows = () =>
+        ['a', 'b', 'c'].map(id => createTransaction({ id, amount: 10, date: Timestamp.fromDate(new Date()) }));
+
+      /** The goals the summary was last asked to describe. */
+      const goalsSummarised = (): unknown[] => summarise.calls.mostRecent().args[5];
+      const budgetsSummarised = (): unknown[] => summarise.calls.mostRecent().args[4];
+
+      function clearSummaries(): void {
+        for (const key of Object.keys(sessionStorage)) {
+          if (key.startsWith('ai-summary-')) sessionStorage.removeItem(key);
+        }
+      }
+
+      beforeEach(() => {
+        clearSummaries();
+        queued.delete(BUDGETS);
+        line(thisMonth(), failingListener<unknown>(threeRows()));
+        const llm = TestBed.inject(CloudLLMProviderService) as unknown as {
+          hasAnyCloudProvider: WritableSignal<boolean>;
+          generateSpendingSummary: jasmine.Spy;
+          getFinancialAdvice: jasmine.Spy;
+        };
+        llm.hasAnyCloudProvider.set(true);
+        summarise = llm.generateSpendingSummary = jasmine.createSpy('generateSpendingSummary').and.resolveTo('A summary.');
+        llm.getFinancialAdvice = jasmine.createSpy('getFinancialAdvice').and.resolveTo('A tip.');
+      });
+
+      afterEach(clearSummaries);
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`still answers and says in ${locale} that the insights leave goals out, with a Retry, when the goals listener is unavailable before it answers`, async () => {
+          const words = catalogTranslator(locale, { strict: true });
+          spyOn(TestBed.inject(TranslationService), 't').and.callFake(words);
+          const goals = line(GOALS);
+          mount(DashboardComponent);
+
+          fail(goals, 'unavailable');
+          await landed();
+
+          expect(sentence()).withContext('the sentence, as an alert').toBe(words('ai.goalsLeftOut'));
+          expect(host().querySelector(NOTE_RETRY)?.textContent?.trim()).withContext('the button').toContain(words('common.retry'));
+          expect(card()!.querySelector('.structured-content')?.textContent?.trim()).withContext('the summary').toBe('A summary.');
+        });
+
+        it(`says in ${locale} that the insights leave budgets out when the budgets listener is unavailable before it answers`, async () => {
+          const words = catalogTranslator(locale, { strict: true });
+          spyOn(TestBed.inject(TranslationService), 't').and.callFake(words);
+          const budgets = line(BUDGETS);
+          mount(DashboardComponent);
+
+          fail(budgets, 'unavailable');
+          await landed();
+
+          expect(sentence()).withContext('the sentence, as an alert').toBe(words('ai.budgetsLeftOut'));
+          expect(host().querySelector(NOTE_RETRY)?.textContent?.trim()).withContext('the button').toContain(words('common.retry'));
+        });
+
+        it(`says in ${locale} that the insights leave goals and budgets out when both listeners are unavailable before they answer`, async () => {
+          const words = catalogTranslator(locale, { strict: true });
+          spyOn(TestBed.inject(TranslationService), 't').and.callFake(words);
+          const goals = line(GOALS);
+          const budgets = line(BUDGETS);
+          mount(DashboardComponent);
+
+          fail(goals, 'unavailable');
+          fail(budgets, 'unavailable');
+          await landed();
+
+          expect(sentence()).withContext('the sentence, as an alert').toBe(words('ai.goalsAndBudgetsLeftOut'));
+        });
+      }
+
+      it('says nothing of goals for an account that simply has none', async () => {
+        line(GOALS, failingListener<unknown>([]));
+        line(BUDGETS, failingListener<unknown>([]));
+        mount(DashboardComponent);
+        await landed();
+
+        expect(card()!.querySelector('.structured-content')?.textContent?.trim()).withContext('the summary').toBe('A summary.');
+        expect(note()).withContext('the note').toBeNull();
+      });
+
+      for (const code of ['aborted', 'permission-denied']) {
+        it(`says nothing when the goals and budgets listeners end ${code} before they answer`, async () => {
+          const goals = line(GOALS);
+          const budgets = line(BUDGETS);
+          mount(DashboardComponent);
+
+          fail(goals, code);
+          fail(budgets, code);
+          await landed();
+
+          expect(note()).withContext('the note').toBeNull();
+        });
+      }
+
+      it('says nothing when the reads failed but another page had filled both lists, and describes what is held', async () => {
+        TestBed.inject(GoalService).goals.set([goal]);
+        TestBed.inject(BudgetService).budgets.set(books());
+        const goals = line(GOALS);
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+
+        fail(goals, 'unavailable');
+        fail(budgets, 'unavailable');
+        await landed();
+
+        expect(note()).withContext('the note').toBeNull();
+        expect(goalsSummarised().length).withContext('goals summarised').toBe(1);
+        expect(budgetsSummarised().length).withContext('budgets summarised').toBe(1);
+      });
+
+      it('reopens only the goals read on its Retry when only that failed, and keeps the sentence with no Retry while it is out', async () => {
+        const first = line(GOALS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        await landed();
+        line(GOALS);
+        const asked = { goals: listeners(GOALS), budgets: listeners(BUDGETS), rules: listeners(RULES), period: listeners(thisMonth()) };
+
+        press(NOTE_RETRY);
+
+        expect(listeners(GOALS)).withContext('goals listeners asked for').toBe(asked.goals + 1);
+        expect(listeners(BUDGETS)).withContext('budgets listeners asked for').toBe(asked.budgets);
+        expect(listeners(RULES)).withContext('rules listeners asked for').toBe(asked.rules);
+        expect(listeners(thisMonth())).withContext('period listeners asked for').toBe(asked.period);
+        expect(sentence()).withContext('the sentence, while the retried read is out').toBe(say('ai.goalsLeftOut'));
+        expect(host().querySelector(NOTE_RETRY)).withContext('the button, while the retried read is out').toBeNull();
+      });
+
+      it('reopens only the budgets read on its Retry when only that failed', async () => {
+        const first = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        await landed();
+        line(BUDGETS);
+        const asked = { goals: listeners(GOALS), budgets: listeners(BUDGETS) };
+
+        press(NOTE_RETRY);
+
+        expect(listeners(BUDGETS)).withContext('budgets listeners asked for').toBe(asked.budgets + 1);
+        expect(listeners(GOALS)).withContext('goals listeners asked for').toBe(asked.goals);
+      });
+
+      it('reopens both reads on its Retry when both failed, and names what is still missing as each answers', async () => {
+        const goals = line(GOALS);
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(goals, 'unavailable');
+        fail(budgets, 'unavailable');
+        await landed();
+        const nextGoals = line(GOALS);
+        const nextBudgets = line(BUDGETS);
+        const asked = { goals: listeners(GOALS), budgets: listeners(BUDGETS) };
+
+        press(NOTE_RETRY);
+
+        expect(listeners(GOALS)).withContext('goals listeners asked for').toBe(asked.goals + 1);
+        expect(listeners(BUDGETS)).withContext('budgets listeners asked for').toBe(asked.budgets + 1);
+
+        nextGoals.emit([goal]);
+        await landed();
+
+        expect(sentence()).withContext('the sentence, once the goals answered').toBe(say('ai.budgetsLeftOut'));
+
+        nextBudgets.emit(books());
+        await landed();
+
+        expect(note()).withContext('the note, once both answered').toBeNull();
+      });
+
+      it('writes the summary again once the retried goals read answers, over the goals, and hands focus to the card', async () => {
+        const first = line(GOALS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        await landed();
+        expect(goalsSummarised().length).withContext('goals summarised, while they are missing').toBe(0);
+        const requests = summarise.calls.count();
+        const second = line(GOALS);
+
+        press(NOTE_RETRY);
+        second.emit([goal]);
+        settle();
+
+        expect(note()).withContext('the note').toBeNull();
+        expect(document.activeElement).withContext('focus, while the summary is written again').toBe(card()!.querySelector('.title'));
+        await landed();
+        expect(summarise.calls.count()).withContext('summaries asked for').toBe(requests + 1);
+        expect(goalsSummarised().length).withContext('goals summarised').toBe(1);
+      });
+
+      it('does not serve the partial summary once the retried goals read answers with none', async () => {
+        const first = line(GOALS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        await landed();
+        const requests = summarise.calls.count();
+        const second = line(GOALS);
+
+        press(NOTE_RETRY);
+        second.emit([]);
+        await landed();
+
+        expect(note()).withContext('the note').toBeNull();
+        expect(summarise.calls.count()).withContext('summaries asked for').toBe(requests + 1);
+      });
+
+      it('writes the summary again when the budgets arrive after it was written', async () => {
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+        await landed();
+        const requests = summarise.calls.count();
+        expect(requests).withContext('summaries asked for, before the budgets').toBeGreaterThan(0);
+        expect(budgetsSummarised().length).withContext('budgets summarised, before they arrive').toBe(0);
+
+        budgets.emit(books());
+        await landed();
+
+        expect(summarise.calls.count()).withContext('summaries asked for').toBe(requests + 1);
+        expect(budgetsSummarised().length).withContext('budgets summarised').toBe(1);
+      });
+
+      it('hands focus back to its Retry when the retried read fails again', async () => {
+        const first = line(GOALS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        await landed();
+        const second = line(GOALS);
+
+        press(NOTE_RETRY);
+        fail(second, 'unavailable');
+
+        expect(sentence()).withContext('the sentence').toBe(say('ai.goalsLeftOut'));
+        expect(document.activeElement).withContext('focus').toBe(host().querySelector(NOTE_RETRY));
+      });
+
+      it('drops the note quietly when the retried read is refused', async () => {
+        const first = line(GOALS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        await landed();
+        const second = line(GOALS);
+
+        press(NOTE_RETRY);
+        fail(second, 'permission-denied');
+
+        expect(note()).withContext('the note').toBeNull();
+      });
+
+      it('offers Reload page in the note when the retried read ends as the client shuts down', async () => {
+        const first = line(GOALS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        await landed();
+        const second = line(GOALS);
+
+        press(NOTE_RETRY);
+        shutDown(second);
+
+        expect(sentence()).withContext('the sentence').toBe(say('ai.goalsLeftOut'));
+        expect(host().querySelector(NOTE_RETRY)?.textContent?.trim()).withContext('the button').toContain(say('common.reloadPage'));
+      });
+    });
+
     describe('in what it tells of the goals read (#637)', () => {
       it('holds the goals not read from a failure before an answer until a retried read answers, on one new listener', () => {
         const first = line(GOALS);
