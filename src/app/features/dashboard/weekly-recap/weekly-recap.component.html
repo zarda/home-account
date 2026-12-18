@@ -53,19 +53,23 @@
         </div>
       }
 
-      <p class="fact recap-budgets">{{ budgetsLabel() }}</p>
+      @if (!budgetsNotRead()) {
+        <p class="fact recap-budgets">{{ budgetsLabel() }}</p>
+      }
 
-      <div class="fact recap-bills">
-        <span class="fact-text">{{ billsLabel() }}</span>
-        <app-amount-display
-          [amount]="billsDueDisplay()"
-          [currency]="baseCurrency()"
-          [type]="billsDueDisplay() > 0 ? 'income' : billsDueDisplay() < 0 ? 'expense' : 'neutral'"
-          [showSign]="true"
-          size="sm"
-        />
-        <span class="rate-caption">{{ 'common.atTodaysRate' | translate }}</span>
-      </div>
+      @if (!billsNotRead()) {
+        <div class="fact recap-bills">
+          <span class="fact-text">{{ billsLabel() }}</span>
+          <app-amount-display
+            [amount]="billsDueDisplay()"
+            [currency]="baseCurrency()"
+            [type]="billsDueDisplay() > 0 ? 'income' : billsDueDisplay() < 0 ? 'expense' : 'neutral'"
+            [showSign]="true"
+            size="sm"
+          />
+          <span class="rate-caption">{{ 'common.atTodaysRate' | translate }}</span>
+        </div>
+      }
 
       @if (recap.narrativeStatus() === 'loading') {
         <p class="narrative recap-narrative narrative-quiet">

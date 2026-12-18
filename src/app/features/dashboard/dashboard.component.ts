@@ -36,6 +36,7 @@ import { CloudLLMProviderService } from '../../core/services/cloud-llm-provider.
 import { WeeklyRecapService } from '../../core/services/weekly-recap.service';
 import { AnnouncerService } from '../../core/services/announcer.service';
 import { PageArrivalService } from '../../core/services/page-arrival.service';
+import { ClientGoneService } from '../../core/services/client-gone.service';
 import {
   Transaction,
   Category,
@@ -138,6 +139,7 @@ export class DashboardComponent implements OnInit {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private arrival = inject(PageArrivalService);
+  private client = inject(ClientGoneService);
   private destroyRef = inject(DestroyRef);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private injector = inject(Injector);
@@ -198,8 +200,9 @@ export class DashboardComponent implements OnInit {
    * Whether the upcoming bills are not read: their read failed before it
    * answered and nothing has answered since. Unlike `billsReadFailed` it
    * stays up while a Retry is out, so the card draws a spinner then and
-   * nothing reads the empty window as "none due". Lowered only by an answer,
-   * or when the read is no longer wanted (the card hidden and the recap off).
+   * nothing reads the empty window as "none due". Lowered by an answer, when
+   * the read is no longer wanted (the card hidden and the recap off), or by
+   * a reopened read that is refused (stoppedUnanswered).
    */
   readonly billsNotRead = signal(false);
 
@@ -247,6 +250,21 @@ export class DashboardComponent implements OnInit {
   readonly budgetsLoadFailed = computed(() => this.budgetsNotRead() && this.budgetsReadFailed());
   /** Budget Progress draws its spinner: not read, with a Retry out. */
   readonly budgetsLoading = computed(() => this.budgetsNotRead() && !this.budgetsReadFailed());
+
+  /**
+   * Whether the iOS widget is told nothing for now (#637): the bills or the
+   * budgets are not read, a Retry held open included, and that read's card is
+   * not hidden. A snapshot published then would say "no budgets" or "nothing
+   * scheduled" of a list nobody read, so the widget keeps its last figures
+   * until the read answers. A hidden card is left out of the snapshot
+   * whatever its read did, so it holds nothing back and leaves the home
+   * screen at once.
+   */
+  private widgetHeld = computed(() => {
+    const hiddenCards = this.layout().hidden;
+    return (this.billsNotRead() && !hiddenCards.includes('upcoming')) ||
+      (this.budgetsNotRead() && !hiddenCards.includes('budgets'));
+  });
 
   /** Full-page spinner on the first load, and on the load after a failed one. */
   showInitialSpinner = computed(() => this.isLoading() && !this.hasLoadedOnce());
@@ -582,6 +600,7 @@ export class DashboardComponent implements OnInit {
       this.translationService.translationsVersion();
       this.activeBudgets();
       this.upcomingOccurrences();
+      if (this.widgetHeld()) return;
       if (paints === 0 || untracked(() => this.publishedPeriodOption()) !== 'thisMonth') return;
       untracked(() => this.widgetSnapshots.publish({
         spent: this.totalExpenses(),
@@ -716,9 +735,10 @@ export class DashboardComponent implements OnInit {
    * The account's budgets, which follow no period. BudgetService passes a
    * stop before the first answer on as an error: a failure (readFailed) is
    * owned up to (budgetsReadFailed, budgetsNotRead), a refusal or an abort
-   * is not, and after an answer no stop arrives (StaleReadsService).
-   * `retried` marks the read Budget Progress's Retry opened, whose landing
-   * hands focus on.
+   * is not, and after an answer no stop arrives (StaleReadsService). A
+   * reopened read that stops unanswered on one of those two is settled by
+   * stoppedUnanswered. `retried` marks the read Budget Progress's Retry
+   * opened, whose landing hands focus on.
    */
   private loadBudgets(retried = false): void {
     let answered = false;
@@ -736,12 +756,30 @@ export class DashboardComponent implements OnInit {
         },
         error: (error: unknown) => {
           stopped(error);
-          if (answered || !readFailed(error)) return;
-          this.budgetsReadFailed.set(true);
-          this.budgetsUnanswered.set(true);
+          if (answered) return;
+          const outcome = this.stoppedUnanswered(readFailed(error), this.budgetsUnanswered());
+          if (outcome === 'asItStood') return;
+          this.budgetsReadFailed.set(outcome === 'failed');
+          this.budgetsUnanswered.set(outcome === 'failed');
           if (retried) this.focusAfterBudgetsRetry();
         },
       });
+  }
+
+  /**
+   * What a read that stopped before it answered leaves behind. A failure
+   * (readFailed) is owned up to. A refusal or an abort leaves a first load as
+   * it stood. Over a read that was already not read, reopened by a Retry,
+   * neither may leave the spinner turning with nothing still out: an abort is
+   * the client shutting down, which FirestoreService has marked by then, so
+   * the read stands failed again and its failed state offers the reload; a
+   * refusal is a sign-out under way, and the read is quietly no longer held
+   * as not read.
+   */
+  private stoppedUnanswered(failed: boolean, notRead: boolean): 'failed' | 'asItStood' | 'letGo' {
+    if (failed) return 'failed';
+    if (!notRead) return 'asItStood';
+    return this.client.gone() ? 'failed' : 'letGo';
   }
 
   /**
@@ -772,7 +810,8 @@ export class DashboardComponent implements OnInit {
    * The account's goals, which follow no period. GoalService ends a stop
    * before the first answer as a completion and says inside it whether the
    * stop was a failure (lastStopFailed); one that was is owned up to
-   * (goalsReadFailed, goalsNotRead).
+   * (goalsReadFailed, goalsNotRead), and a reopened read that stops
+   * unanswered otherwise is settled by stoppedUnanswered.
    */
   private loadGoals(): void {
     let answered = false;
@@ -786,9 +825,11 @@ export class DashboardComponent implements OnInit {
           this.goalsUnanswered.set(false);
         },
         complete: () => {
-          if (answered || !this.goalService.lastStopFailed) return;
-          this.goalsReadFailed.set(true);
-          this.goalsUnanswered.set(true);
+          if (answered) return;
+          const outcome = this.stoppedUnanswered(this.goalService.lastStopFailed, this.goalsUnanswered());
+          if (outcome === 'asItStood') return;
+          this.goalsReadFailed.set(outcome === 'failed');
+          this.goalsUnanswered.set(outcome === 'failed');
         },
       });
   }
@@ -870,9 +911,10 @@ export class DashboardComponent implements OnInit {
    * Anchored to today, not to the selected period. RecurringService ends a
    * stop before the first answer as a completion and says inside it whether
    * the stop was a failure (lastStopFailed); one that was is owned up to in
-   * the card (billsReadFailed, billsNotRead). `retried` marks the read the
-   * card's Retry opened, whose landing hands focus on, unless a bill link
-   * that waited on the read is about to take focus to its own row.
+   * the card (billsReadFailed, billsNotRead), and a reopened read that stops
+   * unanswered otherwise is settled by stoppedUnanswered. `retried` marks the
+   * read the card's Retry opened, whose landing hands focus on, unless a bill
+   * link that waited on the read is about to take focus to its own row.
    */
   private loadUpcomingSchedule(retried = false): void {
     let answered = false;
@@ -892,9 +934,11 @@ export class DashboardComponent implements OnInit {
           if (first && retried && this.billInFocus() === null) this.focusAfterBillsRetry();
         },
         complete: () => {
-          if (answered || !this.recurringService.lastStopFailed) return;
-          this.billsReadFailed.set(true);
-          this.billsNotRead.set(true);
+          if (answered) return;
+          const outcome = this.stoppedUnanswered(this.recurringService.lastStopFailed, this.billsNotRead());
+          if (outcome === 'asItStood') return;
+          this.billsReadFailed.set(outcome === 'failed');
+          this.billsNotRead.set(outcome === 'failed');
           if (retried) this.focusAfterBillsRetry();
         },
       });

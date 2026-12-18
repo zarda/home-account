@@ -1,4 +1,4 @@
-import { Type, signal } from '@angular/core';
+import { Type, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Timestamp } from '@angular/fire/firestore';
@@ -651,10 +651,13 @@ describe("A period's read that fails at its listener (#564)", () => {
             visible: signal(false),
             figures: signal(null),
             window: signal(null),
+            narrative: signal(''),
+            narrativeStatus: signal('idle'),
           },
         },
         { provide: ReminderService, useValue: { sweep: () => Promise.resolve() } },
         { provide: RowSharingService, useValue: { targets: () => of([]) } },
+        { provide: PAGE_RELOAD, useValue: jasmine.createSpy('reload') },
         {
           provide: InsightSnapshotService,
           useValue: {
@@ -1038,6 +1041,15 @@ describe("A period's read that fails at its listener (#564)", () => {
     }
 
     const hide = (card: DashboardCardId): void => arrange([...DASHBOARD_CARD_IDS], [card]);
+
+    /**
+     * Ends `listener` as a client that shut down ends one: FirestoreService
+     * marks the client gone before the listener ends `aborted`.
+     */
+    function shutDown(listener: FailingListener<unknown>): void {
+      TestBed.inject(ClientGoneService).mark();
+      fail(listener, 'aborted');
+    }
 
     /** The page's words but Budget Progress's, whose own read draws a spent of its own. */
     function wordsOutsideBudgets(): string {
@@ -1424,16 +1436,37 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(document.activeElement).withContext('focus').toBe(host().querySelector(CARD_RETRY));
       });
 
-      it('keeps the spinner, and stays not read, when the retried read is refused', () => {
+      it('leaves no spinner, and is no longer not read, when the retried read is refused', () => {
         const first = line(RULES);
         mount(DashboardComponent);
         fail(first, 'unavailable');
         const second = line(RULES);
 
         press(CARD_RETRY);
+        expectReadOut();
         fail(second, 'permission-denied');
 
+        expect(card().querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+        expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+        expect(page().billsNotRead()).withContext('bills not read').toBeFalse();
+      });
+
+      it('shows its failed state again, offering Reload page, when the retried read ends as the client shuts down', () => {
+        const first = line(RULES);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(RULES);
+
+        press(CARD_RETRY);
         expectReadOut();
+        shutDown(second);
+
+        expect(card().querySelector('app-load-failed [role="alert"]')?.textContent?.trim())
+          .withContext('the sentence, as an alert')
+          .toBe(say('dashboard.upcomingLoadFailed'));
+        expect(card().querySelector('.load-failed-retry')?.textContent?.trim()).withContext('the button').toContain(say('common.reloadPage'));
+        expect(card().querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+        expect(card().querySelector('app-empty-state')).withContext('the empty state').toBeNull();
         expect(page().billsNotRead()).withContext('bills not read').toBeTrue();
       });
 
@@ -1600,6 +1633,38 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(document.activeElement).withContext('focus').toBe(host().querySelector(CARD_RETRY));
       });
 
+      it('leaves no spinner, and is no longer not read, when the retried read is refused', () => {
+        const first = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(BUDGETS);
+
+        press(CARD_RETRY);
+        expect(card()!.querySelector('app-loading-spinner')).withContext('the spinner, while the retried read is out').not.toBeNull();
+        fail(second, 'permission-denied');
+
+        expect(host().querySelector('app-budget-progress app-loading-spinner')).withContext('the spinner').toBeNull();
+        expect(host().querySelector('app-budget-progress app-load-failed')).withContext('the failed state').toBeNull();
+        expect(page().budgetsNotRead()).withContext('budgets not read').toBeFalse();
+      });
+
+      it('shows its failed state again, offering Reload page, when the retried read ends as the client shuts down', () => {
+        const first = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(BUDGETS);
+
+        press(CARD_RETRY);
+        shutDown(second);
+
+        expect(card()!.querySelector('app-load-failed [role="alert"]')?.textContent?.trim())
+          .withContext('the sentence, as an alert')
+          .toBe(say('budget.loadFailed'));
+        expect(card()!.querySelector('.load-failed-retry')?.textContent?.trim()).withContext('the button').toContain(say('common.reloadPage'));
+        expect(card()!.querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+        expect(page().budgetsNotRead()).withContext('budgets not read').toBeTrue();
+      });
+
       it('removes the card when the retried read answers with no budget, and hands focus to Customize when no card with a menu follows', () => {
         const first = line(BUDGETS);
         mount(DashboardComponent);
@@ -1718,6 +1783,207 @@ describe("A period's read that fails at its listener (#564)", () => {
       });
     });
 
+    describe('in what it tells the weekly recap (#637)', () => {
+      const recapLine = (selector: string): HTMLElement | null =>
+        host().querySelector<HTMLElement>(`app-weekly-recap ${selector}`);
+
+      beforeEach(() => {
+        queued.delete(BUDGETS);
+        const recap = TestBed.inject(WeeklyRecapService) as unknown as {
+          visible: WritableSignal<boolean>;
+          figures: WritableSignal<unknown>;
+          window: WritableSignal<unknown>;
+        };
+        const now = new Date();
+        recap.window.set({ start: new Date(now.getFullYear(), now.getMonth(), 1), end: now });
+        recap.figures.set({ spend: 320, income: 1000, count: 12, previousSpend: 400, spendDelta: -0.2, topCategories: [] });
+        recap.visible.set(true);
+      });
+
+      it('leaves the bills line out while the rules read is not read, a held Retry included, and brings it back once it answers', () => {
+        const first = line(RULES);
+        mount(DashboardComponent);
+        expect(recapLine('.recap-bills')).withContext('the bills line, before the stop').not.toBeNull();
+
+        fail(first, 'unavailable');
+
+        expect(recapLine('.recap-bills')).withContext('the bills line, once failed').toBeNull();
+        expect(recapLine('.recap-budgets')).withContext('the budgets line, once the bills failed').not.toBeNull();
+        const second = line(RULES);
+
+        press('app-upcoming-bills .load-failed-retry');
+
+        expect(recapLine('.recap-bills')).withContext('the bills line, while the retried read is out').toBeNull();
+
+        second.emit([createRecurring({ id: 'rent', name: 'Rent' })]);
+        settle();
+
+        expect(recapLine('.recap-bills')).withContext('the bills line, once answered').not.toBeNull();
+      });
+
+      it('leaves the budgets line out while the budgets read is not read, a held Retry included, and brings it back once it answers', () => {
+        const first = line(BUDGETS);
+        mount(DashboardComponent);
+        expect(recapLine('.recap-budgets')).withContext('the budgets line, before the stop').not.toBeNull();
+
+        fail(first, 'unavailable');
+
+        expect(recapLine('.recap-budgets')).withContext('the budgets line, once failed').toBeNull();
+        expect(host().textContent).withContext('the page').not.toContain(say('recap.budgetsOnTrack'));
+        expect(recapLine('.recap-bills')).withContext('the bills line, once the budgets failed').not.toBeNull();
+        const second = line(BUDGETS);
+
+        press('app-budget-progress .load-failed-retry');
+
+        expect(recapLine('.recap-budgets')).withContext('the budgets line, while the retried read is out').toBeNull();
+
+        second.emit([createBudget({ id: 'books', name: 'Books' })]);
+        settle();
+
+        expect(recapLine('.recap-budgets')).withContext('the budgets line, once answered').not.toBeNull();
+      });
+
+      it('shows the budgets line over budgets another page left held, whatever became of its own read', () => {
+        TestBed.inject(BudgetService).budgets.set([createBudget({ id: 'books', name: 'Books' })]);
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+
+        fail(budgets, 'unavailable');
+
+        expect(recapLine('.recap-budgets')).withContext('the budgets line').not.toBeNull();
+      });
+    });
+
+    describe('in what it publishes to the widget (#637)', () => {
+      const publish = (): jasmine.Spy => TestBed.inject(WidgetSnapshotService).publish as jasmine.Spy;
+      const published = (): { upcoming: unknown[]; budgets: unknown[]; hidden: string[] } =>
+        publish().calls.mostRecent().args[0];
+
+      beforeEach(() => queued.delete(BUDGETS));
+
+      it('publishes nothing while the bills are not read, a held Retry included, and once after the mend', () => {
+        const period = line(thisMonth(), failingListener<unknown>(lunch()));
+        const first = line(RULES);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        publish().calls.reset();
+
+        period.emit(lunch());
+        settle();
+
+        expect(publish()).withContext('publishes, while the read stands failed').not.toHaveBeenCalled();
+        const second = line(RULES);
+
+        press('app-upcoming-bills .load-failed-retry');
+        period.emit(lunch());
+        settle();
+
+        expect(publish()).withContext('publishes, while the retried read is out').not.toHaveBeenCalled();
+
+        second.emit([createRecurring({ id: 'rent', name: 'Rent' })]);
+        settle();
+
+        expect(publish()).withContext('publishes, once answered').toHaveBeenCalledTimes(1);
+        expect(published().upcoming.length).withContext('occurrences published').toBe(1);
+      });
+
+      it('publishes nothing while the budgets are not read, a held Retry included, and once after the mend', () => {
+        const period = line(thisMonth(), failingListener<unknown>(lunch()));
+        const first = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        publish().calls.reset();
+
+        period.emit(lunch());
+        settle();
+
+        expect(publish()).withContext('publishes, while the read stands failed').not.toHaveBeenCalled();
+        const second = line(BUDGETS);
+
+        press('app-budget-progress .load-failed-retry');
+        period.emit(lunch());
+        settle();
+
+        expect(publish()).withContext('publishes, while the retried read is out').not.toHaveBeenCalled();
+
+        second.emit([createBudget({ id: 'books', name: 'Books' })]);
+        settle();
+
+        expect(publish()).withContext('publishes, once answered').toHaveBeenCalledTimes(1);
+        expect(published().budgets.length).withContext('budgets published').toBe(1);
+      });
+
+      it('goes on publishing over budgets another page left held, whatever became of its own read', () => {
+        TestBed.inject(BudgetService).budgets.set([createBudget({ id: 'books', name: 'Books' })]);
+        const period = line(thisMonth(), failingListener<unknown>(lunch()));
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(budgets, 'unavailable');
+        publish().calls.reset();
+
+        period.emit(lunch());
+        settle();
+
+        expect(publish()).withContext('publishes').toHaveBeenCalledTimes(1);
+        expect(published().budgets.length).withContext('budgets published').toBe(1);
+      });
+
+      it('publishes at once when Upcoming Bills is hidden while its read, which the recap keeps open, is not read', () => {
+        const auth = TestBed.inject(AuthService) as unknown as MockAuthService;
+        const user = auth.currentUser()!;
+        auth.currentUser.set({ ...user, preferences: { ...user.preferences, enableWeeklyRecap: true } });
+        const period = line(thisMonth(), failingListener<unknown>(lunch()));
+        const rules = line(RULES);
+        mount(DashboardComponent);
+        fail(rules, 'unavailable');
+        publish().calls.reset();
+        period.emit(lunch());
+        settle();
+        expect(publish()).withContext('publishes, with the card shown').not.toHaveBeenCalled();
+
+        hide('upcoming');
+        settle();
+
+        expect(page().billsNotRead()).withContext('bills not read, for the recap').toBeTrue();
+        expect(publish()).withContext('publishes, once hidden').toHaveBeenCalledTimes(1);
+        expect(published().hidden).withContext('the hidden cards published').toEqual(['upcoming']);
+      });
+
+      it('publishes at once when Budget Progress is hidden while the budgets are not read', () => {
+        const period = line(thisMonth(), failingListener<unknown>(lunch()));
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(budgets, 'unavailable');
+        publish().calls.reset();
+        period.emit(lunch());
+        settle();
+        expect(publish()).withContext('publishes, with the card shown').not.toHaveBeenCalled();
+
+        hide('budgets');
+        settle();
+
+        expect(page().budgetsNotRead()).withContext('budgets not read, for the recap and the insights').toBeTrue();
+        expect(publish()).withContext('publishes, once hidden').toHaveBeenCalledTimes(1);
+        expect(published().hidden).withContext('the hidden cards published').toEqual(['budgets']);
+      });
+
+      it('publishes nothing while a card that is shown is not read, though the other failed read\'s card is hidden', () => {
+        hide('budgets');
+        const period = line(thisMonth(), failingListener<unknown>(lunch()));
+        const budgets = line(BUDGETS);
+        const rules = line(RULES);
+        mount(DashboardComponent);
+        fail(budgets, 'unavailable');
+        fail(rules, 'unavailable');
+        publish().calls.reset();
+
+        period.emit(lunch());
+        settle();
+
+        expect(publish()).withContext('publishes').not.toHaveBeenCalled();
+      });
+    });
+
     describe('in what it tells of the goals read (#637)', () => {
       it('holds the goals not read from a failure before an answer until a retried read answers, on one new listener', () => {
         const first = line(GOALS);
@@ -1750,6 +2016,35 @@ describe("A period's read that fails at its listener (#564)", () => {
           expect(page().goalsNotRead()).withContext('goals not read').toBeFalse();
         });
       }
+
+      it('is no longer not read when the retried goals read is refused', () => {
+        const first = line(GOALS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(GOALS);
+
+        page().retryGoals();
+        settle();
+        fail(second, 'permission-denied');
+
+        expect(page().goalsNotRead()).withContext('goals not read').toBeFalse();
+        expect(page().goalsReadFailed()).withContext('goals read failed').toBeFalse();
+      });
+
+      it('stands failed again when the retried goals read ends as the client shuts down', () => {
+        const first = line(GOALS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(GOALS);
+
+        page().retryGoals();
+        settle();
+        expect(page().goalsReadFailed()).withContext('goals read failed, while the retried read is out').toBeFalse();
+        shutDown(second);
+
+        expect(page().goalsNotRead()).withContext('goals not read').toBeTrue();
+        expect(page().goalsReadFailed()).withContext('goals read failed').toBeTrue();
+      });
 
       it('does not hold the goals not read while another page left some held', () => {
         TestBed.inject(GoalService).goals.set([goal]);
