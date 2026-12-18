@@ -343,6 +343,11 @@ IndexedDB deleted.
   line
   ([0215](0215-the-shell-says-offline-once-and-a-save-that-waits-says-so-and-may-be-closed.md))
   covers the common cause and nothing covers the rest.
+  *Closed by
+  [0252](0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md):
+  a read that fails after it answered is held open under a mark, and the
+  shell says once that what is shown may be out of date, with a Refresh. A
+  shared list filled by another door is still shown as it is.*
 - **Retry, not Reload, outside Patterns.** On a gone client every other
   page's failed state offers *Retry*, which fails again at once. Only the
   Patterns tab knows to offer *Reload page*, and nothing in the shell says
@@ -375,6 +380,11 @@ IndexedDB deleted.
 - **The pass-over is still written twice.** The dashboard's
   `keepsWhatItShowed` tests a refusal or `aborted` in its own words beside
   `readFailed`.
+  *Closed by
+  [0252](0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md):
+  a late failure is held before it reaches the page, so the dashboard's
+  two reads keep what they showed on any stop after an answer, and
+  `keepsWhatItShowed` is gone.*
 - **Not driven in a browser:** the category manager's failed state, whose
   categories the shell has already loaded; a real listener failing with a
   code that is no refusal; the device's sentence; and what a screen reader

@@ -216,6 +216,10 @@ are shown with the form gone.
 - **Stale data carries no other mark.** The line covers a lost connection;
   a listener that stopped for another reason says nothing
   ([0214](0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md)).
+  *Closed by
+  [0252](0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md):
+  a second line in the shell, after this one and empty while this one
+  speaks, says that some of what is shown may be out of date.*
 - **The forms that hand their write to their page say nothing of it.** A
   goal, a recurring rule or a category saved offline closes its form at
   once and is queued without a word beyond the shell's line.
