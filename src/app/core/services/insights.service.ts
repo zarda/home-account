@@ -42,7 +42,6 @@ import {
 } from '../utils/transaction-date.utils';
 import { recurringCoverageFingerprint } from '../utils/recurring-conversion.utils';
 import { fnv1a32 } from '../utils/transaction-aggregation.utils';
-import { errorCode, isRefused } from '../utils/firebase-error.utils';
 
 /** Trailing months the detectors look back over. */
 export const INSIGHT_WINDOW_MONTHS = RAG_TIER_CONFIGS.standard.baselineWindowMonths;
@@ -192,11 +191,12 @@ export class InsightsService {
    * render from, unlike getByDateRange.
    * Both transaction types are needed, because the payday detector reads income.
    *
-   * A read that answered and then stops on a shutdown (`aborted`, as when the
-   * site's storage is cleared under the open page) or a refusal (the sign-in
-   * it was opened under has ended) keeps the patterns it showed and says
-   * nothing, as the dashboard's period reads do. Only a read that never
-   * answered, or one that fails another way, fails the tab.
+   * A read that answered keeps the patterns it showed whatever stops it
+   * later. A shutdown (`aborted`, as when the site's storage is cleared under
+   * the open page) or a refusal (the sign-in it was opened under has ended)
+   * arrives here and is let go without a word; any other failure never
+   * arrives, since the read is held open and marked stale
+   * (StaleReadsService). Only a read that never answered fails the tab.
    *
    * A load after that shutdown opens nothing and fails at once (#594): a
    * listener opened on a client that has shut down neither answers nor
@@ -228,8 +228,8 @@ export class InsightsService {
           this.state.set(this.computeOrRestore(transactions, window));
           this.loading.set(false);
         },
-        error: error => {
-          if (answered && (isRefused(error) || errorCode(error) === 'aborted')) return;
+        error: () => {
+          if (answered) return;
           this.windowTransactions.set([]);
           this.state.set(null);
           this.failed.set(true);

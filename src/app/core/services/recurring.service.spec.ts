@@ -373,13 +373,17 @@ describe('RecurringService', () => {
     });
 
     for (const code of ['unavailable', 'aborted', 'permission-denied']) {
-      it(`a listener that fails completes quietly: ${code}`, async () => {
-        const live = failingListener([createRecurring({ id: 'rent' }), createRecurring({ id: 'gym' })]);
+      it(`a listener that fails ${code === 'unavailable' ? 'before' : 'after'} its answer completes quietly: ${code}`, async () => {
+        const live = code === 'unavailable'
+          ? failingListener<RecurringTransaction>()
+          : failingListener([createRecurring({ id: 'rent' }), createRecurring({ id: 'gym' })]);
         mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
         const heard = ear();
         service.getRecurring().subscribe(heard);
         const shown = service.recurringTransactions();
-        expect(shown.map(r => r.id)).withContext('the rules shown').toEqual(['rent', 'gym']);
+        expect(shown.map(r => r.id))
+          .withContext('the rules shown')
+          .toEqual(code === 'unavailable' ? [] : ['rent', 'gym']);
 
         const error = failure(code);
         live.fail(error);
@@ -397,9 +401,9 @@ describe('RecurringService', () => {
       });
     }
 
-    it('ends the occurrences and the upcoming schedule read on it quietly too', async () => {
-      const forOccurrences = failingListener([createRecurring({ id: 'rent' })]);
-      const forSchedule = failingListener([createRecurring({ id: 'rent' })]);
+    it('ends the occurrences and the upcoming schedule read on it quietly too, when it fails before its answer', async () => {
+      const forOccurrences = failingListener<RecurringTransaction>();
+      const forSchedule = failingListener<RecurringTransaction>();
       mockFirestoreService.subscribeToCollection.and.returnValues(forOccurrences.stream, forSchedule.stream);
       const occurrences = ear();
       const schedule = ear();
@@ -423,7 +427,9 @@ describe('RecurringService', () => {
 
     for (const [code, failed] of [['unavailable', true], ['aborted', false], ['permission-denied', false]] as const) {
       it(`says, inside the subscriber's own complete, whether the stop was a failure: ${code}`, () => {
-        const live = failingListener([createRecurring({ id: 'rent' })]);
+        const live = failed
+          ? failingListener<RecurringTransaction>()
+          : failingListener([createRecurring({ id: 'rent' })]);
         mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
         const read: boolean[] = [];
         service.getRecurring().subscribe({ complete: () => read.push(service.lastStopFailed) });
@@ -438,7 +444,7 @@ describe('RecurringService', () => {
     }
 
     it('lets each of two callers read its own stop: the first a failure, the second an abort', () => {
-      const first = failingListener([createRecurring({ id: 'rent' })]);
+      const first = failingListener<RecurringTransaction>();
       const second = failingListener([createRecurring({ id: 'rent' })]);
       mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
       const read: { first: boolean[]; second: boolean[] } = { first: [], second: [] };

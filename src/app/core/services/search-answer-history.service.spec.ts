@@ -150,8 +150,10 @@ describe('SearchAnswerHistoryService', () => {
     });
 
     for (const code of ['unavailable', 'aborted', 'permission-denied']) {
-      it(`a listener that fails completes quietly: ${code}`, async () => {
-        const live = failingListener([stored('a-1', 2_000, { pinned: true }), stored('a-2', 1_000)]);
+      it(`a listener that fails ${code === 'unavailable' ? 'before' : 'after'} its answer completes quietly: ${code}`, async () => {
+        const live = code === 'unavailable'
+          ? failingListener<SearchRecord>()
+          : failingListener<SearchRecord>([stored('a-1', 2_000, { pinned: true }), stored('a-2', 1_000)]);
         mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
         const heard = {
           next: jasmine.createSpy('next'),
@@ -160,7 +162,9 @@ describe('SearchAnswerHistoryService', () => {
         };
         service.loadAnswers().subscribe(heard);
         const shown = service.answers();
-        expect(shown.map(a => a.id)).withContext('the answers shown').toEqual(['a-1', 'a-2']);
+        expect(shown.map(a => a.id))
+          .withContext('the answers shown')
+          .toEqual(code === 'unavailable' ? [] : ['a-1', 'a-2']);
 
         const error = failure(code);
         live.fail(error);
@@ -180,7 +184,9 @@ describe('SearchAnswerHistoryService', () => {
 
     for (const [code, failed] of [['unavailable', true], ['aborted', false], ['permission-denied', false]] as const) {
       it(`says, inside the subscriber's own complete, whether the stop was a failure: ${code}`, () => {
-        const live = failingListener([stored('a-1', 2_000)]);
+        const live = failed
+          ? failingListener<SearchRecord>()
+          : failingListener<SearchRecord>([stored('a-1', 2_000)]);
         mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
         const read: boolean[] = [];
         service.loadAnswers().subscribe({ complete: () => read.push(service.lastStopFailed) });
@@ -195,7 +201,7 @@ describe('SearchAnswerHistoryService', () => {
     }
 
     it('lets each of two callers read its own stop: the first a failure, the second an abort', () => {
-      const first = failingListener([stored('a-1', 2_000)]);
+      const first = failingListener<SearchRecord>();
       const second = failingListener([stored('a-1', 2_000)]);
       mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
       const read: { first: boolean[]; second: boolean[] } = { first: [], second: [] };

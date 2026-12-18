@@ -8,6 +8,7 @@ import {
 import { Observable, map, of, tap } from 'rxjs';
 import { FirestoreService, QueryOptions } from './firestore.service';
 import { AuthService } from './auth.service';
+import { StaleReadsService } from './stale-reads.service';
 import { CurrencyService } from './currency.service';
 import { StorageService, MAX_RECEIPTS_PER_TRANSACTION } from './storage.service';
 import { ReceiptQuotaService } from './receipt-quota.service';
@@ -128,6 +129,7 @@ export class CopiesNotPurgedError extends Error {
 export class TransactionService {
   private firestoreService = inject(FirestoreService);
   private authService = inject(AuthService);
+  private staleReads = inject(StaleReadsService);
   private currencyService = inject(CurrencyService);
   private storageService = inject(StorageService);
   private receiptQuota = inject(ReceiptQuotaService);
@@ -319,9 +321,11 @@ export class TransactionService {
     const userId = this.authService.userId();
     if (!userId) return of([]);
 
-    return this.firestoreService.subscribeToCollection<Transaction>(
-      this.userTransactionsPath,
-      this.transactionsOptions(filters)
+    return this.staleReads.hold('Transactions', 'transactions', () =>
+      this.firestoreService.subscribeToCollection<Transaction>(
+        this.userTransactionsPath,
+        this.transactionsOptions(filters)
+      )
     ).pipe(
       map(transactions => {
         return applyClientTransactionFilters(transactions, filters);
@@ -1702,9 +1706,8 @@ export class TransactionService {
       ]
     };
 
-    return this.firestoreService.subscribeToCollection<Transaction>(
-      this.userTransactionsPath,
-      options
+    return this.staleReads.hold('Transactions', 'period totals by category', () =>
+      this.firestoreService.subscribeToCollection<Transaction>(this.userTransactionsPath, options)
     ).pipe(
       map(transactions => {
         const baseCurrency = baseCurrencyOf(this.authService.currentUser());
@@ -1741,9 +1744,11 @@ export class TransactionService {
     const userId = this.authService.userId();
     if (!userId) return of([]);
 
-    return this.firestoreService.subscribeToCollection<Transaction>(
-      this.userTransactionsPath,
-      this.expensesInRangeOptions(start, end, categoryId)
+    return this.staleReads.hold('Transactions', 'expenses in a range', () =>
+      this.firestoreService.subscribeToCollection<Transaction>(
+        this.userTransactionsPath,
+        this.expensesInRangeOptions(start, end, categoryId)
+      )
     ).pipe(
       map(transactions => transactions.filter(t => t.type === 'expense'))
     );
@@ -1794,9 +1799,11 @@ export class TransactionService {
     const userId = this.authService.userId();
     if (!userId) return of([]);
 
-    return this.firestoreService.subscribeToCollection<Transaction>(
-      this.userTransactionsPath,
-      this.transactionsInRangeOptions(start, end)
+    return this.staleReads.hold('Transactions', 'transactions in a range', () =>
+      this.firestoreService.subscribeToCollection<Transaction>(
+        this.userTransactionsPath,
+        this.transactionsInRangeOptions(start, end)
+      )
     );
   }
 
@@ -1947,12 +1954,14 @@ export class TransactionService {
     const userId = this.authService.userId();
     if (!userId) return of([]);
 
-    return this.firestoreService.subscribeToCollection<Transaction>(
-      this.userTransactionsPath,
-      {
-        orderBy: [{ field: 'date', direction: 'desc' }],
-        limit: count
-      }
+    return this.staleReads.hold('Transactions', 'recent transactions', () =>
+      this.firestoreService.subscribeToCollection<Transaction>(
+        this.userTransactionsPath,
+        {
+          orderBy: [{ field: 'date', direction: 'desc' }],
+          limit: count
+        }
+      )
     );
   }
 
@@ -1963,14 +1972,16 @@ export class TransactionService {
     const userId = this.authService.userId();
     if (!userId) return of(new Map());
 
-    return this.firestoreService.subscribeToCollection<Transaction>(
-      this.userTransactionsPath,
-      {
-        where: [
-          { field: 'date', op: '>=', value: Timestamp.fromDate(startDate) },
-          { field: 'date', op: '<=', value: Timestamp.fromDate(endDate) }
-        ]
-      }
+    return this.staleReads.hold('Transactions', 'transaction dates', () =>
+      this.firestoreService.subscribeToCollection<Transaction>(
+        this.userTransactionsPath,
+        {
+          where: [
+            { field: 'date', op: '>=', value: Timestamp.fromDate(startDate) },
+            { field: 'date', op: '<=', value: Timestamp.fromDate(endDate) }
+          ]
+        }
+      )
     ).pipe(
       map(transactions => {
         const dateMap = new Map<string, 'income' | 'expense' | 'both'>();

@@ -3,6 +3,7 @@ import { Timestamp, FieldValue, deleteField } from '@angular/fire/firestore';
 import { EMPTY, Observable, catchError, map, of } from 'rxjs';
 import { FirestoreService, QueryOptions } from './firestore.service';
 import { AuthService } from './auth.service';
+import { StaleReadsService } from './stale-reads.service';
 import { BudgetService } from './budget.service';
 import { CurrencyService } from './currency.service';
 import { TranslationService } from './translation.service';
@@ -98,6 +99,7 @@ export function recurringPostingId(
 export class RecurringService {
   private firestoreService = inject(FirestoreService);
   private authService = inject(AuthService);
+  private staleReads = inject(StaleReadsService);
   private budgetService = inject(BudgetService);
   private currencyService = inject(CurrencyService);
   private translationService = inject(TranslationService);
@@ -158,18 +160,22 @@ export class RecurringService {
   private stopFailed = false;
 
   /**
-   * The live list of rules; publishes the signal. A listener that stops ends
-   * the stream as a completion (listenerStopped), with the signal as it last
-   * stood, and so does every read built on it (getNextOccurrences,
-   * getUpcomingSchedule); the next call opens a new listener.
+   * The live list of rules; publishes the signal. A listener that stops
+   * before it answered, or on a refusal or an abort, ends the stream as a
+   * completion (listenerStopped), with the signal as it last stood, and so
+   * does every read built on it (getNextOccurrences, getUpcomingSchedule);
+   * the next call opens a new listener. One that fails after it answered is
+   * held open and marked stale (StaleReadsService), and those reads with it.
    */
   getRecurring(): Observable<RecurringTransaction[]> {
     const userId = this.authService.userId();
     if (!userId) return of([]);
 
-    return this.firestoreService.subscribeToCollection<RecurringTransaction>(
-      this.userRecurringPath,
-      this.recurringQueryOptions()
+    return this.staleReads.hold('Recurring', 'recurring rules', () =>
+      this.firestoreService.subscribeToCollection<RecurringTransaction>(
+        this.userRecurringPath,
+        this.recurringQueryOptions()
+      )
     ).pipe(
       catchError(error => {
         listenerStopped('Recurring', 'recurring rules')(error);

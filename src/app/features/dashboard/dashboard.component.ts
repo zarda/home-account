@@ -60,7 +60,7 @@ import {
   yearWindow,
 } from '../../core/utils/transaction-date.utils';
 import { welcomeGreeting } from '../../core/utils/person-name.utils';
-import { errorCode, isRefused, listenerStopped, readFailed } from '../../core/utils/firebase-error.utils';
+import { listenerStopped, readFailed } from '../../core/utils/firebase-error.utils';
 import { APP_BREAKPOINTS } from '../../core/layout/breakpoints';
 import { DASHBOARD_MAIN_COLUMN, dashboardGridAreas } from './dashboard-layout.utils';
 import { DashboardLayoutService } from './dashboard-layout.service';
@@ -91,21 +91,6 @@ import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-r
  * move", not "what happened in the window I am looking at".
  */
 const UPCOMING_WINDOW_DAYS = 14;
-
-/**
- * A period read that stops with `aborted` (Firestore shutting down, as when
- * the site's IndexedDB is deleted under an open page) or a refusal (the
- * sign-in it was opened under has ended) keeps what it last published, as
- * listenerStopped's reads do: the summary keeps its "vs previous period"
- * figures and insights the baseline it was grounded on. Only a read that
- * answered keeps them: a period change opens a new read without clearing
- * them, so before its first answer they still belong to the period left.
- * Any other failure clears them, as before. The window read's error path
- * touches no figure, and lowers the spinner whatever the code; a failure
- * before that read's first answer is owned up to where the totals stand
- * (periodReadFailed).
- */
-const keepsWhatItShowed = (error: unknown): boolean => isRefused(error) || errorCode(error) === 'aborted';
 
 @Component({
   selector: 'app-dashboard',
@@ -853,6 +838,11 @@ export class DashboardComponent implements OnInit {
   /**
    * Closes the last period's comparison listener first, even when the new selection has no window
    * to compare against, so that listener cannot keep writing the figures this call clears.
+   *
+   * A read that answered keeps its figures whatever stops it later: a refusal or an abort arrives
+   * here and is let go, and any other failure is held under the stale mark (StaleReadsService) and
+   * never arrives. A stop before the first answer clears them: a period change opens a new read
+   * without clearing them, so until it answers they still belong to the period left.
    */
   private loadPreviousPeriodData(): void {
     this.prevPeriodSub?.unsubscribe();
@@ -873,14 +863,15 @@ export class DashboardComponent implements OnInit {
           this.previousPeriodData.set({ income: totals.income, expense: totals.expense });
           this.previousPeriodByCategory.set(totals.byCategory);
         },
-        error: error => {
-          if (answered && keepsWhatItShowed(error)) return;
+        error: () => {
+          if (answered) return;
           this.previousPeriodData.set(null);
           this.previousPeriodByCategory.set(null);
         }
       });
   }
 
+  /** Insights' baseline; once answered it is kept through any later stop, as the comparison is. */
   private loadHistoricalBaseline(months: number): void {
     const { start, end } = this.getBaselineWindowDates(months);
 
@@ -893,8 +884,8 @@ export class DashboardComponent implements OnInit {
           answered = true;
           this.historicalExpenses.set(expenses);
         },
-        error: error => {
-          if (answered && keepsWhatItShowed(error)) return;
+        error: () => {
+          if (answered) return;
           this.historicalExpenses.set(null);
         }
       });

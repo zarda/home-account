@@ -18,7 +18,6 @@ import {
   monthWindow,
 } from '../utils/transaction-date.utils';
 import { matchesTransactionWhere } from '../utils/transaction-query.utils';
-import { errorCode, isRefused } from '../utils/firebase-error.utils';
 
 export type InsightChipKind = 'anomaly' | 'newCategory' | 'topCategory';
 
@@ -159,8 +158,8 @@ export class InsightChipsService {
           this.isLoading.set(false);
           this.read.set({ rows, previous, monthStart, monthEnd });
         },
-        error: error => {
-          if (answered && (isRefused(error) || errorCode(error) === 'aborted')) return;
+        error: () => {
+          if (answered) return;
           this.isLoading.set(false);
           this.read.set(null);
         },

@@ -225,12 +225,16 @@ describe('InsightSnapshotService', () => {
     }
 
     for (const code of ['unavailable', 'aborted', 'permission-denied']) {
-      it(`a listener that fails completes quietly: ${code}`, async () => {
-        const live = failingListener([stored('2026-05'), stored('2026-06')]);
+      it(`a listener that fails ${code === 'unavailable' ? 'before' : 'after'} its answer completes quietly: ${code}`, async () => {
+        const live = code === 'unavailable'
+          ? failingListener<InsightSnapshot>()
+          : failingListener([stored('2026-05'), stored('2026-06')]);
         firestoreService.subscribeToCollection.and.returnValue(live.stream);
         const heard = subscribe();
         const shown = service.snapshots();
-        expect(shown.map(s => s.monthKey)).withContext('the months shown').toEqual(['2026-06', '2026-05']);
+        expect(shown.map(s => s.monthKey))
+          .withContext('the months shown')
+          .toEqual(code === 'unavailable' ? [] : ['2026-06', '2026-05']);
 
         const error = failure(code);
         live.fail(error);
@@ -241,7 +245,9 @@ describe('InsightSnapshotService', () => {
         expect(heard.complete).withContext('the stream completed').toHaveBeenCalledTimes(1);
         expect(zoneErrors).withContext('NgZone.onError').toEqual([]);
         expect(service.snapshots()).withContext('the months the tab showed').toBe(shown);
-        expect(service.hasLoadedOnce()).withContext('loaded once, as before it stopped').toBeTrue();
+        expect(service.hasLoadedOnce())
+          .withContext('loaded once, as before it stopped')
+          .toBe(code !== 'unavailable');
         expect(consoleLines(warnings, '[InsightSnapshot]'))
           .withContext(code === 'unavailable' ? 'one warning, with the error' : 'not a word')
           .toEqual(code === 'unavailable' ? [[STOPPED_LINE, error]] : []);

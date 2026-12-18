@@ -3,6 +3,7 @@ import { Timestamp } from '@angular/fire/firestore';
 import { Observable, map, of } from 'rxjs';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
+import { StaleReadsService } from './stale-reads.service';
 import { TransactionService } from './transaction.service';
 import { CurrencyService } from './currency.service';
 import { getBudgetAlertSeverity } from '../utils/budget-alert.utils';
@@ -53,6 +54,7 @@ export function isSpentCurrent(
 export class BudgetService {
   private firestoreService = inject(FirestoreService);
   private authService = inject(AuthService);
+  private staleReads = inject(StaleReadsService);
   private transactionService = inject(TransactionService);
   private currencyService = inject(CurrencyService);
 
@@ -116,15 +118,19 @@ export class BudgetService {
   /**
    * The account's budgets, live and ordered by name, each emission also
    * written into `budgets` with any stale `spent` shown as 0 until its queued
-   * recalculation lands; signed out, it emits an empty list.
+   * recalculation lands; signed out, it emits an empty list. A listener that
+   * fails after it answered is held open and marked stale
+   * (StaleReadsService); any other stop reaches the subscriber as an error.
    */
   getBudgets(): Observable<Budget[]> {
     const userId = this.authService.userId();
     if (!userId) return of([]);
 
-    return this.firestoreService.subscribeToCollection<Budget>(
-      this.userBudgetsPath,
-      { orderBy: [{ field: 'name', direction: 'asc' }] }
+    return this.staleReads.hold('Budgets', 'budgets', () =>
+      this.firestoreService.subscribeToCollection<Budget>(
+        this.userBudgetsPath,
+        { orderBy: [{ field: 'name', direction: 'asc' }] }
+      )
     ).pipe(
       map(budgets => {
         const fresh = budgets.map(b => this.freshenSpent(b));

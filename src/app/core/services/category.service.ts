@@ -2,6 +2,7 @@ import { Injectable, Injector, effect, inject, signal, computed } from '@angular
 import { EMPTY, Observable, catchError, map, of } from 'rxjs';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
+import { StaleReadsService } from './stale-reads.service';
 import type { LedgerShareService } from './ledger-share.service';
 import {
   Category,
@@ -30,6 +31,7 @@ const SHOWN_ON_COPIES = { name: true, icon: true, color: true, parentId: true } 
 export class CategoryService {
   private firestoreService = inject(FirestoreService);
   private authService = inject(AuthService);
+  private staleReads = inject(StaleReadsService);
   private injector = inject(Injector);
 
   /**
@@ -82,14 +84,20 @@ export class CategoryService {
   }
   private stopFailed = false;
 
-  /** Load all categories (user + defaults) */
+  /**
+   * Load all categories (user + defaults). A listener that fails after it
+   * answered is held open and marked stale (StaleReadsService); any other
+   * stop ends the stream as a completion.
+   */
   loadCategories(): Observable<Category[]> {
     const userId = this.authService.userId();
     if (!userId) return of([]);
 
-    return this.firestoreService.subscribeToCollection<Category>(
-      this.userCategoriesPath,
-      { orderBy: [{ field: 'order', direction: 'asc' }] }
+    return this.staleReads.hold('Categories', 'categories', () =>
+      this.firestoreService.subscribeToCollection<Category>(
+        this.userCategoriesPath,
+        { orderBy: [{ field: 'order', direction: 'asc' }] }
+      )
     ).pipe(
       catchError(error => {
         listenerStopped('Categories', 'categories')(error);

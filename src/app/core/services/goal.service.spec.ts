@@ -120,12 +120,12 @@ describe('GoalService', () => {
     }
 
     for (const code of STOPS) {
-      it(`a listener that fails completes quietly: ${code}`, async () => {
-        const live = failingListener(mockGoals);
+      it(`a listener that fails ${code === 'unavailable' ? 'before' : 'after'} its answer completes quietly: ${code}`, async () => {
+        const live = code === 'unavailable' ? failingListener<Goal>() : failingListener(mockGoals);
         mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
         const heard = subscribe();
         const shown = service.goals();
-        expect(shown).withContext('the goals shown').toEqual(mockGoals);
+        expect(shown).withContext('the goals shown').toEqual(code === 'unavailable' ? [] : mockGoals);
 
         const error = failure(code);
         live.fail(error);
@@ -161,7 +161,7 @@ describe('GoalService', () => {
 
     for (const [code, failed] of [['unavailable', true], ['aborted', false], ['permission-denied', false]] as const) {
       it(`says, inside the subscriber's own complete, whether the stop was a failure: ${code}`, () => {
-        const live = failingListener(mockGoals);
+        const live = failed ? failingListener<Goal>() : failingListener(mockGoals);
         mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
         const read: boolean[] = [];
         service.getGoals().subscribe({ complete: () => read.push(service.lastStopFailed) });
@@ -176,7 +176,7 @@ describe('GoalService', () => {
     }
 
     it('lets each of two callers read its own stop: the first a failure, the second an abort', () => {
-      const first = failingListener(mockGoals);
+      const first = failingListener<Goal>();
       const second = failingListener(mockGoals);
       mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
       const read: { first: boolean[]; second: boolean[] } = { first: [], second: [] };

@@ -3,6 +3,7 @@ import { deleteField } from '@angular/fire/firestore';
 import { EMPTY, Observable, catchError, map, of } from 'rxjs';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
+import { StaleReadsService } from './stale-reads.service';
 import {
   AggregateAnswer,
   AggregateOperation,
@@ -39,6 +40,7 @@ export const MAX_SEARCH_ANSWERS = 50;
 export class SearchAnswerHistoryService {
   private firestoreService = inject(FirestoreService);
   private authService = inject(AuthService);
+  private staleReads = inject(StaleReadsService);
 
   /** All records, lastUsedAt desc (the query order). */
   private allAnswers = signal<SearchRecord[]>([]);
@@ -85,8 +87,10 @@ export class SearchAnswerHistoryService {
 
   /**
    * Live list of the account's stored answers; publishes the signal. A
-   * listener that stops ends the stream as a completion (listenerStopped),
-   * with the signal as it last stood; the next call opens a new listener.
+   * listener that stops before it answered, or on a refusal or an abort,
+   * ends the stream as a completion (listenerStopped), with the signal as it
+   * last stood; the next call opens a new listener. One that fails after it
+   * answered is held open and marked stale (StaleReadsService).
    */
   loadAnswers(): Observable<SearchRecord[]> {
     const userId = this.authService.userId();
@@ -95,10 +99,11 @@ export class SearchAnswerHistoryService {
       return of([]);
     }
 
-    return this.firestoreService
-      .subscribeToCollection<SearchRecord>(this.userAnswersPath, {
-        orderBy: [{ field: 'lastUsedAt', direction: 'desc' }]
-      })
+    return this.staleReads
+      .hold('SearchAnswerHistory', 'saved answers', () =>
+        this.firestoreService.subscribeToCollection<SearchRecord>(this.userAnswersPath, {
+          orderBy: [{ field: 'lastUsedAt', direction: 'desc' }]
+        }))
       .pipe(
         catchError(error => {
           listenerStopped('SearchAnswerHistory', 'saved answers')(error);
