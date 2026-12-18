@@ -209,6 +209,10 @@ are shown with the form gone.
 
 - **Offline, `/household` shows two lines** that open with the same
   sentence, the shell's and its own.
+  *Closed by
+  [0254](0254-the-shell-promises-a-saved-change-only-where-one-can-be-saved.md):
+  the page's line says only that household changes need a connection, and
+  on that route the shell's line leaves out its promise of a save.*
 - **The line reads the app's online state, not Firestore's.** A browser
   that reports itself online over a connection Firestore cannot use shows
   no line, and `PwaService`'s reachability check can turn the state back
