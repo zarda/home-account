@@ -269,6 +269,12 @@ anywhere else stays there.
 - A late failure no longer ends a quiet service's stream, so a page's
   `complete` callback is reached only by a stop before the answer, a
   refusal or an abort.
+- A page's *Retry* and the shell's *Refresh* do not reach the same reads.
+  *Retry* opens again only the reads that stand failed, the ones that
+  stopped before they answered; *Refresh* opens again only the reads
+  under a mark, the ones that answered and then stopped. One page can
+  hold both at once, as the dashboard does with a failed bills read
+  beside a stale budgets read, and a reader there may need both buttons.
 
 ## Departures from the issue and the plan
 
