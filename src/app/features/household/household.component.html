@@ -73,18 +73,14 @@
             {{ 'common.reopenApp' | translate }}
           }
         </span>
-        @if (!client.gone()) {
-          <button mat-stroked-button type="button" class="household-retry load-failed-landing" (click)="retry()">
-            {{ 'common.retry' | translate }}
-          </button>
-        } @else if (client.canReload) {
+        @if (!client.gone() || client.canReload) {
           <button
             mat-stroked-button
             type="button"
             class="household-retry load-failed-landing"
-            (click)="client.reload()"
+            (click)="client.gone() ? client.reload() : retry()"
           >
-            {{ 'common.reloadPage' | translate }}
+            {{ (client.gone() ? 'common.reloadPage' : 'common.retry') | translate }}
           </button>
         }
       </div>
