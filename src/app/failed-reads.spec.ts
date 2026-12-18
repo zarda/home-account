@@ -1678,7 +1678,7 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(page().billsNotRead()).withContext('bills not read').toBeFalse();
       });
 
-      it('is no longer not read once the failed card is hidden, and reads again when it is shown', () => {
+      it('is no longer not read once the failed card is hidden, and opens one more rules listener, with no failed state, when it is shown again', () => {
         const first = line(RULES);
         mount(DashboardComponent);
         fail(first, 'unavailable');
@@ -1690,6 +1690,22 @@ describe("A period's read that fails at its listener (#564)", () => {
 
         expect(page().billsNotRead()).withContext('bills not read, once hidden').toBeFalse();
         expect(listeners(RULES)).withContext('rules listeners asked for').toBe(asked);
+        const second = line(RULES);
+
+        arrange([...DASHBOARD_CARD_IDS]);
+        settle();
+
+        expect(host().querySelector('app-upcoming-bills')).withContext('the card, shown again').not.toBeNull();
+        expect(listeners(RULES)).withContext('rules listeners asked for, once shown again').toBe(asked + 1);
+        expect(host().querySelector('app-upcoming-bills app-load-failed'))
+          .withContext('the failed state, over the read just opened')
+          .toBeNull();
+
+        second.emit([createRecurring({ id: 'rent', name: 'Rent' })]);
+        settle();
+
+        expect(listeners(RULES)).withContext('rules listeners asked for, once answered').toBe(asked + 1);
+        expect(host().querySelector('app-upcoming-bills app-load-failed')).withContext('the failed state, once answered').toBeNull();
       });
     });
 
