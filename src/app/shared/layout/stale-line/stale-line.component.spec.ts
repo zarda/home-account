@@ -1,10 +1,11 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
 import { StaleLineComponent } from './stale-line.component';
 import { ClientGoneService } from '../../../core/services/client-gone.service';
 import { PAGE_RELOAD } from '../../../core/services/page-reload';
 import { PwaService } from '../../../core/services/pwa.service';
-import { StaleReadsService } from '../../../core/services/stale-reads.service';
+import { REFRESH_BOUND_MS, StaleReadsService } from '../../../core/services/stale-reads.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { type SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import {
@@ -16,6 +17,7 @@ import {
   summarizeViolations,
   withScheme,
 } from '../../../core/services/testing';
+import { consoleLines, quietConsole } from '../../../core/services/testing/console-quiet';
 
 describe('StaleLineComponent', () => {
   const WORDS: Record<SupportedLocale, { stale: string; still: string; refresh: string; reload: string; reopen: string }> = {
@@ -62,15 +64,20 @@ describe('StaleLineComponent', () => {
   const words = (): string | undefined => line().textContent?.replace(ICON, '').trim();
   const reopenWords = (): HTMLElement => line().querySelector('.stale-line-reopen') as HTMLElement;
   const label = (): string | undefined => button()?.querySelector('.mdc-button__label')?.textContent?.trim();
+  const cue = (): HTMLElement => button()!.querySelector('.stale-line-cue') as HTMLElement;
 
   /**
    * The line in `locale`'s words over doubles of the held reads, the
    * connection and the page reload, since a real reload aborts the Karma
    * run; `device` stands for the native app, where there is no reload at
-   * all. It is attached to the page so it is laid out, inside a frame
-   * `width` wide when one is given.
+   * all; `real` leaves the held reads to the service itself. It is attached
+   * to the page so it is laid out, inside a frame `width` wide when one is
+   * given.
    */
-  function create(locale: SupportedLocale = 'en', { width, device = false }: { width?: number; device?: boolean } = {}): void {
+  function create(
+    locale: SupportedLocale = 'en',
+    { width, device = false, real = false }: { width?: number; device?: boolean; real?: boolean } = {}
+  ): void {
     isOnline = signal(true);
     stale = signal(false);
     refreshing = signal(false);
@@ -82,7 +89,7 @@ describe('StaleLineComponent', () => {
       providers: [
         provideNoMotion(),
         { provide: PwaService, useValue: { isOnline } },
-        { provide: StaleReadsService, useValue: { stale, refreshing, refreshFailed, refresh } },
+        ...(real ? [] : [{ provide: StaleReadsService, useValue: { stale, refreshing, refreshFailed, refresh } }]),
         { provide: TranslationService, useValue: catalogTranslationStub(locale) },
         { provide: PAGE_RELOAD, useValue: device ? null : reload },
       ],
@@ -268,6 +275,85 @@ describe('StaleLineComponent', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('shows a refresh is out by a spinner where the button\'s icon stands, the button no wider or taller and named the same', () => {
+    create();
+    mark();
+    const pressed = button()!;
+    const atRest = pressed.getBoundingClientRect();
+    const slot = cue().getBoundingClientRect();
+    expect(cue().querySelector('mat-icon')?.textContent?.trim()).withContext('the icon at rest').toBe('refresh');
+    expect(cue().querySelector('mat-icon')?.getAttribute('aria-hidden')).toBe('true');
+    expect(cue().querySelector('mat-spinner')).withContext('a spinner at rest').toBeNull();
+
+    refreshing.set(true);
+    render();
+
+    const spinner = cue().querySelector('mat-spinner') as HTMLElement;
+    expect(spinner).withContext('the spinner while busy').not.toBeNull();
+    expect(spinner.getAttribute('aria-hidden')).toBe('true');
+    expect(spinner.hasAttribute('tabindex')).withContext('the spinner can take focus inside the button').toBeFalse();
+    expect(spinner.getBoundingClientRect().width).withContext('the spinner is drawn').toBeGreaterThan(0);
+    expect(spinner.getBoundingClientRect().width).withContext('the spinner fits its slot').toBeLessThanOrEqual(slot.width);
+    expect(cue().querySelector('mat-icon')).withContext('the icon while busy').toBeNull();
+    expect(label()).toBe(WORDS.en.refresh);
+    expect(cue().getBoundingClientRect().width).withContext("the slot's width while busy").toBe(slot.width);
+    expect(pressed.getBoundingClientRect().width).withContext("the button's width while busy").toBe(atRest.width);
+    expect(pressed.getBoundingClientRect().height).withContext("the button's height while busy").toBe(atRest.height);
+
+    refreshing.set(false);
+    render();
+
+    expect(cue().querySelector('mat-spinner')).withContext('the spinner after').toBeNull();
+    expect(cue().querySelector('mat-icon')?.textContent?.trim()).withContext('the icon after').toBe('refresh');
+    expect(pressed.getBoundingClientRect().width).withContext("the button's width after").toBe(atRest.width);
+  });
+
+  it('gives up on a refresh that is never answered: over the held reads themselves, the bound brings the failed sentence and a button that can be pressed', () => {
+    const warnings = quietConsole('warn', ['[Shelf]']);
+    create('en', { real: true });
+    const listeners: Subject<string>[] = [];
+    const subscription = TestBed.inject(StaleReadsService)
+      .hold<string>('Shelf', 'books', () => {
+        const listener = new Subject<string>();
+        listeners.push(listener);
+        return listener;
+      })
+      .subscribe();
+    listeners[0].next('first');
+    listeners[0].error(Object.assign(new Error('Firestore unavailable'), { code: 'unavailable' }));
+    render();
+    expect(consoleLines(warnings, '[Shelf] The books read stopped').length).withContext('the stop, warned of').toBe(1);
+    expect(words()).toBe(WORDS.en.stale);
+    const pressed = button()!;
+
+    jasmine.clock().install();
+    try {
+      pressed.click();
+      render();
+      expect(listeners.length).withContext('listeners opened by the press').toBe(2);
+      expect(pressed.getAttribute('aria-busy')).withContext('busy while the refresh is out').toBe('true');
+
+      jasmine.clock().tick(REFRESH_BOUND_MS - 1);
+      render();
+      expect(pressed.getAttribute('aria-busy')).withContext('busy just short of the bound').toBe('true');
+      expect(words()).toBe(WORDS.en.stale);
+
+      jasmine.clock().tick(1);
+      render();
+      expect(words()).toBe(WORDS.en.still);
+      expect(button()).toBe(pressed);
+      expect(pressed.getAttribute('aria-busy')).withContext('busy past the bound').toBeNull();
+      expect(pressed.getAttribute('aria-disabled')).withContext('disabled past the bound').toBeNull();
+      expect(listeners[1].observed).withContext('the listener that never answered, still open').toBeFalse();
+
+      pressed.click();
+      expect(listeners.length).withContext('listeners opened by a second press').toBe(3);
+    } finally {
+      subscription.unsubscribe();
+      jasmine.clock().uninstall();
+    }
+  });
+
   it('is empty while offline, where the offline line speaks, and back once online if the mark still stands', () => {
     create();
     mark();
@@ -339,6 +425,19 @@ describe('StaleLineComponent', () => {
     expect(document.activeElement).toBe(heading!);
   });
 
+  it('lands on the heading without scrolling the page to it', () => {
+    create();
+    standPage();
+    const focused = spyOn(heading!, 'focus').and.callThrough();
+    mark();
+    button()!.focus();
+
+    mark(false);
+
+    expect(focused).toHaveBeenCalledOnceWith({ preventScroll: true });
+    expect(document.activeElement).toBe(heading!);
+  });
+
   it('makes a heading that cannot take focus able to, and lands on it', () => {
     create();
     standPage(false);
@@ -403,16 +502,20 @@ describe('StaleLineComponent', () => {
     expect(document.activeElement).toBe(pressed);
   });
 
-  for (const device of [false, true]) {
-    const where = device ? 'on a device whose client has shut down' : 'in the browser';
+  for (const [where, device, gone] of [
+    ['in the browser', false, false],
+    ['in the browser on a client that has shut down, under Reload page', false, true],
+    ['on a device whose client has shut down', true, true],
+  ] as const) {
     for (const locale of ['en', 'ja', 'tc'] as const) {
       it(`wraps inside a 280px host at text size 1.3 with nothing to scroll sideways, ${where}: ${locale}`, () => {
         document.documentElement.style.setProperty('--app-font-scale', '1.3');
         create(locale, { width: 280, device });
         mark();
         refreshFailed.set(true);
-        if (device) clientGoes();
+        if (gone) clientGoes();
         else render();
+        if (!device) expect(label()).toBe(gone ? WORDS[locale].reload : WORDS[locale].refresh);
 
         const bounds = frame!.getBoundingClientRect();
         const sentence = line().querySelector('span') as HTMLElement;
