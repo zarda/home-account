@@ -361,8 +361,16 @@ IndexedDB deleted.
   Upcoming Bills shows its empty state; over a budgets read, Budget
   Progress is not drawn; over a goals read, AI Insights is grounded on no
   goals. The dashboard has no goal card of its own. None is in #564.
+  *Closed by
+  [0253](0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md):
+  the two cards say their read failed, with a Retry, and AI Insights
+  says which of the goals and the budgets its summary leaves out.*
 - **Forecast has no loading state.** Between *Retry* and the answer it
   shows its empty state or the projection it had.
+  *Closed by
+  [0253](0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md):
+  the tab names what it is loading on its first read and after a Retry,
+  and a horizon change keeps the old horizon's figures until the answer.*
 - **A refusal or an abort on a period change** leaves the period left's
   rows under the new label on Reports and the dashboard, as 0204 decided
   for a stop that is no failure.
