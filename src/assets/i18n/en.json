@@ -2134,6 +2134,7 @@
   },
   "shell": {
     "offline": "You're offline. What's shown may be out of date, and changes are saved when the connection returns.",
+    "offlineNoSave": "You're offline. What's shown may be out of date.",
     "stale": "Some of what's shown may be out of date.",
     "staleStill": "Couldn't refresh. Some of what's shown may still be out of date."
   },
@@ -2144,7 +2145,7 @@
     "cardDescription": "Start or join a household and see the transactions its members share",
     "loading": "Loading your household…",
     "unavailable": "Your household couldn't be loaded.",
-    "offline": "You're offline. What's shown may be out of date, and household changes need a connection.",
+    "offline": "Household changes need a connection.",
     "lostAccess": "You're no longer in that household. The owner removed you or dissolved it.",
     "notLoadedTitle": "Not loaded on this device",
     "notLoadedDescription": "This household hasn't been loaded on this device yet. Connect to see it.",
