@@ -347,6 +347,10 @@ IndexedDB deleted.
   page's failed state offers *Retry*, which fails again at once. Only the
   Patterns tab knows to offer *Reload page*, and nothing in the shell says
   that a reload is needed.
+  *Closed by
+  [0251](0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md):
+  every failed state reads whether the client is gone, and offers *Reload
+  page*, or on a device says to open the app again.*
 - **Upcoming Bills, Budget Progress and the goals AI Insights reads** have
   no failed state. Over a rules read that failed before it answered,
   Upcoming Bills shows its empty state; over a budgets read, Budget
@@ -364,6 +368,10 @@ IndexedDB deleted.
 - **A load on a gone client clears the Patterns tab's cards.** Only a tab
   that is asked for nothing new keeps them.
 - **One-shot reads and writes on a gone client are not guarded.**
+  *Narrowed by
+  [0251](0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md):
+  `getPage` and `countDocuments` refuse at once there; the other one-shot
+  reads and every write are still not guarded.*
 - **The pass-over is still written twice.** The dashboard's
   `keepsWhatItShowed` tests a refusal or `aborted` in its own words beside
   `readFailed`.
