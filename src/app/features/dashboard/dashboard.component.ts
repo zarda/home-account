@@ -185,6 +185,69 @@ export class DashboardComponent implements OnInit {
    */
   readonly recentReadFailed = signal(false);
 
+  /**
+   * Whether the rules read behind Upcoming Bills stands failed (#637): it
+   * stopped, before it answered, on a failure (readFailed). The card then
+   * says so, with a Retry, in place of "Nothing scheduled". A refusal or an
+   * abort never sets it, nor does a stop after the read's own answer, which
+   * keeps the rows; each opening of the read clears it, a Retry's included.
+   */
+  readonly billsReadFailed = signal(false);
+
+  /**
+   * Whether the upcoming bills are not read: their read failed before it
+   * answered and nothing has answered since. Unlike `billsReadFailed` it
+   * stays up while a Retry is out, so the card draws a spinner then and
+   * nothing reads the empty window as "none due". Lowered only by an answer,
+   * or when the read is no longer wanted (the card hidden and the recap off).
+   */
+  readonly billsNotRead = signal(false);
+
+  /**
+   * Whether the budgets read stands failed, kept as `billsReadFailed` is.
+   * BudgetService's list is shared, so a page visited earlier may have left
+   * budgets held: what a reader is shown follows `budgetsNotRead`.
+   */
+  readonly budgetsReadFailed = signal(false);
+
+  /** The budgets read failed before it answered and none has answered since, whatever is held. */
+  private budgetsUnanswered = signal(false);
+
+  /**
+   * Whether the budgets are not read: their read failed before it answered,
+   * nothing has answered since, and no budget is held from another page.
+   * It stays up while a Retry is out; an answer lowers it. Budget Progress
+   * keeps its place in the grid while it is up, and nothing may read the
+   * empty list as "no budgets" meanwhile.
+   */
+  readonly budgetsNotRead = computed(
+    () => this.budgetsUnanswered() && this.budgetService.budgets().length === 0
+  );
+
+  /** Whether the goals read stands failed, kept as `budgetsReadFailed` is. */
+  readonly goalsReadFailed = signal(false);
+
+  /** The goals read failed before it answered and none has answered since, whatever is held. */
+  private goalsUnanswered = signal(false);
+
+  /**
+   * Whether the goals are not read, by the budgets' rule: their read failed
+   * before it answered, nothing has answered since, and no goal is held from
+   * another page. It stays up while a Retry is out; an answer lowers it.
+   */
+  readonly goalsNotRead = computed(
+    () => this.goalsUnanswered() && this.goalService.goals().length === 0
+  );
+
+  /** Upcoming Bills draws its failed state: the read stands failed. */
+  readonly billsLoadFailed = computed(() => this.billsNotRead() && this.billsReadFailed());
+  /** Upcoming Bills draws its spinner: not read, with a Retry out. */
+  readonly billsLoading = computed(() => this.billsNotRead() && !this.billsReadFailed());
+  /** Budget Progress draws its failed state: not read, and the read stands failed. */
+  readonly budgetsLoadFailed = computed(() => this.budgetsNotRead() && this.budgetsReadFailed());
+  /** Budget Progress draws its spinner: not read, with a Retry out. */
+  readonly budgetsLoading = computed(() => this.budgetsNotRead() && !this.budgetsReadFailed());
+
   /** Full-page spinner on the first load, and on the load after a failed one. */
   showInitialSpinner = computed(() => this.isLoading() && !this.hasLoadedOnce());
   /** Subtle indicator while refetching after content is already painted. */
@@ -215,6 +278,9 @@ export class DashboardComponent implements OnInit {
    */
   private recentSub?: Subscription;
   private upcomingSub?: Subscription;
+  /** Held so that a Retry closes the listener it replaces. */
+  private budgetsSub?: Subscription;
+  private goalsSub?: Subscription;
 
   /**
    * The period the loaded rows actually belong to — not the one the selector is
@@ -327,8 +393,8 @@ export class DashboardComponent implements OnInit {
   });
 
   /**
-   * The account's active budgets, from the one budgets listener ngOnInit opens; Budget Progress is
-   * arranged only while there is at least one.
+   * The account's active budgets, from the budgets listener ngOnInit opens; Budget Progress is
+   * arranged only while there is at least one, or while the budgets are not read (budgetsNotRead).
    */
   activeBudgets = this.budgetService.activeBudgets;
   /**
@@ -350,13 +416,15 @@ export class DashboardComponent implements OnInit {
    * The cards actually rendered: the account's order, minus anything hidden,
    * minus budgets when there is nothing to show it — the same condition the
    * fixed layout applied via *ngIf today, now folded into one list so the
-   * desktop area math and the DOM agree on what exists. Minus, too, the two
+   * desktop area math and the DOM agree on what exists. Budgets that are not
+   * read (budgetsNotRead) are not "nothing to show": the card keeps its place
+   * and says the read failed, or that it is out again. Minus, too, the two
    * cards drawn from the period's rows alone while that period's read has
    * failed (periodReadFailed): the spending chart and the insights.
    */
   arrangedCards = computed<DashboardCardId[]>(() => {
     const layout = this.layout();
-    const hasBudgets = this.activeBudgets().length > 0;
+    const hasBudgets = this.activeBudgets().length > 0 || this.budgetsNotRead();
     const periodFailed = this.periodReadFailed();
     return layout.order.filter(id =>
       !layout.hidden.includes(id) &&
@@ -433,7 +501,8 @@ export class DashboardComponent implements OnInit {
   /**
    * A bill link (#446) waits here for the upcoming listener's first emission:
    * the signal's initial empty schedule would have the card answer "absent"
-   * for every rule. Reset whenever a listener is opened or closed.
+   * for every rule. Reset whenever a listener is opened or closed. Over a
+   * read that failed it goes on waiting, and lands once a Retry is answered.
    */
   private requestedBill: string | null = null;
   private upcomingArrived = false;
@@ -499,6 +568,8 @@ export class DashboardComponent implements OnInit {
         this.upcomingSub = undefined;
         this.upcomingArrived = false;
         this.upcomingSchedule.set({ occurrences: [], olderCount: 0 });
+        this.billsReadFailed.set(false);
+        this.billsNotRead.set(false);
         return;
       }
       untracked(() => this.loadUpcomingSchedule());
@@ -533,13 +604,8 @@ export class DashboardComponent implements OnInit {
    * landing route, so history builds up even for an account that never opens Reports.
    */
   ngOnInit(): void {
-    this.budgetService.getBudgets()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ error: listenerStopped('Dashboard', 'budgets') });
-
-    this.goalService.getGoals()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe();
+    this.loadBudgets();
+    this.loadGoals();
 
     this.categoryService.loadCategories()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -615,13 +681,116 @@ export class DashboardComponent implements OnInit {
 
   /**
    * Runs the selected period's reads again, on new listeners, as a period
-   * change runs them, and the recent rows' read too when it stands failed:
-   * one Retry mends everything the page failed to read. Focus follows the
-   * period's read alone.
+   * change runs them, and with them each of the recent rows', the bills',
+   * the budgets' and the goals' reads that stands failed: one Retry mends
+   * everything the page failed to read. Focus follows the period's read
+   * alone.
    */
   retryPeriod(): void {
     if (this.recentReadFailed()) this.loadRecentTransactions();
+    if (this.billsReadFailed()) this.loadUpcomingSchedule();
+    if (this.budgetsReadFailed()) this.loadBudgets();
+    if (this.goalsReadFailed()) this.loadGoals();
     this.loadData(true);
+  }
+
+  /**
+   * Opens the rules read behind Upcoming Bills again, on a new listener,
+   * from the card's own Retry; does nothing while the read is not wanted.
+   */
+  retryBills(): void {
+    if (this.upcomingWanted()) this.loadUpcomingSchedule(true);
+  }
+
+  /** Opens the budgets read again, on a new listener, from Budget Progress's own Retry. */
+  retryBudgets(): void {
+    this.loadBudgets(true);
+  }
+
+  /** Opens the goals read again, on a new listener. No card here draws the goals, so focus is the caller's. */
+  retryGoals(): void {
+    this.loadGoals();
+  }
+
+  /**
+   * The account's budgets, which follow no period. BudgetService passes a
+   * stop before the first answer on as an error: a failure (readFailed) is
+   * owned up to (budgetsReadFailed, budgetsNotRead), a refusal or an abort
+   * is not, and after an answer no stop arrives (StaleReadsService).
+   * `retried` marks the read Budget Progress's Retry opened, whose landing
+   * hands focus on.
+   */
+  private loadBudgets(retried = false): void {
+    let answered = false;
+    const stopped = listenerStopped('Dashboard', 'budgets');
+    this.budgetsReadFailed.set(false);
+    this.budgetsSub?.unsubscribe();
+    this.budgetsSub = this.budgetService.getBudgets()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          const first = !answered;
+          answered = true;
+          this.budgetsUnanswered.set(false);
+          if (first && retried) this.focusAfterBudgetsRetry();
+        },
+        error: (error: unknown) => {
+          stopped(error);
+          if (answered || !readFailed(error)) return;
+          this.budgetsReadFailed.set(true);
+          this.budgetsUnanswered.set(true);
+          if (retried) this.focusAfterBudgetsRetry();
+        },
+      });
+  }
+
+  /**
+   * Once the read Budget Progress's Retry opened has landed, focus, dropped
+   * as the Retry left the card, goes to the Retry again if the read failed
+   * again, else to the card's Manage link, the one control its rows stand
+   * under. An answer with no budget takes the card off the page: focus then
+   * goes on as it does from a card that was hidden, to the next card's menu
+   * in page order or, past the last, to Customize. Focus the reader has put
+   * anywhere else stays there.
+   */
+  private focusAfterBudgetsRetry(): void {
+    const order = this.layout().order;
+    const later = this.menuCards().filter(id => order.indexOf(id) > order.indexOf('budgets'));
+    focusWhenRendered(
+      this.focus,
+      [
+        'app-budget-progress .load-failed-landing',
+        'app-budget-progress .view-all-link',
+        ...later.map(id => `.dashboard-grid > .area-${id} .card-menu-trigger`),
+        '.customize-link',
+      ],
+      { onlyIfDropped: true }
+    );
+  }
+
+  /**
+   * The account's goals, which follow no period. GoalService ends a stop
+   * before the first answer as a completion and says inside it whether the
+   * stop was a failure (lastStopFailed); one that was is owned up to
+   * (goalsReadFailed, goalsNotRead).
+   */
+  private loadGoals(): void {
+    let answered = false;
+    this.goalsReadFailed.set(false);
+    this.goalsSub?.unsubscribe();
+    this.goalsSub = this.goalService.getGoals()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          answered = true;
+          this.goalsUnanswered.set(false);
+        },
+        complete: () => {
+          if (answered || !this.goalService.lastStopFailed) return;
+          this.goalsReadFailed.set(true);
+          this.goalsUnanswered.set(true);
+        },
+      });
   }
 
   /** Opens the recent rows' read again, on a new listener, from the card's own Retry. */
@@ -697,19 +866,57 @@ export class DashboardComponent implements OnInit {
     );
   }
 
-  /** Anchored to today, not to the selected period. */
-  private loadUpcomingSchedule(): void {
+  /**
+   * Anchored to today, not to the selected period. RecurringService ends a
+   * stop before the first answer as a completion and says inside it whether
+   * the stop was a failure (lastStopFailed); one that was is owned up to in
+   * the card (billsReadFailed, billsNotRead). `retried` marks the read the
+   * card's Retry opened, whose landing hands focus on, unless a bill link
+   * that waited on the read is about to take focus to its own row.
+   */
+  private loadUpcomingSchedule(retried = false): void {
+    let answered = false;
+    this.billsReadFailed.set(false);
     this.upcomingSub?.unsubscribe();
     this.upcomingArrived = false;
     this.upcomingSub = this.recurringService.getUpcomingSchedule(UPCOMING_WINDOW_DAYS)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: schedule => {
+          const first = !answered;
+          answered = true;
+          this.billsNotRead.set(false);
           this.upcomingSchedule.set(schedule);
           this.upcomingArrived = true;
           this.bindRequestedBill();
+          if (first && retried && this.billInFocus() === null) this.focusAfterBillsRetry();
+        },
+        complete: () => {
+          if (answered || !this.recurringService.lastStopFailed) return;
+          this.billsReadFailed.set(true);
+          this.billsNotRead.set(true);
+          if (retried) this.focusAfterBillsRetry();
         },
       });
+  }
+
+  /**
+   * Once the read Upcoming Bills' Retry opened has landed, focus, dropped as
+   * the Retry left the card, goes to the Retry again if the read failed
+   * again; else to the first row, which takes focus from code as a bill
+   * link's row does; with no row, to the empty state's button. Focus the
+   * reader has put anywhere else stays there.
+   */
+  private focusAfterBillsRetry(): void {
+    focusWhenRendered(
+      this.focus,
+      [
+        'app-upcoming-bills .load-failed-landing',
+        'app-upcoming-bills .bill-row',
+        'app-upcoming-bills app-empty-state button',
+      ],
+      { onlyIfDropped: true }
+    );
   }
 
   /**

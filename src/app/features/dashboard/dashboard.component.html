@@ -114,7 +114,10 @@
                 [net]="upcomingNet()"
                 [olderCount]="upcomingSchedule().olderCount"
                 [focusRuleId]="billInFocus()"
+                [loadFailed]="billsLoadFailed()"
+                [loading]="billsLoading()"
                 (ruleFocus)="onBillFocus($event)"
+                (retry)="retryBills()"
               >
                 <app-dashboard-card-menu
                   card-actions
@@ -129,6 +132,9 @@
                 class="area-budgets"
                 [budgets]="activeBudgets()"
                 [categories]="categoriesMap()"
+                [loadFailed]="budgetsLoadFailed()"
+                [loading]="budgetsLoading()"
+                (retry)="retryBudgets()"
               >
                 <app-dashboard-card-menu
                   card-actions

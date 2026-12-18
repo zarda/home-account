@@ -16,7 +16,11 @@
   </div>
 
   <div class="card-content">
-    @if (days().length === 0) {
+    @if (loadFailed()) {
+      <app-load-failed [message]="'dashboard.upcomingLoadFailed' | translate" (retry)="retry.emit()" />
+    } @else if (loading()) {
+      <app-loading-spinner size="sm" />
+    } @else if (days().length === 0) {
       <div class="empty-container">
         <app-empty-state
           icon="event_repeat"

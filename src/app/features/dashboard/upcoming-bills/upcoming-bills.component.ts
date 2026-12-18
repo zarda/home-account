@@ -24,6 +24,8 @@ import { CategoryHelperService } from '../../../core/services/category-helper.se
 import { AmountDisplayComponent } from '../../../shared/components/amount-display/amount-display.component';
 import { CategoryChipComponent } from '../../../shared/components/category-chip/category-chip.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
+import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { LocaleDatePipe } from '../../../shared/pipes/locale-date.pipe';
 
@@ -61,6 +63,8 @@ const HIGHLIGHT_MS = 2000;
     AmountDisplayComponent,
     CategoryChipComponent,
     EmptyStateComponent,
+    LoadFailedComponent,
+    LoadingSpinnerComponent,
     TranslatePipe,
     LocaleDatePipe,
   ],
@@ -88,6 +92,21 @@ export class UpcomingBillsComponent {
    */
   focusRuleId = input<string | null>(null);
   readonly ruleFocus = output<RuleFocusOutcome>();
+  /**
+   * True when the read of the rules failed before it answered (#637): the
+   * card says so, with a Retry, where its rows or its empty state would
+   * stand, since an empty window then means nothing was read, not that
+   * nothing is scheduled.
+   */
+  loadFailed = input(false);
+  /**
+   * True while a read opened after such a failure has not answered: the card
+   * draws a small spinner, since it still has nothing read to call empty.
+   * `loadFailed` is drawn over it.
+   */
+  loading = input(false);
+  /** Retry was pressed: the page opens the read of the rules again. */
+  readonly retry = output<void>();
 
   /** `day|rule` of the row a link landed on, for `HIGHLIGHT_MS`. */
   readonly highlightedRow = signal<string | null>(null);

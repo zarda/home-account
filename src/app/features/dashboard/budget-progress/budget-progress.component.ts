@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 
 import { RouterLink } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
@@ -8,6 +8,8 @@ import { Budget, Category } from '../../../models';
 import { getBudgetAlertSeverity } from '../../../core/utils/budget-alert.utils';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { CategoryHelperService } from '../../../core/services/category-helper.service';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
+import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { CategoryGlyphPipe } from '../../../shared/pipes/category-glyph.pipe';
 
@@ -24,6 +26,8 @@ import { CategoryGlyphPipe } from '../../../shared/pipes/category-glyph.pipe';
     MatCardModule,
     MatIconModule,
     MatProgressBarModule,
+    LoadFailedComponent,
+    LoadingSpinnerComponent,
     TranslatePipe,
     CategoryGlyphPipe
   ],
@@ -35,6 +39,19 @@ export class BudgetProgressComponent {
   /** Modern Angular 21: signal-based inputs */
   budgets = input<Budget[]>([]);
   categories = input<Map<string, Category>>(new Map());
+  /**
+   * True when the read of the budgets failed before it answered and no
+   * budget is held (#637): the card says so, with a Retry, where its rows
+   * would stand, rather than leave the page as though the account had none.
+   */
+  loadFailed = input(false);
+  /**
+   * True while a read opened after such a failure has not answered: the card
+   * keeps its place and draws a small spinner. `loadFailed` is drawn over it.
+   */
+  loading = input(false);
+  /** Retry was pressed: the page opens the read of the budgets again. */
+  readonly retry = output<void>();
 
   private currencyService = inject(CurrencyService);
   private categoryHelperService = inject(CategoryHelperService);
