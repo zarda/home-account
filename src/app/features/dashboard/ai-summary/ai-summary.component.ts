@@ -261,7 +261,8 @@ export class AiSummaryComponent {
   /**
    * Bumps the generation before the cache read, so a cache hit supersedes a generation still in
    * flight; bumped after it, that older run would pass its own guard on return and overwrite the
-   * cached text just put on screen.
+   * cached text just put on screen. The superseded run no longer lowers the generating state when
+   * it returns, so the cache hit lowers it: nothing is being generated for what is now shown.
    */
   private async loadInsights(
     transactions: Transaction[],
@@ -275,6 +276,7 @@ export class AiSummaryComponent {
       this.summary.set(cached.summary);
       this.advice.set(cached.advice);
       this.hasError.set(false);
+      this.isLoading.set(false);
       return;
     }
 
