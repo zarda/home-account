@@ -561,6 +561,7 @@
     "forecastNoRulesTitle": "予測できる予定がありません",
     "forecastNoRulesBody": "予測は定期ルールを先へ延ばして描きます。ルールを追加するか、パターンタブで検出されたサブスクリプションを登録してください。",
     "forecastLoadFailed": "予測を読み込めませんでした",
+    "loadingForecast": "予測を読み込み中…",
     "recurringVsOneOff": "定期支出と単発支出の内訳",
     "recurringExpenses": "定期",
     "oneOffExpenses": "単発",

@@ -612,6 +612,7 @@
     "forecastNoRulesTitle": "Nothing scheduled to project",
     "forecastNoRulesBody": "The forecast projects your recurring rules forward. Add one, or track a detected subscription from the Patterns tab.",
     "forecastLoadFailed": "Couldn't load the forecast",
+    "loadingForecast": "Loading forecast…",
     "recurringVsOneOff": "Recurring vs One-off Spending",
     "recurringExpenses": "Recurring",
     "oneOffExpenses": "One-off",

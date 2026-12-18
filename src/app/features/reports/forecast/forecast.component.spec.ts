@@ -299,6 +299,8 @@ describe('ForecastComponent, through its own template', () => {
   it('offers the empty state, and no chart, when no rule feeds a forecast', () => {
     rules.set([]);
     fixture.detectChanges();
+    streams[0].next([]);
+    fixture.detectChanges();
 
     const empty = el().querySelector('app-empty-state') as HTMLElement;
     expect(empty).not.toBeNull();
@@ -312,6 +314,8 @@ describe('ForecastComponent, through its own template', () => {
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     rules.set([]);
     fixture.detectChanges();
+    streams[0].next([]);
+    fixture.detectChanges();
 
     const action = el().querySelector<HTMLButtonElement>('app-empty-state button');
     expect(action?.textContent?.replace('add', '').trim()).withContext('its words').toBe('settings.addRecurringShort');
@@ -323,6 +327,8 @@ describe('ForecastComponent, through its own template', () => {
 
   it("heads the empty state one level under the page's own heading", () => {
     rules.set([]);
+    fixture.detectChanges();
+    streams[0].next([]);
     fixture.detectChanges();
 
     const outline = headingOutline(el());

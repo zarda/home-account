@@ -561,6 +561,7 @@
     "forecastNoRulesTitle": "沒有可預測的排程",
     "forecastNoRulesBody": "預測會將你的定期規則向前推算。請新增一筆規則，或在模式分頁將偵測到的訂閱設為定期交易。",
     "forecastLoadFailed": "無法載入預測",
+    "loadingForecast": "載入預測中…",
     "recurringVsOneOff": "定期與一次性支出明細",
     "recurringExpenses": "定期",
     "oneOffExpenses": "一次性",
