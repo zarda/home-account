@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 180.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 186.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -93,16 +93,19 @@ journeys 166 to 174, the account's language, text size and reduced-motion
 preference written to its profile document, and a seeded row deleted and
 brought back by **Undo**; and, for journeys 175 to 180, the welcome
 skipped, a pin pressed and put back, and two transactions added and
-edited through the real form. None of them
+edited through the real form; and, for journeys 181 to 186, the welcome
+skipped, the weekly recap switched on, and the account's language and
+text size written to its profile document and put back. None of them
 calls a function but journey 130, whose second half starts the functions
 emulator for the two receipt triggers it drives; and only 82, 89, 101, 103,
-121, 124, 125, 127, 132 and 168 open a household page: 82, 101 and 121 to read a
+121, 124, 125, 127, 132, 168, 182 and 185 open a household page: 82, 101 and 121 to read a
 dialog they cancel, 89 to read
 the copy of a posting journey 90 shared, 103 to read how a member with no
 name is listed, where the page's own load rewrites that member's document,
 124 to read the page's headings, 125 to read its members', invites' and
-goal's names, 127 to remove a member by keys, 132 to walk it, and 168 to
-read its switcher's width.
+goal's names, 127 to remove a member by keys, 132 to walk it, 168 to
+read its switcher's width, 182 to read it on a client that shut down, and
+185 to read its lines offline.
 
 **The iPhone simulator: device journeys D1 to D4.** The same two back ends,
 driven from an iPhone 17 simulator on iOS 26.2 rather than a desktop
@@ -292,6 +295,11 @@ the charts' tables, the dialogs' rows and the overflow sweep of journeys
 175 to 180 it is the served catalog once more:
 `(await fetch('/assets/i18n/en.json').then(r => r.json())).common.showAsTable`
 reads *Show as table* on this branch and is `undefined` on `b003dfe9`. For
+the failed and stale reads of journeys 181 to 186 it is the served catalog
+once more:
+`(await fetch('/assets/i18n/en.json').then(r => r.json())).shell.stale`
+reads *Some of what's shown may be out of date.* on this branch and is
+`undefined` on `a18c4d3f`. For
 another branch it is whatever that branch added. A
 stale `.angular/cache`, or a server started before the checkout switched,
 shows yesterday's app with today's confidence.
@@ -742,7 +750,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 180 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 186 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -775,6 +783,12 @@ size and *Reduce motion* are set in the running page and put back, never
 written to the profile, and no destructive confirm is pressed. Their
 second reading presses a pin and puts it back again, edits the two rows
 again leaving their words as they were, and replays the welcome.
+Journeys 181 to 186 skip the welcome once and write three of Alex's
+preferences through the page's own write path: `enableWeeklyRecap`, left
+on, and `language` and `fontScale`, put back to English and 1. The theme
+and high contrast are set in the running page and put back. They add,
+change and delete no row, budget, goal or rule, and journeys 182 and 186
+delete the origin's own Firestore cache, which a reload builds again.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -1360,6 +1374,25 @@ the account's first boot, before it is skipped; journey 177's edits are of
 the two rows it adds, and those rows move journey 180's tally of
 `/transactions`' swipe actions. Nothing else
 rests on another journey's writes.
+
+Journeys 181 to 186 run in an emulator session of their own, on both
+seeds, the audit's with `--detected-recurring`, as Alex alone, and call no
+function. They read the parts of
+[ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md)
+to
+[ADR 0254](ADR/0254-the-shell-promises-a-saved-change-only-where-one-can-be-saved.md):
+the dashboard's cards, recap and AI note over a read that failed (181), a
+client that shut down under every page that reads (182), Forecast's
+loading state and a horizon change (183), the comparison with last year
+(184), the offline line on the household page (185), and the shell's line
+over rows whose read stopped after it answered (186).
+[page-states.md](page-states.md), [dashboard.md](dashboard.md),
+[forecast.md](forecast.md) and [pwa.md](pwa.md) describe what they drive.
+All but 182 and 185 fail their reads by a stand-in put into the page,
+given before journey 181. Journey 181 switches the weekly recap on for the
+account, which the journeys after it leave on; journeys 182 and 186 end a
+step by reloading the page on a client they shut down, so each later step
+starts from a load. Nothing else rests on another journey's writes.
 
 A run of journeys 93 to 96 alone first re-runs the steps of 87, 88 and 90
 they rest on, as regressions, in this order: journey 87's steps 4 and 5,
@@ -2610,7 +2643,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 180 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 186 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -2732,7 +2765,7 @@ trigger on an empty mail host (check 2).
    emulator tokens. [The harness README](ui-audit/tools/README.md) lists
    what it seeds.
 
-   For journeys 125 to 132 and 158 to 180, and for D3, the audit's seed
+   For journeys 125 to 132 and 158 to 186, and for D3, the audit's seed
    follows, with the same file:
 
    ```bash
@@ -2748,7 +2781,7 @@ trigger on an empty mail host (check 2).
    `robin`. Its two feedback entries are what the feedback trigger runs on
    wherever the functions emulator runs (check 2).
 
-   For journeys 166 to 180 the audit's seed takes one flag after the file:
+   For journeys 166 to 186 the audit's seed takes one flag after the file:
 
    ```bash
    node docs/ui-audit/tools/seed-audit.mjs <scratch>/sessions.json --detected-recurring
@@ -3514,6 +3547,12 @@ here. Both are gitignored.
 | 178 | Charts read as text (emulators) | Four canvases named; Forecast's and Spending Analysis's tables opened by real keys, their rows the tooltips' figures, the region scrolled by the arrows and End; the horizon and the period changed and the tables following; each series' second cue and the legends | in-pane only |
 | 179 | A dialog's actions (emulators) | Every dialog the app opens at 1024 and 320px in English and Japanese: *Cancel* stroked, the shared row, the phone stack on one edge, the three glyphs on their words' middle, the confirms' centred pair, and the welcome's one filled button a step | in-pane only |
 | 180 | Nothing new is cut (emulators; diagnostic-grade against `main`) | The audit's overflow and clipped probes over every route and every dialog at 320px and text size 1.3 in three languages, finding the same two older flags as on `main` | in-pane only |
+| 181 | The dashboard's cards (emulators; the AI note diagnostic-grade) | The rules, budgets and goals reads failed in turn and together at 1024 and 375px: Upcoming Bills and Budget Progress each saying so with a *Retry* pressed by a real key, the spinner while it is out, where focus lands, the recap leaving out the line it could not count, and AI Insights naming the goals it left out | in-pane only |
+| 182 | A client that shut down, on every page (emulators) | With the origin's Firestore database deleted, Budgets, Recurring, Goals, Reports, the dashboard, import history, search history and `/transactions` each offering *Reload page* and no *Retry*, one real press reloading into a page that works; `/household` offering the set-up form instead | in-pane only |
+| 183 | Forecast says it is loading (emulators) | The rules read held behind the Forecast tab: *Loading forecast…*, then the chart; a horizon changed with its read held, refused and failed; *Retry* held; focus after each | in-pane only |
+| 184 | Last year's figures (emulators) | The prior-year read failed alone under Monthly: the sentence over the table at 1024 and at 320px and text size 1.3, *Retry* by a real key, the column and the chart's two series back, focus on the tab's label or the table's region | in-pane only |
+| 185 | Offline on the household page (emulators) | One *You're offline* on `/household`, with no promise of a save, in three languages at 1024 and at 320px and text size 1.3; the full sentence back on `/budgets` | in-pane only |
+| 186 | Rows that went stale (emulators) | A read failed after it answered on six routes: one line in the shell with *Refresh*, the rows unchanged, a refresh failing and then landing, the busy button, the offline line taking its place, *Reload page* once the client has gone, focus after the line leaves; four palettes, three languages, 320px at text size 1.3 | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -17947,7 +17986,9 @@ store.subscribeToCollection = window.__real142;
 ```
 
 A page already open keeps the listeners it has; each surface is opened by
-the router after the stand-in is in place.
+the router after the stand-in is in place. This stand-in fails every
+collection read alike and before any answer; journey 181's fails the reads
+a rule names, as they open or after they have answered.
 
 1. **The failed state.** With the stand-in in place open, in turn,
    `/budgets` and its *Recurring* and *Goals* tabs, `/reports` and its
@@ -17977,14 +18018,20 @@ the router after the stand-in is in place.
 4. **A read that fails again.** With the stand-in back on `unavailable`,
    press *Retry* on `/budgets`. **Pass:** the failed state stays and focus
    is on *Retry*.
-5. **The dashboard's two reads.** With the stand-in in place open
+5. **The dashboard's reads.** With the stand-in in place open
    `/dashboard`. **Pass:** where the totals stood, *Couldn't load this
    period's figures* and *Retry*; under the *Recent Transactions* heading,
    *Couldn't load recent transactions* and a *Retry* of its own, and no *No
-   transactions yet*. Lift the stand-in and press the card's *Retry*:
+   transactions yet*; and, since
+   [ADR 0253](ADR/0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md),
+   *Couldn't load upcoming bills* under *Upcoming Bills* and *Couldn't
+   load budgets* under *Budget Progress*, each with a *Retry* of its own,
+   where the first card read *No upcoming bills* and the second was not
+   drawn. Lift the stand-in and press the recent card's *Retry*:
    **Pass:** five rows, focus on the first. Put the stand-in back, reload
-   the route, lift it and press the period's *Retry*: **Pass:** both
-   failed states are gone, with three totals and five rows.
+   the route, lift it and press the period's *Retry*: **Pass:** every
+   failed state is gone, with three totals, five rows, the bills and the
+   budgets.
 
 Not read: the category manager's failed state, since the shell has loaded
 the categories before the page opens; `failed-reads.spec.ts` holds it.
@@ -17995,7 +18042,12 @@ script was not kept. Steps 1 and 2 under the *Forecast* tab are written
 from the code as it stands since the period's failed state took the tab
 over: both runs of 2026-12-06 read *Couldn't load the forecast* there and
 focus on the *30 days* toggle, and neither clause has been read in a
-browser since.
+browser since. Step 5's two further cards are written from journey 181,
+which read each card's failed state and its own *Retry* with its read
+failed alone, and from journey 182, which read the four sentences
+together on a client that shut down; the period's *Retry* mending all four
+under this stand-in was not pressed in a browser, and
+`failed-reads.spec.ts` holds it.
 
 ### 143. A client that shut down
 
@@ -18030,18 +18082,26 @@ ng.getComponent(document.querySelector('app-header'))
 3. **A period changed after the shutdown.** On `/reports`, with the
    database deleted, pick another period. **Pass:** the five tabs are
    drawn and no spinner stands; the tabs fed by the period read *Couldn't
-   load report data* with *Retry*; *Spending Patterns* shows *Reload
-   page*; *Export* is held, described by *Report data couldn't be loaded.*
-4. **Retry cannot mend it.** Press that *Retry*. **Pass:** the failed
-   state stays. Only a reload brings a new client, and outside the
-   *Spending Patterns* tab no page says so.
+   load report data* with *Reload page*, which read *Retry* until
+   [ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md);
+   *Spending Patterns* shows *Reload page*; *Export* is held, described by
+   *Report data couldn't be loaded.*
+4. **The reload mends it.** Press that *Reload page*. **Pass:** the page
+   loads again, on a new client, and the report is drawn. No *Retry*
+   stands on a page whose client has gone: it could mend nothing, and
+   until ADR 0251 only the *Spending Patterns* tab said so. Journey 182
+   reads the same button on every page that reads.
 
 Leave the journey by reloading the page.
 
 Not read: a device, where `PAGE_RELOAD` is null and the tab reads *This
 page lost its connection to your data. Close the app and open it again.*
-with no button; `insights-tab.component.spec.ts` holds it. Step 4 states
-what the code does and was not pressed in either run of 2026-12-06.
+with no button; `insights-tab.component.spec.ts` holds it. Steps 3 and 4
+were not read again after ADR 0251: they are written from journey 182,
+which opened `/reports` after the shutdown, read *Couldn't load report
+data* with *Reload page* there, and pressed the same button on `/budgets`.
+A period changed after the shutdown was last read on 2026-12-06, when its
+button read *Retry*.
 
 ### 144. Offline, and a save that waits
 
@@ -18077,8 +18137,12 @@ dispatched straight before each submit.
 2. **At a phone's width.** At 320px and text size 1.3, in en, ja and tc.
    **Pass:** the words wrap inside the page and nothing scrolls sideways.
 3. **The household's own line.** `/household`, offline. **Pass:** the
-   shell's line, and under it the page's own, *You're offline. What's shown
-   may be out of date, and household changes need a connection.*
+   shell's line reads *You're offline. What's shown may be out of date.*,
+   with no word of a save, and under it the page's own reads *Household
+   changes need a connection.*: *You're offline* once on the page
+   ([ADR 0254](ADR/0254-the-shell-promises-a-saved-change-only-where-one-can-be-saved.md)).
+   Until then both lines opened with it, and the shell's promised a save
+   the page cannot make. Journey 185 reads it in three languages.
 4. **`/ai`.** Offline. **Pass:** no *Offline* badge on the status card;
    *You are offline. Images will be queued for processing when back
    online.* in a `role="status"` element; the status line reads *Offline*.
@@ -20555,6 +20619,519 @@ this wave touched whole at 320px and at text size 1.3, and
 truncates.
 Each reads its own part, so a sweep of every route and dialog in three
 languages, against `main`, is the journey's.
+
+**The reading of journeys 181 to 186, on 2026-12-18,** drove them in the
+desktop browser pane against the emulators (auth, firestore and storage),
+the app served on port 4300 from this branch's checkout, the server's
+working folder checked, the bundle naming only `demo-home-account`, seeded
+with `seed-household.mjs` and then `seed-audit.mjs` with
+`--detected-recurring`, as Alex, on the code tree at `f73e4127`. The
+window was not on screen: no animation frame answered in 400 ms at the
+start, and the frames were not probed again, so every reading is out of
+view ([In a hidden pane](#in-a-hidden-pane)). What is read is the DOM, a
+box or a computed style asked for on demand, the component's own signals,
+and where focus stands; each was read after the page's views were flushed,
+and no screenshot was kept. The theme and high contrast were set through
+the app's own services, as [Switching the theme](#switching-the-theme)
+does, and put back. The language, the text size (1.3, the root font then
+20.8px) and the weekly recap were set through the page's own write path,
+`authService.updateUserPreferences`, which writes Alex's profile on the
+emulators; the language and the text size were put back to English and 1,
+and the recap was left on. A window is given as its width by its height,
+and the page was loaded again after each change of window.
+
+Every press of *Retry*, *Refresh* and *Reload page* a step names, and
+every horizon chosen, was a real Enter or Space on a control focused from
+the console; journey 186's *Refresh* on its five further routes was a
+script's `click()` after a `focus()`.
+
+**The stand-in.** Journey 142's fails every collection read alike. These
+journeys fail the reads a rule names and leave the rest to the SDK, and
+can let a read answer first:
+
+```js
+const store = ng.getComponent(document.querySelector('app-header'))
+  .authService.securityLog.firestoreService;
+const real = store.subscribeToCollection.bind(store);
+const Stream = real('users/none/none').constructor;
+const tap = window.e2eTap = { rules: [], open: [] };
+store.subscribeToCollection = (path, options) => {
+  const rule = tap.rules.find(each => each.test(path, options));
+  if (!rule) return real(path, options);
+  return new Stream(subscriber => {
+    let listener = null;
+    const read = {
+      name: rule.name,
+      fail: (code = 'unavailable') => {
+        tap.open.splice(tap.open.indexOf(read), 1);
+        listener?.unsubscribe();
+        subscriber.error(Object.assign(new Error('The run stopped this read'), { code }));
+      },
+      release: () => {
+        listener ??= real(path, options).subscribe({
+          next: rows => subscriber.next(rows),
+          error: error => subscriber.error(error),
+          complete: () => subscriber.complete(),
+        });
+      },
+    };
+    tap.open.push(read);
+    if (rule.mode === 'refuse') queueMicrotask(() => read.fail());
+    if (rule.mode === 'sdk') read.release();
+    return () => {
+      const at = tap.open.indexOf(read);
+      if (at >= 0) tap.open.splice(at, 1);
+      listener?.unsubscribe();
+    };
+  });
+};
+```
+
+A rule is `{ name, test, mode }`, pushed onto `e2eTap.rules`. Its `test`
+takes the read's path and query; its `mode` says what a read it names does
+as it opens: `'refuse'` fails it with `unavailable` before any answer,
+`'wait'` opens no listener and says nothing, and `'sdk'` opens the SDK's
+own. A read held by `'wait'` is let through with its `release()`, and any
+read that stands open is failed with its `fail()`, both found on
+`e2eTap.open`; `fail('permission-denied')` is a refusal. The rules the
+journeys use:
+
+```js
+const rules = path => /\/recurring$/.test(path);
+const budgets = path => /\/budgets$/.test(path);
+const goals = path => /\/goals$/.test(path);
+const lastYear = (path, options) => /\/transactions$/.test(path)
+  && (options?.where ?? []).some(each => each.field === 'date' && each.op === '<='
+    && (each.value?.toDate ? each.value.toDate() : new Date(each.value)).getFullYear()
+      === new Date().getFullYear() - 1);
+const everyRead = path => !/household|invite/i.test(path);
+```
+
+It goes in on a full load of `/about`, which opens none of these reads,
+and each page is then opened by the header's router, so the page's own
+reads pass through it: a full load of the page itself would open them
+first. A fresh load matters for the budgets and the goals too, whose
+lists the services share: a failed read shows only while no budget, or
+no goal, is held from another page
+([ADR 0253](ADR/0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md)).
+A helper on `window` goes with the page, so the stand-in is put in again
+after each load. State only, diagnostic-grade for how a read comes to
+fail; what the page then says, where focus goes and what a real key does
+are read as they are.
+
+The run met two defects. One was fixed on this branch: a horizon change
+on Forecast whose read failed left focus on the document (journey 183).
+One is left for a follow-up issue: `/household` offers its set-up form,
+*Start a household*, to a member whose memberships read failed, on a
+client that shut down and on any other failure (journey 182). Every other
+step that was read met its pass.
+
+**No second reading was made.** The plan asked for one over the final
+tree. The app's code changed once after the reading, by the Forecast fix
+above (`1a9ed589`), and journey 183's step 4 was read again on that code;
+nothing else was read twice.
+
+Not read, and what stands for each: the iOS widget, which no browser
+shows, held by `dashboard.component.spec.ts` and
+`widget-snapshot.service.spec.ts`; the native app's sentences with no
+button, held by `load-failed.component.spec.ts` and
+`stale-line.component.spec.ts`; forced colours, which the pane cannot
+emulate; what a screen reader says as a line arrives or leaves; and a
+*Refresh* that brings a row another client added, which
+`failed-reads.smoke.spec.ts` holds on the emulators. Nothing of this
+branch was read in WebKit.
+
+The run wrote, into the emulators only: the welcome skipped once, and
+Alex's `preferences.enableWeeklyRecap`, `fontScale` and `language` as
+above. No row, budget, goal or rule was added, changed or deleted. For
+journey 181's last step a provider answered from the page
+([A provider that answers from the page](#a-provider-that-answers-from-the-page)),
+armed on the dashboard itself against that section's rule, since the card
+it reads stands nowhere else: the two summaries it wrote were cached in
+the tab's `sessionStorage` and removed, the recap's write-up was not
+asked for in that load, and the origin was cleared at the teardown.
+
+### 181. The dashboard's cards
+
+**Emulators**, as Alex, in English, at 1024 by 768 and at 375 by 812
+([ADR 0253](ADR/0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md),
+[dashboard.md](dashboard.md), #637), with the weekly recap on, which
+showed the week of Dec 7 to 13, 2026. The rules, the budgets and the
+goals reads are failed by the stand-in above, each as it opens, on a
+fresh load for each step. The seed's next bills fall on January 1, 2027,
+so with everything read the recap ends *2 budgets over their thresholds*
+and *0 bills due in the next 7 days*.
+
+1. **The rules read failed, at 1024 by 768.** **Pass:** under *Upcoming
+   Bills*, *Couldn't load upcoming bills* in a `role="alert"` element and
+   a *Retry* described by it; no *No upcoming bills* and no spinner.
+   Budget Progress, the totals and the recent rows are drawn. The recap
+   keeps *2 budgets over their thresholds* and has no line on bills.
+   Focus is on the page's heading, and the console holds one warning,
+   *[Recurring] The recurring rules read stopped*.
+2. **Its Retry, held.** Set the rule to `'wait'` and press Enter on
+   *Retry*. **Pass:** the card draws a small spinner named *Loading…* in
+   the failed state's place, and the recap still has no line on bills.
+   The button has left the page, and focus is on the document.
+3. **Failed again.** Fail the held read. **Pass:** the sentence and
+   *Retry* are back, and focus is on *Retry*.
+4. **Landed.** Press Enter again and release the read. **Pass:** the
+   bills of January 1, 2027, Netflix, Rent and Salary; focus on the first
+   row, Netflix; the recap gains *0 bills due in the next 7 days*.
+5. **The budgets read failed, on a fresh load.** **Pass:** Budget Progress
+   keeps its heading and *Manage*, and under them reads *Couldn't load
+   budgets* with a *Retry* described by it; the card is drawn, where
+   before it left the page. The budget alert above the totals is not
+   drawn. The recap has no line on budgets and keeps *0 bills due in the
+   next 7 days*. The dashboard's `widgetHeld()` reads `true`.
+6. **Its Retry.** As steps 2 to 4. **Pass:** held, a spinner named
+   *Loading…* under the heading, focus on the document; failed again,
+   focus on *Retry*; landed, six budgets, focus on the card's *Manage*
+   link, the alert back, *Subscriptions: budget exceeded (2548% used) +1
+   more budget alert*, and the recap's *2 budgets over their thresholds*.
+7. **The goals read failed, on a fresh load.** **Pass:** no card draws a
+   goal, so both cards and both recap lines stand as with everything
+   read, and no failed state is on the page; `goalsNotRead()` reads
+   `true` and `widgetHeld()` `false`. With no provider set, nothing on
+   the page says the goals are missing, and nothing on it opens the read
+   again.
+8. **All three failed, at 375 by 812**, the page loaded at the size.
+   **Pass:** both cards read their sentences, each card 335px wide and
+   each *Retry* 99.3 by 40px; the recap has neither line; nothing scrolls
+   sideways. Enter on the bills' *Retry*, held: its spinner, with
+   *Couldn't load budgets* still standing in the other card. Released:
+   the bills, focus on Netflix, the recap's bills line back. Space on the
+   budgets' *Retry*, held and released: six budgets, focus on *Manage*,
+   the recap's budgets line back, no failed state left on the page.
+9. **AI Insights, with a provider answering from the page**, at 1024 by
+   768, the goals read failed. Diagnostic-grade: the venue holds no key.
+   **Pass:** the card reads *Goals couldn't be loaded, so these insights
+   leave them out.* with a *Retry* described by it, above the summary;
+   the prompt the provider was sent has no *Savings goals status:* part.
+   Enter on *Retry*, the read held: the sentence stays, its button gone,
+   focus on the document. Released: the sentence leaves, a new summary is
+   asked for whose prompt carries *Savings goals status:*, and focus is
+   on the card's heading, *AI Insights*. The two summaries were cached
+   under keys that differ in `leaves-goals` and `leaves-nothing`. No
+   request left for a vendor.
+
+Not read: the AI note for the budgets and for both, and the note in
+Japanese and Traditional Chinese; a *Retry* that is refused; and the
+period's *Retry* opening the cards' reads, which is not on screen while
+the period has loaded. `ai-summary.component.spec.ts`,
+`dashboard.component.spec.ts` and `failed-reads.spec.ts` hold them. Step 2's and step 6's spinners are named *Loading…* and not for
+what loads, and focus waits on the document while a *Retry* is out: both
+are as built, and the first is on the follow-up list.
+
+**What stays in the specs, and why.** `dashboard.component.spec.ts` holds
+each read's two facts, failed and not read, through a retry that is held,
+refused and failed again, and what the widget is given meanwhile;
+`upcoming-bills.component.spec.ts` and `budget-progress.component.spec.ts`
+each card's three states; `weekly-recap.component.spec.ts` the lines left
+out. A spec feeds a card its inputs; the cards beside each other on one
+page, each mended by its own key press, are the journey's.
+
+### 182. A client that shut down, on every page
+
+**Emulators**, as Alex, in English, at 1024 by 768
+([ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md),
+[page-states.md](page-states.md#a-client-that-shut-down), #638). The
+shutdown is journey 143's, real: the origin's Firestore database deleted
+under an open page. No stand-in is in place.
+
+1. **Pages opened after the shutdown.** Load `/about`, delete the
+   database, and open each page by the router. **Pass:**
+   `clientGone()` is `true`, and each reads its sentence in a
+   `role="alert"` element with one button, *Reload page*, described by
+   it: `/budgets` *Couldn't load budgets*; its *Recurring* tab *Couldn't
+   load recurring transactions*; its *Goals* tab *Couldn't load goals*;
+   `/reports` *Couldn't load report data*; `/import/history` *Couldn't
+   load import history*; `/search-history` *Couldn't load saved answers*.
+   `/dashboard` reads four, each with a *Reload page* of its own:
+   *Couldn't load this period's figures*, *Couldn't load recent
+   transactions*, *Couldn't load upcoming bills* and *Couldn't load
+   budgets*. `/transactions` reads *Totals unavailable* with *Reload
+   page* and, in the list, *Couldn't load transactions* with *Reload
+   page*. No *Retry* stands on any of them, no spinner, and the shell's
+   stale line is empty. Focus is on each page's heading.
+2. **A page that was open.** Load `/dashboard`, let it draw, and delete
+   the database. **Pass:** the totals, the rows and the cards stay; no
+   failed state and no stale line: a listener on a client that shut down
+   neither answers nor fails. `/budgets`, opened next by the router,
+   draws the six budgets the dashboard had read, with no failed state: a
+   page still showing rows gains nothing new.
+3. **The reload.** On `/budgets` in step 1's state, focus *Reload page*
+   and press Enter. **Pass:** the page loads again (the navigation's type
+   reads `reload`), `clientGone()` is `false`, the six budgets are drawn
+   and no failed state stands. Focus is on the document, as after any
+   load.
+4. **`/household`.** Open it by the router in step 1's state. **Not
+   passed:** the page reads *Start a household* over a *Household name*
+   field and *Create household*, with *No invites yet*, to Alex, who owns
+   *Chen home*; no failed state, no *Reload page*. The console holds
+   *[HouseholdService] The memberships listener stopped*. The page's own
+   failed row, *Reload page* on a client that shut down, stands only
+   where the memberships have answered and the household's own read then
+   fails, which this path never reaches: the page opens its memberships
+   read as it is entered, and takes a failure of that read for an account
+   with no household. Read again on a client that runs, with the
+   stand-in refusing `users/<uid>/households` alone: the same set-up
+   form, with the invite Sam sent and *Create household*. Older than this
+   wave, which left the household's reads as they were
+   ([ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)),
+   and for a follow-up issue: `HouseholdService`'s status has no word for
+   a memberships read that failed.
+
+The console, over the journey: Firestore's own warnings of the deletion,
+one warning for each read that stopped, each ending *The Firestore client
+has shut down; reload the page to read again.*, and one error,
+*[TransactionWindow] Initial page failed* with the same words.
+
+Not read: the *Spending Patterns* tab, which is journey 143's and was not
+opened here, the router keeping the tab `/reports` had; Reports' other
+tabs one by one; the stale line's *Reload page*, which is journey 186's
+step 8; and the native app, where there is no page to reload.
+
+**What stays in the specs, and why.** `load-failed.component.spec.ts`
+holds the one button and its two names, `client-gone.service.spec.ts`
+the flag, `firestore.service.spec.ts` the page fetch and the count
+refusing at once, and `failed-reads.smoke.spec.ts` four pages on a client
+the emulator really terminated, the press reaching a double. A spec
+cannot reload its own page, so the reload and the page that works after
+it are the journey's.
+
+### 183. Forecast says it is loading
+
+**Emulators**, as Alex, in English, at 1024 by 768
+([ADR 0253](ADR/0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md),
+[forecast.md](forecast.md), #639). The rules read is held by the
+stand-in's rule for `recurring` in `'wait'`, and `/reports?tab=forecast`
+is opened by the router from `/about`. The period's own reads are the
+SDK's.
+
+1. **Loading.** **Pass:** under the *Forecast* tab a spinner whose
+   `progressbar` is named *Loading forecast…*, with the same words under
+   it; no empty state, no canvas, no horizon toggle and no failed state.
+2. **The chart.** Release the read. **Pass:** the spinner leaves; the
+   canvas, the toggle with *30 days* checked, and *Scheduled items add up
+   to $4,549.01 over this horizon*.
+3. **A horizon changed, its read held.** Focus *60 days* and press Space.
+   **Pass:** *60 days* is checked and keeps focus; no spinner; the chart
+   and the summary are still the 30 days', $4,549.01. Release:
+   $9,098.02, focus still on *60 days*.
+4. **A horizon change that fails.** Press Space on another horizon, the
+   read held, and fail it. **Pass:** *Couldn't load the forecast* with
+   *Retry* in the chart's place, the toggle gone with it, and focus on
+   *Retry*. **Not passed at first:** the toggle left with focus on it,
+   and focus fell to the document. Fixed on this branch (`1a9ed589`, its
+   cases in `4ac2e6ee`): a horizon change whose read fails hands focus
+   dropped there to *Retry*, as a retried read that fails again does.
+   Read again after the fix, on *60 days*: focus on *Retry*.
+5. **A horizon change that is refused.** From *60 days* drawn, press
+   Space on *90 days*, the read held, and fail it with
+   `permission-denied`. **Pass:** no failed state and no spinner; *60
+   days* is checked again over its own $9,098.02; focus stays on *90
+   days*.
+6. **Retry, held.** On step 4's failed state press Enter on *Retry*.
+   **Pass:** *Loading forecast…* again, focus on the document. Release:
+   the chart for the horizon chosen, $13,647.03 over 90 days in the first
+   reading and $9,098.02 over 60 in the second, and focus on the checked
+   toggle.
+
+Not read: the loading words in Japanese and Traditional Chinese, and the
+tab at a phone's width; `forecast.component.spec.ts` holds the words in
+the three catalogs.
+
+**What stays in the specs, and why.** `forecast.component.spec.ts` holds
+the states in the order a read moves through them, the old horizon's
+figures kept until the new one answers, the toggle put back on a refusal,
+and focus after a change that fails, from the reader's toggle and from
+anywhere else; `failed-reads.smoke.spec.ts` a failed first read and its
+*Retry* over seeded rules. The real toggle group under a real Space,
+which keeps or loses the button the reader is on, is the journey's.
+
+### 184. Last year's figures
+
+**Emulators**, as Alex, in English, at 1024 by 768 and at 320 by 640 with
+text size 1.3
+([ADR 0253](ADR/0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md),
+[page-states.md](page-states.md), #640). The prior-year read alone is
+failed, by the stand-in's `lastYear` rule: on *This Month* it is the
+transactions read from 2025-11-30 to 2025-12-18, beside the period's own
+from 2026-11-30. `/reports?tab=monthly` is opened by the router from
+`/about`.
+
+1. **The sentence, at 1024 by 768.** **Pass:** under *Monthly Details*'
+   heading and above the table, *Couldn't load last year's figures to
+   compare with* in a `role="alert"` element, with a *Retry* described by
+   it, 99.3 by 40px; it is the only failed state on the page. The table
+   is drawn with *Month*, *Income*, *Total Expenses*, *Balance* and
+   *Trend*, and no *Spending vs last year*; the period's figures stand,
+   Dec 2026 with $6,777,218.50 and $850,456.60.
+2. **Retry, held and failed again.** Press Enter on *Retry* with the read
+   held. **Pass:** the sentence and its button leave, nothing stands in
+   their place, and focus is on the document. Fail the read: the sentence
+   is back, and focus is on *Retry*.
+3. **Mended.** Press Enter and release. **Pass:** no sentence; the table
+   gains *Spending vs last year*, Dec 2026 reading 37,978.2% up; focus on
+   the *Monthly* tab's label, the table fitting its card.
+4. **At 320 by 640 and text size 1.3**, the page loaded at the size.
+   **Pass:** the sentence 216px wide on two lines, its *Retry* 114.1 by
+   40px under it, above the table, the page not scrolling sideways. The
+   table has four columns, as on any phone, and is a scroll region, 284px
+   wider than its box, with `tabindex="0"`. The chart holds two series,
+   *Income* and *Total Expenses*.
+5. **Mended there.** Press Enter on *Retry*, held, and release. **Pass:**
+   focus on the document while it is out; then no sentence, the chart
+   with *Income (last year)* and *Expenses (last year)* beside its two,
+   and focus on the table's region, named *Monthly Details*.
+
+Not read: the sentence in Japanese and Traditional Chinese; a period
+other than *This Month*; and the stale line where the prior-year read
+stops after it answered, which is journey 186's kind.
+`monthly-comparison.component.spec.ts` and `failed-reads.spec.ts` hold
+the first two.
+
+**What stays in the specs, and why.** `failed-reads.spec.ts` holds the
+read's stop before and after its answer, focus after the *Retry* on the
+region and on the tab's label, and the period's own failure taking the
+tab over; `failed-reads.smoke.spec.ts` the failed read and its *Retry*
+over seeded rows. Which of the two landings a real table at a real width
+gives is the journey's.
+
+### 185. Offline on the household page
+
+**Emulators**, as Alex, in en, ja and tc, at 1024 by 768 and at 320 by
+640, both at text size 1.3
+([ADR 0254](ADR/0254-the-shell-promises-a-saved-change-only-where-one-can-be-saved.md),
+[pwa.md](pwa.md), #641). Offline is the browser's own event, as in
+journey 144's steps 1 to 4, dispatched straight before each read and
+ended with `online`; the language is switched on the open page.
+
+1. **One *You're offline*, at 320 by 640.** On `/household`, online, the
+   shell's `p.offline-line[role="status"]` is in the page, empty and 0px
+   tall, and the page has no line of its own. Offline, **Pass:** the
+   shell's line reads *You're offline. What's shown may be out of date.*,
+   78.6px tall in its 280px, and the page's own `role="status"` line
+   reads *Household changes need a connection.*; the page's text holds
+   *You're offline* once; nothing scrolls sideways.
+2. **In Japanese and Traditional Chinese, there.** **Pass:**
+   *オフラインです。表示内容が最新でない可能性があります。* over
+   *世帯の変更には接続が必要です。*, the shell's line 105.9px tall; and
+   *你目前離線。顯示的內容可能不是最新的。* over *變更家庭需要網路連線。*,
+   78.6px. Each opening once on the page, nothing sideways.
+3. **A move to `/budgets`, offline.** By the router, in English.
+   **Pass:** the shell's line reads *You're offline. What's shown may be
+   out of date, and changes are saved when the connection returns.*,
+   160.5px tall at 320px, once. Back on `/household` it reads the short
+   sentence again, over the page's own. After `online` the line is empty
+   and 0px tall and the page's own is gone.
+4. **At 1024 by 768.** **Pass:** on `/household` the short sentence in
+   each language, 51.3px tall in its 712px, over the page's own; on `/budgets` the full sentence, 78.6px tall; *You're offline*
+   once on each page.
+
+Not read: a household change tried offline, whose refusal is the page's
+own and older than this wave; and the SDK's network turned off for real,
+which journey 144's steps 5 and 6 do for a save.
+
+**What stays in the specs, and why.** `offline-line.component.spec.ts`
+holds the sentence each route's data asks for, in the three catalogs, and
+`page-states.smoke.spec.ts` the two keys on `/household` and elsewhere;
+that lane serves keys and not sentences. The two lines one above the
+other on a real page, saying *You're offline* once between them, are the
+journey's.
+
+### 186. Rows that went stale
+
+**Emulators**, as Alex, at 1024 by 768 in English unless a step says
+otherwise
+([ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md),
+[page-states.md](page-states.md#stale), #642). The stand-in's `everyRead`
+rule, in `'sdk'`, stands in front of every collection read but the
+household's; each page is opened by the router and left to draw, and then
+every read that stands open is failed with `unavailable`. The rows are
+compared as the page's whole text, before and after.
+
+1. **The line, on `/budgets`.** Before the failure `app-stale-line` holds
+   an empty `p.stale-line[role="status"]`, 0px tall, and no button. Fail
+   the five reads that stand open, the categories twice, the rules, the
+   goals and the budgets. **Pass:** the host takes `stale-line-shown`;
+   the paragraph reads *Some of what's shown may be out of date.*; after
+   it, outside the status region and described by it, a *Refresh* button
+   113.3 by 40px with a `refresh` glyph; the line stands after the
+   offline line's element, which is empty. The page's text is unchanged,
+   six budgets and their figures, no failed state is drawn, and focus has
+   not moved. The console holds one warning for each read, *[Budgets] The
+   budgets read stopped; the page keeps what it last showed* among them.
+2. **A refresh that fails.** Set the rule to `'refuse'` and press Enter
+   on *Refresh*. **Pass:** the paragraph reads *Couldn't refresh. Some of
+   what's shown may still be out of date.*; the button stands and keeps
+   focus; the rows are unchanged; no further warning is logged.
+3. **The busy button.** Set the rule to `'wait'` and press Enter.
+   **Pass:** the paragraph reads the first sentence again; the button
+   carries `aria-busy="true"` and `aria-disabled="true"`, is not
+   disabled, keeps focus and its size; a 16px spinner, hidden from a
+   screen reader and with no `tabindex`, stands in the glyph's 18px slot.
+   Five reads are held. Enter again: still five.
+4. **Landed.** Release the five. **Pass:** the host loses
+   `stale-line-shown`, the paragraph is empty and the button gone; focus
+   is on the page's heading, *Budgets*, the page not scrolled; the rows
+   are unchanged.
+5. **Five more routes.** The same on the *Goals* tab, `/dashboard`,
+   `/reports`, `/import/history` and `/search-history`, failing four,
+   seven, three, one and two reads. **Pass:** on each the line and
+   *Refresh*, the page's text unchanged and no failed state; after
+   *Refresh*, with the rule back on `'sdk'`, no line, the text unchanged
+   and focus on the page's heading: *Budgets*, *Dashboard*, *Reports*,
+   *Import History* and *Smart Search history*.
+6. **Offline takes its place.** On each of those five, with the line
+   standing, dispatch `offline`. **Pass:** the stale paragraph is empty
+   and its button gone; the offline line reads its full sentence. After
+   `online` the offline line is empty and the stale line and *Refresh*
+   are back.
+7. **Four palettes**, on `/budgets` with the line standing. **Pass:** in
+   light the sentence, its glyph, the button's words, its glyph and its
+   1px outline each read 4.68:1 on the line's fill, `rgb(254, 249, 195)`,
+   in `rgb(180, 83, 9)`; in dark 4.75:1, `rgb(252, 211, 77)` on
+   `rgb(133, 77, 14)`; and the same two readings in light and dark high
+   contrast, whose roots carried `high-contrast`. The line's box has no
+   border in any of the four, as the offline line's has none, and its
+   fill reads 1.02:1 against the page in light and 2.73:1 in dark.
+8. **Three languages.** **Pass:** at 1024 by 768 the sentence on one
+   line beside its button in each: *Refresh* 113.3px, *更新* 96.2px under
+   *表示内容の一部が最新でない可能性があります。*, and *重新整理* 124.4px
+   under *部分顯示的內容可能不是最新的。*, the box 712 by 64px.
+9. **At 320 by 640 and text size 1.3**, the page loaded at the size.
+   **Pass:** the box 280px wide, the sentence on two lines and the button
+   under it, inside the box, in each language, 132.3, 110 and 146.7px
+   wide and 40px tall, the box 126.6px tall; after a refresh that failed,
+   the longer sentence on three lines in English and Traditional Chinese
+   and four in Japanese, *更新できませんでした。表示内容の一部がまだ最新で
+   ない可能性があります。*, the box 153.9 and 181.2px tall; nothing
+   scrolls sideways in any.
+10. **Once the client has gone**, there. With the line standing, delete
+    the origin's database, as journey 143 does. **Pass:** the button
+    reads *Reload page*, 170.6 by 40px, inside the box, not busy. Enter:
+    the page loads again, `clientGone()` is `false`, the budgets are
+    drawn and the line is empty.
+
+Not read: a read that fails after it answered while another page's
+reader is elsewhere in the app, the line following the reader from page
+to page; focus the reader had put elsewhere as the line leaves; the
+fifteen-second bound on a refresh that never answers; and the saved
+searches' and the form's date reads on `/transactions`.
+`stale-reads.service.spec.ts` and `stale-line.component.spec.ts` hold the
+second and the third. Step 7's box with no edge in high contrast is the
+offline line's look too, and is on the follow-up list with it.
+
+**What stays in the specs, and why.** `stale-reads.service.spec.ts` holds
+the mark, the refresh, its bound and what clears it;
+`stale-line.component.spec.ts` the words, the busy button, the offline
+case, the reload and focus; each service's spec the read it holds; and
+`failed-reads.smoke.spec.ts` a budgets listener that answered from the
+emulator, stopped, and refreshed into a budget added meanwhile. One line
+over six real pages whose rows do not move, and a real key on a button
+that must keep focus while it is busy, are the journey's.
 
 ## Device journeys
 
