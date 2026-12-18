@@ -2644,7 +2644,7 @@ describe('TransactionService', () => {
       expect(ids(service.transactions())).withContext('the signal after the refresh').toEqual(['lunch', 'rent']);
     });
 
-    it('opens the refreshed listener for the account signed in by then, on the same query', () => {
+    it('opens the refreshed listener on the same path and query', () => {
       const listener = spyOn(mockFirestore, 'subscribeToCollection');
       expectHeldThroughALateStop<Transaction, Transaction[]>({
         listener,

@@ -30,6 +30,7 @@ import {
   UpcomingSchedule
 } from '../../models';
 import { expectHeldThroughALateStop } from './testing/held-read';
+import { StaleReadsService } from './stale-reads.service';
 
 silenceFirebaseWarnings();
 
@@ -424,6 +425,61 @@ describe('RecurringService', () => {
       expect(consoleLines(warnings, '[Recurring]'))
         .withContext('one warning for each read, with the error')
         .toEqual([[STOPPED_LINE, error], [STOPPED_LINE, error]]);
+    });
+
+    it('keeps the occurrences and the upcoming schedule open through a late unavailable on the rules read, and both take what a refresh brings', async () => {
+      const soon = (id: string) => createRecurring({
+        id,
+        frequency: { type: 'daily', interval: 1 },
+        nextOccurrence: Timestamp.fromDate(new Date(Date.now() + DAY)),
+      });
+      const ruleIds = (occurrences: RecurringOccurrence[]) => [...new Set(occurrences.map(occurrence => occurrence.recurringId))].sort();
+      const forOccurrences = failingListener([soon('rent')]);
+      const forSchedule = failingListener([soon('rent')]);
+      const occurrencesAgain = failingListener<RecurringTransaction>();
+      const scheduleAgain = failingListener<RecurringTransaction>();
+      mockFirestoreService.subscribeToCollection.and.returnValues(
+        forOccurrences.stream, forSchedule.stream, occurrencesAgain.stream, scheduleAgain.stream);
+      const stale = TestBed.inject(StaleReadsService);
+      const occurrences = ear();
+      const schedule = ear();
+      const subscriptions = [
+        service.getNextOccurrences(5).subscribe(occurrences),
+        service.getUpcomingSchedule(5).subscribe(schedule),
+      ];
+      expect(ruleIds(occurrences.next.calls.mostRecent().args[0])).withContext('the occurrences before the stop').toEqual(['rent']);
+      expect(ruleIds(schedule.next.calls.mostRecent().args[0].occurrences)).withContext('the schedule before the stop').toEqual(['rent']);
+
+      const error = failure('unavailable');
+      forOccurrences.fail(error);
+      forSchedule.fail(error);
+      await settle();
+
+      expect(forOccurrences.inAngularZone.concat(forSchedule.inAngularZone)).withContext('the failures ran in the Angular zone').toEqual([true, true]);
+      for (const [name, heard] of [['occurrences', occurrences], ['schedule', schedule]] as const) {
+        expect(heard.error).withContext(`the error reached the ${name}`).not.toHaveBeenCalled();
+        expect(heard.complete).withContext(`the ${name} completed`).not.toHaveBeenCalled();
+        expect(heard.next).withContext(`answers the ${name} heard before the refresh`).toHaveBeenCalledTimes(1);
+      }
+      expect(subscriptions.map(subscription => subscription.closed)).withContext('the streams closed').toEqual([false, false]);
+      expect(zoneErrors).withContext('NgZone.onError').toEqual([]);
+      expect(stale.stale()).withContext('marked after the stop').toBeTrue();
+      expect(consoleLines(warnings, '[Recurring]'))
+        .withContext('one warning for each read, with the error')
+        .toEqual([[STOPPED_LINE, error], [STOPPED_LINE, error]]);
+
+      stale.refresh();
+      occurrencesAgain.emit([soon('rent'), soon('gym')]);
+      scheduleAgain.emit([soon('rent'), soon('gym')]);
+
+      expect(mockFirestoreService.subscribeToCollection).withContext('listeners opened').toHaveBeenCalledTimes(4);
+      expect(ruleIds(occurrences.next.calls.mostRecent().args[0])).withContext('the occurrences after the refresh').toEqual(['gym', 'rent']);
+      expect(ruleIds(schedule.next.calls.mostRecent().args[0].occurrences)).withContext('the schedule after the refresh').toEqual(['gym', 'rent']);
+      expect(occurrences.complete).withContext('the occurrences completed by the end').not.toHaveBeenCalled();
+      expect(schedule.complete).withContext('the schedule completed by the end').not.toHaveBeenCalled();
+      expect(stale.stale()).withContext('marked after both answered').toBeFalse();
+      expect(zoneErrors).withContext('NgZone.onError by the end').toEqual([]);
+      subscriptions.forEach(subscription => subscription.unsubscribe());
     });
 
     for (const [code, failed] of [['unavailable', true], ['aborted', false], ['permission-denied', false]] as const) {

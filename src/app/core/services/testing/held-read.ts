@@ -1,4 +1,5 @@
 /// <reference types="jasmine" />
+import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable } from 'rxjs';
 import { StaleReadsService } from '../stale-reads.service';
@@ -27,8 +28,9 @@ export interface HeldReadCase<T, R> {
  * Drives one read a service holds (#642) through a stop after its answer
  * and through a refresh, and expects on the way that the subscriber heard
  * neither an error nor a completion, that the signal kept the very value it
- * held, that the stop was warned of once and marked, that the refresh
- * opened a second listener, and that its answer cleared the mark. Answers
+ * held, that the stop was warned of once and marked, that nothing reached
+ * `NgZone.onError` from the stop to the end, that the refresh opened a
+ * second listener, and that its answer cleared the mark. Answers
  * what the subscriber was told, the first answer and then the newer one.
  */
 export function expectHeldThroughALateStop<T, R>(given: HeldReadCase<T, R>): R[] {
@@ -41,6 +43,8 @@ export function expectHeldThroughALateStop<T, R>(given: HeldReadCase<T, R>): R[]
   const values: R[] = [];
   const errors: unknown[] = [];
   let completions = 0;
+  const zoneErrors: unknown[] = [];
+  const zone = TestBed.inject(NgZone).onError.subscribe(error => zoneErrors.push(error));
 
   const subscription = given.read().subscribe({
     next: value => values.push(value),
@@ -57,6 +61,8 @@ export function expectHeldThroughALateStop<T, R>(given: HeldReadCase<T, R>): R[]
   expect(errors).withContext('errors the subscriber heard').toEqual([]);
   expect(completions).withContext('completions the subscriber heard').toBe(0);
   expect(subscription.closed).withContext('the stream closed').toBeFalse();
+  expect(one.inAngularZone).withContext('the stop ran in the Angular zone').toEqual([true]);
+  expect(zoneErrors).withContext('NgZone.onError after the stop').toEqual([]);
   if (given.shown) expect(given.shown()).withContext('the signal after the stop').toBe(before);
   expect(stale.stale()).withContext('marked after the stop').toBeTrue();
   expect(consoleLines(warnings, `[${given.owner}]`)).withContext('one warning, with the error').toEqual([[line, error]]);
@@ -73,7 +79,9 @@ export function expectHeldThroughALateStop<T, R>(given: HeldReadCase<T, R>): R[]
   expect(stale.stale()).withContext('marked after the new answer').toBeFalse();
   expect(errors).withContext('errors heard by the end').toEqual([]);
   expect(completions).withContext('completions heard by the end').toBe(0);
+  expect(zoneErrors).withContext('NgZone.onError by the end').toEqual([]);
 
+  zone.unsubscribe();
   subscription.unsubscribe();
   expectEveryHeldLineRead(warnings);
   return values;

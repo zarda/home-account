@@ -1,7 +1,7 @@
 import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, Subscription, take } from 'rxjs';
-import { StaleReadsService } from './stale-reads.service';
+import { REFRESH_BOUND_MS, StaleReadsService } from './stale-reads.service';
 import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
 
 describe('StaleReadsService', () => {
@@ -534,5 +534,134 @@ describe('StaleReadsService', () => {
     service.refresh();
     expect(open).withContext('nothing is left to reopen').toHaveBeenCalledTimes(1);
     expect(service.refreshing()).withContext('refreshing').toBeFalse();
+  });
+
+  describe('a refresh that is never answered', () => {
+    beforeEach(() => {
+      jasmine.clock().install();
+    });
+
+    afterEach(() => {
+      jasmine.clock().uninstall();
+    });
+
+    it('waits fifteen seconds', () => {
+      expect(REFRESH_BOUND_MS).toBe(15000);
+    });
+
+    it('gives up after the bound: the reopened listener is closed, the mark stays and the refresh is said to have failed', () => {
+      const one = marked();
+      service.refresh();
+
+      jasmine.clock().tick(REFRESH_BOUND_MS - 1);
+
+      expect(service.refreshing()).withContext('refreshing, just inside the bound').toBeTrue();
+      expect(one.live().observed).withContext('the reopened listener, just inside the bound').toBeTrue();
+      expect(service.refreshFailed()).withContext('refreshFailed, just inside the bound').toBeFalse();
+
+      jasmine.clock().tick(1);
+
+      expect(service.refreshing()).withContext('refreshing').toBeFalse();
+      expect(service.stale()).withContext('stale').toBeTrue();
+      expect(service.refreshFailed()).withContext('refreshFailed').toBeTrue();
+      expect(one.live().observed).withContext('the reopened listener').toBeFalse();
+      expect(one.listeners.length).withContext('listeners').toBe(2);
+      expect(one.errors).withContext('errors').toEqual([]);
+      expect(one.completions).withContext('completions').toBe(0);
+      expect(one.subscription.closed).withContext('the subscription').toBeFalse();
+      expect(stoppedLines().length).withContext('the read stands warned of already').toBe(1);
+    });
+
+    it('opens the read again on a refresh after the bound ran out, and that one is bounded too', () => {
+      const one = marked();
+      service.refresh();
+      jasmine.clock().tick(REFRESH_BOUND_MS);
+
+      service.refresh();
+
+      expect(one.listeners.length).withContext('listeners').toBe(3);
+      expect(service.refreshing()).withContext('refreshing').toBeTrue();
+      expect(service.refreshFailed()).withContext('as the next one starts').toBeFalse();
+
+      jasmine.clock().tick(REFRESH_BOUND_MS - 1);
+      expect(service.refreshing()).withContext('its own bound counts from its own start').toBeTrue();
+
+      one.live().next('newer');
+
+      expect(one.values).toEqual(['first', 'newer']);
+      expect(service.stale()).withContext('stale').toBeFalse();
+      expect(service.refreshing()).withContext('refreshing after the answer').toBeFalse();
+      expect(stoppedLines().length).withContext('warnings').toBe(1);
+    });
+
+    it('drops the bound once the refresh settles by an answer', () => {
+      const one = marked();
+      service.refresh();
+      one.live().next('newer');
+
+      jasmine.clock().tick(REFRESH_BOUND_MS * 2);
+
+      expect(one.live().observed).withContext('the answered listener stays open').toBeTrue();
+      expect(service.stale()).withContext('stale').toBeFalse();
+      expect(service.refreshing()).withContext('refreshing').toBeFalse();
+      expect(service.refreshFailed()).withContext('refreshFailed').toBeFalse();
+
+      one.live().next('newest');
+      expect(one.values).withContext('later values still flow').toEqual(['first', 'newer', 'newest']);
+      expect(stoppedLines().length).withContext('warnings').toBe(1);
+    });
+
+    it('does not let the bound of a settled refresh cut a later one short', () => {
+      const one = marked();
+      service.refresh();
+      jasmine.clock().tick(REFRESH_BOUND_MS - 1000);
+      one.live().error(failure('unavailable'));
+
+      service.refresh();
+      jasmine.clock().tick(REFRESH_BOUND_MS - 1);
+
+      expect(service.refreshing()).withContext('refreshing').toBeTrue();
+      expect(one.live().observed).withContext('the listener of the second refresh').toBeTrue();
+
+      jasmine.clock().tick(1);
+      expect(service.refreshing()).withContext('after its own bound').toBeFalse();
+      expect(stoppedLines().length).withContext('warnings').toBe(1);
+    });
+
+    it('marks only the read that hung when another answered inside the bound', () => {
+      const books = marked('books');
+      const maps = marked('maps');
+      service.refresh();
+      books.live().next('newer books');
+
+      jasmine.clock().tick(REFRESH_BOUND_MS);
+
+      expect(service.refreshing()).withContext('refreshing').toBeFalse();
+      expect(service.stale()).withContext('maps is still marked').toBeTrue();
+      expect(service.refreshFailed()).withContext('refreshFailed').toBeTrue();
+      expect(books.live().observed).withContext('the listener that answered').toBeTrue();
+      expect(maps.live().observed).withContext('the listener that hung').toBeFalse();
+
+      service.refresh();
+
+      expect(books.listeners.length).withContext('books is not opened again').toBe(2);
+      expect(maps.listeners.length).withContext('maps is opened again').toBe(3);
+
+      maps.live().next('newer maps');
+      expect(service.stale()).withContext('both answered').toBeFalse();
+      expect(stoppedLines('books').length + stoppedLines('maps').length).withContext('warnings').toBe(2);
+    });
+
+    it('gives up nothing when the read it waited for is let go inside the bound', () => {
+      const one = marked();
+      service.refresh();
+      one.subscription.unsubscribe();
+
+      jasmine.clock().tick(REFRESH_BOUND_MS);
+
+      expect(service.refreshFailed()).withContext('refreshFailed').toBeFalse();
+      expect(service.stale()).withContext('stale').toBeFalse();
+      expect(stoppedLines().length).withContext('warnings').toBe(1);
+    });
   });
 });
