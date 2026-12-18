@@ -22,6 +22,7 @@ import {
 import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
 import { failingListener } from './testing/failing-listener';
 import { findSerializationIssues } from '../utils/firestore-value.utils';
+import { expectHeldThroughALateStop } from './testing/held-read';
 
 describe('InsightSnapshotService', () => {
   let service: InsightSnapshotService;
@@ -723,6 +724,24 @@ describe('InsightSnapshotService', () => {
       firestoreService.subscribeToCollection.and.returnValue(of([stored('2026-06')]));
       await service.watch().toPromise();
       expect(service.nextDueMonth(now)).toBeNull();
+    });
+  });
+
+  describe('a read held through a late stop', () => {
+    it('keeps the snapshots, marks them stale and takes newer ones from a refresh', () => {
+      const told = expectHeldThroughALateStop<InsightSnapshot, InsightSnapshot[]>({
+        listener: firestoreService.subscribeToCollection,
+        read: () => service.watch(),
+        first: [stored('2026-05')],
+        newer: [stored('2026-06'), stored('2026-05')],
+        owner: 'InsightSnapshot',
+        words: 'snapshots',
+        shown: () => service.snapshots(),
+      });
+
+      expect(told.map(rows => rows.map(row => row.monthKey))).withContext('what the page was told').toEqual([['2026-05'], ['2026-06', '2026-05']]);
+      expect(service.snapshots().map(row => row.monthKey)).withContext('the signal after the refresh').toEqual(['2026-06', '2026-05']);
+      expect(service.isLoading()).withContext('isLoading').toBeFalse();
     });
   });
 });

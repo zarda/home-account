@@ -9,6 +9,7 @@ import { TransactionService } from './transaction.service';
 import { CurrencyService } from './currency.service';
 import { Budget, BudgetPeriod, Transaction } from '../../models';
 import { dayKey } from '../utils/transaction-date.utils';
+import { expectHeldThroughALateStop } from './testing/held-read';
 
 describe('BudgetService', () => {
   let service: BudgetService;
@@ -984,6 +985,23 @@ describe('BudgetService', () => {
       expect(isSpentCurrent(stale, new Date(2026, 7, 1, 9, 0)))
         .withContext('frozen down to its Timestamp, so a write in the call would have thrown before the assertion')
         .toBeFalse();
+    });
+  });
+
+  describe('a read held through a late stop', () => {
+    it('keeps the budgets, marks them stale and takes newer ones from a refresh', () => {
+      const told = expectHeldThroughALateStop<Budget, Budget[]>({
+        listener: mockFirestoreService.subscribeToCollection,
+        read: () => service.getBudgets(),
+        first: [mockBudgets[0]],
+        newer: [mockBudgets[0], { ...mockBudgets[0], id: 'budget9', name: 'Travel Budget' }],
+        owner: 'Budgets',
+        words: 'budgets',
+        shown: () => service.budgets(),
+      });
+
+      expect(told.map(budgets => budgets.map(budget => budget.id))).withContext('what the page was told').toEqual([['budget1'], ['budget1', 'budget9']]);
+      expect(service.budgets().map(budget => budget.id)).withContext('the signal after the refresh').toEqual(['budget1', 'budget9']);
     });
   });
 });

@@ -29,6 +29,7 @@ import {
   Transaction,
   UpcomingSchedule
 } from '../../models';
+import { expectHeldThroughALateStop } from './testing/held-read';
 
 silenceFirebaseWarnings();
 
@@ -3095,6 +3096,23 @@ describe('RecurringService', () => {
       expect(result).toEqual([{ id: 'r1' }] as unknown as RecurringTransaction[]);
       expect(mockFirestoreService.getCollectionFromServer).toHaveBeenCalledWith(path, options);
       expect(mockFirestoreService.getCollection).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a read held through a late stop', () => {
+    it('keeps the rules, marks them stale and takes newer ones from a refresh', () => {
+      const told = expectHeldThroughALateStop<RecurringTransaction, RecurringTransaction[]>({
+        listener: mockFirestoreService.subscribeToCollection,
+        read: () => service.getRecurring(),
+        first: [createRecurring({ id: 'rent' })],
+        newer: [createRecurring({ id: 'rent' }), createRecurring({ id: 'gym' })],
+        owner: 'Recurring',
+        words: 'recurring rules',
+        shown: () => service.recurringTransactions(),
+      });
+
+      expect(told.map(rules => rules.map(rule => rule.id))).withContext('what the page was told').toEqual([['rent'], ['rent', 'gym']]);
+      expect(service.recurringTransactions().map(rule => rule.id)).withContext('the signal after the refresh').toEqual(['rent', 'gym']);
     });
   });
 });

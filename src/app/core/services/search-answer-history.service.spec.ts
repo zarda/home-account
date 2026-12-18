@@ -18,6 +18,7 @@ import {
   SearchAnswerRecord,
   SearchRecord,
 } from '../../models';
+import { expectHeldThroughALateStop } from './testing/held-read';
 
 silenceFirebaseWarnings();
 
@@ -692,6 +693,23 @@ describe('SearchAnswerHistoryService', () => {
       await service.restore(fromBackup());
 
       expect(mockFirestoreService.setDocument).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a read held through a late stop', () => {
+    it('keeps the saved answers, marks them stale and takes newer ones from a refresh', () => {
+      const told = expectHeldThroughALateStop<SearchRecord, SearchRecord[]>({
+        listener: mockFirestoreService.subscribeToCollection,
+        read: () => service.loadAnswers(),
+        first: [stored('a', 1_000)],
+        newer: [stored('b', 2_000), stored('a', 1_000)],
+        owner: 'SearchAnswerHistory',
+        words: 'saved answers',
+        shown: () => service.answers(),
+      });
+
+      expect(told.map(records => records.map(record => record.id))).withContext('what the page was told').toEqual([['a'], ['b', 'a']]);
+      expect(service.answers().map(record => record.id)).withContext('the signal after the refresh').toEqual(['b', 'a']);
     });
   });
 });

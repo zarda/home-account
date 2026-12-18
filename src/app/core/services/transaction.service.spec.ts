@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import {
   TransactionService,
   CopiesNotPurgedError,
@@ -40,6 +40,7 @@ import {
   createMixedTransactions
 } from './testing/test-data';
 import { Timestamp, deleteField } from '@angular/fire/firestore';
+import { expectHeldThroughALateStop } from './testing/held-read';
 
 silenceFirebaseWarnings();
 
@@ -2548,6 +2549,114 @@ describe('TransactionService', () => {
 
     it('no longer carries the category getter', () => {
       expect('getByCategory' in TransactionService.prototype).toBeFalse();
+    });
+  });
+
+  describe('a read held through a late stop', () => {
+    const start = new Date(2026, 0, 1);
+    const end = new Date(2026, 0, 31);
+    const lunch = createTransaction({
+      id: 'lunch', categoryId: 'food', date: Timestamp.fromDate(new Date(2026, 0, 10, 12)),
+    });
+    const rent = createTransaction({
+      id: 'rent', categoryId: 'rent', date: Timestamp.fromDate(new Date(2026, 0, 11, 12)),
+    });
+    const ids = (rows: unknown): unknown => (rows as Transaction[]).map(row => row.id);
+
+    const reads: {
+      name: string;
+      words: string;
+      read: () => Observable<unknown>;
+      told: (value: unknown) => unknown;
+      expected: [unknown, unknown];
+    }[] = [
+      {
+        name: 'getTransactions',
+        words: 'transactions',
+        read: () => service.getTransactions(),
+        told: ids,
+        expected: [['lunch'], ['lunch', 'rent']],
+      },
+      {
+        name: 'getTransactionsInRange',
+        words: 'transactions in a range',
+        read: () => service.getTransactionsInRange(start, end),
+        told: ids,
+        expected: [['lunch'], ['lunch', 'rent']],
+      },
+      {
+        name: 'getPeriodCategoryTotals',
+        words: 'period totals by category',
+        read: () => service.getPeriodCategoryTotals(start, end),
+        told: value => (value as { byCategory: { categoryId: string }[] }).byCategory.map(total => total.categoryId),
+        expected: [['food'], ['food', 'rent']],
+      },
+      {
+        name: 'getExpensesInRange',
+        words: 'expenses in a range',
+        read: () => service.getExpensesInRange(start, end),
+        told: ids,
+        expected: [['lunch'], ['lunch', 'rent']],
+      },
+      {
+        name: 'getRecentTransactions',
+        words: 'recent transactions',
+        read: () => service.getRecentTransactions(5),
+        told: ids,
+        expected: [['lunch'], ['lunch', 'rent']],
+      },
+      {
+        name: 'getTransactionDatesForMonth',
+        words: 'transaction dates',
+        read: () => service.getTransactionDatesForMonth(2026, 0),
+        told: value => [...(value as Map<string, string>).keys()],
+        expected: [['2026-0-10'], ['2026-0-10', '2026-0-11']],
+      },
+    ];
+
+    for (const { name, words, read, told, expected } of reads) {
+      it(`${name} keeps what it answered, marks it stale and takes newer rows from a refresh`, () => {
+        const heard = expectHeldThroughALateStop<Transaction, unknown>({
+          listener: spyOn(mockFirestore, 'subscribeToCollection'),
+          read,
+          first: [lunch],
+          newer: [lunch, rent],
+          owner: 'Transactions',
+          words,
+        });
+
+        expect(heard.map(told)).withContext('what the page was told').toEqual(expected);
+      });
+    }
+
+    it('getByDateRange keeps the shared rows under the mark, being built on getTransactions', () => {
+      const heard = expectHeldThroughALateStop<Transaction, Transaction[]>({
+        listener: spyOn(mockFirestore, 'subscribeToCollection'),
+        read: () => service.getByDateRange(start, end),
+        first: [lunch],
+        newer: [lunch, rent],
+        owner: 'Transactions',
+        words: 'transactions',
+        shown: () => service.transactions(),
+      });
+
+      expect(heard.map(ids)).withContext('what the page was told').toEqual([['lunch'], ['lunch', 'rent']]);
+      expect(ids(service.transactions())).withContext('the signal after the refresh').toEqual(['lunch', 'rent']);
+    });
+
+    it('opens the refreshed listener for the account signed in by then, on the same query', () => {
+      const listener = spyOn(mockFirestore, 'subscribeToCollection');
+      expectHeldThroughALateStop<Transaction, Transaction[]>({
+        listener,
+        read: () => service.getRecentTransactions(5),
+        first: [lunch],
+        newer: [lunch, rent],
+        owner: 'Transactions',
+        words: 'recent transactions',
+      });
+
+      expect(listener.calls.argsFor(1)).withContext('the listener the refresh opened').toEqual(listener.calls.argsFor(0));
+      expect(listener.calls.argsFor(0)[0]).withContext('the path').toBe('users/test-user-123/transactions');
     });
   });
 });

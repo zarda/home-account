@@ -14,6 +14,7 @@ import { failingListener } from './testing/failing-listener';
 import { createCategory, createCategoryHierarchy } from './testing/test-data';
 import { findSerializationIssues } from '../utils/firestore-value.utils';
 import { Category, DEFAULT_EXPENSE_GROUPS, DEFAULT_INCOME_GROUPS } from '../../models';
+import { expectHeldThroughALateStop } from './testing/held-read';
 
 describe('CategoryService', () => {
   let service: CategoryService;
@@ -769,6 +770,24 @@ describe('CategoryService', () => {
 
       expect(mockFirestore.setDocumentSpy.calls.length).toBe(0);
       expect(mockFirestore.getCollectionSpy.calls.length).toBe(0);
+    });
+  });
+
+  describe('a read held through a late stop', () => {
+    it('keeps the categories, marks them stale and takes newer ones from a refresh', () => {
+      const told = expectHeldThroughALateStop<Category, Category[]>({
+        listener: spyOn(mockFirestore, 'subscribeToCollection'),
+        read: () => service.loadCategories(),
+        first: [createCategory({ id: 'custom-1', name: 'Hobbies', order: 9999 })],
+        newer: [createCategory({ id: 'custom-1', name: 'Hobbies', order: 9999 }), createCategory({ id: 'custom-2', name: 'Pets', order: 10000 })],
+        owner: 'Categories',
+        words: 'categories',
+        shown: () => service.categories(),
+      });
+
+      expect(told[0].some(category => category.id === 'custom-2')).withContext('the first answer').toBeFalse();
+      expect(told[1].some(category => category.id === 'custom-2')).withContext('the newer answer').toBeTrue();
+      expect(service.categories()).withContext('the signal after the refresh').toBe(told[1]);
     });
   });
 });

@@ -544,6 +544,19 @@ describe('DashboardComponent', () => {
       expect(component.previousPeriodData()).toBeNull();
     });
 
+    it('keeps the comparison of a read that answered whatever error then reaches it, a late failure being held under the stale mark', () => {
+      const totals$ = new Subject<{ income: number; expense: number; byCategory: { categoryId: string; total: number }[] }>();
+      transactionService.getPeriodCategoryTotals.and.returnValue(totals$);
+      const component = build().componentInstance;
+      component.onPeriodSelection(defaultPeriodSelection());
+
+      totals$.next({ income: 10, expense: 5, byCategory: [{ categoryId: 'food', total: 5 }] });
+      totals$.error(Object.assign(new Error('Firestore unavailable'), { code: 'unavailable' }));
+
+      expect(component.previousPeriodData()).withContext('the figures').toEqual({ income: 10, expense: 5 });
+      expect(component.previousPeriodByCategory()).withContext('the categories').toEqual([{ categoryId: 'food', total: 5 }]);
+    });
+
     for (const code of ['aborted', 'permission-denied']) {
       it(`keeps the comparison it showed when the previous period's read stops with ${code}`, () => {
         const totals$ = new Subject<{ income: number; expense: number; byCategory: { categoryId: string; total: number }[] }>();

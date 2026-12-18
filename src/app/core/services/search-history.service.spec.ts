@@ -11,6 +11,7 @@ import { AuthService } from './auth.service';
 import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
 import { failingListener } from './testing/failing-listener';
 import { SavedSearch } from '../../models';
+import { expectHeldThroughALateStop } from './testing/held-read';
 
 const PATH = 'users/user123/savedSearches';
 
@@ -462,6 +463,23 @@ describe('SearchHistoryService', () => {
       await service.restore(fromBackup());
 
       expect(mockFirestoreService.setDocument).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a read held through a late stop', () => {
+    it('keeps the saved searches, marks them stale and takes newer ones from a refresh', () => {
+      const told = expectHeldThroughALateStop<SavedSearch, SavedSearch[]>({
+        listener: mockFirestoreService.subscribeToCollection,
+        read: () => service.loadSearches(),
+        first: [entry('s1', 'coffee', { pinned: true })],
+        newer: [entry('s2', 'rent', { pinned: true }), entry('s1', 'coffee', { pinned: true }, 1)],
+        owner: 'SearchHistory',
+        words: 'saved searches',
+        shown: () => service.savedSearches(),
+      });
+
+      expect(told.map(searches => searches.map(search => search.id))).withContext('what the page was told').toEqual([['s1'], ['s2', 's1']]);
+      expect(service.savedSearches().map(search => search.id)).withContext('the signal after the refresh').toEqual(['s2', 's1']);
     });
   });
 });

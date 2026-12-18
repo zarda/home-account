@@ -10,6 +10,7 @@ import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/c
 import { failingListener } from './testing/failing-listener';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { Goal } from '../../models';
+import { expectHeldThroughALateStop } from './testing/held-read';
 
 silenceFirebaseWarnings();
 
@@ -503,6 +504,24 @@ describe('GoalService', () => {
       TestBed.inject(ApplicationRef).tick();
 
       expect(service.goals()).toEqual([]);
+    });
+  });
+
+  describe('a read held through a late stop', () => {
+    it('keeps the goals, marks them stale and takes newer ones from a refresh', () => {
+      const told = expectHeldThroughALateStop<Goal, Goal[]>({
+        listener: mockFirestoreService.subscribeToCollection,
+        read: () => service.getGoals(),
+        first: mockGoals,
+        newer: [...mockGoals, { ...mockGoals[0], id: 'g2', name: 'Holiday' }],
+        owner: 'Goals',
+        words: 'goals',
+        shown: () => service.goals(),
+      });
+
+      expect(told.map(goals => goals.map(goal => goal.id))).withContext('what the page was told').toEqual([['g1'], ['g1', 'g2']]);
+      expect(service.goals().map(goal => goal.id)).withContext('the signal after the refresh').toEqual(['g1', 'g2']);
+      expect(service.isLoading()).withContext('isLoading').toBeFalse();
     });
   });
 });
