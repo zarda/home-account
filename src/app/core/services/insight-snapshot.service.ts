@@ -121,7 +121,9 @@ export class InsightSnapshotService {
    * ends the stream as a completion (listenerStopped), with the list as it
    * last stood and isLoading lowered; the next call opens a new listener.
    * One that fails after it answered is held open and marked stale
-   * (StaleReadsService).
+   * (StaleReadsService). A refresh opens it for the account signed in by
+   * then, and signed out it opens nothing: the mark stays and the refresh is
+   * said to have failed, as with every other held read.
    */
   watch(): Observable<InsightSnapshot[]> {
     const userId = this.authService.userId();
@@ -133,10 +135,13 @@ export class InsightSnapshotService {
 
     this.loading.set(true);
     return this.staleReads
-      .hold('InsightSnapshot', 'snapshots', () =>
-        this.firestoreService.subscribeToCollection<InsightSnapshot>(this.path(this.authService.userId() ?? userId), {
+      .hold('InsightSnapshot', 'snapshots', () => {
+        const signedIn = this.authService.userId();
+        if (!signedIn) throw new Error('User not authenticated');
+        return this.firestoreService.subscribeToCollection<InsightSnapshot>(this.path(signedIn), {
           orderBy: [{ field: 'monthKey', direction: 'desc' }],
-        }))
+        });
+      })
       .pipe(
         catchError(error => {
           listenerStopped('InsightSnapshot', 'snapshots')(error);

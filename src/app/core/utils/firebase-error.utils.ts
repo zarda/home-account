@@ -36,9 +36,12 @@ export const readFailed = (error: unknown): boolean => !isRefused(error) && erro
  * keeps what it last showed:`, with the error.
  *
  * A service whose stream many pages hold calls it in a catchError that
- * answers EMPTY, so the read ends for every page as a completion and no
- * page needs an error path of its own; a later call to that read opens a
- * new listener. That catchError comes straight after the listener, before
+ * answers EMPTY, so a read that stops before it answered, or on a refusal
+ * or an abort, ends for every page as a completion and no page needs an
+ * error path of its own; a later call to that read opens a new listener.
+ * Since the hold (#642, `StaleReadsService.hold`) a failure after an answer
+ * no longer reaches that catchError: the hold warns of it through this
+ * function, marks the read stale and ends nothing. That catchError comes straight after the listener, before
  * the service's own projection: a fault in the projection is a defect, and
  * it still reaches the subscriber and the global handler. A page that holds
  * a read alone passes it as the error callback.

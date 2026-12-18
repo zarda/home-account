@@ -1,4 +1,4 @@
-import { Injectable, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal, untracked } from '@angular/core';
 import { Observable, Subscription, defer } from 'rxjs';
 import { listenerStopped, readFailed } from '../utils/firebase-error.utils';
 
@@ -6,7 +6,17 @@ import { listenerStopped, readFailed } from '../utils/firebase-error.utils';
 interface HeldRead {
   /** Opens the read's listener again, in place of the one that stopped. */
   reopen: () => void;
+  /** Closes the listener a refresh opened, once the wait for it ran out. */
+  abandon: () => void;
 }
+
+/**
+ * How long, in milliseconds, a `refresh` waits for the reads it opened. A
+ * listener opened on a client whose storage was cleared neither answers nor
+ * fails (see `FirestoreService.clientGone`), and without a bound the refresh
+ * would stay out for good.
+ */
+export const REFRESH_BOUND_MS = 15000;
 
 /**
  * Live reads that stopped after they had answered (#642). A page that
@@ -27,15 +37,25 @@ export class StaleReadsService {
   private anyStale = signal(false);
   private out = signal(false);
   private failedAgain = signal(false);
+  private bound: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.dropBound());
+  }
 
   /** True while any held read stands stopped behind the rows it last gave. */
   readonly stale = this.anyStale.asReadonly();
 
-  /** True from a `refresh` that opened something until each read it opened has answered, failed or been let go. */
+  /**
+   * True from a `refresh` that opened something until each read it opened
+   * has answered, failed or been let go, or until `REFRESH_BOUND_MS` ran out
+   * on the ones still waited for.
+   */
   readonly refreshing = this.out.asReadonly();
 
   /**
-   * True once a read that `refresh` opened failed again before it answered.
+   * True once a read that `refresh` opened failed again before it answered,
+   * or was given up on when the bound ran out.
    * It falls as the next refresh starts and when no read is marked any more.
    */
   readonly refreshFailed = this.failedAgain.asReadonly();
@@ -97,7 +117,7 @@ export class StaleReadsService {
           })
         );
       };
-      const held: HeldRead = { reopen: connect };
+      const held: HeldRead = { reopen: connect, abandon: () => listener.unsubscribe() };
 
       connect();
       return () => {
@@ -115,20 +135,44 @@ export class StaleReadsService {
    * `refreshFailed`, without a second warning for a stop already warned of.
    * While a refresh is out a further call opens nothing, and with no read
    * marked there is nothing to open.
+   *
+   * The wait is bounded: `REFRESH_BOUND_MS` after it starts, every read
+   * still waited for has the listener this refresh opened closed and keeps
+   * its mark, `refreshFailed` rises and `refreshing` falls, so a later call
+   * can open those reads again. A refresh that settles sooner drops the
+   * bound.
    */
   refresh(): void {
     if (this.awaited.size > 0 || this.marks.size === 0) return;
     const reopened = [...this.marks];
     for (const held of reopened) this.awaited.add(held);
     untracked(() => this.failedAgain.set(false));
+    this.bound = setTimeout(() => this.giveUp(), REFRESH_BOUND_MS);
     this.publish();
     for (const held of reopened) {
       if (this.awaited.has(held)) held.reopen();
     }
   }
 
-  /** Brings the signals in line with the marked and awaited reads. */
+  /** Ends a refresh whose bound ran out: the reads still waited for keep their marks. */
+  private giveUp(): void {
+    this.bound = undefined;
+    const hung = [...this.awaited];
+    this.awaited.clear();
+    for (const held of hung) held.abandon();
+    if (hung.length > 0) untracked(() => this.failedAgain.set(true));
+    this.publish();
+  }
+
+  private dropBound(): void {
+    if (this.bound === undefined) return;
+    clearTimeout(this.bound);
+    this.bound = undefined;
+  }
+
+  /** Brings the signals in line with the marked and awaited reads, and drops the bound of a refresh that has settled. */
   private publish(): void {
+    if (this.awaited.size === 0) this.dropBound();
     untracked(() => {
       this.anyStale.set(this.marks.size > 0);
       this.out.set(this.awaited.size > 0);
