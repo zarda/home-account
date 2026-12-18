@@ -1972,6 +1972,44 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(listeners(BUDGETS)).withContext('budgets listeners asked for').toBe(asked.budgets);
         expect(listeners(GOALS)).withContext('goals listeners asked for').toBe(asked.goals);
       });
+
+      it('leaves each card its failed state and its Retry when the reads the period\'s Retry reopened are refused', () => {
+        const period = line(thisMonth());
+        const rules = line(RULES);
+        const budgets = line(BUDGETS);
+        const goals = line(GOALS);
+        mount(DashboardComponent);
+        fail(rules, 'unavailable');
+        fail(budgets, 'unavailable');
+        fail(goals, 'unavailable');
+        fail(period, 'unavailable');
+        const nextPeriod = line(thisMonth());
+        const nextRules = line(RULES);
+        const nextBudgets = line(BUDGETS);
+        const nextGoals = line(GOALS);
+
+        press(PERIOD_RETRY);
+        fail(nextRules, 'permission-denied');
+        fail(nextBudgets, 'permission-denied');
+        fail(nextGoals, 'permission-denied');
+        nextPeriod.emit(lunch());
+        settle();
+
+        expect(bills().querySelector('.load-failed-retry')).withContext("the bills' Retry").not.toBeNull();
+        expect(bills().textContent).withContext('Upcoming Bills').not.toContain(say('dashboard.noUpcomingBills'));
+        expect(progress()?.querySelector('.load-failed-retry')).withContext("the budgets' Retry").not.toBeNull();
+        expect(page().goalsNotRead()).withContext('goals not read').toBeTrue();
+        expect(page().goalsReadFailed()).withContext('goals read failed').toBeTrue();
+        const asked = { rules: listeners(RULES), budgets: listeners(BUDGETS), goals: listeners(GOALS) };
+        line(thisMonth(), failingListener<unknown>(lunch()));
+
+        page().retryPeriod();
+        settle();
+
+        expect(listeners(RULES)).withContext('rules listeners asked for').toBe(asked.rules + 1);
+        expect(listeners(BUDGETS)).withContext('budgets listeners asked for').toBe(asked.budgets + 1);
+        expect(listeners(GOALS)).withContext('goals listeners asked for').toBe(asked.goals + 1);
+      });
     });
 
     describe('in what it tells the weekly recap (#637)', () => {
@@ -2223,6 +2261,119 @@ describe("A period's read that fails at its listener (#564)", () => {
 
         expect(publish()).withContext('publishes').not.toHaveBeenCalled();
       });
+
+      it('publishes nothing from a cold open to the failure of the bills read, the period having answered meanwhile', () => {
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        const rules = line(RULES);
+        mount(DashboardComponent);
+
+        expect(publish()).withContext('publishes, while the bills read is out').not.toHaveBeenCalled();
+
+        fail(rules, 'unavailable');
+
+        expect(publish()).withContext('publishes, from the mount to the failure').not.toHaveBeenCalled();
+      });
+
+      it('publishes nothing from a cold open to the failure of the budgets read, the period having answered meanwhile', () => {
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+
+        expect(publish()).withContext('publishes, while the budgets read is out').not.toHaveBeenCalled();
+
+        fail(budgets, 'unavailable');
+
+        expect(publish()).withContext('publishes, from the mount to the failure').not.toHaveBeenCalled();
+      });
+
+      it('publishes nothing on a cold open until the bills and the budgets reads have both answered, then once what they hold', () => {
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        const rules = line(RULES);
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+
+        expect(publish()).withContext('publishes, while both reads are out').not.toHaveBeenCalled();
+
+        rules.emit([createRecurring({ id: 'rent', name: 'Rent' })]);
+        settle();
+
+        expect(publish()).withContext('publishes, while the budgets read is out').not.toHaveBeenCalled();
+
+        budgets.emit([createBudget({ id: 'books', name: 'Books' })]);
+        settle();
+
+        expect(publish()).withContext('publishes, once both answered').toHaveBeenCalledTimes(1);
+        expect(published().upcoming.length).withContext('occurrences published').toBe(1);
+        expect(published().budgets.length).withContext('budgets published').toBe(1);
+      });
+
+      it('publishes an account with no rule and no budget once both reads have answered empty', () => {
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        const rules = line(RULES);
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+
+        rules.emit([]);
+        budgets.emit([]);
+        settle();
+
+        expect(publish()).withContext('publishes').toHaveBeenCalledTimes(1);
+        expect(published().upcoming).withContext('occurrences published').toEqual([]);
+        expect(published().budgets).withContext('budgets published').toEqual([]);
+      });
+
+      it('publishes on a cold open over budgets another page left held, while the budgets read is out', () => {
+        TestBed.inject(BudgetService).budgets.set([createBudget({ id: 'books', name: 'Books' })]);
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        line(BUDGETS);
+        mount(DashboardComponent);
+
+        expect(publish()).withContext('publishes').toHaveBeenCalledTimes(1);
+        expect(published().budgets.length).withContext('budgets published').toBe(1);
+      });
+
+      it('publishes at once on a cold open with both cards hidden: the bills read is never opened, and the budgets read is still out', () => {
+        arrange([...DASHBOARD_CARD_IDS], ['upcoming', 'budgets']);
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        line(BUDGETS);
+        const asked = listeners(RULES);
+        mount(DashboardComponent);
+
+        expect(listeners(RULES)).withContext('rules listeners asked for').toBe(asked);
+        expect(publish()).withContext('publishes').toHaveBeenCalledTimes(1);
+        expect(published().hidden).withContext('the hidden cards published').toEqual(['upcoming', 'budgets']);
+      });
+
+      it('holds a card shown again until the read it reopens answers', () => {
+        hide('upcoming');
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        mount(DashboardComponent);
+        expect(publish()).withContext('publishes, with the card hidden').toHaveBeenCalledTimes(1);
+        const rules = line(RULES);
+
+        arrange([...DASHBOARD_CARD_IDS]);
+        settle();
+
+        expect(publish()).withContext('publishes, while the reopened read is out').toHaveBeenCalledTimes(1);
+
+        rules.emit([createRecurring({ id: 'rent', name: 'Rent' })]);
+        settle();
+
+        expect(publish()).withContext('publishes, once answered').toHaveBeenCalledTimes(2);
+        expect(published().upcoming.length).withContext('occurrences published').toBe(1);
+      });
+
+      for (const code of ['aborted', 'permission-denied']) {
+        it(`publishes nothing of bills whose first read ends ${code} before it answers`, () => {
+          line(thisMonth(), failingListener<unknown>(lunch()));
+          const rules = line(RULES);
+          mount(DashboardComponent);
+
+          fail(rules, code);
+
+          expect(publish()).withContext('publishes, of bills nobody read').not.toHaveBeenCalled();
+        });
+      }
     });
 
     describe('in its AI Insights card (#637)', () => {

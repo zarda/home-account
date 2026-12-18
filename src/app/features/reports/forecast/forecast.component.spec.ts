@@ -451,6 +451,44 @@ describe('ForecastComponent, through its own template', () => {
         host.remove();
       }
     });
+
+    it("puts the toggle back on the horizon drawn, with no failed state and no spinner, when the new horizon's read is refused", () => {
+      fixture.detectChanges();
+      streams[0].next([occurrenceFor({ amount: 100 })]);
+      fixture.detectChanges();
+      const labels = [...(component.chartData().labels as string[])];
+
+      horizonButtons()[1].click();
+      fixture.detectChanges();
+      expect(component.horizon()).withContext('the horizon chosen, while its read is out').toBe(60);
+
+      stop(streams[1], false);
+
+      expect(component.horizon()).withContext('the horizon, once refused').toBe(30);
+      expect(horizonButtons()[0].getAttribute('aria-checked')).withContext('30 days, checked').toBe('true');
+      expect(horizonButtons()[1].getAttribute('aria-checked')).withContext('60 days, checked').toBe('false');
+      expect(component.chartData().labels as string[]).withContext("the axis, still the 30 days'").toEqual(labels);
+      expect(spinner()).withContext('the spinner').toBeNull();
+      expect(el().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+
+      horizonButtons()[1].click();
+      fixture.detectChanges();
+
+      expect(streams.length).withContext('reads opened, the 60 days asked for again').toBe(3);
+    });
+
+    it("keeps the toggle on the horizon chosen, over its failed state, when the new horizon's read fails", () => {
+      fixture.detectChanges();
+      streams[0].next([occurrenceFor({ amount: 100 })]);
+      fixture.detectChanges();
+
+      horizonButtons()[1].click();
+      fixture.detectChanges();
+      stop(streams[1], true);
+
+      expect(component.horizon()).withContext('the horizon').toBe(60);
+      expect(el().querySelector('app-load-failed')).withContext('the failed state').not.toBeNull();
+    });
   });
 
   it('offers the empty state, and no chart, when no rule feeds a forecast', () => {

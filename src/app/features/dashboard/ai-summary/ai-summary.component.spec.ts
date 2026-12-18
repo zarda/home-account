@@ -533,6 +533,36 @@ describe('AiSummaryComponent', () => {
       expect(component.summary()).toBe('Cached August');
     });
 
+    it('lowers the generating state when a cached summary answers while a run is in flight, and leaves it down once that run returns', async () => {
+      const fixture = build();
+      fixture.componentRef.setInput('transactions', txns);
+      const component = fixture.componentInstance;
+      const it = internals(component);
+
+      fixture.componentRef.setInput('period', 'thisMonth');
+      const keyB = it.cacheKey();
+      sessionStorage.setItem(keyB, JSON.stringify({
+        summary: 'Cached August', advice: 'Cached advice', timestamp: Date.now(),
+      }));
+
+      fixture.componentRef.setInput('period', 'lastMonth');
+      const releaseA = heldSummary();
+      const runA = it.loadInsights(txns, 'lastMonth', it.cacheKey());
+      await Promise.resolve();
+      expect(component.isLoading()).withContext('generating, while the run is out').toBeTrue();
+
+      fixture.componentRef.setInput('period', 'thisMonth');
+      await it.loadInsights(txns, 'thisMonth', keyB);
+
+      expect(component.isLoading()).withContext('generating, once the cache answered').toBeFalse();
+
+      releaseA('July summary');
+      await runA;
+
+      expect(component.isLoading()).withContext('generating, once the superseded run returned').toBeFalse();
+      expect(component.summary()).withContext('the summary').toBe('Cached August');
+    });
+
     it('counts no usage event for a run that is superseded before its providers', async () => {
       const fixture = build();
       fixture.componentRef.setInput('transactions', txns);
