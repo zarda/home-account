@@ -17,6 +17,11 @@ page to reload, the button is not drawn and the sentence goes on to say
 which are built on one-shot reads, now fail at once on such a client too.
 The finding is a row of tracker #622.
 
+One page is not covered. `/household` never reaches its failed state when
+the read of the account's memberships fails: it shows its set-up form,
+*Start a household*, to a member, with no *Reload page*
+([Known gaps](#known-gaps)).
+
 Closes a gap of
 [0214](0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md):
 on a gone client every failed state but the Patterns tab's offered a
@@ -126,8 +131,11 @@ label any more and takes the component's *Reload page*.
 The list emits `reloadPage` and its page reloads, by the handler its own
 totals use. The household notice is **one** button whose words and press
 follow the client, so focus resting on it stays on it when the client goes
-under it. The list's three rows and the totals' two draw *Retry* and
-*Reload page* as two buttons, one or the other.
+under it. The notice is drawn only where the memberships have answered and
+the household's own read then fails; a page entered after the shutdown
+does not get that far ([Known gaps](#known-gaps)). The list's three rows
+and the totals' two draw *Retry* and *Reload page* as two buttons, one or
+the other.
 
 ### `getPage` and `countDocuments` refuse at once
 
@@ -173,7 +181,14 @@ that mends nothing.
   offers *Reload page* and no *Retry*, and a press reaches the
   `PAGE_RELOAD` double once. A real reload would abort the Karma run, so
   every spec that can press the button provides that double.
-- **In a browser.** Journey 182 in [../e2e.md](../e2e.md).
+- **In a browser.** Journey 182 in [../e2e.md](../e2e.md), run on the
+  emulators in the desktop browser pane, out of view, and read from the
+  DOM. Steps 1 to 3 passed: every page opened after the shutdown read
+  its sentence with *Reload page* and no *Retry*; a page that was open
+  kept its rows; and a real reload on `/budgets` drew the budgets again.
+  Step 4 did not: `/household` showed its set-up form
+  ([Known gaps](#known-gaps)). Not read: the Spending Patterns tab,
+  Reports' other tabs one by one, and the native app.
 
 ## What was rejected
 
@@ -193,6 +208,9 @@ that mends nothing.
 ## Consequences
 
 - On a gone client no failed state offers an action that cannot succeed.
+  That is not yet true of every surface, which is what #638 asks:
+  `/household`, entered on such a client, draws no failed state and
+  offers *Create household* ([Known gaps](#known-gaps)).
 - A new page that uses `app-load-failed` needs nothing for this. A page
   that draws a failed row of its own reads `ClientGoneService` and offers
   the reload itself.
@@ -213,6 +231,21 @@ that mends nothing.
 
 ## Known gaps
 
+- **`/household` shows its set-up form to a member whose memberships
+  read failed.** `HouseholdService.open` answers an error on the index
+  read, `users/<uid>/households`, by setting the index to an empty list.
+  The status is then `none`, the word for an account with no household,
+  and the page draws *Start a household* over *Create household*, with no
+  failed state and no *Reload page*. The page's failed notice belongs to
+  the status `unavailable`, which is reached only when the index answered
+  and the household's own read then failed. Journey 182 read it on a
+  client that shut down, and again on a client that runs with that one
+  read refused by a stand-in. It is older than this record, which left
+  the household's reads as they were, and it needs a status of its own
+  for a memberships read that failed; it is left for a follow-up issue.
+  The error path does not ask whether the index had answered, so by the
+  code a failure after an answer ends the same way; no browser run read
+  that.
 - **The list's and the totals' rows drop focus if the client goes under a
   focused *Retry*.** The button under focus is removed and its
   replacement is another element, so focus falls to the document. The

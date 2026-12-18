@@ -199,6 +199,17 @@ the horizon that is drawn; it would otherwise name a window the chart is
 not of. A horizon change that **fails** keeps the toggle on the horizon
 chosen, over its failed state (0214).
 
+**A horizon change that fails hands focus to *Retry*.** The failed state
+stands in place of the chart and its toggle group, so the toggle just
+pressed leaves the page with focus on it. `subscribeOccurrences` takes
+`changed` for a read that `setHorizon` opened, and when such a read stops
+on a failure before it answers it calls `focusAfterRetry()`, as a retried
+read that fails again does: focus that was dropped lands on
+`.load-failed-landing`, and focus the reader had put anywhere else stays
+there. The tab's **first** read passes no `changed`: its failure follows
+no press, and moves no focus. A refused change moves none either, the
+toggle group staying on the page.
+
 ### Monthly says when last year could not be read
 
 Reports keeps `priorYearFailed`, set when the read of the same window a
@@ -237,7 +248,13 @@ an `aborted`.
 - **Forecast.** `forecast.component.spec.ts`, *its states, in the order a
   read moves through them*: the named spinner in three languages, the
   chart, the empty state, the failed state, *Retry* held, a refusal
-  leaving no spinner, and the three horizon cases.
+  leaving no spinner, and six horizon cases: the old figures kept until
+  the new horizon answers, the toggle put back on a refusal and kept on a
+  failure, *hands focus, dropped as the horizon pressed left with the
+  chart, to Retry when the new horizon's read fails*, *leaves focus where
+  the reader put it when the new horizon's read fails*, and *takes no
+  focus for Retry when the first read fails, a failure no press of the
+  reader led to*.
 - **Monthly.** `failed-reads.spec.ts`, *in its comparison with last year
   (#640)*, and `monthly-comparison.component.spec.ts`, *when last year's
   figures could not be loaded (#640)*, with the sentence whole in a 320px
@@ -247,7 +264,23 @@ an `aborted`.
   and draws it after a Retry*, and *says the comparison with last year
   could not be loaded when its first read fails, beside the months it has,
   and compares after a Retry*.
-- **In a browser.** Journeys 181, 183 and 184 in [../e2e.md](../e2e.md).
+- **In a browser.** Journeys 181, 183 and 184 in [../e2e.md](../e2e.md),
+  run on the emulators in the desktop browser pane, out of view, and read
+  from the DOM, with a stand-in failing the reads each names.
+  - **181, the dashboard's cards:** its nine steps passed. Step 9 is
+    diagnostic-grade, a provider answering from the page. Not read: the
+    AI note for the budgets and for both, the note in Japanese and
+    Traditional Chinese, a *Retry* that is refused, and the period's
+    *Retry* opening the cards' reads.
+  - **183, Forecast:** steps 1 to 3, 5 and 6 passed. Step 4 did not at
+    first: a horizon change that failed left focus on the document. It
+    was fixed on this branch (`1a9ed589`, its cases in `4ac2e6ee`) and
+    the step read again, with focus on *Retry*. Not read: the loading
+    words in Japanese and Traditional Chinese, and a phone's width.
+  - **184, last year's figures:** its five steps passed, at 1024 by 768
+    and at 320 by 640 with text size 1.3. Not read: the sentence in
+    Japanese and Traditional Chinese, and a period other than *This
+    Month*.
 
 ## What was rejected
 
@@ -287,6 +320,8 @@ an `aborted`.
   upcoming bills*.
 - **The refused horizon change,** and the generating state, were found in
   review and are not in the issues.
+- **Focus after a horizon change that fails** was found in the browser
+  run, journey 183, and is not in the issues or the plan.
 
 ## Known gaps
 

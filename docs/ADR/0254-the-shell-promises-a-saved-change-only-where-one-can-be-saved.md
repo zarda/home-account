@@ -79,7 +79,12 @@ line is recomputed on each `NavigationEnd`.
   `shell.offlineNoSave` after a move to `/household` made while offline,
   and `shell.offline` again back on `/budgets`. The smoke lane serves
   keys, not sentences, so the sentence itself is the unit specs' to count.
-- **In a browser.** Journey 185 in [../e2e.md](../e2e.md).
+- **In a browser.** Journey 185 in [../e2e.md](../e2e.md), run on the
+  emulators in the desktop browser pane, out of view, and read from the
+  DOM, offline being the browser's own event. Its four steps passed, in
+  en, ja and tc at 320 by 640 and at 1024 by 768, both at text size 1.3.
+  Not read: a household change tried offline, and the SDK's network
+  turned off for real.
 
 ## What was rejected
 

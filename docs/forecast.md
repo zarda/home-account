@@ -178,7 +178,17 @@ failed state in place of the whole tab
   the old occurrences spread over the new window would be a figure for
   neither.
 - **A horizon change that fails** shows the failed state, with the toggle
-  on the horizon chosen; *Retry* reads that horizon again.
+  on the horizon chosen; *Retry* reads that horizon again. The failed
+  state stands in place of the chart and its toggle group, so the toggle
+  just pressed leaves the page; focus dropped there is handed to *Retry*
+  (`.load-failed-landing`), as after a retried read that fails again.
+  `setHorizon` opens its read with `changed` set, and
+  `subscribeOccurrences` calls `focusAfterRetry()` when such a read stops
+  on a failure before it answers. Focus the reader has put anywhere else
+  stays there.
+- **The first read's failure moves no focus.** It follows no press of
+  the reader's, so the failed state is drawn and focus stays where it
+  was.
 - **A horizon change that is refused,** or aborted, before it answers
   draws no failed state, so the toggle goes back to the horizon that is
   drawn.
@@ -192,11 +202,20 @@ failed state in place of the whole tab
 `forecast.component.spec.ts`, *its states, in the order a read moves
 through them*, holds the named spinner in en, ja and tc with no empty
 state and no canvas, the chart, the empty state, the failed state, *Retry*
-held and failing again, a refusal leaving no spinner, and the three
-horizon cases. `failed-reads.smoke.spec.ts` holds, on the emulators, *says
+held and failing again, a refusal leaving no spinner, and six horizon
+cases: the old figures kept until the new horizon answers, the toggle put
+back on a refusal and kept on a failure, and, for focus, *hands focus,
+dropped as the horizon pressed left with the chart, to Retry when the new
+horizon's read fails*, *leaves focus where the reader put it when the new
+horizon's read fails* and *takes no focus for Retry when the first read
+fails, a failure no press of the reader led to*.
+`failed-reads.smoke.spec.ts` holds, on the emulators, *says
 the forecast is loading, then that it could not be loaded when its first
 read fails, and draws it after a Retry*
 ([ADR 0253](ADR/0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md)).
+The focus after a failed horizon change was found in a browser, journey
+183 in [e2e.md](e2e.md), where a real Space on a real toggle lost the
+button the reader was on.
 
 ## Known gaps
 

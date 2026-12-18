@@ -1543,6 +1543,20 @@ the first sign.
   for rows that stopped updating covers the reads the personal pages hold;
   the household's reads have their own states and are not among them
   ([ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
+- **A member whose memberships read failed is shown the set-up form.**
+  `HouseholdService.open` answers an error on the index read,
+  `users/<uid>/households`, by setting the index to an empty list, so
+  `status` is `none` and the page draws *Start a household* over *Create
+  household*, with no failed notice. It happens on a client that shut
+  down, where a page entered after the shutdown gets no *Reload page*,
+  and on a healthy client when that one read fails. The notice, with its
+  *Retry* or *Reload page*, belongs to `unavailable`, reached only when
+  the index answered and the household's own read then failed. The status
+  has no word for a memberships read that failed, and needs one; the gap
+  is older than
+  [ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md),
+  which records it, and is left for a follow-up issue
+  ([e2e.md](e2e.md), journey 182's step 4).
 - **A refused action's notice still opens with *You're offline*.**
   `household.errors.offline` reads *You're offline. Household changes need
   a connection.* It is a notice raised by a press, not a line that stands

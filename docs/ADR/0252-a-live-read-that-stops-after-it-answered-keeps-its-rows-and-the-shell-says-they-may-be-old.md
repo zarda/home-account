@@ -238,7 +238,13 @@ anywhere else stays there.
   budget is added on the server, and *Refresh* opens a real listener that
   brings it. The emulator cannot itself produce the `unavailable` stop,
   so the case injects it.
-- **In a browser.** Journey 186 in [../e2e.md](../e2e.md).
+- **In a browser.** Journey 186 in [../e2e.md](../e2e.md), run on the
+  emulators in the desktop browser pane, out of view, and read from the
+  DOM, with a stand-in failing every open read but the household's. Its
+  ten steps passed, over six routes, four palettes and three languages.
+  Not read: the line following a reader from page to page, focus the
+  reader had put elsewhere as the line leaves, the fifteen-second bound,
+  and the saved searches' and the form's date reads on `/transactions`.
 
 ## What was rejected
 

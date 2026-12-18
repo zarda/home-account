@@ -347,6 +347,19 @@ totals' rows draw *Retry* and *Reload page* as two buttons, one or the
 other, and focus resting on *Retry* falls to the document when the client
 goes under it.
 
+**`/household` does not always reach its notice.** The notice belongs to
+`HouseholdService`'s status `unavailable`: the memberships answered and
+the household's own read then failed. When the memberships read itself
+fails, the service sets its index to an empty list, the status is `none`,
+and the page draws its set-up form, *Start a household*, with no failed
+state and no *Reload page*. A page entered after the shutdown ends there,
+and so does one on a healthy client whose `users/<uid>/households` read
+alone fails. It is the one surface where a reader on a gone client is
+still offered an action that cannot succeed; the status needs a word for
+a failed memberships read, which is left for a follow-up issue
+([household.md](household.md#known-gaps),
+[ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md)).
+
 The Spending Patterns tab keeps fuller sentences for a tab that failed on
 a gone client, `insights.clientGoneTitle` and `insights.clientGoneReopen`
 ([insights.md](insights.md#when-the-tabs-read-stops)). The shell's stale
@@ -381,7 +394,7 @@ Not guarded on a gone client: every write, and every one-shot read but
 | `/import/history` | `import.historyLoadFailed` | *Couldn't load import history* | `error` | in place of the empty state |
 | `/search-history` | `aiSearch.historyLoadFailed` | *Couldn't load saved answers* | `complete` | while the shared list is empty |
 | The transaction list | `transactions.loadMoreError`, button named `transactions.retryList` | *Couldn't load transactions* | its own, `windowSource.loadError()` | its own row, not the component |
-| `/household` | `household.unavailable` | *Your household couldn't be loaded.* | its own | its own row, not the component |
+| `/household` | `household.unavailable` | *Your household couldn't be loaded.* | its own | its own row, not the component; only once the memberships have answered ([above](#a-client-that-shut-down)) |
 
 On every row that offers *Retry*, it reads *Reload page* once the client
 has shut down ([above](#a-client-that-shut-down)). The dashboard's
