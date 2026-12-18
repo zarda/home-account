@@ -2127,7 +2127,9 @@
     "budgetDetail": "{{spent}} of {{limit}}"
   },
   "shell": {
-    "offline": "You're offline. What's shown may be out of date, and changes are saved when the connection returns."
+    "offline": "You're offline. What's shown may be out of date, and changes are saved when the connection returns.",
+    "stale": "Some of what's shown may be out of date.",
+    "staleStill": "Couldn't refresh. Some of what's shown may still be out of date."
   },
   "household": {
     "title": "Household",

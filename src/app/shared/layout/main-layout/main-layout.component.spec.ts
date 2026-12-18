@@ -419,7 +419,7 @@ describe('MainLayoutComponent, through its own template, its header, sidebar, bo
 
         expect(el().querySelectorAll('app-offline-line').length).toBe(1);
         expect(container().firstElementChild).toBe(offlineLine());
-        expect(offlineLine().nextElementSibling).toBe(page());
+        expect(offlineLine().nextElementSibling?.nextElementSibling).toBe(page());
         expect(page().querySelector('router-outlet')).not.toBeNull();
       });
     }

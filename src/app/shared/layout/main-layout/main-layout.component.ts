@@ -24,6 +24,7 @@ import { HeaderComponent } from '../header/header.component';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { OfflineLineComponent } from '../offline-line/offline-line.component';
+import { StaleLineComponent } from '../stale-line/stale-line.component';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 import { FocusContext, focusWhenRendered } from '../../utils/focus-when-rendered';
 
@@ -43,6 +44,7 @@ const BOTTOM_NAV_SHOWN = 'bottom-nav-shown';
     SidebarComponent,
     BottomNavComponent,
     OfflineLineComponent,
+    StaleLineComponent,
     TranslatePipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
