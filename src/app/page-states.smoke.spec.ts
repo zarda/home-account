@@ -448,13 +448,14 @@ describe("a new account's pages: none yet, actions held at zero, a save that wai
       const page = await open('/budgets', 'app-budgets .mat-mdc-tab-body-active app-empty-state');
       const pwa = TestBed.inject(PwaService);
       const line = (): string => squeezed(document.querySelector('.main-container > app-offline-line p.offline-line[role="status"]'));
+      const words = (): string => squeezed(document.querySelector('.main-container > app-offline-line p.offline-line[role="status"] span'));
       expect(pwa.isOnline()).withContext('the app, online as the case starts').toBeTrue();
       expect(line()).withContext("the shell's offline line while online").toBe('');
 
       toldOffline = true;
       await disableNetwork(firestore);
       window.dispatchEvent(new Event('offline'));
-      await waitFor("the shell's offline line, with its words", () => line().includes('shell.offline'));
+      await waitFor("the shell's offline line, with the words that promise a save", () => words() === 'shell.offline');
       expect(pwa.isOnline()).withContext('the app, told it is offline by the window event').toBeFalse();
 
       const opened = spyOn(TestBed.inject(MatSnackBar), 'open').and.callThrough();
@@ -502,6 +503,17 @@ describe("a new account's pages: none yet, actions held at zero, a save that wai
         .withContext('every notice of the case, once the write has landed with the form closed: the one Close raised, and no second one saying created')
         .toEqual(['budget.savedWhenOnline']);
       expect(notice()).withContext('the notice on screen, if one is still up').not.toContain('budget.created');
+
+      toldOffline = true;
+      window.dispatchEvent(new Event('offline'));
+      await waitFor("the shell's offline line on /budgets, offline again", () => words() === 'shell.offline');
+      await harness!.navigateByUrl('/household');
+      await waitFor("the shell's offline line on /household, promising no save", () => words() === 'shell.offlineNoSave');
+      await harness!.navigateByUrl('/budgets');
+      await waitFor("the shell's offline line back on /budgets, with the words that promise a save", () => words() === 'shell.offline');
+      window.dispatchEvent(new Event('online'));
+      toldOffline = false;
+      await waitFor("the shell's offline line, empty once more", () => line() === '');
     },
     CASE_TIMEOUT
   );

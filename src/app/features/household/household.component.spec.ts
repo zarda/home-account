@@ -1956,6 +1956,35 @@ describe('HouseholdComponent', () => {
 
       expect(note()?.textContent).toContain('household.offline');
     });
+
+    describe("in the catalogs' words, under the shell's line that says the app is offline (#641)", () => {
+      const OPENING: Record<SupportedLocale, string> = { en: "You're offline", ja: 'オフライン', tc: '離線' };
+      const WORDS: Record<SupportedLocale, string> = {
+        en: 'Household changes need a connection.',
+        ja: '世帯の変更には接続が必要です。',
+        tc: '變更家庭需要網路連線。',
+      };
+      const SAVED: Record<SupportedLocale, string> = { en: 'saved', ja: '保存', tc: '儲存' };
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`says only that household changes need a connection, without saying offline again or promising a save: ${locale}`, () => {
+          const translation = TestBed.inject(TranslationService) as unknown as TranslationStub;
+          translation.t = catalogTranslator(locale, { strict: true });
+          online.set(false);
+          household.set(HOUSEHOLD);
+          status.set('member');
+          render();
+
+          const said = note()?.querySelector('span')?.textContent?.trim();
+          expect(said).toBe(WORDS[locale]);
+          expect(said).withContext("the shell's opening, said twice").not.toContain(OPENING[locale]);
+          expect(said).withContext('a save promised').not.toContain(SAVED[locale]);
+          expect(catalogTranslator(locale, { strict: true })('shell.offlineNoSave'))
+            .withContext("the shell's line on this page, promising a save")
+            .not.toContain(SAVED[locale]);
+        });
+      }
+    });
   });
 
   describe('at a phone width', () => {
