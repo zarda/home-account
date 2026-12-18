@@ -108,15 +108,15 @@
 }
 
 .edge-failed {
-  min-width: 0;
+  min-inline-size: 0;
   color: var(--text-muted);
   text-align: center;
   overflow-wrap: anywhere;
 }
 
 .initial-error [role='alert'] {
-  min-width: 0;
-  max-width: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   text-align: center;
   overflow-wrap: anywhere;
 }
