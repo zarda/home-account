@@ -23,6 +23,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
 
 import { AnalyticsService } from '../../core/services/analytics.service';
+import { ClientGoneService } from '../../core/services/client-gone.service';
 import { HouseholdService, HouseholdStatus } from '../../core/services/household.service';
 import { HouseholdLedgerService } from '../../core/services/household-ledger.service';
 import { HouseholdPlansService } from '../../core/services/household-plans.service';
@@ -53,7 +54,9 @@ type HouseholdView = 'setup' | 'member' | 'unavailable' | 'notLoaded' | 'loading
 
 /**
  * Where focus lands when an action swaps what the page shows: the first
- * heading of the view that came in, or the retry that came back. The notice
+ * heading of the view that came in, or the retry that came back (the
+ * failed notice's sentence, where the client has shut down in the native app
+ * and there is no button). The notice
  * that a household is not loaded here has nothing to act on and announces
  * itself, so focus stays where it is (the switcher, after a switch) and the
  * swap waits for the household's own view once the connection brings it.
@@ -61,7 +64,7 @@ type HouseholdView = 'setup' | 'member' | 'unavailable' | 'notLoaded' | 'loading
 const SWAP_LANDINGS: Partial<Record<HouseholdView, string>> = {
   member: '#household-overview-title',
   setup: '#household-invites-title',
-  unavailable: '.household-retry'
+  unavailable: '.household-unavailable .load-failed-landing'
 };
 
 /** The status a view answers to in a swap: the setup is `none`. */
@@ -145,6 +148,12 @@ interface SwitcherChoice {
 })
 export class HouseholdComponent implements OnInit {
   private readonly householdService = inject(HouseholdService);
+  /**
+   * Whether the Firestore client has shut down, and the reload that helps
+   * then (#638): the failed notice offers it in place of a retry, and in the
+   * native app says to open the app again.
+   */
+  readonly client = inject(ClientGoneService);
   private readonly ledger = inject(HouseholdLedgerService);
   private readonly plans = inject(HouseholdPlansService);
   private readonly pageFocus = inject(HouseholdPageFocus);

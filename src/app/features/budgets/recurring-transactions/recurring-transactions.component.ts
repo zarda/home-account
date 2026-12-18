@@ -161,7 +161,7 @@ export class RecurringTransactionsComponent implements OnInit {
    * again. Focus the reader has put anywhere else stays there.
    */
   private focusAfterRetry(): void {
-    focusWhenRendered(this.focus, ['.recurring-grid .action-btn', 'app-empty-state button', '.load-failed-retry'], {
+    focusWhenRendered(this.focus, ['.recurring-grid .action-btn', 'app-empty-state button', '.load-failed-landing'], {
       onlyIfDropped: true,
     });
   }

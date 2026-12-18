@@ -183,7 +183,7 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
   private focusAfterRetry(): void {
     focusWhenRendered(
       this.focus,
-      ['.history-list .history-open', 'app-empty-state button', 'app-empty-state', '.load-failed-retry'],
+      ['.history-list .history-open', 'app-empty-state button', 'app-empty-state', '.load-failed-landing'],
       { onlyIfDropped: true }
     );
   }

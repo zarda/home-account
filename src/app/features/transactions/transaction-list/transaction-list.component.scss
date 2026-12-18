@@ -101,6 +101,24 @@
   color: var(--text-muted);
 }
 
+.edge-failed {
+  min-width: 0;
+  color: var(--text-muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.initial-error [role='alert'] {
+  min-width: 0;
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.reopen-app {
+  display: block;
+}
+
 app-transaction-row.row-selected,
 .row-selected > .col-select {
   position: relative;

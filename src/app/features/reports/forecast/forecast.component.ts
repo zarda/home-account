@@ -176,7 +176,7 @@ export class ForecastComponent implements OnInit, OnDestroy {
   private focusAfterRetry(): void {
     focusWhenRendered(
       this.focus,
-      ['.horizon-toggle .mat-button-toggle-checked button', 'app-empty-state button', '.load-failed-retry'],
+      ['.horizon-toggle .mat-button-toggle-checked button', 'app-empty-state button', '.load-failed-landing'],
       { onlyIfDropped: true }
     );
   }

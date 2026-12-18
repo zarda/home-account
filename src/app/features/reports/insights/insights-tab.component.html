@@ -9,11 +9,7 @@
         (retry)="refresh()"
       />
     } @else if (canReload) {
-      <app-load-failed
-        [message]="'insights.clientGoneTitle' | translate"
-        [actionLabel]="'insights.reload' | translate"
-        (retry)="reload()"
-      />
+      <app-load-failed [message]="'insights.clientGoneTitle' | translate" />
     } @else {
       <app-load-failed [message]="'insights.clientGoneReopen' | translate" [showAction]="false" />
     }
@@ -34,14 +30,25 @@
             count: transactionCount()
           } }}
         </span>
-        <button
-          mat-icon-button
-          class="refresh-button"
-          (click)="refresh()"
-          [attr.aria-label]="'insights.retry' | translate"
-        >
-          <mat-icon>refresh</mat-icon>
-        </button>
+        @if (!clientGone()) {
+          <button
+            mat-icon-button
+            class="refresh-button"
+            (click)="refresh()"
+            [attr.aria-label]="'insights.retry' | translate"
+          >
+            <mat-icon>refresh</mat-icon>
+          </button>
+        } @else if (canReload) {
+          <button
+            mat-icon-button
+            class="refresh-button"
+            (click)="reload()"
+            [attr.aria-label]="'common.reloadPage' | translate"
+          >
+            <mat-icon>refresh</mat-icon>
+          </button>
+        }
       </div>
     }
 

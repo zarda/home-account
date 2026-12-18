@@ -466,7 +466,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
     const control = ':is(button, a[href], input, select, textarea, [tabindex="0"]):not([disabled])';
     focusWhenRendered(
       this.focus,
-      [`.mat-mdc-tab-body-active ${control}`, '.mat-mdc-tab[aria-selected="true"]', '.load-failed-retry'],
+      [`.mat-mdc-tab-body-active ${control}`, '.mat-mdc-tab[aria-selected="true"]', '.load-failed-landing'],
       { onlyIfDropped: true }
     );
   }

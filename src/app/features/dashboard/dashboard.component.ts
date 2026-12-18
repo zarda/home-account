@@ -657,7 +657,7 @@ export class DashboardComponent implements OnInit {
       this.focus,
       [
         'app-financial-summary :is(button, a[href], [tabindex="0"]):not([disabled])',
-        '.period-load-failed .load-failed-retry',
+        '.period-load-failed .load-failed-landing',
         'app-period-selector .mat-button-toggle-checked button',
         'app-period-selector .picker-btn',
       ],
@@ -706,7 +706,7 @@ export class DashboardComponent implements OnInit {
       [
         'app-recent-transactions app-transaction-row .row-activate',
         'app-recent-transactions app-empty-state button',
-        'app-recent-transactions .load-failed-retry',
+        'app-recent-transactions .load-failed-landing',
       ],
       { onlyIfDropped: true }
     );

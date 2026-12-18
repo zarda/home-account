@@ -24,14 +24,22 @@
               }
               @case ('unavailable') {
                 <p class="period-totals-note">{{ 'transactions.totalsUnavailable' | translate }}</p>
-                <button
-                  mat-button
-                  class="period-totals-retry"
-                  [attr.aria-label]="'transactions.retryTotals' | translate"
-                  (click)="onRetryTotals()"
-                >
-                  {{ 'common.retry' | translate }}
-                </button>
+                @if (!client.gone()) {
+                  <button
+                    mat-button
+                    class="period-totals-retry"
+                    [attr.aria-label]="'transactions.retryTotals' | translate"
+                    (click)="onRetryTotals()"
+                  >
+                    {{ 'common.retry' | translate }}
+                  </button>
+                } @else if (client.canReload) {
+                  <button type="button" mat-button class="period-totals-retry" (click)="client.reload()">
+                    {{ 'common.reloadPage' | translate }}
+                  </button>
+                } @else {
+                  <p class="period-totals-note period-totals-reopen">{{ 'common.reopenApp' | translate }}</p>
+                }
               }
               @case ('overCap') {
                 <button mat-stroked-button class="period-totals-calc" (click)="onCalculateTotals()">
@@ -99,14 +107,26 @@
                 <span class="period-part">
                   <span class="period-sep" aria-hidden="true">·</span>
                   <span>{{ 'transactions.totalsUnavailable' | translate }}</span>
-                  <button
-                    class="period-totals-retry-link"
-                    [attr.aria-label]="'transactions.retryTotals' | translate"
-                    (click)="onRetryTotals()"
-                  >
-                    {{ 'common.retry' | translate }}
-                  </button>
+                  @if (!client.gone()) {
+                    <button
+                      class="period-totals-retry-link"
+                      [attr.aria-label]="'transactions.retryTotals' | translate"
+                      (click)="onRetryTotals()"
+                    >
+                      {{ 'common.retry' | translate }}
+                    </button>
+                  } @else if (client.canReload) {
+                    <button type="button" class="period-totals-retry-link" (click)="client.reload()">
+                      {{ 'common.reloadPage' | translate }}
+                    </button>
+                  }
                 </span>
+                @if (client.gone() && !client.canReload) {
+                  <span class="period-part">
+                    <span class="period-sep" aria-hidden="true">·</span>
+                    <span class="period-totals-reopen">{{ 'common.reopenApp' | translate }}</span>
+                  </span>
+                }
               }
               @case ('overCap') {
                 <span class="period-part">
@@ -147,6 +167,7 @@
       (dateSortChange)="onDateSortChange($event)"
       (edit)="openEditDialog($event)"
       (delete)="onDeleteTransaction($event, list)"
+      (reloadPage)="client.reload()"
     />
   }
 </div>

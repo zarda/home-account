@@ -47,6 +47,7 @@ import {
 } from '../../../core/services/transaction-window.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { ClientGoneService } from '../../../core/services/client-gone.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
 import { CategoryHelperService } from '../../../core/services/category-helper.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -154,8 +155,21 @@ export class TransactionListComponent {
   edit = output<Transaction>();
   delete = output<Transaction>();
   dateSortChange = output<WindowSortDirection>();
+  /**
+   * *Reload page* was pressed on a failed row, which stands in *Retry*'s
+   * place once the client has shut down (#638). The page reloads, by the
+   * same handler as its own totals' reload, so the two are one action.
+   */
+  reloadPage = output<void>();
 
   readonly windowSource = inject(TransactionWindowService);
+  /**
+   * Whether the Firestore client has shut down, and whether a reload can
+   * help then (#638): each failed row offers one in place of a retry
+   * (reloadPage), and in the native app, with no page to reload, says to
+   * open the app again.
+   */
+  readonly client = inject(ClientGoneService);
   private breakpointObserver = inject(BreakpointObserver);
   private host = inject(ElementRef) as ElementRef<HTMLElement>;
   private injector = inject(Injector);
@@ -457,7 +471,7 @@ export class TransactionListComponent {
     const checkbox = first === undefined ? [] : [`[data-tx-id="${CSS.escape(first)}"] .row-select input`];
     focusWhenRendered(
       this.focus,
-      [...this.menuButtonsOf(first), ...checkbox, 'app-empty-state button', '.initial-error button', '.edge-row button'],
+      [...this.menuButtonsOf(first), ...checkbox, 'app-empty-state button', '.initial-error .load-failed-landing', '.edge-row .load-failed-landing'],
       { onlyIfDropped: true }
     );
   }
@@ -985,7 +999,7 @@ export class TransactionListComponent {
     const rowIds = [after, before, rows[index]?.id, rows[Math.min(index, rows.length) - 1]?.id];
     focusWhenRendered(
       this.focus,
-      [...rowIds.flatMap(id => this.menuButtonsOf(id)), 'app-empty-state button', '.edge-row button'],
+      [...rowIds.flatMap(id => this.menuButtonsOf(id)), 'app-empty-state button', '.edge-row .load-failed-landing'],
       { onlyIfDropped: true }
     );
   }
@@ -1003,7 +1017,7 @@ export class TransactionListComponent {
   private focusRetryInPlaceOfRows(): void {
     const host = this.host.nativeElement;
     if (!host.contains(host.ownerDocument.activeElement)) return;
-    focusWhenRendered(this.focus, '.initial-error button', { onlyIfDropped: true });
+    focusWhenRendered(this.focus, '.initial-error .load-failed-landing', { onlyIfDropped: true });
   }
 
   /** The menu button of the row with this id, in the desktop table and in the phone list. */

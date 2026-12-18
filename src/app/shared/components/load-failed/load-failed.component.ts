@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { ClientGoneService } from '../../../core/services/client-gone.service';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 
 /** Counts the instances made, so each sentence has an id of its own. */
@@ -19,6 +20,16 @@ let made = 0;
  * one word and a screen reader still hears what would be retried. The host
  * carries `load-failed` and the button `load-failed-retry`, for the page's
  * own layout and for specs.
+ *
+ * Once the Firestore client has shut down (#638) no read can answer, so the
+ * button reads *Reload page* and reloads, and `retry` is not emitted. In the
+ * native app, where there is no page to reload, the button is not drawn and
+ * the alert goes on to say to close the app and open it again. A state with
+ * `showAction` false stays as it is either way.
+ *
+ * `load-failed-landing` marks where a page hands focus after a retry that
+ * failed again: the button, or the sentence itself, focusable from code,
+ * when there is no button to land on.
  */
 @Component({
   selector: 'app-load-failed',
@@ -27,19 +38,25 @@ let made = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'load-failed' },
   template: `
-    <span class="load-failed-message" role="alert" [id]="messageId">{{ message() }}</span>
-    @if (showAction()) {
+    <span
+      class="load-failed-message"
+      role="alert"
+      [id]="messageId"
+      [class.load-failed-landing]="reopens()"
+      [attr.tabindex]="reopens() ? -1 : null"
+    >{{ message() }}@if (reopens()) {<span class="load-failed-reopen">{{ ' ' + ('common.reopenApp' | translate) }}</span>}</span>
+    @if (showAction() && !reopens()) {
       <button
         mat-stroked-button
         type="button"
-        class="load-failed-retry"
+        class="load-failed-retry load-failed-landing"
         [attr.aria-describedby]="messageId"
-        (click)="retry.emit()"
+        (click)="act()"
       >
         @if (actionIcon()) {
           <mat-icon>{{ actionIcon() }}</mat-icon>
         }
-        {{ actionLabel() ?? ('common.retry' | translate) }}
+        {{ reloads() ? ('common.reloadPage' | translate) : (actionLabel() ?? ('common.retry' | translate)) }}
       </button>
     }
   `,
@@ -63,12 +80,18 @@ let made = 0;
       overflow-wrap: anywhere;
     }
 
+    .load-failed-reopen {
+      display: block;
+    }
+
     .load-failed-retry {
       max-width: 100%;
     }
   `,
 })
 export class LoadFailedComponent {
+  private client = inject(ClientGoneService);
+
   /** The sentence that says which read failed, already translated. */
   readonly message = input.required<string>();
   /** The button's words, already translated; the catalog's `common.retry` when not given. */
@@ -77,9 +100,20 @@ export class LoadFailedComponent {
   readonly actionIcon = input<string | null>('refresh');
   /** False where the page has no way to run the read again. */
   readonly showAction = input(true);
-  /** The button was pressed: the page runs its read again. */
+  /** The button was pressed on a client that is running: the page runs its read again. */
   readonly retry = output<void>();
 
   /** The sentence's id, unique to this instance, that the button is described by. */
   readonly messageId = `load-failed-message-${++made}`;
+
+  /** The client has shut down and the page can be reloaded: the button reloads it. */
+  protected readonly reloads = computed(() => this.client.gone() && this.client.canReload);
+  /** The client has shut down in the native app: no button, and the alert says to open the app again. */
+  protected readonly reopens = computed(() => this.showAction() && this.client.gone() && !this.client.canReload);
+
+  /** The button's press: a reload once the client has shut down, the page's retry until then. */
+  protected act(): void {
+    if (this.reloads()) this.client.reload();
+    else this.retry.emit();
+  }
 }

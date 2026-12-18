@@ -163,7 +163,7 @@ export class CategoryManagerComponent implements OnInit {
   private focusAfterRetry(): void {
     focusWhenRendered(
       this.focus,
-      ['.categories-list button[aria-haspopup="menu"]', 'app-empty-state button', '.load-failed-retry'],
+      ['.categories-list button[aria-haspopup="menu"]', 'app-empty-state button', '.load-failed-landing'],
       { onlyIfDropped: true }
     );
   }

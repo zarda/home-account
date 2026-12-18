@@ -62,10 +62,31 @@
     @case ('unavailable') {
       <div class="household-note household-unavailable">
         <mat-icon>error_outline</mat-icon>
-        <span class="unavailable-text" role="alert">{{ 'household.unavailable' | translate }}</span>
-        <button mat-stroked-button type="button" class="household-retry" (click)="retry()">
-          {{ 'common.retry' | translate }}
-        </button>
+        <span
+          class="unavailable-text"
+          role="alert"
+          [class.load-failed-landing]="client.gone() && !client.canReload"
+          [attr.tabindex]="client.gone() && !client.canReload ? -1 : null"
+        >
+          {{ 'household.unavailable' | translate }}
+          @if (client.gone() && !client.canReload) {
+            {{ 'common.reopenApp' | translate }}
+          }
+        </span>
+        @if (!client.gone()) {
+          <button mat-stroked-button type="button" class="household-retry load-failed-landing" (click)="retry()">
+            {{ 'common.retry' | translate }}
+          </button>
+        } @else if (client.canReload) {
+          <button
+            mat-stroked-button
+            type="button"
+            class="household-retry load-failed-landing"
+            (click)="client.reload()"
+          >
+            {{ 'common.reloadPage' | translate }}
+          </button>
+        }
       </div>
     }
     @case ('notLoaded') {
