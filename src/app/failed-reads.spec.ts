@@ -12,6 +12,7 @@ import { AnnouncerService } from './core/services/announcer.service';
 import { AuthService } from './core/services/auth.service';
 import { BudgetService } from './core/services/budget.service';
 import { CategoryService } from './core/services/category.service';
+import { ClientGoneService } from './core/services/client-gone.service';
 import { CloudLLMProviderService } from './core/services/cloud-llm-provider.service';
 import { CurrencyService } from './core/services/currency.service';
 import { DateFormatService } from './core/services/date-format.service';
@@ -21,6 +22,7 @@ import { InsightsService } from './core/services/insights.service';
 import { LocaleFormatService } from './core/services/locale-format.service';
 import { NlSearchService } from './core/services/nl-search.service';
 import { NotificationService } from './core/services/notification.service';
+import { PAGE_RELOAD } from './core/services/page-reload';
 import { PendingFiltersService } from './core/services/pending-filters.service';
 import { ReceiptQuotaService } from './core/services/receipt-quota.service';
 import { RecurringService } from './core/services/recurring.service';
@@ -210,6 +212,9 @@ describe('A read that fails at its listener (#564)', () => {
   let listen: jasmine.Spy;
   let queued: Map<string, Observable<unknown[]>[]>;
   let fixture: ComponentFixture<unknown>;
+  let reload: jasmine.Spy;
+  /** True for a case set in the native app, which has no page to reload; read as the first failed state is built. */
+  let onDevice: boolean;
 
   const pathOf = (surface: Surface): string => `users/${USER}/${surface.collection}`;
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -273,9 +278,13 @@ describe('A read that fails at its listener (#564)', () => {
     const auth = new MockAuthService();
     auth.setAuthenticated(true, USER);
 
+    reload = jasmine.createSpy('reload');
+    onDevice = false;
+
     await TestBed.configureTestingModule({
       providers: [
         { provide: FirestoreService, useValue: firestore },
+        { provide: PAGE_RELOAD, useFactory: () => (onDevice ? null : reload) },
         { provide: AuthService, useValue: auth },
         { provide: TranslationService, useValue: catalogTranslationStub('en') },
         { provide: LocaleFormatService, useValue: createLocaleFormatStub() },
@@ -394,6 +403,58 @@ describe('A read that fails at its listener (#564)', () => {
         const again = host().querySelector<HTMLElement>('.load-failed-retry');
         expect(again).withContext('the Retry, shown again').not.toBeNull();
         expect(document.activeElement).withContext('focus').toBe(again);
+      });
+
+      it('offers Reload page, with focus on it, when the retried read finds the client gone, and the reload opens no listener', () => {
+        const first = mountPending(surface);
+        fail(first, 'unavailable');
+        const second = line(surface, failingListener<unknown>());
+        const retry = host().querySelector<HTMLElement>('.load-failed-retry')!;
+
+        retry.focus();
+        retry.click();
+        settle();
+        TestBed.inject(ClientGoneService).mark();
+        fail(second, 'failed-precondition');
+
+        const say = catalogTranslator('en', { strict: true });
+        const again = host().querySelector<HTMLElement>('app-load-failed button');
+        expect(host().querySelector('app-load-failed [role="alert"]')?.textContent?.trim())
+          .withContext("the page's own sentence")
+          .toBe(say(surface.sentence));
+        expect(again?.textContent).withContext("the button's words").toContain(say('common.reloadPage'));
+        expect(again?.textContent).withContext("the button's words").not.toContain(say('common.retry'));
+        expect(document.activeElement).withContext('focus').toBe(again);
+        const asked = listeners(surface);
+
+        again!.click();
+        settle();
+
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(listeners(surface)).withContext('listeners asked for').toBe(asked);
+      });
+
+      it('hands focus to the sentence, which says to open the app again, when the retried read finds the client gone on a device', () => {
+        onDevice = true;
+        const first = mountPending(surface);
+        fail(first, 'unavailable');
+        const second = line(surface, failingListener<unknown>());
+        const retry = host().querySelector<HTMLElement>('.load-failed-retry')!;
+
+        retry.focus();
+        retry.click();
+        settle();
+        TestBed.inject(ClientGoneService).mark();
+        fail(second, 'failed-precondition');
+
+        const say = catalogTranslator('en', { strict: true });
+        const alert = host().querySelector<HTMLElement>('app-load-failed [role="alert"]');
+        expect(host().querySelector('app-load-failed button')).withContext('a button that could do nothing').toBeNull();
+        expect(alert?.textContent?.replace(/\s+/g, ' ').trim())
+          .withContext('the alert')
+          .toBe(`${say(surface.sentence)} ${say('common.reopenApp')}`);
+        expect(document.activeElement).withContext('focus').toBe(alert);
+        expect(reload).not.toHaveBeenCalled();
       });
 
       const otherDoor = surface.otherDoor;

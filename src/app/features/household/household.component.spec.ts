@@ -31,6 +31,7 @@ import { HouseholdLedgerService } from '../../core/services/household-ledger.ser
 import { HouseholdPlansService } from '../../core/services/household-plans.service';
 import { LedgerShareService } from '../../core/services/ledger-share.service';
 import { AuthService } from '../../core/services/auth.service';
+import { ClientGoneService } from '../../core/services/client-gone.service';
 import { CurrencyService } from '../../core/services/currency.service';
 import { CollectionWithMetadata, FirestoreService } from '../../core/services/firestore.service';
 import { PwaService } from '../../core/services/pwa.service';
@@ -140,6 +141,13 @@ const ROUTES = [{ path: 'household', children: [{ path: ':hid', children: [] }] 
 describe('HouseholdComponent', () => {
   let fixture: ComponentFixture<HouseholdComponent>;
   let router: Router;
+  /**
+   * The client-gone seam as the page reads it: `clientGoes()` marks it, and
+   * `canReload` is set false for the native app before that. A double, since
+   * the page is built before a case can choose its page reload.
+   */
+  let client: { gone: Signal<boolean>; canReload: boolean; reload: jasmine.Spy };
+  let clientGoes: () => void;
   let status: ReturnType<typeof signal<HouseholdStatus>>;
   let household: ReturnType<typeof signal<Household | null>>;
   let lostHouseholds: ReturnType<typeof signal<ReadonlySet<string>>>;
@@ -276,11 +284,19 @@ describe('HouseholdComponent', () => {
       tidyEndedMemberships: jasmine.createSpy('tidyEndedMemberships').and.resolveTo(false)
     };
 
+    const gone = signal(false);
+    client = { gone: gone.asReadonly(), canReload: true, reload: jasmine.createSpy('reload') };
+    clientGoes = () => {
+      gone.set(true);
+      fixture.detectChanges();
+    };
+
     await TestBed.configureTestingModule({
       imports: [HouseholdComponent],
       providers: [
         provideRouter(ROUTES),
         { provide: HouseholdService, useValue: service },
+        { provide: ClientGoneService, useValue: client },
         { provide: PwaService, useValue: { isOnline: online } },
         { provide: TranslationService, useValue: createTranslationStub() },
         { provide: RecurringService, useValue: { catchUpRecurringTransactions: catchUp } },
@@ -469,6 +485,39 @@ describe('HouseholdComponent', () => {
 
       expect(document.activeElement).toBe(element().querySelector('button.household-retry'));
     });
+
+    it('moves to the reload when a retry finds the client gone', async () => {
+      service.disconnect.and.callFake(() => status.set('idle'));
+      status.set('unavailable');
+      render();
+      element().querySelector<HTMLButtonElement>('button.household-retry')?.click();
+      await settleFocus();
+
+      clientGoes();
+      status.set('unavailable');
+      await settleFocus();
+
+      const reloadButton = element().querySelector<HTMLButtonElement>('button.household-retry');
+      expect(reloadButton?.textContent?.trim()).toBe('common.reloadPage');
+      expect(document.activeElement).toBe(reloadButton);
+    });
+
+    it('moves to the sentence when a retry finds the client gone on a device, where there is no button', async () => {
+      client.canReload = false;
+      service.disconnect.and.callFake(() => status.set('idle'));
+      status.set('unavailable');
+      render();
+      element().querySelector<HTMLButtonElement>('button.household-retry')?.click();
+      await settleFocus();
+
+      clientGoes();
+      status.set('unavailable');
+      await settleFocus();
+
+      const said = element().querySelector<HTMLElement>('.household-unavailable [role="alert"]');
+      expect(element().querySelector('.household-unavailable button')).toBeNull();
+      expect(document.activeElement).toBe(said);
+    });
   });
 
   describe('its states', () => {
@@ -545,6 +594,82 @@ describe('HouseholdComponent', () => {
 
       expect(element().querySelector('.household-not-loaded')).toBeNull();
       expect(overviewTitle()).not.toBeNull();
+    });
+
+    describe('unavailable, once the client has shut down', () => {
+      const said = () => element().querySelector<HTMLElement>('.household-unavailable [role="alert"]');
+      const button = () => element().querySelector<HTMLButtonElement>('.household-unavailable button');
+      const wordsOf = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim();
+
+      /** The page, unavailable, in `locale`'s shipped words when one is given. */
+      function renderUnavailable(locale?: SupportedLocale): void {
+        if (locale) {
+          const translation = TestBed.inject(TranslationService) as unknown as TranslationStub;
+          translation.t = catalogTranslator(locale, { strict: true });
+          translation.currentLocale.set(locale);
+          translation.translationsVersion.update(version => version + 1);
+        }
+        status.set('unavailable');
+        render();
+      }
+
+      it('turns Retry into Reload page in place, which reloads and reconnects nothing', () => {
+        renderUnavailable();
+        const alert = said();
+        expect(wordsOf(button())).toBe('common.retry');
+        service.connect.calls.reset();
+
+        clientGoes();
+
+        expect(said()).withContext('the alert is the one that was there').toBe(alert);
+        expect(wordsOf(said())).toBe('household.unavailable');
+        expect(wordsOf(button())).toBe('common.reloadPage');
+        expect(button()?.classList).toContain('load-failed-landing');
+
+        button()!.click();
+
+        expect(client.reload).toHaveBeenCalledTimes(1);
+        expect(service.disconnect).not.toHaveBeenCalled();
+        expect(service.connect).not.toHaveBeenCalled();
+      });
+
+      it('draws no button on a device, and says inside the alert to open the app again', () => {
+        client.canReload = false;
+        renderUnavailable();
+        const alert = said();
+        expect(wordsOf(button())).withContext('Retry, while the client runs').toBe('common.retry');
+        expect(alert?.hasAttribute('tabindex')).toBeFalse();
+
+        clientGoes();
+
+        expect(said()).withContext('the alert is the one that was there').toBe(alert);
+        expect(button()).toBeNull();
+        expect(wordsOf(said())).toBe('household.unavailable common.reopenApp');
+        expect(said()?.getAttribute('tabindex')).toBe('-1');
+        expect(said()?.classList).toContain('load-failed-landing');
+        expect(client.reload).not.toHaveBeenCalled();
+      });
+
+      for (const [locale, word, sentence] of [
+        ['en', 'Reload page', "Your household couldn't be loaded. Close the app and open it again."],
+        ['ja', 'ページを再読み込み', '世帯を読み込めませんでした。 アプリを閉じて、もう一度開いてください。'],
+        ['tc', '重新載入頁面', '無法載入家庭。 請關閉應用程式後再重新開啟。'],
+      ] as const) {
+        it(`names the reload in the catalog's words: ${locale}`, () => {
+          renderUnavailable(locale);
+          clientGoes();
+
+          expect(wordsOf(button())).toBe(word);
+        });
+
+        it(`says to open the app again in the catalog's words: ${locale}`, () => {
+          client.canReload = false;
+          renderUnavailable(locale);
+          clientGoes();
+
+          expect(wordsOf(said())).toBe(sentence);
+        });
+      }
     });
 
     it('says the household could not be loaded, and a retry reconnects', () => {
