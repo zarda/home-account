@@ -160,6 +160,9 @@ export class ForecastComponent implements OnInit, OnDestroy {
    * first load. `retried` marks the read a Retry opened, whose landing hands
    * focus on. `loading` draws the loading state until the read answers or
    * stops, a refusal included, so that no stop leaves the spinner behind.
+   * A stop before the answer that is no failure, a refusal or an abort,
+   * draws no failed state, so it puts the horizon chosen back on the one
+   * drawn: the toggle would otherwise name a window the chart is not of.
    */
   private subscribeOccurrences({ retried = false, loading = false } = {}): void {
     let answered = false;
@@ -179,8 +182,10 @@ export class ForecastComponent implements OnInit, OnDestroy {
           if (first && retried) this.focusAfterRetry();
         },
         complete: () => {
+          const failed = !answered && !!this.recurringService.lastStopFailed;
           this.isLoading.set(false);
-          this.loadFailed.set(!answered && !!this.recurringService.lastStopFailed);
+          this.loadFailed.set(failed);
+          if (!answered && !failed) this.horizon.set(this.drawnHorizon());
           if (!answered && retried) this.focusAfterRetry();
         },
       });
