@@ -758,11 +758,6 @@ export class DashboardComponent implements OnInit {
     this.loadBudgets(true);
   }
 
-  /** Opens the goals read again, on a new listener. No card here draws the goals, so focus is the caller's. */
-  retryGoals(): void {
-    this.loadGoals();
-  }
-
   /**
    * From the Retry in AI Insights' note: opens again, each on one new
    * listener, the goals and the budgets reads the summary leaves out that

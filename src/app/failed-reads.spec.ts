@@ -2661,7 +2661,7 @@ describe("A period's read that fails at its listener (#564)", () => {
         const second = line(GOALS);
         const asked = listeners(GOALS);
 
-        page().retryGoals();
+        page().retryInsights();
         settle();
 
         expect(listeners(GOALS)).withContext('goals listeners asked for').toBe(asked + 1);
@@ -2690,7 +2690,7 @@ describe("A period's read that fails at its listener (#564)", () => {
         fail(first, 'unavailable');
         const second = line(GOALS);
 
-        page().retryGoals();
+        page().retryInsights();
         settle();
         fail(second, 'permission-denied');
 
@@ -2704,7 +2704,7 @@ describe("A period's read that fails at its listener (#564)", () => {
         fail(first, 'unavailable');
         const second = line(GOALS);
 
-        page().retryGoals();
+        page().retryInsights();
         settle();
         expect(page().goalsReadFailed()).withContext('goals read failed, while the retried read is out').toBeFalse();
         shutDown(second);

@@ -200,12 +200,14 @@ export class ReportsComponent implements OnInit, OnDestroy {
    * A read that answered and then stops on a shutdown (`aborted`, as when
    * the site's storage is cleared under the open page) or a refusal (the
    * sign-in it was opened under has ended) keeps what it read, as the
-   * dashboard's period reads do. Any other failure leaves the comparison
-   * with nothing to compare against, and empty; one that came before the
-   * read answered is said in the Monthly tab (`priorYearFailed`). The clear
-   * before each read is what keeps a read that never answered empty: a stop
-   * on a shutdown or a refusal touches nothing, so before the first answer
-   * it leaves the cleared list as it is, never the window left.
+   * dashboard's period reads do. A failure after an answer never reaches
+   * this page: the read is held (StaleReadsService), keeps what it read and
+   * is marked stale for the shell's Refresh. Only a failure before the read
+   * answered leaves the comparison with nothing to compare against, and
+   * empty, and that one is said in the Monthly tab (`priorYearFailed`). The
+   * clear before each read is what keeps a read that never answered empty: a
+   * stop on a shutdown or a refusal touches nothing, so before the first
+   * answer it leaves the cleared list as it is, never the window left.
    */
   priorYearTransactions = signal<Transaction[]>([]);
   private priorYearSub?: Subscription;
@@ -476,7 +478,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
         error: (error: unknown) => {
           if (readFailed(error)) {
             this.priorYearTransactions.set([]);
-            this.priorYearFailed.set(!answered);
+            this.priorYearFailed.set(true);
           }
           if (!answered && retried) this.focusAfterPriorYearRetry();
         },
