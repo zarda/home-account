@@ -1,0 +1,538 @@
+import { computed } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Observable, Subject, Subscription, take } from 'rxjs';
+import { StaleReadsService } from './stale-reads.service';
+import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
+
+describe('StaleReadsService', () => {
+  const STOPPED_LINE = '[Shelf] The books read stopped; the page keeps what it last showed:';
+  const failure = (code: string) => Object.assign(new Error(`Firestore ${code}`), { code });
+
+  /** One held read: every listener `open` handed out, and what the subscriber was told. */
+  interface Held {
+    listeners: Subject<string>[];
+    values: string[];
+    errors: unknown[];
+    completions: number;
+    subscription: Subscription;
+    /** The listener opened last. */
+    live: () => Subject<string>;
+  }
+
+  let service: StaleReadsService;
+  let warnings: jasmine.Spy;
+
+  /** Subscribes to a read held under `read`, each opening a fresh Subject. */
+  function held(read = 'books'): Held {
+    const listeners: Subject<string>[] = [];
+    const values: string[] = [];
+    const errors: unknown[] = [];
+    const seen = { completions: 0 };
+    const subscription = service
+      .hold<string>('Shelf', read, () => {
+        const listener = new Subject<string>();
+        listeners.push(listener);
+        return listener;
+      })
+      .subscribe({
+        next: value => values.push(value),
+        error: error => errors.push(error),
+        complete: () => seen.completions++,
+      });
+    return {
+      listeners,
+      values,
+      errors,
+      subscription,
+      live: () => listeners[listeners.length - 1],
+      get completions() {
+        return seen.completions;
+      },
+    };
+  }
+
+  /** A held read that answered `first` and then stopped as a failure, so it stands marked. */
+  function marked(read = 'books', first = 'first'): Held {
+    const one = held(read);
+    one.live().next(first);
+    one.live().error(failure('unavailable'));
+    return one;
+  }
+
+  const stoppedLines = (read = 'books'): unknown[][] =>
+    consoleLines(warnings, `[Shelf] The ${read} read stopped`);
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({});
+    service = TestBed.inject(StaleReadsService);
+    warnings = quietConsole('warn', ['[Shelf]']);
+  });
+
+  afterEach(() => {
+    expectEveryHeldLineRead(warnings);
+  });
+
+  it('stands unmarked, with no refresh out and none failed, before any read is held', () => {
+    expect(service.stale()).withContext('stale').toBeFalse();
+    expect(service.refreshing()).withContext('refreshing').toBeFalse();
+    expect(service.refreshFailed()).withContext('refreshFailed').toBeFalse();
+  });
+
+  it('hands out signals nothing outside can write', () => {
+    for (const name of ['stale', 'refreshing', 'refreshFailed'] as const) {
+      expect((service[name] as unknown as { set?: unknown }).set).withContext(name).toBeUndefined();
+    }
+  });
+
+  it('opens nothing until the held read is subscribed to, and then opens it once', () => {
+    const open = jasmine.createSpy('open').and.callFake(() => new Subject<string>());
+    const read = service.hold<string>('Shelf', 'books', open);
+    expect(open).withContext('before a subscriber').not.toHaveBeenCalled();
+
+    const subscription = read.subscribe();
+
+    expect(open).withContext('once subscribed').toHaveBeenCalledTimes(1);
+    subscription.unsubscribe();
+  });
+
+  it('passes a failure before any answer through as the error it was, with no mark and no warning', () => {
+    const one = held();
+    const error = failure('unavailable');
+
+    one.live().error(error);
+
+    expect(one.errors).toEqual([error]);
+    expect(one.completions).withContext('completions').toBe(0);
+    expect(service.stale()).withContext('stale').toBeFalse();
+    expect(stoppedLines()).withContext('the caller owns the warning before an answer').toEqual([]);
+  });
+
+  it('passes a completion before any answer through as a completion, with no mark', () => {
+    const one = held();
+
+    one.live().complete();
+
+    expect(one.completions).withContext('completions').toBe(1);
+    expect(one.errors).withContext('errors').toEqual([]);
+    expect(service.stale()).withContext('stale').toBeFalse();
+  });
+
+  it('marks a read that fails after it answered, warns once and ends nothing', () => {
+    const one = held();
+    const error = failure('unavailable');
+    one.live().next('first');
+    expect(service.stale()).withContext('after the answer').toBeFalse();
+
+    one.live().error(error);
+
+    expect(service.stale()).withContext('after the failure').toBeTrue();
+    expect(stoppedLines()).toEqual([[STOPPED_LINE, error]]);
+    expect(one.values).withContext('what the subscriber holds').toEqual(['first']);
+    expect(one.errors).withContext('errors').toEqual([]);
+    expect(one.completions).withContext('completions').toBe(0);
+    expect(one.subscription.closed).withContext('the subscription').toBeFalse();
+  });
+
+  it('marks a read that fails with no code at all after it answered', () => {
+    const one = held();
+    const error = new Error('no code');
+    one.live().next('first');
+
+    one.live().error(error);
+
+    expect(service.stale()).toBeTrue();
+    expect(stoppedLines()).toEqual([[STOPPED_LINE, error]]);
+    expect(one.errors).withContext('errors').toEqual([]);
+  });
+
+  for (const code of ['permission-denied', 'aborted']) {
+    it(`passes ${code} after an answer through as an error, with no mark and no warning`, () => {
+      const one = held();
+      const error = failure(code);
+      one.live().next('first');
+
+      one.live().error(error);
+
+      expect(one.errors).toEqual([error]);
+      expect(service.stale()).withContext('stale').toBeFalse();
+      expect(stoppedLines()).withContext('warnings').toEqual([]);
+    });
+  }
+
+  it('passes a completion after an answer through, with no mark', () => {
+    const one = held();
+    one.live().next('first');
+
+    one.live().complete();
+
+    expect(one.completions).withContext('completions').toBe(1);
+    expect(service.stale()).withContext('stale').toBeFalse();
+  });
+
+  it('opens every marked read once on a refresh, and leaves an unmarked one alone', () => {
+    const books = marked('books');
+    const maps = marked('maps');
+    const healthy = held('pens');
+    healthy.live().next('ink');
+
+    service.refresh();
+
+    expect(books.listeners.length).withContext('books listeners').toBe(2);
+    expect(maps.listeners.length).withContext('maps listeners').toBe(2);
+    expect(healthy.listeners.length).withContext('the unmarked read').toBe(1);
+    expect(service.refreshing()).withContext('refreshing').toBeTrue();
+    expect(service.stale()).withContext('nothing has answered yet').toBeTrue();
+    expect(stoppedLines('books').length + stoppedLines('maps').length).withContext('warnings').toBe(2);
+  });
+
+  it('clears each reopened read on its own answer, and its values reach the first subscriber', () => {
+    const books = marked('books');
+    const maps = marked('maps');
+    service.refresh();
+
+    books.live().next('newer books');
+
+    expect(books.values).toEqual(['first', 'newer books']);
+    expect(service.stale()).withContext('maps is still marked').toBeTrue();
+    expect(service.refreshing()).withContext('maps is still out').toBeTrue();
+
+    maps.live().next('newer maps');
+
+    expect(maps.values).toEqual(['first', 'newer maps']);
+    expect(service.stale()).withContext('both answered').toBeFalse();
+    expect(service.refreshing()).withContext('both answered').toBeFalse();
+    expect(service.refreshFailed()).withContext('refreshFailed').toBeFalse();
+
+    books.live().next('newest books');
+    expect(books.values).withContext('later values still flow').toEqual(['first', 'newer books', 'newest books']);
+    expect(stoppedLines('books').length + stoppedLines('maps').length).withContext('warnings').toBe(2);
+  });
+
+  it('keeps the mark and says the refresh failed when a reopened read fails again', () => {
+    const one = marked();
+    service.refresh();
+
+    one.live().error(failure('unavailable'));
+
+    expect(service.stale()).withContext('stale').toBeTrue();
+    expect(service.refreshFailed()).withContext('refreshFailed').toBeTrue();
+    expect(service.refreshing()).withContext('refreshing').toBeFalse();
+    expect(one.errors).withContext('errors').toEqual([]);
+    expect(one.subscription.closed).withContext('the subscription').toBeFalse();
+    expect(stoppedLines().length).withContext('the read stands warned of already').toBe(1);
+  });
+
+  it('keeps refreshing until every reopened read has answered or failed', () => {
+    const books = marked('books');
+    const maps = marked('maps');
+    service.refresh();
+
+    books.live().error(failure('unavailable'));
+
+    expect(service.refreshing()).withContext('maps is still out').toBeTrue();
+    expect(service.refreshFailed()).withContext('books failed again').toBeTrue();
+
+    maps.live().next('newer maps');
+
+    expect(service.refreshing()).withContext('both settled').toBeFalse();
+    expect(service.stale()).withContext('books is still marked').toBeTrue();
+    expect(service.refreshFailed()).withContext('a mark remains').toBeTrue();
+    expect(stoppedLines('books').length + stoppedLines('maps').length).withContext('warnings').toBe(2);
+  });
+
+  for (const code of ['permission-denied', 'aborted']) {
+    it(`passes ${code} on a reopened read through as an error and clears its mark`, () => {
+      const one = marked();
+      const error = failure(code);
+      service.refresh();
+
+      one.live().error(error);
+
+      expect(one.errors).toEqual([error]);
+      expect(service.stale()).withContext('stale').toBeFalse();
+      expect(service.refreshing()).withContext('refreshing').toBeFalse();
+      expect(service.refreshFailed()).withContext('refreshFailed').toBeFalse();
+      expect(stoppedLines().length).withContext('warnings').toBe(1);
+    });
+  }
+
+  it('passes a completion of a reopened read through and clears its mark', () => {
+    const one = marked();
+    service.refresh();
+
+    one.live().complete();
+
+    expect(one.completions).withContext('completions').toBe(1);
+    expect(service.stale()).withContext('stale').toBeFalse();
+    expect(service.refreshing()).withContext('refreshing').toBeFalse();
+    expect(stoppedLines().length).withContext('warnings').toBe(1);
+  });
+
+  it('opens nothing on a second refresh while one is out', () => {
+    const one = marked();
+    service.refresh();
+
+    service.refresh();
+    service.refresh();
+
+    expect(one.listeners.length).toBe(2);
+    expect(stoppedLines().length).withContext('warnings').toBe(1);
+  });
+
+  it('opens nothing and stays at rest on a refresh with no read marked', () => {
+    const one = held();
+    one.live().next('first');
+
+    service.refresh();
+
+    expect(one.listeners.length).withContext('listeners').toBe(1);
+    expect(service.refreshing()).withContext('refreshing').toBeFalse();
+  });
+
+  it('lowers the failed refresh as the next refresh starts, and opens the read again', () => {
+    const one = marked();
+    service.refresh();
+    one.live().error(failure('unavailable'));
+    expect(service.refreshFailed()).withContext('after the failed refresh').toBeTrue();
+
+    service.refresh();
+
+    expect(service.refreshFailed()).withContext('as the next one starts').toBeFalse();
+    expect(service.refreshing()).withContext('refreshing').toBeTrue();
+    expect(one.listeners.length).withContext('listeners').toBe(3);
+
+    one.live().next('newer');
+
+    expect(service.stale()).withContext('stale').toBeFalse();
+    expect(one.values).toEqual(['first', 'newer']);
+    expect(stoppedLines().length).withContext('warnings').toBe(1);
+  });
+
+  it('lowers the failed refresh when the last marked read is let go', () => {
+    const one = marked();
+    service.refresh();
+    one.live().error(failure('unavailable'));
+
+    one.subscription.unsubscribe();
+
+    expect(service.stale()).withContext('stale').toBeFalse();
+    expect(service.refreshFailed()).withContext('refreshFailed').toBeFalse();
+    expect(stoppedLines().length).withContext('warnings').toBe(1);
+  });
+
+  it('marks and warns again when a read that a refresh brought back fails once more', () => {
+    const one = marked();
+    const again = failure('unavailable');
+    service.refresh();
+    one.live().next('newer');
+
+    one.live().error(again);
+
+    expect(service.stale()).withContext('stale').toBeTrue();
+    expect(service.refreshFailed()).withContext('no refresh failed').toBeFalse();
+    expect(one.errors).withContext('errors').toEqual([]);
+    const lines = stoppedLines();
+    expect(lines.length).withContext('one warning per stop').toBe(2);
+    expect(lines[1]).toEqual([STOPPED_LINE, again]);
+  });
+
+  it('closes the listener and clears the mark when the subscriber leaves', () => {
+    const books = marked('books');
+    const maps = marked('maps');
+    const open = held('pens');
+    open.live().next('ink');
+
+    open.subscription.unsubscribe();
+    expect(open.live().observed).withContext('the open listener').toBeFalse();
+
+    books.subscription.unsubscribe();
+    expect(service.stale()).withContext('maps is still marked').toBeTrue();
+
+    maps.subscription.unsubscribe();
+    expect(service.stale()).withContext('the last mark left').toBeFalse();
+
+    service.refresh();
+    expect(books.listeners.length + maps.listeners.length).withContext('nothing is left to reopen').toBe(2);
+    expect(service.refreshing()).withContext('refreshing').toBeFalse();
+    expect(stoppedLines('books').length + stoppedLines('maps').length).withContext('warnings').toBe(2);
+  });
+
+  it('stops refreshing when the read it waits for is let go, and closes the reopened listener', () => {
+    const one = marked();
+    service.refresh();
+
+    one.subscription.unsubscribe();
+
+    expect(one.live().observed).withContext('the reopened listener').toBeFalse();
+    expect(service.refreshing()).withContext('refreshing').toBeFalse();
+    expect(service.stale()).withContext('stale').toBeFalse();
+    expect(stoppedLines().length).withContext('warnings').toBe(1);
+  });
+
+  it('holds a read that answers as it opens', () => {
+    const values: string[] = [];
+    let listener: { error: (error: unknown) => void } | undefined;
+    const error = failure('unavailable');
+    const subscription = service
+      .hold<string>('Shelf', 'books', () => new Observable<string>(subscriber => {
+        listener = subscriber;
+        subscriber.next('at once');
+      }))
+      .subscribe(value => values.push(value));
+    expect(values).toEqual(['at once']);
+    expect(service.stale()).withContext('after the answer').toBeFalse();
+
+    listener?.error(error);
+
+    expect(service.stale()).withContext('after the failure').toBeTrue();
+    expect(subscription.closed).withContext('the subscription').toBeFalse();
+    expect(stoppedLines()).toEqual([[STOPPED_LINE, error]]);
+    subscription.unsubscribe();
+  });
+
+  it('passes through a failure that arrives as the read opens', () => {
+    const error = failure('unavailable');
+    const errors: unknown[] = [];
+
+    service
+      .hold<string>('Shelf', 'books', () => new Observable<string>(subscriber => subscriber.error(error)))
+      .subscribe({ error: caught => errors.push(caught) });
+
+    expect(errors).toEqual([error]);
+    expect(service.stale()).withContext('stale').toBeFalse();
+    expect(stoppedLines()).withContext('warnings').toEqual([]);
+  });
+
+  it('passes through what opening the read throws', () => {
+    const error = failure('unavailable');
+    const errors: unknown[] = [];
+
+    service
+      .hold<string>('Shelf', 'books', () => {
+        throw error;
+      })
+      .subscribe({ error: caught => errors.push(caught) });
+
+    expect(errors).toEqual([error]);
+    expect(service.stale()).withContext('stale').toBeFalse();
+  });
+
+  it('marks a read that answers and fails as it opens, and a refresh that answers and fails at once marks it again', () => {
+    const error = failure('unavailable');
+    const values: string[] = [];
+    const errors: unknown[] = [];
+    let opened = 0;
+    const subscription = service
+      .hold<string>('Shelf', 'books', () => new Observable<string>(subscriber => {
+        opened++;
+        subscriber.next(`answer ${opened}`);
+        subscriber.error(error);
+      }))
+      .subscribe({ next: value => values.push(value), error: caught => errors.push(caught) });
+
+    expect(values).toEqual(['answer 1']);
+    expect(errors).withContext('errors').toEqual([]);
+    expect(service.stale()).withContext('stale').toBeTrue();
+
+    service.refresh();
+
+    expect(values).toEqual(['answer 1', 'answer 2']);
+    expect(service.stale()).withContext('stale after the refresh').toBeTrue();
+    expect(service.refreshing()).withContext('refreshing').toBeFalse();
+    expect(service.refreshFailed()).withContext('the refresh answered').toBeFalse();
+    expect(stoppedLines().length).withContext('one warning per stop').toBe(2);
+    subscription.unsubscribe();
+    expect(service.stale()).withContext('once let go').toBeFalse();
+  });
+
+  it('settles a refresh whose reads answer or fail as they open', () => {
+    const error = failure('unavailable');
+    const reopenedWith: ('answer' | 'failure')[] = ['answer', 'failure'];
+    const subscriptions = reopenedWith.map((outcome, index) => {
+      let opened = 0;
+      return service
+        .hold<string>('Shelf', `read ${index}`, () => new Observable<string>(subscriber => {
+          opened++;
+          if (opened === 1) {
+            subscriber.next('first');
+            subscriber.error(error);
+          } else if (outcome === 'answer') {
+            subscriber.next('newer');
+          } else {
+            subscriber.error(error);
+          }
+        }))
+        .subscribe();
+    });
+
+    service.refresh();
+
+    expect(service.refreshing()).withContext('refreshing').toBeFalse();
+    expect(service.stale()).withContext('one read is still marked').toBeTrue();
+    expect(service.refreshFailed()).withContext('refreshFailed').toBeTrue();
+    expect(stoppedLines('read 0').length + stoppedLines('read 1').length).withContext('warnings').toBe(2);
+    subscriptions.forEach(subscription => subscription.unsubscribe());
+    expect(service.refreshFailed()).withContext('once every read is let go').toBeFalse();
+  });
+
+  it('marks a read that a computation opens and that answers and fails at once, without the computation depending on the mark', () => {
+    let runs = 0;
+    let subscription: Subscription | undefined;
+    const opening = computed(() => {
+      runs++;
+      subscription = service
+        .hold<string>('Shelf', 'books', () => new Observable<string>(subscriber => {
+          subscriber.next('first');
+          subscriber.error(failure('unavailable'));
+        }))
+        .subscribe();
+      return runs;
+    });
+
+    expect(() => opening()).withContext('a signal written inside a computation').not.toThrow();
+    expect(service.stale()).withContext('stale').toBeTrue();
+
+    subscription?.unsubscribe();
+    expect(service.stale()).withContext('once let go').toBeFalse();
+    expect(opening()).withContext('the computation did not run again').toBe(1);
+    expect(stoppedLines().length).withContext('warnings').toBe(1);
+  });
+
+  it('leaves nothing behind a caller that takes one answer from a live listener', () => {
+    const listener = new Subject<string>();
+    const open = jasmine.createSpy('open').and.returnValue(listener);
+    const values: string[] = [];
+
+    service.hold<string>('Shelf', 'books', open).pipe(take(1)).subscribe(value => values.push(value));
+    listener.next('only');
+
+    expect(values).toEqual(['only']);
+    expect(listener.observed).withContext('the listener').toBeFalse();
+    expect(service.stale()).withContext('stale').toBeFalse();
+
+    service.refresh();
+    expect(open).withContext('nothing is left to reopen').toHaveBeenCalledTimes(1);
+    expect(service.refreshing()).withContext('refreshing').toBeFalse();
+  });
+
+  it('leaves nothing behind a caller that takes one answer from a read that answers and fails as it opens', () => {
+    let torn = 0;
+    const open = jasmine.createSpy('open').and.callFake(() => new Observable<string>(subscriber => {
+      subscriber.next('only');
+      subscriber.error(failure('unavailable'));
+      return () => torn++;
+    }));
+    const values: string[] = [];
+
+    service.hold<string>('Shelf', 'books', open).pipe(take(1)).subscribe(value => values.push(value));
+
+    expect(values).toEqual(['only']);
+    expect(torn).withContext('the listener was closed').toBe(1);
+    expect(service.stale()).withContext('stale').toBeFalse();
+    expect(stoppedLines()).withContext('nobody is left to warn').toEqual([]);
+
+    service.refresh();
+    expect(open).withContext('nothing is left to reopen').toHaveBeenCalledTimes(1);
+    expect(service.refreshing()).withContext('refreshing').toBeFalse();
+  });
+});
