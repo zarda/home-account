@@ -60,6 +60,8 @@ describe('StaleLineComponent', () => {
   const line = (): HTMLElement => host().querySelector('p.stale-line[role="status"]') as HTMLElement;
   const button = (): HTMLButtonElement | null => host().querySelector('button.stale-line-action');
   const words = (): string | undefined => line().textContent?.replace(ICON, '').trim();
+  const reopenWords = (): HTMLElement => line().querySelector('.stale-line-reopen') as HTMLElement;
+  const label = (): string | undefined => button()?.querySelector('.mdc-button__label')?.textContent?.trim();
 
   /**
    * The line in `locale`'s words over doubles of the held reads, the
@@ -159,7 +161,7 @@ describe('StaleLineComponent', () => {
 
       expect(line()).withContext('the region is the one that was there').toBe(region);
       expect(words()).toBe(WORDS[locale].stale);
-      expect(button()?.textContent?.trim()).toBe(WORDS[locale].refresh);
+      expect(label()).toBe(WORDS[locale].refresh);
       expect(region.getBoundingClientRect().height).toBeGreaterThan(0);
       expect(host().classList).toContain('stale-line-shown');
 
@@ -180,7 +182,7 @@ describe('StaleLineComponent', () => {
       render();
 
       expect(words()).toBe(WORDS[locale].still);
-      expect(button()?.textContent?.trim()).toBe(WORDS[locale].refresh);
+      expect(label()).toBe(WORDS[locale].refresh);
     });
 
     it(`offers Reload page on a client that has shut down, and on a device says to open the app again: ${locale}`, () => {
@@ -189,7 +191,7 @@ describe('StaleLineComponent', () => {
       clientGoes();
 
       expect(words()).toBe(WORDS[locale].stale);
-      expect(button()?.textContent?.trim()).toBe(WORDS[locale].reload);
+      expect(label()).toBe(WORDS[locale].reload);
 
       host().remove();
       TestBed.resetTestingModule();
@@ -197,7 +199,9 @@ describe('StaleLineComponent', () => {
       mark();
       clientGoes();
 
-      expect(words()).toBe(`${WORDS[locale].stale} ${WORDS[locale].reopen}`);
+      expect(words()).toBe(`${WORDS[locale].stale}${WORDS[locale].reopen}`);
+      expect(reopenWords().textContent).toBe(WORDS[locale].reopen);
+      expect(getComputedStyle(reopenWords()).display).withContext('the reopen words, on a line of their own').toBe('block');
       expect(button()).toBeNull();
     });
   }
@@ -320,7 +324,7 @@ describe('StaleLineComponent', () => {
     refreshFailed.set(true);
     clientGoes();
 
-    expect(words()).toBe(`${WORDS.en.still} ${WORDS.en.reopen}`);
+    expect(words()).toBe(`${WORDS.en.still}${WORDS.en.reopen}`);
     expect(button()).toBeNull();
   });
 

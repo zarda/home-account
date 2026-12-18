@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, computed, effect, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ClientGoneService } from '../../../core/services/client-gone.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import { StaleReadsService } from '../../../core/services/stale-reads.service';
@@ -29,25 +30,28 @@ const PAGE_HEADINGS = ['h1.page-title', 'h1'] as const;
  * connection if the mark still stands.
  *
  * While a refresh is out the button is busy and a press asks for nothing; it
- * is never disabled outright, which would drop the focus it holds. A refresh
- * that failed again changes the sentence to say so.
+ * is never disabled outright, which would drop the focus it holds. A spinner
+ * stands where its icon stood for as long, in a slot of the icon's size, so
+ * the wait shows and nothing moves; it is hidden from a screen reader and
+ * loses Material's tabindex, which would nest a focusable thing in the
+ * button. A refresh that failed again changes the sentence to say so.
  *
  * Once the Firestore client has shut down (#638) no read can answer, so the
  * button reads *Reload page* and reloads. In the native app, where there is
- * no page to reload, there is no button and the sentence goes on to say to
- * close the app and open it again.
+ * no page to reload, there is no button and the sentence goes on, on a line
+ * of its own, to say to close the app and open it again.
  *
  * When the button leaves while it holds focus, focus goes to the page's
- * heading in place of the document; focus the reader had put anywhere else
- * stays there.
+ * heading in place of the document, without scrolling the page up to it;
+ * focus the reader had put anywhere else stays there.
  */
 @Component({
   selector: 'app-stale-line',
   standalone: true,
-  imports: [MatButtonModule, MatIconModule, TranslatePipe],
+  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.stale-line-shown]': 'shown()' },
-  template: `<div class="stale-line-box"><p class="stale-line" role="status" [id]="wordsId">@if (shown()) {<mat-icon aria-hidden="true">sync_problem</mat-icon><span>{{ (failedAgain() ? 'shell.staleStill' : 'shell.stale') | translate }}@if (reopens()) {<span class="stale-line-reopen">{{ ' ' + ('common.reopenApp' | translate) }}</span>}</span>}</p>@if (acts()) {<button
+  template: `<div class="stale-line-box"><p class="stale-line" role="status" [id]="wordsId">@if (shown()) {<mat-icon aria-hidden="true">sync_problem</mat-icon><span>{{ (failedAgain() ? 'shell.staleStill' : 'shell.stale') | translate }}@if (reopens()) {<span class="stale-line-reopen">{{ 'common.reopenApp' | translate }}</span>}</span>}</p>@if (acts()) {<button
         mat-stroked-button
         type="button"
         class="stale-line-action"
@@ -55,7 +59,7 @@ const PAGE_HEADINGS = ['h1.page-title', 'h1'] as const;
         [attr.aria-busy]="busy() ? 'true' : null"
         [attr.aria-disabled]="busy() ? 'true' : null"
         (click)="act()"
-      >{{ (reloads() ? 'common.reloadPage' : 'common.refresh') | translate }}</button>}</div>`,
+      ><span matButtonIcon class="stale-line-cue">@if (busy()) {<mat-spinner [diameter]="16" [attr.tabindex]="null" aria-hidden="true" />} @else {<mat-icon aria-hidden="true">refresh</mat-icon>}</span>{{ (reloads() ? 'common.reloadPage' : 'common.refresh') | translate }}</button>}</div>`,
   styles: `
     :host {
       display: block;
@@ -98,13 +102,31 @@ const PAGE_HEADINGS = ['h1.page-title', 'h1'] as const;
       overflow-wrap: anywhere;
     }
 
+    .stale-line-reopen {
+      display: block;
+    }
+
     .stale-line-action {
       --mat-button-outlined-label-text-color: var(--color-warning-text);
       --mat-button-outlined-outline-color: var(--color-warning-text);
       --mat-button-outlined-state-layer-color: var(--color-warning-text);
       --mat-button-outlined-ripple-color: transparent;
+      --mat-progress-spinner-active-indicator-color: var(--color-warning-text);
       flex: none;
       max-width: 100%;
+    }
+
+    .stale-line-cue {
+      display: inline-grid;
+      flex: none;
+      place-items: center;
+      inline-size: var(--text-lg);
+      block-size: var(--text-lg);
+      margin-inline: -8px 8px;
+    }
+
+    .stale-line-cue mat-icon {
+      font-size: var(--text-lg);
     }
   `,
 })
@@ -169,6 +191,6 @@ export class StaleLineComponent {
       if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
       break;
     }
-    focusWhenRendered(this.focus, PAGE_HEADINGS, { onlyIfDropped: true });
+    focusWhenRendered(this.focus, PAGE_HEADINGS, { onlyIfDropped: true, preventScroll: true });
   }
 }
