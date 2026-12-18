@@ -509,6 +509,10 @@ describe("a new account's pages: none yet, actions held at zero, a save that wai
       await waitFor("the shell's offline line on /budgets, offline again", () => words() === 'shell.offline');
       await harness!.navigateByUrl('/household');
       await waitFor("the shell's offline line on /household, promising no save", () => words() === 'shell.offlineNoSave');
+      await waitFor(
+        "the household page's own offline line, holding its own words",
+        () => squeezed(document.querySelector('app-household p.household-offline[role="status"] span')) === 'household.offline'
+      );
       await harness!.navigateByUrl('/budgets');
       await waitFor("the shell's offline line back on /budgets, with the words that promise a save", () => words() === 'shell.offline');
       window.dispatchEvent(new Event('online'));
