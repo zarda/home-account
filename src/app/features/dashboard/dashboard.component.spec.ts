@@ -2129,6 +2129,7 @@ describe('DashboardComponent', () => {
       recurringService.getUpcomingSchedule.and.returnValue(occurrences$);
       const fixture = build();
       fixture.detectChanges();
+      occurrences$.next({ occurrences: [], olderCount: 0 });
       window$.next([]);
       TestBed.tick();
       expect(widgetSnapshots.publish).toHaveBeenCalledTimes(1);

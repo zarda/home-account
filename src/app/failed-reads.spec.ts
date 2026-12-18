@@ -1611,7 +1611,7 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(document.activeElement).withContext('focus').toBe(host().querySelector(CARD_RETRY));
       });
 
-      it('leaves no spinner, and is no longer not read, when the retried read is refused', () => {
+      it('shows its failed state again, with its Retry and focus on it, when the retried read is refused', () => {
         const first = line(RULES);
         mount(DashboardComponent);
         fail(first, 'unavailable');
@@ -1621,9 +1621,9 @@ describe("A period's read that fails at its listener (#564)", () => {
         expectReadOut();
         fail(second, 'permission-denied');
 
-        expect(card().querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
-        expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
-        expect(page().billsNotRead()).withContext('bills not read').toBeFalse();
+        expectFailedCard();
+        expect(page().billsNotRead()).withContext('bills not read').toBeTrue();
+        expect(document.activeElement).withContext('focus').toBe(host().querySelector(CARD_RETRY));
       });
 
       it('shows its failed state again, offering Reload page, when the retried read ends as the client shuts down', () => {
@@ -1824,7 +1824,7 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(document.activeElement).withContext('focus').toBe(host().querySelector(CARD_RETRY));
       });
 
-      it('leaves no spinner, and is no longer not read, when the retried read is refused', () => {
+      it('shows its failed state again, with its Retry and focus on it, when the retried read is refused', () => {
         const first = line(BUDGETS);
         mount(DashboardComponent);
         fail(first, 'unavailable');
@@ -1834,9 +1834,9 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(card()!.querySelector('app-loading-spinner')).withContext('the spinner, while the retried read is out').not.toBeNull();
         fail(second, 'permission-denied');
 
-        expect(host().querySelector('app-budget-progress app-loading-spinner')).withContext('the spinner').toBeNull();
-        expect(host().querySelector('app-budget-progress app-load-failed')).withContext('the failed state').toBeNull();
-        expect(page().budgetsNotRead()).withContext('budgets not read').toBeFalse();
+        expectFailedCard();
+        expect(page().budgetsNotRead()).withContext('budgets not read').toBeTrue();
+        expect(document.activeElement).withContext('focus').toBe(host().querySelector(CARD_RETRY));
       });
 
       it('shows its failed state again, offering Reload page, when the retried read ends as the client shuts down', () => {
@@ -2104,51 +2104,49 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(published().budgets.length).withContext('budgets published').toBe(1);
       });
 
-      it("publishes nothing when the bills' Retry is refused, as a sign-out under way refuses it, though the card's spinner is gone", () => {
+      it("publishes nothing when the bills' Retry is refused, as a sign-out under way refuses it, and once after the Retry the card still offers", () => {
         const period = line(thisMonth(), failingListener<unknown>(lunch()));
         const first = line(RULES);
         mount(DashboardComponent);
         fail(first, 'unavailable');
         const second = line(RULES);
         press('app-upcoming-bills .load-failed-retry');
-        publish().calls.reset();
 
         fail(second, 'permission-denied');
         period.emit(lunch());
         settle();
 
         expect(host().querySelector('app-upcoming-bills app-loading-spinner')).withContext("the card's spinner").toBeNull();
-        expect(host().querySelector('app-upcoming-bills app-load-failed')).withContext("the card's failed state").toBeNull();
+        expect(host().querySelector('app-upcoming-bills app-load-failed')).withContext("the card's failed state").not.toBeNull();
         expect(publish()).withContext('publishes, of bills nobody read').not.toHaveBeenCalled();
         const third = line(RULES);
 
-        page().retryBills();
+        press('app-upcoming-bills .load-failed-retry');
         third.emit([]);
         settle();
 
-        expect(publish()).withContext('publishes, once the bills answered').toHaveBeenCalled();
+        expect(publish()).withContext('publishes, once the bills answered').toHaveBeenCalledTimes(1);
         expect(published().upcoming).withContext('bills published').toEqual([]);
       });
 
-      it("publishes nothing when the budgets' Retry is refused, though the card's spinner is gone", () => {
+      it("publishes nothing when the budgets' Retry is refused, and once after the Retry the card still offers", () => {
         const period = line(thisMonth(), failingListener<unknown>(lunch()));
         const first = line(BUDGETS);
         mount(DashboardComponent);
         fail(first, 'unavailable');
         const second = line(BUDGETS);
         press('app-budget-progress .load-failed-retry');
-        publish().calls.reset();
 
         fail(second, 'permission-denied');
         period.emit(lunch());
         settle();
 
         expect(host().querySelector('app-budget-progress app-loading-spinner')).withContext("the card's spinner").toBeNull();
-        expect(host().querySelector('app-budget-progress app-load-failed')).withContext("the card's failed state").toBeNull();
+        expect(host().querySelector('app-budget-progress app-load-failed')).withContext("the card's failed state").not.toBeNull();
         expect(publish()).withContext('publishes, of budgets nobody read').not.toHaveBeenCalled();
         const third = line(BUDGETS);
 
-        page().retryBudgets();
+        press('app-budget-progress .load-failed-retry');
         third.emit([createBudget({ id: 'books', name: 'Books' })]);
         settle();
 
@@ -2473,7 +2471,7 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(document.activeElement).withContext('focus').toBe(host().querySelector(NOTE_RETRY));
       });
 
-      it('drops the note quietly when the retried read is refused', async () => {
+      it('keeps the note, with its Retry and focus on it, when the retried read is refused', async () => {
         const first = line(GOALS);
         mount(DashboardComponent);
         fail(first, 'unavailable');
@@ -2483,7 +2481,8 @@ describe("A period's read that fails at its listener (#564)", () => {
         press(NOTE_RETRY);
         fail(second, 'permission-denied');
 
-        expect(note()).withContext('the note').toBeNull();
+        expect(sentence()).withContext('the sentence').toBe(say('ai.goalsLeftOut'));
+        expect(document.activeElement).withContext('focus').toBe(host().querySelector(NOTE_RETRY));
       });
 
       it('offers Reload page in the note when the retried read ends as the client shuts down', async () => {
@@ -2534,7 +2533,7 @@ describe("A period's read that fails at its listener (#564)", () => {
         });
       }
 
-      it('is no longer not read when the retried goals read is refused', () => {
+      it('stands failed again, and still not read, when the retried goals read is refused', () => {
         const first = line(GOALS);
         mount(DashboardComponent);
         fail(first, 'unavailable');
@@ -2544,8 +2543,8 @@ describe("A period's read that fails at its listener (#564)", () => {
         settle();
         fail(second, 'permission-denied');
 
-        expect(page().goalsNotRead()).withContext('goals not read').toBeFalse();
-        expect(page().goalsReadFailed()).withContext('goals read failed').toBeFalse();
+        expect(page().goalsNotRead()).withContext('goals not read').toBeTrue();
+        expect(page().goalsReadFailed()).withContext('goals read failed').toBeTrue();
       });
 
       it('stands failed again when the retried goals read ends as the client shuts down', () => {
