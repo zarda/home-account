@@ -2792,6 +2792,28 @@ announced as it arrives, and its button names that span with
 what would be retried is heard with it. The failed state stands in place
 of the page's content, so no empty state and no figure of zero is read
 beside it ([ADR 0214](ADR/0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md)).
+The dashboard's Upcoming Bills and Budget Progress, the note that heads AI
+Insights when its summary leaves goals or budgets out, and Monthly's
+sentence for last year's figures are the same component, so each is an
+alert with a described button
+([ADR 0253](ADR/0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md)).
+
+**Once the client has shut down the button is *Reload page*, or there is
+none.** No read can answer then, so the button's name is *Reload page*,
+still described by the sentence, and a press reloads. In the native app
+there is no page to reload: no button is drawn, and the alert goes on to
+say *Close the app and open it again.* The sentence is then the place a
+page's hand-off lands, `load-failed-landing`, with `tabindex="-1"`:
+focusable from code, out of the tab order. The household's failed notice
+is one button whose name changes under the reader, so focus on it stays;
+the transaction list's and its totals' rows swap one button for another
+([page-states.md](page-states.md#a-client-that-shut-down),
+[ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md)).
+
+**A card whose read is out again shows a spinner, not an empty state.**
+After a *Retry* on Upcoming Bills or Budget Progress the card draws a
+small spinner until the read answers; its name is the generic
+`common.loading`.
 
 **Focus is handed on after Retry.** A press on *Retry* removes the button
 as the read opens. Once the read lands the page hands focus, through
@@ -2807,7 +2829,13 @@ where the table runs past its container, the container is a scroll region,
 the body's first control, and takes focus; where the table fits, the
 container is no tab stop, the body has no control, and focus goes to the
 tab's label (*A region that scrolls takes focus, a name and its keys*;
-[page-states.md](page-states.md#retry-and-focus)).
+[page-states.md](page-states.md#retry-and-focus)). The dashboard's cards
+hand it on too: Upcoming Bills to its first row, Budget Progress to
+*Manage*, or, when the answer holds no budget and the card leaves, to the
+next card's menu or *Customize*; the AI note to the card's refresh button,
+or its heading while refresh is disabled. Monthly's own *Retry* for last
+year's figures hands it to the table's scroll region or the tab's label,
+by the same rule ([dashboard.md](dashboard.md#failed-and-not-read)).
 
 **Offline is a status region that is always there.** The shell's
 `p.offline-line` carries `role="status"` and is in the page online and
@@ -2816,6 +2844,32 @@ screen reader already knows and their leaving is heard too. Its icon is
 hidden from a screen reader. `/household` keeps a status line of its own,
 and `/ai`'s line about queued images is a status region
 ([ADR 0215](ADR/0215-the-shell-says-offline-once-and-a-save-that-waits-says-so-and-may-be-closed.md), [pwa.md](pwa.md#the-shells-offline-line)).
+*You're offline* is heard once on `/household`: the page's line says only
+that household changes need a connection, and the shell's line there
+leaves out its promise of a save. The shell's words change inside the same
+region when a navigation is made while offline
+([ADR 0254](ADR/0254-the-shell-promises-a-saved-change-only-where-one-can-be-saved.md)).
+
+**Rows that stopped updating are said in a second status region, and its
+button is outside it.** The shell's `p.stale-line` carries `role="status"`
+and is always in the page, empty until a live read that had answered
+stops, so *Some of what's shown may be out of date.* arrives in a region
+the screen reader already knows. Its icon is hidden. *Refresh* stands
+outside the region, so the announcement is the sentence alone, and names
+the sentence with `aria-describedby`. While a refresh is out the button
+carries `aria-busy` and `aria-disabled` and a press asks for nothing; it
+is never `disabled`, so it keeps the focus it holds. A spinner stands in
+its icon's slot for as long, hidden from a screen reader and without
+Material's `tabindex`, and the button is no wider or taller for it; a fade
+was not used, since `opacity:check` passes part strength only on a
+natively disabled control. A refresh that failed changes the sentence in
+place. Offline the region is empty, so the same thing is not said twice.
+When the button leaves while it holds focus, as the mark clears, the
+connection goes or, on a device, the client shuts down, focus goes to the
+page's `h1` without the page scrolling up to it, and focus the reader had
+put elsewhere stays there
+([page-states.md](page-states.md#stale),
+[ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
 
 **A save that waits keeps its button, and says so once.** On the budget
 form, the transaction form and the feedback dialog the submit button is
@@ -4124,9 +4178,18 @@ so 11 are left, four of them drag states.
   description, the labels); `failed-reads.spec.ts` (where focus lands
   after each *Retry*, on Reports' Analysis tab on its table's button, on
   the Monthly tab by whether its table scrolls, and back on *Retry* when
-  the read fails again);
+  the read fails again; the same for the dashboard's three cards and for
+  Monthly's comparison; and focus on *Reload page*, or on the sentence on
+  a device, when a retried read finds the client gone);
+  `load-failed.component.spec.ts`, *once the client has shut down* (the
+  button's name, the device's alert and landing, axe);
   `offline-line.component.spec.ts` and `main-layout.component.spec.ts`
-  (the region, empty online and filled offline, first in the scroller);
+  (the region, empty online and filled offline, first in the scroller,
+  and its words by route);
+  `stale-line.component.spec.ts` (the region, the button outside it and
+  described by it, `aria-busy`, the spinner's slot, focus to the heading
+  without a scroll, axe in both schemes) and
+  `focus-when-rendered.spec.ts`, *prevent scroll*;
   `pending-save.spec.ts` and the *a save that waits for a connection*
   describes of the three forms (the button's name, `aria-busy`, not
   disabled, focus still on it, one announcement);
@@ -4823,16 +4886,30 @@ and opened at the window's corner
 - **The Spending Patterns tab's failed state has no heading.** It was an
   empty state with an `h2`; as `app-load-failed` it is an alert and a
   button, as every other failed state is.
-- **A read that failed after it answered says nothing.** The rows shown
-  stay, with no word that they may be stale
-  ([ADR 0214](ADR/0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md)).
+- **A read that failed after it answered is said once, for the whole
+  app.** The shell's line does not say which rows are old, and a refusal
+  or an abort still says nothing
+  ([ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
+- **Focus can fall to the document when the client shuts down under a
+  focused *Retry*:** on the transaction list's three failed rows and the
+  period totals' two, where *Reload page* is another button, and in the
+  native app on any `app-load-failed`, whose button is removed
+  ([ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md)).
+- **The transaction list's alert in the native app runs two sentences
+  together,** *Couldn't load transactions Close the app and open it
+  again.*, the first having no stop of its own.
+- **The cards' spinners are named `common.loading`,** not by what loads,
+  and Upcoming Bills has no loading state before its first answer.
+- **Focus after Monthly's own Retry can land on the tab's label** when the
+  returning column is what makes the table scroll.
 - **`/search-history` after the last answer is deleted** hands focus to
   the empty state's region, not to its *Open Smart Search* button.
 - **The forms that hand their write to their page** (goal, recurring,
   category) close at once and say nothing of a save that waits beyond the
   shell's line.
-- **Not heard.** What a screen reader says as the offline line arrives,
-  as a failed state replaces a spinner, or on a held control was not
+- **Not heard.** What a screen reader says as the offline line or the
+  stale line arrives, as a failed state replaces a spinner, or on a held
+  control was not
   listened to; the roles, names and descriptions were read in the DOM.
 
 ### Colour, motion and layout

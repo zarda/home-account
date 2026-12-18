@@ -129,8 +129,11 @@ goal-scoped smart-search answer's "view transactions" — see
   bar clamps at 100% while the printed percentage keeps counting —
   overshooting a savings target is success, not overflow. `getGoals()` is
   the goals' live read, which the tab and other pages subscribe. A listener
-  that stops ends it as a completion for each of them, the list as it last
-  stood and
+  that fails after it answered is held open under the shell's stale mark
+  and ends nothing
+  ([ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
+  One that stops before it answered, or on a refusal or an abort, ends it
+  as a completion for each of them, the list as it last stood and
   `isLoading` lowered, quietly on a shutdown (`aborted`) or a refusal and with
   one `[Goals]` warning otherwise, so the tab's spinner comes down even when
   the read ends before its first list, and the next call opens a new
@@ -143,7 +146,10 @@ goal-scoped smart-search answer's "view transactions" — see
   section (names, saved/target in the base currency, percent saved — no
   raw transactions), so insights can speak to pacing. "Saved" is the full
   progress, manual plus linked. A contribution or a link changes the
-  summary's cache key, so a fresh summary follows either.
+  summary's cache key, so a fresh summary follows either. When the
+  dashboard's goals read failed before it answered and no goal is held,
+  the summary is written without them and the card says so, with a
+  *Retry* ([dashboard.md](dashboard.md#failed-and-not-read)).
 - **The transaction form** carries the goal picker (add and edit) — see
   "Linked transactions" above.
 

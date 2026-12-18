@@ -879,6 +879,21 @@ listener. An eighth that builds the real one must provide the token too.
 `page-reload.spec.ts` hands the factory a fake location, and never calls the
 function the root injector resolves.
 
+**A second door to the same reload: *Reload page*.** Once the Firestore
+client has shut down, every failed state and the shell's stale line offer
+a button that calls `ClientGoneService.reload()`, which is `PAGE_RELOAD`
+([page-states.md](page-states.md#a-client-that-shut-down),
+[ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md)).
+**Any spec that marks the client gone and can press that button provides
+a double**, a spy where the press is the point and `null` to stand for a
+device: `client-gone.service.spec.ts`, `load-failed.component.spec.ts`,
+`stale-line.component.spec.ts`, the transaction list's, the transactions
+page's, the Patterns tab's and Monthly's specs, `failed-reads.spec.ts`
+and `failed-reads.smoke.spec.ts`. `household.component.spec.ts` stands a
+double of `ClientGoneService` itself in its place. A spec that only mounts
+a failed state on a running client needs neither: reading
+`ClientGoneService` builds no Firestore client, and nothing there reloads.
+
 ### Under zone.js, `window` never hears a ZoneAwarePromise rejection
 
 Karma runs in **zone mode** here: `src/test-main.ts`, the copy of the karma
@@ -966,7 +981,11 @@ that ends quietly: a stand-in listener (`failingListener`, in
 `NgZone.run`, as AngularFire does, the service's own line is held through
 `quietConsole`, and nothing reaches `NgZone.onError`. That a listener was
 let go is read off its stand-in's subject, whose `observed` turns false
-(`household-ledger.service.spec.ts`). On
+(`household-ledger.service.spec.ts`). Those describes hold the stops that
+still end a read: one before its first answer, a refusal and an abort. A
+failure after the answer ends nothing now, and each of those services has
+a second describe for it, *a read held through a late stop*
+([below](#a-read-that-fails-at-its-listener)). On
 the emulators the stop is real: a case `terminate()`s a client of its own,
 deleted in `afterEach`
 ([emulator-blind-spots.md](emulator-blind-spots.md#a-firestore-that-shuts-down-under-a-page-557),
@@ -1006,6 +1025,24 @@ Called with rows it emits them as it opens; called with none it opens
 silent, which is a read that has not answered. `emit` and `fail` throw
 until something has subscribed.
 
+**A read held through a late stop.** `expectHeldThroughALateStop()`, in
+`core/services/testing/held-read.ts`, drives one read a service holds in
+`StaleReadsService.hold` over two failing listeners
+([page-states.md](page-states.md#stale),
+[ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
+It is handed the `subscribeToCollection` spy, the service's read, the
+first rows and newer ones, the owner and the read's words as the warning
+names them, and optionally the service's signal. It answers, fails the
+listener with `unavailable`, and expects that the subscriber heard neither
+an error nor a completion, the signal kept the very value it held, the
+stop was warned of once under the owner's name and marked, and nothing
+reached `NgZone.onError`; then calls `refresh()` and expects a second
+listener, whose answer clears the mark. Each of the nine services that
+hold a read has a describe *a read held through a late stop* built on it.
+**A service that wraps a new live read adds one case there.** The hold
+itself, its refresh and the 15-second bound are
+`stale-reads.service.spec.ts`'s.
+
 **The pages, over real services.** `src/app/failed-reads.spec.ts` mounts
 each page over its real service and `MockFirestoreService`, with
 `subscribeToCollection` spied and answered by path: a listener lined up
@@ -1020,7 +1057,12 @@ the two kinds of surface:
   an answer, nothing of a failure on `aborted` and `permission-denied`,
   the rows kept on a failure after an answer, a second listener opened by
   *Retry* with focus on the first control of what loaded, and focus back
-  on *Retry* when the second read fails. The surfaces that name another door
+  on *Retry* when the second read fails. Two more hold a client that goes
+  under a retry: *offers Reload page, with focus on it, when the retried
+  read finds the client gone, and the reload opens no listener*, and, with
+  `PAGE_RELOAD` null, *hands focus to the sentence, which says to open the
+  app again, when the retried read finds the client gone on a device*. The
+  surfaces that name another door
   onto the same rows (`otherDoor`) add two cases: the rows that door
   already read shown in place of the failed state, and nothing said when
   that door's listener fails after the surface's own answered.
@@ -1034,7 +1076,18 @@ the two kinds of surface:
   control of the body it loaded. On the Monthly tab it is read at two
   widths of the page, 320px, where the table's scroll region takes focus,
   and 1100px, where the table fits and the tab's label does
-  ([page-states.md](page-states.md#retry-and-focus)).
+  ([page-states.md](page-states.md#retry-and-focus)). Under Reports,
+  *in its comparison with last year (#640)* fails the prior-year read
+  alone: the sentence and its own *Retry* under *Monthly Details*, an
+  account with no rows a year ago read as before, silence over a refusal
+  and an abort, the comparison kept on a failure after an answer, and
+  focus at both widths. Under the dashboard, seven describes hold what
+  [ADR 0253](ADR/0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md)
+  decided: the Upcoming Bills and Budget Progress cards, the period's
+  *Retry*, the weekly recap, what is published to the widget (a spy on
+  `WidgetSnapshotService.publish`, from a cold open through a failure, a
+  held *Retry*, a refusal and a mend), the AI Insights note, and the goals
+  read ([dashboard.md](dashboard.md#failed-and-not-read)).
 
 A new surface is one row of the first table: its component, its
 collection, its sentence's key and a row to look for.
@@ -1044,15 +1097,43 @@ unit spec over a real SDK client of its own whose host is a closed local
 port: it reads the signal false before anything stops, true once a
 terminated client ends an open listener or refuses a new one, and a
 listener opened after that failing at once with `failed-precondition`.
+It also holds the two one-shot reads that refuse there, `getPage` and
+`countDocuments`: each rejects on a client known gone and asks the SDK for
+nothing (a query the SDK would refuse as malformed rejects with the
+shutdown's refusal instead), is still handed to the SDK on a running
+client, and leaves the flag down over a `failed-precondition` of its own.
+`client-gone.service.spec.ts` holds the flag and the reload, and
+`period-totals.service.spec.ts`, *PeriodTotalsService over the real
+FirestoreService, on a client that shut down*, the totals reaching
+*unavailable* at once.
 
-**On the emulators.** `failed-reads.smoke.spec.ts` has four cases, each
-on a client of its own that `afterEach` deletes: the budgets page on a
-client terminated after its first load, the goals page on a client whose
-shutdown ended an open listener, the dashboard on a terminated client
-with no summary of zeros, chart or insights, and the budgets page left on
-its empty state, with no failed state, when the rules refuse its read. A
-terminated client takes no further call, so no case here presses *Retry*
-to a success; `failed-reads.spec.ts` holds that.
+**On the emulators.** `failed-reads.smoke.spec.ts` has eight cases, each
+on a client of its own that `afterEach` deletes, and each with a
+`PAGE_RELOAD` spy:
+
+- **Four on a terminated client:** the budgets page on a client terminated
+  after its first load, the goals page on a client whose shutdown ended an
+  open listener, the dashboard with no summary of zeros, chart or
+  insights, and `/transactions`. Each shows its failed state with *Reload
+  page* and no *Retry*, and a press reaches the spy once. A terminated
+  client takes no further call and cannot be brought back, so nothing is
+  retried there.
+- **Three on a client that runs, with a failure the case makes.** The
+  emulator has no way to end one listener of a healthy client with
+  `unavailable`, so the case stands between the service and the SDK for
+  the reads it names (`tapReads`) and fails those alone; every other read,
+  and every later open of the named ones, is the SDK's own. *keeps the
+  budgets shown when their listener stops after it answered, says so in
+  the shell, and a Refresh brings a budget added since* reads the budgets
+  from the emulator, fails that listener, adds a budget on the server and
+  presses *Refresh*, which opens a real listener. *says the forecast is
+  loading, then that it could not be loaded when its first read fails,
+  and draws it after a Retry* and *says the comparison with last year
+  could not be loaded when its first read fails, beside the months it
+  has, and compares after a Retry* each press *Retry* to a success over
+  seeded rows.
+- **One refusal:** the budgets page left on its empty state, with no
+  failed state, when the rules refuse its read.
 
 ### The other page states
 
@@ -1068,6 +1149,19 @@ to a success; `failed-reads.spec.ts` holds that.
   scroller, one `p.offline-line[role="status"]` in it, and not shown
   while online
   ([ADR 0215](ADR/0215-the-shell-says-offline-once-and-a-save-that-waits-says-so-and-may-be-closed.md)).
+  `page-states.smoke.spec.ts`'s offline case reads the line's words
+  exactly: `shell.offline` on `/budgets`, `shell.offlineNoSave` after a
+  move to `/household` made while offline, and `shell.offline` again back
+  on `/budgets`. The smoke lane serves keys, so the sentences themselves
+  are counted by `offline-line.component.spec.ts` and
+  `household.component.spec.ts`
+  ([ADR 0254](ADR/0254-the-shell-promises-a-saved-change-only-where-one-can-be-saved.md)).
+- **Stale.** The same walk reads the stale line on every route
+  (`expectStaleLineSilent`): `app-stale-line` straight after the offline
+  line and before the routed page, one `p.stale-line[role="status"]` in
+  it, empty, with no button, no shown class and no height while nothing
+  is marked. The line speaking is `stale-line.component.spec.ts`'s and
+  the stale case of `failed-reads.smoke.spec.ts`'s.
 - **A new account, at zero and waiting.** `page-states.smoke.spec.ts`
   has four cases on an anonymous account that holds nothing: the
   none-yet words on `/transactions`, a row once one is written and

@@ -567,7 +567,33 @@ a listener opened afterwards would neither answer nor fail. Once
 with `failed-precondition` before they ask the SDK, so a page shows its
 failed state ([page-states.md](page-states.md#a-client-that-shut-down),
 [ADR 0214](ADR/0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md)).
-The one-shot reads in the registry above are not guarded that way.
+The flag itself is kept by `ClientGoneService`, which a failed state reads
+to offer *Reload page* in place of *Retry*.
+
+**Two one-shot reads refuse there too: `getPage` and `countDocuments`.**
+The transaction list reads its pages with the first and its totals count
+with the second, so on a gone client `/transactions` shows its failed row
+and the totals reach *unavailable*, where a read the SDK never answered
+would have left both waiting. Each rejects with the listeners'
+`failed-precondition` before it asks the SDK. Neither ever **sets** the
+flag: a `failed-precondition` the SDK answers a query with can mean a
+missing index, which no reload mends
+([ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md)).
+The one-shot reads in the registry above, `getCollection`,
+`getCollectionFromServer` and `getDocument` among them, are not guarded
+that way, and neither is any write.
+
+**A live read that fails after it answered is held, not ended.** The
+services wrap their listeners in `StaleReadsService.hold`: a late failure
+marks the read, keeps the subscription open and is said once in the
+shell, and *Refresh* opens the listener again on the same subscription. A
+stop before the answer, a refusal and an abort pass through as they did.
+So a deliberate live reader still paints stale-then-correct, and now also
+says when the correcting has stopped
+([page-states.md](page-states.md#stale),
+[ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
+A caller that takes one answer from a held read leaves no mark behind:
+unsubscribing clears it.
 
 ## Summary
 

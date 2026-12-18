@@ -381,15 +381,22 @@ before the label, whose text is the name alone*.
 
 The tab, *Spending Patterns* in the strip, reads its window through
 `InsightsService`, which the tab provides. A window read that has answered
-and then stops on a shutdown (`aborted`) or a refusal keeps the patterns it
-showed, as the dashboard's period reads do. Before, the tab traded them for
-*Could not load your insights*, whose *Try again* opened a read on the shut
-client that never answers. A read that never answered, or one that fails
-another way, still fails the tab. `insights.service.spec.ts` holds both:
-*keeps the patterns it showed when its window read stops on a shutdown or a
-refusal, and fails only a read that never answered* and *fails a read that
-answered when it then fails in a way other than a shutdown or a refusal*
-([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)).
+keeps the patterns it showed whatever stops it later, as the dashboard's
+period reads do. A shutdown (`aborted`) or a refusal arrives at the
+service and is let go without a word. Any other failure never arrives:
+the read is held open by `StaleReadsService`, and the shell's line says
+that some of what is shown may be out of date, with **Refresh**
+([page-states.md](page-states.md#stale)). Only a read that never answered
+fails the tab. Before, a shutdown traded the patterns for *Could not load
+your insights*, whose *Try again* opened a read on the shut client that
+never answers, and any other late failure failed the tab though it had
+answered. `insights.service.spec.ts` holds both: *keeps the patterns it
+showed when its window read stops on a shutdown or a refusal, and fails
+only a read that never answered* and *keeps the patterns of a read that
+answered whatever error then reaches it, a late failure being held under
+the stale mark*
+([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md),
+[ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
 
 **The failed state.** A failed tab draws the shared `app-load-failed`
 ([page-states.md](page-states.md#failed)) with the tab's own words: the
@@ -413,19 +420,32 @@ known gone, and the service reads it:
   its cards and `needsReload` stays false.
 - With `needsReload` true the tab draws `insights.clientGoneTitle`, *This
   page lost its connection to your data. Reload to carry on.*, with
-  *Reload page* (`insights.reload`), which calls `PAGE_RELOAD`
-  (`core/services/page-reload.ts`).
+  *Reload page*. The button and its words are `app-load-failed`'s own on a
+  gone client, `common.reloadPage`, and the press goes through
+  `ClientGoneService.reload()` to `PAGE_RELOAD`
+  (`core/services/page-reload.ts`); the tab passes no label.
 - On a device that token is null, the app having no page to reload. The tab
   then draws `insights.clientGoneReopen`, *This page lost its connection to
   your data. Close the app and open it again.*, with no button. An ordinary
   failure there still offers *Try again*.
+- **The banner's refresh, over cards that loaded before the shutdown,**
+  reloads too (#638). A refresh there would open nothing and clear the
+  cards, so once `ClientGoneService.gone` is true the banner's button is
+  an icon button named *Reload page* (`common.reloadPage`) that reloads,
+  and on a device it is not drawn; the cards stay either way.
 
 Every other page's live read on a gone client ends at once too, at
-`FirestoreService`, and shows that page's own failed state with *Retry*;
-the tab is the one place that knows a reload is what helps.
+`FirestoreService`, and every failed state in the app now offers *Reload
+page* there as this tab does
+([page-states.md](page-states.md#a-client-that-shut-down),
+[ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md)).
 `insights.service.spec.ts`, *a load after the client shut down*, and
 `insights-tab.component.spec.ts`, *when the window could not be read*, hold
-it, in en, ja and tc; journey 143 in [e2e.md](e2e.md) reads it after a real
+it, in en, ja and tc, the banner's cases among them (*turns the banner's
+refresh into a reload on a tab that had loaded before the shutdown, since a
+refresh would only clear its cards* and, on a device, *draws no button in
+the banner of a tab that had loaded before the shutdown, and keeps its
+cards*); journey 143 in [e2e.md](e2e.md) reads the tab after a real
 shutdown
 ([ADR 0214](ADR/0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md)).
 
@@ -450,16 +470,21 @@ reader.
 - **A read that stops after answering keeps the chips.** One that ends on a
   shutdown (`aborted`, as when the site's storage is cleared under the open
   page) or a refusal (the sign-in it was opened under has ended) keeps what
-  it answered, as the dashboard's period reads do; any other failure clears
-  them
-  ([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)).
+  it answered, as the dashboard's period reads do. Any other failure after
+  the answer is held under the stale mark and keeps them too; a failure
+  before the answer leaves no chips
+  ([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md),
+  [ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
 
 `insight-chips.service.spec.ts` holds both: *leaves out the rows the page
 hides while their delete waits, and counts them again on Undo*, *folds last
 month from the six months it reads, with no live read of last month of its
 own*, *keeps the chips it found when its read stops on a shutdown or a
-refusal* and *finds no chips, and stops loading, when its read stops on a
-shutdown or a refusal before it answered*; and *folds last month from the
+refusal*, *finds no chips, and stops loading, when its read stops on a
+shutdown or a refusal before it answered*, *keeps the chips of a read that
+answered whatever error then reaches it, a late failure being held under
+the stale mark* and *finds no chips, and stops loading, when its read fails
+before it answered*; and *folds last month from the
 six months the chips read to the totals its own live read answers, at each
 bound and for each kind of row* holds the fold to the totals that
 `getPeriodCategoryTotals`, the read it replaced, answers for the same month.

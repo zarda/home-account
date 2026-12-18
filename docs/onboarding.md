@@ -193,7 +193,7 @@ ja and tc, or to a colon for the one sentence that opens a list
 (`insights.gettingStartedBody`). A new empty state adds its keys to those
 lists.
 
-An empty state is one of five states a page can be in;
+An empty state is one of six states a page can be in;
 [page-states.md](page-states.md) has the others, and
 [ADR 0216](ADR/0216-an-empty-state-is-a-sentence-case-title-one-sentence-and-a-button-and-a-new-account-is-not-told-to-adjust-filters-or-welcomed-back.md)
 the reasoning.
