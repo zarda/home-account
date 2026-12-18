@@ -18026,7 +18026,7 @@ a rule names, as they open or after they have answered.
    [ADR 0253](ADR/0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md),
    *Couldn't load upcoming bills* under *Upcoming Bills* and *Couldn't
    load budgets* under *Budget Progress*, each with a *Retry* of its own,
-   where the first card read *No upcoming bills* and the second was not
+   where the first card read *Nothing scheduled* and the second was not
    drawn. Lift the stand-in and press the recent card's *Retry*:
    **Pass:** five rows, focus on the first. Put the stand-in back, reload
    the route, lift it and press the period's *Retry*: **Pass:** every
@@ -20764,7 +20764,7 @@ and *0 bills due in the next 7 days*.
 
 1. **The rules read failed, at 1024 by 768.** **Pass:** under *Upcoming
    Bills*, *Couldn't load upcoming bills* in a `role="alert"` element and
-   a *Retry* described by it; no *No upcoming bills* and no spinner.
+   a *Retry* described by it; no *Nothing scheduled* and no spinner.
    Budget Progress, the totals and the recent rows are drawn. The recap
    keeps *2 budgets over their thresholds* and has no line on bills.
    Focus is on the page's heading, and the console holds one warning,
@@ -20890,7 +20890,7 @@ has shut down; reload the page to read again.*, and one error,
 Not read: the *Spending Patterns* tab, which is journey 143's and was not
 opened here, the router keeping the tab `/reports` had; Reports' other
 tabs one by one; the stale line's *Reload page*, which is journey 186's
-step 8; and the native app, where there is no page to reload.
+step 10; and the native app, where there is no page to reload.
 
 **What stays in the specs, and why.** `load-failed.component.spec.ts`
 holds the one button and its two names, `client-gone.service.spec.ts`
@@ -21106,9 +21106,9 @@ compared as the page's whole text, before and after.
    under it, inside the box, in each language, 132.3, 110 and 146.7px
    wide and 40px tall, the box 126.6px tall; after a refresh that failed,
    the longer sentence on three lines in English and Traditional Chinese
-   and four in Japanese, *更新できませんでした。表示内容の一部がまだ最新で
-   ない可能性があります。*, the box 153.9 and 181.2px tall; nothing
-   scrolls sideways in any.
+   and four in Japanese,
+   *更新できませんでした。表示内容の一部がまだ最新でない可能性があります。*,
+   the box 153.9 and 181.2px tall; nothing scrolls sideways in any.
 10. **Once the client has gone**, there. With the line standing, delete
     the origin's database, as journey 143 does. **Pass:** the button
     reads *Reload page*, 170.6 by 40px, inside the box, not busy. Enter:

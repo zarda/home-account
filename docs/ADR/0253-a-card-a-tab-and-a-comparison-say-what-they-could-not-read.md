@@ -175,7 +175,7 @@ ai-summary-<period>-<locale>-<grounding>-<provider>-leaves-<what>-<goals>-<budge
 The format changed, so a summary cached under the old key is simply not
 found.
 
-**A stuck *Generating…* was fixed on the way.** A cache hit supersedes a
+**A stuck *Generating insights…* was fixed on the way.** A cache hit supersedes a
 generation still in flight, and the superseded run no longer lowers the
 generating state when it returns. The cache hit now lowers it.
 

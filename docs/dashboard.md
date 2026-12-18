@@ -351,7 +351,7 @@ and name) beside the goals' and the transactions'. A partial summary is
 kept under a key of its own and never served once the missing read has
 answered, even with nothing, and one written before the budgets arrived is
 not served once they have. A cache hit that arrives while a generation is
-in flight lowers *Generating…*, which the superseded run no longer does.
+in flight lowers *Generating insights…*, which the superseded run no longer does.
 
 **The weekly recap** takes `budgetsNotRead` and `billsNotRead` and leaves
 that line out while it is up, a held *Retry* included
