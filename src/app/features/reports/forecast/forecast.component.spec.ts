@@ -489,6 +489,69 @@ describe('ForecastComponent, through its own template', () => {
       expect(component.horizon()).withContext('the horizon').toBe(60);
       expect(el().querySelector('app-load-failed')).withContext('the failed state').not.toBeNull();
     });
+
+    it("hands focus, dropped as the horizon pressed left with the chart, to Retry when the new horizon's read fails", () => {
+      const host = el();
+      document.body.appendChild(host);
+      try {
+        fixture.detectChanges();
+        streams[0].next([occurrenceFor({ amount: 100 })]);
+        fixture.detectChanges();
+        const sixty = horizonButtons()[1];
+        sixty.focus();
+        sixty.click();
+        fixture.detectChanges();
+
+        stop(streams[1], true);
+        TestBed.tick();
+
+        const retry = el().querySelector<HTMLElement>('.load-failed-landing');
+        expect(retry).withContext('the Retry').not.toBeNull();
+        expect(sixty.isConnected).withContext('the horizon pressed, still on the page').toBeFalse();
+        expect(document.activeElement).withContext('focus').toBe(retry);
+      } finally {
+        host.remove();
+      }
+    });
+
+    it("leaves focus where the reader put it when the new horizon's read fails", () => {
+      const host = el();
+      const elsewhere = document.createElement('button');
+      document.body.append(host, elsewhere);
+      try {
+        fixture.detectChanges();
+        streams[0].next([occurrenceFor({ amount: 100 })]);
+        fixture.detectChanges();
+        horizonButtons()[1].click();
+        fixture.detectChanges();
+        elsewhere.focus();
+
+        stop(streams[1], true);
+        TestBed.tick();
+
+        expect(document.activeElement).withContext('focus').toBe(elsewhere);
+      } finally {
+        host.remove();
+        elsewhere.remove();
+      }
+    });
+
+    it('takes no focus for Retry when the first read fails, a failure no press of the reader led to', () => {
+      const host = el();
+      document.body.appendChild(host);
+      try {
+        fixture.detectChanges();
+        (document.activeElement as HTMLElement | null)?.blur();
+
+        stop(streams[0], true);
+        TestBed.tick();
+
+        expect(el().querySelector('.load-failed-landing')).withContext('the Retry').not.toBeNull();
+        expect(document.activeElement).withContext('focus').toBe(document.body);
+      } finally {
+        host.remove();
+      }
+    });
   });
 
   it('offers the empty state, and no chart, when no rule feeds a forecast', () => {
