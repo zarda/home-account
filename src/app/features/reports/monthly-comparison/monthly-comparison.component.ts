@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Input, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, computed, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -14,6 +14,7 @@ import { APP_BREAKPOINTS } from '../../../core/layout/breakpoints';
 
 import { Transaction } from '../../../models';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { StatCardComponent } from '../../../shared/components/stat-card/stat-card.component';
 import { ScrollRegionDirective } from '../../../shared/directives/scroll-region.directive';
 import { CurrencyService } from '../../../core/services/currency.service';
@@ -56,6 +57,7 @@ let nextChartTitleId = 0;
     MatTableModule,
     BaseChartDirective,
     EmptyStateComponent,
+    LoadFailedComponent,
     ScrollRegionDirective,
     LocaleCurrencyPipe,
     LocaleNumberPipe,
@@ -85,6 +87,18 @@ export class MonthlyComparisonComponent {
   @Input() set priorYearTransactions(value: Transaction[]) {
     this._priorYearTransactions.set(value);
   }
+
+  /**
+   * Whether the page's read of the year before failed before it answered
+   * (#640). No rows from it is also what an account with no history a year
+   * ago gives, so the page says which it was: Monthly Details then says the
+   * figures could not be loaded, on a phone too, where the column is never
+   * drawn but the chart's bars for last year are missing all the same.
+   */
+  readonly priorYearFailed = input(false);
+
+  /** The sentence's Retry was pressed: the page reads the year before again. */
+  readonly retryPriorYear = output<void>();
 
   @Input() set dateRange(value: { start: Date; end: Date }) {
     this._dateRange.set(value);

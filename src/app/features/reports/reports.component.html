@@ -88,6 +88,8 @@
             <app-monthly-comparison
               [transactions]="transactions()"
               [priorYearTransactions]="priorYearTransactions()"
+              [priorYearFailed]="priorYearFailed()"
+              (retryPriorYear)="retryPriorYear()"
               [dateRange]="dateRange()"
               [currency]="baseCurrency()"
             />

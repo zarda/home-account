@@ -509,6 +509,7 @@
     "monthlyDetails": "月別詳細",
     "trend": "傾向",
     "yoyChange": "支出（前年同月比）",
+    "priorYearLoadFailed": "比較に使う前年の数値を読み込めませんでした",
     "incomeLastYear": "収入（前年）",
     "expensesLastYear": "支出（前年）",
     "exportData": "データをエクスポート",

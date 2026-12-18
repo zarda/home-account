@@ -509,6 +509,7 @@
     "monthlyDetails": "月度明細",
     "trend": "趨勢",
     "yoyChange": "支出較去年同期",
+    "priorYearLoadFailed": "無法載入用來比較的去年數字",
     "incomeLastYear": "收入（去年）",
     "expensesLastYear": "支出（去年）",
     "exportData": "匯出資料",

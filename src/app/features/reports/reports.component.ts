@@ -53,7 +53,7 @@ import {
 } from '../../core/utils/transaction-aggregation.utils';
 import { addMonths, clampToEndOfToday, yearWindow } from '../../core/utils/transaction-date.utils';
 import { tabIndexFromParam } from '../../core/utils/tab-query-param.utils';
-import { errorCode, isRefused, readFailed } from '../../core/utils/firebase-error.utils';
+import { readFailed } from '../../core/utils/firebase-error.utils';
 import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-rendered';
 import { dialogSize } from '../../core/config/dialog.config';
 
@@ -200,15 +200,25 @@ export class ReportsComponent implements OnInit, OnDestroy {
    * A read that answered and then stops on a shutdown (`aborted`, as when
    * the site's storage is cleared under the open page) or a refusal (the
    * sign-in it was opened under has ended) keeps what it read, as the
-   * dashboard's period reads do. Any other failure, or a stop before the
-   * read answered, is not a page failure either: the comparison has nothing
-   * to compare against, and is empty. The clear before each read is what
-   * keeps a read that never answered empty: a stop on a shutdown or a
-   * refusal touches nothing, so before the first answer it leaves the
-   * cleared list as it is, never the window left.
+   * dashboard's period reads do. Any other failure leaves the comparison
+   * with nothing to compare against, and empty; one that came before the
+   * read answered is said in the Monthly tab (`priorYearFailed`). The clear
+   * before each read is what keeps a read that never answered empty: a stop
+   * on a shutdown or a refusal touches nothing, so before the first answer
+   * it leaves the cleared list as it is, never the window left.
    */
   priorYearTransactions = signal<Transaction[]>([]);
   private priorYearSub?: Subscription;
+
+  /**
+   * Whether the read of the year before failed before it answered (#640).
+   * An empty list alone reads as an account with no history a year ago, so
+   * the Monthly tab says the comparison could not be loaded, with a Retry of
+   * its own: the period's Retry is not on screen when the period itself
+   * loaded. A refusal or an abort never sets it, and each load, a period
+   * change included, starts by clearing it.
+   */
+  readonly priorYearFailed = signal(false);
   /**
    * The current window's read, held as priorYearSub is: a reload supersedes it
    * and the page's destroy releases it.
@@ -407,7 +417,8 @@ export class ReportsComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Opens the period's read, and the read of the same window a year back.
+   * Opens the period's read, and the read of the same window a year back
+   * (loadPriorYear).
    * A stop of the period's read before its first answer that is a failure
    * (readFailed) is owned up to, on a first load and on a period change
    * alike; a refusal or an abort is not, and a stop after an answer leaves
@@ -420,19 +431,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
     this.periodFailed.set(false);
     const range = this.dateRange();
 
-    const clampedEnd = clampToEndOfToday(range.end, new Date());
-
-    this.priorYearSub?.unsubscribe();
-    this.priorYearTransactions.set([]);
-    this.priorYearSub = this.transactionService
-      .getTransactionsInRange(addMonths(range.start, -12), addMonths(clampedEnd, -12))
-      .subscribe({
-        next: rows => this.priorYearTransactions.set(rows),
-        error: error => {
-          if (isRefused(error) || errorCode(error) === 'aborted') return;
-          this.priorYearTransactions.set([]);
-        },
-      });
+    this.loadPriorYear();
 
     this.rangeSub?.unsubscribe();
     this.rangeSub = this.transactionService.getByDateRange(range.start, range.end).subscribe({
@@ -448,6 +447,65 @@ export class ReportsComponent implements OnInit, OnDestroy {
         if (!answered && retried) this.focusAfterRetry();
       }
     });
+  }
+
+  /**
+   * Opens the read of the selected window a year back, closing the one
+   * before it. A stop before its first answer that is a failure (readFailed)
+   * is owned up to in the Monthly tab; a refusal or an abort is not.
+   * `retried` marks the read the comparison's own Retry opened, whose landing
+   * hands focus on.
+   */
+  private loadPriorYear(retried = false): void {
+    let answered = false;
+    const range = this.dateRange();
+    const clampedEnd = clampToEndOfToday(range.end, new Date());
+
+    this.priorYearSub?.unsubscribe();
+    this.priorYearTransactions.set([]);
+    this.priorYearFailed.set(false);
+    this.priorYearSub = this.transactionService
+      .getTransactionsInRange(addMonths(range.start, -12), addMonths(clampedEnd, -12))
+      .subscribe({
+        next: rows => {
+          const first = !answered;
+          answered = true;
+          this.priorYearTransactions.set(rows);
+          if (first && retried) this.focusAfterPriorYearRetry();
+        },
+        error: (error: unknown) => {
+          if (readFailed(error)) {
+            this.priorYearTransactions.set([]);
+            this.priorYearFailed.set(!answered);
+          }
+          if (!answered && retried) this.focusAfterPriorYearRetry();
+        },
+      });
+  }
+
+  /** Runs the read of the year before again, alone, on a new listener. */
+  retryPriorYear(): void {
+    this.loadPriorYear(true);
+  }
+
+  /**
+   * Once the read the comparison's Retry opened has landed, focus, dropped
+   * as its sentence left, goes to Monthly Details' table where that is a
+   * scroll region, a tab stop of its own; where the table fits, to the
+   * Monthly tab's label. A read that failed again draws the Retry again, and
+   * focus goes back to it. Focus the reader has put anywhere else stays
+   * there.
+   */
+  private focusAfterPriorYearRetry(): void {
+    focusWhenRendered(
+      this.focus,
+      [
+        'app-monthly-comparison .prior-year-failed .load-failed-landing',
+        'app-monthly-comparison .table-container[tabindex="0"]',
+        '.mat-mdc-tab[aria-selected="true"]',
+      ],
+      { onlyIfDropped: true }
+    );
   }
 
   /** Runs the selected period's reads again, on new listeners, as a period change runs them. */

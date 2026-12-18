@@ -557,6 +557,7 @@
     "monthlyDetails": "Monthly Details",
     "trend": "Trend",
     "yoyChange": "Spending vs last year",
+    "priorYearLoadFailed": "Couldn't load last year's figures to compare with",
     "incomeLastYear": "Income (last year)",
     "expensesLastYear": "Expenses (last year)",
     "exportData": "Export Data",
