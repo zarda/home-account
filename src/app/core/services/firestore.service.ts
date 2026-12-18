@@ -169,8 +169,9 @@ export function aggregateTotalsOf(fields: AggregateFields, data: AggregateTotals
 }
 
 /**
- * What a listener ends with when it is asked of a client known to have shut
- * down: an error carrying the SDK's own code for a terminated client.
+ * What a listener, a page read or a count ends with when it is asked of a
+ * client known to have shut down: an error carrying the SDK's own code for a
+ * terminated client.
  */
 function clientShutDown(): Error {
   return Object.assign(new Error('The Firestore client has shut down; reload the page to read again.'), {
@@ -195,8 +196,9 @@ export class FirestoreService {
    * answers nor fails. So once this is true the four `subscribeTo*` reads
    * no longer ask the SDK and end at once with `failed-precondition`
    * instead, and both shutdowns look the same to every page: its own
-   * failed state, never a spinner. One-shot reads and writes are not
-   * guarded here. It never turns false again: only a reload brings a new
+   * failed state, never a spinner. `getPage` and `countDocuments` refuse the
+   * same way; the other one-shot reads and every write are not guarded
+   * here. It never turns false again: only a reload brings a new
    * client. The flag itself is kept by `ClientGoneService`, which a failed
    * state reads without building this service.
    */
@@ -294,8 +296,15 @@ export class FirestoreService {
    * document snapshots alongside the mapped items so callers can page from
    * exact document cursors — these disambiguate equal orderBy values via the
    * implicit document-ID tiebreaker, which value cursors cannot do.
+   *
+   * On a client known gone it rejects at once with the listeners'
+   * `failed-precondition` and asks the SDK for nothing (#638), so a list
+   * built on it fails where it would spin. A `failed-precondition` the SDK
+   * answers with is passed on and never sets `clientGone`: from a query it
+   * can mean a missing index.
    */
   async getPage<T>(collectionPath: string, options: PageQueryOptions): Promise<PageResult<T>> {
+    if (untracked(this.gone.gone)) throw clientShutDown();
     const collectionRef = collection(this.firestore, collectionPath);
     const constraints: QueryConstraint[] = [];
 
@@ -325,9 +334,12 @@ export class FirestoreService {
 
   /**
    * Count documents matching a query without downloading them
-   * (server-side aggregation, billed as one read per 1000 matches)
+   * (server-side aggregation, billed as one read per 1000 matches). On a
+   * client known gone it rejects at once, as `getPage` does and for the
+   * same reason, and it never sets `clientGone` either.
    */
   async countDocuments(collectionPath: string, options?: QueryOptions): Promise<number> {
+    if (untracked(this.gone.gone)) throw clientShutDown();
     const collectionRef = collection(this.firestore, collectionPath);
     const constraints = this.buildQueryConstraints(options);
     const q = query(collectionRef, ...constraints);

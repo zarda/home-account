@@ -638,6 +638,66 @@ describe('FirestoreService', () => {
       });
     }
 
+    const ONE_SHOT: [string, (over: FirestoreService) => Promise<unknown>][] = [
+      ['getPage', over => over.getPage('users/u1/transactions', {
+        orderBy: [{ field: 'date', direction: 'desc' }],
+        limit: 20
+      })],
+      ['countDocuments', over => over.countDocuments('users/u1/transactions')]
+    ];
+
+    const MALFORMED_ONE_SHOT: [string, (over: FirestoreService) => Promise<unknown>][] = [
+      ['getPage', over => over.getPage('users/u1/transactions', {
+        where: [{ field: 'categoryId', op: 'in', value: [] }],
+        limit: 20
+      })],
+      ['countDocuments', over => over.countDocuments('users/u1/transactions', {
+        where: [{ field: 'categoryId', op: 'in', value: [] }]
+      })]
+    ];
+
+    /** What the read rejected with; a read that answered fails the case. */
+    async function rejection(read: Promise<unknown>): Promise<unknown> {
+      try {
+        await read;
+      } catch (error) {
+        return error;
+      }
+      return fail('the read answered') as never;
+    }
+
+    for (const [name, read] of ONE_SHOT) {
+      it(`rejects ${name} with the refusal on a client known gone`, async () => {
+        const over = await serviceOverGoneClient();
+
+        expect(codeOf(await rejection(read(over)))).toBe('failed-precondition');
+      });
+    }
+
+    for (const [name, read] of MALFORMED_ONE_SHOT) {
+      it(`asks the SDK for nothing when ${name} is asked of a client known gone: a query it would refuse as malformed rejects with the shutdown's refusal`, async () => {
+        const over = await serviceOverGoneClient();
+
+        expect(codeOf(await rejection(read(over)))).toBe('failed-precondition');
+      });
+
+      it(`still hands ${name} to the SDK on a client that is running, which refuses the malformed query itself`, async () => {
+        expect(codeOf(await rejection(read(service)))).toBe('invalid-argument');
+        expect(service.clientGone()).toBeFalse();
+      });
+    }
+
+    for (const [name, read] of ONE_SHOT) {
+      it(`stays false when ${name} is refused with a failed-precondition of its own, which can mean a missing index`, async () => {
+        const over = serviceOverOwnClient();
+        await terminate(client);
+
+        expect(codeOf(await rejection(read(over)))).withContext('what the SDK refused with').toBe('failed-precondition');
+        expect(over.clientGone()).toBeFalse();
+        expect(known().gone()).withContext('the service that keeps the flag').toBeFalse();
+      });
+    }
+
     for (const [name, open] of MALFORMED) {
       it(`stays false when ${name} ends with another code`, async () => {
         const error = await ended(open(service));
