@@ -633,6 +633,19 @@ describe('HouseholdComponent', () => {
         expect(service.connect).not.toHaveBeenCalled();
       });
 
+      it('keeps the button the reader is on when the client goes under it, so focus stays and it reads Reload page', () => {
+        renderUnavailable();
+        const retry = button()!;
+        retry.focus();
+        expect(document.activeElement).withContext('focus, on Retry').toBe(retry);
+
+        clientGoes();
+
+        expect(button()).withContext('the button is the one that was there').toBe(retry);
+        expect(document.activeElement).withContext('focus stays on it').toBe(retry);
+        expect(wordsOf(retry)).toBe('common.reloadPage');
+      });
+
       it('draws no button on a device, and says inside the alert to open the app again', () => {
         client.canReload = false;
         renderUnavailable();

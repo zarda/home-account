@@ -2181,6 +2181,38 @@ describe("TransactionListComponent a first load that failed: its words said at o
       });
     }
 
+    it("keeps an edge row's Reload page inside a 240px row at text size 1.3: en", async () => {
+      const face = "Verdana, 'DejaVu Sans', sans-serif";
+      document.documentElement.style.setProperty('--app-font-scale', '1.3');
+      windowSource.loadError.set(null);
+      await render(false, [banana, apple]);
+      speak('en');
+      host.style.display = 'block';
+      host.style.width = '240px';
+      host.style.fontFamily = face;
+      for (const token of ['--mat-sys-label-large-font', '--mat-sys-body-medium-font']) {
+        host.style.setProperty(token, face);
+      }
+      TestBed.inject(ClientGoneService).mark();
+      windowSource.loadError.set('next');
+      show([banana, apple]);
+
+      try {
+        const row = host.querySelector<HTMLElement>('.edge-row')!;
+        const button = row.querySelector<HTMLButtonElement>('button')!;
+        expect(words(button)).toBe("Couldn't load transactions · Reload page");
+        const bounds = row.getBoundingClientRect();
+        const box = button.getBoundingClientRect();
+        expect(bounds.width).withContext('the row is as wide as its host').toBeLessThanOrEqual(240.5);
+        expect(box.width).withContext('the button is laid out').toBeGreaterThan(0);
+        expect(box.left).withContext('the button starts inside the row').toBeGreaterThanOrEqual(bounds.left - 0.5);
+        expect(box.right).withContext('the button ends inside the row').toBeLessThanOrEqual(bounds.right + 0.5);
+        expect(row.scrollWidth).withContext('the row scrolls sideways').toBeLessThanOrEqual(row.clientWidth);
+      } finally {
+        document.documentElement.style.removeProperty('--app-font-scale');
+      }
+    });
+
     for (const [locale, first, page] of [
       ['en', 'Reload page', "Couldn't load transactions · Reload page"],
       ['ja', 'ページを再読み込み', '取引を読み込めませんでした · ページを再読み込み'],
