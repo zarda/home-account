@@ -20,6 +20,7 @@ import {
   aggregateTotalsOf,
   assertAggregateAsks
 } from './firestore.service';
+import { ClientGoneService } from './client-gone.service';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 
 silenceFirebaseWarnings();
@@ -563,9 +564,21 @@ describe('FirestoreService', () => {
 
     const codeOf = (error: unknown) => (error as { code?: string }).code;
 
+    /** The root service the flag is kept in, for the service most lately built. */
+    const known = () => TestBed.inject(ClientGoneService);
+
     it('is false on a client that is running', () => {
       expect(service.clientGone()).toBeFalse();
       expect(serviceOverOwnClient().clientGone()).toBeFalse();
+      expect(known().gone()).withContext('the service that keeps the flag').toBeFalse();
+    });
+
+    it('is the flag ClientGoneService keeps: marked there, it reads true here', () => {
+      const over = serviceOverOwnClient();
+
+      known().mark();
+
+      expect(over.clientGone()).toBeTrue();
     });
 
     for (const [name, open] of LISTENERS) {
@@ -578,6 +591,7 @@ describe('FirestoreService', () => {
 
         expect(codeOf(await error)).withContext('what the listener ended with').toBe('aborted');
         expect(over.clientGone()).toBeTrue();
+        expect(known().gone()).withContext('the service that keeps the flag').toBeTrue();
       });
 
       it(`turns true when ${name} is opened on a terminated client, and the stream ends with the refusal`, async () => {
@@ -589,6 +603,7 @@ describe('FirestoreService', () => {
 
         expect(codeOf(error)).withContext('what the stream ended with').toBe('failed-precondition');
         expect(over.clientGone()).toBeTrue();
+        expect(known().gone()).withContext('the service that keeps the flag').toBeTrue();
       });
     }
 

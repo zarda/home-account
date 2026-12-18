@@ -1,4 +1,4 @@
-import { Injectable, inject, signal, untracked, EnvironmentInjector, runInInjectionContext } from '@angular/core';
+import { Injectable, inject, untracked, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import {
   Firestore,
   collection,
@@ -40,6 +40,7 @@ import {
 } from '@angular/fire/firestore';
 import { Observable, Subscriber } from 'rxjs';
 import { errorCode } from '../utils/firebase-error.utils';
+import { ClientGoneService } from './client-gone.service';
 
 export interface QueryOptions {
   where?: { field: string; op: WhereFilterOp; value: unknown }[];
@@ -181,7 +182,7 @@ function clientShutDown(): Error {
 export class FirestoreService {
   private firestore = inject(Firestore);
   private injector = inject(EnvironmentInjector);
-  private gone = signal(false);
+  private gone = inject(ClientGoneService);
 
   /**
    * True once this page's Firestore client has shut down, as it does when
@@ -196,9 +197,10 @@ export class FirestoreService {
    * instead, and both shutdowns look the same to every page: its own
    * failed state, never a spinner. One-shot reads and writes are not
    * guarded here. It never turns false again: only a reload brings a new
-   * client.
+   * client. The flag itself is kept by `ClientGoneService`, which a failed
+   * state reads without building this service.
    */
-  readonly clientGone = this.gone.asReadonly();
+  readonly clientGone = this.gone.gone;
 
   /** The collection at `path`, cast to `T` with nothing checked. */
   getCollectionRef<T = DocumentData>(path: string): CollectionReference<T> {
@@ -371,16 +373,16 @@ export class FirestoreService {
     open: (subscriber: Subscriber<T>, stopped: (error: unknown) => void) => () => void
   ): Observable<T> {
     return new Observable<T>((subscriber) => {
-      if (untracked(this.gone)) throw clientShutDown();
+      if (untracked(this.gone.gone)) throw clientShutDown();
       return runInInjectionContext(this.injector, () => {
         try {
           const unsubscribe = open(subscriber, (error) => {
-            if (errorCode(error) === 'aborted') this.gone.set(true);
+            if (errorCode(error) === 'aborted') this.gone.mark();
             subscriber.error(error);
           });
           return () => unsubscribe();
         } catch (error) {
-          if (errorCode(error) === 'failed-precondition') this.gone.set(true);
+          if (errorCode(error) === 'failed-precondition') this.gone.mark();
           throw error;
         }
       });
