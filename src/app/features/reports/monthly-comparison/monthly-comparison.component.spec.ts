@@ -9,6 +9,7 @@ import { Chart } from 'chart.js';
 import { MonthlyComparisonComponent } from './monthly-comparison.component';
 import { Transaction } from '../../../models';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { PAGE_RELOAD } from '../../../core/services/page-reload';
 import { QuickAddService } from '../../../core/services/quick-add.service';
 import { INTL_LOCALES, TranslationService } from '../../../core/services/translation.service';
 import { APP_BREAKPOINTS } from '../../../core/layout/breakpoints';
@@ -621,6 +622,7 @@ describe('MonthlyComparisonComponent, through its own template', () => {
         },
         { provide: LocaleFormatService, useValue: createLocaleFormatStub() },
         { provide: BreakpointObserver, useValue: { observe: () => breakpoint$.asObservable() } },
+        { provide: PAGE_RELOAD, useValue: jasmine.createSpy('reload') },
         provideNoMotion(),
       ],
     }).compileComponents();
@@ -807,6 +809,67 @@ describe('MonthlyComparisonComponent, through its own template', () => {
     expect(headers()).toEqual([
       'common.month', 'common.income', 'common.totalExpenses', 'common.balance',
     ]);
+  });
+
+  describe("when last year's figures could not be loaded (#640)", () => {
+    const failed = () => el().querySelector('.prior-year-failed') as HTMLElement | null;
+
+    function renderFailed(phone: boolean): void {
+      breakpoint$.next(breakpointState(phone));
+      fixture.componentRef.setInput('priorYearFailed', true);
+      render(mockTransactionSet);
+    }
+
+    for (const [where, phone] of [['on a desktop', false], ['on a phone, where the column is never drawn', true]] as const) {
+      it(`says so, with a Retry, under the Monthly Details heading and over the table, ${where}`, () => {
+        renderFailed(phone);
+
+        const content = el().querySelector('.table-card mat-card-content') as HTMLElement;
+        expect(failed()?.parentElement).withContext("the sentence's place").toBe(content);
+        expect(content.firstElementChild).withContext("the card's first line under its heading").toBe(failed());
+        expect(failed()?.nextElementSibling?.classList).withContext('what follows it').toContain('table-container');
+        expect(failed()?.querySelector('[role="alert"]')?.textContent?.trim()).toBe('reports.priorYearLoadFailed');
+        expect(failed()?.querySelector('button')?.textContent).toContain('common.retry');
+        expect(headers()).withContext('the column heads').not.toContain('reports.yoyChange');
+        expect(bodyRows().length).withContext("the period's rows, still drawn").toBe(2);
+      });
+    }
+
+    it('says nothing until it is told the read failed, with a year behind it or without', () => {
+      render(mockTransactionSet);
+      expect(failed()).withContext('with no rows a year ago').toBeNull();
+
+      render(mockTransactionSet, mockPriorYearSet);
+      expect(failed()).withContext('with rows a year ago').toBeNull();
+    });
+
+    it('says nothing in the empty state, where there is no month to compare', () => {
+      fixture.componentRef.setInput('priorYearFailed', true);
+      render([]);
+
+      expect(el().querySelector('app-empty-state')).not.toBeNull();
+      expect(failed()).toBeNull();
+    });
+
+    it('asks the page to read the year before again when its Retry is pressed', () => {
+      const asked = jasmine.createSpy('retryPriorYear');
+      fixture.componentInstance.retryPriorYear.subscribe(asked);
+      renderFailed(false);
+
+      failed()!.querySelector<HTMLButtonElement>('button')!.click();
+
+      expect(asked).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the sentence once the page says the read is no longer failed', () => {
+      renderFailed(false);
+
+      fixture.componentRef.setInput('priorYearFailed', false);
+      render(mockTransactionSet, mockPriorYearSet);
+
+      expect(failed()).toBeNull();
+      expect(headers()).toContain('reports.yoyChange');
+    });
   });
 
   it('reads a rise in expenses as negative while the same rise in income is positive', () => {
@@ -1098,6 +1161,88 @@ describe('MonthlyComparisonComponent, its Monthly Details headers in the three c
 
       const first = (fixture.nativeElement as HTMLElement).querySelector('.monthly-table th[mat-header-cell]');
       expect(first?.textContent?.trim()).toBe(HEADS[locale]);
+    });
+  }
+});
+
+describe("MonthlyComparisonComponent, the sentence for last year's figures in the three catalogs (#640)", () => {
+  const WORDS = {
+    en: "Couldn't load last year's figures to compare with",
+    ja: '比較に使う前年の数値を読み込めませんでした',
+    tc: '無法載入用來比較的去年數字',
+  } as const;
+  const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+
+  afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`reads "${WORDS[locale]}" in ${locale}, and wraps whole with its Retry inside the card in a 320px page at text size 1.3`, async () => {
+      await TestBed.configureTestingModule({
+        imports: [MonthlyComparisonComponent],
+        providers: [
+          provideAppCharts(),
+          {
+            provide: CurrencyService,
+            useValue: {
+              currencies: signal([{ code: 'USD', name: 'US Dollar', symbol: '$' }]),
+              getCurrencyInfo: () => ({ code: 'USD', name: 'US Dollar', symbol: '$' }),
+              convert: (amount: number) => amount,
+              amountInBase: (t: { amount: number; amountInBaseCurrency?: number }) => t.amountInBaseCurrency ?? t.amount,
+              formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}`,
+            },
+          },
+          { provide: TranslationService, useValue: { ...catalogTranslationStub(locale), getIntlLocale: () => INTL_LOCALES[locale] } },
+          { provide: LocaleFormatService, useValue: createLocaleFormatStub() },
+          { provide: BreakpointObserver, useValue: { observe: () => new BehaviorSubject(breakpointState(true)).asObservable() } },
+          { provide: PAGE_RELOAD, useValue: jasmine.createSpy('reload') },
+          provideNoMotion(),
+        ],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(MonthlyComparisonComponent);
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = '288px';
+      host.style.fontFamily = FACE;
+      for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-medium-font', '--mat-sys-label-large-font']) {
+        host.style.setProperty(token, FACE);
+      }
+      document.documentElement.style.setProperty('--app-font-scale', '1.3');
+      document.body.appendChild(host);
+      try {
+        fixture.componentInstance.transactions = mockTransactionSet;
+        fixture.componentInstance.currency = 'USD';
+        fixture.componentInstance.dateRange = { start: new Date(2024, 4, 1), end: new Date(2024, 5, 30) };
+        fixture.componentRef.setInput('priorYearFailed', true);
+        fixture.detectChanges();
+
+        const alert = host.querySelector('.prior-year-failed [role="alert"]') as HTMLElement;
+        const button = host.querySelector('.prior-year-failed button') as HTMLElement;
+        const card = (host.querySelector('.table-card mat-card-content') as HTMLElement).getBoundingClientRect();
+        expect(alert.textContent?.trim()).toBe(WORDS[locale]);
+        expect(getComputedStyle(alert).fontFamily).withContext('the face pinned').toContain('Verdana');
+        expect(alert.scrollWidth).withContext('the sentence, clipped sideways').toBeLessThanOrEqual(alert.clientWidth);
+        for (const [name, box] of [['the sentence', alert.getBoundingClientRect()], ['the Retry', button.getBoundingClientRect()]] as const) {
+          expect(box.left).withContext(`${name}, inside the card's start`).toBeGreaterThanOrEqual(card.left - 0.5);
+          expect(box.right).withContext(`${name}, inside the card's end`).toBeLessThanOrEqual(card.right + 0.5);
+        }
+        const text = alert.firstChild as Text;
+        const words = WORDS[locale];
+        let at = 0;
+        for (const word of words.split(' ')) {
+          const start = text.data.indexOf(word, at);
+          const range = document.createRange();
+          range.setStart(text, start);
+          range.setEnd(text, start + word.length);
+          const tops = new Set(Array.from(range.getClientRects()).map(rect => Math.round(rect.top)));
+          if (locale === 'en') expect(tops.size).withContext(`lines "${word}" stands on`).toBe(1);
+          at = start + word.length;
+        }
+        expect(button.getBoundingClientRect().top)
+          .withContext('the Retry, below the sentence')
+          .toBeGreaterThanOrEqual(alert.getBoundingClientRect().bottom - 0.5);
+      } finally {
+        host.remove();
+      }
     });
   }
 });

@@ -1,5 +1,6 @@
 import { Type, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Timestamp } from '@angular/fire/firestore';
 import { EMPTY, Observable, of, throwError } from 'rxjs';
@@ -35,12 +36,14 @@ import { TransactionService } from './core/services/transaction.service';
 import { TranslationService } from './core/services/translation.service';
 import { WeeklyRecapService } from './core/services/weekly-recap.service';
 import { WidgetSnapshotService } from './core/services/widget-snapshot.service';
-import { monthWindow } from './core/utils/transaction-date.utils';
+import { APP_BREAKPOINTS } from './core/layout/breakpoints';
+import { addMonths, monthWindow } from './core/utils/transaction-date.utils';
 import {
   FailingListener,
   MockAuthService,
   MockFirestoreService,
   MockStorageService,
+  afterTwoFrames,
   catalogTranslationStub,
   catalogTranslator,
   closeEveryDialog,
@@ -933,6 +936,178 @@ describe("A period's read that fails at its listener (#564)", () => {
       const again = host().querySelector<HTMLElement>('.load-failed-retry');
       expect(again).withContext('the Retry, shown again').not.toBeNull();
       expect(document.activeElement).withContext('focus').toBe(again);
+    });
+
+    describe('in its comparison with last year (#640)', () => {
+      const lastYear = (): string => windowFrom(addMonths(defaultPeriodSelection().start, -12));
+      const lunchLastYear = () => [
+        createTransaction({ id: 'lunch-then', amount: 30, date: Timestamp.fromDate(addMonths(new Date(), -12)) }),
+      ];
+      const comparison = (): HTMLElement | null => host().querySelector('app-monthly-comparison');
+      const sentence = (): HTMLElement | null =>
+        host().querySelector('app-monthly-comparison .table-card .prior-year-failed [role="alert"]');
+      const retryButton = (): HTMLElement | null =>
+        host().querySelector('app-monthly-comparison .prior-year-failed .load-failed-retry');
+      const readYearBefore = (): number =>
+        (fixture.componentInstance as ReportsComponent).priorYearTransactions().length;
+
+      /**
+       * Reports on its Monthly tab, `width`px wide, with this month's rows
+       * read and the year before lined up. The frames let the table's
+       * container, drawn as its tab moved in, hear of its size and become
+       * the scroll region it is in a page that narrow.
+       */
+      async function mountOnMonthly(before: FailingListener<unknown>, width = 1100): Promise<void> {
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        line(lastYear(), before);
+        mount(ReportsComponent);
+        host().style.display = 'block';
+        host().style.width = `${width}px`;
+        await landed();
+        await openTab(2);
+        await afterTwoFrames();
+        settle();
+      }
+
+      function expectNothingSaid(): void {
+        expect(comparison()).withContext('the Monthly tab').not.toBeNull();
+        expect(host().querySelector('.prior-year-failed')).withContext('the sentence').toBeNull();
+        expect(host().querySelector('app-load-failed')).withContext('a failed state').toBeNull();
+        expect(body().textContent).withContext("the period's own figures").toContain('$42.50');
+      }
+
+      it("says last year's figures could not be loaded, with a Retry of its own under Monthly Details, when that read is unavailable before it answers", async () => {
+        const before = failingListener<unknown>();
+        await mountOnMonthly(before);
+
+        fail(before, 'unavailable');
+        await landed();
+
+        expect(sentence()?.textContent?.trim()).withContext('the sentence, as an alert').toBe(say('reports.priorYearLoadFailed'));
+        expect(retryButton()?.textContent?.trim()).withContext('its own Retry').toContain(say('common.retry'));
+        const heading = host().querySelector('app-monthly-comparison #monthly-details-title')!;
+        const table = host().querySelector('app-monthly-comparison .table-container')!;
+        expect(heading.compareDocumentPosition(sentence()!) & Node.DOCUMENT_POSITION_FOLLOWING)
+          .withContext('the sentence, after the heading')
+          .toBeTruthy();
+        expect(sentence()!.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING)
+          .withContext('the table, after the sentence')
+          .toBeTruthy();
+        expect(body().textContent).withContext("the period's own figures").toContain('$42.50');
+        expect(host().querySelector('.tab-content > app-load-failed')).withContext("the period's failed state").toBeNull();
+        expect(readYearBefore()).withContext('rows of the year before').toBe(0);
+      });
+
+      it('reads as it does today for an account with no rows a year ago', async () => {
+        await mountOnMonthly(failingListener<unknown>([]));
+
+        expectNothingSaid();
+      });
+
+      for (const code of ['aborted', 'permission-denied']) {
+        it(`says nothing when that read ends ${code} before it answers`, async () => {
+          const before = failingListener<unknown>();
+          await mountOnMonthly(before);
+
+          fail(before, code);
+          await landed();
+
+          expectNothingSaid();
+        });
+      }
+
+      it('keeps the comparison, and says nothing, when that read is unavailable after it answered', async () => {
+        const before = failingListener<unknown>(lunchLastYear());
+        await mountOnMonthly(before);
+        expect(readYearBefore()).withContext('rows of the year before, before the stop').toBe(1);
+
+        fail(before, 'unavailable');
+        await landed();
+
+        expect(readYearBefore()).withContext('rows of the year before, after the stop').toBe(1);
+        expectNothingSaid();
+      });
+
+      /**
+       * Fails the read of the year before in a page `width`px wide, presses
+       * the comparison's Retry and answers it, and hands back Monthly
+       * Details' scroll container as the retried read drew it.
+       */
+      async function retryTheComparison(width: number): Promise<HTMLElement> {
+        const before = failingListener<unknown>();
+        await mountOnMonthly(before, width);
+        fail(before, 'unavailable');
+        await landed();
+        const again = line(lastYear());
+        const asked = { before: listeners(lastYear()), period: listeners(thisMonth()) };
+
+        press('app-monthly-comparison .prior-year-failed .load-failed-retry');
+
+        expect(listeners(lastYear())).withContext('listeners asked for, of the year before').toBe(asked.before + 1);
+        expect(listeners(thisMonth())).withContext("listeners asked for, of the period's own read").toBe(asked.period);
+        expect(host().querySelector('.prior-year-failed')).withContext('the sentence, while the read is out').toBeNull();
+        expect(host().querySelector('app-loading-spinner')).withContext("the page's spinner").toBeNull();
+        expect(body().textContent).withContext("the period's own figures, while the read is out").toContain('$42.50');
+
+        again.emit(lunchLastYear());
+        await landed();
+
+        expect(readYearBefore()).withContext('rows of the year before, once it answered').toBe(1);
+        expect(host().querySelector('.prior-year-failed')).withContext('the sentence, once it answered').toBeNull();
+        expect(tabs()[2].getAttribute('aria-selected')).withContext('the Monthly tab, selected').toBe('true');
+        return host().querySelector<HTMLElement>('app-monthly-comparison .table-container')!;
+      }
+
+      it("opens that read alone on its Retry, and hands focus to Monthly Details' scroll region in a page too narrow for the table", async () => {
+        const container = await retryTheComparison(320);
+
+        expect(container.getAttribute('tabindex')).withContext('the container, a tab stop').toBe('0');
+        expect(document.activeElement).withContext('focus').toBe(container);
+      });
+
+      it("opens that read alone on its Retry, brings the column back and hands focus to the Monthly tab's label in a page the table fits", async () => {
+        const container = await retryTheComparison(1100);
+
+        expect(container.hasAttribute('tabindex')).withContext('the container, a tab stop').toBeFalse();
+        expect(document.activeElement).withContext('focus').toBe(tabs()[2]);
+        if (!TestBed.inject(BreakpointObserver).isMatched(APP_BREAKPOINTS.mobile)) {
+          expect(Array.from(container.querySelectorAll('th')).map(head => head.textContent?.trim()))
+            .withContext('the column heads')
+            .toContain(say('reports.yoyChange'));
+        }
+      });
+
+      it('hands focus back to its Retry when the retried read fails again', async () => {
+        const before = failingListener<unknown>();
+        await mountOnMonthly(before);
+        fail(before, 'unavailable');
+        await landed();
+        const again = line(lastYear());
+
+        press('app-monthly-comparison .prior-year-failed .load-failed-retry');
+        fail(again, 'unavailable');
+        await landed();
+
+        expect(retryButton()).withContext('the Retry, shown again').not.toBeNull();
+        expect(document.activeElement).withContext('focus').toBe(retryButton());
+      });
+
+      it('says nothing more once the period is changed', async () => {
+        const before = failingListener<unknown>();
+        await mountOnMonthly(before);
+        fail(before, 'unavailable');
+        await landed();
+        expect(sentence()).withContext('the sentence, before the change').not.toBeNull();
+        const lastMonthStart = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 15);
+        line(lastMonth(), failingListener<unknown>([
+          createTransaction({ id: 'supper', amount: 42.5, date: Timestamp.fromDate(lastMonthStart) }),
+        ]));
+
+        choosePeriod('lastMonth');
+        await landed();
+
+        expectNothingSaid();
+      });
     });
   });
 
