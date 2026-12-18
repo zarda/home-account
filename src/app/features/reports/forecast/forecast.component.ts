@@ -146,7 +146,7 @@ export class ForecastComponent implements OnInit, OnDestroy {
   setHorizon(days: ForecastHorizon): void {
     if (this.horizon() === days) return;
     this.horizon.set(days);
-    this.subscribeOccurrences();
+    this.subscribeOccurrences({ changed: true });
   }
 
   /**
@@ -163,8 +163,12 @@ export class ForecastComponent implements OnInit, OnDestroy {
    * A stop before the answer that is no failure, a refusal or an abort,
    * draws no failed state, so it puts the horizon chosen back on the one
    * drawn: the toggle would otherwise name a window the chart is not of.
+   * `changed` marks the read a horizon change opened: its failure takes the
+   * toggle just pressed off the page with the chart, so focus dropped there
+   * is handed to the Retry, as after a retried read. The first read's
+   * failure follows no press, and moves no focus.
    */
-  private subscribeOccurrences({ retried = false, loading = false } = {}): void {
+  private subscribeOccurrences({ retried = false, loading = false, changed = false } = {}): void {
     let answered = false;
     const horizon = this.horizon();
     this.occurrenceSub?.unsubscribe();
@@ -186,7 +190,7 @@ export class ForecastComponent implements OnInit, OnDestroy {
           this.isLoading.set(false);
           this.loadFailed.set(failed);
           if (!answered && !failed) this.horizon.set(this.drawnHorizon());
-          if (!answered && retried) this.focusAfterRetry();
+          if (!answered && (retried || (changed && failed))) this.focusAfterRetry();
         },
       });
   }
@@ -200,7 +204,9 @@ export class ForecastComponent implements OnInit, OnDestroy {
    * Once the read a Retry opened has landed, focus, dropped as the Retry
    * left the page, goes to the chosen horizon; with no rule to project, to
    * the empty state's button where it has one; and to the Retry again if the
-   * read failed again. Focus the reader has put anywhere else stays there.
+   * read failed again. A horizon change whose read failed lands on the Retry
+   * the same way, its toggle gone. Focus the reader has put anywhere else
+   * stays there.
    */
   private focusAfterRetry(): void {
     focusWhenRendered(
