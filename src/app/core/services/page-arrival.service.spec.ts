@@ -9,9 +9,10 @@ import {
   signal
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogState } from '@angular/material/dialog';
 import { ActivatedRoute, NavigationEnd, Router, RouterOutlet, Routes, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { Subject } from 'rxjs';
 
 import { AnnouncerService } from './announcer.service';
 import { provideAppRouting } from './app-title.strategy';
@@ -103,11 +104,30 @@ const routes: Routes = [
   }
 ];
 
+/** As much of a dialog's ref as the arrival reads. */
+interface DialogRefStub {
+  state: MatDialogState;
+  getState: () => MatDialogState;
+}
+
+/** As much of `MatDialog` as the arrival reads. */
+interface DialogStub {
+  openDialogs: DialogRefStub[];
+  afterAllClosed: Subject<void>;
+  afterOpened: Subject<DialogRefStub>;
+}
+
+/** A dialog in `state`, which a case moves on by writing to it. */
+function dialogRef(state: MatDialogState): DialogRefStub {
+  const ref: DialogRefStub = { state, getState: () => ref.state };
+  return ref;
+}
+
 describe('PageArrivalService', () => {
   let harness: RouterTestingHarness;
   let announcer: jasmine.SpyObj<AnnouncerService>;
   let locale: ReturnType<typeof signal<string>>;
-  let dialog: { openDialogs: unknown[] };
+  let dialog: DialogStub;
   let elsewhere: HTMLButtonElement;
 
   const heading = (): HTMLElement | null => document.querySelector<HTMLElement>('h1.page-title');
@@ -132,7 +152,7 @@ describe('PageArrivalService', () => {
     navigationEnded = false;
     announcer = jasmine.createSpyObj<AnnouncerService>('AnnouncerService', ['announce']);
     locale = signal<string>('en');
-    dialog = { openDialogs: [] };
+    dialog = { openDialogs: [], afterAllClosed: new Subject<void>(), afterOpened: new Subject<DialogRefStub>() };
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
@@ -337,7 +357,7 @@ describe('PageArrivalService', () => {
     it('stays under an open dialog, the name said all the same', async () => {
       await open('/budgets');
       elsewhere.focus();
-      dialog.openDialogs.push({});
+      dialog.openDialogs.push(dialogRef(MatDialogState.OPEN));
 
       await open('/reports');
 
