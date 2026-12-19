@@ -12,7 +12,7 @@ import { FitTextDirective } from '../../shared/directives/fit-text.directive';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
+import { MatDialog, MatDialogState, type MatDialogRef } from '@angular/material/dialog';
 import { Timestamp } from '@angular/fire/firestore';
 import { of, Subject, BehaviorSubject, EMPTY, firstValueFrom } from 'rxjs';
 import { TransactionsComponent } from './transactions.component';
@@ -561,6 +561,87 @@ describe('TransactionsComponent', () => {
       fixture.detectChanges();
       expect(fixture.componentInstance.showAll()).toBeTrue();
       expect(fixture.componentInstance.initialDate()).toBeUndefined();
+    });
+
+    describe('with a dialog already open', () => {
+      /** A dialog as MatDialog lists it: what it holds and where its close stands. */
+      const standing = (componentInstance: unknown, state: MatDialogState): void => {
+        const ref = { componentInstance, getState: () => state } as MatDialogRef<unknown>;
+        (dialog.openDialogs as MatDialogRef<unknown>[]).push(ref);
+      };
+      const aTransactionForm = (): unknown => Object.create(TransactionFormComponent.prototype);
+
+      it('a tx that arrives in place while a transaction form is open asks for the scroll and opens no second form', fakeAsync(() => {
+        transactionService.getTransactionOnce.and.resolveTo(createTransaction({ id: 'tx-7' }));
+        standing(aTransactionForm(), MatDialogState.OPEN);
+        const fixture = build();
+        fixture.detectChanges();
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).not.toHaveBeenCalled();
+      }));
+
+      it('an arrival from another page with a transaction form still open asks for the scroll and opens no second form', fakeAsync(() => {
+        transactionService.getTransactionOnce.and.resolveTo(createTransaction({ id: 'tx-9' }));
+        standing(aTransactionForm(), MatDialogState.OPEN);
+        routeSnapshotParams = { tx: 'tx-9' };
+        const fixture = build();
+        fixture.detectChanges();
+
+        fixture.componentInstance.onFiltersChanged({});
+        tick();
+
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-9');
+        expect(dialog.open).not.toHaveBeenCalled();
+      }));
+
+      it('a transaction form that is closing does not stand in the way', fakeAsync(() => {
+        const txn = createTransaction({ id: 'tx-7' });
+        transactionService.getTransactionOnce.and.resolveTo(txn);
+        standing(aTransactionForm(), MatDialogState.CLOSING);
+        const fixture = build();
+        fixture.detectChanges();
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).toHaveBeenCalledOnceWith(TransactionFormComponent, jasmine.objectContaining({
+          data: { mode: 'edit', transaction: txn },
+        }));
+      }));
+
+      it('another kind of dialog does not stand in the way', fakeAsync(() => {
+        const txn = createTransaction({ id: 'tx-7' });
+        transactionService.getTransactionOnce.and.resolveTo(txn);
+        standing({}, MatDialogState.OPEN);
+        const fixture = build();
+        fixture.detectChanges();
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(dialog.open).toHaveBeenCalledOnceWith(TransactionFormComponent, jasmine.objectContaining({
+          data: { mode: 'edit', transaction: txn },
+        }));
+      }));
+
+      it('a transaction form open behind another dialog still counts', fakeAsync(() => {
+        transactionService.getTransactionOnce.and.resolveTo(createTransaction({ id: 'tx-7' }));
+        standing(aTransactionForm(), MatDialogState.OPEN);
+        standing({}, MatDialogState.OPEN);
+        const fixture = build();
+        fixture.detectChanges();
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).not.toHaveBeenCalled();
+      }));
     });
   });
 

@@ -1222,6 +1222,48 @@ describe('TransactionFormComponent', () => {
         expect(router.navigate).toHaveBeenCalledOnceWith(['/transactions'], { queryParams: { tx: 'e1' } });
       });
 
+      for (const url of ['/transactions', '/transactions?showAll=true', '/transactions?date=2026-12-01#top']) {
+        it(`View pressed on ${url} replaces the entry and keeps its query`, async () => {
+          const component = build().componentInstance;
+          validForm(component);
+          await component.onSubmit();
+          (router as { url: string }).url = url;
+
+          raised().press();
+
+          expect(router.navigate).toHaveBeenCalledOnceWith(['/transactions'], {
+            queryParams: { tx: 'new-id' },
+            queryParamsHandling: 'merge',
+            replaceUrl: true,
+          });
+        });
+      }
+
+      for (const url of ['/dashboard', '/transactions/import', '/reports?from=/transactions']) {
+        it(`View pressed on ${url} adds an entry and merges nothing`, async () => {
+          (router as { url: string }).url = url;
+          const component = build().componentInstance;
+          validForm(component);
+          await component.onSubmit();
+
+          raised().press();
+
+          expect(router.navigate).toHaveBeenCalledOnceWith(['/transactions'], { queryParams: { tx: 'new-id' } });
+        });
+      }
+
+      it('View reads where the router stands when it is pressed, not when the save was said', async () => {
+        (router as { url: string }).url = '/transactions';
+        const component = build().componentInstance;
+        validForm(component);
+        await component.onSubmit();
+        (router as { url: string }).url = '/budgets';
+
+        raised().press();
+
+        expect(router.navigate).toHaveBeenCalledOnceWith(['/transactions'], { queryParams: { tx: 'new-id' } });
+      });
+
       it('a failed save raises no notice of a save', async () => {
         transactionService.addTransaction.and.rejectWith(new Error('permission-denied'));
         spyOn(console, 'error');
