@@ -653,6 +653,7 @@ describe('TransactionsComponent', () => {
     const december: TransactionFilters = { startDate: new Date(2026, 11, 1), endDate: new Date(2026, 11, 31) };
     const june: TransactionFilters = { startDate: new Date(2026, 5, 1), endDate: new Date(2026, 5, 30) };
     let page: TransactionsComponent;
+    let standing: ReturnType<typeof build>;
 
     /** The window as a reset leaves it: the row is listed unless a category filter is set. */
     const resetShowsTheRowOnceUnfiltered = (): void => {
@@ -665,6 +666,7 @@ describe('TransactionsComponent', () => {
     /** The page up, under `filters`, with the first window seed behind it. */
     const standingUnder = (filters: TransactionFilters): void => {
       const fixture = build();
+      standing = fixture;
       fixture.detectChanges();
       page = fixture.componentInstance;
       page.onFiltersChanged(filters);
@@ -706,6 +708,25 @@ describe('TransactionsComponent', () => {
         data: { mode: 'edit', transaction: lunch },
       }));
       expect(notifications.info).toHaveBeenCalledTimes(1);
+    }));
+
+    it('clears nothing, says nothing and opens nothing once the page has been left while the row was read', fakeAsync(() => {
+      echo();
+      resetShowsTheRowOnceUnfiltered();
+      standingUnder(hiding);
+      let answer: (row: Transaction) => void = () => undefined;
+      transactionService.getTransactionOnce.and.returnValue(new Promise<Transaction>(resolve => (answer = resolve)));
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      standing.destroy();
+      answer(lunch);
+      tick();
+
+      expect(page.externalFilters()).withContext('no cleared set handed to the panel').toBeUndefined();
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(windowSource.requestScrollTo).not.toHaveBeenCalled();
+      expect(dialog.open).not.toHaveBeenCalled();
     }));
 
     it('names an untitled row by the words for one', fakeAsync(() => {
