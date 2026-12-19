@@ -286,8 +286,47 @@ describe('NotificationService: a notice with an action', () => {
   });
 
   describe('given a length to stay', () => {
-    beforeEach(() => jasmine.clock().install());
-    afterEach(() => jasmine.clock().uninstall());
+    /** The lengths of the timers started under the mock clock, in the order they were started. */
+    let clocks: number[];
+    let mockTimeout: typeof setTimeout;
+
+    beforeEach(() => {
+      jasmine.clock().install();
+      clocks = [];
+      mockTimeout = window.setTimeout;
+      window.setTimeout = ((handler: TimerHandler, length?: number, ...rest: unknown[]) => {
+        clocks.push(length ?? 0);
+        return mockTimeout(handler, length, ...rest);
+      }) as typeof setTimeout;
+    });
+    afterEach(() => {
+      window.setTimeout = mockTimeout;
+      jasmine.clock().uninstall();
+    });
+
+    /** How many clocks of the notice's own length, LENGTH, have been started. */
+    const LENGTH = 3210;
+    const started = (): number => clocks.filter(length => length === LENGTH).length;
+
+    /** The element of the notice opened last, which stands in the page from the call. */
+    const opening = (): HTMLElement =>
+      (open.calls.mostRecent().returnValue as MatSnackBarRef<TextOnlySnackBar>).containerInstance._elementRef
+        .nativeElement;
+
+    /** Has `element` answer `:hover` as one under a resting pointer does, or as one clear of it. */
+    function resting(element: HTMLElement, under: boolean): jasmine.Spy {
+      const matches = element.matches.bind(element);
+      const answer = (selectors: string): boolean => (selectors === ':hover' ? under : matches(selectors));
+      return spyOn(element, 'matches').and.callFake(answer as typeof element.matches);
+    }
+
+    /** Has the device answer `(hover: hover)` as one with a hovering pointer does, or as a phone does. */
+    function hovering(can: boolean): jasmine.Spy {
+      const matchMedia = window.matchMedia.bind(window);
+      return spyOn(window, 'matchMedia').and.callFake((query: string) =>
+        query === '(hover: hover)' ? ({ matches: can } as MediaQueryList) : matchMedia(query)
+      );
+    }
 
     /** Whether the notice has been taken down: Material told to dismiss it, read through its handle. */
     function watched(notice: ActionNotice): jasmine.Spy {
@@ -353,6 +392,183 @@ describe('NotificationService: a notice with an action', () => {
 
       jasmine.clock().tick(3 * 60 * 60 * 1000);
 
+      expect(takenDown).not.toHaveBeenCalled();
+    });
+
+    it('counts its length from the moment it has opened, not from the call', async () => {
+      const takenDown = watched(service.withAction('Added Coffee', 'View', { durationMs: LENGTH }));
+
+      jasmine.clock().tick(2000);
+      expect(started()).withContext('clocks started before it has opened').toBe(0);
+      await shown();
+      jasmine.clock().tick(LENGTH - 1);
+      expect(takenDown).withContext('a moment short of its length since it opened').not.toHaveBeenCalled();
+
+      jasmine.clock().tick(1);
+      expect(takenDown).toHaveBeenCalledTimes(1);
+    });
+
+    it('opened while another notice is up, stays its whole length counted from its own open', async () => {
+      service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
+      await shown();
+      jasmine.clock().tick(1000);
+
+      const takenDown = watched(service.withAction('Added Tea', 'View', { durationMs: LENGTH }));
+      jasmine.clock().tick(2000);
+      expect(containers().length).withContext('the first notice, still on its way out').toBe(2);
+      await shown();
+      expect(containers().length).withContext('the first notice, gone').toBe(1);
+
+      jasmine.clock().tick(LENGTH - 1);
+      expect(takenDown).withContext('a moment short of its length since it opened').not.toHaveBeenCalled();
+      jasmine.clock().tick(1);
+      expect(takenDown).toHaveBeenCalledTimes(1);
+    });
+
+    it('opened under a resting pointer, stays until the pointer leaves it and for its whole length after', async () => {
+      hovering(true);
+      const notice = service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
+      const takenDown = watched(notice);
+      const held = jasmine.createSpy('onHold');
+      notice.onHold(held);
+      const container = opening();
+      const asked = resting(container, true);
+      await shown();
+
+      expect(asked.calls.allArgs().filter(([selectors]) => selectors === ':hover').length)
+        .withContext('how often it asks whether the pointer rests on it')
+        .toBe(1);
+      expect(held.calls.allArgs()).toEqual([[true]]);
+      jasmine.clock().tick(60_000);
+      expect(takenDown).withContext('with the pointer resting on it').not.toHaveBeenCalled();
+
+      container.dispatchEvent(new PointerEvent('pointerleave'));
+      expect(held.calls.allArgs()).toEqual([[true], [false]]);
+      jasmine.clock().tick(LENGTH - 1);
+      expect(takenDown).withContext('let go, a moment short of its length').not.toHaveBeenCalled();
+      jasmine.clock().tick(1);
+      expect(takenDown).toHaveBeenCalledTimes(1);
+    });
+
+    it('opened clear of the pointer, is not held', async () => {
+      hovering(true);
+      const notice = service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
+      const takenDown = watched(notice);
+      const held = jasmine.createSpy('onHold');
+      notice.onHold(held);
+      resting(opening(), false);
+      await shown();
+
+      expect(held).not.toHaveBeenCalled();
+      jasmine.clock().tick(LENGTH);
+      expect(takenDown).toHaveBeenCalledTimes(1);
+    });
+
+    it('on a device with no hovering pointer never asks what it opened under, so a tap there cannot pin it', async () => {
+      hovering(false);
+      const notice = service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
+      const takenDown = watched(notice);
+      const held = jasmine.createSpy('onHold');
+      notice.onHold(held);
+      const asked = resting(opening(), true);
+      await shown();
+
+      expect(asked).not.toHaveBeenCalledWith(':hover');
+      expect(held).not.toHaveBeenCalled();
+      jasmine.clock().tick(LENGTH);
+      expect(takenDown).toHaveBeenCalledTimes(1);
+    });
+
+    it('dismissed before it has opened, starts no clock', async () => {
+      const notice = service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
+      const takenDown = watched(notice);
+
+      notice.dismiss();
+      await shown();
+      jasmine.clock().tick(LENGTH);
+
+      expect(started()).toBe(0);
+      expect(takenDown).withContext('its own dismiss() alone').toHaveBeenCalledTimes(1);
+      expect(containers().length).toBe(0);
+    });
+
+    it('replaced before it has opened, starts no clock', async () => {
+      service.withAction('Added Coffee', 'View');
+      await shown();
+      const takenDown = watched(service.withAction('Added Tea', 'View', { durationMs: LENGTH }));
+
+      service.info('Saved');
+      await shown();
+      jasmine.clock().tick(LENGTH);
+
+      expect(started()).toBe(0);
+      expect(takenDown).withContext('the notice in its place alone').toHaveBeenCalledTimes(1);
+    });
+
+    it('reported open by Material once it is on its way out, starts no clock', async () => {
+      const takenDown = watched(service.withAction('Added Coffee', 'View', { durationMs: LENGTH }));
+      const ref = open.calls.mostRecent().returnValue as MatSnackBarRef<TextOnlySnackBar>;
+
+      snackBar.dismiss();
+      expect(opening().hasAttribute('mat-exit')).withContext("Material's mark on a notice leaving").toBeTrue();
+      ref.containerInstance._onEnter.next();
+      jasmine.clock().tick(LENGTH);
+
+      expect(started()).toBe(0);
+      expect(takenDown).withContext("Material's own dismissal alone").toHaveBeenCalledTimes(1);
+      await shown();
+    });
+
+    it('starts no clock for a pointer or focus that comes and goes before it has opened', async () => {
+      const takenDown = watched(service.withAction('Added Coffee', 'View', { durationMs: LENGTH }));
+      const container = opening();
+      const button = actionButton(container);
+
+      container.dispatchEvent(new PointerEvent('pointerenter'));
+      container.dispatchEvent(new PointerEvent('pointerleave'));
+      button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      button.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body }));
+      expect(started()).withContext('clocks started before it has opened').toBe(0);
+      jasmine.clock().tick(2000);
+
+      await shown();
+      expect(started()).withContext('clocks started as it opened').toBe(1);
+      jasmine.clock().tick(LENGTH - 1);
+      expect(takenDown).withContext('a moment short of its length since it opened').not.toHaveBeenCalled();
+      jasmine.clock().tick(1);
+      expect(takenDown).toHaveBeenCalledTimes(1);
+    });
+
+    it('still held as it opens, starts its clock only once it is let go', async () => {
+      const takenDown = watched(service.withAction('Added Coffee', 'View', { durationMs: LENGTH }));
+      const container = opening();
+
+      container.dispatchEvent(new PointerEvent('pointerenter'));
+      await shown();
+      jasmine.clock().tick(60_000);
+      expect(started()).withContext('clocks started while it is held').toBe(0);
+
+      container.dispatchEvent(new PointerEvent('pointerleave'));
+      jasmine.clock().tick(LENGTH);
+      expect(takenDown).toHaveBeenCalledTimes(1);
+    });
+
+    it('with no length given, opened under a resting pointer, is not held and starts no clock', async () => {
+      hovering(true);
+      const notice = service.withAction('Deleted Coffee', 'Undo');
+      const takenDown = watched(notice);
+      const held = jasmine.createSpy('onHold');
+      notice.onHold(held);
+      resting(opening(), true);
+      await shown();
+      const before = clocks.length;
+
+      opening().dispatchEvent(new PointerEvent('pointerenter'));
+      opening().dispatchEvent(new PointerEvent('pointerleave'));
+      jasmine.clock().tick(3 * 60 * 60 * 1000);
+
+      expect(held.calls.allArgs()).withContext('held by the pointer coming over it alone').toEqual([[true], [false]]);
+      expect(clocks.length).withContext('clocks started once it has opened').toBe(before);
       expect(takenDown).not.toHaveBeenCalled();
     });
   });
