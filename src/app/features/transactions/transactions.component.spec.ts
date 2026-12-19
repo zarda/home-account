@@ -649,6 +649,9 @@ describe('TransactionsComponent', () => {
   describe('a tx whose row the filters hide', () => {
     const lunch = createTransaction({ id: 'tx-7', description: 'Lunch', categoryId: 'c1' });
     const hiding: TransactionFilters = { categoryId: 'c2' };
+    const inJune: Transaction = { ...lunch, date: Timestamp.fromDate(new Date(2026, 5, 10)) };
+    const december: TransactionFilters = { startDate: new Date(2026, 11, 1), endDate: new Date(2026, 11, 31) };
+    const june: TransactionFilters = { startDate: new Date(2026, 5, 1), endDate: new Date(2026, 5, 30) };
     let page: TransactionsComponent;
 
     /** The window as a reset leaves it: the row is listed unless a category filter is set. */
@@ -779,14 +782,15 @@ describe('TransactionsComponent', () => {
       expect(notifications.info).toHaveBeenCalledTimes(1);
     }));
 
-    it('jumps to a date the window does not hold, and clears the filters when the row is still not shown', fakeAsync(() => {
+    it('jumps to a date the window does not hold, and clears the filters when their dates leave the row out', fakeAsync(() => {
+      transactionService.getTransactionOnce.and.resolveTo(inJune);
       windowSource.isInLoadedRange.and.returnValue(false);
-      standingUnder({ startDate: new Date(2026, 11, 1), endDate: new Date(2026, 11, 31) });
+      standingUnder(december);
 
       queryParams$.next({ tx: 'tx-7' });
       tick();
 
-      expect(windowSource.jumpTo).toHaveBeenCalledOnceWith(lunch.date);
+      expect(windowSource.jumpTo).toHaveBeenCalledOnceWith(inJune.date);
       expect(windowSource.refresh).not.toHaveBeenCalled();
       expect(page.externalFilters()).toEqual({});
       expect(notifications.info).toHaveBeenCalledTimes(1);
@@ -806,6 +810,105 @@ describe('TransactionsComponent', () => {
       expect(page.externalFilters()).toBeUndefined();
       expect(notifications.info).not.toHaveBeenCalled();
       expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+    }));
+
+    it('jumps to a row the filters let through and the window lacks, clears nothing and says nothing', fakeAsync(() => {
+      transactionService.getTransactionOnce.and.resolveTo(inJune);
+      standingUnder(june);
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+
+      expect(windowSource.refresh).toHaveBeenCalledTimes(1);
+      expect(windowSource.jumpTo).toHaveBeenCalledOnceWith(inJune.date);
+      expect(windowSource.refresh).toHaveBeenCalledBefore(windowSource.jumpTo);
+      expect(windowSource.jumpTo).toHaveBeenCalledBefore(windowSource.requestScrollTo);
+      expect(page.externalFilters()).toBeUndefined();
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+    }));
+
+    it('jumps once to a date the window does not hold and clears nothing when the filters let the row through', fakeAsync(() => {
+      transactionService.getTransactionOnce.and.resolveTo(inJune);
+      windowSource.isInLoadedRange.and.returnValue(false);
+      standingUnder({ ...june, type: 'expense', searchQuery: 'lun' });
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+
+      expect(windowSource.jumpTo).toHaveBeenCalledOnceWith(inJune.date);
+      expect(page.externalFilters()).toBeUndefined();
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+    }));
+
+    for (const [label, failing] of [
+      ['a refresh', 'refresh'],
+      ['a jump', 'jumpTo'],
+    ] as [string, 'refresh' | 'jumpTo'][]) {
+      it(`clears nothing and says nothing when ${label} fails, whatever the filters`, fakeAsync(() => {
+        windowSource.isInLoadedRange.and.returnValue(failing === 'refresh');
+        windowSource[failing].and.callFake(() => {
+          windowSource.loadError.set('initial');
+          return Promise.resolve();
+        });
+        standingUnder(hiding);
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource[failing]).toHaveBeenCalledTimes(1);
+        expect(page.externalFilters()).toBeUndefined();
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+    }
+
+    for (const [label, filters] of [
+      ['a search the row does not answer', { searchQuery: 'dinner' }],
+      ['an amount floor above the row', { minAmount: lunch.amount + 1 }],
+      ['a tag the row does not carry', { tags: ['work'] }],
+      ['a type the row is not', { type: 'income' }],
+    ] as [string, TransactionFilters][]) {
+      it(`clears the filters under ${label}`, fakeAsync(() => {
+        standingUnder(filters);
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.jumpTo).not.toHaveBeenCalled();
+        expect(page.externalFilters()).toEqual({});
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+      }));
+    }
+
+    it('clears the filters for a row the window holds and its search leaves out, though the row alone would answer it', fakeAsync(() => {
+      windowSource.refresh.and.callFake(() => {
+        windowSource.window.set([lunch]);
+        return Promise.resolve();
+      });
+      standingUnder({ searchQuery: 'lunch' });
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+
+      expect(windowSource.jumpTo).not.toHaveBeenCalled();
+      expect(page.externalFilters()).toEqual({});
+      expect(notifications.info).toHaveBeenCalledTimes(1);
+    }));
+
+    it('reads a search against the category name the row shows', fakeAsync(() => {
+      categoryService.categories.set([createCategory({ id: 'c1', name: 'Eating out' })]);
+      standingUnder({ searchQuery: 'eating' });
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+
+      expect(windowSource.jumpTo).toHaveBeenCalledOnceWith(lunch.date);
+      expect(page.externalFilters()).toBeUndefined();
+      expect(notifications.info).not.toHaveBeenCalled();
     }));
 
     it('clears once: a row still not shown after the reset is asked for and opened, with no second clear or notice', fakeAsync(() => {
@@ -2790,6 +2893,7 @@ describe('TransactionsComponent, a link to its saved searches (real template and
 
   describe('a View whose row a filter hides', () => {
     const lunch = createTransaction({ id: 'tx-7', description: 'Lunch', categoryId: 'c1' });
+    const yearsAgo: Transaction = { ...lunch, date: Timestamp.fromDate(new Date(2020, 2, 14)) };
     const panel = (): TransactionFiltersComponent =>
       fixture.debugElement.query(By.directive(TransactionFiltersComponent)).componentInstance as TransactionFiltersComponent;
 
@@ -2833,9 +2937,9 @@ describe('TransactionsComponent, a link to its saved searches (real template and
     it("clears the month the panel opens on when the row is dated outside it", fakeAsync(() => {
       const transactions = TestBed.inject(TransactionService) as unknown as { getTransactionOnce: jasmine.Spy };
       const notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
-      transactions.getTransactionOnce.and.resolveTo(lunch);
+      transactions.getTransactionOnce.and.resolveTo(yearsAgo);
       windowMock.reset.and.callFake((filters: TransactionFilters = {}) => {
-        windowMock.visibleWindow.set(Object.keys(filters).length ? [] : [lunch]);
+        windowMock.visibleWindow.set(Object.keys(filters).length ? [] : [yearsAgo]);
         return Promise.resolve();
       });
       open({});
@@ -2850,6 +2954,30 @@ describe('TransactionsComponent, a link to its saved searches (real template and
       expect(panel().filters).toEqual({});
       expect(windowMock.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
       expect(notifications.info).toHaveBeenCalledTimes(1);
+    }));
+
+    it('leaves the month the panel opens on alone for a row dated inside it that the window lacks', fakeAsync(() => {
+      const transactions = TestBed.inject(TransactionService) as unknown as { getTransactionOnce: jasmine.Spy };
+      const notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+      const dialog = TestBed.inject(MatDialog) as jasmine.SpyObj<MatDialog>;
+      transactions.getTransactionOnce.and.resolveTo(lunch);
+      open({});
+      tick();
+      const month = { ...panel().filters };
+      windowMock.reset.calls.reset();
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      fixture.detectChanges();
+      tick();
+
+      expect(panel().filters).toEqual(month);
+      expect(panel().activeQuickFilter()).toBe('thisMonth');
+      expect(windowMock.reset).not.toHaveBeenCalled();
+      expect(windowMock.jumpTo).toHaveBeenCalledOnceWith(lunch.date);
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(windowMock.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+      expect(dialog.open).toHaveBeenCalledTimes(1);
     }));
   });
 });

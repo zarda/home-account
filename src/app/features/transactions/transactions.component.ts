@@ -36,7 +36,7 @@ import { Transaction, TransactionFilters, Category, baseCurrencyOf } from '../..
 import { injectIsMobileViewport } from '../../core/layout/viewport';
 import { parseDayKey, yearWindow } from '../../core/utils/transaction-date.utils';
 import { quotedTransactionName } from '../../core/utils/transaction-display.utils';
-import { matchesTransactionWhere } from '../../core/utils/transaction-query.utils';
+import { applyClientTransactionFilters, matchesTransactionWhere } from '../../core/utils/transaction-query.utils';
 import { pinLeadingMinus, snapDisplayZero } from '../../core/utils/money-display.utils';
 import { FitTextDirective } from '../../shared/directives/fit-text.directive';
 import { TransactionListComponent } from './transaction-list/transaction-list.component';
@@ -639,13 +639,16 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    *
    * The row may not be listed. A date the window does not hold is jumped to;
    * one it holds is refreshed first, since a row just saved is not in the
-   * window until its refresh lands. If the row is still not listed and a
-   * filter is set, the filters are what hide it: they are cleared through
-   * the filters panel, one notice names the row they were cleared for, and
-   * the landing runs again after the reset the panel's emission causes
-   * (onFiltersChanged), told not to clear a second time. With no filter set
-   * nothing is cleared and nothing is said, and a row already listed changes
-   * no filter.
+   * window until its refresh lands. If the row is still not listed, a filter
+   * is set and the filters are what hide it (filtersHide), they are cleared
+   * through the filters panel, one notice names the row they were cleared
+   * for, and the landing runs again after the reset the panel's emission
+   * causes (onFiltersChanged), told not to clear a second time. A row the
+   * filters let through is missing for another reason, such as a day with
+   * more rows than the window holds: its date is jumped to, and nothing is
+   * cleared or said. Nor is anything while the refresh or the jump has
+   * failed (the window's loadError), since the list then says nothing of
+   * the filters; with no filter set; or for a row already listed.
    *
    * A transaction form that is already open is left alone, since it has no
    * check for unsaved typing and a second form would stack on it: the row is
@@ -659,20 +662,24 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       this.notifications.info(this.translationService.t('import.linkedTransactionGone'));
       return;
     }
-    if (!this.windowSource.isInLoadedRange(transaction.date)) {
+    const inRange = this.windowSource.isInLoadedRange(transaction.date);
+    if (!inRange) {
       await this.windowSource.jumpTo(transaction.date);
     } else if (!this.isListed(id)) {
       await this.windowSource.refresh();
     }
-    if (!filtersCleared && !this.isListed(id) && this.hasFilterSet()) {
-      const t = (key: string, params?: Record<string, string | number>) => this.translationService.t(key, params);
-      this.pendingOpenTxId = id;
-      this.pendingOpenClearedFilters = true;
-      this.applyExternalFilters({});
-      this.notifications.info(
-        t('transactions.filtersClearedToShow', { description: quotedTransactionName(transaction.description, t) })
-      );
-      return;
+    if (!filtersCleared && !this.isListed(id) && this.hasFilterSet() && !this.windowSource.loadError()) {
+      if (this.filtersHide(transaction)) {
+        const t = (key: string, params?: Record<string, string | number>) => this.translationService.t(key, params);
+        this.pendingOpenTxId = id;
+        this.pendingOpenClearedFilters = true;
+        this.applyExternalFilters({});
+        this.notifications.info(
+          t('transactions.filtersClearedToShow', { description: quotedTransactionName(transaction.description, t) })
+        );
+        return;
+      }
+      if (inRange) await this.windowSource.jumpTo(transaction.date);
     }
     this.windowSource.requestScrollTo(id);
     if (this.transactionFormIsOpen()) return;
@@ -682,6 +689,24 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   /** Whether the window lists the row, the filters the client applies counted. */
   private isListed(id: string): boolean {
     return this.windowSource.visibleWindow().some(row => row.id === id);
+  }
+
+  /**
+   * Whether the filters in force keep an unlisted row out of the list, read
+   * from the row with the query's own clauses (`matchesTransactionWhere`)
+   * and the window's own client filters (`applyClientTransactionFilters`).
+   * A row the window holds and does not list is hidden by the client's
+   * filters whatever it would answer alone, since the search's typo pass is
+   * read over the whole window.
+   */
+  private filtersHide(transaction: Transaction): boolean {
+    const filters = this.currentFilters();
+    if (!matchesTransactionWhere(transaction, filters)) return true;
+    if (this.windowSource.window().some(row => row.id === transaction.id)) return true;
+    const categoryNames = new Map(
+      this.categories().map(category => [category.id, this.translationService.t(category.name)])
+    );
+    return applyClientTransactionFilters([transaction], filters, { categoryNames }).length === 0;
   }
 
   /**
