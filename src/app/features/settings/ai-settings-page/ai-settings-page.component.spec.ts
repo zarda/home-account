@@ -1962,6 +1962,47 @@ describe('AiSettingsPageComponent', () => {
       });
     }
 
+    function placedControl(opened: ComponentFixture<AiSettingsPageComponent>): HTMLElement {
+      const control = (opened.nativeElement as HTMLElement).querySelector<HTMLElement>('button[role="switch"]');
+      expect(control).withContext('the Auto sync switch').not.toBeNull();
+      control!.focus();
+      expect(document.activeElement).withContext('focus placed on the switch').toBe(control);
+      return control!;
+    }
+
+    for (const section of ['category-memory', 'tag-memory', 'api-keys']) {
+      it(`leaves focus the reader placed on a control, and the page unscrolled, when ?section=${section}'s keys answer late`, async () => {
+        const opened = await openOn(section);
+        const control = placedControl(opened);
+        await loadKeys(opened);
+
+        expect(document.activeElement).toBe(control);
+        expect(scroll).not.toHaveBeenCalled();
+      });
+
+      it(`lands on ?section=${section} from the page's own heading, where the reader has placed nothing`, async () => {
+        const opened = await openOn(section);
+        const title = (opened.nativeElement as HTMLElement).querySelector<HTMLElement>('h1.page-title')!;
+        title.focus();
+        expect(document.activeElement).withContext('focus on the h1').toBe(title);
+        await loadKeys(opened);
+        const heading = headingOf(opened, HEADINGS[section]);
+
+        expect(document.activeElement).toBe(heading);
+        expect(scroll.calls.mostRecent()?.object as HTMLElement | null | undefined).toBe(heading);
+      });
+    }
+
+    it('leaves placed focus alone, and the page unscrolled, when the keys cannot be read either', async () => {
+      const opened = await openOn('tag-memory');
+      const control = placedControl(opened);
+      providerKeysLoadFailed.set(true);
+      await loadKeys(opened);
+
+      expect(document.activeElement).toBe(control);
+      expect(scroll).not.toHaveBeenCalled();
+    });
+
     it('lands even when the keys cannot be read, since the page still shows its sections', async () => {
       const opened = await openOn('tag-memory');
       providerKeysLoadFailed.set(true);
