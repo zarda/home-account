@@ -669,6 +669,9 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * opened, which the reader sees; a row that is gone then opens nothing
    * and says nothing.
    *
+   * A page left while those reads were out does none of this: it clears
+   * nothing, says nothing and opens nothing over the page the reader went to.
+   *
    * A transaction form that is already open is left alone, since it has no
    * check for unsaved typing and a second form would stack on it: the row is
    * scrolled to and highlighted and nothing is opened. That holds for a View
@@ -687,6 +690,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     } else if (!this.isListed(id)) {
       await this.windowSource.refresh();
     }
+    if (this.destroyRef.destroyed) return;
     if (!filtersCleared && !this.isListed(id) && this.hasFilterSet() && !this.windowSource.loadError()) {
       if (this.filtersHide(transaction)) {
         const t = (key: string, params?: Record<string, string | number>) => this.translationService.t(key, params);
