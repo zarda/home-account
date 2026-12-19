@@ -759,6 +759,11 @@ them:
   alone), nor do its place and country buttons while unset (*Add a place
   name*, *Set country*), on every card alike. Each name is built in
   TypeScript, which no rule reads; none of the audit's drafts holds it yet.
+  *Closed by
+  [0259](0259-every-repeated-control-on-the-review-card-names-its-row.md):
+  each of the three names holds its row's description, and the component's
+  spec reads them apart row by row. The rule still reads no name built in
+  TypeScript.*
 - **The import card's split field and notes box are not held to their
   placeholders.** en names the split field *Amount to split off
   {{description}}* while it shows *Split amount*; ja and tc hold theirs. No
