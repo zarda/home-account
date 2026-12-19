@@ -260,6 +260,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0253](0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md) | A card, a tab and a comparison say what they could not read | Accepted; closes two gaps of 0214; keeps 0214's failed state and its focus after Retry; applies 0251 and 0252; follows 0216's named loading line | 2026-12-18 |
 | [0254](0254-the-shell-promises-a-saved-change-only-where-one-can-be-saved.md) | The shell promises a saved change only where one can be saved | Accepted; closes a gap of 0215; keeps 0215's one line in the shell and the page's own for what it does not say | 2026-12-18 |
 | [0255](0255-an-arrival-waits-for-a-dialog-that-is-closing-and-a-late-landing-yields-to-the-reader.md) | An arrival waits for a dialog that is closing, and a late landing yields to the reader | Accepted; closes a gap of 0219; amends 0219 and 0220; keeps 0219's hand-off after the welcome dialog; applies 0201 | 2026-12-19 |
+| [0256](0256-enter-in-the-pin-form-saves-the-pin.md) | Enter in the PIN form saves the PIN | Accepted | 2026-12-19 |
 
 ## What belongs here
 
