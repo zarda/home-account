@@ -3,8 +3,12 @@
  * the real stylesheets and the Firebase emulators behind the page's reads. The unit specs measure a
  * row alone; these cases measure the page it lives on: the card that clips it, the scroll container
  * that pages it, and the chrome around both. With them, the filters' Custom on that page: each of
- * its three pickers opens under it (#595).
+ * its three pickers opens under it (#595). And View's move on that page, made as View makes it: a
+ * row the filters hide is shown by clearing them, with one notice and one form, and the move adds
+ * no entry, so one Back leaves the page for the one before it (#657, #658). TestBed's location is a
+ * mock, so the browser's own history length is not read here.
  */
+import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -26,7 +30,9 @@ import { MatDialog } from '@angular/material/dialog';
 import { routes } from '../../app.routes';
 import { AuthService } from '../../core/services/auth.service';
 import { CurrencyService } from '../../core/services/currency.service';
+import { NotificationService } from '../../core/services/notification.service';
 import { TranslationService } from '../../core/services/translation.service';
+import { DEFAULT_USER_PREFERENCES } from '../../models';
 import {
   MockAuthService,
   catalogTranslator,
@@ -75,6 +81,45 @@ describe('Transaction overflow (emulator smoke test)', () => {
       }
       await new Promise(resolve => setTimeout(resolve, 100));
     }
+  }
+
+  /** Adds one expense dated now under a category of its own, and gives back its id. */
+  async function seedViewTarget(description: string): Promise<string> {
+    const now = Timestamp.now();
+    const categoryRef = await addDoc(collection(firestore, `users/${uid}/categories`), {
+      userId: uid,
+      name: `${description} category`,
+      icon: 'shopping_cart',
+      color: '#FF9800',
+      type: 'expense',
+      order: 0,
+      isActive: true,
+      isDefault: false
+    });
+    const ref = await addDoc(collection(firestore, `users/${uid}/transactions`), {
+      userId: uid,
+      type: 'expense',
+      categoryId: categoryRef.id,
+      date: now,
+      createdAt: now,
+      updatedAt: now,
+      isRecurring: false,
+      amount: 18.5,
+      currency: 'USD',
+      amountInBaseCurrency: 18.5,
+      exchangeRate: 1,
+      description
+    });
+    return ref.id;
+  }
+
+  /** The move View makes when pressed on the transactions page: the id merged into the address in place of the entry. */
+  function pressViewOnThePage(id: string): Promise<boolean> {
+    return TestBed.inject(Router).navigate(['/transactions'], {
+      queryParams: { tx: id },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
   }
 
   /** True when `inner` sits entirely within `outer`, to the nearest pixel. */
@@ -367,6 +412,146 @@ describe('Transaction overflow (emulator smoke test)', () => {
         () => harness.detectChanges()
       );
       harness.fixture.destroy();
+    },
+    SPEC_TIMEOUT
+  );
+
+  it(
+    "shows a row the type filter hides when View moves to it on the page: the filters cleared, the row listed, one notice that says so and one edit form",
+    async () => {
+      mockAuth.setMockUser(createMockUser(uid));
+      const id = await seedViewTarget('View target behind a filter');
+      const harness = await RouterTestingHarness.create();
+      const flush = (): void => {
+        harness.detectChanges();
+        TestBed.tick();
+      };
+      const dialogs = TestBed.inject(MatDialog);
+      const info = spyOn(TestBed.inject(NotificationService), 'info').and.callThrough();
+      const row = (): Element | null => document.body.querySelector(`[data-tx-id="${id}"]`);
+      const badge = (): string | null => document.querySelector('app-transaction-filters .filter-badge')?.textContent?.trim() ?? null;
+      const typeSelect = (): HTMLElement | null => document.querySelector<HTMLElement>('app-transaction-filters .filter-grid mat-select');
+      const notices = (): string[] =>
+        Array.from(
+          document.querySelectorAll('.mat-mdc-snack-bar-container .mat-mdc-simple-snack-bar > .mat-mdc-snack-bar-label'),
+          label => label.textContent?.trim() ?? ''
+        );
+      let formsOpened = 0;
+      const opened = dialogs.afterOpened.subscribe(() => formsOpened++);
+
+      try {
+        await harness.navigateByUrl('/transactions?showAll=true');
+        await waitFor('the page with the row View will name listed', () => row() !== null, flush);
+
+        document.querySelector<HTMLButtonElement>('app-transaction-filters .filter-toggle')!.click();
+        await waitFor("the filters panel, open on its type select", () => !!typeSelect()?.querySelector('.mat-mdc-select-trigger'), flush);
+        typeSelect()!.querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
+        await waitFor("the type select's options", () => document.querySelectorAll('.mat-mdc-select-panel mat-option').length === 3, flush);
+        const income = Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-select-panel mat-option')).find(
+          option => option.textContent?.trim() === 'common.income'
+        );
+        if (!income) throw new Error('The type select has no income option');
+        income.click();
+        await waitFor(
+          'income only: the options closed, one filter counted and the row gone from the list',
+          () => !document.querySelector('.mat-mdc-select-panel mat-option') && badge() === '1' && row() === null,
+          flush
+        );
+        expect(typeSelect()!.textContent).withContext('the type select, before View').toContain('common.income');
+        expect(formsOpened).withContext('forms opened before View').toBe(0);
+        expect(info).withContext('notices before View').not.toHaveBeenCalled();
+
+        await pressViewOnThePage(id);
+        await waitFor(
+          'the row listed again with its edit form open',
+          () => row() !== null && document.querySelector('app-transaction-form') !== null,
+          flush
+        );
+        await TestBed.inject(CurrencyService).ensureRatesLoaded();
+        const settled = Date.now() + 1000;
+        await waitFor('a second for anything late: a second form, a second notice', () => Date.now() > settled, flush);
+
+        expect(row()).withContext('the row View named, in the list').not.toBeNull();
+        expect(badge()).withContext("the filters' count, with none set").toBeNull();
+        expect(document.querySelector('app-transaction-filters .filter-toggle.has-filters')).withContext('the toggle, marked as holding filters').toBeNull();
+        expect(typeSelect()).withContext('the filters panel, still open').not.toBeNull();
+        expect(typeSelect()!.textContent).withContext('the type select, after View').not.toContain('common.income');
+        expect(info.calls.count()).withContext('info notices raised').toBe(1);
+        expect(info.calls.mostRecent().args[0]).withContext('the one notice, by its catalog key').toContain('transactions.filtersClearedToShow');
+        expect(notices().length).withContext(`the notices in the page: ${JSON.stringify(notices())}`).toBe(1);
+        expect(notices()[0]).withContext('the notice in the page, by its catalog key').toContain('transactions.filtersClearedToShow');
+        expect(formsOpened).withContext('dialogs opened by View').toBe(1);
+        expect(document.querySelectorAll('app-transaction-form').length).withContext('edit forms in the page').toBe(1);
+        expect(dialogs.openDialogs.length).withContext('dialogs open').toBe(1);
+        const url = TestBed.inject(Router).url;
+        expect(url.startsWith('/transactions')).withContext(`still on the transactions page (${url})`).toBeTrue();
+        expect(url).withContext('tx stripped from the address once consumed').not.toContain('tx=');
+        expect(url).withContext('the address keeps what it held before View').toContain('showAll=true');
+      } finally {
+        opened.unsubscribe();
+        dialogs.closeAll();
+        await waitFor('the form closed', () => document.querySelector('app-transaction-form') === null, flush);
+        await new Promise(resolve => setTimeout(resolve, 500));
+        harness.fixture.destroy();
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+    },
+    SPEC_TIMEOUT
+  );
+
+  it(
+    "leaves the transactions page for the dashboard before it on one Back after View's move on the page opened its one form",
+    async () => {
+      mockAuth.setMockUser(createMockUser(uid, { preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true } }));
+      const id = await seedViewTarget('View target for one Back');
+      const harness = await RouterTestingHarness.create();
+      const flush = (): void => {
+        harness.detectChanges();
+        TestBed.tick();
+      };
+      const router = TestBed.inject(Router);
+      const dialogs = TestBed.inject(MatDialog);
+      let formsOpened = 0;
+      const opened = dialogs.afterOpened.subscribe(() => formsOpened++);
+
+      try {
+        await harness.navigateByUrl('/dashboard');
+        await waitFor('the dashboard, the page before', () => router.url === '/dashboard' && !!document.querySelector('app-dashboard'), flush);
+        expect(dialogs.openDialogs.length).withContext('dialogs open over the dashboard').toBe(0);
+        await harness.navigateByUrl('/transactions?showAll=true');
+        await waitFor(
+          'the transactions page with the row View will name listed',
+          () => document.body.querySelector(`[data-tx-id="${id}"]`) !== null,
+          flush
+        );
+
+        await pressViewOnThePage(id);
+        await waitFor(
+          "the row's edit form open and the id gone from the address",
+          () => document.querySelector('app-transaction-form') !== null && !router.url.includes('tx='),
+          flush
+        );
+        await TestBed.inject(CurrencyService).ensureRatesLoaded();
+        const settled = Date.now() + 1000;
+        await waitFor('a second for a second form', () => Date.now() > settled, flush);
+        expect(formsOpened).withContext('dialogs opened by View').toBe(1);
+        expect(document.querySelectorAll('app-transaction-form').length).withContext('edit forms in the page').toBe(1);
+        expect(router.url).withContext('the address after View, as it was before it').toBe('/transactions?showAll=true');
+
+        dialogs.closeAll();
+        await waitFor('the form closed', () => document.querySelector('app-transaction-form') === null, flush);
+
+        router.setUpLocationChangeListener();
+        TestBed.inject(Location).back();
+        await waitFor('one Back, off the transactions page', () => !router.url.startsWith('/transactions'), flush).catch(() => undefined);
+        expect(router.url).withContext('where one Back ended').toBe('/dashboard');
+      } finally {
+        opened.unsubscribe();
+        dialogs.closeAll();
+        await new Promise(resolve => setTimeout(resolve, 500));
+        harness.fixture.destroy();
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
     },
     SPEC_TIMEOUT
   );
