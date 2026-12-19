@@ -1033,7 +1033,11 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
    * The notice a save that closed the form raises: *Added* or *Saved* with
    * the transaction's name, and one action, View, which goes to
    * `/transactions?tx=` with the saved row's id, the page's landing for one
-   * row: it brings the row into view and opens it. A split purchase is named
+   * row: it brings the row into view and opens it. Where the router stands is
+   * read when View is pressed: on `/transactions` the navigation replaces the
+   * entry and merges its query, so the page's strip of `tx` leaves the one
+   * entry there was, `showAll` and `date` kept; from any other page it adds
+   * an entry, as any link there does. A split purchase is named
    * by its first row. The notice takes the place of any notice up, a deleted
    * row's Undo included, whose delete is then final, as it is for any Undo
    * that leaves other than by its action (PendingDeleteService). It leaves
@@ -1053,7 +1057,14 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       announcement: joinSentences(t, message, t('transactions.savedActionOpens', { action: view })),
     });
     notice.onAction(() => {
-      if (id) void this.router.navigate(['/transactions'], { queryParams: { tx: id } });
+      if (!id) return;
+      const onTransactions = this.router.url.split(/[?#]/)[0] === '/transactions';
+      void this.router.navigate(
+        ['/transactions'],
+        onTransactions
+          ? { queryParams: { tx: id }, queryParamsHandling: 'merge', replaceUrl: true }
+          : { queryParams: { tx: id } }
+      );
     });
   }
 

@@ -162,9 +162,23 @@ Focus stays where it is, and the name is still said, when:
 
 - the page has no `h1.page-title`: `/login` and `/lock`, which place focus
   themselves (the lock on its PIN field);
-- a dialog is open, or focus is inside the CDK overlay container;
+- a dialog is open and staying, or focus is inside the CDK overlay
+  container;
 - another arrival has ended since, before this one rendered;
 - the page has claimed the arrival.
+
+A dialog that is closing as the page renders is not one that stays. A
+control inside it closed it and started the move, as Smart Search's *See
+all* and *apply filters* do, and the camera's and the transaction form's
+hand-offs to `/import/file`; with motion on, its exit is still playing, and
+Material gives focus back to the dialog's opener when the exit ends. When
+every open dialog is closing (`MatDialogRef.getState()`), the service waits
+for `MatDialog.afterAllClosed` and then focuses the heading on the next
+render, after that return of focus. The wait is given up when a dialog
+opens meanwhile, and the heading is left alone when by then another
+arrival has taken over, the page has claimed this one, a dialog is open,
+or focus rests in the overlay container
+([ADR 0255](ADR/0255-an-arrival-waits-for-a-dialog-that-is-closing-and-a-late-landing-yields-to-the-reader.md)).
 
 When the first-run welcome dialog closes with no opener to give focus back
 to, focus goes to the page's `h1` once every dialog has closed, the add form
@@ -205,7 +219,7 @@ the table says otherwise.
 | `section` | `/settings`, `/ai`, `/about`, `/transactions` | see [below](#section) | no | the section |
 | `bill` | `/dashboard` | a recurring rule's id | yes, with `recap` | the rule's row on Upcoming Bills |
 | `recap` | `/dashboard` | a week key | yes, with `bill` | the page's `h1`, then the weekly recap |
-| `tx` | `/transactions` | a transaction's id; followed while the page is open | yes, with `action` | the transaction's edit dialog |
+| `tx` | `/transactions` | a transaction's id; followed while the page is open | yes, with `action` | the transaction's edit dialog, or nowhere new when a transaction form is already open |
 | `action` | `/transactions` | `add` | yes, with `tx` | the add dialog |
 | `date` | `/transactions` | a day key, `YYYY-MM-DD` | no | the page's `h1` |
 | `showAll` | `/transactions` | `true` | no | the page's `h1` |
@@ -257,7 +271,13 @@ the header off it.
 | `/transactions?section=saved-searches` | `TRANSACTIONS_SECTIONS` | the filters' search field, with the saved and recent searches under it when the account has any |
 
 `/ai` lands only once its keys have loaded, or failed to, so the cards above
-the memory cards do not push the section away after it lands. Transactions
+the memory cards do not push the section away after it lands. A slow read
+leaves the reader time to start using the page, so that landing yields to
+them: it passes `onlyIfDropped` and the page's `h1` as `from`, moves focus
+only from the document or that heading, where the arrival left it, and
+scrolls only when it moves focus. Focus placed on a control stays there,
+with the page where it was read
+([ADR 0255](ADR/0255-an-arrival-waits-for-a-dialog-that-is-closing-and-a-late-landing-yields-to-the-reader.md)). Transactions
 calls `TransactionFiltersComponent.openSearch()` after its first render,
 which opens the panel and focuses the field; the field's focus handler opens
 the suggestions.
@@ -295,10 +315,45 @@ dashboard follows either while open and strips both.
   `/transactions` itself changes the query alone, so the page's
   `queryParams` subscription strips a `tx` that arrives after the page was
   built and opens it where the page stands, the window being seeded by
-  then, with no change to the filters. The `tx` the page was built with is
-  still opened once, after the first window seed, and one that arrives later
+  then. The `tx` the page was built with is
+  still opened once, after the first window seed, on the first set of
+  filters the panel sends, and one that arrives later
   and cannot be read raises `common.error`
   ([ADR 0222](ADR/0222-a-save-or-a-delete-that-lands-says-so-and-one-that-fails-says-that.md)).
+
+  A `tx` followed in place may name a row the list does not show
+  ([ADR 0258](ADR/0258-view-reaches-its-row-through-the-filters-in-one-history-entry-and-one-form.md)).
+  A date the window does not hold is jumped to; one it holds is refreshed
+  first, since a row just saved is not in the window until its refresh
+  lands. If the row is still not listed, a filter is set, and the filters
+  are what hide it, they are cleared through the filters panel, one notice
+  names the row they were cleared for (`transactions.filtersClearedToShow`,
+  *Filters cleared to show {description}*), and the row is landed on after
+  the reset the panel's emission causes, with no second clear. A row the
+  filters let through is missing for another reason, such as a day with
+  more rows than the window holds: its date is jumped to, and nothing is
+  cleared or said. Nor is anything while the refresh or the jump has failed,
+  with no filter set, or for a row already listed. The landing parked for
+  the cleared filters waits for a set with no filter in it; any other set
+  that reaches the page first means the filters have been changed since,
+  and the id is let go, so no form opens later under filters the reader
+  chose. Neither that notice nor `import.linkedTransactionGone` is raised
+  while a delete waits on its Undo, since a notice in the Undo's place
+  makes the delete real.
+
+  View reads where the router stands when it is pressed. On
+  `/transactions` its navigation replaces the entry and merges the query
+  (`replaceUrl`, `queryParamsHandling: 'merge'`), so the strip of `tx`
+  leaves the one entry there was, with its `showAll` and `date`, and one
+  Back leaves the page. From any other page it adds an entry, as any link
+  there does.
+
+  A transaction form that is already open is left alone, since it has no
+  check for unsaved typing and a second form would stack on it: the row is
+  scrolled to and highlighted and nothing is opened. That holds for a View
+  pressed on the page and for one that arrives from another page with a
+  form still open, as a navigation closes no dialog. A form that is
+  closing, or a dialog of another kind, does not stand in the way.
 - **`action=add`** opens the add form, from the empty state of the
   dashboard's Recent Transactions, and is followed while the page is open. Focus
   returns to the `h1` as the form closes, and once a transaction is added
@@ -355,8 +410,10 @@ history or reaches a reload
 - `tab-query-param.utils.spec.ts`, `land-on-section.spec.ts`,
   `stored-data.service.spec.ts` and each page's spec: the parameters.
 - `routes-arrival.smoke.spec.ts`, on the emulators: the guard after a real
-  sign-out, the twelve arrivals in English and the twelve in Japanese, one
-  case a language, each signing in on `/login`, and the six section links
-  with Back. `app.smoke.spec.ts` walks the routes and checks
+  sign-out, the twelve arrivals in English, in Japanese and in Traditional
+  Chinese, one case a language, each signing in on `/login`, *See all*
+  pressed with motion on, and the six section links with Back.
+  `transaction-overflow.smoke.spec.ts` makes View's move on `/transactions`
+  under a filter that hides the row, and goes Back once. `app.smoke.spec.ts` walks the routes and checks
   `page_title` on each.
 - Journeys 148 to 151 in [e2e.md](e2e.md).

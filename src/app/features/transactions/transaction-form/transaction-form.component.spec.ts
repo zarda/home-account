@@ -248,7 +248,7 @@ describe('TransactionFormComponent', () => {
       'hasAnyEngine', 'canProcessNow', 'canUseCloud', 'processReceipt', 'suggestCategory',
     ]);
     aiImport = jasmine.createSpyObj('AIImportService', ['importFromMultipleImages']);
-    router = jasmine.createSpyObj('Router', ['navigate']);
+    router = Object.assign(jasmine.createSpyObj<Router>('Router', ['navigate']), { url: '/dashboard' });
     notifications = notificationsDouble();
     strategy.hasAnyEngine.and.returnValue(true);
     strategy.canProcessNow.and.returnValue(true);
@@ -1220,6 +1220,48 @@ describe('TransactionFormComponent', () => {
         raised().press();
 
         expect(router.navigate).toHaveBeenCalledOnceWith(['/transactions'], { queryParams: { tx: 'e1' } });
+      });
+
+      for (const url of ['/transactions', '/transactions?showAll=true', '/transactions?date=2026-12-01#top']) {
+        it(`View pressed on ${url} replaces the entry and keeps its query`, async () => {
+          const component = build().componentInstance;
+          validForm(component);
+          await component.onSubmit();
+          (router as { url: string }).url = url;
+
+          raised().press();
+
+          expect(router.navigate).toHaveBeenCalledOnceWith(['/transactions'], {
+            queryParams: { tx: 'new-id' },
+            queryParamsHandling: 'merge',
+            replaceUrl: true,
+          });
+        });
+      }
+
+      for (const url of ['/dashboard', '/transactions/import', '/reports?from=/transactions']) {
+        it(`View pressed on ${url} adds an entry and merges nothing`, async () => {
+          (router as { url: string }).url = url;
+          const component = build().componentInstance;
+          validForm(component);
+          await component.onSubmit();
+
+          raised().press();
+
+          expect(router.navigate).toHaveBeenCalledOnceWith(['/transactions'], { queryParams: { tx: 'new-id' } });
+        });
+      }
+
+      it('View reads where the router stands when it is pressed, not when the save was said', async () => {
+        (router as { url: string }).url = '/transactions';
+        const component = build().componentInstance;
+        validForm(component);
+        await component.onSubmit();
+        (router as { url: string }).url = '/budgets';
+
+        raised().press();
+
+        expect(router.navigate).toHaveBeenCalledOnceWith(['/transactions'], { queryParams: { tx: 'new-id' } });
       });
 
       it('a failed save raises no notice of a save', async () => {
@@ -3402,7 +3444,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
         { provide: TranslationService, useValue: createTranslationStub() },
         { provide: AIStrategyService, useValue: strategySpy },
         { provide: AIImportService, useValue: jasmine.createSpyObj('AIImportService', ['importFromMultipleImages']) },
-        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate']) },
+        { provide: Router, useValue: Object.assign(jasmine.createSpyObj<Router>('Router', ['navigate']), { url: '/dashboard' }) },
         { provide: MatSnackBar, useValue: jasmine.createSpyObj('MatSnackBar', ['open']) },
         { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
         { provide: MatDialogRef, useValue: dialogRefSpy },

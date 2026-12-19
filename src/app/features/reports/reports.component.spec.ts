@@ -25,6 +25,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { TabStripScrollDirective } from '../../shared/directives/tab-strip-scroll.directive';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner/loading-spinner.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { TranslationService } from '../../core/services/translation.service';
@@ -550,6 +551,7 @@ describe('ReportsComponent, through its own template, its seven feature children
             MatIconModule,
             MatButtonModule,
             LoadingSpinnerComponent,
+            LoadFailedComponent,
             PageHeaderComponent,
             TranslatePipe,
           ],
@@ -915,12 +917,21 @@ describe('ReportsComponent, through its own template, its seven feature children
     });
 
     describe('with focus inside the body of the tab the link leaves', () => {
-      /** The Forecast panel's own content, made focusable as a control of the left-unresolved child would be. */
-      function focusInForecast(): HTMLElement {
-        const inside = el().querySelector('.mat-mdc-tab-body-active app-forecast') as HTMLElement;
-        inside.tabIndex = -1;
-        inside.focus();
-        return inside;
+      /** Fails the period's read, so the Forecast tab draws the failed state and its *Retry* in place of the forecast. */
+      function failThePeriodRead(): void {
+        (TestBed.inject(TransactionService) as jasmine.SpyObj<TransactionService>).getByDateRange.and.returnValue(
+          throwError(() => Object.assign(new Error('unavailable'), { code: 'unavailable' }))
+        );
+      }
+
+      /** Focuses the real *Retry* the Forecast panel draws once the period's read has failed. */
+      function focusRetryInForecast(): HTMLButtonElement {
+        const retry = el().querySelector<HTMLButtonElement>(
+          '.mat-mdc-tab-body-active .tab-content app-load-failed button.load-failed-retry'
+        );
+        if (!retry) throw new Error("the Forecast tab's body draws no Retry");
+        retry.focus();
+        return retry;
       }
 
       async function settle(): Promise<void> {
@@ -931,10 +942,11 @@ describe('ReportsComponent, through its own template, its seven feature children
       }
 
       it('hands focus to the tab the link opens, never to the page', async () => {
+        failThePeriodRead();
         render();
         await choose(forecast);
-        const inside = focusInForecast();
-        expect(document.activeElement).withContext("precondition: focus inside the Forecast tab's body").toBe(inside);
+        const inside = focusRetryInForecast();
+        expect(document.activeElement).withContext("precondition: focus on Retry, inside the Forecast tab's body").toBe(inside);
 
         await follow('insights');
         await settle();
@@ -958,9 +970,11 @@ describe('ReportsComponent, through its own template, its seven feature children
       });
 
       it('moves nothing when the link names the tab already shown', async () => {
+        failThePeriodRead();
         render();
         await choose(forecast);
-        const inside = focusInForecast();
+        const inside = focusRetryInForecast();
+        expect(document.activeElement).withContext("precondition: focus on Retry, inside the Forecast tab's body").toBe(inside);
 
         await follow('forecast');
         await settle();

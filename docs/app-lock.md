@@ -319,6 +319,27 @@ like a replacement is one people turn on and then cannot get past.
 The toggle writes the device flag and bumps the credential version; nothing
 reaches the account document.
 
+## The PIN form in Settings
+
+**Set a PIN** and **Change PIN** open two fields, *New PIN* and *Confirm
+PIN*, in the button's place. They stand in a `<form>` whose submit is
+`savePin()`, as the lock screen's field does, so Enter in either field
+saves the PIN when **Save PIN** is enabled, that is when the two match and
+the PIN is valid. *Save PIN* is the form's submit button and Cancel a plain
+one. A submit with the button disabled saves nothing and leaves the form
+open with what was typed. A save in flight is not repeated: Enter, or its
+key repeat, can submit the form again before the first save has answered,
+and a disabled button does not stop a submit that lands before the render
+that disables it, so `savePin()` returns at once while a save is on its
+way (`saving`), and *Save PIN* is off meanwhile. One PIN is saved and
+*PIN saved* is said once; a save that fails or throws leaves the form open
+to be submitted again
+([ADR 0256](ADR/0256-enter-in-the-pin-form-saves-the-pin.md)).
+Pinned in `security-settings.component.spec.ts` under *the PIN form,
+submitted as Enter in one of its fields submits it*. A synthetic key press
+submits no form under Karma, so the cases raise the form's submit event and
+ask the browser for its own submission.
+
 ## Verifying on the simulator
 
 `npm run test:ios` covers the outcome mapping and nothing else — the plugin

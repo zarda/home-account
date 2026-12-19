@@ -1,9 +1,9 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, Injector, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogState } from '@angular/material/dialog';
 import { ActivatedRouteSnapshot, NavigationEnd, Route, Router } from '@angular/router';
-import { filter } from 'rxjs';
+import { filter, take, takeUntil } from 'rxjs';
 
 import { AnnouncerService } from './announcer.service';
 import { TranslationService } from './translation.service';
@@ -29,6 +29,12 @@ const PAGE_HEADING = 'h1.page-title';
  * whose headings are not that one, keep the focus they place themselves. It
  * stays where it is while a dialog is open or focus is in the overlay
  * container, and when the page has claimed the arrival.
+ *
+ * A dialog that is closing as the page renders is not one that stays: a
+ * control inside it closed it and started the move, and its exit is still
+ * playing. Material gives focus back to the dialog's opener when that exit
+ * ends, which would leave the reader on the page's toolbar, so the hand-off
+ * waits until every dialog has closed and then goes to the heading.
  */
 @Injectable({ providedIn: 'root' })
 export class PageArrivalService {
@@ -81,17 +87,59 @@ export class PageArrivalService {
 
   /**
    * Whether focus stays where it is as the page arrived at by `route` has
-   * rendered: another arrival has since replaced it, which moves nothing and
-   * leaves the claim to that arrival, a dialog is open, focus is in the overlay container, or the
-   * page has claimed the arrival. The claim is spent here, its arrival
-   * handled.
+   * rendered: another arrival has since replaced it or the page has claimed
+   * this one, a dialog is open, or focus is in the overlay container. When
+   * every open dialog is closing, focus stays for now and the hand-off is
+   * put off until they have closed; focus is inside the closing dialog then,
+   * so where it rests is not asked on this pass.
    */
   private leavesFocus(route: Route): boolean {
+    if (this.handled(route)) return true;
+    if (!this.dialogsClosing()) return this.held();
+    this.focusOnceClosed(route);
+    return true;
+  }
+
+  /**
+   * Whether the arrival at `route` has nothing left to move: another arrival
+   * has since replaced it, which moves nothing and leaves the claim to that
+   * arrival, or the page has claimed it. The claim is spent here, its arrival
+   * handled.
+   */
+  private handled(route: Route): boolean {
     if (this.shown !== route) return true;
     const claimed = this.claimed === route;
     if (claimed) this.claimed = null;
+    return claimed;
+  }
+
+  /** Whether a dialog is open or focus is in the overlay container, where it is the reader's to keep. */
+  private held(): boolean {
     const active = this.document.activeElement;
-    return claimed || this.dialog.openDialogs.length > 0 || !!active?.closest('.cdk-overlay-container');
+    return this.dialog.openDialogs.length > 0 || !!active?.closest('.cdk-overlay-container');
+  }
+
+  /** Whether dialogs are open and every one of them is on its way out. */
+  private dialogsClosing(): boolean {
+    const open = this.dialog.openDialogs;
+    return open.length > 0 && open.every(ref => ref.getState() === MatDialogState.CLOSING);
+  }
+
+  /**
+   * Focuses the heading of the page arrived at by `route` on the render after
+   * every dialog has closed. Material returns focus to a dialog's opener
+   * before it says all have closed, so the heading is placed after that and
+   * keeps it. A dialog opened in the meantime takes the hand-off with it,
+   * however it later closes; and the heading is left alone when, by that
+   * render, another arrival has taken over, a dialog is open, or focus rests
+   * in the overlay container.
+   */
+  private focusOnceClosed(route: Route): void {
+    this.dialog.afterAllClosed
+      .pipe(take(1), takeUntil(this.dialog.afterOpened), takeUntilDestroyed(this.focus.destroyRef))
+      .subscribe(() => {
+        focusWhenRendered(this.focus, PAGE_HEADING, { unless: () => this.handled(route) || this.held() });
+      });
   }
 }
 

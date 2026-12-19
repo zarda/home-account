@@ -188,10 +188,15 @@ describe('SecuritySettingsComponent', () => {
       fixture.detectChanges();
     }
 
-    beforeEach(() => {
+    /** Opens the form and waits a turn: a field inside a form takes its first keystroke once the form has registered it. */
+    async function openTheForm(): Promise<void> {
       component.startPinSetup();
       fixture.detectChanges();
-    });
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    beforeEach(openTheForm);
 
     it('states the length a PIN takes under New PIN, and describes the field by it', () => {
       expect(formField('newPin').querySelector('mat-hint')?.textContent?.trim()).toBe('appLock.pinHint|{"length":6}');
@@ -316,6 +321,199 @@ describe('SecuritySettingsComponent', () => {
 
       expect(field('newPin')).withContext('the form the switch opened').toBeTruthy();
       expect(document.activeElement).toBe(toggle);
+    });
+  });
+
+  describe('the PIN form, submitted as Enter in one of its fields submits it', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const form = (): HTMLFormElement | null => root().querySelector<HTMLFormElement>('form.pin-setup');
+    const button = (label: string): HTMLButtonElement =>
+      Array.from(root().querySelectorAll<HTMLButtonElement>('button')).find(b =>
+        (b.textContent ?? '').trim() === label
+      ) as HTMLButtonElement;
+    const field = (name: 'newPin' | 'confirmPin'): HTMLInputElement =>
+      root().querySelector(`input[name="${name}"]`) as HTMLInputElement;
+
+    function type(name: 'newPin' | 'confirmPin', value: string): void {
+      field(name).value = value;
+      field(name).dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    async function settle(): Promise<void> {
+      await fixture.whenStable();
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    /** The form's own submit event, as the browser sends it for Enter in a field; true when the page kept it from navigating. */
+    function sendSubmit(): boolean {
+      const target = form();
+      if (!target) throw new Error('the PIN fields stand in no form');
+      const event = new SubmitEvent('submit', { bubbles: true, cancelable: true, submitter: button('appLock.savePin') });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+
+    /** The browser's own submission of the form, validation and submit event included. */
+    function requestSubmit(): void {
+      const target = form();
+      if (!target) throw new Error('the PIN fields stand in no form');
+      target.requestSubmit();
+    }
+
+    beforeEach(async () => {
+      button('appLock.changePin').click();
+      await settle();
+    });
+
+    it('holds both fields and both buttons in one form, Save PIN its submit button and Cancel a plain one', () => {
+      const pinForm = form();
+      expect(pinForm).withContext('the form').not.toBeNull();
+      expect(field('newPin').form).withContext("New PIN's form").toBe(pinForm);
+      expect(field('confirmPin').form).withContext("Confirm PIN's form").toBe(pinForm);
+      expect(button('appLock.savePin').form).withContext("Save PIN's form").toBe(pinForm);
+      expect(button('appLock.savePin').type).withContext('Save PIN').toBe('submit');
+      expect(button('common.cancel').form).withContext("Cancel's form").toBe(pinForm);
+      expect(button('common.cancel').type).withContext('Cancel').toBe('button');
+      expect(Array.from(pinForm?.querySelectorAll('button[type="submit"]') ?? []))
+        .withContext('the one submit button')
+        .toEqual([button('appLock.savePin')]);
+    });
+
+    it('saves matching PINs once on the submit event, shuts the form and returns focus to Change PIN', async () => {
+      type('newPin', '123456');
+      type('confirmPin', '123456');
+      field('confirmPin').focus();
+
+      expect(sendSubmit()).withContext('the submit kept from leaving the page').toBeTrue();
+      await settle();
+
+      expect(appLock.setPin).toHaveBeenCalledOnceWith('123456');
+      expect(form()).withContext('the form, once saved').toBeNull();
+      expect(notifications.success).toHaveBeenCalledOnceWith('appLock.pinSaved');
+      expect(document.activeElement).toBe(button('appLock.changePin'));
+    });
+
+    it("saves matching PINs once on the browser's own submission, shuts the form and returns focus to Change PIN", async () => {
+      type('newPin', '123456');
+      type('confirmPin', '123456');
+      field('newPin').focus();
+
+      requestSubmit();
+      await settle();
+
+      expect(appLock.setPin).toHaveBeenCalledOnceWith('123456');
+      expect(form()).withContext('the form, once saved').toBeNull();
+      expect(document.activeElement).toBe(button('appLock.changePin'));
+    });
+
+    const unready: readonly [string, string, string][] = [
+      ['a PIN shorter than it takes', '123', '123'],
+      ['a new PIN with nothing to confirm it', '123456', ''],
+      ['two PINs that differ', '123456', '123457'],
+    ];
+
+    for (const [state, newPin, confirmPin] of unready) {
+      it(`saves nothing on a submit with ${state}, and leaves the form open with what was typed`, async () => {
+        type('newPin', newPin);
+        type('confirmPin', confirmPin);
+        field('confirmPin').focus();
+        expect(button('appLock.savePin').disabled).withContext('precondition: Save PIN is off').toBeTrue();
+
+        expect(sendSubmit()).withContext('the submit kept from leaving the page').toBeTrue();
+        await settle();
+        requestSubmit();
+        await settle();
+
+        expect(appLock.setPin).not.toHaveBeenCalled();
+        expect(notifications.success).not.toHaveBeenCalled();
+        expect(notifications.error).not.toHaveBeenCalled();
+        expect(form()).withContext('the form').not.toBeNull();
+        expect(field('newPin').value).toBe(newPin);
+        expect(field('confirmPin').value).toBe(confirmPin);
+        expect(document.activeElement).withContext('focus stays in the field').toBe(field('confirmPin'));
+      });
+    }
+
+    it('saves nothing when Cancel is pressed over matching PINs', async () => {
+      type('newPin', '123456');
+      type('confirmPin', '123456');
+
+      button('common.cancel').click();
+      await settle();
+
+      expect(appLock.setPin).not.toHaveBeenCalled();
+      expect(form()).withContext('the form, once cancelled').toBeNull();
+    });
+
+    it('keeps the form open, with what was typed, when the PIN could not be saved', async () => {
+      appLock.setPin.and.resolveTo(false);
+      type('newPin', '123456');
+      type('confirmPin', '123456');
+
+      requestSubmit();
+      await settle();
+
+      expect(appLock.setPin).toHaveBeenCalledOnceWith('123456');
+      expect(notifications.error).toHaveBeenCalledOnceWith('appLock.pinSaveFailed');
+      expect(form()).withContext('the form').not.toBeNull();
+      expect(field('confirmPin').value).toBe('123456');
+      expect(field('confirmPin').closest('mat-form-field')?.querySelector('mat-error'))
+        .withContext('no mismatch said of two PINs that match')
+        .toBeNull();
+    });
+
+    it('saves once and says so once when the form is submitted again while the PIN is being saved, Save PIN off meanwhile', async () => {
+      let finish: (saved: boolean) => void = () => undefined;
+      appLock.setPin.and.returnValue(new Promise<boolean>(resolve => (finish = resolve)));
+      type('newPin', '123456');
+      type('confirmPin', '123456');
+
+      sendSubmit();
+      fixture.detectChanges();
+      expect(button('appLock.savePin').disabled).withContext('Save PIN, with the save on its way').toBeTrue();
+      sendSubmit();
+      requestSubmit();
+      finish(true);
+      await settle();
+
+      expect(appLock.setPin).toHaveBeenCalledOnceWith('123456');
+      expect(notifications.success).toHaveBeenCalledOnceWith('appLock.pinSaved');
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(form()).withContext('the form, once saved').toBeNull();
+    });
+
+    it('can be submitted again after a PIN that could not be saved', async () => {
+      appLock.setPin.and.resolveTo(false);
+      type('newPin', '123456');
+      type('confirmPin', '123456');
+      sendSubmit();
+      await settle();
+      expect(button('appLock.savePin').disabled).withContext('Save PIN, after the save failed').toBeFalse();
+
+      appLock.setPin.and.resolveTo(true);
+      sendSubmit();
+      await settle();
+
+      expect(appLock.setPin).toHaveBeenCalledTimes(2);
+      expect(notifications.error).toHaveBeenCalledOnceWith('appLock.pinSaveFailed');
+      expect(notifications.success).toHaveBeenCalledOnceWith('appLock.pinSaved');
+      expect(form()).withContext('the form, once saved').toBeNull();
+    });
+
+    it('can be submitted again after a save that threw', async () => {
+      appLock.setPin.and.rejectWith(new Error('storage refused'));
+      type('newPin', '123456');
+      type('confirmPin', '123456');
+      await expectAsync(fixture.componentInstance.savePin()).toBeRejected();
+
+      appLock.setPin.and.resolveTo(true);
+      sendSubmit();
+      await settle();
+
+      expect(appLock.setPin).toHaveBeenCalledTimes(2);
+      expect(notifications.success).toHaveBeenCalledOnceWith('appLock.pinSaved');
     });
   });
 

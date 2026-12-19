@@ -59,10 +59,14 @@ export interface ActionNoticeOptions {
   announcement?: string;
   /**
    * How long the notice stays up before it takes itself down, for a notice
-   * whose caller runs no window of its own. The clock stands still while the
-   * notice is held, by the pointer over it or focus inside it, and starts
-   * over, for the whole length, once it is let go. Left out, the notice stays
-   * until its caller takes it down.
+   * whose caller runs no window of its own. The length is counted from the
+   * moment the notice has opened, not from the call: one that takes another's
+   * place waits for it to leave first, and that wait is not taken out of its
+   * length. The clock stands still while the notice is held, by the pointer
+   * over it or focus inside it, and starts over, for the whole length, once
+   * it is let go; a pointer already resting where the notice opens holds it
+   * too, on a device whose pointer can hover, until it has moved off. Left
+   * out, the notice stays until its caller takes it down.
    */
   durationMs?: number;
 }
@@ -156,7 +160,20 @@ export class NotificationService {
    * the handle it returns, or, given `options.durationMs`, until that long
    * has passed with neither the pointer over it nor focus inside it; that
    * clock runs outside Angular, so it holds back no page waiting to be
-   * stable. It is announced once, politely, through the
+   * stable. It starts once the notice has opened, and not at all for one
+   * that is down or on its way out by then: Material can report a notice
+   * open after its exit has begun, which it marks on the element with
+   * `mat-exit`. A hold let go before the open starts no clock either. A
+   * pointer resting where the notice opens fires no `pointerenter`, so as it
+   * opens `:hover` is asked once, only where `(hover: hover)` holds, since a
+   * tap leaves a phone's `:hover` where it landed. A pointer that held it so
+   * can leave in one move with no `pointerleave`, the browser never having
+   * made the notice its target; so until the notice's first `pointerenter` or
+   * `pointerleave`, or its end, each `pointermove` on the document, heard
+   * outside Angular, asks `:hover` again and lets the notice go once it no
+   * longer answers. A service destroyed before the open starts no clock.
+   *
+   * It is announced once, politely, through the
    * queue, as `options.announcement` when the caller gives one (which names
    * the action) and as the message otherwise; the snack bar's own live
    * region is turned off for it, so a screen reader does not hear it a
@@ -200,9 +217,22 @@ export class NotificationService {
       held = now;
       for (const handler of holdHandlers) handler(held);
     };
+    const doc = this.document;
+    let following = false;
+    const follow = (): void => {
+      if (element.matches(':hover')) return;
+      unfollow();
+      hovered = false;
+      update();
+    };
+    const unfollow = (): void => {
+      if (!following) return;
+      following = false;
+      doc.removeEventListener('pointermove', follow);
+    };
     const listeners: [string, (event: Event) => void][] = [
-      ['pointerenter', () => { hovered = true; update(); }],
-      ['pointerleave', () => { hovered = false; update(); }],
+      ['pointerenter', () => { unfollow(); hovered = true; update(); }],
+      ['pointerleave', () => { unfollow(); hovered = false; update(); }],
       ['focusin', () => { focused = true; update(); }],
       ['focusout', event => {
         focused = element.contains((event as FocusEvent).relatedTarget as Node | null);
@@ -218,13 +248,14 @@ export class NotificationService {
       ref.dismiss();
     };
     const stay = options?.durationMs;
+    let opened = false;
     let leaving: ReturnType<typeof setTimeout> | null = null;
     const hold = (): void => {
       if (leaving !== null) clearTimeout(leaving);
       leaving = null;
     };
     const wait = (): void => {
-      if (!stay || down) return;
+      if (!stay || !opened || down || held || !this.ends.has(end) || element.hasAttribute('mat-exit')) return;
       leaving = this.zone.runOutsideAngular(() => setTimeout(() => this.zone.run(dismiss), stay));
     };
     holdHandlers.push(nowHeld => {
@@ -235,9 +266,6 @@ export class NotificationService {
       down = true;
       hold();
     });
-    wait();
-
-    const doc = this.document;
     const mark = {};
     this.marking = mark;
     doc.body.classList.add(ACTION_NOTICE_SHOWN);
@@ -280,6 +308,7 @@ export class NotificationService {
       this.ends.delete(end);
       for (const [type, listener] of watching) doc.removeEventListener(type, listener, true);
       sizing.disconnect();
+      unfollow();
       pressed = null;
       if (this.marking !== mark) return;
       this.marking = null;
@@ -287,6 +316,17 @@ export class NotificationService {
       doc.body.style.removeProperty(ACTION_NOTICE_HEIGHT);
     };
     this.ends.add(end);
+    ref.afterOpened().subscribe(() => {
+      if (!stay || down || !this.ends.has(end) || element.hasAttribute('mat-exit')) return;
+      opened = true;
+      if (!hovered && doc.defaultView?.matchMedia('(hover: hover)').matches && element.matches(':hover')) {
+        hovered = true;
+        following = true;
+        this.zone.runOutsideAngular(() => doc.addEventListener('pointermove', follow));
+        update();
+      }
+      wait();
+    });
     ref.afterOpened().subscribe(() => {
       if (!this.ends.has(end)) return;
       this.zone.runOutsideAngular(() => {

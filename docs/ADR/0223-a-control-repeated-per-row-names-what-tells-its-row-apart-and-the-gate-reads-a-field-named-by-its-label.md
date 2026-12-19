@@ -335,6 +335,9 @@ was met.
   old snapshot.
 - **The review card's type toggle and its unset place and country buttons
   still name no row**, as 0199 records.
+  *Closed by
+  [0259](0259-every-repeated-control-on-the-review-card-names-its-row.md):
+  each of the three names holds its row's description.*
 - **A place the import proposed and the reviewer renamed reads *added*.**
   The whole chip is called the reviewer's once its name is; its country may
   still be the import's.

@@ -9,9 +9,10 @@ import {
   signal
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogState } from '@angular/material/dialog';
 import { ActivatedRoute, NavigationEnd, Router, RouterOutlet, Routes, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { Subject } from 'rxjs';
 
 import { AnnouncerService } from './announcer.service';
 import { provideAppRouting } from './app-title.strategy';
@@ -103,11 +104,30 @@ const routes: Routes = [
   }
 ];
 
+/** As much of a dialog's ref as the arrival reads. */
+interface DialogRefStub {
+  state: MatDialogState;
+  getState: () => MatDialogState;
+}
+
+/** As much of `MatDialog` as the arrival reads. */
+interface DialogStub {
+  openDialogs: DialogRefStub[];
+  afterAllClosed: Subject<void>;
+  afterOpened: Subject<DialogRefStub>;
+}
+
+/** A dialog in `state`, which a case moves on by writing to it. */
+function dialogRef(state: MatDialogState): DialogRefStub {
+  const ref: DialogRefStub = { state, getState: () => ref.state };
+  return ref;
+}
+
 describe('PageArrivalService', () => {
   let harness: RouterTestingHarness;
   let announcer: jasmine.SpyObj<AnnouncerService>;
   let locale: ReturnType<typeof signal<string>>;
-  let dialog: { openDialogs: unknown[] };
+  let dialog: DialogStub;
   let elsewhere: HTMLButtonElement;
 
   const heading = (): HTMLElement | null => document.querySelector<HTMLElement>('h1.page-title');
@@ -132,7 +152,7 @@ describe('PageArrivalService', () => {
     navigationEnded = false;
     announcer = jasmine.createSpyObj<AnnouncerService>('AnnouncerService', ['announce']);
     locale = signal<string>('en');
-    dialog = { openDialogs: [] };
+    dialog = { openDialogs: [], afterAllClosed: new Subject<void>(), afterOpened: new Subject<DialogRefStub>() };
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
@@ -337,7 +357,7 @@ describe('PageArrivalService', () => {
     it('stays under an open dialog, the name said all the same', async () => {
       await open('/budgets');
       elsewhere.focus();
-      dialog.openDialogs.push({});
+      dialog.openDialogs.push(dialogRef(MatDialogState.OPEN));
 
       await open('/reports');
 
@@ -368,6 +388,214 @@ describe('PageArrivalService', () => {
       expect(announcer.announce).toHaveBeenCalledOnceWith('Sign in', 'polite', 'queue');
       expect(document.activeElement).toBe(elsewhere);
       expect(heading()).toBeNull();
+    });
+  });
+
+  describe('an arrival a closing dialog started', () => {
+    let inOverlay: HTMLButtonElement;
+
+    /** Lets the render after a change settle, after-render hooks and all. */
+    async function settle(): Promise<void> {
+      harness.fixture.detectChanges();
+      TestBed.tick();
+      await harness.fixture.whenStable();
+      TestBed.tick();
+    }
+
+    /** Opens a dialog in `state`, focus inside it as Material traps it. */
+    function show(state: MatDialogState): DialogRefStub {
+      const ref = dialogRef(state);
+      dialog.openDialogs.push(ref);
+      dialog.afterOpened.next(ref);
+      inOverlay.focus();
+      return ref;
+    }
+
+    /** Ends every dialog's exit as Material does: focus back to `opener` first, then the word that all have closed. */
+    async function closeAll(opener: HTMLElement = elsewhere): Promise<void> {
+      opener.focus();
+      dialog.openDialogs.length = 0;
+      dialog.afterAllClosed.next();
+      await settle();
+    }
+
+    beforeEach(() => {
+      const container = document.body.appendChild(document.createElement('div'));
+      container.className = 'cdk-overlay-container';
+      inOverlay = container.appendChild(document.createElement('button'));
+      inOverlay.type = 'button';
+    });
+
+    it('moves no focus while the dialog is closing, and focuses the heading once it has closed', async () => {
+      await open('/budgets');
+      show(MatDialogState.CLOSING);
+
+      await open('/reports');
+      expect(document.activeElement).withContext('focus, while the dialog is closing').toBe(inOverlay);
+
+      await closeAll();
+
+      expect(document.activeElement).toBe(heading());
+      expect(heading()?.textContent).toBe('Page');
+    });
+
+    it('says the page\'s name once, as the page arrives and not again as the dialog closes', async () => {
+      await open('/budgets');
+      show(MatDialogState.CLOSING);
+
+      await open('/reports');
+      expect(announcer.announce).toHaveBeenCalledOnceWith('Reports', 'polite', 'queue');
+
+      await closeAll();
+
+      expect(announcer.announce).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits for every dialog when more than one is closing', async () => {
+      await open('/budgets');
+      show(MatDialogState.CLOSING);
+      show(MatDialogState.CLOSING);
+
+      await open('/reports');
+      dialog.openDialogs.pop();
+      await settle();
+      expect(document.activeElement).withContext('focus, one dialog still closing').toBe(inOverlay);
+
+      await closeAll();
+
+      expect(document.activeElement).toBe(heading());
+    });
+
+    it('focuses the heading when the move was started before the close, as apply filters does', async () => {
+      await open('/budgets');
+      const ref = show(MatDialogState.OPEN);
+
+      const moved = TestBed.inject(Router).navigateByUrl('/reports');
+      ref.state = MatDialogState.CLOSING;
+      await moved;
+      await settle();
+      expect(document.activeElement).withContext('focus, while the dialog is closing').toBe(inOverlay);
+
+      await closeAll();
+
+      expect(document.activeElement).toBe(heading());
+    });
+
+    it('moves no focus under a dialog that stays open, before it closes or after', async () => {
+      await open('/budgets');
+      show(MatDialogState.OPEN);
+
+      await open('/reports');
+      expect(document.activeElement).withContext('focus, under the open dialog').toBe(inOverlay);
+      expect(dialog.afterAllClosed.observed).withContext('a wait for the dialog to close').toBeFalse();
+
+      await closeAll();
+
+      expect(document.activeElement).toBe(elsewhere);
+    });
+
+    it('moves no focus when one dialog is closing over another that stays open', async () => {
+      await open('/budgets');
+      const under = show(MatDialogState.OPEN);
+      show(MatDialogState.CLOSING);
+
+      await open('/reports');
+      dialog.openDialogs.pop();
+      await settle();
+      under.state = MatDialogState.CLOSING;
+      await closeAll();
+
+      expect(document.activeElement).toBe(elsewhere);
+    });
+
+    it('focuses only the newer heading when a second arrival comes while it waits', async () => {
+      await open('/budgets');
+      show(MatDialogState.CLOSING);
+
+      await open('/reports');
+      await open('/claiming');
+      expect(document.activeElement).withContext('focus, while the dialog is closing').toBe(inOverlay);
+
+      await closeAll();
+
+      expect(document.activeElement).toBe(heading());
+      expect(heading()?.textContent).toBe('Claiming');
+    });
+
+    it('leaves a second arrival\'s claim standing, the first arrival\'s hand-off moving nothing', async () => {
+      await open('/budgets');
+      show(MatDialogState.CLOSING);
+
+      await open('/reports');
+      await open('/claiming?land=1');
+      await closeAll();
+
+      expect(document.activeElement).toBe(elsewhere);
+    });
+
+    it('moves no focus on an arrival the page has claimed, before the dialog has closed or after', async () => {
+      await open('/budgets');
+      show(MatDialogState.CLOSING);
+
+      await open('/claiming?land=1');
+      expect(document.activeElement).withContext('focus, while the dialog is closing').toBe(inOverlay);
+      expect(dialog.afterAllClosed.observed).withContext('a wait for the dialog to close').toBeFalse();
+
+      await closeAll();
+
+      expect(document.activeElement).toBe(elsewhere);
+    });
+
+    it('gives the hand-off up when a dialog opens while it waits, and moves nothing once that one closes', async () => {
+      await open('/budgets');
+      show(MatDialogState.CLOSING);
+
+      await open('/reports');
+      expect(dialog.afterAllClosed.observed).withContext('a wait for the dialog to close').toBeTrue();
+      show(MatDialogState.OPEN);
+      expect(dialog.afterAllClosed.observed).withContext('the wait, a dialog opened').toBeFalse();
+
+      await closeAll();
+
+      expect(document.activeElement).toBe(elsewhere);
+    });
+
+    it('moves no focus when it rests in an overlay after the close', async () => {
+      await open('/budgets');
+      show(MatDialogState.CLOSING);
+
+      await open('/reports');
+      await closeAll(inOverlay);
+
+      expect(document.activeElement).toBe(inOverlay);
+    });
+
+    it('moves no focus when a dialog is open again by the render after the close', async () => {
+      await open('/budgets');
+      show(MatDialogState.CLOSING);
+
+      await open('/reports');
+      elsewhere.focus();
+      dialog.openDialogs.length = 0;
+      dialog.afterAllClosed.next();
+      dialog.openDialogs.push(dialogRef(MatDialogState.OPEN));
+      await settle();
+
+      expect(document.activeElement).toBe(elsewhere);
+    });
+
+    it('drops the wait when the service is destroyed', async () => {
+      await open('/budgets');
+      show(MatDialogState.CLOSING);
+
+      await open('/reports');
+      expect(dialog.afterAllClosed.observed).withContext('a wait for the dialog to close').toBeTrue();
+
+      TestBed.resetTestingModule();
+
+      expect(dialog.afterAllClosed.observed).withContext('the wait, the service gone').toBeFalse();
+      expect(dialog.afterOpened.observed).toBeFalse();
+      expect(() => dialog.afterAllClosed.next()).not.toThrow();
     });
   });
 });

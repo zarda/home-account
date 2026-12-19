@@ -159,7 +159,11 @@ brought to the top of the view under the fixed header
 
 A heading landed on takes `tabindex="-1"`, as the page's own heading does.
 `/ai` lands once its keys have loaded, or their read has failed, so the
-section does not drift as the key fields fill in. On `/transactions` the
+section does not drift as the key fields fill in; a landing that arrives
+after the reader has put focus somewhere on the page moves neither focus
+nor scroll
+([ADR 0255](ADR/0255-an-arrival-waits-for-a-dialog-that-is-closing-and-a-late-landing-yields-to-the-reader.md)).
+On `/transactions` the
 filters open their panel and focus the search field through one public
 method, `openSearch()`, and the field's own focus handler opens the
 suggestions. Each page exports its list (`SETTINGS_SECTIONS`, `AI_SECTIONS`,

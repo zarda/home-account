@@ -1521,8 +1521,8 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
 
     const toggles = Array.from(fixture.nativeElement.querySelectorAll('.type-toggle')) as HTMLButtonElement[];
     expect(toggles.map(toggle => toggle.getAttribute('aria-label'))).toEqual([
-      'import.verifyType. common.income',
-      'import.verifyType. common.expense',
+      'import.verifyType. import.typeFor:{"type":"common.income","description":"Coffee Shop"}',
+      'import.verifyType. import.typeFor:{"type":"common.expense","description":"Coffee Shop"}',
     ]);
     for (const toggle of toggles) {
       const flag = toggle.querySelector('.verify-flag');
@@ -1534,7 +1534,7 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     }
   });
 
-  it('names an unflagged toggle by what it shows alone', () => {
+  it('names an unflagged toggle by what it shows and its row, with no hint before them', () => {
     component.transactions = [
       makeRow({ id: 'salary', type: 'income', suggestedCategoryId: 'salary' }),
       makeRow({ id: 'purchase', fieldConfidence: { amount: 0.4, date: 0.3 } }),
@@ -1543,7 +1543,10 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     fixture.detectChanges();
 
     const toggles = Array.from(fixture.nativeElement.querySelectorAll('.type-toggle')) as HTMLButtonElement[];
-    expect(toggles.map(toggle => toggle.getAttribute('aria-label'))).toEqual(['common.income', 'common.expense']);
+    expect(toggles.map(toggle => toggle.getAttribute('aria-label'))).toEqual([
+      'import.typeFor:{"type":"common.income","description":"Coffee Shop"}',
+      'import.typeFor:{"type":"common.expense","description":"Coffee Shop"}',
+    ]);
     expect(toggles.map(toggle => toggle.querySelector('.verify-flag'))).toEqual([null, null]);
     expect(toggles.map(toggle => toggle.querySelector('mat-icon')?.textContent?.trim()))
       .toEqual(['trending_up', 'trending_down']);
@@ -1561,7 +1564,7 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
 
     expect(toggle().querySelector('.verify-flag')).toBeNull();
     expect(toggle().querySelector('mat-icon')?.textContent?.trim()).toBe('trending_up');
-    expect(toggle().getAttribute('aria-label')).toBe('common.income');
+    expect(toggle().getAttribute('aria-label')).toBe('import.typeFor:{"type":"common.income","description":"Coffee Shop"}');
   });
 
   it('wears no flag after a flip back, though the row still carries the reader\'s verdict', () => {
@@ -1580,7 +1583,7 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       .withContext('precondition: the row still carries the verdict')
       .toBe('expense');
     expect(toggle().querySelector('.verify-flag')).toBeNull();
-    expect(toggle().getAttribute('aria-label')).toBe('common.expense');
+    expect(toggle().getAttribute('aria-label')).toBe('import.typeFor:{"type":"common.expense","description":"Coffee Shop"}');
   });
 
   it('hands each card\'s category menu its row\'s side, and moves it with a flip', () => {
@@ -3435,13 +3438,21 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
           makeRow({ id: 'doubted', fieldConfidence: { type: 0.3 } }),
         ]);
 
-        const shows = [['spent', words('common.expense')], ['earned', words('common.income')], ['doubted', words('common.expense')]] as const;
-        for (const [id, shown] of shows) {
+        const shows = [
+          ['spent', words('common.expense'), 'Coffee Shop'],
+          ['earned', words('common.income'), 'Salary'],
+          ['doubted', words('common.expense'), 'Coffee Shop'],
+        ] as const;
+        for (const [id, shown, described] of shows) {
           const { name, runs } = read(id, '.type-toggle');
+          const own = words('import.typeFor', { type: shown, description: words('common.quotedName', { name: described }) });
           expect(runs).withContext(`the ${id} row's type toggle shows one run, its type`).toEqual([shown]);
           expect(holdsShownWords(name, shown, l)).withContext(`the ${id} row: "${name}" holds "${shown}" whole`).toBeTrue();
-          expect(name.endsWith(shown))
-            .withContext(`the ${id} row: "${name}" ends with "${shown}", which the flag's sentence before it, naming both types, cannot stand in for`)
+          expect(name.endsWith(own))
+            .withContext(`the ${id} row: "${name}" ends with "${own}", the type for its row, whatever hint stands before it`)
+            .toBeTrue();
+          expect(own.startsWith(shown))
+            .withContext(`the ${id} row: "${own}" starts with "${shown}", which the flag's sentence before it, naming both types, cannot stand in for`)
             .toBeTrue();
         }
       });
@@ -3624,6 +3635,102 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
           expect(titled).withContext('pinned').toEqual([...pinned[l]]);
           expect(titled).toEqual(adds.map(([, , key]) => words(key, { description: item.titled })));
           expect(blank).toEqual(adds.map(([, , key]) => words(key, { description: item.blank })));
+        });
+      }
+    });
+
+    describe('the type toggle, the unset place button and the unset country button name their row', () => {
+      const described = [
+        ['coffee', 'Coffee Shop'],
+        ['lunch', 'Lunch'],
+        ['blank', ''],
+      ] as const;
+      const controls = [
+        ['.type-toggle', 'place-only'],
+        ['.place-name', 'country-only'],
+        ['.extra-country', 'place-only'],
+      ] as const;
+      const pinned = {
+        en: ['Expense for Coffee Shop', 'Add a place name to Coffee Shop', 'Set country for Coffee Shop'],
+        ja: ['支出: Coffee Shop', 'Coffee Shopに場所の名前を追加', 'Coffee Shopの国を設定'],
+        tc: ['支出：「Coffee Shop」', '為「Coffee Shop」新增地點名稱', '為「Coffee Shop」設定國家'],
+      } as const;
+
+      function renderIn(l: SupportedLocale, extra: CategorizedImportTransaction[] = []): void {
+        const translation = TestBed.inject(TranslationService);
+        spyOn(translation, 't').and.callFake(catalogTranslator(l));
+        Object.assign(translation, { getIntlLocale: () => INTL_LOCALES[l] });
+        component.transactions = [
+          ...described.map(([id, description]) => makeRow({ id: `${id}-place-only`, description, location: { name: 'Myeongdong' } })),
+          ...described.map(([id, description]) => makeRow({ id: `${id}-country-only`, description, location: { country: 'KR' } })),
+          ...extra,
+        ];
+        component.categories = [];
+        fixture.detectChanges();
+      }
+
+      for (const l of ['en', 'ja', 'tc'] as const) {
+        it(`reads three rows apart, two titled and one untitled, on each of the three, in ${l}`, () => {
+          const words = catalogTranslator(l, { strict: true });
+          renderIn(l);
+          const item = {
+            coffee: words('common.quotedName', { name: 'Coffee Shop' }),
+            lunch: words('common.quotedName', { name: 'Lunch' }),
+            blank: words('import.untitledRow'),
+          };
+          const keyed = [
+            (description: string) => words('import.typeFor', { type: words('common.expense'), description }),
+            (description: string) => words('import.addPlaceNameTo', { description }),
+            (description: string) => words('import.setCountryFor', { description }),
+          ];
+
+          controls.forEach(([selector, carrying], i) => {
+            const names = described.map(([id]) => nameOf(`${id}-${carrying}`, selector));
+            expect(new Set(names).size).withContext(`${selector} has three names on three rows: ${names.join(' | ')}`).toBe(3);
+            expect(names).withContext(`${selector} names each row by its description`)
+              .toEqual(described.map(([id]) => keyed[i](item[id])));
+            expect(names[0]).withContext(`${selector}, pinned`).toBe(pinned[l][i]);
+            expect(QUOTATION_MARKS.test(names[2])).withContext(`${selector}: a quotation mark round the stand-in`).toBeFalse();
+          });
+        });
+
+        it(`keeps the words the type toggle shows, at the head of its name, in ${l}`, () => {
+          const words = catalogTranslator(l, { strict: true });
+          renderIn(l, [makeRow({ id: 'earned', type: 'income', description: 'Salary' })]);
+
+          const shows = [['coffee-place-only', words('common.expense')], ['earned', words('common.income')]] as const;
+          for (const [id, shown] of shows) {
+            const toggle = card(id)?.querySelector('.type-toggle') as HTMLElement;
+            const name = accessibleName(toggle);
+            expect(shownRuns(toggle)).withContext(`the ${id} row's toggle shows its type`).toEqual([shown]);
+            expect(holdsShownWords(name, shown, l)).withContext(`"${name}" holds "${shown}" whole`).toBeTrue();
+            expect(name.startsWith(shown)).withContext(`"${name}" starts with "${shown}"`).toBeTrue();
+          }
+        });
+
+        it(`leads a doubted row's toggle with its hint, and then says the type and the row, in ${l}`, () => {
+          const words = catalogTranslator(l, { strict: true });
+          renderIn(l, [makeRow({ id: 'doubted', description: 'Refund', fieldConfidence: { type: 0.3 } })]);
+
+          const own = words('import.typeFor', {
+            type: words('common.expense'),
+            description: words('common.quotedName', { name: 'Refund' }),
+          });
+          const name = nameOf('doubted', '.type-toggle');
+          expect(name).withContext('the hint, then the type for the row')
+            .toBe(`${words('import.verifyType')}${words('common.sentenceSeparator')}${own}`);
+          expect(holdsShownWords(name, words('common.expense'), l)).withContext(`"${name}" holds the type it shows`).toBeTrue();
+        });
+
+        it(`leaves a row with a place name and a row with a country the names they had, in ${l}`, () => {
+          const words = catalogTranslator(l, { strict: true });
+          renderIn(l, [makeRow({ id: 'placed', location: { name: 'Myeongdong', country: 'KR' } })]);
+          const country = new Intl.DisplayNames([INTL_LOCALES[l]], { type: 'region' }).of('KR') ?? '';
+
+          expect(nameOf('placed', '.place-name')).toBe(words('import.editPlaceName', { name: 'Myeongdong' }));
+          expect(nameOf('coffee-place-only', '.place-name')).toBe(words('import.editPlaceName', { name: 'Myeongdong' }));
+          expect(nameOf('placed', '.extra-country')).toBe(words('import.changeCountry', { country }));
+          expect(nameOf('coffee-country-only', '.extra-country')).toBe(words('import.changeCountry', { country }));
         });
       }
     });
@@ -3931,7 +4038,7 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     it('offers no way out when there is no country to withdraw', () => {
       render(makeRow({ location: { name: 'Shibuya' } }));
 
-      expect(countryButton()!.getAttribute('aria-label')).toBe('import.setCountry');
+      expect(countryButton()!.getAttribute('aria-label')).toBe('import.setCountryFor:{"description":"Coffee Shop"}');
       expect(countryButton()!.querySelector('mat-icon')?.textContent?.trim()).toBe('public');
       expect(openCountryMenu()[0].textContent?.trim()).not.toBe('import.noCountry');
     });

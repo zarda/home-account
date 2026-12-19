@@ -831,6 +831,21 @@ Emptying a place name withdraws the name only, keeping a country under it;
 withdrawing the country from a location with no name drops the location whole,
 because a bare coordinate pair is a shape the write refuses.
 
+Each half of the chip that is unset is a button showing a glyph alone, and
+its name says the row it belongs to, as the type toggle's does, since a
+list of the page's buttons reads every card's together
+([ADR 0259](ADR/0259-every-repeated-control-on-the-review-card-names-its-row.md),
+[accessibility.md](accessibility.md#accessible-names-come-from-the-catalog)):
+
+| The control | Its name |
+|---|---|
+| the type toggle (`typeToggleLabel`) | `import.typeFor`, *Expense for {description}* or *Income for {description}*, after the flag's sentence on a row whose type is doubted |
+| the place button with no name set (`placeNameLabel`) | `import.addPlaceNameTo`, *Add a place name to {description}* |
+| the country button with no country set (`countryButtonLabel`) | `import.setCountryFor`, *Set country for {description}* |
+
+A place button that shows a name and a country button that shows a country
+keep *Edit place name ({name})* and *Country: {country} — change*.
+
 **The chip's remove says whose place it takes away.** Its name was *Remove
 the suggested location from {description}* on every chip, a place typed a
 moment before through **Add location** included. It now has two names:

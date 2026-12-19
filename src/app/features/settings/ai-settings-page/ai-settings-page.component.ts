@@ -144,6 +144,9 @@ export class AiSettingsPageComponent implements OnInit {
     };
   }
 
+  /** The newest key write on its way for each provider, and what it leaves stored. */
+  private keyWrites: Partial<Record<LLMProvider, { value: string; refused: boolean }>> = {};
+
   /**
    * Whether the stored keys were actually read. The fields are blank before
    * that, and saving a blank field deletes the stored key — so no key write is
@@ -234,14 +237,22 @@ export class AiSettingsPageComponent implements OnInit {
    * A `?section=` link claims the arrival at once and lands on its heading
    * only after the keys have loaded (or failed to), since the key fields
    * filling in above the memory cards would push a section landed on earlier
-   * down out of view.
+   * down out of view. A slow read leaves the reader time to start using the
+   * page, so the landing moves focus only from where the arrival left it, on
+   * the document or the page's own heading, and scrolls only when it does:
+   * focus placed on a control stays there, with the page where it was read.
    */
   ngOnInit(): void {
     this.loadPreferences();
     const section = sectionFromParam(this.route.snapshot.queryParamMap.get('section'), AI_SECTIONS);
     if (section) this.arrival.claim();
     void this.loadApiKeys().then(() => {
-      if (section) landOnSection(this.focus, AI_SECTION_HEADINGS[section]);
+      if (section) {
+        landOnSection(this.focus, AI_SECTION_HEADINGS[section], {
+          onlyIfDropped: true,
+          from: this.focus.host.querySelector('h1.page-title'),
+        });
+      }
       return this.completeOpenrouterReturn();
     });
     this.loadModelSelection();
@@ -424,16 +435,44 @@ export class AiSettingsPageComponent implements OnInit {
    * empty when the refusal lands shows that key again, with its clear button
    * to retry; one typed into meanwhile keeps the typing. A refused typed save
    * never rewrites the field, even one emptied by hand since.
+   *
+   * A write that lands is confirmed only when it changed what is stored: the
+   * fields save every time focus leaves them, so the stored key is read
+   * before the write (after it the store already holds the new one) and
+   * compared with the field trimmed, as the store trims it. A new or changed
+   * key says it was saved, a stored key emptied says it was removed, and a
+   * field left as it was says nothing. A write that follows one still on its
+   * way is compared with what that one leaves instead, unless it was refused,
+   * so leaving the field twice confirms once. With the stored keys not known
+   * nothing shows what the write changed, and nothing is said. Nor is
+   * anything said of a write that lands once the account has changed, or
+   * with the stored keys no longer known: the notice would tell the next
+   * account of a key that is not theirs.
    */
   private async saveKey(provider: LLMProvider, value: string): Promise<void> {
+    const known = this.providerKeys.keys();
+    const account = this.authService.currentUser()?.id ?? null;
+    const earlier = this.keyWrites[provider];
+    const write = { value: value.trim(), refused: false };
+    this.keyWrites[provider] = write;
     try {
       await this.strategyService.applyProviderKey(provider, value || undefined);
     } catch (error) {
+      write.refused = true;
       console.error('[AI Settings] API key not saved:', error);
       this.notifications.error(this.translationService.t('aiPage.keySaveFailed'));
       const field = this.keyFields()[provider];
       if (!value && !field()) field.set(this.providerKeys.keys()?.[provider] ?? '');
+      return;
+    } finally {
+      if (this.keyWrites[provider] === write) delete this.keyWrites[provider];
     }
+    if (!known || !this.providerKeys.keys()) return;
+    if ((this.authService.currentUser()?.id ?? null) !== account) return;
+    const before = earlier && !earlier.refused ? earlier.value : known[provider] ?? '';
+    if (write.value === before) return;
+    const notice = write.value ? 'aiPage.keySaved' : 'aiPage.keyRemoved';
+    this.notifications.success(this.translationService.t(notice, { provider: this.providerName(provider) }));
   }
 
   /**

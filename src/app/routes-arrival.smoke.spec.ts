@@ -18,10 +18,11 @@
  * focused button's tooltip below the button once it rests (#620, #619).
  *
  * The title and arrival cases, one walking the twelve pages in English and
- * one in Japanese after a switch on the dashboard, so neither runs long
- * without reporting, serve the real catalogs through HttpTestingController;
- * elsewhere no catalog is served, so every word read is its catalog key.
- * Each starts signed out on /login, on the real AuthService, and signs in
+ * one each in Japanese and in Traditional Chinese after a switch on the
+ * dashboard, so none runs long without reporting, serve the real catalogs
+ * through HttpTestingController, as does the case that types an API key on
+ * /ai; elsewhere no catalog is served, so every word read is its catalog key.
+ * Each walk starts signed out on /login, on the real AuthService, and signs in
  * through the sign-in page's own button, so the first shell page is an
  * arrival too: only Google's popup, which cannot open under Karma, is stood
  * in for, by a custom-token sign-in of the same account against the
@@ -33,6 +34,11 @@
  * page's own move is not the harness's, so nothing else would draw the shell
  * before the tick that runs the arrival's render hook.
  *
+ * Every case but one runs with Material's motion off. Smart Search's See all
+ * runs with it on: the arrival it holds meets a dialog whose exit is still
+ * playing, and with motion off the dialog is gone before the page arrives
+ * (#647).
+ *
  * Runs only under the emulators: `npm run smoke`.
  */
 import { Location } from '@angular/common';
@@ -43,10 +49,10 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogState } from '@angular/material/dialog';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, signInWithCustomToken, signOut, Auth } from '@angular/fire/auth';
-import { getFirestore, connectFirestoreEmulator, doc, setDoc, Firestore, Timestamp } from '@angular/fire/firestore';
+import { getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, Firestore, Timestamp } from '@angular/fire/firestore';
 import { getStorage, connectStorageEmulator, Storage } from '@angular/fire/storage';
 import { BehaviorSubject } from 'rxjs';
 import { routes } from './app.routes';
@@ -59,6 +65,7 @@ import { AuthService } from './core/services/auth.service';
 import { CurrencyService } from './core/services/currency.service';
 import { InsightSnapshotService } from './core/services/insight-snapshot.service';
 import { PAGE_RELOAD } from './core/services/page-reload';
+import { NotificationService } from './core/services/notification.service';
 import { keptDeletesKey } from './core/services/pending-delete-store';
 import { PendingDeleteService } from './core/services/pending-delete.service';
 import { STORED_DATA_KINDS } from './core/services/stored-data.service';
@@ -104,6 +111,13 @@ describe('the route table: the guard on every move, titles, arrivals and section
     { url: '/import/history', key: 'import.history' }
   ];
 
+  /** The three catalogs the arrival is walked in; English is the one signed in to, the others are switched to on the dashboard. */
+  const WALK_LOCALES: readonly { locale: SupportedLocale; language: string }[] = [
+    { locale: 'en', language: 'English' },
+    { locale: 'ja', language: 'Japanese' },
+    { locale: 'tc', language: 'Traditional Chinese' }
+  ];
+
   /** The six data hub rows that name a section, and what each lands on. */
   const SECTION_LANDINGS: readonly { id: string; target: string }[] = [
     { id: 'securityEvents', target: '#security-activity-label' },
@@ -140,6 +154,27 @@ describe('the route table: the guard on every move, titles, arrivals and section
         throw new Error(`Timed out waiting for: ${label}${found ? `; found ${found()}` : ''}`);
       }
       await new Promise(resolve => setTimeout(resolve, 100));
+    }
+  }
+
+  /**
+   * Waits until `announce` has not been called for a stretch longer than
+   * the live announcer's delay and the queue's gap together, rendering
+   * and ticking all the while, so a second announcement fired a tick or a
+   * turn after the first is counted.
+   */
+  async function settleAnnouncements(announce: jasmine.Spy, label: string): Promise<void> {
+    const deadline = Date.now() + 10000;
+    for (;;) {
+      const before = announce.calls.count();
+      const quietUntil = Date.now() + ANNOUNCEMENT_GAP_MS + 200;
+      while (Date.now() < quietUntil) {
+        harness?.detectChanges();
+        TestBed.tick();
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      if (announce.calls.count() === before) return;
+      if (Date.now() > deadline) throw new Error(`${label}: the announcer never went quiet`);
     }
   }
 
@@ -220,10 +255,17 @@ describe('the route table: the guard on every move, titles, arrivals and section
    * emulator uid with onboarding complete, so no welcome dialog opens over a
    * page and keeps focus from its heading. With `phone`, the breakpoints are
    * answered as a 320px window answers them, through the CDK's own observer.
+   * With `motion`, Material and the CDK keep their animations, so a dialog
+   * that closes stays open, on its way out, for as long as its exit plays.
    */
   function configure(
     client: { auth: Auth; firestore: Firestore; storage: Storage; uid: string },
-    { realAuth = false, catalogs = false, phone = false }: { realAuth?: boolean; catalogs?: boolean; phone?: boolean } = {}
+    {
+      realAuth = false,
+      catalogs = false,
+      phone = false,
+      motion = false
+    }: { realAuth?: boolean; catalogs?: boolean; phone?: boolean; motion?: boolean } = {}
   ): void {
     const mockAuth = new MockAuthService();
     mockAuth.setMockUser(createMockUser(client.uid, {
@@ -233,7 +275,7 @@ describe('the route table: the guard on every move, titles, arrivals and section
       providers: [
         provideRouter(routes),
         provideAppRouting(),
-        provideNoMotion(),
+        ...(motion ? [] : [provideNoMotion()]),
         provideHttpClient(),
         ...(catalogs ? [provideHttpClientTesting()] : []),
         provideAppDatepicker(),
@@ -353,13 +395,13 @@ describe('the route table: the guard on every move, titles, arrivals and section
     CASE_TIMEOUT
   );
 
-  for (const inJapanese of [false, true]) {
+  for (const { locale, language } of WALK_LOCALES) {
     it(
-      inJapanese
-        ? "titles, announces and focuses the heading of each of the twelve shell pages on arrival in Japanese, after a switch on the dashboard reached by signing in on /login retitles it with no navigation"
-        : 'titles, announces and focuses the heading of each of the twelve shell pages on arrival in English, the first reached by signing in on /login',
+      locale === 'en'
+        ? 'titles, announces and focuses the heading of each of the twelve shell pages on arrival in English, the first reached by signing in on /login'
+        : `titles, announces and focuses the heading of each of the twelve shell pages on arrival in ${language}, after a switch on the dashboard reached by signing in on /login retitles it with no navigation`,
       async () => {
-        const uid = `routes-arrival-walk-${inJapanese ? 'ja' : 'en'}-${Date.now()}`;
+        const uid = `routes-arrival-walk-${locale}-${Date.now()}`;
         const client = await bringOnlineAs(uid);
         configure(client, { realAuth: true, catalogs: true });
         const http = TestBed.inject(HttpTestingController);
@@ -375,27 +417,6 @@ describe('the route table: the guard on every move, titles, arrivals and section
         const headings = (): HTMLElement[] =>
           Array.from(harness?.routeNativeElement?.querySelectorAll<HTMLElement>('h1.page-title') ?? []);
 
-        /**
-         * Waits until no announcement has been made for a stretch longer than
-         * the live announcer's delay and the queue's gap together, rendering
-         * and ticking all the while, so a second one fired a tick or a turn
-         * after the first is counted.
-         */
-        async function settleAnnouncements(label: string): Promise<void> {
-          const deadline = Date.now() + 10000;
-          for (;;) {
-            const before = announce.calls.count();
-            const quietUntil = Date.now() + ANNOUNCEMENT_GAP_MS + 200;
-            while (Date.now() < quietUntil) {
-              harness?.detectChanges();
-              TestBed.tick();
-              await new Promise(resolve => setTimeout(resolve, 50));
-            }
-            if (announce.calls.count() === before) return;
-            if (Date.now() > deadline) throw new Error(`${label}: the announcer never went quiet`);
-          }
-        }
-
         /** The checks every arrival gets: one heading, focused, its first span the title's page part and the announced name, said once. */
         async function expectArrival(url: string, key: string, locale: SupportedLocale): Promise<void> {
           await waitFor(
@@ -409,7 +430,7 @@ describe('the route table: the guard on every move, titles, arrivals and section
           expect(document.title)
             .withContext(`${url} (${locale}): the tab's title, its page part the heading's first span`)
             .toBe(`${name} · ${catalogWords(locale, 'app.title')}`);
-          await settleAnnouncements(`${url} (${locale})`);
+          await settleAnnouncements(announce, `${url} (${locale})`);
           expect(announce)
             .withContext(`${url} (${locale}): the page's name, said on arrival`)
             .toHaveBeenCalledWith(name, 'polite', 'queue');
@@ -430,7 +451,7 @@ describe('the route table: the guard on every move, titles, arrivals and section
         const signIn = (): HTMLButtonElement | null => harness?.routeNativeElement?.querySelector<HTMLButtonElement>('button.google-btn') ?? null;
         await waitFor('/login: the sign-in page, drawn for a signed-out reader', () => router.url === '/login' && !!signIn(), 15000, () => `router at ${router.url}`);
         expect(document.title).withContext("the sign-in page's title").toBe(`${catalogWords('en', 'auth.pageTitle')} · ${catalogWords('en', 'app.title')}`);
-        await settleAnnouncements('/login');
+        await settleAnnouncements(announce, '/login');
         expect(announce).withContext("the first page's name, not said on the app's first load, read once the announcer is quiet").not.toHaveBeenCalled();
 
         spyOn(authService, 'signInWithGoogle').and.callFake(async () => {
@@ -442,33 +463,174 @@ describe('the route table: the guard on every move, titles, arrivals and section
         signIn()!.click();
         await expectArrival(SHELL_PAGES[0].url, SHELL_PAGES[0].key, 'en');
 
-        if (!inJapanese) {
+        if (locale === 'en') {
           for (const { url, key } of SHELL_PAGES.slice(1)) {
             await arriveAt(url, key, 'en');
           }
           return;
         }
 
-        const switching = translation.setLocale('ja');
-        http.expectOne('/assets/i18n/ja.json').flush(CATALOGS.ja);
+        const switching = translation.setLocale(locale);
+        http.expectOne(`/assets/i18n/${locale}.json`).flush(CATALOGS[locale]);
         await switching;
-        const dashboardInJapanese = catalogWords('ja', 'dashboard.title');
+        const dashboardSwitched = catalogWords(locale, 'dashboard.title');
+        expect(dashboardSwitched)
+          .withContext(`the dashboard's name in ${language}, against its name in English`)
+          .not.toBe(catalogWords('en', 'dashboard.title'));
         await waitFor(
-          "the dashboard's title in Japanese, with no navigation",
-          () => document.title === `${dashboardInJapanese} · ${catalogWords('ja', 'app.title')}`,
+          `the dashboard's title in ${language}, with no navigation`,
+          () => document.title === `${dashboardSwitched} · ${catalogWords(locale, 'app.title')}`,
           5000,
           () => `"${document.title}"`
         );
-        await waitFor("the dashboard's heading in Japanese", () => squeezed(headings()[0]?.querySelector('span')) === dashboardInJapanese);
+        await waitFor(`the dashboard's heading in ${language}`, () => squeezed(headings()[0]?.querySelector('span')) === dashboardSwitched);
         expect(router.url).withContext('the page the switch found').toBe('/dashboard');
 
         for (const { url, key } of [...SHELL_PAGES.slice(1), SHELL_PAGES[0]]) {
-          await arriveAt(url, key, 'ja');
+          await arriveAt(url, key, locale);
         }
       },
       WALK_TIMEOUT
     );
   }
+
+  it(
+    "puts focus on the saved answers' heading and says the page's name once after Smart Search's See all, pressed with motion on, closes the dialog and moves to /search-history while the dialog's exit still plays",
+    async () => {
+      const client = await bringOnline('see-all');
+      const asked = Timestamp.fromMillis(Date.UTC(2026, 8, 2, 12));
+      await setDoc(doc(client.firestore, `users/${client.uid}/searchAnswers/ans-1`), {
+        userId: client.uid,
+        schemaVersion: 2,
+        kind: 'aggregate',
+        query: 'how much on food in august',
+        operation: 'sum',
+        limit: 3,
+        scope: { startDate: '2026-08-01', endDate: '2026-08-31' },
+        baseCurrency: 'USD',
+        value: 80,
+        currency: 'USD',
+        transactionCount: 1,
+        computedAt: asked,
+        lastUsedAt: asked
+      });
+      configure(client, { motion: true });
+      const router = TestBed.inject(Router);
+      const dialogs = TestBed.inject(MatDialog);
+      const announce = spyOn(TestBed.inject(AnnouncerService), 'announce').and.callThrough();
+      await open('/dashboard', 'app-dashboard');
+      harness!.fixture.autoDetectChanges();
+
+      const opener = document.querySelector<HTMLButtonElement>('app-header [aria-label="aiSearch.title"]');
+      expect(opener).withContext("the header's Smart Search button").not.toBeNull();
+      if (!opener) return;
+      let entered = false;
+      const opened = dialogs.afterOpened.subscribe(ref => ref.afterOpened().subscribe(() => (entered = true)));
+      opener.focus();
+      opener.click();
+      const seeAll = (): HTMLButtonElement | null =>
+        document.querySelector<HTMLButtonElement>('mat-dialog-container button.history-see-all');
+      await waitFor(
+        'Smart Search, its entrance ended, with focus inside it and See all over the stored answer',
+        () => entered && !!seeAll() && !!document.activeElement?.closest('mat-dialog-container'),
+        15000,
+        () => `entrance ${entered ? 'ended' : 'playing'}, See all ${seeAll() ? 'drawn' : 'absent'}, focus on ${focused()}`
+      );
+      opened.unsubscribe();
+
+      announce.calls.reset();
+      seeAll()!.focus();
+      seeAll()!.click();
+      expect(dialogs.openDialogs.map(ref => ref.getState()))
+        .withContext('the dialog right after See all, on its way out and not yet gone')
+        .toEqual([MatDialogState.CLOSING]);
+      expect(document.querySelector('mat-dialog-container')).withContext('the closing dialog, still drawn').not.toBeNull();
+
+      const heading = (): HTMLElement | null => harness?.routeNativeElement?.querySelector<HTMLElement>('h1.page-title') ?? null;
+      await waitFor(
+        'the saved answers page drawn and the dialog gone',
+        () =>
+          router.url === '/search-history' &&
+          !!heading() &&
+          dialogs.openDialogs.length === 0 &&
+          !document.querySelector('mat-dialog-container'),
+        15000,
+        () => `router at ${router.url}, ${dialogs.openDialogs.length} dialogs open`
+      );
+      expect(router.url).withContext('where See all ended').toBe('/search-history');
+      await waitFor(
+        "focus on the page's heading once the dialog has closed",
+        () => document.activeElement === heading(),
+        5000,
+        () => `focus on ${focused()}`
+      );
+      await settleAnnouncements(announce, '/search-history');
+      const name = 'aiSearch.historyPageTitle';
+      expect(announce.calls.allArgs().filter(args => args[0] === name))
+        .withContext("the page's name, said once, counted once the announcer is quiet")
+        .toEqual([[name, 'polite', 'queue']]);
+      expect(document.activeElement === opener).withContext(`focus, given back to the dialog's opener: ${focused()}`).toBeFalse();
+      expect(document.activeElement).withContext(`focus, still on the heading once things settle: ${focused()}`).toBe(heading());
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "writes a key typed on /ai's Gemini card to the account's provider secrets and says once that it was saved, then deletes it by the card's remove button and says once that it was removed",
+    async () => {
+      const client = await bringOnline('ai-key');
+      configure(client, { catalogs: true });
+      const loading = TestBed.inject(TranslationService).setLocale('en');
+      TestBed.inject(HttpTestingController).expectOne('/assets/i18n/en.json').flush(CATALOGS.en);
+      await loading;
+      const notifications = TestBed.inject(NotificationService);
+      const success = spyOn(notifications, 'success').and.callThrough();
+      const error = spyOn(notifications, 'error').and.callThrough();
+      const KEY = 'AIza-routes-arrival-smoke-key';
+      const said = (key: string): string => catalogWords('en', key).replace('{{provider}}', 'Gemini');
+      const stored = async (): Promise<Record<string, unknown> | undefined> =>
+        (await getDoc(doc(client.firestore, `users/${client.uid}/secrets/providers`))).data();
+      const notices = (): string[] =>
+        Array.from(document.querySelectorAll('.mat-mdc-snack-bar-container .mat-mdc-simple-snack-bar > .mat-mdc-snack-bar-label')).map(squeezed);
+
+      const page = await open('/ai', 'input[placeholder="AIza..."]');
+      const field = page.querySelector<HTMLInputElement>('input[placeholder="AIza..."]')!;
+      const card = field.closest<HTMLElement>('mat-card')!;
+      const connect = (): HTMLButtonElement | null =>
+        page.querySelector<HTMLButtonElement>('button[aria-describedby="openrouter-connect-hint"]');
+      await waitFor("the stored keys loaded, OpenRouter's connect enabled by them", () => connect()?.disabled === false);
+      expect(field.value).withContext("the Gemini field of an account that stores no key").toBe('');
+      expect(await stored()).withContext('the provider secrets of an account that stores no key').toBeUndefined();
+
+      field.focus();
+      typeInto(field, KEY);
+      await waitFor('the typed key, stored', async () => (await stored())?.['gemini'] === KEY);
+      await waitFor('the saved notice, shown', () => notices().includes(said('aiPage.keySaved')), 10000, () => `notices ${JSON.stringify(notices())}`);
+      expect((await stored())?.['gemini']).withContext("the provider secrets' Gemini key after the blur").toBe(KEY);
+      expect(notices()).withContext('the notices in the page after the blur').toEqual([said('aiPage.keySaved')]);
+      expect(success.calls.allArgs().map(args => args[0])).withContext('the notices raised by the blur').toEqual([said('aiPage.keySaved')]);
+
+      const remove = card.querySelector<HTMLButtonElement>('mat-form-field button[matSuffix]');
+      expect(remove?.getAttribute('aria-label')).withContext("the card's remove button, by its name").toBe(
+        catalogWords('en', 'settings.removeApiKey').replace('{{provider}}', 'Gemini')
+      );
+      if (!remove) return;
+      success.calls.reset();
+      remove.focus();
+      remove.click();
+      await waitFor('the key, deleted from the stored secrets', async () => {
+        const secrets = await stored();
+        return !!secrets && !('gemini' in secrets);
+      });
+      await waitFor('the removed notice, shown in place of the saved one', () => notices().includes(said('aiPage.keyRemoved')), 10000, () => `notices ${JSON.stringify(notices())}`);
+      expect(Object.keys((await stored()) ?? {})).withContext('the fields of the provider secrets after the remove').not.toContain('gemini');
+      expect(notices()).withContext('the notices in the page after the remove').toEqual([said('aiPage.keyRemoved')]);
+      expect(success.calls.allArgs().map(args => args[0])).withContext('the notices raised by the remove').toEqual([said('aiPage.keyRemoved')]);
+      expect(field.value).withContext('the Gemini field after the remove').toBe('');
+      expect(error).withContext('failure notices').not.toHaveBeenCalled();
+    },
+    CASE_TIMEOUT
+  );
 
   for (const { id, target } of SECTION_LANDINGS) {
     const kind = STORED_DATA_KINDS.find(candidate => candidate.id === id);

@@ -1181,6 +1181,340 @@ describe('AiSettingsPageComponent', () => {
       });
     });
 
+    describe('a typed key says when it is saved or removed', () => {
+      type TypedProvider = 'gemini' | 'openai' | 'claude';
+      const CARDS: {
+        provider: TypedProvider;
+        name: string;
+        cardIndex: number;
+        field: () => WritableSignal<string>;
+        blur: () => Promise<void>;
+        clear: () => void;
+      }[] = [
+        {
+          provider: 'gemini', name: 'Gemini', cardIndex: 0,
+          field: () => component.geminiApiKey,
+          blur: () => component.onGeminiApiKeyChange(),
+          clear: () => component.clearGeminiApiKey(),
+        },
+        {
+          provider: 'openai', name: 'OpenAI', cardIndex: 1,
+          field: () => component.openaiApiKey,
+          blur: () => component.onOpenaiApiKeyChange(),
+          clear: () => component.clearOpenaiApiKey(),
+        },
+        {
+          provider: 'claude', name: 'Claude', cardIndex: 2,
+          field: () => component.claudeApiKey,
+          blur: () => component.onClaudeApiKeyChange(),
+          clear: () => component.clearClaudeApiKey(),
+        },
+      ];
+
+      /** The strategy's write as the real store leaves it: trimmed, and a blank key deleted. */
+      function storeWrites(): void {
+        strategyServiceMock.applyProviderKey.and.callFake(async (provider, apiKey) => {
+          const known = providerKeysStored();
+          if (!known) return;
+          const next = { ...known };
+          const value = apiKey?.trim();
+          if (value) next[provider] = value;
+          else delete next[provider];
+          providerKeysStored.set(next);
+        });
+      }
+
+      function readIn(locale: 'en' | 'ja' | 'tc'): void {
+        const translation = TestBed.inject(TranslationService);
+        spyOn(translation, 't').and.callFake(catalogTranslator(locale, { strict: true }));
+        translation.translationsVersion.update(version => version + 1);
+      }
+
+      async function settle(): Promise<void> {
+        await new Promise<void>(resolve => setTimeout(resolve, 0));
+        await new Promise<void>(resolve => setTimeout(resolve, 0));
+      }
+
+      beforeEach(async () => {
+        await fixture.whenStable();
+        component.keysLoaded.set(true);
+        providerKeysStored.set({});
+        notifications.success.calls.reset();
+        notifications.error.calls.reset();
+        strategyServiceMock.applyProviderKey.calls.reset();
+        storeWrites();
+      });
+
+      for (const { provider, name, cardIndex, field, blur, clear } of CARDS) {
+        describe(`on the ${name} card`, () => {
+          beforeEach(() => readIn('en'));
+
+          it('says once that a new key was saved, naming the provider', async () => {
+            field().set('new-key');
+
+            await blur();
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+            expect(notifications.error).not.toHaveBeenCalled();
+          });
+
+          it('says once that a changed key was saved', async () => {
+            providerKeysStored.set({ [provider]: 'old-key' });
+            field().set('newer-key');
+
+            await blur();
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
+          it('says once that the key was removed when its clear button is pressed, though the field left on the way saves too', async () => {
+            providerKeysStored.set({ [provider]: 'stored-key' });
+            field().set('stored-key');
+            fixture.detectChanges();
+            const card = (fixture.nativeElement as HTMLElement)
+              .querySelectorAll<HTMLElement>('.provider-card:not(.openrouter-card)')[cardIndex];
+            const input = card.querySelector<HTMLInputElement>('.api-key-field input')!;
+            const button = card.querySelector<HTMLButtonElement>('.api-key-field button')!;
+
+            input.dispatchEvent(new FocusEvent('blur'));
+            button.click();
+            await settle();
+            fixture.detectChanges();
+            card.querySelector<HTMLInputElement>('.api-key-field input')!.dispatchEvent(new FocusEvent('blur'));
+            await settle();
+
+            expect(strategyServiceMock.applyProviderKey.calls.allArgs())
+              .toEqual([[provider, 'stored-key'], [provider, undefined], [provider, undefined]]);
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key removed`]]);
+            expect(notifications.error).not.toHaveBeenCalled();
+          });
+
+          it('says once that the key was removed by the clear alone', async () => {
+            providerKeysStored.set({ [provider]: 'stored-key' });
+            field().set('stored-key');
+
+            clear();
+            await settle();
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key removed`]]);
+          });
+
+          it('says once that the key was removed when the field is emptied by hand', async () => {
+            providerKeysStored.set({ [provider]: 'stored-key' });
+            field().set('');
+
+            await blur();
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key removed`]]);
+          });
+
+          it('says the same of a field left holding only spaces, which the store deletes', async () => {
+            providerKeysStored.set({ [provider]: 'stored-key' });
+            field().set('   ');
+
+            await blur();
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key removed`]]);
+          });
+
+          it('says nothing when focus leaves a field that was not changed', async () => {
+            providerKeysStored.set({ [provider]: 'stored-key' });
+            field().set('stored-key');
+
+            await blur();
+            await blur();
+
+            expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledTimes(2);
+            expect(notifications.success).not.toHaveBeenCalled();
+            expect(notifications.error).not.toHaveBeenCalled();
+          });
+
+          it('says nothing of a key that differs only by a space after it', async () => {
+            providerKeysStored.set({ [provider]: 'stored-key' });
+            field().set('stored-key ');
+
+            await blur();
+
+            expect(notifications.success).not.toHaveBeenCalled();
+          });
+
+          it('says nothing of an empty field with no key stored', async () => {
+            field().set('');
+
+            await blur();
+
+            expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledOnceWith(provider, undefined);
+            expect(notifications.success).not.toHaveBeenCalled();
+          });
+
+          it('says a save was saved once, however often the field is left afterwards', async () => {
+            field().set('new-key');
+
+            await blur();
+            await blur();
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
+          it('reports a refused save and claims no save', async () => {
+            strategyServiceMock.applyProviderKey.and.rejectWith(new Error('permission-denied'));
+            spyOn(console, 'error');
+            field().set('new-key');
+
+            await blur();
+
+            expect(notifications.error.calls.allArgs()).toEqual([['Could not save the API key. Try again.']]);
+            expect(notifications.success).not.toHaveBeenCalled();
+          });
+
+          it('reports a refused remove and claims no removal', async () => {
+            strategyServiceMock.applyProviderKey.and.rejectWith(new Error('permission-denied'));
+            spyOn(console, 'error');
+            providerKeysStored.set({ [provider]: 'stored-key' });
+            field().set('stored-key');
+
+            clear();
+            await settle();
+
+            expect(notifications.error.calls.allArgs()).toEqual([['Could not save the API key. Try again.']]);
+            expect(notifications.success).not.toHaveBeenCalled();
+          });
+
+          it('says nothing, and writes nothing, before the stored keys have loaded', async () => {
+            component.keysLoaded.set(false);
+            field().set('new-key');
+
+            await blur();
+
+            expect(strategyServiceMock.applyProviderKey).not.toHaveBeenCalled();
+            expect(notifications.success).not.toHaveBeenCalled();
+          });
+
+          it('says nothing when the stored keys are not known, since nothing shows what the write changed', async () => {
+            providerKeysStored.set(null);
+            field().set('new-key');
+
+            await blur();
+
+            expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledOnceWith(provider, 'new-key');
+            expect(notifications.success).not.toHaveBeenCalled();
+            expect(notifications.error).not.toHaveBeenCalled();
+          });
+
+          it('says a save once when the field is left again while the first write is still on its way', async () => {
+            const landings: (() => void)[] = [];
+            strategyServiceMock.applyProviderKey.and.callFake((_, apiKey) => new Promise<void>((resolve) => {
+              landings.push(() => {
+                providerKeysStored.set({ [provider]: apiKey });
+                resolve();
+              });
+            }));
+            field().set('new-key');
+
+            const first = blur();
+            const second = blur();
+            landings.forEach(land => land());
+            await Promise.all([first, second]);
+
+            expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledTimes(2);
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
+          it('says the save that landed, when the write before it was refused', async () => {
+            const answers: { land: () => void; refuse: () => void }[] = [];
+            strategyServiceMock.applyProviderKey.and.callFake((_, apiKey) => new Promise<void>((resolve, reject) => {
+              answers.push({
+                land: () => {
+                  providerKeysStored.set({ [provider]: apiKey });
+                  resolve();
+                },
+                refuse: () => reject(new Error('permission-denied')),
+              });
+            }));
+            spyOn(console, 'error');
+            field().set('new-key');
+
+            const first = blur();
+            const second = blur();
+            answers[0].refuse();
+            answers[1].land();
+            await Promise.all([first, second]);
+
+            expect(notifications.error).toHaveBeenCalledTimes(1);
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
+          /** Signs `id` in, as the page reads the account. */
+          function signedInAs(id: string): void {
+            authServiceMock.currentUser.and.returnValue({ id, preferences: {} } as ReturnType<AuthService['currentUser']>);
+          }
+
+          it('says nothing of a key whose write lands after the account has changed, the next account\'s keys already read', async () => {
+            signedInAs('user-a');
+            strategyServiceMock.applyProviderKey.and.callFake(async () => {
+              signedInAs('user-b');
+              providerKeysStored.set({ [provider]: 'the-next-accounts-key' });
+            });
+            field().set('new-key');
+
+            await blur();
+
+            expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledOnceWith(provider, 'new-key');
+            expect(notifications.success).not.toHaveBeenCalled();
+            expect(notifications.error).not.toHaveBeenCalled();
+          });
+
+          it('says nothing of a key when the stored keys are no longer known once its write has landed', async () => {
+            signedInAs('user-a');
+            strategyServiceMock.applyProviderKey.and.callFake(async () => {
+              providerKeysStored.set(null);
+            });
+            field().set('new-key');
+
+            await blur();
+
+            expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledOnceWith(provider, 'new-key');
+            expect(notifications.success).not.toHaveBeenCalled();
+            expect(notifications.error).not.toHaveBeenCalled();
+          });
+
+          it('says the key was saved when the same account is still signed in as its write lands', async () => {
+            signedInAs('user-a');
+            field().set('new-key');
+
+            await blur();
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+        });
+      }
+
+      const WORDS: Record<'en' | 'ja' | 'tc', { saved: string; removed: string }> = {
+        en: { saved: '{{provider}} API key saved', removed: '{{provider}} API key removed' },
+        ja: { saved: '{{provider}}のAPIキーを保存しました', removed: '{{provider}}のAPIキーを削除しました' },
+        tc: { saved: '已儲存 {{provider}} API 金鑰', removed: '已移除 {{provider}} API 金鑰' },
+      };
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`reads the saved and the removed notice in ${locale}'s own words, on each card`, async () => {
+          readIn(locale);
+
+          for (const { name, field, blur } of CARDS) {
+            notifications.success.calls.reset();
+            field().set('new-key');
+            await blur();
+            field().set('');
+            await blur();
+
+            expect(notifications.success.calls.allArgs()).withContext(name).toEqual([
+              [WORDS[locale].saved.replace('{{provider}}', name)],
+              [WORDS[locale].removed.replace('{{provider}}', name)],
+            ]);
+          }
+        });
+      }
+    });
+
     it('reports a failed load instead of showing empty fields as truth', async () => {
       providerKeysMock.resolve.and.resolveTo({});
       providerKeysLoadFailed.set(true);
@@ -1899,8 +2233,15 @@ describe('AiSettingsPageComponent', () => {
       'api-keys': 'settings.cloudAiProviders',
     };
 
+    /**
+     * Opens the page on `?section=`, with focus on the document first: a
+     * landing moves focus only from there, so a control an earlier spec left
+     * focused would keep it from landing.
+     */
     async function openOn(section: string): Promise<ComponentFixture<AiSettingsPageComponent>> {
       await fixture.whenStable();
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      expect(document.activeElement).withContext('focus, before the page opens').toBe(document.body);
       claim = spyOn(TestBed.inject(PageArrivalService), 'claim');
       scroll = spyOn(HTMLElement.prototype, 'scrollIntoView');
       providerKeysMock.resolve.and.returnValue(new Promise<ProviderSecrets>((resolve) => { releaseKeys = resolve; }));
@@ -1961,6 +2302,47 @@ describe('AiSettingsPageComponent', () => {
         expect(scroll.calls.mostRecent()?.args).toEqual([jasmine.objectContaining({ block: 'start' })]);
       });
     }
+
+    function placedControl(opened: ComponentFixture<AiSettingsPageComponent>): HTMLElement {
+      const control = (opened.nativeElement as HTMLElement).querySelector<HTMLElement>('button[role="switch"]');
+      expect(control).withContext('the Auto sync switch').not.toBeNull();
+      control!.focus();
+      expect(document.activeElement).withContext('focus placed on the switch').toBe(control);
+      return control!;
+    }
+
+    for (const section of ['category-memory', 'tag-memory', 'api-keys']) {
+      it(`leaves focus the reader placed on a control, and the page unscrolled, when ?section=${section}'s keys answer late`, async () => {
+        const opened = await openOn(section);
+        const control = placedControl(opened);
+        await loadKeys(opened);
+
+        expect(document.activeElement).toBe(control);
+        expect(scroll).not.toHaveBeenCalled();
+      });
+
+      it(`lands on ?section=${section} from the page's own heading, where the reader has placed nothing`, async () => {
+        const opened = await openOn(section);
+        const title = (opened.nativeElement as HTMLElement).querySelector<HTMLElement>('h1.page-title')!;
+        title.focus();
+        expect(document.activeElement).withContext('focus on the h1').toBe(title);
+        await loadKeys(opened);
+        const heading = headingOf(opened, HEADINGS[section]);
+
+        expect(document.activeElement).toBe(heading);
+        expect(scroll.calls.mostRecent()?.object as HTMLElement | null | undefined).toBe(heading);
+      });
+    }
+
+    it('leaves placed focus alone, and the page unscrolled, when the keys cannot be read either', async () => {
+      const opened = await openOn('tag-memory');
+      const control = placedControl(opened);
+      providerKeysLoadFailed.set(true);
+      await loadKeys(opened);
+
+      expect(document.activeElement).toBe(control);
+      expect(scroll).not.toHaveBeenCalled();
+    });
 
     it('lands even when the keys cannot be read, since the page still shows its sections', async () => {
       const opened = await openOn('tag-memory');

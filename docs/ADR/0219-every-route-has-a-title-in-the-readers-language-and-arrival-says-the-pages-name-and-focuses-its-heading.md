@@ -127,6 +127,11 @@ The service focuses that heading and no other, so:
 - While a dialog is open, or focus is inside the CDK overlay container,
   focus stays where it is; the name is still said. After a first sign-in the
   welcome dialog opens in the same turn as the dashboard's arrival.
+  *Amended by
+  [0255](0255-an-arrival-waits-for-a-dialog-that-is-closing-and-a-late-landing-yields-to-the-reader.md):
+  a dialog that is closing as the page renders, because a control inside
+  it closed it and started the move, is waited for, and the heading takes
+  focus once it has closed.*
 - When the welcome dialog closes with no opener to give focus back to, focus
   goes to the page's `h1` rather than to `<body>`, once every dialog has
   closed: its *Add* and *Scan* exits open the add form or the camera from
@@ -279,5 +284,9 @@ contrast, in three languages:
   so the app's own screen views carry none.
 - **The smoke reads no page in Traditional Chinese;** the unit spec reads
   every title in all three languages.
+  *Closed by
+  [0255](0255-an-arrival-waits-for-a-dialog-that-is-closing-and-a-late-landing-yields-to-the-reader.md):
+  the arrival smoke walks the twelve shell pages in English, Japanese and
+  Traditional Chinese.*
 - **Not heard on a screen reader.** The run read the live region and the
   focused element, not what VoiceOver or NVDA said.

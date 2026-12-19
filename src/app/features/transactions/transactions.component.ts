@@ -20,7 +20,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogState } from '@angular/material/dialog';
 import { Subscription, take } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TransactionService, TransactionMutation } from '../../core/services/transaction.service';
@@ -35,7 +35,8 @@ import { PendingFiltersService } from '../../core/services/pending-filters.servi
 import { Transaction, TransactionFilters, Category, baseCurrencyOf } from '../../models';
 import { injectIsMobileViewport } from '../../core/layout/viewport';
 import { parseDayKey, yearWindow } from '../../core/utils/transaction-date.utils';
-import { matchesTransactionWhere } from '../../core/utils/transaction-query.utils';
+import { quotedTransactionName } from '../../core/utils/transaction-display.utils';
+import { applyClientTransactionFilters, matchesTransactionWhere } from '../../core/utils/transaction-query.utils';
 import { pinLeadingMinus, snapDisplayZero } from '../../core/utils/money-display.utils';
 import { FitTextDirective } from '../../shared/directives/fit-text.directive';
 import { TransactionListComponent } from './transaction-list/transaction-list.component';
@@ -292,9 +293,17 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   /**
    * The transaction id named by ?tx=, read once at init and consumed after
    * the first window seed (see onFiltersChanged) — a later filter change
-   * must not replay it.
+   * must not replay it. A landing that cleared the filters to show its row
+   * parks the id here again, for the reset the cleared filters cause; a
+   * later such landing takes the place of one still parked.
    */
   private pendingOpenTxId: string | null = null;
+  /**
+   * Whether the pending id waits on a reset its own landing caused by
+   * clearing the filters: that landing never clears a second time (see
+   * openLinkedTransaction).
+   */
+  private pendingOpenClearedFilters = false;
   /**
    * The ?tx= the page was built with, until the route's first answer has
    * carried it: that one is opened after the first window seed, and every
@@ -507,6 +516,17 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * The filters panel's emission: resets the window and the totals under the
+   * new set, and lands the pending id, if any, once that reset is in.
+   *
+   * An arrival's id lands on the first set the panel sends, whatever it
+   * holds. An id parked by a landing that cleared the filters lands only on
+   * a set with no filter in it, the cleared one. Any other set reaching the
+   * page first (a search committed meanwhile, an insight chip, filters handed
+   * over from another page) means the filters have been changed since: the id
+   * is let go, so no form opens later under filters the reader chose.
+   */
   onFiltersChanged(filters: TransactionFilters): void {
     this.currentFilters.set(filters);
     const reset = this.windowSource.reset(filters, this.sortDirection());
@@ -514,12 +534,14 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     this.scrollToTop();
 
     const pending = this.pendingOpenTxId;
-    if (pending) {
-      this.pendingOpenTxId = null;
-      void reset
-        .then(() => this.openLinkedTransaction(pending))
-        .catch(() => this.notifications.error(this.translationService.t('common.error')));
-    }
+    if (!pending) return;
+    const filtersCleared = this.pendingOpenClearedFilters;
+    this.pendingOpenTxId = null;
+    this.pendingOpenClearedFilters = false;
+    if (filtersCleared && this.hasFilterSet()) return;
+    void reset
+      .then(() => this.openLinkedTransaction(pending, filtersCleared))
+      .catch(() => this.notifications.error(this.translationService.t('common.error')));
   }
 
   applyExternalFilters(filters: TransactionFilters): void {
@@ -626,18 +648,123 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * shortcut) once the window it lands in is settled. getTransactionOnce
    * returns null for a deleted doc — an explicit tap earns an explicit toast,
    * unlike the silent-skip precedent for passive lists.
+   *
+   * The row may not be listed. A date the window does not hold is jumped to;
+   * one it holds is refreshed first, since a row just saved is not in the
+   * window until its refresh lands. If the row is still not listed, a filter
+   * is set and the filters are what hide it (filtersHide), they are cleared
+   * through the filters panel, one notice names the row they were cleared
+   * for, and the landing runs again after the reset the panel's emission
+   * causes (onFiltersChanged), told not to clear a second time. A row the
+   * filters let through is missing for another reason, such as a day with
+   * more rows than the window holds: its date is jumped to, and nothing is
+   * cleared or said. Nor is anything while the refresh or the jump has
+   * failed (the window's loadError), since the list then says nothing of
+   * the filters; with no filter set; or for a row already listed.
+   *
+   * Neither notice here is raised while a delete waits on its Undo
+   * (deleteAwaitsUndo): a notice that takes the Undo notice's place makes
+   * that delete real, and the reads above leave time to delete a row after
+   * View was pressed. The filters are still cleared and the row still
+   * opened, which the reader sees; a row that is gone then opens nothing
+   * and says nothing.
+   *
+   * A page left while those reads were out does none of this: it clears
+   * nothing, says nothing and opens nothing over the page the reader went to.
+   *
+   * A transaction form that is already open is left alone, since it has no
+   * check for unsaved typing and a second form would stack on it: the row is
+   * scrolled to and highlighted and nothing is opened. That holds for a View
+   * pressed on this page and for one that arrives from another page with a
+   * form still open, as a navigation closes no dialog.
    */
-  private async openLinkedTransaction(id: string): Promise<void> {
+  private async openLinkedTransaction(id: string, filtersCleared = false): Promise<void> {
     const transaction = await this.transactionService.getTransactionOnce(id);
     if (!transaction) {
-      this.notifications.info(this.translationService.t('import.linkedTransactionGone'));
+      if (!this.deleteAwaitsUndo()) this.notifications.info(this.translationService.t('import.linkedTransactionGone'));
       return;
     }
-    if (!this.windowSource.isInLoadedRange(transaction.date)) {
+    const inRange = this.windowSource.isInLoadedRange(transaction.date);
+    if (!inRange) {
       await this.windowSource.jumpTo(transaction.date);
+    } else if (!this.isListed(id)) {
+      await this.windowSource.refresh();
+    }
+    if (this.destroyRef.destroyed) return;
+    if (!filtersCleared && !this.isListed(id) && this.hasFilterSet() && !this.windowSource.loadError()) {
+      if (this.filtersHide(transaction)) {
+        const t = (key: string, params?: Record<string, string | number>) => this.translationService.t(key, params);
+        this.pendingOpenTxId = id;
+        this.pendingOpenClearedFilters = true;
+        this.applyExternalFilters({});
+        if (!this.deleteAwaitsUndo()) {
+          this.notifications.info(
+            t('transactions.filtersClearedToShow', { description: quotedTransactionName(transaction.description, t) })
+          );
+        }
+        return;
+      }
+      if (inRange) await this.windowSource.jumpTo(transaction.date);
     }
     this.windowSource.requestScrollTo(id);
+    if (this.transactionFormIsOpen()) return;
     this.openEditDialog(transaction);
+  }
+
+  /** Whether the window lists the row, the filters the client applies counted. */
+  private isListed(id: string): boolean {
+    return this.windowSource.visibleWindow().some(row => row.id === id);
+  }
+
+  /**
+   * Whether a delete this page confirmed has yet to end: its Undo notice is
+   * up, or its window has run out and the delete is on its way. Read from
+   * the rows the page hides, which hold a row from its confirmation until
+   * its delete is carried out, undone or failed.
+   */
+  private deleteAwaitsUndo(): boolean {
+    for (const { settledAt } of this.hidden().values()) {
+      if (settledAt === null) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Whether the filters in force keep an unlisted row out of the list, read
+   * from the row with the query's own clauses (`matchesTransactionWhere`)
+   * and the window's own client filters (`applyClientTransactionFilters`).
+   * A row the window holds and does not list is hidden by the client's
+   * filters whatever it would answer alone, since the search's typo pass is
+   * read over the whole window.
+   */
+  private filtersHide(transaction: Transaction): boolean {
+    const filters = this.currentFilters();
+    if (!matchesTransactionWhere(transaction, filters)) return true;
+    if (this.windowSource.window().some(row => row.id === transaction.id)) return true;
+    const categoryNames = new Map(
+      this.categories().map(category => [category.id, this.translationService.t(category.name)])
+    );
+    return applyClientTransactionFilters([transaction], filters, { categoryNames }).length === 0;
+  }
+
+  /**
+   * Whether the filters panel last sent any filter: a key with nothing in
+   * it (an emptied amount box, an empty tag list or search) is none.
+   */
+  private hasFilterSet(): boolean {
+    return Object.values(this.currentFilters()).some(
+      value => value != null && value !== '' && !(Array.isArray(value) && value.length === 0)
+    );
+  }
+
+  /**
+   * Whether a transaction form is open and staying: one that is closing, or
+   * a dialog of another kind, does not count.
+   */
+  private transactionFormIsOpen(): boolean {
+    return this.dialog.openDialogs.some(
+      ref => ref.componentInstance instanceof TransactionFormComponent && ref.getState() === MatDialogState.OPEN
+    );
   }
 
   private scrollToTop(): void {

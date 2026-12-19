@@ -525,13 +525,18 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   }
 
   /**
-   * The type toggle's name: the type it shows, led by the flag's sentence
-   * when the reader doubted it. The mark rides on the button's own name, as
-   * it does on the date and currency chips, because that name replaces the
-   * one the flag icon inside would otherwise contribute.
+   * The type toggle's name: the type it shows and then the row it is the
+   * type for, since a list of controls reads every card's toggle together
+   * and the type alone would tell none of them apart. The flag's sentence
+   * leads when the reader doubted it. The mark rides on the button's own
+   * name, as it does on the date and currency chips, because that name
+   * replaces the one the flag icon inside would otherwise contribute.
    */
   typeToggleLabel(row: CategorizedImportTransaction): string {
-    const label = this.translationService.t(row.type === 'income' ? 'common.income' : 'common.expense');
+    const label = this.translationService.t('import.typeFor', {
+      type: this.translationService.t(row.type === 'income' ? 'common.income' : 'common.expense'),
+      description: this.announceDescription(row),
+    });
     return joinSentences(
       this.t,
       this.needsVerification(row, 'type') ? this.verificationTooltip(row, 'type') : '',
@@ -851,21 +856,21 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
   /**
    * The name trigger's own name. Its content is the place, or — on a row
    * that has a country and nothing else — an edit glyph, which says neither
-   * what it edits nor what is in it.
+   * what it edits nor what is in it, so there the name says the row too.
    */
   placeNameLabel(row: CategorizedImportTransaction): string {
     const name = row.location?.name;
     return name
       ? this.translationService.t('import.editPlaceName', { name })
-      : this.translationService.t('import.addPlaceName');
+      : this.translationService.t('import.addPlaceNameTo', { description: this.announceDescription(row) });
   }
 
-  /** Likewise the country button, whose glyph alone says nothing when no country is set. */
+  /** Likewise the country button, whose glyph alone says nothing when no country is set, so that name says the row as well. */
   countryButtonLabel(row: CategorizedImportTransaction): string {
     const country = this.countryLabel(row);
     return country
       ? this.translationService.t('import.changeCountry', { country })
-      : this.translationService.t('import.setCountry');
+      : this.translationService.t('import.setCountryFor', { description: this.announceDescription(row) });
   }
 
   /**

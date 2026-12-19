@@ -12,7 +12,7 @@ import { FitTextDirective } from '../../shared/directives/fit-text.directive';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
+import { MatDialog, MatDialogState, type MatDialogRef } from '@angular/material/dialog';
 import { Timestamp } from '@angular/fire/firestore';
 import { of, Subject, BehaviorSubject, EMPTY, firstValueFrom } from 'rxjs';
 import { TransactionsComponent } from './transactions.component';
@@ -43,6 +43,7 @@ import {
   createCategory,
   createTranslationStub,
   createMockUser,
+  echoTranslation,
   keepThePageWhereFound,
   pressKey,
   provideAppDatepickerForTests,
@@ -562,6 +563,620 @@ describe('TransactionsComponent', () => {
       expect(fixture.componentInstance.showAll()).toBeTrue();
       expect(fixture.componentInstance.initialDate()).toBeUndefined();
     });
+
+    describe('with a dialog already open', () => {
+      /** A dialog as MatDialog lists it: what it holds and where its close stands. */
+      const standing = (componentInstance: unknown, state: MatDialogState): void => {
+        const ref = { componentInstance, getState: () => state } as MatDialogRef<unknown>;
+        (dialog.openDialogs as MatDialogRef<unknown>[]).push(ref);
+      };
+      const aTransactionForm = (): unknown => Object.create(TransactionFormComponent.prototype);
+
+      it('a tx that arrives in place while a transaction form is open asks for the scroll and opens no second form', fakeAsync(() => {
+        transactionService.getTransactionOnce.and.resolveTo(createTransaction({ id: 'tx-7' }));
+        standing(aTransactionForm(), MatDialogState.OPEN);
+        const fixture = build();
+        fixture.detectChanges();
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).not.toHaveBeenCalled();
+      }));
+
+      it('an arrival from another page with a transaction form still open asks for the scroll and opens no second form', fakeAsync(() => {
+        transactionService.getTransactionOnce.and.resolveTo(createTransaction({ id: 'tx-9' }));
+        standing(aTransactionForm(), MatDialogState.OPEN);
+        routeSnapshotParams = { tx: 'tx-9' };
+        const fixture = build();
+        fixture.detectChanges();
+
+        fixture.componentInstance.onFiltersChanged({});
+        tick();
+
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-9');
+        expect(dialog.open).not.toHaveBeenCalled();
+      }));
+
+      it('a transaction form that is closing does not stand in the way', fakeAsync(() => {
+        const txn = createTransaction({ id: 'tx-7' });
+        transactionService.getTransactionOnce.and.resolveTo(txn);
+        standing(aTransactionForm(), MatDialogState.CLOSING);
+        const fixture = build();
+        fixture.detectChanges();
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).toHaveBeenCalledOnceWith(TransactionFormComponent, jasmine.objectContaining({
+          data: { mode: 'edit', transaction: txn },
+        }));
+      }));
+
+      it('another kind of dialog does not stand in the way', fakeAsync(() => {
+        const txn = createTransaction({ id: 'tx-7' });
+        transactionService.getTransactionOnce.and.resolveTo(txn);
+        standing({}, MatDialogState.OPEN);
+        const fixture = build();
+        fixture.detectChanges();
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(dialog.open).toHaveBeenCalledOnceWith(TransactionFormComponent, jasmine.objectContaining({
+          data: { mode: 'edit', transaction: txn },
+        }));
+      }));
+
+      it('a transaction form open behind another dialog still counts', fakeAsync(() => {
+        transactionService.getTransactionOnce.and.resolveTo(createTransaction({ id: 'tx-7' }));
+        standing(aTransactionForm(), MatDialogState.OPEN);
+        standing({}, MatDialogState.OPEN);
+        const fixture = build();
+        fixture.detectChanges();
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).not.toHaveBeenCalled();
+      }));
+    });
+  });
+
+  describe('a tx whose row the filters hide', () => {
+    const lunch = createTransaction({ id: 'tx-7', description: 'Lunch', categoryId: 'c1' });
+    const hiding: TransactionFilters = { categoryId: 'c2' };
+    const inJune: Transaction = { ...lunch, date: Timestamp.fromDate(new Date(2026, 5, 10)) };
+    const december: TransactionFilters = { startDate: new Date(2026, 11, 1), endDate: new Date(2026, 11, 31) };
+    const june: TransactionFilters = { startDate: new Date(2026, 5, 1), endDate: new Date(2026, 5, 30) };
+    let page: TransactionsComponent;
+    let standing: ReturnType<typeof build>;
+
+    /** The window as a reset leaves it: the row is listed unless a category filter is set. */
+    const resetShowsTheRowOnceUnfiltered = (): void => {
+      windowSource.reset.and.callFake((filters: TransactionFilters = {}) => {
+        windowSource.visibleWindow.set(filters.categoryId ? [] : [lunch]);
+        return Promise.resolve();
+      });
+    };
+
+    /** The page up, under `filters`, with the first window seed behind it. */
+    const standingUnder = (filters: TransactionFilters): void => {
+      const fixture = build();
+      standing = fixture;
+      fixture.detectChanges();
+      page = fixture.componentInstance;
+      page.onFiltersChanged(filters);
+      tick();
+      windowSource.reset.calls.reset();
+    };
+
+    const echo = (): void => {
+      (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(echoTranslation);
+    };
+
+    beforeEach(() => {
+      transactionService.getTransactionOnce.and.resolveTo(lunch);
+      windowSource.isInLoadedRange.and.returnValue(true);
+    });
+
+    it('clears the filters, says so once with the name, and lands on the row after the reset the clear causes', fakeAsync(() => {
+      echo();
+      resetShowsTheRowOnceUnfiltered();
+      standingUnder(hiding);
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+
+      expect(page.externalFilters()).toEqual({});
+      expect(notifications.info).toHaveBeenCalledOnceWith(
+        echoTranslation('transactions.filtersClearedToShow', { description: 'Lunch' })
+      );
+      expect(windowSource.requestScrollTo).withContext('before the cleared filters have reset the window').not.toHaveBeenCalled();
+      expect(dialog.open).withContext('before the cleared filters have reset the window').not.toHaveBeenCalled();
+
+      page.onFiltersChanged({});
+      tick();
+
+      expect(windowSource.reset).toHaveBeenCalledOnceWith({}, 'desc');
+      expect(windowSource.reset).toHaveBeenCalledBefore(windowSource.requestScrollTo);
+      expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+      expect(dialog.open).toHaveBeenCalledOnceWith(TransactionFormComponent, jasmine.objectContaining({
+        data: { mode: 'edit', transaction: lunch },
+      }));
+      expect(notifications.info).toHaveBeenCalledTimes(1);
+    }));
+
+    it('clears nothing, says nothing and opens nothing once the page has been left while the row was read', fakeAsync(() => {
+      echo();
+      resetShowsTheRowOnceUnfiltered();
+      standingUnder(hiding);
+      let answer: (row: Transaction) => void = () => undefined;
+      transactionService.getTransactionOnce.and.returnValue(new Promise<Transaction>(resolve => (answer = resolve)));
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      standing.destroy();
+      answer(lunch);
+      tick();
+
+      expect(page.externalFilters()).withContext('no cleared set handed to the panel').toBeUndefined();
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(windowSource.requestScrollTo).not.toHaveBeenCalled();
+      expect(dialog.open).not.toHaveBeenCalled();
+    }));
+
+    it('names an untitled row by the words for one', fakeAsync(() => {
+      echo();
+      transactionService.getTransactionOnce.and.resolveTo({ ...lunch, description: '' });
+      standingUnder(hiding);
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+
+      expect(notifications.info).toHaveBeenCalledOnceWith(
+        echoTranslation('transactions.filtersClearedToShow', { description: 'transactions.untitledRow' })
+      );
+    }));
+
+    it('changes no filter and says nothing for a row already shown', fakeAsync(() => {
+      windowSource.visibleWindow.set([lunch]);
+      standingUnder({ type: 'expense' });
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+
+      expect(page.externalFilters()).toBeUndefined();
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(windowSource.refresh).not.toHaveBeenCalled();
+      expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+    }));
+
+    for (const [label, filters] of [
+      ['no filter', {}],
+      ['an amount box emptied to null', { minAmount: null as unknown as number, maxAmount: null as unknown as number }],
+      ['an empty tag list and an empty search', { tags: [], searchQuery: '' }],
+    ] as [string, TransactionFilters][]) {
+      it(`clears nothing and says nothing with ${label} set, whether or not the row is shown`, fakeAsync(() => {
+        standingUnder(filters);
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(page.externalFilters()).toBeUndefined();
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+    }
+
+    it('refreshes a window that holds the date before it looks for the row, and clears nothing when the refresh brings it', fakeAsync(() => {
+      windowSource.refresh.and.callFake(() => {
+        windowSource.visibleWindow.set([lunch]);
+        return Promise.resolve();
+      });
+      standingUnder({ type: 'expense' });
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+
+      expect(windowSource.refresh).toHaveBeenCalledTimes(1);
+      expect(windowSource.jumpTo).not.toHaveBeenCalled();
+      expect(windowSource.refresh).toHaveBeenCalledBefore(windowSource.requestScrollTo);
+      expect(page.externalFilters()).toBeUndefined();
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+    }));
+
+    it('clears the filters when the refresh does not bring the row', fakeAsync(() => {
+      standingUnder(hiding);
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+
+      expect(windowSource.refresh).toHaveBeenCalledTimes(1);
+      expect(page.externalFilters()).toEqual({});
+      expect(notifications.info).toHaveBeenCalledTimes(1);
+    }));
+
+    it('jumps to a date the window does not hold, and clears the filters when their dates leave the row out', fakeAsync(() => {
+      transactionService.getTransactionOnce.and.resolveTo(inJune);
+      windowSource.isInLoadedRange.and.returnValue(false);
+      standingUnder(december);
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+
+      expect(windowSource.jumpTo).toHaveBeenCalledOnceWith(inJune.date);
+      expect(windowSource.refresh).not.toHaveBeenCalled();
+      expect(page.externalFilters()).toEqual({});
+      expect(notifications.info).toHaveBeenCalledTimes(1);
+    }));
+
+    it('clears nothing when the jump brings the row', fakeAsync(() => {
+      windowSource.isInLoadedRange.and.returnValue(false);
+      windowSource.jumpTo.and.callFake(() => {
+        windowSource.visibleWindow.set([lunch]);
+        return Promise.resolve();
+      });
+      standingUnder({ type: 'expense' });
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+
+      expect(page.externalFilters()).toBeUndefined();
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+    }));
+
+    it('jumps to a row the filters let through and the window lacks, clears nothing and says nothing', fakeAsync(() => {
+      transactionService.getTransactionOnce.and.resolveTo(inJune);
+      standingUnder(june);
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+
+      expect(windowSource.refresh).toHaveBeenCalledTimes(1);
+      expect(windowSource.jumpTo).toHaveBeenCalledOnceWith(inJune.date);
+      expect(windowSource.refresh).toHaveBeenCalledBefore(windowSource.jumpTo);
+      expect(windowSource.jumpTo).toHaveBeenCalledBefore(windowSource.requestScrollTo);
+      expect(page.externalFilters()).toBeUndefined();
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+    }));
+
+    it('jumps once to a date the window does not hold and clears nothing when the filters let the row through', fakeAsync(() => {
+      transactionService.getTransactionOnce.and.resolveTo(inJune);
+      windowSource.isInLoadedRange.and.returnValue(false);
+      standingUnder({ ...june, type: 'expense', searchQuery: 'lun' });
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+
+      expect(windowSource.jumpTo).toHaveBeenCalledOnceWith(inJune.date);
+      expect(page.externalFilters()).toBeUndefined();
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+    }));
+
+    for (const [label, failing] of [
+      ['a refresh', 'refresh'],
+      ['a jump', 'jumpTo'],
+    ] as [string, 'refresh' | 'jumpTo'][]) {
+      it(`clears nothing and says nothing when ${label} fails, whatever the filters`, fakeAsync(() => {
+        windowSource.isInLoadedRange.and.returnValue(failing === 'refresh');
+        windowSource[failing].and.callFake(() => {
+          windowSource.loadError.set('initial');
+          return Promise.resolve();
+        });
+        standingUnder(hiding);
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource[failing]).toHaveBeenCalledTimes(1);
+        expect(page.externalFilters()).toBeUndefined();
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+    }
+
+    for (const [label, filters] of [
+      ['a search the row does not answer', { searchQuery: 'dinner' }],
+      ['an amount floor above the row', { minAmount: lunch.amount + 1 }],
+      ['a tag the row does not carry', { tags: ['work'] }],
+      ['a type the row is not', { type: 'income' }],
+    ] as [string, TransactionFilters][]) {
+      it(`clears the filters under ${label}`, fakeAsync(() => {
+        standingUnder(filters);
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.jumpTo).not.toHaveBeenCalled();
+        expect(page.externalFilters()).toEqual({});
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+      }));
+    }
+
+    it('clears the filters for a row the window holds and its search leaves out, though the row alone would answer it', fakeAsync(() => {
+      windowSource.refresh.and.callFake(() => {
+        windowSource.window.set([lunch]);
+        return Promise.resolve();
+      });
+      standingUnder({ searchQuery: 'lunch' });
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+
+      expect(windowSource.jumpTo).not.toHaveBeenCalled();
+      expect(page.externalFilters()).toEqual({});
+      expect(notifications.info).toHaveBeenCalledTimes(1);
+    }));
+
+    it('reads a search against the category name the row shows', fakeAsync(() => {
+      categoryService.categories.set([createCategory({ id: 'c1', name: 'Eating out' })]);
+      standingUnder({ searchQuery: 'eating' });
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+
+      expect(windowSource.jumpTo).toHaveBeenCalledOnceWith(lunch.date);
+      expect(page.externalFilters()).toBeUndefined();
+      expect(notifications.info).not.toHaveBeenCalled();
+    }));
+
+    it('clears once: a row still not shown after the reset is asked for and opened, with no second clear or notice', fakeAsync(() => {
+      standingUnder(hiding);
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      const cleared = page.externalFilters();
+
+      page.onFiltersChanged({});
+      tick();
+
+      expect(page.externalFilters()).withContext('the one clear, not a second').toBe(cleared);
+      expect(notifications.info).toHaveBeenCalledTimes(1);
+      expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+    }));
+
+    it('lands once after the clear: a later filter change replays nothing, and a later View may clear again', fakeAsync(() => {
+      resetShowsTheRowOnceUnfiltered();
+      standingUnder(hiding);
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      page.onFiltersChanged({});
+      tick();
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+
+      page.onFiltersChanged(hiding);
+      tick();
+      expect(dialog.open).withContext('a filter change after the landing').toHaveBeenCalledTimes(1);
+      expect(notifications.info).toHaveBeenCalledTimes(1);
+
+      queryParams$.next({});
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      expect(notifications.info).withContext('View pressed again under a filter that hides the row').toHaveBeenCalledTimes(2);
+    }));
+
+    for (const [label, between] of [
+      ['a search committed', { searchQuery: 'dinner' }],
+      ['a filter set that would show the row', { type: 'expense' }],
+      ['the filters that hid the row, sent again', hiding],
+    ] as [string, TransactionFilters][]) {
+      it(`lets go of the landing when ${label} arrives before the cleared set, and opens nothing later`, fakeAsync(() => {
+        resetShowsTheRowOnceUnfiltered();
+        standingUnder(hiding);
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+        transactionService.getTransactionOnce.calls.reset();
+
+        page.onFiltersChanged(between);
+        tick();
+
+        expect(windowSource.reset).toHaveBeenCalledOnceWith(between, 'desc');
+        expect(transactionService.getTransactionOnce).withContext('under the set that is not the cleared one').not.toHaveBeenCalled();
+
+        page.onFiltersChanged({});
+        tick();
+        page.onFiltersChanged({ type: 'income' });
+        tick();
+
+        expect(transactionService.getTransactionOnce).withContext('on any later set').not.toHaveBeenCalled();
+        expect(windowSource.requestScrollTo).not.toHaveBeenCalled();
+        expect(dialog.open).not.toHaveBeenCalled();
+        expect(page.externalFilters()).withContext('the one clear').toEqual({});
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+      }));
+    }
+
+    it('takes a set whose keys hold nothing as the cleared set', fakeAsync(() => {
+      resetShowsTheRowOnceUnfiltered();
+      standingUnder(hiding);
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+
+      page.onFiltersChanged({ searchQuery: '', tags: [] });
+      tick();
+
+      expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+    }));
+
+    it('a second View before the cleared set takes the place of the first, and only its row is opened', fakeAsync(() => {
+      const dinner = createTransaction({ id: 'tx-8', description: 'Dinner', categoryId: 'c1' });
+      transactionService.getTransactionOnce.and.callFake((id: string) => Promise.resolve(id === 'tx-8' ? dinner : lunch));
+      standingUnder(hiding);
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      queryParams$.next({});
+      queryParams$.next({ tx: 'tx-8' });
+      tick();
+
+      page.onFiltersChanged({});
+      tick();
+      page.onFiltersChanged({});
+      tick();
+
+      expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-8');
+      expect(dialog.open).toHaveBeenCalledOnceWith(TransactionFormComponent, jasmine.objectContaining({
+        data: { mode: 'edit', transaction: dinner },
+      }));
+    }));
+
+    it("lands an arrival's tx on the first set the panel sends, whatever it holds", fakeAsync(() => {
+      windowSource.visibleWindow.set([lunch]);
+      routeSnapshotParams = { tx: 'tx-7' };
+      const fixture = build();
+      fixture.detectChanges();
+
+      fixture.componentInstance.onFiltersChanged({ type: 'expense' });
+      tick();
+
+      expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+    }));
+
+    describe("while a delete's Undo waits", () => {
+      const coffee = createTransaction({ id: 'coffee', description: 'Coffee' });
+      const list = jasmine.createSpyObj<Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone'>>(
+        'list',
+        ['deleteFailed', 'deleteUndone']
+      );
+
+      it('clears the filters and lands on the row with no notice to take the place of the Undo', fakeAsync(() => {
+        resetShowsTheRowOnceUnfiltered();
+        standingUnder(hiding);
+        void page.onDeleteTransaction(coffee, list);
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(page.externalFilters()).toEqual({});
+        expect(notifications.info).not.toHaveBeenCalled();
+
+        page.onFiltersChanged({});
+        tick();
+
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(notices.length).withContext('the Undo notice, the only one').toBe(1);
+        expect(transactionService.deleteTransaction).not.toHaveBeenCalled();
+
+        tick(UNDO_WINDOW_MS);
+      }));
+
+      it('says the filters were cleared once the delete has been undone', fakeAsync(() => {
+        standingUnder(hiding);
+        void page.onDeleteTransaction(coffee, list);
+        notices[0].press();
+        flushMicrotasks();
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(page.externalFilters()).toEqual({});
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+      }));
+
+      it('says the filters were cleared once the delete has been carried out', fakeAsync(() => {
+        standingUnder(hiding);
+        void page.onDeleteTransaction(coffee, list);
+        tick(UNDO_WINDOW_MS);
+        expect(transactionService.deleteTransaction).toHaveBeenCalledTimes(1);
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(page.externalFilters()).toEqual({});
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+      }));
+
+      it('opens nothing and raises no notice for a transaction that is gone', fakeAsync(() => {
+        transactionService.getTransactionOnce.and.resolveTo(null);
+        standingUnder({});
+        void page.onDeleteTransaction(coffee, list);
+
+        queryParams$.next({ tx: 'tx-gone' });
+        tick();
+
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(dialog.open).not.toHaveBeenCalled();
+
+        tick(UNDO_WINDOW_MS);
+      }));
+    });
+
+    it('says so when the landing after the clear cannot read the row', fakeAsync(() => {
+      standingUnder(hiding);
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      transactionService.getTransactionOnce.and.rejectWith(new Error('offline'));
+
+      page.onFiltersChanged({});
+      tick();
+
+      expect(notifications.error).toHaveBeenCalledOnceWith('common.error');
+      expect(dialog.open).not.toHaveBeenCalled();
+    }));
+
+    it('clears for a row a transaction form stands over, and after the reset scrolls to it and opens no second form', fakeAsync(() => {
+      resetShowsTheRowOnceUnfiltered();
+      const form = { componentInstance: Object.create(TransactionFormComponent.prototype), getState: () => MatDialogState.OPEN };
+      (dialog.openDialogs as unknown[]).push(form);
+      standingUnder(hiding);
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      page.onFiltersChanged({});
+      tick();
+
+      expect(notifications.info).toHaveBeenCalledTimes(1);
+      expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+      expect(dialog.open).not.toHaveBeenCalled();
+    }));
+
+    it("leaves an arrival's own tx as it was: shown under all dates, nothing cleared, nothing said", fakeAsync(() => {
+      resetShowsTheRowOnceUnfiltered();
+      routeSnapshotParams = { tx: 'tx-7' };
+      const fixture = build();
+      fixture.detectChanges();
+
+      fixture.componentInstance.onFiltersChanged({});
+      tick();
+
+      expect(fixture.componentInstance.externalFilters()).toBeUndefined();
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+    }));
+
+    for (const [locale, words] of [
+      ['en', 'Filters cleared to show Lunch'],
+      ['ja', 'Lunchを表示するため、フィルターをクリアしました。'],
+      ['tc', '已清除篩選條件，以顯示「Lunch」。'],
+    ] as [SupportedLocale, string][]) {
+      it(`reads "${words}" in ${locale}`, fakeAsync(() => {
+        (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(
+          catalogTranslator(locale, { strict: true })
+        );
+        standingUnder(hiding);
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(notifications.info).toHaveBeenCalledOnceWith(words);
+      }));
+    }
   });
 
   describe('stripping consumed params', () => {
@@ -2262,6 +2877,7 @@ describe('TransactionsComponent, a link to its saved searches (real template and
   let snapshotParams: Record<string, string>;
   let queryParams$: Subject<Record<string, string>>;
   let savedSearches: ReturnType<typeof signal<SavedSearch[]>>;
+  let windowMock: ReturnType<typeof createMockWindowSource>;
 
   const searchField = (): HTMLInputElement | null =>
     (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('app-transaction-filters .search-input');
@@ -2289,6 +2905,7 @@ describe('TransactionsComponent, a link to its saved searches (real template and
     snapshotParams = {};
     queryParams$ = new Subject<Record<string, string>>();
     savedSearches = signal<SavedSearch[]>([]);
+    windowMock = createMockWindowSource();
     const userId = signal<string | null>('user-1');
     const user = createMockUser('user-1');
 
@@ -2393,7 +3010,7 @@ describe('TransactionsComponent, a link to its saved searches (real template and
           ],
           schemas: [NO_ERRORS_SCHEMA],
           providers: [
-            { provide: TransactionWindowService, useValue: createMockWindowSource() },
+            { provide: TransactionWindowService, useValue: windowMock },
             { provide: PeriodTotalsService, useValue: createMockPeriodTotals() },
           ],
         },
@@ -2443,6 +3060,134 @@ describe('TransactionsComponent, a link to its saved searches (real template and
     expect(extras.queryParamsHandling).toBe('merge');
     expect(Object.keys(extras.queryParams ?? {})).not.toContain('section');
   }));
+
+  describe('a View whose row a filter hides', () => {
+    const lunch = createTransaction({ id: 'tx-7', description: 'Lunch', categoryId: 'c1' });
+    const yearsAgo: Transaction = { ...lunch, date: Timestamp.fromDate(new Date(2020, 2, 14)) };
+    const panel = (): TransactionFiltersComponent =>
+      fixture.debugElement.query(By.directive(TransactionFiltersComponent)).componentInstance as TransactionFiltersComponent;
+
+    it("empties the panel's filters, and the panel's own emission resets the window before the row is scrolled to and opened", fakeAsync(() => {
+      const transactions = TestBed.inject(TransactionService) as unknown as { getTransactionOnce: jasmine.Spy };
+      const notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+      const dialog = TestBed.inject(MatDialog) as jasmine.SpyObj<MatDialog>;
+      transactions.getTransactionOnce.and.resolveTo(lunch);
+      windowMock.reset.and.callFake((filters: TransactionFilters = {}) => {
+        windowMock.visibleWindow.set(Object.keys(filters).length ? [] : [lunch]);
+        return Promise.resolve();
+      });
+      open({});
+      tick();
+      fixture.componentInstance.applyExternalFilters({ categoryId: 'c2' });
+      fixture.detectChanges();
+      tick();
+      expect(panel().filters).toEqual({ categoryId: 'c2' });
+      expect(windowMock.reset.calls.mostRecent().args[0]).toEqual({ categoryId: 'c2' });
+      windowMock.reset.calls.reset();
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      expect(windowMock.reset).withContext('until the panel has taken the cleared filters').not.toHaveBeenCalled();
+      expect(windowMock.requestScrollTo).not.toHaveBeenCalled();
+
+      fixture.detectChanges();
+      tick();
+
+      expect(panel().filters).toEqual({});
+      expect(panel().activeQuickFilter()).toBeNull();
+      expect(windowMock.reset).toHaveBeenCalledOnceWith({}, 'desc');
+      expect(windowMock.reset).toHaveBeenCalledBefore(windowMock.requestScrollTo);
+      expect(windowMock.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+      expect(dialog.open).toHaveBeenCalledOnceWith(TransactionFormComponent, jasmine.objectContaining({
+        data: { mode: 'edit', transaction: lunch },
+      }));
+      expect(notifications.info).toHaveBeenCalledTimes(1);
+    }));
+
+    it("clears the month the panel opens on when the row is dated outside it", fakeAsync(() => {
+      const transactions = TestBed.inject(TransactionService) as unknown as { getTransactionOnce: jasmine.Spy };
+      const notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+      transactions.getTransactionOnce.and.resolveTo(yearsAgo);
+      windowMock.reset.and.callFake((filters: TransactionFilters = {}) => {
+        windowMock.visibleWindow.set(Object.keys(filters).length ? [] : [yearsAgo]);
+        return Promise.resolve();
+      });
+      open({});
+      tick();
+      expect(Object.keys(panel().filters).sort()).withContext('this month, the panel\'s opening filter').toEqual(['endDate', 'startDate']);
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      fixture.detectChanges();
+      tick();
+
+      expect(panel().filters).toEqual({});
+      expect(windowMock.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+      expect(notifications.info).toHaveBeenCalledTimes(1);
+    }));
+
+    it('shows the cleared panel: the search box empty and no quick filter pressed', fakeAsync(() => {
+      const transactions = TestBed.inject(TransactionService) as unknown as { getTransactionOnce: jasmine.Spy };
+      open({});
+      tick();
+      const host = fixture.nativeElement as HTMLElement;
+      const pressed = (): string[] => Array.from(
+        host.querySelectorAll('app-transaction-filters .quick-btn'),
+        button => `${button.getAttribute('aria-pressed')}/${button.classList.contains('active')}`
+      ).filter(state => state !== 'false/false' && state !== 'null/false');
+      const settle = (): void => {
+        fixture.detectChanges();
+        tick();
+        fixture.detectChanges();
+      };
+      transactions.getTransactionOnce.and.resolveTo(yearsAgo);
+      panel().expanded.set(true);
+      settle();
+      const box = searchField()!;
+      box.value = 'dinner';
+      box.dispatchEvent(new Event('input'));
+      tick(250);
+      host.querySelectorAll<HTMLButtonElement>('app-transaction-filters .quick-btn')[2].click();
+      settle();
+      expect(box.value).withContext('the search, before').toBe('dinner');
+      expect(pressed()).withContext('this month, before').toEqual(['true/true']);
+      expect(windowMock.reset.calls.mostRecent().args[0].searchQuery).toBe('dinner');
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      settle();
+
+      expect(searchField()).withContext('the same box, still shown').toBe(box);
+      expect(box.value).toBe('');
+      expect(pressed()).toEqual([]);
+      expect(windowMock.reset.calls.mostRecent().args[0]).toEqual({});
+      expect(windowMock.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+    }));
+
+    it('leaves the month the panel opens on alone for a row dated inside it that the window lacks', fakeAsync(() => {
+      const transactions = TestBed.inject(TransactionService) as unknown as { getTransactionOnce: jasmine.Spy };
+      const notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+      const dialog = TestBed.inject(MatDialog) as jasmine.SpyObj<MatDialog>;
+      transactions.getTransactionOnce.and.resolveTo(lunch);
+      open({});
+      tick();
+      const month = { ...panel().filters };
+      windowMock.reset.calls.reset();
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      fixture.detectChanges();
+      tick();
+
+      expect(panel().filters).toEqual(month);
+      expect(panel().activeQuickFilter()).toBe('thisMonth');
+      expect(windowMock.reset).not.toHaveBeenCalled();
+      expect(windowMock.jumpTo).toHaveBeenCalledOnceWith(lunch.date);
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(windowMock.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+    }));
+  });
 });
 
 /** The add form in the describe below: a dialog with one control, so focus has somewhere to go while it is open. */

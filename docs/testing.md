@@ -301,9 +301,9 @@ to [ADR 0220](ADR/0220-a-link-to-a-section-names-it-with-section-and-the-page-br
   drawn.
 - **Titles and arrival**, on the real `TranslationService` and the real
   `AuthService`, the catalogs served through `HttpTestingController` and
-  `AnnouncerService.announce` spied through, in two cases, one a language,
-  so neither runs long enough without reporting to near Karma's
-  no-activity limit. Each walk starts signed out on `/login`, which is titled *Sign in · Home Account* and, as the app's first
+  `AnnouncerService.announce` spied through, in three cases, one a language,
+  made from one table (`WALK_LOCALES`), so none runs long enough without
+  reporting to near Karma's no-activity limit. Each walk starts signed out on `/login`, which is titled *Sign in · Home Account* and, as the app's first
   page, announced by nothing. It signs in through the sign-in page's own
   button, with only Google's popup, which cannot open under Karma, stood in
   for by a custom-token sign-in of the same account (`emulatorCustomToken`),
@@ -313,10 +313,28 @@ to [ADR 0220](ADR/0220-a-link-to-a-section-names-it-with-section-and-the-page-br
   announced politely and queued, counted once the announcer has been quiet
   for longer than its own delay and gap, so a second saying a turn later is
   caught, with focus still on the heading then. The English case walks the
-  twelve shell pages in English. The Japanese case switches to Japanese on
-  the dashboard it signed in to, which moves the dashboard's title and
-  heading with no navigation, and walks the twelve in Japanese, the
-  dashboard last. Traditional Chinese is not walked.
+  twelve shell pages in English. The Japanese case and the Traditional
+  Chinese case each switch to their language on the dashboard they signed
+  in to, which moves the dashboard's title and heading with no navigation,
+  and walk the twelve in that language, the dashboard last
+  ([ADR 0255](ADR/0255-an-arrival-waits-for-a-dialog-that-is-closing-and-a-late-landing-yields-to-the-reader.md)).
+- **A move a closing dialog started**, the one case that runs with
+  Material's motion on (`configure(client, { motion: true })`, which leaves
+  `provideNoMotion()` out): with motion off the dialog is gone before the
+  page arrives, and the case would pass without the fix. It stores one
+  saved answer, opens Smart Search from the header's button once the
+  dialog's entrance has ended, and presses *See all*; the dialog is then
+  `CLOSING` and still drawn. It ends on `/search-history` with the dialog
+  gone, focus on the page's `h1` and not on the dialog's opener, and the
+  page's name announced once, counted once the announcer is quiet
+  (ADR 0255).
+- **A typed AI key**, on `/ai` with the English catalog served: a key typed
+  into the Gemini card's field is written to the account's
+  `users/<uid>/secrets/providers` and one notice, *Gemini API key saved*,
+  stands in the page; the card's remove button, read by its name, deletes
+  the field from that document and one notice, *Gemini API key removed*,
+  stands in its place, with no failure notice raised
+  ([ADR 0257](ADR/0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md)).
 - **Section links**, one case for each data hub row that names a section:
   the row's link is focused and clicked on `/data`, the address carries its
   `?section=`, the target ends up focused, and its top lies below the
@@ -331,8 +349,18 @@ to [ADR 0220](ADR/0220-a-link-to-a-section-names-it-with-section-and-the-page-br
   header rests, the button answering a hit test at its centre
   ([ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md)).
 
+*View*'s move on the transactions page is proved beside that page's other
+emulator cases, in `transaction-overflow.smoke.spec.ts`, made as View makes
+it, the id merged into the address in place of the entry: *shows a row the
+type filter hides when View moves to it on the page: the filters cleared,
+the row listed, one notice that says so and one edit form*, and *leaves
+the transactions page for the dashboard before it on one Back after View's
+move on the page opened its one form*. TestBed's location is a mock, so
+the browser's own history length is not read here
+([ADR 0258](ADR/0258-view-reaches-its-row-through-the-filters-in-one-history-entry-and-one-form.md)).
+
 The other cases use `MockAuthService` with onboarding complete, and the
-two on the real service store a profile with onboarding complete, so the
+ones on the real service store a profile with onboarding complete, so the
 welcome never opens; every case provides a `PAGE_RELOAD` spy. Its
 `waitFor` calls `harness.detectChanges()` and `TestBed.tick()` on each poll,
 so the render hooks behind `focusWhenRendered` run. `afterEach` puts back

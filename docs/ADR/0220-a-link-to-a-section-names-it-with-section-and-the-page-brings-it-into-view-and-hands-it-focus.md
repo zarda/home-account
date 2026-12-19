@@ -97,6 +97,11 @@ so `block: 'start'` would have put the section under it.
   only once its keys have loaded, or failed to: the key fields filling in
   above the memory cards would push a section landed on earlier out of
   view.
+  *Amended by
+  [0255](0255-an-arrival-waits-for-a-dialog-that-is-closing-and-a-late-landing-yields-to-the-reader.md):
+  the landing moves focus only from the document or the page's `h1`. When
+  the reader has placed focus elsewhere during the read, the scroll and
+  the focus are dropped together.*
 - **About.** `feedback` claims the arrival and lands on `.feedback-button`.
 - **Transactions.** `saved-searches` claims the arrival and, after the
   page's first render, calls `TransactionFiltersComponent.openSearch()`

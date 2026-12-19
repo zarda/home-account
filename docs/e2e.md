@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 186.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 192.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -95,7 +95,11 @@ brought back by **Undo**; and, for journeys 175 to 180, the welcome
 skipped, a pin pressed and put back, and two transactions added and
 edited through the real form; and, for journeys 181 to 186, the welcome
 skipped, the weekly recap switched on, and the account's language and
-text size written to its profile document and put back. None of them
+text size written to its profile document and put back; and, for
+journeys 187 to 192, the welcome skipped, a PIN set and removed, three
+made-up API keys saved and removed, one transaction added and edited
+through the real form, and three review rows read and never imported.
+None of them
 calls a function but journey 130, whose second half starts the functions
 emulator for the two receipt triggers it drives; and only 82, 89, 101, 103,
 121, 124, 125, 127, 132, 168, 182 and 185 open a household page: 82, 101 and 121 to read a
@@ -750,7 +754,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 186 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 192 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -789,6 +793,11 @@ on, and `language` and `fontScale`, put back to English and 1. The theme
 and high contrast are set in the running page and put back. They add,
 change and delete no row, budget, goal or rule, and journeys 182 and 186
 delete the origin's own Firestore cache, which a reload builds again.
+Journeys 187 to 192 skip the welcome once, set a PIN and remove it, save
+and remove a made-up key on each of the Gemini, OpenAI and Claude cards,
+add one transaction, *Journey lunch*, and edit its amount, and write
+`language` and `fontScale` through the page's own write path, put back to
+English and 1. The three rows of journey 192's review are never imported.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -1393,6 +1402,18 @@ given before journey 181. Journey 181 switches the weekly recap on for the
 account, which the journeys after it leave on; journeys 182 and 186 end a
 step by reloading the page on a client they shut down, so each later step
 starts from a load. Nothing else rests on another journey's writes.
+
+Journeys 187 to 192 run in an emulator session of their own, on both
+seeds, the audit's with `--detected-recurring`, as Alex alone, and call no
+function. They read the parts of
+[ADR 0255](ADR/0255-an-arrival-waits-for-a-dialog-that-is-closing-and-a-late-landing-yields-to-the-reader.md)
+to
+[ADR 0259](ADR/0259-every-repeated-control-on-the-review-card-names-its-row.md):
+a move that starts in a dialog (187), Enter in the PIN form (188), `/ai`
+and a typed key's notices (189), *View* on a saved transaction (190), how
+long a notice stays (191) and the review card's names (192). They need
+motion on, so the pane is shown and the system's reduced-motion setting is
+off. Journeys 190 and 191 rest on the transaction journey 190 adds.
 
 A run of journeys 93 to 96 alone first re-runs the steps of 87, 88 and 90
 they rest on, as regressions, in this order: journey 87's steps 4 and 5,
@@ -2643,7 +2664,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 186 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 192 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -3553,6 +3574,12 @@ here. Both are gitignored.
 | 184 | Last year's figures (emulators) | The prior-year read failed alone under Monthly: the sentence over the table at 1024 and at 320px and text size 1.3, *Retry* by a real key, the column and the chart's two series back, focus on the tab's label or the table's region | in-pane only |
 | 185 | Offline on the household page (emulators) | One *You're offline* on `/household`, with no promise of a save, in three languages at 1024 and at 320px and text size 1.3; the full sentence back on `/budgets` | in-pane only |
 | 186 | Rows that went stale (emulators) | A read failed after it answered on six routes: one line in the shell with *Refresh*, the rows unchanged, a refresh failing and then landing, the busy button, the offline line taking its place, *Reload page* once the client has gone, focus after the line leaves; four palettes, three languages, 320px at text size 1.3 | in-pane only |
+| 187 | A move from a closing dialog (emulators) | *See all* in Smart Search by a real Enter, motion on, at 1024 and 375px: `/search-history`, focus on its heading, the name said once, no dialog left | in-pane only |
+| 188 | Enter saves the PIN (emulators) | A real Enter in the PIN form: nothing while *Save PIN* is disabled, a save once the two PINs match, focus on *Change PIN*, the PIN removed after | in-pane only |
+| 189 | `/ai` and a typed key (emulators) | A key saved, left unchanged, changed and removed on the Gemini card, the notice's words on the OpenAI card in Japanese and the Claude card in Traditional Chinese; `/ai?section=api-keys` landing on its section | in-pane only |
+| 190 | *View* on a saved transaction (emulators; the filter set diagnostic-grade) | *View* from the dashboard and from `/transactions`: one form, one history entry from elsewhere and none in place, a filter that hides the row cleared with a notice, another transaction's open form left alone | in-pane only |
+| 191 | A notice's length (emulators) | A saved notice that replaces a standing one staying its whole length from its own opening; a pointer resting where it opens holding it until the pointer moves away, at 1024 and 375px | in-pane only |
+| 192 | The review card's names (emulators; the country set diagnostic-grade) | Three review rows whose type, place and country controls each name their row, in three languages at 1024 and at 320px and text size 1.3 | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -18406,7 +18433,10 @@ from `document.activeElement`.
 The run of 2026-12-07 saw the raw key in step 1's tab before the fix, and
 read the rest as written. In step 7, Enter in the PIN form's confirm field
 did not save; that predates the branch and is drafted for filing. Not read:
-the shell's pages at text size 1.3.
+the shell's pages at text size 1.3. Enter saves the PIN since
+[ADR 0256](ADR/0256-enter-in-the-pin-form-saves-the-pin.md), which
+journey 188 reads, and journey 187 reads the arrival that starts in a
+dialog.
 
 ### 150. Section links
 
@@ -18446,6 +18476,9 @@ The header is 64px tall; a landing's top is read with
    *Feedback* at 64; the search field at 302.
 5. **An account with no saved search.** As Robin, the *Saved searches*
    row. **Pass:** the search field focused, and no suggestions shown.
+
+A landing on `/ai` that arrives after the reader has placed focus is
+journey 189's.
 
 ### 151. The sign-in notice
 
@@ -18598,6 +18631,10 @@ snackbar's text and `.cdk-live-announcer-element`'s text as they change
    reads *パン屋を追加しました。* with *表示*, the live region
    *パン屋を追加しました。「表示」で開けます。*, the notice stands inside
    the view (44 to 331 of 375) and the page does not scroll sideways.
+
+A typed AI key's notices are journey 189's, *View* through the filters and
+its one history entry journey 190's, and a notice's length counted from
+its own opening journey 191's.
 
 ### 154. Rows told apart
 
@@ -21132,6 +21169,214 @@ case, the reload and focus; each service's spec the read it holds; and
 emulator, stopped, and refreshed into a budget added meanwhile. One line
 over six real pages whose rows do not move, and a real key on a button
 that must keep focus while it is busy, are the journey's.
+
+### 187. A move from a closing dialog
+
+**Emulators**, as Alex in English, motion on: the pane shown and the
+dialog's transition reading 150ms
+([ADR 0255](ADR/0255-an-arrival-waits-for-a-dialog-that-is-closing-and-a-late-landing-yields-to-the-reader.md),
+[accessibility.md](accessibility.md), #647).
+
+1. **See all, at 1024 by 768.** On `/dashboard`, open Smart Search from
+   the header by keys, move focus to *See all* and press a real Enter.
+   **Pass:** the address is `/search-history`; no dialog is left in the
+   page; focus is on the page's `h1.page-title`, and not on the header's
+   search button that opened the dialog; the live region read *Smart
+   Search history* once.
+2. **At 375 by 812.** The same from the header's search button.
+   **Pass:** the same four readings.
+
+The run of 2026-12-19 read both steps as written. Not read: the camera's
+and the transaction form's hand-offs to `/import/file`, and Smart Search's
+*apply filters*, which needs an AI provider the emulators do not have; a
+form that stays open through *View* pressed on another page.
+
+**What stays in the specs, and why.** `page-arrival.service.spec.ts`
+holds a dialog that is closing, one that stays, one opened during the
+wait, a newer arrival, a claimed one and focus resting in an overlay
+after the close; `routes-arrival.smoke.spec.ts` holds *See all* over the
+real dialog with motion on, and fails on the service as it was. Material
+handing focus back to the opener in a real browser before the heading
+takes it is the journey's.
+
+### 188. Enter saves the PIN
+
+**Emulators**, as Alex in English at 1024 by 768, on `/settings`
+([ADR 0256](ADR/0256-enter-in-the-pin-form-saves-the-pin.md),
+[app-lock.md](app-lock.md), #648).
+
+1. **Nothing to save.** *Set a PIN*, type four digits in the first field
+   and press a real Enter. **Pass:** *Save PIN* is disabled, the form
+   stays open, no notice is raised and no PIN is stored.
+2. **Two PINs that differ.** Type a different PIN in the confirm field and
+   press Enter. **Pass:** the same; nothing is stored.
+3. **Two PINs that match.** Correct the confirm field and press Enter in
+   it. **Pass:** a notice and the live region read *PIN saved*; the form
+   is shut; focus is on *Change PIN*; the pane offered to save no
+   password.
+4. **Put back.** *Remove PIN*. **Pass:** *PIN removed*.
+
+The run of 2026-12-19 read the four steps as written. Not read: Enter in
+the first field once the two match, and the form in Japanese and
+Traditional Chinese; the words are the catalog's and unchanged.
+
+**What stays in the specs, and why.** `security-settings.component.spec.ts`
+holds the submit over the real template, the button's `type`, a submit
+with incomplete or differing PINs, and a submit repeated while the first
+save is out. A synthetic key press submits no form under Karma, so the
+real Enter is the journey's.
+
+### 189. `/ai` and a typed key
+
+**Emulators**, as Alex at 1024 by 768, on `/ai`
+([ADR 0255](ADR/0255-an-arrival-waits-for-a-dialog-that-is-closing-and-a-late-landing-yields-to-the-reader.md),
+[ADR 0257](ADR/0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md),
+[ai-models.md](ai-models.md), #649, #656). The keys typed are made-up
+strings; the emulators call no provider.
+
+1. **Saved.** On the Gemini card, type a key and press Tab. **Pass:** one
+   notice, and the live region, read *Gemini API key saved*.
+2. **Unchanged.** Focus the field and leave it again. **Pass:** no notice.
+3. **Changed.** Type a different key and press Tab. **Pass:** *Gemini API
+   key saved* once more.
+4. **Removed.** Press Enter on the card's remove button. **Pass:** *Gemini
+   API key removed*, and the field is empty.
+5. **In Japanese**, on the OpenAI card. **Pass:**
+   *OpenAIのAPIキーを保存しました* and *OpenAIのAPIキーを削除しました*.
+6. **In Traditional Chinese**, on the Claude card. **Pass:** *已儲存
+   Claude API 金鑰* and *已移除 Claude API 金鑰*. Back to English; the
+   three fields are empty.
+7. **A section link.** Load `/ai?section=api-keys`. **Pass:** focus is on
+   the section's heading, `h2#cloud-ai-providers-title`, 64px from the
+   top, under the fixed header.
+
+The run of 2026-12-19 read the seven steps as written. A notice that
+stands while the language is switched keeps the language it was raised
+in, and the next one reads the new language. Not judged: the key read
+slowed with focus already placed. The emulator answers too fast to hold
+the read open by hand; in the one attempt focus stayed on the control it
+had been put on, and the page had scrolled, which the attempt's own
+scrolling could have caused.
+
+**What stays in the specs, and why.** `ai-settings-page.component.spec.ts`
+holds the key read held open with focus placed, untouched and on the
+heading, for each section; a refused save and remove; a key that differs
+by a trailing space; an account that changes while a write is out; and the
+words over the three catalogs. `routes-arrival.smoke.spec.ts` holds the
+key written to the emulator's `secrets/providers` document. The notice
+beside a real card, and a real blur, are the journey's.
+
+### 190. *View* on a saved transaction
+
+**Emulators**, as Alex in English at 1024 by 768
+([ADR 0258](ADR/0258-view-reaches-its-row-through-the-filters-in-one-history-entry-and-one-form.md),
+[routes.md](routes.md), #657, #658). `history.length` is read before and
+after each press.
+
+1. **From the dashboard.** *Add Transaction* by keys: *Journey lunch*,
+   12.34, *Groceries*. Focus the notice's *View* and press a real Enter.
+   **Pass:** the address is `/transactions`; *Edit Transaction* is open
+   once; the row is in the list; `history.length` rose by one, 12 to 13.
+2. **In place.** Cancel, edit the row's amount on `/transactions`, save,
+   and press Enter on *View*. **Pass:** one form; `history.length` still
+   13; no filter set.
+3. **A filter that hides the row.** Diagnostic-grade: set the type filter
+   to income through the filters panel's component, so the row is not
+   listed; edit and save the row through its form opened by the page's own
+   method, and press Enter on *View*. **Pass:** the filters are empty; a
+   notice reads *Filters cleared to show Journey lunch*; the row is listed
+   and in view; one form; `history.length` still 13.
+4. **Another form open.** With a different transaction's edit form open,
+   press *View* on the standing notice. **Pass:** still one form, the
+   other transaction's, with what it held; `history.length` unchanged.
+   Cancel closes it.
+
+The run of 2026-12-19 read the four steps as written. Not read: Back after
+each step, which `transaction-overflow.smoke.spec.ts` holds over the
+router; a row hidden by a search or a date range rather than a type.
+
+**What stays in the specs, and why.** `transaction-form.component.spec.ts`
+holds what *View* passes to the router on and off `/transactions`;
+`transactions.component.spec.ts` the clear only when a filter is what
+hides the row, the landing that waits for the cleared set, no second
+clear, a pending delete's *Undo* that the notice must not cut short, and
+the open form left alone; `transaction-overflow.smoke.spec.ts` the routed
+`?tx=` under a filter and one step back. The browser's own
+`history.length`, which the smoke's location does not have, is the
+journey's.
+
+### 191. A notice's length
+
+**Emulators**, as Alex in English, on `/transactions`
+([ADR 0257](ADR/0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md),
+[accessibility.md](accessibility.md), #659). A 20ms poll of the notice's
+first line is the clock.
+
+1. **Counted from its own opening.** At 1024 by 768, with an info notice
+   standing, save an edit of *Journey lunch* by a real Enter. **Pass:**
+   *Saved Journey lunch* takes the standing notice's place 479ms after it
+   and stays 3,400ms from its own appearance, the 3 seconds and the two
+   transitions, with the pointer elsewhere.
+2. **A pointer resting where it opens.** Rest the pointer where a notice
+   opens, 512 by 736, and save again by Enter, the pointer not moved.
+   **Pass:** the notice matches `:hover` and is still up 6.8 seconds
+   later. Move the pointer away. **Pass:** it leaves 3.2 seconds after.
+3. **At 375 by 812**, touch emulated, `(hover: hover)` reading false.
+   Click where the notice opens, then save by Enter. **Pass:** the pane's
+   click arrives as a mouse's, so the notice is held as in step 2 and
+   leaves once the pointer has moved away.
+
+The run of 2026-12-19 read the three steps as written. Not read: a
+finger's tap, which the pane cannot send; the simulator has it.
+
+**What stays in the specs, and why.** `notification.service.spec.ts`
+holds the clock from `afterOpened`, a notice dismissed or replaced before
+it opened, one already on its way out, a device with no hovering pointer
+never asked for `:hover`, and a resting pointer released by a move
+elsewhere. Two real notices one after the other, and a real pointer that
+does not move, are the journey's.
+
+### 192. The review card's names
+
+**Emulators**, as Alex, on `/import/file`
+([ADR 0259](ADR/0259-every-repeated-control-on-the-review-card-names-its-row.md),
+[receipt-import.md](receipt-import.md), #660). A three-row CSV is given to
+the dropzone's input: *Coffee Shop*, *Book Store* and a row with no
+description, read by the app's own parser with no model. Nothing is
+imported.
+
+1. **The type.** At 1024 by 768 in English, on the review step.
+   **Pass:** the three type toggles are named *Expense for Coffee Shop*,
+   *Expense for Book Store* and *Expense for Unknown*.
+2. **A place with no country.** *Add location* on the first row, type
+   *Blue Bottle* and press a real Enter. **Pass:** the name button is
+   *Edit place name (Blue Bottle)* and takes focus; the country button is
+   *Set country for Coffee Shop*.
+3. **A country with no place.** Diagnostic-grade: give the second and
+   third rows Japan and Taiwan through the table's own `setCountry`.
+   **Pass:** *Add a place name to Book Store* and *Add a place name to
+   Unknown*, beside *Country: Japan — change* and *Country: Taiwan —
+   change*.
+4. **In Japanese.** **Pass:** *支出: Coffee Shop*, *Coffee Shopの国を設定*,
+   *Book Storeに場所の名前を追加*, and so on each row.
+5. **In Traditional Chinese.** **Pass:** *支出：「Coffee Shop」*,
+   *為「Coffee Shop」設定國家*, *為「Book Store」新增地點名稱*, and so on
+   each row.
+6. **At 320 by 700 and text size 1.3**, in each language. **Pass:** the
+   same names; the page does not scroll sideways; the type toggle is 40px
+   tall.
+
+The run of 2026-12-19 read the six steps as written, and no two controls
+of one kind shared a name. At 320px the place and country buttons
+measured 18 and 26px tall, which this change does not touch. Not read: a doubted
+row's hint before the name, and two rows with the same description.
+
+**What stays in the specs, and why.**
+`transaction-preview-table.component.spec.ts` holds the three names over
+the three catalogs, the hint first on a doubted row, the names a set
+place and a set country keep, and the shown words inside the type
+toggle's name. Three real rows listed by name at a phone's width are the
+journey's.
 
 ## Device journeys
 
