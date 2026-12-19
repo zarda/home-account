@@ -296,8 +296,9 @@ describe('NotificationService: a notice with an action', () => {
       return spyOn(open.calls.mostRecent().returnValue as MatSnackBarRef<TextOnlySnackBar>, 'dismiss').and.callThrough();
     }
 
-    it('still gives Material no duration, and takes itself down once that long has passed', () => {
+    it('still gives Material no duration, and takes itself down once that long has passed', async () => {
       const takenDown = watched(service.withAction('Added Coffee', 'View', { durationMs: 3000 }));
+      await shown();
 
       expect(open.calls.mostRecent().args[2].duration).toBeUndefined();
       jasmine.clock().tick(2999);
@@ -307,8 +308,9 @@ describe('NotificationService: a notice with an action', () => {
       expect(takenDown).toHaveBeenCalledTimes(1);
     });
 
-    it('stays while the pointer is over it or focus is in it, and for its whole length again once let go', () => {
+    it('stays while the pointer is over it or focus is in it, and for its whole length again once let go', async () => {
       const takenDown = watched(service.withAction('Added Coffee', 'View', { durationMs: 3000 }));
+      await shown();
       const container = containers()[0];
       const button = actionButton(container);
 
@@ -329,9 +331,10 @@ describe('NotificationService: a notice with an action', () => {
       expect(takenDown).toHaveBeenCalledTimes(1);
     });
 
-    it('asks Material nothing more once its action, its handle or a notice in its place has taken it down', () => {
+    it('asks Material nothing more once its action, its handle or a notice in its place has taken it down', async () => {
       const pressed = service.withAction('Added Coffee', 'View', { durationMs: 3000 });
       const first = watched(pressed);
+      await shown();
       actionButton(containers()[0]).click();
       const byAction = first.calls.count();
       jasmine.clock().tick(3000);
@@ -339,6 +342,7 @@ describe('NotificationService: a notice with an action', () => {
 
       const handled = service.withAction('Added Tea', 'View', { durationMs: 3000 });
       const second = watched(handled);
+      await shown();
       handled.dismiss();
       jasmine.clock().tick(3000);
       expect(second).withContext('after dismiss()').toHaveBeenCalledTimes(1);
