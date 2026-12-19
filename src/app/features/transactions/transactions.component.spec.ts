@@ -3105,6 +3105,44 @@ describe('TransactionsComponent, a link to its saved searches (real template and
       expect(notifications.info).toHaveBeenCalledTimes(1);
     }));
 
+    it('shows the cleared panel: the search box empty and no quick filter pressed', fakeAsync(() => {
+      const transactions = TestBed.inject(TransactionService) as unknown as { getTransactionOnce: jasmine.Spy };
+      open({});
+      tick();
+      const host = fixture.nativeElement as HTMLElement;
+      const pressed = (): string[] => Array.from(
+        host.querySelectorAll('app-transaction-filters .quick-btn'),
+        button => `${button.getAttribute('aria-pressed')}/${button.classList.contains('active')}`
+      ).filter(state => state !== 'false/false' && state !== 'null/false');
+      const settle = (): void => {
+        fixture.detectChanges();
+        tick();
+        fixture.detectChanges();
+      };
+      transactions.getTransactionOnce.and.resolveTo(yearsAgo);
+      panel().expanded.set(true);
+      settle();
+      const box = searchField()!;
+      box.value = 'dinner';
+      box.dispatchEvent(new Event('input'));
+      tick(250);
+      host.querySelectorAll<HTMLButtonElement>('app-transaction-filters .quick-btn')[2].click();
+      settle();
+      expect(box.value).withContext('the search, before').toBe('dinner');
+      expect(pressed()).withContext('this month, before').toEqual(['true/true']);
+      expect(windowMock.reset.calls.mostRecent().args[0].searchQuery).toBe('dinner');
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      settle();
+
+      expect(searchField()).withContext('the same box, still shown').toBe(box);
+      expect(box.value).toBe('');
+      expect(pressed()).toEqual([]);
+      expect(windowMock.reset.calls.mostRecent().args[0]).toEqual({});
+      expect(windowMock.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+    }));
+
     it('leaves the month the panel opens on alone for a row dated inside it that the window lacks', fakeAsync(() => {
       const transactions = TestBed.inject(TransactionService) as unknown as { getTransactionOnce: jasmine.Spy };
       const notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
