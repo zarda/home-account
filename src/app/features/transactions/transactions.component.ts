@@ -35,6 +35,7 @@ import { PendingFiltersService } from '../../core/services/pending-filters.servi
 import { Transaction, TransactionFilters, Category, baseCurrencyOf } from '../../models';
 import { injectIsMobileViewport } from '../../core/layout/viewport';
 import { parseDayKey, yearWindow } from '../../core/utils/transaction-date.utils';
+import { quotedTransactionName } from '../../core/utils/transaction-display.utils';
 import { matchesTransactionWhere } from '../../core/utils/transaction-query.utils';
 import { pinLeadingMinus, snapDisplayZero } from '../../core/utils/money-display.utils';
 import { FitTextDirective } from '../../shared/directives/fit-text.directive';
@@ -292,9 +293,16 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   /**
    * The transaction id named by ?tx=, read once at init and consumed after
    * the first window seed (see onFiltersChanged) — a later filter change
-   * must not replay it.
+   * must not replay it. A landing that cleared the filters to show its row
+   * parks the id here again, for the reset the cleared filters cause.
    */
   private pendingOpenTxId: string | null = null;
+  /**
+   * Whether the pending id waits on a reset its own landing caused by
+   * clearing the filters: that landing never clears a second time (see
+   * openLinkedTransaction).
+   */
+  private pendingOpenClearedFilters = false;
   /**
    * The ?tx= the page was built with, until the route's first answer has
    * carried it: that one is opened after the first window seed, and every
@@ -515,9 +523,11 @@ export class TransactionsComponent implements OnInit, OnDestroy {
 
     const pending = this.pendingOpenTxId;
     if (pending) {
+      const filtersCleared = this.pendingOpenClearedFilters;
       this.pendingOpenTxId = null;
+      this.pendingOpenClearedFilters = false;
       void reset
-        .then(() => this.openLinkedTransaction(pending))
+        .then(() => this.openLinkedTransaction(pending, filtersCleared))
         .catch(() => this.notifications.error(this.translationService.t('common.error')));
     }
   }
@@ -627,13 +637,23 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * returns null for a deleted doc — an explicit tap earns an explicit toast,
    * unlike the silent-skip precedent for passive lists.
    *
+   * The row may not be listed. A date the window does not hold is jumped to;
+   * one it holds is refreshed first, since a row just saved is not in the
+   * window until its refresh lands. If the row is still not listed and a
+   * filter is set, the filters are what hide it: they are cleared through
+   * the filters panel, one notice names the row they were cleared for, and
+   * the landing runs again after the reset the panel's emission causes
+   * (onFiltersChanged), told not to clear a second time. With no filter set
+   * nothing is cleared and nothing is said, and a row already listed changes
+   * no filter.
+   *
    * A transaction form that is already open is left alone, since it has no
    * check for unsaved typing and a second form would stack on it: the row is
    * scrolled to and highlighted and nothing is opened. That holds for a View
    * pressed on this page and for one that arrives from another page with a
    * form still open, as a navigation closes no dialog.
    */
-  private async openLinkedTransaction(id: string): Promise<void> {
+  private async openLinkedTransaction(id: string, filtersCleared = false): Promise<void> {
     const transaction = await this.transactionService.getTransactionOnce(id);
     if (!transaction) {
       this.notifications.info(this.translationService.t('import.linkedTransactionGone'));
@@ -641,10 +661,37 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     }
     if (!this.windowSource.isInLoadedRange(transaction.date)) {
       await this.windowSource.jumpTo(transaction.date);
+    } else if (!this.isListed(id)) {
+      await this.windowSource.refresh();
+    }
+    if (!filtersCleared && !this.isListed(id) && this.hasFilterSet()) {
+      const t = (key: string, params?: Record<string, string | number>) => this.translationService.t(key, params);
+      this.pendingOpenTxId = id;
+      this.pendingOpenClearedFilters = true;
+      this.applyExternalFilters({});
+      this.notifications.info(
+        t('transactions.filtersClearedToShow', { description: quotedTransactionName(transaction.description, t) })
+      );
+      return;
     }
     this.windowSource.requestScrollTo(id);
     if (this.transactionFormIsOpen()) return;
     this.openEditDialog(transaction);
+  }
+
+  /** Whether the window lists the row, the filters the client applies counted. */
+  private isListed(id: string): boolean {
+    return this.windowSource.visibleWindow().some(row => row.id === id);
+  }
+
+  /**
+   * Whether the filters panel last sent any filter: a key with nothing in
+   * it (an emptied amount box, an empty tag list or search) is none.
+   */
+  private hasFilterSet(): boolean {
+    return Object.values(this.currentFilters()).some(
+      value => value != null && value !== '' && !(Array.isArray(value) && value.length === 0)
+    );
   }
 
   /**
