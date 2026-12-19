@@ -68,10 +68,22 @@
 
 @if (windowSource.loadError() === 'prev') {
   <div class="edge-row">
-    <button mat-stroked-button (click)="onRetry()">
-      <mat-icon>refresh</mat-icon>
-      {{ 'transactions.loadMoreError' | translate }} · {{ 'common.retry' | translate }}
-    </button>
+    @if (!client.gone()) {
+      <button mat-stroked-button class="load-failed-landing" (click)="onRetry()">
+        <mat-icon>refresh</mat-icon>
+        {{ 'transactions.loadMoreError' | translate }} · {{ 'common.retry' | translate }}
+      </button>
+    } @else if (client.canReload) {
+      <button type="button" mat-stroked-button class="load-failed-landing" (click)="reloadPage.emit()">
+        <mat-icon>refresh</mat-icon>
+        {{ 'transactions.loadMoreError' | translate }} · {{ 'common.reloadPage' | translate }}
+      </button>
+    } @else {
+      <span class="edge-failed load-failed-landing" role="alert" tabindex="-1">
+        {{ 'transactions.loadMoreError' | translate }}
+        <span class="reopen-app">{{ 'common.reopenApp' | translate }}</span>
+      </span>
+    }
   </div>
 } @else if (windowSource.fetchingEdge() === 'prev') {
   <div class="edge-row" aria-hidden="true">
@@ -81,11 +93,32 @@
 
 @if (windowSource.loadError() === 'initial') {
   <div class="edge-row initial-error">
-    <span role="alert">{{ 'transactions.loadMoreError' | translate }}</span>
-    <button mat-stroked-button [attr.aria-label]="'transactions.retryList' | translate" (click)="onRetry()">
-      <mat-icon>refresh</mat-icon>
-      {{ 'common.retry' | translate }}
-    </button>
+    <span
+      role="alert"
+      [class.load-failed-landing]="client.gone() && !client.canReload"
+      [attr.tabindex]="client.gone() && !client.canReload ? -1 : null"
+    >
+      {{ 'transactions.loadMoreError' | translate }}
+      @if (client.gone() && !client.canReload) {
+        <span class="reopen-app">{{ 'common.reopenApp' | translate }}</span>
+      }
+    </span>
+    @if (!client.gone()) {
+      <button
+        mat-stroked-button
+        class="load-failed-landing"
+        [attr.aria-label]="'transactions.retryList' | translate"
+        (click)="onRetry()"
+      >
+        <mat-icon>refresh</mat-icon>
+        {{ 'common.retry' | translate }}
+      </button>
+    } @else if (client.canReload) {
+      <button type="button" mat-stroked-button class="load-failed-landing" (click)="reloadPage.emit()">
+        <mat-icon>refresh</mat-icon>
+        {{ 'common.reloadPage' | translate }}
+      </button>
+    }
   </div>
 } @else if (showEmptyState()) {
   <app-empty-state
@@ -413,10 +446,22 @@
 
 @if (windowSource.loadError() === 'next') {
   <div class="edge-row">
-    <button mat-stroked-button (click)="onRetry()">
-      <mat-icon>refresh</mat-icon>
-      {{ 'transactions.loadMoreError' | translate }} · {{ 'common.retry' | translate }}
-    </button>
+    @if (!client.gone()) {
+      <button mat-stroked-button class="load-failed-landing" (click)="onRetry()">
+        <mat-icon>refresh</mat-icon>
+        {{ 'transactions.loadMoreError' | translate }} · {{ 'common.retry' | translate }}
+      </button>
+    } @else if (client.canReload) {
+      <button type="button" mat-stroked-button class="load-failed-landing" (click)="reloadPage.emit()">
+        <mat-icon>refresh</mat-icon>
+        {{ 'transactions.loadMoreError' | translate }} · {{ 'common.reloadPage' | translate }}
+      </button>
+    } @else {
+      <span class="edge-failed load-failed-landing" role="alert" tabindex="-1">
+        {{ 'transactions.loadMoreError' | translate }}
+        <span class="reopen-app">{{ 'common.reopenApp' | translate }}</span>
+      </span>
+    }
   </div>
 } @else if (windowSource.fetchingEdge() === 'next') {
   <div class="edge-row" aria-hidden="true">

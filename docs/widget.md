@@ -76,6 +76,31 @@ the first this-month paint, or while the page shows another period. The
 totals stay untracked, and a change that moves none of the keys — a new
 display name, say — publishes nothing.
 
+**It publishes only what was read (#637).** *Top budget* and *Next
+scheduled* come from two reads of the dashboard's that can still be out,
+or can have failed, when the period's read has answered and the first
+paint is counted. A snapshot published then would say `noBudgets` and
+`nothingScheduled` of lists nobody had read, and a failure after it would
+leave that on the Home Screen. So the effect returns early while the page's
+`widgetHeld()` is true:
+
+- the upcoming window's read has not answered, and Upcoming Bills is not
+  hidden; or
+- the budgets read has not answered, no budget is held in
+  `BudgetService`'s list from another page, and Budget Progress is not
+  hidden.
+
+The hold stands from the page's opening, through a pending read, a
+failure, a *Retry* held open and a refusal alike, and the widget keeps its
+last figures meanwhile. An account with no rule and no budget is published
+once both reads have answered empty. A hidden card is left out of the
+snapshot whatever its read did, so it holds nothing back and leaves the
+Home Screen at once; with both cards hidden nothing is waited for.
+`failed-reads.spec.ts`, *under the dashboard*, *in what it publishes to
+the widget (#637)*, holds each case
+([dashboard.md](dashboard.md#failed-and-not-read),
+[ADR 0253](ADR/0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md)).
+
 **The month is the window's, not the clock's.** The effect hands
 `publish()` the start of the window its last this-month paint summed
 (`month`), and `monthKey` is that month; `writtenAt` and `labels.updated`

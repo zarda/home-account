@@ -296,8 +296,268 @@ describe('ForecastComponent, through its own template', () => {
     component.currency = 'USD';
   });
 
+  describe('its states, in the order a read moves through them', () => {
+    const spinner = () => el().querySelector('app-loading-spinner');
+    const spinnerName = () => el().querySelector('app-loading-spinner mat-spinner')?.getAttribute('aria-label') ?? null;
+    const recurring = () => TestBed.inject(RecurringService) as unknown as { lastStopFailed: boolean };
+
+    function stop(stream: Subject<RecurringOccurrence[]>, failed: boolean): void {
+      recurring().lastStopFailed = failed;
+      stream.complete();
+      fixture.detectChanges();
+    }
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`names what is loading, with no empty state and no canvas, while the rules read is held, in ${locale}`, () => {
+        Object.assign(TestBed.inject(TranslationService), catalogTranslationStub(locale));
+        const words = catalogTranslationStub(locale).t('reports.loadingForecast');
+        rules.set([]);
+
+        fixture.detectChanges();
+
+        expect(words).withContext('the catalog has the line').not.toBe('reports.loadingForecast');
+        expect(words.endsWith('…')).withContext('the one-character ellipsis').toBeTrue();
+        expect(words).withContext('three full stops').not.toContain('...');
+        expect(spinner()).withContext('the spinner').not.toBeNull();
+        expect(spinnerName()).withContext("the spinner's name").toBe(words);
+        expect(spinner()?.textContent?.trim()).withContext('the line under it').toBe(words);
+        expect(el().querySelector('app-empty-state')).withContext('the empty state, with no rule held yet').toBeNull();
+
+        rules.set([{ id: 'r1' } as RecurringTransaction]);
+        fixture.detectChanges();
+
+        expect(spinner()).withContext('the spinner, with rules another page left').not.toBeNull();
+        expect(el().querySelector('canvas')).withContext('a chart drawn before the answer').toBeNull();
+        expect(el().querySelector('.horizon-toggle')).withContext('the horizons').toBeNull();
+      });
+    }
+
+    it('draws the chart once the read answers with a rule to project', () => {
+      fixture.detectChanges();
+      expect(spinner()).withContext('the spinner, before the answer').not.toBeNull();
+
+      streams[0].next([occurrenceFor()]);
+      fixture.detectChanges();
+
+      expect(spinner()).withContext('the spinner, after the answer').toBeNull();
+      expect(el().querySelector('canvas')).withContext('the chart').not.toBeNull();
+      expect(el().querySelector('app-empty-state')).withContext('the empty state').toBeNull();
+    });
+
+    it('offers the empty state once the read answers with no rule', () => {
+      rules.set([]);
+      fixture.detectChanges();
+      expect(el().querySelector('app-empty-state')).withContext('the empty state, before the answer').toBeNull();
+
+      streams[0].next([]);
+      fixture.detectChanges();
+
+      expect(spinner()).withContext('the spinner, after the answer').toBeNull();
+      expect(el().querySelector('app-empty-state')).withContext('the empty state').not.toBeNull();
+      expect(el().querySelector('canvas')).withContext('a chart').toBeNull();
+    });
+
+    it('shows the failed state, and no spinner, when the read fails before it answers', () => {
+      fixture.detectChanges();
+
+      stop(streams[0], true);
+
+      expect(spinner()).withContext('the spinner').toBeNull();
+      expect(el().querySelector('app-load-failed')?.textContent).toContain('reports.forecastLoadFailed');
+      expect(el().querySelector('app-empty-state')).withContext('the empty state').toBeNull();
+      expect(el().querySelector('canvas')).withContext('a chart').toBeNull();
+    });
+
+    it('shows the spinner again while the read a Retry opened is held, then the chart', () => {
+      fixture.detectChanges();
+      stop(streams[0], true);
+
+      el().querySelector<HTMLElement>('.load-failed-landing')?.click();
+      fixture.detectChanges();
+
+      expect(streams.length).withContext('reads opened').toBe(2);
+      expect(spinner()).withContext('the spinner, while the retried read is out').not.toBeNull();
+      expect(el().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+      expect(el().querySelector('app-empty-state')).withContext('the empty state').toBeNull();
+      expect(el().querySelector('canvas')).withContext('a chart').toBeNull();
+
+      streams[1].next([occurrenceFor()]);
+      fixture.detectChanges();
+
+      expect(spinner()).withContext('the spinner, after the answer').toBeNull();
+      expect(el().querySelector('canvas')).withContext('the chart').not.toBeNull();
+    });
+
+    it('shows the failed state again, and no spinner, when the retried read fails too', () => {
+      fixture.detectChanges();
+      stop(streams[0], true);
+      el().querySelector<HTMLElement>('.load-failed-landing')?.click();
+      fixture.detectChanges();
+
+      stop(streams[1], true);
+
+      expect(spinner()).withContext('the spinner').toBeNull();
+      expect(el().querySelector('app-load-failed')).withContext('the failed state').not.toBeNull();
+    });
+
+    it('leaves no spinner behind when the read is refused before it answers', () => {
+      fixture.detectChanges();
+      expect(spinner()).withContext('the spinner, before the stop').not.toBeNull();
+
+      stop(streams[0], false);
+
+      expect(spinner()).withContext('the spinner, after the stop').toBeNull();
+      expect(el().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+    });
+
+    it("keeps focus on the horizon pressed and the old horizon's figures, with no spinner, until the new horizon's read answers", () => {
+      const host = el();
+      document.body.appendChild(host);
+      try {
+        const far = new Date();
+        far.setDate(far.getDate() + 45);
+        far.setHours(12, 0, 0, 0);
+        fixture.detectChanges();
+        streams[0].next([occurrenceFor({ amount: 100 })]);
+        fixture.detectChanges();
+        const labels = [...(component.chartData().labels as string[])];
+        const summary = text('.forecast-summary-text');
+
+        const sixty = horizonButtons()[1];
+        sixty.focus();
+        sixty.click();
+        fixture.detectChanges();
+
+        expect(component.horizon()).withContext('the horizon chosen').toBe(60);
+        expect(streams.length).withContext('reads opened').toBe(2);
+        expect(spinner()).withContext('a spinner over the toggle just pressed').toBeNull();
+        expect(horizonButtons()[1]).withContext('the same toggle, not a redrawn one').toBe(sixty);
+        expect(document.activeElement).withContext('focus').toBe(sixty);
+        expect(sixty.getAttribute('aria-checked')).withContext('the pressed horizon, checked').toBe('true');
+        expect(component.chartData().labels as string[])
+          .withContext("the axis, still the old horizon's while its occurrences are all it has")
+          .toEqual(labels);
+        expect(text('.forecast-summary-text')).withContext('the projected net, unchanged').toBe(summary);
+
+        streams[1].next([occurrenceFor({ amount: 100 }), occurrenceFor({ amount: 40, date: far })]);
+        fixture.detectChanges();
+
+        expect((component.chartData().labels as string[]).length)
+          .withContext('the axis, once the 60 days answered')
+          .toBeGreaterThan(labels.length);
+        expect(component.projectedNet()).withContext('the projected net over 60 days').toBe(-140);
+        expect(document.activeElement).withContext('focus, after the answer').toBe(sixty);
+      } finally {
+        host.remove();
+      }
+    });
+
+    it("puts the toggle back on the horizon drawn, with no failed state and no spinner, when the new horizon's read is refused", () => {
+      fixture.detectChanges();
+      streams[0].next([occurrenceFor({ amount: 100 })]);
+      fixture.detectChanges();
+      const labels = [...(component.chartData().labels as string[])];
+
+      horizonButtons()[1].click();
+      fixture.detectChanges();
+      expect(component.horizon()).withContext('the horizon chosen, while its read is out').toBe(60);
+
+      stop(streams[1], false);
+
+      expect(component.horizon()).withContext('the horizon, once refused').toBe(30);
+      expect(horizonButtons()[0].getAttribute('aria-checked')).withContext('30 days, checked').toBe('true');
+      expect(horizonButtons()[1].getAttribute('aria-checked')).withContext('60 days, checked').toBe('false');
+      expect(component.chartData().labels as string[]).withContext("the axis, still the 30 days'").toEqual(labels);
+      expect(spinner()).withContext('the spinner').toBeNull();
+      expect(el().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+
+      horizonButtons()[1].click();
+      fixture.detectChanges();
+
+      expect(streams.length).withContext('reads opened, the 60 days asked for again').toBe(3);
+    });
+
+    it("keeps the toggle on the horizon chosen, over its failed state, when the new horizon's read fails", () => {
+      fixture.detectChanges();
+      streams[0].next([occurrenceFor({ amount: 100 })]);
+      fixture.detectChanges();
+
+      horizonButtons()[1].click();
+      fixture.detectChanges();
+      stop(streams[1], true);
+
+      expect(component.horizon()).withContext('the horizon').toBe(60);
+      expect(el().querySelector('app-load-failed')).withContext('the failed state').not.toBeNull();
+    });
+
+    it("hands focus, dropped as the horizon pressed left with the chart, to Retry when the new horizon's read fails", () => {
+      const host = el();
+      document.body.appendChild(host);
+      try {
+        fixture.detectChanges();
+        streams[0].next([occurrenceFor({ amount: 100 })]);
+        fixture.detectChanges();
+        const sixty = horizonButtons()[1];
+        sixty.focus();
+        sixty.click();
+        fixture.detectChanges();
+
+        stop(streams[1], true);
+        TestBed.tick();
+
+        const retry = el().querySelector<HTMLElement>('.load-failed-landing');
+        expect(retry).withContext('the Retry').not.toBeNull();
+        expect(sixty.isConnected).withContext('the horizon pressed, still on the page').toBeFalse();
+        expect(document.activeElement).withContext('focus').toBe(retry);
+      } finally {
+        host.remove();
+      }
+    });
+
+    it("leaves focus where the reader put it when the new horizon's read fails", () => {
+      const host = el();
+      const elsewhere = document.createElement('button');
+      document.body.append(host, elsewhere);
+      try {
+        fixture.detectChanges();
+        streams[0].next([occurrenceFor({ amount: 100 })]);
+        fixture.detectChanges();
+        horizonButtons()[1].click();
+        fixture.detectChanges();
+        elsewhere.focus();
+
+        stop(streams[1], true);
+        TestBed.tick();
+
+        expect(document.activeElement).withContext('focus').toBe(elsewhere);
+      } finally {
+        host.remove();
+        elsewhere.remove();
+      }
+    });
+
+    it('takes no focus for Retry when the first read fails, a failure no press of the reader led to', () => {
+      const host = el();
+      document.body.appendChild(host);
+      try {
+        fixture.detectChanges();
+        (document.activeElement as HTMLElement | null)?.blur();
+
+        stop(streams[0], true);
+        TestBed.tick();
+
+        expect(el().querySelector('.load-failed-landing')).withContext('the Retry').not.toBeNull();
+        expect(document.activeElement).withContext('focus').toBe(document.body);
+      } finally {
+        host.remove();
+      }
+    });
+  });
+
   it('offers the empty state, and no chart, when no rule feeds a forecast', () => {
     rules.set([]);
+    fixture.detectChanges();
+    streams[0].next([]);
     fixture.detectChanges();
 
     const empty = el().querySelector('app-empty-state') as HTMLElement;
@@ -312,6 +572,8 @@ describe('ForecastComponent, through its own template', () => {
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     rules.set([]);
     fixture.detectChanges();
+    streams[0].next([]);
+    fixture.detectChanges();
 
     const action = el().querySelector<HTMLButtonElement>('app-empty-state button');
     expect(action?.textContent?.replace('add', '').trim()).withContext('its words').toBe('settings.addRecurringShort');
@@ -323,6 +585,8 @@ describe('ForecastComponent, through its own template', () => {
 
   it("heads the empty state one level under the page's own heading", () => {
     rules.set([]);
+    fixture.detectChanges();
+    streams[0].next([]);
     fixture.detectChanges();
 
     const outline = headingOutline(el());

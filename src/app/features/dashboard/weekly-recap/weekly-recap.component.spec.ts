@@ -295,6 +295,40 @@ describe('WeeklyRecapComponent', () => {
     expect(text('.recap-budgets')).toBe('recap.budgetsOnTrack');
   });
 
+  it('leaves the budgets line out while the budgets are not read, and brings it back once they are', () => {
+    render({ alerts: [] });
+    expect(text('.recap-budgets')).withContext('before the read failed').toBe('recap.budgetsOnTrack');
+
+    fixture.componentRef.setInput('budgetsNotRead', true);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.recap-budgets')).withContext('the budgets line').toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).withContext('the card').not.toContain('recap.budgetsOnTrack');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.recap-bills')).withContext('the bills line').not.toBeNull();
+
+    fixture.componentRef.setInput('budgetsNotRead', false);
+    fixture.detectChanges();
+
+    expect(text('.recap-budgets')).withContext('once the read answered').toBe('recap.budgetsOnTrack');
+  });
+
+  it('leaves the bills line out while the bills are not read, and brings it back once they are', () => {
+    render({ upcoming: [] });
+    expect(text('.recap-bills .fact-text')).withContext('before the read failed').toBe('recap.billsDue');
+
+    fixture.componentRef.setInput('billsNotRead', true);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.recap-bills')).withContext('the bills line').toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).withContext('the card').not.toContain('recap.billsDue');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.recap-budgets')).withContext('the budgets line').not.toBeNull();
+
+    fixture.componentRef.setInput('billsNotRead', false);
+    fixture.detectChanges();
+
+    expect(text('.recap-bills .fact-text')).withContext('once the read answered').toBe('recap.billsDue');
+  });
+
   it('counts the week ahead of bills and converts their net', () => {
     render({
       upcoming: [

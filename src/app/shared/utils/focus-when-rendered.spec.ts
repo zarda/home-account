@@ -150,6 +150,30 @@ describe('focusWhenRendered', () => {
     });
   });
 
+  describe('prevent scroll', () => {
+    it('focuses its landing without scrolling to it when asked', () => {
+      const fallback = find('.fallback');
+      const focused = spyOn(fallback, 'focus').and.callThrough();
+      find('.pressed').focus();
+      focusWhenRendered(probe.context, '.fallback', { preventScroll: true });
+      render();
+
+      expect(focused).toHaveBeenCalledOnceWith({ preventScroll: true });
+      expect(document.activeElement).toBe(fallback);
+    });
+
+    it('focuses its landing plainly, the browser scrolling to it, when not asked', () => {
+      const fallback = find('.fallback');
+      const focused = spyOn(fallback, 'focus').and.callThrough();
+      find('.pressed').focus();
+      focusWhenRendered(probe.context, '.fallback');
+      render();
+
+      expect(focused).toHaveBeenCalledOnceWith();
+      expect(document.activeElement).toBe(fallback);
+    });
+  });
+
   describe('only if dropped', () => {
     it('leaves focus the viewer has put elsewhere by then, and stands no guard', () => {
       find('.pressed').focus();

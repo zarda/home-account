@@ -90,6 +90,21 @@ writes, which is the same reason the reminder service does not own one
 count is the part that belongs in a recap, and a name repeated here is text
 the user typed for a different surface.
 
+**A line whose read the page could not make is left out (#637).** The
+component takes `budgetsNotRead` and `billsNotRead` from the dashboard.
+While the budgets read has failed and nothing has answered since, the
+alerts are empty because nothing was read, and the budgets line is not
+drawn, where it would have said every budget is on track; the bills line
+is left out the same way, where it would have counted none due. Each
+stays out while a *Retry* is held open and is back once the read answers.
+Budgets another page left held are counted as they are.
+`weekly-recap.component.spec.ts` holds *leaves the budgets line out while
+the budgets are not read, and brings it back once they are* and its twin
+for the bills, and `failed-reads.spec.ts` holds both over the real
+services, *in what it tells the weekly recap (#637)*
+([dashboard.md](dashboard.md#failed-and-not-read),
+[ADR 0253](ADR/0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md)).
+
 **The bills line converts live, and says so.** A scheduled occurrence has not
 been written yet, so there is no base-currency snapshot to prefer
 ([ADR 0091](ADR/0091-the-upcoming-card-reads-the-live-schedule-not-the-ledger.md)),

@@ -150,8 +150,79 @@ reason: `getNextOccurrences` opens a live Firestore listener (and
 republishes the shared recurring signal), so it must only exist while the
 tab does. The subscription closes on horizon change and on destroy.
 
+## The tab's states
+
+The tab's template tests four states in this order
+([page-states.md](page-states.md)):
+
+| State | Shows when | Draws |
+|---|---|---|
+| Failed | the rules read for the horizon chosen stopped, before it answered, on a failure (`loadFailed`) | `app-load-failed` with `reports.forecastLoadFailed`, *Couldn't load the forecast*, and *Retry* |
+| Loading | the tab's first read, or one a *Retry* opened, is still out (`isLoading`) | `app-loading-spinner` with `reports.loadingForecast`, *Loading forecast…* |
+| Empty | the read answered and no rule is active | the empty state, *Nothing scheduled to project*, with its button |
+| The chart | otherwise | the chart, its table and the projected net |
+
+While the period's own read stands failed, Reports draws the period's
+failed state in place of the whole tab
+([page-states.md](page-states.md#the-dashboard-and-reports)).
+
+- **Loading is raised by the first read and by Retry,** and lowered by the
+  answer or by any stop, a refusal included, so no stop leaves the spinner
+  behind. Before it existed, an account with rules was told for a moment
+  that it had none.
+- **A horizon change raises no spinner.** One would take the place of the
+  toggle just pressed and drop focus. The chart, its table and the
+  projected net are drawn over `drawnHorizon`, the horizon the occurrences
+  held were read for, which follows the horizon chosen only once that
+  horizon's read answers. Until then the old horizon's figures stay whole;
+  the old occurrences spread over the new window would be a figure for
+  neither.
+- **A horizon change that fails** shows the failed state, with the toggle
+  on the horizon chosen; *Retry* reads that horizon again. The failed
+  state stands in place of the chart and its toggle group, so the toggle
+  just pressed leaves the page; focus dropped there is handed to *Retry*
+  (`.load-failed-landing`), as after a retried read that fails again.
+  `setHorizon` opens its read with `changed` set, and
+  `subscribeOccurrences` calls `focusAfterRetry()` when such a read stops
+  on a failure before it answers. Focus the reader has put anywhere else
+  stays there.
+- **The first read's failure moves no focus.** It follows no press of
+  the reader's, so the failed state is drawn and focus stays where it
+  was.
+- **A horizon change that is refused,** or aborted, before it answers
+  draws no failed state, so the toggle goes back to the horizon that is
+  drawn.
+- **After Retry,** focus that was dropped goes to the chosen horizon, else
+  the empty state's button, else back to the failed state.
+- **A failure after the read answered** changes nothing here: the rules
+  read is held, the chart keeps its figures, and the shell's line says
+  they may be out of date ([page-states.md](page-states.md#stale)).
+- **On a client that shut down** the failed state offers *Reload page*.
+
+`forecast.component.spec.ts`, *its states, in the order a read moves
+through them*, holds the named spinner in en, ja and tc with no empty
+state and no canvas, the chart, the empty state, the failed state, *Retry*
+held and failing again, a refusal leaving no spinner, and six horizon
+cases: the old figures kept until the new horizon answers, the toggle put
+back on a refusal and kept on a failure, and, for focus, *hands focus,
+dropped as the horizon pressed left with the chart, to Retry when the new
+horizon's read fails*, *leaves focus where the reader put it when the new
+horizon's read fails* and *takes no focus for Retry when the first read
+fails, a failure no press of the reader led to*.
+`failed-reads.smoke.spec.ts` holds, on the emulators, *says
+the forecast is loading, then that it could not be loaded when its first
+read fails, and draws it after a Retry*
+([ADR 0253](ADR/0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md)).
+The focus after a failed horizon change was found in a browser, journey
+183 in [e2e.md](e2e.md), where a real Space on a real toggle lost the
+button the reader was on.
+
 ## Known gaps
 
+- After a refused horizon change the tab holds no live read: the old
+  horizon's listener was closed and the new one ended. It keeps its last
+  figures, which follow no later change to the rules until a horizon is
+  pressed.
 - Amounts are taken as scheduled; variable-amount rules (a fluctuating
   utility bill) project at their configured amount.
 - Only *declared* rules project. A detected-but-unconverted subscription

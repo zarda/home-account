@@ -1,5 +1,6 @@
-import { Type, signal } from '@angular/core';
+import { Type, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Timestamp } from '@angular/fire/firestore';
 import { EMPTY, Observable, of, throwError } from 'rxjs';
@@ -12,15 +13,18 @@ import { AnnouncerService } from './core/services/announcer.service';
 import { AuthService } from './core/services/auth.service';
 import { BudgetService } from './core/services/budget.service';
 import { CategoryService } from './core/services/category.service';
+import { ClientGoneService } from './core/services/client-gone.service';
 import { CloudLLMProviderService } from './core/services/cloud-llm-provider.service';
 import { CurrencyService } from './core/services/currency.service';
 import { DateFormatService } from './core/services/date-format.service';
 import { FirestoreService, QueryOptions } from './core/services/firestore.service';
+import { GoalService } from './core/services/goal.service';
 import { InsightSnapshotService } from './core/services/insight-snapshot.service';
 import { InsightsService } from './core/services/insights.service';
 import { LocaleFormatService } from './core/services/locale-format.service';
 import { NlSearchService } from './core/services/nl-search.service';
 import { NotificationService } from './core/services/notification.service';
+import { PAGE_RELOAD } from './core/services/page-reload';
 import { PendingFiltersService } from './core/services/pending-filters.service';
 import { ReceiptQuotaService } from './core/services/receipt-quota.service';
 import { RecurringService } from './core/services/recurring.service';
@@ -32,12 +36,14 @@ import { TransactionService } from './core/services/transaction.service';
 import { TranslationService } from './core/services/translation.service';
 import { WeeklyRecapService } from './core/services/weekly-recap.service';
 import { WidgetSnapshotService } from './core/services/widget-snapshot.service';
-import { monthWindow } from './core/utils/transaction-date.utils';
+import { APP_BREAKPOINTS } from './core/layout/breakpoints';
+import { addMonths, monthWindow } from './core/utils/transaction-date.utils';
 import {
   FailingListener,
   MockAuthService,
   MockFirestoreService,
   MockStorageService,
+  afterTwoFrames,
   catalogTranslationStub,
   catalogTranslator,
   closeEveryDialog,
@@ -59,7 +65,14 @@ import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { ForecastComponent } from './features/reports/forecast/forecast.component';
 import { ReportsComponent } from './features/reports/reports.component';
 import { CategoryManagerComponent } from './features/settings/category-manager/category-manager.component';
-import { Goal, ImportHistory, SEARCH_ANSWER_SCHEMA_VERSION, SearchAnswerRecord } from './models';
+import {
+  DASHBOARD_CARD_IDS,
+  DashboardCardId,
+  Goal,
+  ImportHistory,
+  SEARCH_ANSWER_SCHEMA_VERSION,
+  SearchAnswerRecord,
+} from './models';
 import { defaultPeriodSelection } from './shared/components/period-selector/period-selector.component';
 
 const USER = 'test-user-123';
@@ -210,6 +223,9 @@ describe('A read that fails at its listener (#564)', () => {
   let listen: jasmine.Spy;
   let queued: Map<string, Observable<unknown[]>[]>;
   let fixture: ComponentFixture<unknown>;
+  let reload: jasmine.Spy;
+  /** True for a case set in the native app, which has no page to reload; read as the first failed state is built. */
+  let onDevice: boolean;
 
   const pathOf = (surface: Surface): string => `users/${USER}/${surface.collection}`;
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -273,9 +289,13 @@ describe('A read that fails at its listener (#564)', () => {
     const auth = new MockAuthService();
     auth.setAuthenticated(true, USER);
 
+    reload = jasmine.createSpy('reload');
+    onDevice = false;
+
     await TestBed.configureTestingModule({
       providers: [
         { provide: FirestoreService, useValue: firestore },
+        { provide: PAGE_RELOAD, useFactory: () => (onDevice ? null : reload) },
         { provide: AuthService, useValue: auth },
         { provide: TranslationService, useValue: catalogTranslationStub('en') },
         { provide: LocaleFormatService, useValue: createLocaleFormatStub() },
@@ -396,6 +416,58 @@ describe('A read that fails at its listener (#564)', () => {
         expect(document.activeElement).withContext('focus').toBe(again);
       });
 
+      it('offers Reload page, with focus on it, when the retried read finds the client gone, and the reload opens no listener', () => {
+        const first = mountPending(surface);
+        fail(first, 'unavailable');
+        const second = line(surface, failingListener<unknown>());
+        const retry = host().querySelector<HTMLElement>('.load-failed-retry')!;
+
+        retry.focus();
+        retry.click();
+        settle();
+        TestBed.inject(ClientGoneService).mark();
+        fail(second, 'failed-precondition');
+
+        const say = catalogTranslator('en', { strict: true });
+        const again = host().querySelector<HTMLElement>('app-load-failed button');
+        expect(host().querySelector('app-load-failed [role="alert"]')?.textContent?.trim())
+          .withContext("the page's own sentence")
+          .toBe(say(surface.sentence));
+        expect(again?.textContent).withContext("the button's words").toContain(say('common.reloadPage'));
+        expect(again?.textContent).withContext("the button's words").not.toContain(say('common.retry'));
+        expect(document.activeElement).withContext('focus').toBe(again);
+        const asked = listeners(surface);
+
+        again!.click();
+        settle();
+
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(listeners(surface)).withContext('listeners asked for').toBe(asked);
+      });
+
+      it('hands focus to the sentence, which says to open the app again, when the retried read finds the client gone on a device', () => {
+        onDevice = true;
+        const first = mountPending(surface);
+        fail(first, 'unavailable');
+        const second = line(surface, failingListener<unknown>());
+        const retry = host().querySelector<HTMLElement>('.load-failed-retry')!;
+
+        retry.focus();
+        retry.click();
+        settle();
+        TestBed.inject(ClientGoneService).mark();
+        fail(second, 'failed-precondition');
+
+        const say = catalogTranslator('en', { strict: true });
+        const alert = host().querySelector<HTMLElement>('app-load-failed [role="alert"]');
+        expect(host().querySelector('app-load-failed button')).withContext('a button that could do nothing').toBeNull();
+        expect(alert?.textContent?.replace(/\s+/g, ' ').trim())
+          .withContext('the alert')
+          .toBe(`${say(surface.sentence)} ${say('common.reopenApp')}`);
+        expect(document.activeElement).withContext('focus').toBe(alert);
+        expect(reload).not.toHaveBeenCalled();
+      });
+
       const otherDoor = surface.otherDoor;
       if (otherDoor) {
         it('shows the rows another door already read, not the failed state, when its own listener is unavailable', () => {
@@ -435,6 +507,7 @@ describe('A read that fails at its listener (#564)', () => {
 const TRANSACTIONS = `users/${USER}/transactions`;
 const RULES = `users/${USER}/recurring`;
 const BUDGETS = `users/${USER}/budgets`;
+const GOALS = `users/${USER}/goals`;
 const NEWEST = `${TRANSACTIONS}#newest`;
 
 /**
@@ -581,10 +654,13 @@ describe("A period's read that fails at its listener (#564)", () => {
             visible: signal(false),
             figures: signal(null),
             window: signal(null),
+            narrative: signal(''),
+            narrativeStatus: signal('idle'),
           },
         },
         { provide: ReminderService, useValue: { sweep: () => Promise.resolve() } },
         { provide: RowSharingService, useValue: { targets: () => of([]) } },
+        { provide: PAGE_RELOAD, useValue: jasmine.createSpy('reload') },
         {
           provide: InsightSnapshotService,
           useValue: {
@@ -861,6 +937,178 @@ describe("A period's read that fails at its listener (#564)", () => {
       expect(again).withContext('the Retry, shown again').not.toBeNull();
       expect(document.activeElement).withContext('focus').toBe(again);
     });
+
+    describe('in its comparison with last year (#640)', () => {
+      const lastYear = (): string => windowFrom(addMonths(defaultPeriodSelection().start, -12));
+      const lunchLastYear = () => [
+        createTransaction({ id: 'lunch-then', amount: 30, date: Timestamp.fromDate(addMonths(new Date(), -12)) }),
+      ];
+      const comparison = (): HTMLElement | null => host().querySelector('app-monthly-comparison');
+      const sentence = (): HTMLElement | null =>
+        host().querySelector('app-monthly-comparison .table-card .prior-year-failed [role="alert"]');
+      const retryButton = (): HTMLElement | null =>
+        host().querySelector('app-monthly-comparison .prior-year-failed .load-failed-retry');
+      const readYearBefore = (): number =>
+        (fixture.componentInstance as ReportsComponent).priorYearTransactions().length;
+
+      /**
+       * Reports on its Monthly tab, `width`px wide, with this month's rows
+       * read and the year before lined up. The frames let the table's
+       * container, drawn as its tab moved in, hear of its size and become
+       * the scroll region it is in a page that narrow.
+       */
+      async function mountOnMonthly(before: FailingListener<unknown>, width = 1100): Promise<void> {
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        line(lastYear(), before);
+        mount(ReportsComponent);
+        host().style.display = 'block';
+        host().style.width = `${width}px`;
+        await landed();
+        await openTab(2);
+        await afterTwoFrames();
+        settle();
+      }
+
+      function expectNothingSaid(): void {
+        expect(comparison()).withContext('the Monthly tab').not.toBeNull();
+        expect(host().querySelector('.prior-year-failed')).withContext('the sentence').toBeNull();
+        expect(host().querySelector('app-load-failed')).withContext('a failed state').toBeNull();
+        expect(body().textContent).withContext("the period's own figures").toContain('$42.50');
+      }
+
+      it("says last year's figures could not be loaded, with a Retry of its own under Monthly Details, when that read is unavailable before it answers", async () => {
+        const before = failingListener<unknown>();
+        await mountOnMonthly(before);
+
+        fail(before, 'unavailable');
+        await landed();
+
+        expect(sentence()?.textContent?.trim()).withContext('the sentence, as an alert').toBe(say('reports.priorYearLoadFailed'));
+        expect(retryButton()?.textContent?.trim()).withContext('its own Retry').toContain(say('common.retry'));
+        const heading = host().querySelector('app-monthly-comparison #monthly-details-title')!;
+        const table = host().querySelector('app-monthly-comparison .table-container')!;
+        expect(heading.compareDocumentPosition(sentence()!) & Node.DOCUMENT_POSITION_FOLLOWING)
+          .withContext('the sentence, after the heading')
+          .toBeTruthy();
+        expect(sentence()!.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING)
+          .withContext('the table, after the sentence')
+          .toBeTruthy();
+        expect(body().textContent).withContext("the period's own figures").toContain('$42.50');
+        expect(host().querySelector('.tab-content > app-load-failed')).withContext("the period's failed state").toBeNull();
+        expect(readYearBefore()).withContext('rows of the year before').toBe(0);
+      });
+
+      it('reads as it does today for an account with no rows a year ago', async () => {
+        await mountOnMonthly(failingListener<unknown>([]));
+
+        expectNothingSaid();
+      });
+
+      for (const code of ['aborted', 'permission-denied']) {
+        it(`says nothing when that read ends ${code} before it answers`, async () => {
+          const before = failingListener<unknown>();
+          await mountOnMonthly(before);
+
+          fail(before, code);
+          await landed();
+
+          expectNothingSaid();
+        });
+      }
+
+      it('keeps the comparison, and says nothing, when that read is unavailable after it answered', async () => {
+        const before = failingListener<unknown>(lunchLastYear());
+        await mountOnMonthly(before);
+        expect(readYearBefore()).withContext('rows of the year before, before the stop').toBe(1);
+
+        fail(before, 'unavailable');
+        await landed();
+
+        expect(readYearBefore()).withContext('rows of the year before, after the stop').toBe(1);
+        expectNothingSaid();
+      });
+
+      /**
+       * Fails the read of the year before in a page `width`px wide, presses
+       * the comparison's Retry and answers it, and hands back Monthly
+       * Details' scroll container as the retried read drew it.
+       */
+      async function retryTheComparison(width: number): Promise<HTMLElement> {
+        const before = failingListener<unknown>();
+        await mountOnMonthly(before, width);
+        fail(before, 'unavailable');
+        await landed();
+        const again = line(lastYear());
+        const asked = { before: listeners(lastYear()), period: listeners(thisMonth()) };
+
+        press('app-monthly-comparison .prior-year-failed .load-failed-retry');
+
+        expect(listeners(lastYear())).withContext('listeners asked for, of the year before').toBe(asked.before + 1);
+        expect(listeners(thisMonth())).withContext("listeners asked for, of the period's own read").toBe(asked.period);
+        expect(host().querySelector('.prior-year-failed')).withContext('the sentence, while the read is out').toBeNull();
+        expect(host().querySelector('app-loading-spinner')).withContext("the page's spinner").toBeNull();
+        expect(body().textContent).withContext("the period's own figures, while the read is out").toContain('$42.50');
+
+        again.emit(lunchLastYear());
+        await landed();
+
+        expect(readYearBefore()).withContext('rows of the year before, once it answered').toBe(1);
+        expect(host().querySelector('.prior-year-failed')).withContext('the sentence, once it answered').toBeNull();
+        expect(tabs()[2].getAttribute('aria-selected')).withContext('the Monthly tab, selected').toBe('true');
+        return host().querySelector<HTMLElement>('app-monthly-comparison .table-container')!;
+      }
+
+      it("opens that read alone on its Retry, and hands focus to Monthly Details' scroll region in a page too narrow for the table", async () => {
+        const container = await retryTheComparison(320);
+
+        expect(container.getAttribute('tabindex')).withContext('the container, a tab stop').toBe('0');
+        expect(document.activeElement).withContext('focus').toBe(container);
+      });
+
+      it("opens that read alone on its Retry, brings the column back and hands focus to the Monthly tab's label in a page the table fits", async () => {
+        const container = await retryTheComparison(1100);
+
+        expect(container.hasAttribute('tabindex')).withContext('the container, a tab stop').toBeFalse();
+        expect(document.activeElement).withContext('focus').toBe(tabs()[2]);
+        if (!TestBed.inject(BreakpointObserver).isMatched(APP_BREAKPOINTS.mobile)) {
+          expect(Array.from(container.querySelectorAll('th')).map(head => head.textContent?.trim()))
+            .withContext('the column heads')
+            .toContain(say('reports.yoyChange'));
+        }
+      });
+
+      it('hands focus back to its Retry when the retried read fails again', async () => {
+        const before = failingListener<unknown>();
+        await mountOnMonthly(before);
+        fail(before, 'unavailable');
+        await landed();
+        const again = line(lastYear());
+
+        press('app-monthly-comparison .prior-year-failed .load-failed-retry');
+        fail(again, 'unavailable');
+        await landed();
+
+        expect(retryButton()).withContext('the Retry, shown again').not.toBeNull();
+        expect(document.activeElement).withContext('focus').toBe(retryButton());
+      });
+
+      it('says nothing more once the period is changed', async () => {
+        const before = failingListener<unknown>();
+        await mountOnMonthly(before);
+        fail(before, 'unavailable');
+        await landed();
+        expect(sentence()).withContext('the sentence, before the change').not.toBeNull();
+        const lastMonthStart = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 15);
+        line(lastMonth(), failingListener<unknown>([
+          createTransaction({ id: 'supper', amount: 42.5, date: Timestamp.fromDate(lastMonthStart) }),
+        ]));
+
+        choosePeriod('lastMonth');
+        await landed();
+
+        expectNothingSaid();
+      });
+    });
   });
 
   describe('under the Forecast tab', () => {
@@ -957,6 +1205,26 @@ describe("A period's read that fails at its listener (#564)", () => {
     beforeEach(() => {
       line(BUDGETS, failingListener<unknown>([createBudget({ id: 'books', name: 'Books' })]));
     });
+
+    const page = (): DashboardComponent => fixture.componentInstance as DashboardComponent;
+
+    /** Writes the account's arrangement of the cards, as the editor would. */
+    function arrange(order: DashboardCardId[], hidden: DashboardCardId[] = []): void {
+      const auth = TestBed.inject(AuthService) as unknown as MockAuthService;
+      const user = auth.currentUser()!;
+      auth.currentUser.set({ ...user, preferences: { ...user.preferences, dashboardLayout: { order, hidden } } });
+    }
+
+    const hide = (card: DashboardCardId): void => arrange([...DASHBOARD_CARD_IDS], [card]);
+
+    /**
+     * Ends `listener` as a client that shut down ends one: FirestoreService
+     * marks the client gone before the listener ends `aborted`.
+     */
+    function shutDown(listener: FailingListener<unknown>): void {
+      TestBed.inject(ClientGoneService).mark();
+      fail(listener, 'aborted');
+    }
 
     /** The page's words but Budget Progress's, whose own read draws a spent of its own. */
     function wordsOutsideBudgets(): string {
@@ -1211,6 +1479,1248 @@ describe("A period's read that fails at its listener (#564)", () => {
 
         expect(listeners(NEWEST)).withContext('recent listeners asked for').toBe(asked);
         expect(rows()).withContext('rows').toBe(1);
+      });
+    });
+
+    describe('in its Upcoming Bills card (#637)', () => {
+      const PERIOD_RETRY = '.period-load-failed .load-failed-retry';
+      const CARD_RETRY = 'app-upcoming-bills .load-failed-retry';
+      const card = (): HTMLElement => host().querySelector<HTMLElement>('app-upcoming-bills')!;
+      const rows = (): number => card().querySelectorAll('.bill-row').length;
+      const rent = () => [createRecurring({ id: 'rent', name: 'Rent' })];
+
+      function expectFailedCard(words: (key: string) => string = say): void {
+        expect(card().querySelector('app-load-failed [role="alert"]')?.textContent?.trim())
+          .withContext('the sentence, as an alert')
+          .toBe(words('dashboard.upcomingLoadFailed'));
+        expect(card().querySelector('.load-failed-retry')?.textContent?.trim()).withContext('the button').toContain(words('common.retry'));
+        expect(card().querySelector('app-empty-state')).withContext('the empty state').toBeNull();
+        expect(card().textContent).withContext('the card').not.toContain(words('dashboard.noUpcomingBills'));
+        expect(card().textContent).withContext('the card').not.toContain(words('settings.addRecurringShort'));
+        expect(card().querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+      }
+
+      function expectEmptyCard(): void {
+        expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+        expect(card().querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+        expect(card().textContent).withContext('the card').toContain(say('dashboard.noUpcomingBills'));
+      }
+
+      function expectReadOut(): void {
+        expect(card().querySelector('app-loading-spinner')).withContext('the spinner, while the retried read is out').not.toBeNull();
+        expect(card().querySelector('app-empty-state')).withContext('the empty state').toBeNull();
+        expect(card().textContent).withContext('the card').not.toContain(say('dashboard.noUpcomingBills'));
+        expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+      }
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`says in ${locale} that the upcoming bills could not be loaded, with a Retry and no empty state, when the rules listener is unavailable before it answers`, () => {
+          const words = catalogTranslator(locale, { strict: true });
+          spyOn(TestBed.inject(TranslationService), 't').and.callFake(words);
+          const rules = line(RULES);
+          mount(DashboardComponent);
+
+          fail(rules, 'unavailable');
+
+          expectFailedCard(words);
+          expect(card().querySelector('h2')?.textContent?.trim()).withContext("the card's heading").toBe(words('dashboard.upcomingBills'));
+          expect(host().querySelector('.period-load-failed')).withContext("the period's failed state").toBeNull();
+        });
+      }
+
+      for (const code of ['aborted', 'permission-denied']) {
+        it(`leaves the card as it stood when the rules listener ends ${code} before it answers`, () => {
+          const rules = line(RULES);
+          mount(DashboardComponent);
+          expectEmptyCard();
+
+          fail(rules, code);
+
+          expectEmptyCard();
+          expect(page().billsNotRead()).withContext('bills not read').toBeFalse();
+        });
+      }
+
+      it('keeps the rows it showed when the rules listener is unavailable after it answered', () => {
+        const rules = line(RULES, failingListener<unknown>(rent()));
+        mount(DashboardComponent);
+        expect(rows()).withContext('rows, before the stop').toBe(1);
+
+        fail(rules, 'unavailable');
+
+        expect(rows()).withContext('rows, after the stop').toBe(1);
+        expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+        expect(page().billsNotRead()).withContext('bills not read').toBeFalse();
+      });
+
+      it('opens one new listener on its own Retry, shows a spinner and never the empty state while it is out, then the rows with focus on the first', () => {
+        const first = line(RULES);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        expect(page().billsNotRead()).withContext('bills not read, once failed').toBeTrue();
+        const second = line(RULES);
+        const asked = listeners(RULES);
+        const period = listeners(thisMonth());
+        const budgets = listeners(BUDGETS);
+
+        press(CARD_RETRY);
+
+        expect(listeners(RULES)).withContext('rules listeners asked for').toBe(asked + 1);
+        expect(listeners(thisMonth())).withContext('period listeners asked for').toBe(period);
+        expect(listeners(BUDGETS)).withContext('budgets listeners asked for').toBe(budgets);
+        expectReadOut();
+        expect(page().billsNotRead()).withContext('bills not read, while the retried read is out').toBeTrue();
+
+        second.emit(rent());
+        settle();
+
+        expect(rows()).withContext('rows').toBe(1);
+        expect(card().querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+        expect(page().billsNotRead()).withContext('bills not read, once answered').toBeFalse();
+        const landing = card().querySelector<HTMLElement>('.bill-row');
+        expect(document.activeElement).withContext('focus').toBe(landing);
+      });
+
+      it("hands focus to the empty state's button when the retried read answers with no rule", () => {
+        const first = line(RULES);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(RULES);
+
+        press(CARD_RETRY);
+        second.emit([]);
+        settle();
+
+        expectEmptyCard();
+        const landing = card().querySelector<HTMLElement>('app-empty-state button');
+        expect(landing).withContext("the empty state's button").not.toBeNull();
+        expect(document.activeElement).withContext('focus').toBe(landing);
+      });
+
+      it('hands focus back to its Retry when the retried read fails again', () => {
+        const first = line(RULES);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(RULES);
+
+        press(CARD_RETRY);
+        fail(second, 'unavailable');
+
+        expectFailedCard();
+        expect(page().billsNotRead()).withContext('bills not read').toBeTrue();
+        expect(document.activeElement).withContext('focus').toBe(host().querySelector(CARD_RETRY));
+      });
+
+      it('shows its failed state again, with its Retry and focus on it, when the retried read is refused', () => {
+        const first = line(RULES);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(RULES);
+
+        press(CARD_RETRY);
+        expectReadOut();
+        fail(second, 'permission-denied');
+
+        expectFailedCard();
+        expect(page().billsNotRead()).withContext('bills not read').toBeTrue();
+        expect(document.activeElement).withContext('focus').toBe(host().querySelector(CARD_RETRY));
+      });
+
+      it('shows its failed state again, offering Reload page, when the retried read ends as the client shuts down', () => {
+        const first = line(RULES);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(RULES);
+
+        press(CARD_RETRY);
+        expectReadOut();
+        shutDown(second);
+
+        expect(card().querySelector('app-load-failed [role="alert"]')?.textContent?.trim())
+          .withContext('the sentence, as an alert')
+          .toBe(say('dashboard.upcomingLoadFailed'));
+        expect(card().querySelector('.load-failed-retry')?.textContent?.trim()).withContext('the button').toContain(say('common.reloadPage'));
+        expect(card().querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+        expect(card().querySelector('app-empty-state')).withContext('the empty state').toBeNull();
+        expect(page().billsNotRead()).withContext('bills not read').toBeTrue();
+      });
+
+      it('lands a bill link that waited on the failed read once Retry is answered', async () => {
+        await TestBed.inject(Router).navigateByUrl('/?bill=rent');
+        const first = line(RULES);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        await landed();
+        expectFailedCard();
+        const second = line(RULES);
+
+        press(CARD_RETRY);
+        second.emit(rent());
+        await landed();
+
+        const row = card().querySelector<HTMLElement>('.bill-row[data-rule-id="rent"]');
+        expect(row).withContext("the linked rule's row").not.toBeNull();
+        expect(document.activeElement).withContext('focus').toBe(row);
+        expect(TestBed.inject(Router).url).withContext('the page').not.toContain('budgets');
+      });
+
+      it('opens no rules listener for a hidden card, on the first load or on the period\'s Retry, and draws no failed state for it', () => {
+        hide('upcoming');
+        const period = line(thisMonth());
+        mount(DashboardComponent);
+        fail(period, 'unavailable');
+        line(thisMonth());
+
+        press(PERIOD_RETRY);
+
+        expect(listeners(RULES)).withContext('rules listeners asked for').toBe(0);
+        expect(host().querySelector('app-upcoming-bills')).withContext('the card').toBeNull();
+        expect(page().billsNotRead()).withContext('bills not read').toBeFalse();
+      });
+
+      it('is no longer not read once the failed card is hidden, and opens one more rules listener, with no failed state, when it is shown again', () => {
+        const first = line(RULES);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        expect(page().billsNotRead()).withContext('bills not read, once failed').toBeTrue();
+        const asked = listeners(RULES);
+
+        hide('upcoming');
+        settle();
+
+        expect(page().billsNotRead()).withContext('bills not read, once hidden').toBeFalse();
+        expect(listeners(RULES)).withContext('rules listeners asked for').toBe(asked);
+        const second = line(RULES);
+
+        arrange([...DASHBOARD_CARD_IDS]);
+        settle();
+
+        expect(host().querySelector('app-upcoming-bills')).withContext('the card, shown again').not.toBeNull();
+        expect(listeners(RULES)).withContext('rules listeners asked for, once shown again').toBe(asked + 1);
+        expect(host().querySelector('app-upcoming-bills app-load-failed'))
+          .withContext('the failed state, over the read just opened')
+          .toBeNull();
+
+        second.emit([createRecurring({ id: 'rent', name: 'Rent' })]);
+        settle();
+
+        expect(listeners(RULES)).withContext('rules listeners asked for, once answered').toBe(asked + 1);
+        expect(host().querySelector('app-upcoming-bills app-load-failed')).withContext('the failed state, once answered').toBeNull();
+      });
+    });
+
+    describe('in its Budget Progress card (#637)', () => {
+      const CARD_RETRY = 'app-budget-progress .load-failed-retry';
+      const card = (): HTMLElement | null => host().querySelector<HTMLElement>('app-budget-progress');
+      const books = () => [createBudget({ id: 'books', name: 'Books' })];
+
+      beforeEach(() => queued.delete(BUDGETS));
+
+      function expectFailedCard(words: (key: string) => string = say): void {
+        expect(card()).withContext('the card').not.toBeNull();
+        expect(card()!.querySelector('app-load-failed [role="alert"]')?.textContent?.trim())
+          .withContext('the sentence, as an alert')
+          .toBe(words('budget.loadFailed'));
+        expect(card()!.querySelector('.load-failed-retry')?.textContent?.trim()).withContext('the button').toContain(words('common.retry'));
+        expect(card()!.querySelector('.budget-item')).withContext('a row').toBeNull();
+        expect(card()!.querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+      }
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`keeps the card on the page and says in ${locale} that the budgets could not be loaded, with a Retry, when the budgets listener is unavailable before it answers`, () => {
+          const words = catalogTranslator(locale, { strict: true });
+          spyOn(TestBed.inject(TranslationService), 't').and.callFake(words);
+          const budgets = line(BUDGETS);
+          mount(DashboardComponent);
+          expect(card()).withContext('the card, before the read answers').toBeNull();
+
+          fail(budgets, 'unavailable');
+
+          expectFailedCard(words);
+          expect(card()!.querySelector('h2')?.textContent?.trim()).withContext("the card's heading").toBe(words('dashboard.budgetProgress'));
+          expect(card()!.classList).withContext("the card's place in the grid").toContain('area-budgets');
+          expect(host().querySelector('.period-load-failed')).withContext("the period's failed state").toBeNull();
+        });
+      }
+
+      for (const code of ['aborted', 'permission-denied']) {
+        it(`leaves the page as it stood when the budgets listener ends ${code} before it answers`, () => {
+          const budgets = line(BUDGETS);
+          mount(DashboardComponent);
+
+          fail(budgets, code);
+
+          expect(card()).withContext('the card').toBeNull();
+          expect(host().querySelector('app-load-failed')).withContext('a failed state').toBeNull();
+          expect(page().budgetsNotRead()).withContext('budgets not read').toBeFalse();
+        });
+      }
+
+      it('shows the rows another page left held, and no failed state, when its own listener is unavailable before it answers', () => {
+        TestBed.inject(BudgetService).budgets.set(books());
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+
+        fail(budgets, 'unavailable');
+
+        expect(card()!.textContent).withContext('the card').toContain('Books');
+        expect(card()!.querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+        expect(card()!.querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+        expect(page().budgetsNotRead()).withContext('budgets not read').toBeFalse();
+      });
+
+      it('keeps the rows it showed when the budgets listener is unavailable after it answered', () => {
+        const budgets = line(BUDGETS, failingListener<unknown>(books()));
+        mount(DashboardComponent);
+
+        fail(budgets, 'unavailable');
+
+        expect(card()!.textContent).withContext('the card').toContain('Books');
+        expect(card()!.querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+      });
+
+      it('opens one new listener on its own Retry, keeps its place under a spinner while it is out, then shows the rows with focus on Manage', () => {
+        const first = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        expect(page().budgetsNotRead()).withContext('budgets not read, once failed').toBeTrue();
+        const second = line(BUDGETS);
+        const asked = listeners(BUDGETS);
+        const rules = listeners(RULES);
+        const period = listeners(thisMonth());
+
+        press(CARD_RETRY);
+
+        expect(listeners(BUDGETS)).withContext('budgets listeners asked for').toBe(asked + 1);
+        expect(listeners(RULES)).withContext('rules listeners asked for').toBe(rules);
+        expect(listeners(thisMonth())).withContext('period listeners asked for').toBe(period);
+        expect(card()).withContext('the card, while the retried read is out').not.toBeNull();
+        expect(card()!.classList).withContext("the card's place in the grid").toContain('area-budgets');
+        expect(card()!.querySelector('app-loading-spinner')).withContext('the spinner').not.toBeNull();
+        expect(card()!.querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+        expect(page().budgetsNotRead()).withContext('budgets not read, while the retried read is out').toBeTrue();
+
+        second.emit(books());
+        settle();
+
+        expect(card()!.textContent).withContext('the card').toContain('Books');
+        expect(card()!.querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+        expect(page().budgetsNotRead()).withContext('budgets not read, once answered').toBeFalse();
+        const landing = card()!.querySelector<HTMLElement>('.view-all-link');
+        expect(landing).withContext('Manage').not.toBeNull();
+        expect(document.activeElement).withContext('focus').toBe(landing);
+      });
+
+      it('hands focus back to its Retry when the retried read fails again', () => {
+        const first = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(BUDGETS);
+
+        press(CARD_RETRY);
+        fail(second, 'unavailable');
+
+        expectFailedCard();
+        expect(document.activeElement).withContext('focus').toBe(host().querySelector(CARD_RETRY));
+      });
+
+      it('shows its failed state again, with its Retry and focus on it, when the retried read is refused', () => {
+        const first = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(BUDGETS);
+
+        press(CARD_RETRY);
+        expect(card()!.querySelector('app-loading-spinner')).withContext('the spinner, while the retried read is out').not.toBeNull();
+        fail(second, 'permission-denied');
+
+        expectFailedCard();
+        expect(page().budgetsNotRead()).withContext('budgets not read').toBeTrue();
+        expect(document.activeElement).withContext('focus').toBe(host().querySelector(CARD_RETRY));
+      });
+
+      it('shows its failed state again, offering Reload page, when the retried read ends as the client shuts down', () => {
+        const first = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(BUDGETS);
+
+        press(CARD_RETRY);
+        shutDown(second);
+
+        expect(card()!.querySelector('app-load-failed [role="alert"]')?.textContent?.trim())
+          .withContext('the sentence, as an alert')
+          .toBe(say('budget.loadFailed'));
+        expect(card()!.querySelector('.load-failed-retry')?.textContent?.trim()).withContext('the button').toContain(say('common.reloadPage'));
+        expect(card()!.querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+        expect(page().budgetsNotRead()).withContext('budgets not read').toBeTrue();
+      });
+
+      it('removes the card when the retried read answers with no budget, and hands focus to Customize when no card with a menu follows', () => {
+        const first = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(BUDGETS);
+
+        press(CARD_RETRY);
+        second.emit([]);
+        settle();
+
+        expect(card()).withContext('the card').toBeNull();
+        expect(page().budgetsNotRead()).withContext('budgets not read').toBeFalse();
+        const landing = host().querySelector<HTMLElement>('.customize-link');
+        expect(landing).withContext('Customize').not.toBeNull();
+        expect(document.activeElement).withContext('focus').toBe(landing);
+      });
+
+      it("removes the card when the retried read answers with no budget, and hands focus to the next card's menu", () => {
+        arrange(['budgets', 'recent', 'upcoming', 'chart', 'insights']);
+        const first = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(BUDGETS);
+
+        press(CARD_RETRY);
+        second.emit([]);
+        settle();
+
+        expect(card()).withContext('the card').toBeNull();
+        const landing = host().querySelector<HTMLElement>('.area-recent .card-menu-trigger');
+        expect(landing).withContext("the next card's menu").not.toBeNull();
+        expect(document.activeElement).withContext('focus').toBe(landing);
+      });
+
+      it('draws no failed state for a hidden card', () => {
+        hide('budgets');
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+
+        fail(budgets, 'unavailable');
+
+        expect(card()).withContext('the card').toBeNull();
+        expect(host().querySelector('app-load-failed')).withContext('a failed state').toBeNull();
+      });
+    });
+
+    describe("on the period's Retry (#637)", () => {
+      const PERIOD_RETRY = '.period-load-failed .load-failed-retry';
+      const bills = (): HTMLElement => host().querySelector<HTMLElement>('app-upcoming-bills')!;
+      const progress = (): HTMLElement | null => host().querySelector<HTMLElement>('app-budget-progress');
+
+      beforeEach(() => queued.delete(BUDGETS));
+
+      it('opens the bills, budgets and goals reads again when each failed, and hands focus to the chosen period, not to a card', () => {
+        const period = line(thisMonth());
+        const rules = line(RULES);
+        const budgets = line(BUDGETS);
+        const goals = line(GOALS);
+        mount(DashboardComponent);
+        fail(rules, 'unavailable');
+        fail(budgets, 'unavailable');
+        fail(goals, 'unavailable');
+        fail(period, 'unavailable');
+        expect(page().goalsNotRead()).withContext('goals not read, once failed').toBeTrue();
+        const nextPeriod = line(thisMonth());
+        const nextRules = line(RULES);
+        const nextBudgets = line(BUDGETS);
+        const nextGoals = line(GOALS);
+        const asked = { rules: listeners(RULES), budgets: listeners(BUDGETS), goals: listeners(GOALS) };
+
+        press(PERIOD_RETRY);
+
+        expect(listeners(RULES)).withContext('rules listeners asked for').toBe(asked.rules + 1);
+        expect(listeners(BUDGETS)).withContext('budgets listeners asked for').toBe(asked.budgets + 1);
+        expect(listeners(GOALS)).withContext('goals listeners asked for').toBe(asked.goals + 1);
+        expect(page().billsNotRead()).withContext('bills not read, while the reads are out').toBeTrue();
+        expect(page().budgetsNotRead()).withContext('budgets not read, while the reads are out').toBeTrue();
+        expect(page().goalsNotRead()).withContext('goals not read, while the reads are out').toBeTrue();
+
+        nextPeriod.emit(lunch());
+        settle();
+
+        expect(bills().querySelector('app-loading-spinner')).withContext("the bills' spinner").not.toBeNull();
+        expect(progress()?.querySelector('app-loading-spinner')).withContext("the budgets' spinner").not.toBeNull();
+        expect(host().querySelector('app-load-failed')).withContext('a failed state').toBeNull();
+
+        nextRules.emit([createRecurring({ id: 'rent', name: 'Rent' })]);
+        nextBudgets.emit([createBudget({ id: 'books', name: 'Books' })]);
+        nextGoals.emit([goal]);
+        settle();
+
+        expect(bills().querySelectorAll('.bill-row').length).withContext('bill rows').toBe(1);
+        expect(progress()!.textContent).withContext('Budget Progress').toContain('Books');
+        expect(page().billsNotRead()).withContext('bills not read').toBeFalse();
+        expect(page().budgetsNotRead()).withContext('budgets not read').toBeFalse();
+        expect(page().goalsNotRead()).withContext('goals not read').toBeFalse();
+        const landing = host().querySelector<HTMLElement>('app-period-selector .mat-button-toggle-checked button');
+        expect(document.activeElement).withContext('focus').toBe(landing);
+      });
+
+      it('leaves the bills, budgets and goals reads that answered alone', () => {
+        const period = line(thisMonth());
+        line(BUDGETS, failingListener<unknown>([createBudget({ id: 'books', name: 'Books' })]));
+        mount(DashboardComponent);
+        fail(period, 'unavailable');
+        const next = line(thisMonth());
+        const asked = { rules: listeners(RULES), budgets: listeners(BUDGETS), goals: listeners(GOALS) };
+
+        press(PERIOD_RETRY);
+        next.emit(lunch());
+        settle();
+
+        expect(listeners(RULES)).withContext('rules listeners asked for').toBe(asked.rules);
+        expect(listeners(BUDGETS)).withContext('budgets listeners asked for').toBe(asked.budgets);
+        expect(listeners(GOALS)).withContext('goals listeners asked for').toBe(asked.goals);
+      });
+
+      it('leaves each card its failed state and its Retry when the reads the period\'s Retry reopened are refused', () => {
+        const period = line(thisMonth());
+        const rules = line(RULES);
+        const budgets = line(BUDGETS);
+        const goals = line(GOALS);
+        mount(DashboardComponent);
+        fail(rules, 'unavailable');
+        fail(budgets, 'unavailable');
+        fail(goals, 'unavailable');
+        fail(period, 'unavailable');
+        const nextPeriod = line(thisMonth());
+        const nextRules = line(RULES);
+        const nextBudgets = line(BUDGETS);
+        const nextGoals = line(GOALS);
+
+        press(PERIOD_RETRY);
+        fail(nextRules, 'permission-denied');
+        fail(nextBudgets, 'permission-denied');
+        fail(nextGoals, 'permission-denied');
+        nextPeriod.emit(lunch());
+        settle();
+
+        expect(bills().querySelector('.load-failed-retry')).withContext("the bills' Retry").not.toBeNull();
+        expect(bills().textContent).withContext('Upcoming Bills').not.toContain(say('dashboard.noUpcomingBills'));
+        expect(progress()?.querySelector('.load-failed-retry')).withContext("the budgets' Retry").not.toBeNull();
+        expect(page().goalsNotRead()).withContext('goals not read').toBeTrue();
+        expect(page().goalsReadFailed()).withContext('goals read failed').toBeTrue();
+        const asked = { rules: listeners(RULES), budgets: listeners(BUDGETS), goals: listeners(GOALS) };
+        line(thisMonth(), failingListener<unknown>(lunch()));
+
+        page().retryPeriod();
+        settle();
+
+        expect(listeners(RULES)).withContext('rules listeners asked for').toBe(asked.rules + 1);
+        expect(listeners(BUDGETS)).withContext('budgets listeners asked for').toBe(asked.budgets + 1);
+        expect(listeners(GOALS)).withContext('goals listeners asked for').toBe(asked.goals + 1);
+      });
+    });
+
+    describe('in what it tells the weekly recap (#637)', () => {
+      const recapLine = (selector: string): HTMLElement | null =>
+        host().querySelector<HTMLElement>(`app-weekly-recap ${selector}`);
+
+      beforeEach(() => {
+        queued.delete(BUDGETS);
+        const recap = TestBed.inject(WeeklyRecapService) as unknown as {
+          visible: WritableSignal<boolean>;
+          figures: WritableSignal<unknown>;
+          window: WritableSignal<unknown>;
+        };
+        const now = new Date();
+        recap.window.set({ start: new Date(now.getFullYear(), now.getMonth(), 1), end: now });
+        recap.figures.set({ spend: 320, income: 1000, count: 12, previousSpend: 400, spendDelta: -0.2, topCategories: [] });
+        recap.visible.set(true);
+      });
+
+      it('leaves the bills line out while the rules read is not read, a held Retry included, and brings it back once it answers', () => {
+        const first = line(RULES);
+        mount(DashboardComponent);
+        expect(recapLine('.recap-bills')).withContext('the bills line, before the stop').not.toBeNull();
+
+        fail(first, 'unavailable');
+
+        expect(recapLine('.recap-bills')).withContext('the bills line, once failed').toBeNull();
+        expect(recapLine('.recap-budgets')).withContext('the budgets line, once the bills failed').not.toBeNull();
+        const second = line(RULES);
+
+        press('app-upcoming-bills .load-failed-retry');
+
+        expect(recapLine('.recap-bills')).withContext('the bills line, while the retried read is out').toBeNull();
+
+        second.emit([createRecurring({ id: 'rent', name: 'Rent' })]);
+        settle();
+
+        expect(recapLine('.recap-bills')).withContext('the bills line, once answered').not.toBeNull();
+      });
+
+      it('leaves the budgets line out while the budgets read is not read, a held Retry included, and brings it back once it answers', () => {
+        const first = line(BUDGETS);
+        mount(DashboardComponent);
+        expect(recapLine('.recap-budgets')).withContext('the budgets line, before the stop').not.toBeNull();
+
+        fail(first, 'unavailable');
+
+        expect(recapLine('.recap-budgets')).withContext('the budgets line, once failed').toBeNull();
+        expect(host().textContent).withContext('the page').not.toContain(say('recap.budgetsOnTrack'));
+        expect(recapLine('.recap-bills')).withContext('the bills line, once the budgets failed').not.toBeNull();
+        const second = line(BUDGETS);
+
+        press('app-budget-progress .load-failed-retry');
+
+        expect(recapLine('.recap-budgets')).withContext('the budgets line, while the retried read is out').toBeNull();
+
+        second.emit([createBudget({ id: 'books', name: 'Books' })]);
+        settle();
+
+        expect(recapLine('.recap-budgets')).withContext('the budgets line, once answered').not.toBeNull();
+      });
+
+      it('shows the budgets line over budgets another page left held, whatever became of its own read', () => {
+        TestBed.inject(BudgetService).budgets.set([createBudget({ id: 'books', name: 'Books' })]);
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+
+        fail(budgets, 'unavailable');
+
+        expect(recapLine('.recap-budgets')).withContext('the budgets line').not.toBeNull();
+      });
+    });
+
+    describe('in what it publishes to the widget (#637)', () => {
+      const publish = (): jasmine.Spy => TestBed.inject(WidgetSnapshotService).publish as jasmine.Spy;
+      const published = (): { upcoming: unknown[]; budgets: unknown[]; hidden: string[] } =>
+        publish().calls.mostRecent().args[0];
+
+      beforeEach(() => queued.delete(BUDGETS));
+
+      it('publishes nothing while the bills are not read, a held Retry included, and once after the mend', () => {
+        const period = line(thisMonth(), failingListener<unknown>(lunch()));
+        const first = line(RULES);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        publish().calls.reset();
+
+        period.emit(lunch());
+        settle();
+
+        expect(publish()).withContext('publishes, while the read stands failed').not.toHaveBeenCalled();
+        const second = line(RULES);
+
+        press('app-upcoming-bills .load-failed-retry');
+        period.emit(lunch());
+        settle();
+
+        expect(publish()).withContext('publishes, while the retried read is out').not.toHaveBeenCalled();
+
+        second.emit([createRecurring({ id: 'rent', name: 'Rent' })]);
+        settle();
+
+        expect(publish()).withContext('publishes, once answered').toHaveBeenCalledTimes(1);
+        expect(published().upcoming.length).withContext('occurrences published').toBe(1);
+      });
+
+      it('publishes nothing while the budgets are not read, a held Retry included, and once after the mend', () => {
+        const period = line(thisMonth(), failingListener<unknown>(lunch()));
+        const first = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        publish().calls.reset();
+
+        period.emit(lunch());
+        settle();
+
+        expect(publish()).withContext('publishes, while the read stands failed').not.toHaveBeenCalled();
+        const second = line(BUDGETS);
+
+        press('app-budget-progress .load-failed-retry');
+        period.emit(lunch());
+        settle();
+
+        expect(publish()).withContext('publishes, while the retried read is out').not.toHaveBeenCalled();
+
+        second.emit([createBudget({ id: 'books', name: 'Books' })]);
+        settle();
+
+        expect(publish()).withContext('publishes, once answered').toHaveBeenCalledTimes(1);
+        expect(published().budgets.length).withContext('budgets published').toBe(1);
+      });
+
+      it("publishes nothing when the bills' Retry is refused, as a sign-out under way refuses it, and once after the Retry the card still offers", () => {
+        const period = line(thisMonth(), failingListener<unknown>(lunch()));
+        const first = line(RULES);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(RULES);
+        press('app-upcoming-bills .load-failed-retry');
+
+        fail(second, 'permission-denied');
+        period.emit(lunch());
+        settle();
+
+        expect(host().querySelector('app-upcoming-bills app-loading-spinner')).withContext("the card's spinner").toBeNull();
+        expect(host().querySelector('app-upcoming-bills app-load-failed')).withContext("the card's failed state").not.toBeNull();
+        expect(publish()).withContext('publishes, of bills nobody read').not.toHaveBeenCalled();
+        const third = line(RULES);
+
+        press('app-upcoming-bills .load-failed-retry');
+        third.emit([]);
+        settle();
+
+        expect(publish()).withContext('publishes, once the bills answered').toHaveBeenCalledTimes(1);
+        expect(published().upcoming).withContext('bills published').toEqual([]);
+      });
+
+      it("publishes nothing when the budgets' Retry is refused, and once after the Retry the card still offers", () => {
+        const period = line(thisMonth(), failingListener<unknown>(lunch()));
+        const first = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(BUDGETS);
+        press('app-budget-progress .load-failed-retry');
+
+        fail(second, 'permission-denied');
+        period.emit(lunch());
+        settle();
+
+        expect(host().querySelector('app-budget-progress app-loading-spinner')).withContext("the card's spinner").toBeNull();
+        expect(host().querySelector('app-budget-progress app-load-failed')).withContext("the card's failed state").not.toBeNull();
+        expect(publish()).withContext('publishes, of budgets nobody read').not.toHaveBeenCalled();
+        const third = line(BUDGETS);
+
+        press('app-budget-progress .load-failed-retry');
+        third.emit([createBudget({ id: 'books', name: 'Books' })]);
+        settle();
+
+        expect(publish()).withContext('publishes, once the budgets answered').toHaveBeenCalledTimes(1);
+        expect(published().budgets.length).withContext('budgets published').toBe(1);
+      });
+
+      it('goes on publishing over budgets another page left held, whatever became of its own read', () => {
+        TestBed.inject(BudgetService).budgets.set([createBudget({ id: 'books', name: 'Books' })]);
+        const period = line(thisMonth(), failingListener<unknown>(lunch()));
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(budgets, 'unavailable');
+        publish().calls.reset();
+
+        period.emit(lunch());
+        settle();
+
+        expect(publish()).withContext('publishes').toHaveBeenCalledTimes(1);
+        expect(published().budgets.length).withContext('budgets published').toBe(1);
+      });
+
+      it('publishes at once when Upcoming Bills is hidden while its read, which the recap keeps open, is not read', () => {
+        const auth = TestBed.inject(AuthService) as unknown as MockAuthService;
+        const user = auth.currentUser()!;
+        auth.currentUser.set({ ...user, preferences: { ...user.preferences, enableWeeklyRecap: true } });
+        const period = line(thisMonth(), failingListener<unknown>(lunch()));
+        const rules = line(RULES);
+        mount(DashboardComponent);
+        fail(rules, 'unavailable');
+        publish().calls.reset();
+        period.emit(lunch());
+        settle();
+        expect(publish()).withContext('publishes, with the card shown').not.toHaveBeenCalled();
+
+        hide('upcoming');
+        settle();
+
+        expect(page().billsNotRead()).withContext('bills not read, for the recap').toBeTrue();
+        expect(publish()).withContext('publishes, once hidden').toHaveBeenCalledTimes(1);
+        expect(published().hidden).withContext('the hidden cards published').toEqual(['upcoming']);
+      });
+
+      it('publishes at once when Budget Progress is hidden while the budgets are not read', () => {
+        const period = line(thisMonth(), failingListener<unknown>(lunch()));
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(budgets, 'unavailable');
+        publish().calls.reset();
+        period.emit(lunch());
+        settle();
+        expect(publish()).withContext('publishes, with the card shown').not.toHaveBeenCalled();
+
+        hide('budgets');
+        settle();
+
+        expect(page().budgetsNotRead()).withContext('budgets not read, for the recap and the insights').toBeTrue();
+        expect(publish()).withContext('publishes, once hidden').toHaveBeenCalledTimes(1);
+        expect(published().hidden).withContext('the hidden cards published').toEqual(['budgets']);
+      });
+
+      it('publishes nothing while a card that is shown is not read, though the other failed read\'s card is hidden', () => {
+        hide('budgets');
+        const period = line(thisMonth(), failingListener<unknown>(lunch()));
+        const budgets = line(BUDGETS);
+        const rules = line(RULES);
+        mount(DashboardComponent);
+        fail(budgets, 'unavailable');
+        fail(rules, 'unavailable');
+        publish().calls.reset();
+
+        period.emit(lunch());
+        settle();
+
+        expect(publish()).withContext('publishes').not.toHaveBeenCalled();
+      });
+
+      it('publishes nothing from a cold open to the failure of the bills read, the period having answered meanwhile', () => {
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        const rules = line(RULES);
+        mount(DashboardComponent);
+
+        expect(publish()).withContext('publishes, while the bills read is out').not.toHaveBeenCalled();
+
+        fail(rules, 'unavailable');
+
+        expect(publish()).withContext('publishes, from the mount to the failure').not.toHaveBeenCalled();
+      });
+
+      it('publishes nothing from a cold open to the failure of the budgets read, the period having answered meanwhile', () => {
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+
+        expect(publish()).withContext('publishes, while the budgets read is out').not.toHaveBeenCalled();
+
+        fail(budgets, 'unavailable');
+
+        expect(publish()).withContext('publishes, from the mount to the failure').not.toHaveBeenCalled();
+      });
+
+      it('publishes nothing on a cold open until the bills and the budgets reads have both answered, then once what they hold', () => {
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        const rules = line(RULES);
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+
+        expect(publish()).withContext('publishes, while both reads are out').not.toHaveBeenCalled();
+
+        rules.emit([createRecurring({ id: 'rent', name: 'Rent' })]);
+        settle();
+
+        expect(publish()).withContext('publishes, while the budgets read is out').not.toHaveBeenCalled();
+
+        budgets.emit([createBudget({ id: 'books', name: 'Books' })]);
+        settle();
+
+        expect(publish()).withContext('publishes, once both answered').toHaveBeenCalledTimes(1);
+        expect(published().upcoming.length).withContext('occurrences published').toBe(1);
+        expect(published().budgets.length).withContext('budgets published').toBe(1);
+      });
+
+      it('publishes an account with no rule and no budget once both reads have answered empty', () => {
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        const rules = line(RULES);
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+
+        rules.emit([]);
+        budgets.emit([]);
+        settle();
+
+        expect(publish()).withContext('publishes').toHaveBeenCalledTimes(1);
+        expect(published().upcoming).withContext('occurrences published').toEqual([]);
+        expect(published().budgets).withContext('budgets published').toEqual([]);
+      });
+
+      it('publishes on a cold open over budgets another page left held, while the budgets read is out', () => {
+        TestBed.inject(BudgetService).budgets.set([createBudget({ id: 'books', name: 'Books' })]);
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        line(BUDGETS);
+        mount(DashboardComponent);
+
+        expect(publish()).withContext('publishes').toHaveBeenCalledTimes(1);
+        expect(published().budgets.length).withContext('budgets published').toBe(1);
+      });
+
+      it('publishes at once on a cold open with both cards hidden: the bills read is never opened, and the budgets read is still out', () => {
+        arrange([...DASHBOARD_CARD_IDS], ['upcoming', 'budgets']);
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        line(BUDGETS);
+        const asked = listeners(RULES);
+        mount(DashboardComponent);
+
+        expect(listeners(RULES)).withContext('rules listeners asked for').toBe(asked);
+        expect(publish()).withContext('publishes').toHaveBeenCalledTimes(1);
+        expect(published().hidden).withContext('the hidden cards published').toEqual(['upcoming', 'budgets']);
+      });
+
+      it('holds a card shown again until the read it reopens answers', () => {
+        hide('upcoming');
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        mount(DashboardComponent);
+        expect(publish()).withContext('publishes, with the card hidden').toHaveBeenCalledTimes(1);
+        const rules = line(RULES);
+
+        arrange([...DASHBOARD_CARD_IDS]);
+        settle();
+
+        expect(publish()).withContext('publishes, while the reopened read is out').toHaveBeenCalledTimes(1);
+
+        rules.emit([createRecurring({ id: 'rent', name: 'Rent' })]);
+        settle();
+
+        expect(publish()).withContext('publishes, once answered').toHaveBeenCalledTimes(2);
+        expect(published().upcoming.length).withContext('occurrences published').toBe(1);
+      });
+
+      for (const code of ['aborted', 'permission-denied']) {
+        it(`publishes nothing of bills whose first read ends ${code} before it answers`, () => {
+          line(thisMonth(), failingListener<unknown>(lunch()));
+          const rules = line(RULES);
+          mount(DashboardComponent);
+
+          fail(rules, code);
+
+          expect(publish()).withContext('publishes, of bills nobody read').not.toHaveBeenCalled();
+        });
+      }
+    });
+
+    describe('in its AI Insights card (#637)', () => {
+      const NOTE = 'app-ai-summary .left-out-note';
+      const NOTE_RETRY = `${NOTE} .load-failed-retry`;
+      const card = (): HTMLElement | null => host().querySelector<HTMLElement>('app-ai-summary');
+      const note = (): HTMLElement | null => host().querySelector<HTMLElement>(NOTE);
+      const sentence = (): string | undefined => note()?.querySelector('[role="alert"]')?.textContent?.trim();
+      const books = () => [createBudget({ id: 'books', name: 'Books' })];
+      let summarise: jasmine.Spy;
+
+      /** Three rows of this month: the fewest the card writes a summary of. */
+      const threeRows = () =>
+        ['a', 'b', 'c'].map(id => createTransaction({ id, amount: 10, date: Timestamp.fromDate(new Date()) }));
+
+      /** The goals the summary was last asked to describe. */
+      const goalsSummarised = (): unknown[] => summarise.calls.mostRecent().args[5];
+      const budgetsSummarised = (): unknown[] => summarise.calls.mostRecent().args[4];
+
+      function clearSummaries(): void {
+        for (const key of Object.keys(sessionStorage)) {
+          if (key.startsWith('ai-summary-')) sessionStorage.removeItem(key);
+        }
+      }
+
+      beforeEach(() => {
+        clearSummaries();
+        queued.delete(BUDGETS);
+        line(thisMonth(), failingListener<unknown>(threeRows()));
+        const llm = TestBed.inject(CloudLLMProviderService) as unknown as {
+          hasAnyCloudProvider: WritableSignal<boolean>;
+          generateSpendingSummary: jasmine.Spy;
+          getFinancialAdvice: jasmine.Spy;
+        };
+        llm.hasAnyCloudProvider.set(true);
+        summarise = llm.generateSpendingSummary = jasmine.createSpy('generateSpendingSummary').and.resolveTo('A summary.');
+        llm.getFinancialAdvice = jasmine.createSpy('getFinancialAdvice').and.resolveTo('A tip.');
+      });
+
+      afterEach(clearSummaries);
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`still answers and says in ${locale} that the insights leave goals out, with a Retry, when the goals listener is unavailable before it answers`, async () => {
+          const words = catalogTranslator(locale, { strict: true });
+          spyOn(TestBed.inject(TranslationService), 't').and.callFake(words);
+          const goals = line(GOALS);
+          mount(DashboardComponent);
+
+          fail(goals, 'unavailable');
+          await landed();
+
+          expect(sentence()).withContext('the sentence, as an alert').toBe(words('ai.goalsLeftOut'));
+          expect(host().querySelector(NOTE_RETRY)?.textContent?.trim()).withContext('the button').toContain(words('common.retry'));
+          expect(card()!.querySelector('.structured-content')?.textContent?.trim()).withContext('the summary').toBe('A summary.');
+        });
+
+        it(`says in ${locale} that the insights leave budgets out when the budgets listener is unavailable before it answers`, async () => {
+          const words = catalogTranslator(locale, { strict: true });
+          spyOn(TestBed.inject(TranslationService), 't').and.callFake(words);
+          const budgets = line(BUDGETS);
+          mount(DashboardComponent);
+
+          fail(budgets, 'unavailable');
+          await landed();
+
+          expect(sentence()).withContext('the sentence, as an alert').toBe(words('ai.budgetsLeftOut'));
+          expect(host().querySelector(NOTE_RETRY)?.textContent?.trim()).withContext('the button').toContain(words('common.retry'));
+        });
+
+        it(`says in ${locale} that the insights leave goals and budgets out when both listeners are unavailable before they answer`, async () => {
+          const words = catalogTranslator(locale, { strict: true });
+          spyOn(TestBed.inject(TranslationService), 't').and.callFake(words);
+          const goals = line(GOALS);
+          const budgets = line(BUDGETS);
+          mount(DashboardComponent);
+
+          fail(goals, 'unavailable');
+          fail(budgets, 'unavailable');
+          await landed();
+
+          expect(sentence()).withContext('the sentence, as an alert').toBe(words('ai.goalsAndBudgetsLeftOut'));
+        });
+      }
+
+      it('says nothing of goals for an account that simply has none', async () => {
+        line(GOALS, failingListener<unknown>([]));
+        line(BUDGETS, failingListener<unknown>([]));
+        mount(DashboardComponent);
+        await landed();
+
+        expect(card()!.querySelector('.structured-content')?.textContent?.trim()).withContext('the summary').toBe('A summary.');
+        expect(note()).withContext('the note').toBeNull();
+      });
+
+      for (const code of ['aborted', 'permission-denied']) {
+        it(`says nothing when the goals and budgets listeners end ${code} before they answer`, async () => {
+          const goals = line(GOALS);
+          const budgets = line(BUDGETS);
+          mount(DashboardComponent);
+
+          fail(goals, code);
+          fail(budgets, code);
+          await landed();
+
+          expect(note()).withContext('the note').toBeNull();
+        });
+      }
+
+      it('says nothing when the reads failed but another page had filled both lists, and describes what is held', async () => {
+        TestBed.inject(GoalService).goals.set([goal]);
+        TestBed.inject(BudgetService).budgets.set(books());
+        const goals = line(GOALS);
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+
+        fail(goals, 'unavailable');
+        fail(budgets, 'unavailable');
+        await landed();
+
+        expect(note()).withContext('the note').toBeNull();
+        expect(goalsSummarised().length).withContext('goals summarised').toBe(1);
+        expect(budgetsSummarised().length).withContext('budgets summarised').toBe(1);
+      });
+
+      it('reopens only the goals read on its Retry when only that failed, and keeps the sentence with no Retry while it is out', async () => {
+        const first = line(GOALS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        await landed();
+        line(GOALS);
+        const asked = { goals: listeners(GOALS), budgets: listeners(BUDGETS), rules: listeners(RULES), period: listeners(thisMonth()) };
+
+        press(NOTE_RETRY);
+
+        expect(listeners(GOALS)).withContext('goals listeners asked for').toBe(asked.goals + 1);
+        expect(listeners(BUDGETS)).withContext('budgets listeners asked for').toBe(asked.budgets);
+        expect(listeners(RULES)).withContext('rules listeners asked for').toBe(asked.rules);
+        expect(listeners(thisMonth())).withContext('period listeners asked for').toBe(asked.period);
+        expect(sentence()).withContext('the sentence, while the retried read is out').toBe(say('ai.goalsLeftOut'));
+        expect(host().querySelector(NOTE_RETRY)).withContext('the button, while the retried read is out').toBeNull();
+      });
+
+      it('reopens only the budgets read on its Retry when only that failed', async () => {
+        const first = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        await landed();
+        line(BUDGETS);
+        const asked = { goals: listeners(GOALS), budgets: listeners(BUDGETS) };
+
+        press(NOTE_RETRY);
+
+        expect(listeners(BUDGETS)).withContext('budgets listeners asked for').toBe(asked.budgets + 1);
+        expect(listeners(GOALS)).withContext('goals listeners asked for').toBe(asked.goals);
+      });
+
+      it('reopens both reads on its Retry when both failed, and names what is still missing as each answers', async () => {
+        const goals = line(GOALS);
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(goals, 'unavailable');
+        fail(budgets, 'unavailable');
+        await landed();
+        const nextGoals = line(GOALS);
+        const nextBudgets = line(BUDGETS);
+        const asked = { goals: listeners(GOALS), budgets: listeners(BUDGETS) };
+
+        press(NOTE_RETRY);
+
+        expect(listeners(GOALS)).withContext('goals listeners asked for').toBe(asked.goals + 1);
+        expect(listeners(BUDGETS)).withContext('budgets listeners asked for').toBe(asked.budgets + 1);
+
+        nextGoals.emit([goal]);
+        await landed();
+
+        expect(sentence()).withContext('the sentence, once the goals answered').toBe(say('ai.budgetsLeftOut'));
+
+        nextBudgets.emit(books());
+        await landed();
+
+        expect(note()).withContext('the note, once both answered').toBeNull();
+      });
+
+      it('writes the summary again once the retried goals read answers, over the goals, and hands focus to the card', async () => {
+        const first = line(GOALS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        await landed();
+        expect(goalsSummarised().length).withContext('goals summarised, while they are missing').toBe(0);
+        const requests = summarise.calls.count();
+        const second = line(GOALS);
+
+        press(NOTE_RETRY);
+        second.emit([goal]);
+        settle();
+
+        expect(note()).withContext('the note').toBeNull();
+        expect(document.activeElement).withContext('focus, while the summary is written again').toBe(card()!.querySelector('.title'));
+        await landed();
+        expect(summarise.calls.count()).withContext('summaries asked for').toBe(requests + 1);
+        expect(goalsSummarised().length).withContext('goals summarised').toBe(1);
+      });
+
+      it('does not serve the partial summary once the retried goals read answers with none', async () => {
+        const first = line(GOALS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        await landed();
+        const requests = summarise.calls.count();
+        const second = line(GOALS);
+
+        press(NOTE_RETRY);
+        second.emit([]);
+        await landed();
+
+        expect(note()).withContext('the note').toBeNull();
+        expect(summarise.calls.count()).withContext('summaries asked for').toBe(requests + 1);
+      });
+
+      it('writes the summary again when the budgets arrive after it was written', async () => {
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+        await landed();
+        const requests = summarise.calls.count();
+        expect(requests).withContext('summaries asked for, before the budgets').toBeGreaterThan(0);
+        expect(budgetsSummarised().length).withContext('budgets summarised, before they arrive').toBe(0);
+
+        budgets.emit(books());
+        await landed();
+
+        expect(summarise.calls.count()).withContext('summaries asked for').toBe(requests + 1);
+        expect(budgetsSummarised().length).withContext('budgets summarised').toBe(1);
+      });
+
+      it('hands focus back to its Retry when the retried read fails again', async () => {
+        const first = line(GOALS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        await landed();
+        const second = line(GOALS);
+
+        press(NOTE_RETRY);
+        fail(second, 'unavailable');
+
+        expect(sentence()).withContext('the sentence').toBe(say('ai.goalsLeftOut'));
+        expect(document.activeElement).withContext('focus').toBe(host().querySelector(NOTE_RETRY));
+      });
+
+      it('keeps the note, with its Retry and focus on it, when the retried read is refused', async () => {
+        const first = line(GOALS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        await landed();
+        const second = line(GOALS);
+
+        press(NOTE_RETRY);
+        fail(second, 'permission-denied');
+
+        expect(sentence()).withContext('the sentence').toBe(say('ai.goalsLeftOut'));
+        expect(document.activeElement).withContext('focus').toBe(host().querySelector(NOTE_RETRY));
+      });
+
+      it('offers Reload page in the note when the retried read ends as the client shuts down', async () => {
+        const first = line(GOALS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        await landed();
+        const second = line(GOALS);
+
+        press(NOTE_RETRY);
+        shutDown(second);
+
+        expect(sentence()).withContext('the sentence').toBe(say('ai.goalsLeftOut'));
+        expect(host().querySelector(NOTE_RETRY)?.textContent?.trim()).withContext('the button').toContain(say('common.reloadPage'));
+      });
+    });
+
+    describe('in what it tells of the goals read (#637)', () => {
+      it('holds the goals not read from a failure before an answer until a retried read answers, on one new listener', () => {
+        const first = line(GOALS);
+        mount(DashboardComponent);
+        expect(page().goalsNotRead()).withContext('goals not read, before the stop').toBeFalse();
+        fail(first, 'unavailable');
+        expect(page().goalsNotRead()).withContext('goals not read, once failed').toBeTrue();
+        const second = line(GOALS);
+        const asked = listeners(GOALS);
+
+        page().retryInsights();
+        settle();
+
+        expect(listeners(GOALS)).withContext('goals listeners asked for').toBe(asked + 1);
+        expect(page().goalsNotRead()).withContext('goals not read, while the retried read is out').toBeTrue();
+
+        second.emit([]);
+        settle();
+
+        expect(page().goalsNotRead()).withContext('goals not read, once answered').toBeFalse();
+      });
+
+      for (const code of ['aborted', 'permission-denied']) {
+        it(`does not hold the goals not read when their listener ends ${code} before it answers`, () => {
+          const goals = line(GOALS);
+          mount(DashboardComponent);
+
+          fail(goals, code);
+
+          expect(page().goalsNotRead()).withContext('goals not read').toBeFalse();
+        });
+      }
+
+      it('stands failed again, and still not read, when the retried goals read is refused', () => {
+        const first = line(GOALS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(GOALS);
+
+        page().retryInsights();
+        settle();
+        fail(second, 'permission-denied');
+
+        expect(page().goalsNotRead()).withContext('goals not read').toBeTrue();
+        expect(page().goalsReadFailed()).withContext('goals read failed').toBeTrue();
+      });
+
+      it('stands failed again when the retried goals read ends as the client shuts down', () => {
+        const first = line(GOALS);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        const second = line(GOALS);
+
+        page().retryInsights();
+        settle();
+        expect(page().goalsReadFailed()).withContext('goals read failed, while the retried read is out').toBeFalse();
+        shutDown(second);
+
+        expect(page().goalsNotRead()).withContext('goals not read').toBeTrue();
+        expect(page().goalsReadFailed()).withContext('goals read failed').toBeTrue();
+      });
+
+      it('does not hold the goals not read while another page left some held', () => {
+        TestBed.inject(GoalService).goals.set([goal]);
+        const goals = line(GOALS);
+        mount(DashboardComponent);
+
+        fail(goals, 'unavailable');
+
+        expect(page().goalsNotRead()).withContext('goals not read').toBeFalse();
       });
     });
   });

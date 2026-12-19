@@ -22,6 +22,8 @@ import {
 import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
 import { failingListener } from './testing/failing-listener';
 import { findSerializationIssues } from '../utils/firestore-value.utils';
+import { expectHeldThroughALateStop } from './testing/held-read';
+import { StaleReadsService } from './stale-reads.service';
 
 describe('InsightSnapshotService', () => {
   let service: InsightSnapshotService;
@@ -225,12 +227,16 @@ describe('InsightSnapshotService', () => {
     }
 
     for (const code of ['unavailable', 'aborted', 'permission-denied']) {
-      it(`a listener that fails completes quietly: ${code}`, async () => {
-        const live = failingListener([stored('2026-05'), stored('2026-06')]);
+      it(`a listener that fails ${code === 'unavailable' ? 'before' : 'after'} its answer completes quietly: ${code}`, async () => {
+        const live = code === 'unavailable'
+          ? failingListener<InsightSnapshot>()
+          : failingListener([stored('2026-05'), stored('2026-06')]);
         firestoreService.subscribeToCollection.and.returnValue(live.stream);
         const heard = subscribe();
         const shown = service.snapshots();
-        expect(shown.map(s => s.monthKey)).withContext('the months shown').toEqual(['2026-06', '2026-05']);
+        expect(shown.map(s => s.monthKey))
+          .withContext('the months shown')
+          .toEqual(code === 'unavailable' ? [] : ['2026-06', '2026-05']);
 
         const error = failure(code);
         live.fail(error);
@@ -241,7 +247,9 @@ describe('InsightSnapshotService', () => {
         expect(heard.complete).withContext('the stream completed').toHaveBeenCalledTimes(1);
         expect(zoneErrors).withContext('NgZone.onError').toEqual([]);
         expect(service.snapshots()).withContext('the months the tab showed').toBe(shown);
-        expect(service.hasLoadedOnce()).withContext('loaded once, as before it stopped').toBeTrue();
+        expect(service.hasLoadedOnce())
+          .withContext('loaded once, as before it stopped')
+          .toBe(code !== 'unavailable');
         expect(consoleLines(warnings, '[InsightSnapshot]'))
           .withContext(code === 'unavailable' ? 'one warning, with the error' : 'not a word')
           .toEqual(code === 'unavailable' ? [[STOPPED_LINE, error]] : []);
@@ -718,5 +726,53 @@ describe('InsightSnapshotService', () => {
       await service.watch().toPromise();
       expect(service.nextDueMonth(now)).toBeNull();
     });
+  });
+
+  describe('a read held through a late stop', () => {
+    it('keeps the snapshots, marks them stale and takes newer ones from a refresh', () => {
+      const told = expectHeldThroughALateStop<InsightSnapshot, InsightSnapshot[]>({
+        listener: firestoreService.subscribeToCollection,
+        read: () => service.watch(),
+        first: [stored('2026-05')],
+        newer: [stored('2026-06'), stored('2026-05')],
+        owner: 'InsightSnapshot',
+        words: 'snapshots',
+        shown: () => service.snapshots(),
+      });
+
+      expect(told.map(rows => rows.map(row => row.monthKey))).withContext('what the page was told').toEqual([['2026-05'], ['2026-06', '2026-05']]);
+      expect(service.snapshots().map(row => row.monthKey)).withContext('the signal after the refresh').toEqual(['2026-06', '2026-05']);
+      expect(service.isLoading()).withContext('isLoading').toBeFalse();
+    });
+
+    for (const [account, opened] of [[null, []], ['u2', ['users/u2/insightSnapshots']]] as const) {
+      it(`a refresh ${account ? 'opens the listener for the account signed in by then' : 'opens nothing once signed out, keeps the mark and says it failed'}`, () => {
+        const warnings = quietConsole('warn', ['[InsightSnapshot]']);
+        const stale = TestBed.inject(StaleReadsService);
+        const first = failingListener([stored('2026-05')]);
+        const second = failingListener<InsightSnapshot>();
+        firestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
+        const heard = { error: jasmine.createSpy('error'), complete: jasmine.createSpy('complete') };
+        const subscription = service.watch().subscribe(heard);
+        first.fail(Object.assign(new Error('Firestore unavailable'), { code: 'unavailable' }));
+        expect(stale.stale()).withContext('marked after the stop').toBeTrue();
+
+        userId.set(account);
+        stale.refresh();
+
+        expect(firestoreService.subscribeToCollection.calls.allArgs().slice(1).map(args => args[0]))
+          .withContext('the paths the refresh opened')
+          .toEqual([...opened]);
+        expect(stale.stale()).withContext('marked after the refresh').toBeTrue();
+        expect(stale.refreshFailed()).withContext('refreshFailed').toBe(account === null);
+        expect(stale.refreshing()).withContext('refreshing').toBe(account !== null);
+        expect(heard.error).withContext('the error reached the subscriber').not.toHaveBeenCalled();
+        expect(heard.complete).withContext('the stream completed').not.toHaveBeenCalled();
+        expect(consoleLines(warnings, '[InsightSnapshot]').length).withContext('one warning, for the stop').toBe(1);
+
+        subscription.unsubscribe();
+        expectEveryHeldLineRead(warnings);
+      });
+    }
   });
 });

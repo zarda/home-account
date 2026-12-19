@@ -2,6 +2,7 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { EMPTY, Observable, catchError, of, map } from 'rxjs';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
+import { StaleReadsService } from './stale-reads.service';
 import { SavedSearch } from '../../models';
 import { optionalTimestamp, reviveTimestamp } from '../utils/backup-revive.utils';
 import { listenerStopped } from '../utils/firebase-error.utils';
@@ -19,6 +20,7 @@ export const MIN_RECORDED_QUERY_LENGTH = 2;
 export class SearchHistoryService {
   private firestoreService = inject(FirestoreService);
   private authService = inject(AuthService);
+  private staleReads = inject(StaleReadsService);
 
   /** All entries, lastUsedAt desc (the query order). */
   private allSearches = signal<SavedSearch[]>([]);
@@ -46,8 +48,10 @@ export class SearchHistoryService {
 
   /**
    * Live list of the account's searches; publishes the signal. A listener
-   * that stops ends the stream as a completion (listenerStopped), with the
-   * signal as it last stood; the next call opens a new listener.
+   * that stops before it answered, or on a refusal or an abort, ends the
+   * stream as a completion (listenerStopped), with the signal as it last
+   * stood; the next call opens a new listener. One that fails after it
+   * answered is held open and marked stale (StaleReadsService).
    */
   loadSearches(): Observable<SavedSearch[]> {
     const userId = this.authService.userId();
@@ -56,10 +60,11 @@ export class SearchHistoryService {
       return of([]);
     }
 
-    return this.firestoreService
-      .subscribeToCollection<SavedSearch>(this.userSearchesPath, {
-        orderBy: [{ field: 'lastUsedAt', direction: 'desc' }]
-      })
+    return this.staleReads
+      .hold('SearchHistory', 'saved searches', () =>
+        this.firestoreService.subscribeToCollection<SavedSearch>(this.userSearchesPath, {
+          orderBy: [{ field: 'lastUsedAt', direction: 'desc' }]
+        }))
       .pipe(
         catchError(error => {
           listenerStopped('SearchHistory', 'saved searches')(error);

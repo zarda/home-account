@@ -419,7 +419,7 @@ describe('MainLayoutComponent, through its own template, its header, sidebar, bo
 
         expect(el().querySelectorAll('app-offline-line').length).toBe(1);
         expect(container().firstElementChild).toBe(offlineLine());
-        expect(offlineLine().nextElementSibling).toBe(page());
+        expect(offlineLine().nextElementSibling?.nextElementSibling).toBe(page());
         expect(page().querySelector('router-outlet')).not.toBeNull();
       });
     }
@@ -446,6 +446,51 @@ describe('MainLayoutComponent, through its own template, its header, sidebar, bo
       expect(getComputedStyle(offlineLine()).paddingTop).toBe(getComputedStyle(page()).paddingTop);
       expect(getComputedStyle(offlineLine()).paddingBottom).toBe('0px');
     });
+  });
+
+  describe('the stale line', () => {
+    const container = () => el().querySelector('.main-container') as HTMLElement;
+    const offlineLine = () => el().querySelector('app-offline-line') as HTMLElement;
+    const staleLine = () => el().querySelector('app-stale-line') as HTMLElement;
+    const page = () => el().querySelector('.content-wrapper') as HTMLElement;
+
+    for (const [layout, active] of [
+      ['the docked layout', [DESKTOP]],
+      ['the overlay layout on a tablet', [TABLET]],
+      ['the overlay layout on a phone', [MOBILE]],
+    ] as const) {
+      it(`stands straight after the offline line and straight before the routed page, in ${layout}`, () => {
+        at([...active]);
+
+        expect(el().querySelectorAll('app-stale-line').length).toBe(1);
+        expect(staleLine().parentElement).toBe(container());
+        expect(offlineLine().nextElementSibling).toBe(staleLine());
+        expect(staleLine().nextElementSibling).toBe(page());
+      });
+
+      it(`shares the routed page's column, in ${layout}`, () => {
+        at([...active]);
+        const line = getComputedStyle(staleLine());
+        const column = getComputedStyle(page());
+
+        expect(line.display).toBe('block');
+        expect(line.paddingLeft).toBe(column.paddingLeft);
+        expect(line.paddingRight).toBe(column.paddingRight);
+        expect(line.maxWidth).toBe(column.maxWidth);
+        expect(staleLine().getBoundingClientRect().left).toBeCloseTo(page().getBoundingClientRect().left, 1);
+        expect(staleLine().getBoundingClientRect().right).toBeCloseTo(page().getBoundingClientRect().right, 1);
+      });
+
+      it(`takes no room while it has nothing to say, and stands off the header by the page's own padding once it does, in ${layout}`, () => {
+        at([...active]);
+        expect(staleLine().getBoundingClientRect().height).withContext('nothing marked').toBe(0);
+
+        staleLine().classList.add('stale-line-shown');
+
+        expect(getComputedStyle(staleLine()).paddingTop).toBe(getComputedStyle(page()).paddingTop);
+        expect(getComputedStyle(staleLine()).paddingBottom).toBe('0px');
+      });
+    }
   });
 
   it('docks the sidebar on desktop and opens no modal drawer', () => {

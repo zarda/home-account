@@ -7,7 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { InsightsService } from '../../../core/services/insights.service';
 import { InsightSnapshotService } from '../../../core/services/insight-snapshot.service';
 import { NotificationService } from '../../../core/services/notification.service';
-import { PAGE_RELOAD } from '../../../core/services/page-reload';
+import { ClientGoneService } from '../../../core/services/client-gone.service';
 import { RecurringService } from '../../../core/services/recurring.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InsightCard, InsightSnapshot, SnapshotStaleness } from '../../../models';
@@ -74,7 +74,7 @@ export class InsightsTabComponent implements OnInit {
   private recurringService = inject(RecurringService);
   private dialog = inject(MatDialog);
   private destroyRef = inject(DestroyRef);
-  private reloadPage = inject(PAGE_RELOAD);
+  private client = inject(ClientGoneService);
 
   period = input.required<PeriodSelection>();
   currency = input.required<string>();
@@ -88,7 +88,13 @@ export class InsightsTabComponent implements OnInit {
    */
   readonly needsReload = this.insights.needsReload;
   /** False on a device: the app has no page to reload there, so the failed state says to open the app again. */
-  readonly canReload = this.reloadPage !== null;
+  readonly canReload = this.client.canReload;
+  /**
+   * True once the client has shut down, whatever the tab shows. Over cards
+   * that loaded before it, a refresh could only clear them, so the banner's
+   * button reloads the page instead, and is not drawn on a device (#638).
+   */
+  readonly clientGone = this.client.gone;
   readonly liveCards = this.insights.cards;
   readonly facts = this.insights.facts;
   readonly drillDownIds = this.insights.drillDownIds;
@@ -280,6 +286,6 @@ export class InsightsTabComponent implements OnInit {
 
   /** Reloads the page, which starts a new Firestore client. */
   reload(): void {
-    this.reloadPage?.();
+    this.client.reload();
   }
 }

@@ -5,6 +5,7 @@ import { ImportHistoryService, IMPORT_HISTORY_LIMIT } from './import-history.ser
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
 import { ImportHistory } from '../../models';
+import { expectHeldThroughALateStop } from './testing/held-read';
 
 describe('ImportHistoryService', () => {
   let service: ImportHistoryService;
@@ -424,6 +425,23 @@ describe('ImportHistoryService', () => {
       await service.restore(fromBackup());
 
       expect(mockFirestoreService.setDocument).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a read held through a late stop', () => {
+    it('keeps the import records, marks them stale and takes newer ones from a refresh', () => {
+      const told = expectHeldThroughALateStop<ImportHistory, ImportHistory[]>({
+        listener: mockFirestoreService.subscribeToCollection,
+        read: () => service.getImportHistory(),
+        first: [baseRecord({ id: 'import1' })],
+        newer: [baseRecord({ id: 'import2' }), baseRecord({ id: 'import1' })],
+        owner: 'ImportHistory',
+        words: 'import history',
+        shown: () => service.importHistory(),
+      });
+
+      expect(told.map(records => records.map(record => record.id))).withContext('what the page was told').toEqual([['import1'], ['import2', 'import1']]);
+      expect(service.importHistory().map(record => record.id)).withContext('the signal after the refresh').toEqual(['import2', 'import1']);
     });
   });
 });

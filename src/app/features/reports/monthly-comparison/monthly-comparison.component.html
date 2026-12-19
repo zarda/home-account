@@ -70,6 +70,13 @@
         <h2 mat-card-title id="monthly-details-title">{{ 'reports.monthlyDetails' | translate }}</h2>
       </mat-card-header>
       <mat-card-content>
+        @if (priorYearFailed()) {
+          <app-load-failed
+            class="prior-year-failed"
+            [message]="'reports.priorYearLoadFailed' | translate"
+            (retry)="retryPriorYear.emit()"
+          />
+        }
         <div class="table-container" [appScrollRegion]="'monthly-details-title'">
           <table mat-table [dataSource]="monthlyData()" class="monthly-table">
             <ng-container matColumnDef="month">

@@ -29,6 +29,7 @@ import { RecurringOccurrence, Transaction } from '../../../models';
 import { ChartDataTableComponent, ChartTableRow } from '../../../shared/components/chart-data-table/chart-data-table.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
+import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
@@ -56,6 +57,7 @@ export type ForecastHorizon = 30 | 60 | 90;
     MatCardModule,
     EmptyStateComponent,
     LoadFailedComponent,
+    LoadingSpinnerComponent,
     TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -94,6 +96,14 @@ export class ForecastComponent implements OnInit, OnDestroy {
   readonly horizon = signal<ForecastHorizon>(30);
   readonly horizons: ForecastHorizon[] = [30, 60, 90];
   private occurrences = signal<RecurringOccurrence[]>([]);
+
+  /**
+   * The horizon the occurrences held were read for, which is the one the
+   * chart, its table and the projected net are drawn over. It follows the
+   * horizon chosen only once that horizon's read answers: the old occurrences
+   * spread over the new window would be a figure for neither.
+   */
+  private readonly drawnHorizon = signal<ForecastHorizon>(30);
   private occurrenceSub: Subscription | null = null;
 
   /**
@@ -102,6 +112,14 @@ export class ForecastComponent implements OnInit, OnDestroy {
    * state and of a projection that would add up to zero.
    */
   readonly loadFailed = signal(false);
+
+  /**
+   * Whether the tab's first read, or one a Retry opened, is still out (#639):
+   * the tab names what is loading in place of the empty state and of a chart
+   * with nothing projected. A horizon change does not raise it, since the
+   * spinner would take the place of the toggle just pressed and drop focus.
+   */
+  readonly isLoading = signal(false);
 
   chartType = 'line' as const;
 
@@ -113,7 +131,7 @@ export class ForecastComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.subscribeOccurrences();
+    this.subscribeOccurrences({ loading: true });
   }
 
   ngOnDestroy(): void {
@@ -128,7 +146,7 @@ export class ForecastComponent implements OnInit, OnDestroy {
   setHorizon(days: ForecastHorizon): void {
     if (this.horizon() === days) return;
     this.horizon.set(days);
-    this.subscribeOccurrences();
+    this.subscribeOccurrences({ changed: true });
   }
 
   /**
@@ -140,43 +158,60 @@ export class ForecastComponent implements OnInit, OnDestroy {
    * whether the stop was a failure (lastStopFailed); one that came before
    * this window's first answer is owned up to, on a horizon change as on the
    * first load. `retried` marks the read a Retry opened, whose landing hands
-   * focus on.
+   * focus on. `loading` draws the loading state until the read answers or
+   * stops, a refusal included, so that no stop leaves the spinner behind.
+   * A stop before the answer that is no failure, a refusal or an abort,
+   * draws no failed state, so it puts the horizon chosen back on the one
+   * drawn: the toggle would otherwise name a window the chart is not of.
+   * `changed` marks the read a horizon change opened: its failure takes the
+   * toggle just pressed off the page with the chart, so focus dropped there
+   * is handed to the Retry, as after a retried read. The first read's
+   * failure follows no press, and moves no focus.
    */
-  private subscribeOccurrences(retried = false): void {
+  private subscribeOccurrences({ retried = false, loading = false, changed = false } = {}): void {
     let answered = false;
+    const horizon = this.horizon();
     this.occurrenceSub?.unsubscribe();
     this.loadFailed.set(false);
+    this.isLoading.set(loading);
     this.occurrenceSub = this.recurringService
-      .getNextOccurrences(this.horizon())
+      .getNextOccurrences(horizon)
       .subscribe({
         next: occurrences => {
           const first = !answered;
           answered = true;
           this.occurrences.set(occurrences);
+          this.drawnHorizon.set(horizon);
+          this.isLoading.set(false);
           if (first && retried) this.focusAfterRetry();
         },
         complete: () => {
-          this.loadFailed.set(!answered && !!this.recurringService.lastStopFailed);
-          if (!answered && retried) this.focusAfterRetry();
+          const failed = !answered && !!this.recurringService.lastStopFailed;
+          this.isLoading.set(false);
+          this.loadFailed.set(failed);
+          if (!answered && !failed) this.horizon.set(this.drawnHorizon());
+          if (!answered && (retried || (changed && failed))) this.focusAfterRetry();
         },
       });
   }
 
-  /** Runs the rules read again for the horizon shown, on a new listener. */
+  /** Runs the rules read again for the horizon chosen, on a new listener. */
   retry(): void {
-    this.subscribeOccurrences(true);
+    this.subscribeOccurrences({ retried: true, loading: true });
   }
 
   /**
    * Once the read a Retry opened has landed, focus, dropped as the Retry
    * left the page, goes to the chosen horizon; with no rule to project, to
    * the empty state's button where it has one; and to the Retry again if the
-   * read failed again. Focus the reader has put anywhere else stays there.
+   * read failed again. A horizon change whose read failed lands on the Retry
+   * the same way, its toggle gone. Focus the reader has put anywhere else
+   * stays there.
    */
   private focusAfterRetry(): void {
     focusWhenRendered(
       this.focus,
-      ['.horizon-toggle .mat-button-toggle-checked button', 'app-empty-state button', '.load-failed-retry'],
+      ['.horizon-toggle .mat-button-toggle-checked button', 'app-empty-state button', '.load-failed-landing'],
       { onlyIfDropped: true }
     );
   }
@@ -191,7 +226,7 @@ export class ForecastComponent implements OnInit, OnDestroy {
     const currency = this._currency();
     return buildForecastSeries({
       today: new Date(),
-      horizonDays: this.horizon(),
+      horizonDays: this.drawnHorizon(),
       periodStart: this._dateRange().start,
       actuals: this._transactions().map(t => ({
         date: toDate(t.date) ?? new Date(0),

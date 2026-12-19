@@ -1,10 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
+import { NO_ERRORS_SCHEMA, inject, signal } from '@angular/core';
 import { of, Subject, throwError } from 'rxjs';
 import { InsightsTabComponent } from './insights-tab.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { CategoryService } from '../../../core/services/category.service';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { ClientGoneService } from '../../../core/services/client-gone.service';
 import { FirestoreService } from '../../../core/services/firestore.service';
 import { PAGE_RELOAD } from '../../../core/services/page-reload';
 import { PwaService } from '../../../core/services/pwa.service';
@@ -414,12 +415,14 @@ describe('InsightsTabComponent, through its own template, its five feature child
   let snapshots: jasmine.SpyObj<InsightSnapshotService>;
   let stored: ReturnType<typeof signal<InsightSnapshot[]>>;
   let online: ReturnType<typeof signal<boolean>>;
-  let clientGone: ReturnType<typeof signal<boolean>>;
   let reload: jasmine.Spy;
 
   const el = () => fixture.nativeElement as HTMLElement;
   const text = (selector: string) => el().querySelector(selector)?.textContent?.trim() ?? null;
   const emptyState = () => el().querySelector('app-empty-state') as HTMLElement | null;
+
+  /** The client shuts down: the one flag FirestoreService hands on and every failed state reads. */
+  const clientGoes = () => TestBed.inject(ClientGoneService).mark();
 
   const windowPeriod: PeriodSelection = {
     option: 'lastMonth',
@@ -441,7 +444,6 @@ describe('InsightsTabComponent, through its own template, its five feature child
     sessionStorage.clear();
     stored = signal<InsightSnapshot[]>([]);
     online = signal(true);
-    clientGone = signal(false);
     reload = jasmine.createSpy('reload');
 
     transactions = jasmine.createSpyObj<TransactionService>('TransactionService', ['getTransactionsInRange']);
@@ -463,7 +465,7 @@ describe('InsightsTabComponent, through its own template, its five feature child
         { provide: TransactionService, useValue: transactions },
         { provide: AuthService, useValue: { currentUser: signal(createUser()) } },
         { provide: PwaService, useValue: { isOnline: online } },
-        { provide: FirestoreService, useValue: { clientGone } },
+        { provide: FirestoreService, useFactory: () => ({ clientGone: inject(ClientGoneService).gone }) },
         { provide: PAGE_RELOAD, useValue: reload },
         { provide: InsightSnapshotService, useValue: snapshots },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
@@ -559,12 +561,12 @@ describe('InsightsTabComponent, through its own template, its five feature child
     });
 
     it('offers a reload in place of a retry once the client has shut down, since no read on this page can answer', () => {
-      clientGone.set(true);
+      clientGoes();
       renderFailed();
       const refreshed = spyOn(component, 'refresh');
 
       expect(alert()?.textContent?.trim()).toBe('insights.clientGoneTitle');
-      expect(actionWords()).toBe('insights.reload');
+      expect(actionWords()).toBe('common.reloadPage');
 
       action()!.click();
 
@@ -572,24 +574,42 @@ describe('InsightsTabComponent, through its own template, its five feature child
       expect(refreshed).not.toHaveBeenCalled();
     });
 
-    it('lands there from the banner\'s refresh on a tab that had loaded before the shutdown', () => {
+    it('turns the banner\'s refresh into a reload on a tab that had loaded before the shutdown, since a refresh would only clear its cards', () => {
       render(historyRows());
       expect(el().querySelector('.window-banner')).not.toBeNull();
-      clientGone.set(true);
+      const refreshed = spyOn(component, 'refresh');
+      clientGoes();
+      fixture.detectChanges();
       transactions.getTransactionsInRange.calls.reset();
 
-      (el().querySelector('.refresh-button') as HTMLButtonElement).click();
+      const button = el().querySelector('.window-banner .refresh-button') as HTMLButtonElement;
+      expect(button.getAttribute('aria-label')).toBe('common.reloadPage');
+      button.click();
       fixture.detectChanges();
 
-      expect(el().querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
-      expect(alert()?.textContent?.trim()).toBe('insights.clientGoneTitle');
-      expect(actionWords()).toBe('insights.reload');
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(refreshed).not.toHaveBeenCalled();
       expect(transactions.getTransactionsInRange).not.toHaveBeenCalled();
+      expect(el().querySelector('.window-banner')).withContext('the banner and its cards, still shown').not.toBeNull();
+      expect(alert()).withContext('a failed state').toBeNull();
     });
+
+    for (const [locale, word] of [['en', 'Reload page'], ['ja', 'ページを再読み込み'], ['tc', '重新載入頁面']] as const) {
+      it(`names that reload in the catalog's words: ${locale}`, () => {
+        const translation = TestBed.inject(TranslationService) as unknown as TranslationStub;
+        translation.t = catalogTranslator(locale, { strict: true });
+        translation.currentLocale.set(locale);
+        render(historyRows());
+        clientGoes();
+        fixture.detectChanges();
+
+        expect(el().querySelector('.window-banner .refresh-button')?.getAttribute('aria-label')).toBe(word);
+      });
+    }
 
     it('lands there from a period change after the shutdown', () => {
       render(historyRows());
-      clientGone.set(true);
+      clientGoes();
       transactions.getTransactionsInRange.calls.reset();
 
       fixture.componentRef.setInput('period', {
@@ -624,7 +644,7 @@ describe('InsightsTabComponent, through its own template, its five feature child
       ['tc', '此頁面與你資料的連線已中斷。請重新載入以繼續。', '重新載入頁面'],
     ] as const) {
       it(`reads in the catalog's words once the client has shut down: ${locale}`, () => {
-        clientGone.set(true);
+        clientGoes();
         renderFailed(locale);
 
         expect(alert()?.textContent?.trim()).toBe(sentence);
@@ -645,13 +665,24 @@ describe('InsightsTabComponent, through its own template, its five feature child
         expect(refreshed).toHaveBeenCalledTimes(1);
       });
 
+      it('draws no button in the banner of a tab that had loaded before the shutdown, and keeps its cards', () => {
+        render(historyRows());
+        expect(el().querySelector('.window-banner .refresh-button')).withContext('the refresh, while the client runs').not.toBeNull();
+
+        clientGoes();
+        fixture.detectChanges();
+
+        expect(el().querySelector('.window-banner')).not.toBeNull();
+        expect(el().querySelector('.window-banner button')).toBeNull();
+      });
+
       for (const [locale, sentence] of [
         ['en', 'This page lost its connection to your data. Close the app and open it again.'],
         ['ja', 'このページとデータの接続が切れました。アプリを閉じて、もう一度開いてください。'],
         ['tc', '此頁面與你資料的連線已中斷。請關閉應用程式後再重新開啟。'],
       ] as const) {
         it(`draws no action once the client has shut down, and says to open the app again: ${locale}`, () => {
-          clientGone.set(true);
+          clientGoes();
           renderFailed(locale);
 
           expect(alert()?.textContent?.trim()).toBe(sentence);

@@ -373,15 +373,23 @@ describe('InsightChipsService', () => {
       }
     });
 
-    it('finds no chips once a read that found some fails in a way other than a shutdown or a refusal', () => {
+    it('keeps the chips of a read that answered whatever error then reaches it, a late failure being held under the stale mark', () => {
       const read = open();
       read.next([...baselineFor('food'), expense(100, 'food', currentDate)]);
-      expect(service.chips().length).toBe(1);
+      const found = service.chips();
+      expect(found.length).withContext('the chips the read found').toBe(1);
 
       read.error(failure('unavailable'));
 
-      expect(service.chips()).toEqual([]);
-      expect(service.isLoading()).toBeFalse();
+      expect(service.chips()).withContext('the chips shown').toEqual(found);
+      expect(service.isLoading()).withContext('loading').toBeFalse();
+    });
+
+    it('finds no chips, and stops loading, when its read fails before it answered', () => {
+      open().error(failure('unavailable'));
+
+      expect(service.chips()).withContext('the chips shown').toEqual([]);
+      expect(service.isLoading()).withContext('loading').toBeFalse();
     });
   });
 });

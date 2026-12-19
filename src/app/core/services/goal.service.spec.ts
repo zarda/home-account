@@ -10,6 +10,7 @@ import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/c
 import { failingListener } from './testing/failing-listener';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { Goal } from '../../models';
+import { expectHeldThroughALateStop } from './testing/held-read';
 
 silenceFirebaseWarnings();
 
@@ -120,12 +121,12 @@ describe('GoalService', () => {
     }
 
     for (const code of STOPS) {
-      it(`a listener that fails completes quietly: ${code}`, async () => {
-        const live = failingListener(mockGoals);
+      it(`a listener that fails ${code === 'unavailable' ? 'before' : 'after'} its answer completes quietly: ${code}`, async () => {
+        const live = code === 'unavailable' ? failingListener<Goal>() : failingListener(mockGoals);
         mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
         const heard = subscribe();
         const shown = service.goals();
-        expect(shown).withContext('the goals shown').toEqual(mockGoals);
+        expect(shown).withContext('the goals shown').toEqual(code === 'unavailable' ? [] : mockGoals);
 
         const error = failure(code);
         live.fail(error);
@@ -161,7 +162,7 @@ describe('GoalService', () => {
 
     for (const [code, failed] of [['unavailable', true], ['aborted', false], ['permission-denied', false]] as const) {
       it(`says, inside the subscriber's own complete, whether the stop was a failure: ${code}`, () => {
-        const live = failingListener(mockGoals);
+        const live = failed ? failingListener<Goal>() : failingListener(mockGoals);
         mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
         const read: boolean[] = [];
         service.getGoals().subscribe({ complete: () => read.push(service.lastStopFailed) });
@@ -176,7 +177,7 @@ describe('GoalService', () => {
     }
 
     it('lets each of two callers read its own stop: the first a failure, the second an abort', () => {
-      const first = failingListener(mockGoals);
+      const first = failingListener<Goal>();
       const second = failingListener(mockGoals);
       mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
       const read: { first: boolean[]; second: boolean[] } = { first: [], second: [] };
@@ -503,6 +504,24 @@ describe('GoalService', () => {
       TestBed.inject(ApplicationRef).tick();
 
       expect(service.goals()).toEqual([]);
+    });
+  });
+
+  describe('a read held through a late stop', () => {
+    it('keeps the goals, marks them stale and takes newer ones from a refresh', () => {
+      const told = expectHeldThroughALateStop<Goal, Goal[]>({
+        listener: mockFirestoreService.subscribeToCollection,
+        read: () => service.getGoals(),
+        first: mockGoals,
+        newer: [...mockGoals, { ...mockGoals[0], id: 'g2', name: 'Holiday' }],
+        owner: 'Goals',
+        words: 'goals',
+        shown: () => service.goals(),
+      });
+
+      expect(told.map(goals => goals.map(goal => goal.id))).withContext('what the page was told').toEqual([['g1'], ['g1', 'g2']]);
+      expect(service.goals().map(goal => goal.id)).withContext('the signal after the refresh').toEqual(['g1', 'g2']);
+      expect(service.isLoading()).withContext('isLoading').toBeFalse();
     });
   });
 });

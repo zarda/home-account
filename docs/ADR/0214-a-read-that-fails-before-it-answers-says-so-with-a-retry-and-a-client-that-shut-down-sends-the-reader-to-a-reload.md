@@ -343,17 +343,34 @@ IndexedDB deleted.
   line
   ([0215](0215-the-shell-says-offline-once-and-a-save-that-waits-says-so-and-may-be-closed.md))
   covers the common cause and nothing covers the rest.
+  *Closed by
+  [0252](0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md):
+  a read that fails after it answered is held open under a mark, and the
+  shell says once that what is shown may be out of date, with a Refresh. A
+  shared list filled by another door is still shown as it is.*
 - **Retry, not Reload, outside Patterns.** On a gone client every other
   page's failed state offers *Retry*, which fails again at once. Only the
   Patterns tab knows to offer *Reload page*, and nothing in the shell says
   that a reload is needed.
+  *Closed by
+  [0251](0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md):
+  every failed state reads whether the client is gone, and offers *Reload
+  page*, or on a device says to open the app again.*
 - **Upcoming Bills, Budget Progress and the goals AI Insights reads** have
   no failed state. Over a rules read that failed before it answered,
   Upcoming Bills shows its empty state; over a budgets read, Budget
   Progress is not drawn; over a goals read, AI Insights is grounded on no
   goals. The dashboard has no goal card of its own. None is in #564.
+  *Closed by
+  [0253](0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md):
+  the two cards say their read failed, with a Retry, and AI Insights
+  says which of the goals and the budgets its summary leaves out.*
 - **Forecast has no loading state.** Between *Retry* and the answer it
   shows its empty state or the projection it had.
+  *Closed by
+  [0253](0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md):
+  the tab names what it is loading on its first read and after a Retry,
+  and a horizon change keeps the old horizon's figures until the answer.*
 - **A refusal or an abort on a period change** leaves the period left's
   rows under the new label on Reports and the dashboard, as 0204 decided
   for a stop that is no failure.
@@ -364,9 +381,18 @@ IndexedDB deleted.
 - **A load on a gone client clears the Patterns tab's cards.** Only a tab
   that is asked for nothing new keeps them.
 - **One-shot reads and writes on a gone client are not guarded.**
+  *Narrowed by
+  [0251](0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md):
+  `getPage` and `countDocuments` refuse at once there; the other one-shot
+  reads and every write are still not guarded.*
 - **The pass-over is still written twice.** The dashboard's
   `keepsWhatItShowed` tests a refusal or `aborted` in its own words beside
   `readFailed`.
+  *Closed by
+  [0252](0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md):
+  a late failure is held before it reaches the page, so the dashboard's
+  two reads keep what they showed on any stop after an answer, and
+  `keepsWhatItShowed` is gone.*
 - **Not driven in a browser:** the category manager's failed state, whose
   categories the shell has already loaded; a real listener failing with a
   code that is no refusal; the device's sentence; and what a screen reader

@@ -11,6 +11,7 @@ import { AuthService } from './auth.service';
 import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
 import { failingListener } from './testing/failing-listener';
 import { SavedSearch } from '../../models';
+import { expectHeldThroughALateStop } from './testing/held-read';
 
 const PATH = 'users/user123/savedSearches';
 
@@ -162,11 +163,13 @@ describe('SearchHistoryService', () => {
     });
 
     for (const code of ['unavailable', 'aborted', 'permission-denied']) {
-      it(`a listener that fails completes quietly: ${code}`, async () => {
-        const live = failingListener([
-          entry('s1', 'coffee', { pinned: true, label: 'Coffee runs' }),
-          entry('s2', 'gym', {}, 1),
-        ]);
+      it(`a listener that fails ${code === 'unavailable' ? 'before' : 'after'} its answer completes quietly: ${code}`, async () => {
+        const live = code === 'unavailable'
+          ? failingListener<SavedSearch>()
+          : failingListener([
+            entry('s1', 'coffee', { pinned: true, label: 'Coffee runs' }),
+            entry('s2', 'gym', {}, 1),
+          ]);
         mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
         const heard = {
           next: jasmine.createSpy('next'),
@@ -187,7 +190,9 @@ describe('SearchHistoryService', () => {
         expect(zoneErrors).withContext('NgZone.onError').toEqual([]);
         expect(service.savedSearches()).withContext('the saved searches shown').toBe(saved);
         expect(service.recentSearches()).withContext('the recent searches shown').toBe(recent);
-        expect(recent.map(s => s.id)).withContext('the recent searches read').toEqual(['s2']);
+        expect(recent.map(s => s.id))
+          .withContext('the recent searches read')
+          .toEqual(code === 'unavailable' ? [] : ['s2']);
         expect(consoleLines(warnings, '[SearchHistory]'))
           .withContext(code === 'unavailable' ? 'one warning, with the error' : 'not a word')
           .toEqual(code === 'unavailable' ? [[STOPPED_LINE, error]] : []);
@@ -458,6 +463,23 @@ describe('SearchHistoryService', () => {
       await service.restore(fromBackup());
 
       expect(mockFirestoreService.setDocument).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a read held through a late stop', () => {
+    it('keeps the saved searches, marks them stale and takes newer ones from a refresh', () => {
+      const told = expectHeldThroughALateStop<SavedSearch, SavedSearch[]>({
+        listener: mockFirestoreService.subscribeToCollection,
+        read: () => service.loadSearches(),
+        first: [entry('s1', 'coffee', { pinned: true })],
+        newer: [entry('s2', 'rent', { pinned: true }), entry('s1', 'coffee', { pinned: true }, 1)],
+        owner: 'SearchHistory',
+        words: 'saved searches',
+        shown: () => service.savedSearches(),
+      });
+
+      expect(told.map(searches => searches.map(search => search.id))).withContext('what the page was told').toEqual([['s1'], ['s2', 's1']]);
+      expect(service.savedSearches().map(search => search.id)).withContext('the signal after the refresh').toEqual(['s2', 's1']);
     });
   });
 });

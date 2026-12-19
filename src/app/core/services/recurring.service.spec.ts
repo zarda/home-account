@@ -29,6 +29,8 @@ import {
   Transaction,
   UpcomingSchedule
 } from '../../models';
+import { expectHeldThroughALateStop } from './testing/held-read';
+import { StaleReadsService } from './stale-reads.service';
 
 silenceFirebaseWarnings();
 
@@ -373,13 +375,17 @@ describe('RecurringService', () => {
     });
 
     for (const code of ['unavailable', 'aborted', 'permission-denied']) {
-      it(`a listener that fails completes quietly: ${code}`, async () => {
-        const live = failingListener([createRecurring({ id: 'rent' }), createRecurring({ id: 'gym' })]);
+      it(`a listener that fails ${code === 'unavailable' ? 'before' : 'after'} its answer completes quietly: ${code}`, async () => {
+        const live = code === 'unavailable'
+          ? failingListener<RecurringTransaction>()
+          : failingListener([createRecurring({ id: 'rent' }), createRecurring({ id: 'gym' })]);
         mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
         const heard = ear();
         service.getRecurring().subscribe(heard);
         const shown = service.recurringTransactions();
-        expect(shown.map(r => r.id)).withContext('the rules shown').toEqual(['rent', 'gym']);
+        expect(shown.map(r => r.id))
+          .withContext('the rules shown')
+          .toEqual(code === 'unavailable' ? [] : ['rent', 'gym']);
 
         const error = failure(code);
         live.fail(error);
@@ -397,9 +403,9 @@ describe('RecurringService', () => {
       });
     }
 
-    it('ends the occurrences and the upcoming schedule read on it quietly too', async () => {
-      const forOccurrences = failingListener([createRecurring({ id: 'rent' })]);
-      const forSchedule = failingListener([createRecurring({ id: 'rent' })]);
+    it('ends the occurrences and the upcoming schedule read on it quietly too, when it fails before its answer', async () => {
+      const forOccurrences = failingListener<RecurringTransaction>();
+      const forSchedule = failingListener<RecurringTransaction>();
       mockFirestoreService.subscribeToCollection.and.returnValues(forOccurrences.stream, forSchedule.stream);
       const occurrences = ear();
       const schedule = ear();
@@ -421,9 +427,66 @@ describe('RecurringService', () => {
         .toEqual([[STOPPED_LINE, error], [STOPPED_LINE, error]]);
     });
 
+    it('keeps the occurrences and the upcoming schedule open through a late unavailable on the rules read, and both take what a refresh brings', async () => {
+      const soon = (id: string) => createRecurring({
+        id,
+        frequency: { type: 'daily', interval: 1 },
+        nextOccurrence: Timestamp.fromDate(new Date(Date.now() + DAY)),
+      });
+      const ruleIds = (occurrences: RecurringOccurrence[]) => [...new Set(occurrences.map(occurrence => occurrence.recurringId))].sort();
+      const forOccurrences = failingListener([soon('rent')]);
+      const forSchedule = failingListener([soon('rent')]);
+      const occurrencesAgain = failingListener<RecurringTransaction>();
+      const scheduleAgain = failingListener<RecurringTransaction>();
+      mockFirestoreService.subscribeToCollection.and.returnValues(
+        forOccurrences.stream, forSchedule.stream, occurrencesAgain.stream, scheduleAgain.stream);
+      const stale = TestBed.inject(StaleReadsService);
+      const occurrences = ear();
+      const schedule = ear();
+      const subscriptions = [
+        service.getNextOccurrences(5).subscribe(occurrences),
+        service.getUpcomingSchedule(5).subscribe(schedule),
+      ];
+      expect(ruleIds(occurrences.next.calls.mostRecent().args[0])).withContext('the occurrences before the stop').toEqual(['rent']);
+      expect(ruleIds(schedule.next.calls.mostRecent().args[0].occurrences)).withContext('the schedule before the stop').toEqual(['rent']);
+
+      const error = failure('unavailable');
+      forOccurrences.fail(error);
+      forSchedule.fail(error);
+      await settle();
+
+      expect(forOccurrences.inAngularZone.concat(forSchedule.inAngularZone)).withContext('the failures ran in the Angular zone').toEqual([true, true]);
+      for (const [name, heard] of [['occurrences', occurrences], ['schedule', schedule]] as const) {
+        expect(heard.error).withContext(`the error reached the ${name}`).not.toHaveBeenCalled();
+        expect(heard.complete).withContext(`the ${name} completed`).not.toHaveBeenCalled();
+        expect(heard.next).withContext(`answers the ${name} heard before the refresh`).toHaveBeenCalledTimes(1);
+      }
+      expect(subscriptions.map(subscription => subscription.closed)).withContext('the streams closed').toEqual([false, false]);
+      expect(zoneErrors).withContext('NgZone.onError').toEqual([]);
+      expect(stale.stale()).withContext('marked after the stop').toBeTrue();
+      expect(consoleLines(warnings, '[Recurring]'))
+        .withContext('one warning for each read, with the error')
+        .toEqual([[STOPPED_LINE, error], [STOPPED_LINE, error]]);
+
+      stale.refresh();
+      occurrencesAgain.emit([soon('rent'), soon('gym')]);
+      scheduleAgain.emit([soon('rent'), soon('gym')]);
+
+      expect(mockFirestoreService.subscribeToCollection).withContext('listeners opened').toHaveBeenCalledTimes(4);
+      expect(ruleIds(occurrences.next.calls.mostRecent().args[0])).withContext('the occurrences after the refresh').toEqual(['gym', 'rent']);
+      expect(ruleIds(schedule.next.calls.mostRecent().args[0].occurrences)).withContext('the schedule after the refresh').toEqual(['gym', 'rent']);
+      expect(occurrences.complete).withContext('the occurrences completed by the end').not.toHaveBeenCalled();
+      expect(schedule.complete).withContext('the schedule completed by the end').not.toHaveBeenCalled();
+      expect(stale.stale()).withContext('marked after both answered').toBeFalse();
+      expect(zoneErrors).withContext('NgZone.onError by the end').toEqual([]);
+      subscriptions.forEach(subscription => subscription.unsubscribe());
+    });
+
     for (const [code, failed] of [['unavailable', true], ['aborted', false], ['permission-denied', false]] as const) {
       it(`says, inside the subscriber's own complete, whether the stop was a failure: ${code}`, () => {
-        const live = failingListener([createRecurring({ id: 'rent' })]);
+        const live = failed
+          ? failingListener<RecurringTransaction>()
+          : failingListener([createRecurring({ id: 'rent' })]);
         mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
         const read: boolean[] = [];
         service.getRecurring().subscribe({ complete: () => read.push(service.lastStopFailed) });
@@ -438,7 +501,7 @@ describe('RecurringService', () => {
     }
 
     it('lets each of two callers read its own stop: the first a failure, the second an abort', () => {
-      const first = failingListener([createRecurring({ id: 'rent' })]);
+      const first = failingListener<RecurringTransaction>();
       const second = failingListener([createRecurring({ id: 'rent' })]);
       mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
       const read: { first: boolean[]; second: boolean[] } = { first: [], second: [] };
@@ -3089,6 +3152,23 @@ describe('RecurringService', () => {
       expect(result).toEqual([{ id: 'r1' }] as unknown as RecurringTransaction[]);
       expect(mockFirestoreService.getCollectionFromServer).toHaveBeenCalledWith(path, options);
       expect(mockFirestoreService.getCollection).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a read held through a late stop', () => {
+    it('keeps the rules, marks them stale and takes newer ones from a refresh', () => {
+      const told = expectHeldThroughALateStop<RecurringTransaction, RecurringTransaction[]>({
+        listener: mockFirestoreService.subscribeToCollection,
+        read: () => service.getRecurring(),
+        first: [createRecurring({ id: 'rent' })],
+        newer: [createRecurring({ id: 'rent' }), createRecurring({ id: 'gym' })],
+        owner: 'Recurring',
+        words: 'recurring rules',
+        shown: () => service.recurringTransactions(),
+      });
+
+      expect(told.map(rules => rules.map(rule => rule.id))).withContext('what the page was told').toEqual([['rent'], ['rent', 'gym']]);
+      expect(service.recurringTransactions().map(rule => rule.id)).withContext('the signal after the refresh').toEqual(['rent', 'gym']);
     });
   });
 });

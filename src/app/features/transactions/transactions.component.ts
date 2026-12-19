@@ -27,6 +27,7 @@ import { TransactionService, TransactionMutation } from '../../core/services/tra
 import { TransactionWindowService, WindowSortDirection } from '../../core/services/transaction-window.service';
 import { PeriodTotalsService } from '../../core/services/period-totals.service';
 import { AuthService } from '../../core/services/auth.service';
+import { ClientGoneService } from '../../core/services/client-gone.service';
 import { CategoryService } from '../../core/services/category.service';
 import { CurrencyService } from '../../core/services/currency.service';
 import { DateFormatService } from '../../core/services/date-format.service';
@@ -109,6 +110,13 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   private transactionService = inject(TransactionService);
   readonly windowSource = inject(TransactionWindowService);
   readonly periodTotals = inject(PeriodTotalsService);
+  /**
+   * Whether the Firestore client has shut down, and the reload that helps
+   * then (#638): the totals' failed line offers it in place of a retry, and
+   * in the native app says to open the app again. The list's failed rows
+   * ask for the same reload through its `reloadPage`.
+   */
+  readonly client = inject(ClientGoneService);
   private authService = inject(AuthService);
   private categoryService = inject(CategoryService);
   private currencyService = inject(CurrencyService);

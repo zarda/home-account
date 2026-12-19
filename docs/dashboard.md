@@ -150,7 +150,7 @@ hold on the mixin's `visibility: hidden`, for both components.
 | Upcoming Bills | `app-upcoming-bills` | The 14-day window's occurrences and the count of those behind its floor (`getUpcomingSchedule`), live-converted to the base currency |
 | Spending by Category | `app-spending-chart` | `categoryTotals` — the selected period's expenses folded by category through the shared `groupExpensesByCategoryWithCounts`, in base currency: largest first, each total rounded to the cent, and an exact tie ordered by category id rather than by which row the listener delivered first ([ADR 0171](ADR/0171-second-copies-fold-into-one-copy-of-each-helper.md)). The Reports page's Categories tab ranks its selected side by the same rule, so a tie reads the same on both pages ([ADR 0176](ADR/0176-every-category-list-breaks-a-tie-by-id-over-cent-rounded-totals.md)) |
 | AI Insights | `app-ai-summary` | The selected period's transactions, the previous period's totals and per-category breakdown, a trailing historical window sized by the account's RAG tier, active budgets and goals |
-| Budget Progress | `app-budget-progress` | `activeBudgets()` — and only while at least one exists; an account with no active budget never sees this card, arranged or not |
+| Budget Progress | `app-budget-progress` | `activeBudgets()` — and only while at least one exists, or while the budgets are [not read](#failed-and-not-read); an account with no active budget never sees this card, arranged or not |
 
 Each stream is open only while something on the page reads it:
 
@@ -158,7 +158,8 @@ Each stream is open only while something on the page reads it:
 |---|---|---|
 | The recent rows (`getRecentTransactions(5)`) | Once, by a constructor effect, while Recent Transactions is not hidden | When the card is hidden; its rows are cleared |
 | The upcoming window (`getUpcomingSchedule`) | Once, by a constructor effect, while Upcoming Bills is not hidden or the weekly recap is on | When neither holds; the schedule is cleared |
-| Budgets (`getBudgets()`) | Once, in `ngOnInit()` | Never, while the page is open |
+| Budgets (`getBudgets()`) | In `ngOnInit()`, and again by a *Retry* while the read stands failed | Never, while the page is open; a *Retry* closes the listener it replaces |
+| Goals (`getGoals()`) | The same | The same |
 | AI Insights' trailing window (`getExpensesInRange`) | For each period, while the card is shown on a RAG tier with a window | See [What a hidden card skips](#what-a-hidden-card-skips) |
 
 Neither the recent rows nor the upcoming window follows the selected
@@ -201,43 +202,62 @@ stop straight after their listener, call `listenerStopped` (*Categories*,
 *Goals*, *Recurring*) and answer an empty stream, so the read ends for every
 page as a completion and the dashboard subscribes the three with no error
 path of its own. The budgets and the recent rows are the page's alone:
-budgets passes `listenerStopped('Dashboard', …)` as its error callback, and
-the recent rows' callback calls it and then latches a failure that came
-before the read's first answer
+each callback calls `listenerStopped('Dashboard', …)` and then latches a
+failure that came before the read's first answer
 ([below](#a-read-that-fails-before-it-answers-says-so))
 ([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)).
 
 Without that, RxJS rethrew the failure from a timer in the Angular zone,
 where AngularFire runs every listener callback, and it reached the global
 error handler: a console error per read and the Error snackbar. A stopped
-read is closed. Budgets, goals and the categories are not opened again while
-the page is open. The recent rows open again only once `recentWanted` has
-closed and opened again. The upcoming window opens again once
-`upcomingWanted` has, or when a `?bill` link's server read lists a rule the
-shown window lacks ([step 4](#links-from-a-notification-bill-and-recap))
+read is closed. The categories are not opened again while the page is
+open; the budgets, the goals, the recent rows and the upcoming window are
+opened again by a *Retry* while they stand failed
+([below](#a-read-that-fails-before-it-answers-says-so)). The recent rows
+also open again once `recentWanted` has closed and opened again, and the
+upcoming window once `upcomingWanted` has, or when a `?bill` link's server
+read lists a rule the shown window lacks
+([step 4](#links-from-a-notification-bill-and-recap))
 ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)).
+
+**A failure after an answer no longer stops the read.** All of that is
+what happens to a stop before the first answer, a refusal or an abort.
+Every one of the page's reads is held by its service
+(`StaleReadsService.hold`): a failure after the read answered keeps the
+subscription open, marks the read, and is said once by the shell's line,
+*Some of what's shown may be out of date.*, with **Refresh**, which opens
+the listener again and brings the cards up to date on the same
+subscription. The one console line for it names the service that holds the
+read, `[Budgets]`, `[Transactions]`, `[Goals]`, `[Recurring]` or
+`[Categories]`, not `[Dashboard]`
+([page-states.md](page-states.md#stale),
+[ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
 
 **The period reads keep what they showed once they have answered.** The
 previous period's read and the AI baseline's read each keep an `answered`
-flag: one that answered and then stops on `aborted` or a refusal
-(`keepsWhatItShowed`) keeps what it published, so the summary keeps its *vs
-previous period* figures and AI Insights the baseline it was grounded on.
-One that stops before its first answer clears them, since a period change
-opens a new read without clearing them and until it answers they belong to
-the period left, and any other failure clears them too. The period's own
-window read touches no figure when it fails and lowers the spinner whatever
-the code; a failure before its first answer is owned up to, as the next
-section says. The insight chips above the transactions list, Spending
-Patterns' window read and Monthly Comparison's prior-year read take the same
-rule ([insights.md](insights.md#when-the-tabs-read-stops), ADR 0204).
+flag, and one that answered keeps what it published whatever stops it
+later: a refusal or an abort arrives and is let go, and any other failure
+is held under the stale mark and never arrives. So the summary keeps its
+*vs previous period* figures and AI Insights the baseline it was grounded
+on. One that stops before its first answer clears them, since a period
+change opens a new read without clearing them and until it answers they
+belong to the period left. The period's own window read touches no figure
+when it fails and lowers the spinner whatever the code; a failure before
+its first answer is owned up to, as the next section says. The insight
+chips above the transactions list and Spending Patterns' window read take
+the same rule ([insights.md](insights.md#when-the-tabs-read-stops)), and
+Monthly Comparison's prior-year read says when it failed before it
+answered ([page-states.md](page-states.md#every-surface-and-its-failed-sentence)).
 
 ### A read that fails before it answers says so
 
 Keeping what was shown is right only for a read that had shown something.
-Two of the page's reads own up to a failure that comes before their first
-answer, each with the shared failed state `app-load-failed`, a sentence in
+Five of the page's reads own up to a failure that comes before their first
+answer, the period's, the recent rows', the bills', the budgets' and the
+goals', each with the shared failed state `app-load-failed`, a sentence in
 an alert and a *Retry* ([page-states.md](page-states.md#failed),
-[ADR 0214](ADR/0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md)).
+[ADR 0214](ADR/0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md),
+[ADR 0253](ADR/0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md)).
 A failure is anything `readFailed` passes: every code but a refusal and
 `aborted`.
 
@@ -256,7 +276,7 @@ and *-100.0% vs previous period*. The page then:
   period, shows the page's spinner and no figure stands under the refetch
   bar;
 - draws Recent Transactions, Upcoming Bills and Budget Progress as they
-  are, since each reads for itself.
+  are, since each reads for itself and has a failed state of its own.
 
 A refusal or an `aborted` never sets it, nor does a stop after the period's
 own answer, and each load starts by clearing it.
@@ -268,28 +288,116 @@ own answer, and each load starts by clearing it.
 nothing read, *No transactions yet* is not something the page knows.
 Hiding the card clears the state with its rows.
 
-**The two Retry buttons.** The period's *Retry* (`retryPeriod()`) runs the
-period's reads again on new listeners and opens the recent read again too
-when that stands failed, so one press mends everything the page failed to
-read; a recent read that answered is left alone. The card's *Retry*
-(`retryRecent()`) opens the recent read alone.
+#### Failed and not read
+
+The bills, the budgets and the goals each feed more than a card: the
+weekly recap counts budgets on track and bills due, the iOS widget is
+published from the budgets and the window, and AI Insights is grounded on
+budgets and goals. An empty list that nobody read must not be counted as
+none by any of them, so the page keeps two facts for each read:
+
+| Fact | Signals | Up | Down |
+|---|---|---|---|
+| *failed* | `billsReadFailed`, `budgetsReadFailed`, `goalsReadFailed` | the read stopped, before it answered, on a failure | as each opening of the read starts, a *Retry*'s included |
+| *not read* | `billsNotRead`, `budgetsNotRead`, `goalsNotRead` | the read failed before it answered and nothing has answered since | on an answer; for the bills, also once the read is no longer wanted (the card hidden and the recap off) |
+
+*Not read* stays up while a *Retry* is out. With one flag, pressing
+*Retry* would bring back *Nothing scheduled* and publish an empty widget
+until the read answered.
+
+`BudgetService.budgets` and `GoalService.goals` are shared lists another
+page may have filled. For those two, *not read* also needs the list to be
+empty: any budget in the service's list, or any goal, is shown and
+described as it is, whatever became of this page's own read.
+
+A refusal or an `aborted` on a first load sets neither fact. **A read
+reopened over *not read* that stops unanswered stands failed again,
+whatever stopped it** (`stoppedFailed`): after a refusal the card keeps
+its failed state and its *Retry*, where letting the read go would draw
+*Nothing scheduled*, or take Budget Progress off the page, with no way
+back; after a shutdown the failed state offers *Reload page*.
+
+**Upcoming Bills** takes `loadFailed`, `loading` and `(retry)`. Failed
+(`billsNotRead` and `billsReadFailed`), it draws
+`dashboard.upcomingLoadFailed`, *Couldn't load upcoming bills*, with
+*Retry*, in place of its rows, its empty state and its note of older
+occurrences. With a *Retry* out (`billsNotRead` alone) it draws a small
+spinner, never the empty state. A `?bill` link that waited on the failed
+read lands once the *Retry* is answered. Hiding the card, with the recap
+off, clears both facts with the window.
+
+**Budget Progress** takes the same three. While the budgets are not read
+the card keeps its place in `arrangedCards()`, where an empty list would
+take it off the page, and draws `budget.loadFailed`, *Couldn't load
+budgets*, with *Retry*, under its heading and beside *Manage*, or the
+small spinner while a *Retry* is out. Hiding the card does not stop the
+budgets read: the banner, the recap and AI Insights still use it.
+
+**AI Insights** takes `goalsNotRead`, `budgetsNotRead`, `canRetryLeftOut`
+and `(retryLeftOut)`. It still writes its summary, over what was read, and
+heads it with a note, an `app-load-failed` with the class `left-out-note`:
+`ai.goalsLeftOut`, *Goals couldn't be loaded, so these insights leave them
+out.*, `ai.budgetsLeftOut` or `ai.goalsAndBudgetsLeftOut`. The note's
+*Retry* (`retryInsights()`) opens again only the goals and the budgets
+reads that stand failed; while they are out the sentence stays and the
+button does not. Nothing is said for an account that simply has no goals,
+where another page had filled the list, or under three rows. The page has
+no goal card, so the note is where a failed goals read shows.
+
+The summary's cache key carries what it leaves out (`leaves-nothing`,
+`leaves-goals`, `leaves-budgets`, `leaves-goalsAndBudgets`) and a
+fingerprint of each budget the prompt reads (id, category, limit, currency
+and name) beside the goals' and the transactions'. A partial summary is
+kept under a key of its own and never served once the missing read has
+answered, even with nothing, and one written before the budgets arrived is
+not served once they have. A cache hit that arrives while a generation is
+in flight lowers *Generating insights…*, which the superseded run no longer does.
+
+**The weekly recap** takes `budgetsNotRead` and `billsNotRead` and leaves
+that line out while it is up, a held *Retry* included
+([weekly-recap.md](weekly-recap.md)).
+
+**The widget is told only what was read.** The publishing effect returns
+early while `widgetHeld()` is true: the bills read has not answered, or
+the budgets read has not and no budget is held, and that read's card is
+not hidden. The hold stands from the page's opening, not from a failure:
+on a cold open the period's read can answer first, and a snapshot
+published then would say *no budgets* and *nothing scheduled* of lists
+nobody had read. The widget keeps its last figures through a pending read,
+a failure, a held *Retry* and a refusal alike. A hidden card is left out
+of the snapshot whatever its read did, so it holds nothing back and leaves
+the home screen at once ([widget.md](widget.md#when-it-is-written-and-deduplicated)).
+
+**The Retry buttons.** The period's *Retry* (`retryPeriod()`) runs the
+period's reads again on new listeners and opens again each of the recent
+rows', the bills', the budgets' and the goals' reads that stands failed,
+so one press mends everything the page failed to read; a read that
+answered is left alone. A card's own *Retry* (`retryRecent()`,
+`retryBills()`, `retryBudgets()`) opens its read alone.
 
 **Focus.** Once a retried read lands, focus that was dropped as *Retry*
 left the page is handed on through `focusWhenRendered` with
-`onlyIfDropped`. After the period's: to a control among the totals should
-they hold one, else to *Retry* if the read failed again, else to the chosen
-period in the selector, else to its picker button. After the card's: to
-the first row, else the empty state's button, else its *Retry* again.
+`onlyIfDropped`, and always back to `.load-failed-landing` when the read
+failed again:
+
+| After | First choice | Then |
+|---|---|---|
+| the period's *Retry* | a control among the totals, should they hold one | the chosen period in the selector, its picker button |
+| Recent Transactions' | the first row | the empty state's button |
+| Upcoming Bills' | the first row, unless a waiting bill link is about to take focus to its own row | the empty state's button |
+| Budget Progress's | *Manage* | with no budget, the card gone: the next card's menu in page order, else *Customize* |
+| the AI note's | the card's refresh button | the card's heading, while refresh is disabled over a summary being written again |
 
 **On a client that shut down** every new live read ends at once with
 `failed-precondition` (`FirestoreService.clientGone`), which `readFailed`
 passes. A period changed after a shutdown therefore shows the failed state,
-not a spinner; its *Retry* fails again until the page is reloaded.
+not a spinner, and every failed state on the page, the note included,
+offers *Reload page* in place of *Retry*; in the native app it says to
+close the app and open it again
+([page-states.md](page-states.md#a-client-that-shut-down),
+[ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md)).
 
-The budgets, goals, categories and upcoming reads have no failed state. A
-failure before their first answer leaves Budget Progress undrawn, as with
-no active budget, Upcoming Bills on its empty state, and AI Insights
-without the goals it is grounded on.
+The categories read has no failed state on this page.
 
 ## The Upcoming window's floor
 
@@ -886,12 +994,27 @@ A read that fails before it answers is held by `failed-reads.spec.ts`,
 zero, silence over `aborted` and `permission-denied`, the totals kept
 after an answer, the next period's failure not drawn over the period
 left, and each *Retry* with where it leaves focus, the Recent
-Transactions card's own among them
-([testing.md](testing.md#a-read-that-fails-at-its-listener)). On the
-emulators `failed-reads.smoke.spec.ts` reads the page on a terminated
-client, with no summary of zeros, chart or insights. In the browser,
-journey 142 in [e2e.md](e2e.md) read both failed states and both *Retry*
-buttons on 2026-12-06.
+Transactions card's own among them. Seven describes under it hold the
+rest: *in its Upcoming Bills card (#637)* and *in its Budget Progress
+card (#637)*, each in en, ja and tc with the spinner under a held
+*Retry*, the refused and the shut-down *Retry* and a hidden card; *on the
+period's Retry (#637)*; *in what it tells the weekly recap (#637)*; *in
+what it publishes to the widget (#637)*, from a cold open to a mend; *in
+its AI Insights card (#637)*; and *in what it tells of the goals read
+(#637)*
+([testing.md](testing.md#a-read-that-fails-at-its-listener)). The cards'
+own specs hold the inputs: *a read of the rules that failed*, *a read of
+the budgets that failed*, and `ai-summary.component.spec.ts`'s *what the
+summary leaves out (#637)* and *cacheKey, over what the summary leaves
+out (#637)*. `dashboard.component.spec.ts` holds *keeps the comparison of
+a read that answered whatever error then reaches it, a late failure being
+held under the stale mark*. On the emulators `failed-reads.smoke.spec.ts`
+reads the page on a terminated client, with no summary of zeros, chart or
+insights, and with *Reload page* where *Retry* stood. In the browser,
+journey 142 in [e2e.md](e2e.md) read the period's and the recent card's
+failed states and both *Retry* buttons on 2026-12-06; journeys 181, 182
+and 186 are this page's for the cards, a client that shut down and rows
+that went stale.
 
 ## Known gaps
 
@@ -932,19 +1055,24 @@ buttons on 2026-12-06.
   covers everything behind the floor, so the card cannot say which rule
   stalled — and the walk producing it re-runs on every emission of the
   schedule listener, not only when the window itself moves.
-- **A read that stops after it answered says nothing on the page.** The
-  cards keep what they last showed with nothing to say it may be stale, by
-  decision; only an unexpected code leaves a `[Dashboard]` (or
-  `[Categories]`, `[Goals]`, `[Recurring]`) line in the console. Offline,
-  the shell's line says so ([pwa.md](pwa.md#the-shells-offline-line)).
-- **Upcoming Bills and Budget Progress have no failed state.** A rules or
-  budgets read that fails before it answers leaves the card on its empty
-  state or undrawn, and a failed goals read leaves AI Insights without
-  goals; the page has no goal card (ADR 0214).
-- **After Firestore has shut down, Retry cannot mend the page.** A period
-  changed then shows the failed state at once, where it used to spin for
-  good, but its *Retry* fails again: only a reload brings a new client, and
-  only the Spending Patterns tab offers one (ADR 0214).
+- **A read that stops after it answered is said in the shell, not on the
+  card.** The cards keep what they last showed, and one line above the
+  page says some of it may be out of date; it does not say which card. A
+  refusal or an abort still says nothing
+  ([page-states.md](page-states.md#stale)).
+- **Upcoming Bills shows *Nothing scheduled* while its first read is
+  out.** The card's spinner covers a read reopened after a failure; before
+  the first answer it has no loading state (ADR 0253).
+- **The two cards' spinners are named generically.** Each passes
+  `app-loading-spinner` no message, so it is named `common.loading`.
+- **The budgets fingerprint can cost one AI generation on a cold load,**
+  when the period's rows arrive before the budgets: a summary is written,
+  and written again once they arrive.
+- **The *vs previous period* line leaves quietly** if that read never
+  answers: it has no failed state.
+- **After Firestore has shut down, only a reload mends the page.** Every
+  failed state offers one. Cards that still show what they had offer
+  nothing until a read of theirs is asked for again (ADR 0251).
 - **No case drives a refusal under an open page.** The emulator case shuts
   Firestore down; a sign-out under the page, and every code other than
   `aborted`, are held over fakes in the unit specs (ADR 0204).

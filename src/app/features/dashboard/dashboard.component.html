@@ -18,6 +18,8 @@
     [upcoming]="upcomingOccurrences()"
     [baseCurrency]="baseCurrency()"
     [categories]="categoriesMap()"
+    [budgetsNotRead]="budgetsNotRead()"
+    [billsNotRead]="billsNotRead()"
   />
 
   @if (showInitialSpinner()) {
@@ -63,6 +65,10 @@
                 [historicalExpenses]="historicalExpenses()"
                 [budgets]="activeBudgets()"
                 [goals]="activeGoals()"
+                [goalsNotRead]="goalsNotRead()"
+                [budgetsNotRead]="budgetsNotRead()"
+                [canRetryLeftOut]="insightsCanRetry()"
+                (retryLeftOut)="retryInsights()"
               >
                 @if (insightsHasContent()) {
                   <app-dashboard-card-menu
@@ -114,7 +120,10 @@
                 [net]="upcomingNet()"
                 [olderCount]="upcomingSchedule().olderCount"
                 [focusRuleId]="billInFocus()"
+                [loadFailed]="billsLoadFailed()"
+                [loading]="billsLoading()"
                 (ruleFocus)="onBillFocus($event)"
+                (retry)="retryBills()"
               >
                 <app-dashboard-card-menu
                   card-actions
@@ -129,6 +138,9 @@
                 class="area-budgets"
                 [budgets]="activeBudgets()"
                 [categories]="categoriesMap()"
+                [loadFailed]="budgetsLoadFailed()"
+                [loading]="budgetsLoading()"
+                (retry)="retryBudgets()"
               >
                 <app-dashboard-card-menu
                   card-actions

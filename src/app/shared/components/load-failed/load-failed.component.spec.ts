@@ -1,7 +1,18 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { LoadFailedComponent } from './load-failed.component';
+import { ClientGoneService } from '../../../core/services/client-gone.service';
+import { PAGE_RELOAD } from '../../../core/services/page-reload';
 import { type SupportedLocale, TranslationService } from '../../../core/services/translation.service';
-import { catalogTranslationStub, provideNoMotion } from '../../../core/services/testing';
+import { ThemeService } from '../../../core/services/theme.service';
+import {
+  AUDIT_SCHEMES,
+  catalogTranslationStub,
+  provideNoMotion,
+  runAxe,
+  standOnThePage,
+  summarizeViolations,
+  withScheme,
+} from '../../../core/services/testing';
 
 describe('LoadFailedComponent', () => {
   const SENTENCE = "Couldn't load your budgets";
@@ -21,11 +32,36 @@ describe('LoadFailedComponent', () => {
     return fixture;
   }
 
-  function configure(locale: SupportedLocale = 'en'): void {
+  let reload: jasmine.Spy;
+
+  /**
+   * The component in `locale`'s words over a double of the page reload, since
+   * a real one aborts the Karma run; `device` stands for the native app,
+   * where there is no reload at all.
+   */
+  function configure(locale: SupportedLocale = 'en', device = false): void {
+    reload = jasmine.createSpy('reload');
     TestBed.configureTestingModule({
       imports: [LoadFailedComponent],
-      providers: [provideNoMotion(), { provide: TranslationService, useValue: catalogTranslationStub(locale) }],
+      providers: [
+        provideNoMotion(),
+        { provide: TranslationService, useValue: catalogTranslationStub(locale) },
+        { provide: PAGE_RELOAD, useValue: device ? null : reload },
+      ],
     });
+  }
+
+  /** The client shuts down, as FirestoreService records it. */
+  function clientGoes(...shown: ComponentFixture<LoadFailedComponent>[]): void {
+    TestBed.inject(ClientGoneService).mark();
+    for (const fixture of shown) fixture.detectChanges();
+  }
+
+  /** The button's words without its icon's name. */
+  function wordsOf(button: HTMLElement): string | undefined {
+    const label = button.cloneNode(true) as HTMLElement;
+    label.querySelector('mat-icon')?.remove();
+    return label.textContent?.trim();
   }
 
   const host = (fixture: ComponentFixture<LoadFailedComponent>): HTMLElement => fixture.nativeElement;
@@ -146,4 +182,226 @@ describe('LoadFailedComponent', () => {
       }
     });
   }
+
+  describe('once the client has shut down', () => {
+    const RELOAD: Record<SupportedLocale, string> = { en: 'Reload page', ja: 'ページを再読み込み', tc: '重新載入頁面' };
+    const REOPEN: Record<SupportedLocale, string> = {
+      en: 'Close the app and open it again.',
+      ja: 'アプリを閉じて、もう一度開いてください。',
+      tc: '請關閉應用程式後再重新開啟。',
+    };
+    const LONG: Record<SupportedLocale, string> = {
+      en: "Couldn't load your recurring transactions and scheduled items. Check your connection and try again.",
+      ja: '定期的な取引と予定されている項目を読み込めませんでした。接続を確認して、もう一度お試しください。',
+      tc: '無法載入你的定期交易與已排程的項目。請檢查你的網路連線,然後再試一次。',
+    };
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+    const landingOf = (fixture: ComponentFixture<LoadFailedComponent>): HTMLElement | null =>
+      host(fixture).querySelector('.load-failed-landing');
+    const reopenOf = (fixture: ComponentFixture<LoadFailedComponent>): HTMLElement | null =>
+      host(fixture).querySelector('.load-failed-reopen');
+
+    afterEach(() => {
+      document.documentElement.style.removeProperty('--app-font-scale');
+    });
+
+    it('is the landing place while the client runs: the button, and the sentence takes no focus', () => {
+      configure();
+      const fixture = create();
+
+      expect(landingOf(fixture)).toBe(buttonOf(fixture));
+      expect(alertOf(fixture).hasAttribute('tabindex')).withContext('the sentence, in the tab order or focusable').toBeFalse();
+      expect(reopenOf(fixture)).toBeNull();
+    });
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`names its button Reload page, under the same icon and described by the same sentence: ${locale}`, () => {
+        configure(locale);
+        const fixture = create();
+        clientGoes(fixture);
+        const button = buttonOf(fixture)!;
+
+        expect(wordsOf(button)).toBe(RELOAD[locale]);
+        expect(button.querySelector('mat-icon')?.textContent?.trim()).toBe('refresh');
+        expect(button.getAttribute('aria-describedby')).toBe(alertOf(fixture).id);
+        expect(alertOf(fixture).textContent?.trim()).withContext('the sentence, the page\'s own').toBe(SENTENCE);
+        expect(landingOf(fixture)).withContext('the landing place').toBe(button);
+      });
+    }
+
+    it('reloads the page when the button is clicked, and emits no retry', () => {
+      configure();
+      const fixture = create();
+      const retry = jasmine.createSpy('retry');
+      fixture.componentInstance.retry.subscribe(retry);
+      clientGoes(fixture);
+
+      buttonOf(fixture)!.click();
+
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(retry).not.toHaveBeenCalled();
+    });
+
+    it('says Reload page over a label the page gave for its retry', () => {
+      configure();
+      const fixture = create();
+      fixture.componentRef.setInput('actionLabel', 'Try again');
+      fixture.detectChanges();
+      expect(wordsOf(buttonOf(fixture)!)).toBe('Try again');
+
+      clientGoes(fixture);
+
+      expect(wordsOf(buttonOf(fixture)!)).toBe('Reload page');
+    });
+
+    it('swaps the retry for the reload in place when the client goes while the state is up', () => {
+      configure();
+      const fixture = create();
+      const alert = alertOf(fixture);
+      const button = buttonOf(fixture)!;
+      const retry = jasmine.createSpy('retry');
+      fixture.componentInstance.retry.subscribe(retry);
+      button.focus();
+
+      clientGoes(fixture);
+
+      expect(alertOf(fixture)).withContext('the alert is the one that was there').toBe(alert);
+      expect(buttonOf(fixture)).withContext('the button is the one that was there').toBe(button);
+      expect(document.activeElement).withContext('focus stays on it').toBe(button);
+      expect(wordsOf(button)).toBe('Reload page');
+      button.click();
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(retry).not.toHaveBeenCalled();
+    });
+
+    it('leaves a state with no action as it was: the sentence alone, and nothing to land on', () => {
+      for (const device of [false, true]) {
+        TestBed.resetTestingModule();
+        configure('en', device);
+        const fixture = create();
+        fixture.componentRef.setInput('showAction', false);
+        clientGoes(fixture);
+
+        expect(host(fixture).querySelector('button')).withContext(`a button, device ${device}`).toBeNull();
+        expect(alertOf(fixture).textContent?.trim()).withContext(`the sentence, device ${device}`).toBe(SENTENCE);
+        expect(landingOf(fixture)).withContext(`a landing place, device ${device}`).toBeNull();
+        expect(alertOf(fixture).hasAttribute('tabindex')).withContext(`tabindex, device ${device}`).toBeFalse();
+      }
+    });
+
+    describe('on a device, where the app has no page to reload', () => {
+      it('still offers Retry while the client runs', () => {
+        configure('en', true);
+        const fixture = create();
+        const retry = jasmine.createSpy('retry');
+        fixture.componentInstance.retry.subscribe(retry);
+
+        expect(wordsOf(buttonOf(fixture)!)).toBe('Retry');
+        buttonOf(fixture)!.click();
+
+        expect(retry).toHaveBeenCalledTimes(1);
+        expect(reopenOf(fixture)).toBeNull();
+      });
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`draws no button and says, inside the alert, to open the app again: ${locale}`, () => {
+          configure(locale, true);
+          const fixture = create();
+          clientGoes(fixture);
+          const alert = alertOf(fixture);
+
+          expect(host(fixture).querySelector('button')).toBeNull();
+          expect(reopenOf(fixture)?.textContent?.trim()).toBe(REOPEN[locale]);
+          expect(alert.contains(reopenOf(fixture))).withContext('the reopen sentence is inside the alert').toBeTrue();
+          expect(alert.textContent?.replace(/\s+/g, ' ').trim()).toBe(`${SENTENCE} ${REOPEN[locale]}`);
+          expect(reopenOf(fixture)!.getBoundingClientRect().top)
+            .withContext('the reopen sentence starts a line of its own')
+            .toBeGreaterThanOrEqual(alert.getBoundingClientRect().top + 1);
+        });
+      }
+
+      it('makes the sentence the landing place: focusable from code, and out of the tab order', () => {
+        configure('en', true);
+        const fixture = create();
+        clientGoes(fixture);
+        const alert = alertOf(fixture);
+
+        expect(landingOf(fixture)).toBe(alert);
+        expect(alert.getAttribute('tabindex')).toBe('-1');
+        alert.focus();
+        expect(document.activeElement).toBe(alert);
+      });
+
+      it('takes the button away in place when the client goes while the state is up', () => {
+        configure('en', true);
+        const fixture = create();
+        const alert = alertOf(fixture);
+        const retry = jasmine.createSpy('retry');
+        fixture.componentInstance.retry.subscribe(retry);
+
+        clientGoes(fixture);
+
+        expect(alertOf(fixture)).withContext('the alert is the one that was there').toBe(alert);
+        expect(host(fixture).querySelector('button')).toBeNull();
+        expect(reopenOf(fixture)?.textContent?.trim()).toBe(REOPEN.en);
+        expect(retry).not.toHaveBeenCalled();
+      });
+    });
+
+    for (const device of [false, true]) {
+      const where = device ? 'on a device' : 'on the web';
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`lays out inside a 240px host at text size 1.3 with nothing to scroll sideways, ${where}: ${locale}`, () => {
+          document.documentElement.style.setProperty('--app-font-scale', '1.3');
+          configure(locale, device);
+          const frame = document.createElement('div');
+          frame.style.width = '240px';
+          document.body.appendChild(frame);
+          const fixture = create(LONG[locale]);
+          host(fixture).style.fontFamily = FACE;
+          for (const token of ['--mat-sys-label-large-font', '--mat-sys-body-medium-font']) {
+            host(fixture).style.setProperty(token, FACE);
+          }
+          frame.appendChild(host(fixture));
+          clientGoes(fixture);
+
+          try {
+            const bounds = frame.getBoundingClientRect();
+            const parts = device ? [alertOf(fixture), reopenOf(fixture)!] : [alertOf(fixture), buttonOf(fixture)!];
+            expect(host(fixture).scrollWidth).withContext('the host scrolls sideways').toBeLessThanOrEqual(host(fixture).clientWidth);
+            expect(frame.scrollWidth).withContext('the frame scrolls sideways').toBeLessThanOrEqual(frame.clientWidth);
+            for (const part of parts) {
+              const box = part.getBoundingClientRect();
+              expect(box.width).withContext(`${part.className} is laid out`).toBeGreaterThan(0);
+              expect(box.left).withContext(`${part.className} starts inside`).toBeGreaterThanOrEqual(bounds.left - 0.5);
+              expect(box.right).withContext(`${part.className} ends inside`).toBeLessThanOrEqual(bounds.right + 0.5);
+              expect(part.scrollWidth).withContext(`${part.className} scrolls sideways`).toBeLessThanOrEqual(part.clientWidth + 1);
+            }
+            if (!device) {
+              expect(buttonOf(fixture)!.getBoundingClientRect().top)
+                .withContext('the button sits below the sentence')
+                .toBeGreaterThanOrEqual(alertOf(fixture).getBoundingClientRect().bottom);
+            }
+          } finally {
+            document.body.appendChild(host(fixture));
+            frame.remove();
+          }
+        });
+      }
+
+      for (const scheme of AUDIT_SCHEMES) {
+        it(`passes axe in ${scheme}, ${where}`, async () => {
+          configure('en', device);
+          const fixture = create();
+          standOnThePage(host(fixture));
+          clientGoes(fixture);
+
+          await withScheme(TestBed.inject(ThemeService), scheme, async () => {
+            fixture.detectChanges();
+            expect(summarizeViolations(await runAxe(host(fixture)))).toEqual([]);
+          });
+        }, 20000);
+      }
+    }
+  });
 });

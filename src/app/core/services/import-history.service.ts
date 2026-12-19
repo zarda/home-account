@@ -3,6 +3,7 @@ import { Observable, of, map } from 'rxjs';
 import { Timestamp } from '@angular/fire/firestore';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
+import { StaleReadsService } from './stale-reads.service';
 import { ImportCompletion, ImportHistory, ImportProvenance, ImportStatus } from '../../models';
 import { optionalTimestamp, reviveTimestamp } from '../utils/backup-revive.utils';
 
@@ -17,6 +18,7 @@ export const IMPORT_HISTORY_LIMIT = 200;
 export class ImportHistoryService {
   private firestoreService = inject(FirestoreService);
   private authService = inject(AuthService);
+  private staleReads = inject(StaleReadsService);
 
   /** The records the getImportHistory listener last answered, newest first, at most IMPORT_HISTORY_LIMIT. */
   importHistory = signal<ImportHistory[]>([]);
@@ -29,18 +31,22 @@ export class ImportHistoryService {
   }
 
   /**
-   * Get the newest IMPORT_HISTORY_LIMIT import records for the current user
+   * Get the newest IMPORT_HISTORY_LIMIT import records for the current user.
+   * A listener that fails after it answered is held open and marked stale
+   * (StaleReadsService); any other stop reaches the subscriber as an error.
    */
   getImportHistory(): Observable<ImportHistory[]> {
     const userId = this.authService.userId();
     if (!userId) return of([]);
 
-    return this.firestoreService.subscribeToCollection<ImportHistory>(
-      this.userImportsPath,
-      {
-        orderBy: [{ field: 'importedAt', direction: 'desc' }],
-        limit: IMPORT_HISTORY_LIMIT
-      }
+    return this.staleReads.hold('ImportHistory', 'import history', () =>
+      this.firestoreService.subscribeToCollection<ImportHistory>(
+        this.userImportsPath,
+        {
+          orderBy: [{ field: 'importedAt', direction: 'desc' }],
+          limit: IMPORT_HISTORY_LIMIT
+        }
+      )
     ).pipe(
       map(history => {
         this.importHistory.set(history);

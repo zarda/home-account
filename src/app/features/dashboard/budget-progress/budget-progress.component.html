@@ -11,36 +11,42 @@
   </mat-card-header>
 
   <mat-card-content>
-    <div class="space-y-2">
-      @for (budget of budgets(); track budget.id) {
-        <div class="budget-item">
-          <div class="budget-header">
-            <div class="budget-info">
-              <mat-icon [style.color]="getCategoryColor(budget.categoryId) | categoryGlyph:'subtle'">
-                {{ getCategoryIcon(budget.categoryId) }}
-              </mat-icon>
-              <span class="budget-name">{{ budget.name }}</span>
-              <span class="budget-period">{{ 'transactions.' + budget.period | translate }}</span>
+    @if (loadFailed()) {
+      <app-load-failed [message]="'budget.loadFailed' | translate" (retry)="retry.emit()" />
+    } @else if (loading()) {
+      <app-loading-spinner size="sm" />
+    } @else {
+      <div class="space-y-2">
+        @for (budget of budgets(); track budget.id) {
+          <div class="budget-item">
+            <div class="budget-header">
+              <div class="budget-info">
+                <mat-icon [style.color]="getCategoryColor(budget.categoryId) | categoryGlyph:'subtle'">
+                  {{ getCategoryIcon(budget.categoryId) }}
+                </mat-icon>
+                <span class="budget-name">{{ budget.name }}</span>
+                <span class="budget-period">{{ 'transactions.' + budget.period | translate }}</span>
+              </div>
+              <span class="budget-percentage" [class]="getPercentageClass(budget)">
+                {{ getPercentage(budget).toFixed(0) }}%
+              </span>
             </div>
-            <span class="budget-percentage" [class]="getPercentageClass(budget)">
-              {{ getPercentage(budget).toFixed(0) }}%
-            </span>
-          </div>
 
-          <mat-progress-bar
-            [value]="getBarValue(budget)"
-            [class.near]="getBarTone(budget) === 'near'"
-            [class.over]="getBarTone(budget) === 'over'"
-            [attr.aria-label]="'budgets.progressLabel' | translate: { name: budget.name, percent: getPercentage(budget).toFixed(0) }"
-          />
+            <mat-progress-bar
+              [value]="getBarValue(budget)"
+              [class.near]="getBarTone(budget) === 'near'"
+              [class.over]="getBarTone(budget) === 'over'"
+              [attr.aria-label]="'budgets.progressLabel' | translate: { name: budget.name, percent: getPercentage(budget).toFixed(0) }"
+            />
 
-          <div class="budget-footer">
-            <span class="budget-amounts">
-              {{ formatAmount(getBudgetSpent(budget), budget.currency) }} / {{ formatAmount(budget.amount, budget.currency) }}
-            </span>
+            <div class="budget-footer">
+              <span class="budget-amounts">
+                {{ formatAmount(getBudgetSpent(budget), budget.currency) }} / {{ formatAmount(budget.amount, budget.currency) }}
+              </span>
+            </div>
           </div>
-        </div>
-      }
-    </div>
+        }
+      </div>
+    }
   </mat-card-content>
 </mat-card>

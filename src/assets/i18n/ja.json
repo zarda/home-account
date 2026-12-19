@@ -88,6 +88,8 @@
     "category": "カテゴリ",
     "loading": "読み込み中…",
     "retry": "再試行",
+    "reloadPage": "ページを再読み込み",
+    "reopenApp": "アプリを閉じて、もう一度開いてください。",
     "atTodaysRate": "本日のレートで",
     "unknownCategory": "不明",
     "fileSizeBytes": "{{size}} バイト",
@@ -141,6 +143,7 @@
     "loadingData": "データを読み込み中…",
     "loadFailed": "この期間の数値を読み込めませんでした",
     "recentLoadFailed": "最近の取引を読み込めませんでした",
+    "upcomingLoadFailed": "今後の予定を読み込めませんでした",
     "refreshing": "ダッシュボードのデータを更新中",
     "spendingByCategory": "カテゴリ別支出",
     "noExpenses": "支出なし",
@@ -506,6 +509,7 @@
     "monthlyDetails": "月別詳細",
     "trend": "傾向",
     "yoyChange": "支出（前年同月比）",
+    "priorYearLoadFailed": "比較に使う前年の数値を読み込めませんでした",
     "incomeLastYear": "収入（前年）",
     "expensesLastYear": "支出（前年）",
     "exportData": "データをエクスポート",
@@ -558,6 +562,7 @@
     "forecastNoRulesTitle": "予測できる予定がありません",
     "forecastNoRulesBody": "予測は定期ルールを先へ延ばして描きます。ルールを追加するか、パターンタブで検出されたサブスクリプションを登録してください。",
     "forecastLoadFailed": "予測を読み込めませんでした",
+    "loadingForecast": "予測を読み込み中…",
     "recurringVsOneOff": "定期支出と単発支出の内訳",
     "recurringExpenses": "定期",
     "oneOffExpenses": "単発",
@@ -1188,7 +1193,10 @@
     "rateLimited": "AIサービスが混み合っています（利用上限に到達）。1分ほど待ってから再試行してください。",
     "invalidApiKey": "AIインサイトを利用できません：APIキーが無効です。設定 → AI処理 をご確認ください。",
     "summaryUnavailable": "現在、支出サマリーを生成できません。更新をタップして再試行してください。",
-    "adviceFallback": "支出を記録し続けて、消費パターンへの理解を深めましょう。"
+    "adviceFallback": "支出を記録し続けて、消費パターンへの理解を深めましょう。",
+    "goalsLeftOut": "目標を読み込めなかったため、このインサイトには含まれていません。",
+    "budgetsLeftOut": "予算を読み込めなかったため、このインサイトには含まれていません。",
+    "goalsAndBudgetsLeftOut": "目標と予算を読み込めなかったため、このインサイトには含まれていません。"
   },
   "aiSearch": {
     "title": "スマート検索",
@@ -1877,7 +1885,6 @@
     "errorTitle": "インサイトを読み込めませんでした",
     "clientGoneTitle": "このページとデータの接続が切れました。続けるには再読み込みしてください。",
     "clientGoneReopen": "このページとデータの接続が切れました。アプリを閉じて、もう一度開いてください。",
-    "reload": "ページを再読み込み",
     "offlineTitle": "オフライン",
     "offlineBody": "このデバイスに取引がまだ保存されていません。再接続するとパターンを確認できます。",
     "noPatternsTitle": "まだ明確なパターンはありません",
@@ -1961,7 +1968,10 @@
     "budgetDetail": "{{spent}} / {{limit}}"
   },
   "shell": {
-    "offline": "オフラインです。表示内容が最新でない可能性があります。変更は接続が戻ると保存されます。"
+    "offline": "オフラインです。表示内容が最新でない可能性があります。変更は接続が戻ると保存されます。",
+    "offlineNoSave": "オフラインです。表示内容が最新でない可能性があります。",
+    "stale": "表示内容の一部が最新でない可能性があります。",
+    "staleStill": "更新できませんでした。表示内容の一部がまだ最新でない可能性があります。"
   },
   "household": {
     "title": "世帯",
@@ -1970,7 +1980,7 @@
     "cardDescription": "世帯を作成または参加して、メンバーが共有した取引を確認",
     "loading": "世帯を読み込み中…",
     "unavailable": "世帯を読み込めませんでした。",
-    "offline": "オフラインです。表示内容が最新でない可能性があります。世帯の変更には接続が必要です。",
+    "offline": "世帯の変更には接続が必要です。",
     "lostAccess": "その世帯のメンバーではなくなりました。オーナーがあなたを削除したか、世帯を解散しました。",
     "notLoadedTitle": "このデバイスでは未読み込み",
     "notLoadedDescription": "この世帯はまだこのデバイスに読み込まれていません。接続すると表示されます。",

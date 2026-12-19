@@ -11,7 +11,7 @@ import { RagContextService } from '../../../core/services/rag-context.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { Category, Goal, RAG_TIER_CONFIGS, Transaction, User } from '../../../models';
 import {
-  channels, consoleLines, createCategory, createTimestamp, createTransaction, createUser,
+  channels, consoleLines, createBudget, createCategory, createTimestamp, createTransaction, createUser,
   createTranslationStub, expectEveryHeldLineRead, expectToken, headingOutline, hoverValue, paintedBackground,
   paintedColor, quietConsole, ratio, tokenValue, withTheme, provideNoMotion, PALETTES, computedAs, inPalette,
   withAppCascade,
@@ -213,6 +213,51 @@ describe('AiSummaryComponent', () => {
     });
   });
 
+  describe('cacheKey, over what the summary leaves out (#637)', () => {
+    it('keys a summary that leaves out goals, budgets, both or nothing each apart', () => {
+      const fixture = build();
+      const it = internals(fixture.componentInstance);
+      const keys = new Set<string>();
+      for (const [goals, budgets] of [[false, false], [true, false], [false, true], [true, true]]) {
+        fixture.componentRef.setInput('goalsNotRead', goals);
+        fixture.componentRef.setInput('budgetsNotRead', budgets);
+        keys.add(it.cacheKey());
+      }
+
+      expect(keys.size).withContext('distinct keys').toBe(4);
+    });
+
+    it('changes the key when a budget arrives, and when its limit, its name or its category changes', () => {
+      const fixture = build();
+      const it = internals(fixture.componentInstance);
+      const keys = new Set<string>([it.cacheKey()]);
+      for (const budget of [
+        createBudget({ id: 'b1', name: 'Books', amount: 100, categoryId: 'food' }),
+        createBudget({ id: 'b1', name: 'Books', amount: 150, categoryId: 'food' }),
+        createBudget({ id: 'b1', name: 'Reading', amount: 150, categoryId: 'food' }),
+        createBudget({ id: 'b1', name: 'Reading', amount: 150, categoryId: 'leisure' }),
+      ]) {
+        fixture.componentRef.setInput('budgets', [budget]);
+        keys.add(it.cacheKey());
+      }
+
+      expect(keys.size).withContext('distinct keys').toBe(5);
+    });
+
+    it('keys the same budgets the same regardless of their order', () => {
+      const fixture = build();
+      const it = internals(fixture.componentInstance);
+      const a = createBudget({ id: 'a' });
+      const b = createBudget({ id: 'b' });
+
+      fixture.componentRef.setInput('budgets', [a, b]);
+      const forward = it.cacheKey();
+      fixture.componentRef.setInput('budgets', [b, a]);
+
+      expect(it.cacheKey()).toBe(forward);
+    });
+  });
+
   describe('insight generation', () => {
     const txns = [createTransaction(), createTransaction(), createTransaction()];
 
@@ -303,6 +348,37 @@ describe('AiSummaryComponent', () => {
       await generate(component);
       expect(cloudLLM.generateSpendingSummary).toHaveBeenCalledTimes(2);
     });
+
+    it('regenerates instead of serving a summary written before the budgets arrived', async () => {
+      const fixture = build();
+      const component = fixture.componentInstance;
+      await generate(component);
+      expect(cloudLLM.generateSpendingSummary).toHaveBeenCalledTimes(1);
+
+      fixture.componentRef.setInput('budgets', [createBudget({ id: 'b1' })]);
+      await generate(component);
+
+      expect(cloudLLM.generateSpendingSummary).toHaveBeenCalledTimes(2);
+    });
+
+    for (const missing of ['goalsNotRead', 'budgetsNotRead'] as const) {
+      it(`caches a summary written while ${missing} under a key of its own, and does not serve it once the read has answered`, async () => {
+        const fixture = build();
+        const component = fixture.componentInstance;
+        fixture.componentRef.setInput(missing, true);
+        await generate(component);
+        await generate(component);
+        expect(cloudLLM.generateSpendingSummary).withContext('requests, while the read is missing').toHaveBeenCalledTimes(1);
+
+        fixture.componentRef.setInput(missing, false);
+        await generate(component);
+        expect(cloudLLM.generateSpendingSummary).withContext('requests, once the read answered with nothing').toHaveBeenCalledTimes(2);
+
+        fixture.componentRef.setInput(missing, true);
+        await generate(component);
+        expect(cloudLLM.generateSpendingSummary).withContext('requests, back on the partial key').toHaveBeenCalledTimes(2);
+      });
+    }
 
     it('shows a fallback message when summary generation fails', async () => {
       cloudLLM.generateSpendingSummary.and.rejectWith(new Error('API key not valid'));
@@ -455,6 +531,36 @@ describe('AiSummaryComponent', () => {
       releaseA('July summary');
       await runA;
       expect(component.summary()).toBe('Cached August');
+    });
+
+    it('lowers the generating state when a cached summary answers while a run is in flight, and leaves it down once that run returns', async () => {
+      const fixture = build();
+      fixture.componentRef.setInput('transactions', txns);
+      const component = fixture.componentInstance;
+      const it = internals(component);
+
+      fixture.componentRef.setInput('period', 'thisMonth');
+      const keyB = it.cacheKey();
+      sessionStorage.setItem(keyB, JSON.stringify({
+        summary: 'Cached August', advice: 'Cached advice', timestamp: Date.now(),
+      }));
+
+      fixture.componentRef.setInput('period', 'lastMonth');
+      const releaseA = heldSummary();
+      const runA = it.loadInsights(txns, 'lastMonth', it.cacheKey());
+      await Promise.resolve();
+      expect(component.isLoading()).withContext('generating, while the run is out').toBeTrue();
+
+      fixture.componentRef.setInput('period', 'thisMonth');
+      await it.loadInsights(txns, 'thisMonth', keyB);
+
+      expect(component.isLoading()).withContext('generating, once the cache answered').toBeFalse();
+
+      releaseA('July summary');
+      await runA;
+
+      expect(component.isLoading()).withContext('generating, once the superseded run returned').toBeFalse();
+      expect(component.summary()).withContext('the summary').toBe('Cached August');
     });
 
     it('counts no usage event for a run that is superseded before its providers', async () => {
@@ -741,6 +847,140 @@ describe('AiSummaryComponent, through its own template', () => {
     expect(refreshed).toHaveBeenCalled();
   });
 
+  describe('what the summary leaves out (#637)', () => {
+    const NOTE = '.left-out-note';
+    const RETRY = '.left-out-note .load-failed-retry';
+    const note = (): HTMLElement | null => el().querySelector<HTMLElement>(NOTE);
+
+    function leaveOut(inputs: { goals?: boolean; budgets?: boolean; canRetry?: boolean }): void {
+      fixture.componentRef.setInput('goalsNotRead', inputs.goals ?? false);
+      fixture.componentRef.setInput('budgetsNotRead', inputs.budgets ?? false);
+      fixture.componentRef.setInput('canRetryLeftOut', inputs.canRetry ?? false);
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    for (const [goals, budgets, key] of [
+      [true, false, 'ai.goalsLeftOut'],
+      [false, true, 'ai.budgetsLeftOut'],
+      [true, true, 'ai.goalsAndBudgetsLeftOut'],
+    ] as const) {
+      it(`says ${key}, as an alert with a Retry, and still shows the summary`, async () => {
+        render();
+        leaveOut({ goals, budgets, canRetry: true });
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(note()?.querySelector('[role="alert"]')?.textContent?.trim()).withContext('the sentence').toBe(key);
+        expect(text(RETRY)).withContext('the button').toContain('common.retry');
+        expect(text('.structured-content')).withContext('the summary').toBe('Summary text');
+      });
+    }
+
+    it('shows nothing of it while both reads are read, as for an account with no goals and no budgets', () => {
+      render();
+      leaveOut({});
+
+      expect(note()).toBeNull();
+    });
+
+    it('shows nothing of it below three rows, where there are no insights to leave anything out of', () => {
+      render(rows(2));
+      leaveOut({ goals: true, canRetry: true });
+
+      expect(note()).toBeNull();
+    });
+
+    it('keeps the sentence and draws no Retry while the retried read is out', () => {
+      render();
+      leaveOut({ goals: true, canRetry: false });
+
+      expect(note()?.querySelector('[role="alert"]')?.textContent?.trim()).withContext('the sentence').toBe('ai.goalsLeftOut');
+      expect(el().querySelector(RETRY)).withContext('the button').toBeNull();
+    });
+
+    it('asks the page once, on Retry, to reopen what failed', () => {
+      render();
+      leaveOut({ goals: true, canRetry: true });
+      let asked = 0;
+      component.retryLeftOut.subscribe(() => asked++);
+
+      (el().querySelector(RETRY) as HTMLButtonElement).click();
+
+      expect(asked).toBe(1);
+    });
+
+    it('hands focus back to its Retry when the retried read fails again', () => {
+      render();
+      leaveOut({ goals: true, canRetry: true });
+      const retry = el().querySelector(RETRY) as HTMLButtonElement;
+      retry.focus();
+      retry.click();
+      leaveOut({ goals: true, canRetry: false });
+      expect(document.activeElement).withContext('focus, while the retried read is out').toBe(document.body);
+
+      leaveOut({ goals: true, canRetry: true });
+
+      expect(document.activeElement).withContext('focus').toBe(el().querySelector(RETRY));
+    });
+
+    it("hands focus to the card's heading once the retried read has answered, while the summary is written again", () => {
+      render();
+      leaveOut({ goals: true, canRetry: true });
+      const retry = el().querySelector(RETRY) as HTMLButtonElement;
+      retry.focus();
+      retry.click();
+      leaveOut({ goals: true, canRetry: false });
+
+      leaveOut({});
+
+      expect(note()).withContext('the note').toBeNull();
+      expect((el().querySelector('.refresh-btn') as HTMLButtonElement).disabled).withContext('refresh, disabled').toBeTrue();
+      expect(document.activeElement).withContext('focus').toBe(el().querySelector('.title'));
+    });
+
+    it('hands focus to refresh, the first control, once the retried read has answered and the whole summary is served from the cache', async () => {
+      render();
+      await fixture.whenStable();
+      leaveOut({ goals: true, canRetry: true });
+      await fixture.whenStable();
+      const retry = el().querySelector(RETRY) as HTMLButtonElement;
+      retry.focus();
+      retry.click();
+      leaveOut({ goals: true, canRetry: false });
+
+      leaveOut({});
+
+      expect(llm.generateSpendingSummary).withContext('requests').toHaveBeenCalledTimes(2);
+      expect((el().querySelector('.refresh-btn') as HTMLButtonElement).disabled).withContext('refresh, disabled').toBeFalse();
+      expect(document.activeElement).withContext('focus').toBe(el().querySelector('.refresh-btn'));
+    });
+
+    it('leaves focus the reader holds elsewhere where it is', () => {
+      render();
+      leaveOut({ goals: true, canRetry: true });
+      (el().querySelector(RETRY) as HTMLButtonElement).click();
+      leaveOut({ goals: true, canRetry: false });
+      const elsewhere = document.createElement('button');
+      document.body.appendChild(elsewhere);
+      elsewhere.focus();
+
+      leaveOut({});
+
+      expect(document.activeElement).withContext('focus').toBe(elsewhere);
+      elsewhere.remove();
+    });
+
+    it('moves no focus when a read answers that no Retry was pressed for', () => {
+      render();
+      leaveOut({ goals: true, canRetry: true });
+
+      leaveOut({});
+
+      expect(document.activeElement).withContext('focus').toBe(document.body);
+    });
+  });
+
   describe('colours', () => {
     const THEMES = ['light', 'dark'] as const;
 
@@ -890,6 +1130,22 @@ describe('AiSummaryComponent, through its own template', () => {
           overEveryStop(theme, stop => {
             expectOnItsBackground(paragraph, 4.5, `${theme} summary on ${stop}`);
             expectOnItsBackground(emphasis, 4.5, `${theme} summary emphasis on ${stop}`);
+          });
+        });
+      }
+    });
+
+    it('paints the note of what the summary leaves out in the secondary text, at AA or better over every stop of the gradient, in both themes', () => {
+      showContent();
+      fixture.componentRef.setInput('goalsNotRead', true);
+      fixture.componentRef.setInput('canRetryLeftOut', true);
+      fixture.detectChanges();
+      for (const theme of THEMES) {
+        withTheme(theme, () => {
+          const sentence = find('.left-out-note .load-failed-message');
+          expectToken(sentence, '--text-secondary', `${theme} note`);
+          overEveryStop(theme, stop => {
+            expectOnItsBackground(sentence, 4.5, `${theme} note on ${stop}`);
           });
         });
       }

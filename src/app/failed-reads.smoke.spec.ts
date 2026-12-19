@@ -2,23 +2,34 @@
  * A read that fails, on the real SDK (#564). A Firestore client that has
  * shut down, as it does once the site's storage is cleared under the open
  * page, refuses every listener opened after it: the pages that would wait on
- * one say the read failed, with a Retry, where an account with nothing in it
- * would show its empty state or a row of zeros. Each page is opened through
- * the real route configuration over a client of the case's own, which the
- * case terminates before the page is built; `FirestoreService.clientGone`
- * turns true by either sign the SDK gives, a listener that was open ending
+ * one say the read failed, where an account with nothing in it would show
+ * its empty state or a row of zeros. Each page is opened through the real
+ * route configuration over a client of the case's own, which the case
+ * terminates before the page is built; `FirestoreService.clientGone` turns
+ * true by either sign the SDK gives, a listener that was open ending
  * `aborted` or one refused as it opens with `failed-precondition`.
+ *
+ * A terminated client takes no further call and cannot be brought back, so
+ * no Retry stands on one (#638): each failed state offers Reload page, and
+ * the press reaches the PAGE_RELOAD double every case here provides, since a
+ * real reload aborts the Karma run. For the same reason afterEach only
+ * deletes the case's client.
  *
  * A listener the rules refuse is not a failed read: the page stays as it
  * stood, here on its empty state.
  *
- * A terminated client takes no further call and cannot be brought back, so
- * a Retry that lands is not played here; failed-reads.spec.ts holds it over
- * a listener a case fails and then answers. For the same reason afterEach
- * only deletes the case's client.
+ * On a client that runs, a failure is one the case makes (`tapReads`): the
+ * emulator has no way to end one listener of a healthy client with
+ * `unavailable`, so the case stands between the service and the SDK for the
+ * reads it names and fails those alone, and every other read, and every
+ * later open of the named ones, is the SDK's own. That is how a budgets
+ * listener that answered from the emulator stops and is refreshed (#642),
+ * and how Forecast (#639) and the comparison with last year (#640) fail
+ * their first read and land a Retry.
  *
  * Runs only under the emulators: `npm run smoke`.
  */
+import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -35,19 +46,22 @@ import {
   Timestamp
 } from '@angular/fire/firestore';
 import { getStorage, connectStorageEmulator, Storage } from '@angular/fire/storage';
-import { Subscription } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { routes } from './app.routes';
 import { provideAppCharts } from './core/config/chart.config';
 import { provideAppDatepicker } from './core/config/datepicker.config';
 import { provideAppDialogs } from './core/config/dialog.config';
 import { AuthService } from './core/services/auth.service';
-import { FirestoreService } from './core/services/firestore.service';
+import { FirestoreService, QueryOptions } from './core/services/firestore.service';
+import { PAGE_RELOAD } from './core/services/page-reload';
 import { budgetPeriodWindow, dayKey } from './core/utils/transaction-date.utils';
 import {
   MockAuthService,
   createMockUser,
+  consoleLines,
   keepTheThemeWhereFound,
   provideNoMotion,
+  quietConsole,
   setDocumentAsOwner,
   stringField
 } from './core/services/testing';
@@ -66,6 +80,11 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
   const CASE_TIMEOUT = 60000;
   const BUDGET = 'Failed read groceries';
   const GOAL = 'Failed read trip';
+  const LATER_BUDGET = 'Failed read transport';
+  const RULE = 'Failed read gym';
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  type Action = 'common.retry' | 'common.reloadPage';
 
   /** The case's own client, deleted after it whether it passed or not. */
   let caseApp: FirebaseApp | undefined;
@@ -73,6 +92,8 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
   let harness: RouterTestingHarness | undefined;
   /** A read the case opened through the service itself, closed after it. */
   let ownRead: Subscription | undefined;
+  /** The case's double of the page reload, which a press of Reload page must reach. */
+  let reload: jasmine.Spy;
 
   async function waitFor(label: string, predicate: () => boolean, timeoutMs = 15000): Promise<void> {
     const deadline = Date.now() + timeoutMs;
@@ -108,6 +129,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     connectStorageEmulator(storage, '127.0.0.1', 9199);
     const uid = (await signInAnonymously(auth)).user.uid;
 
+    reload = jasmine.createSpy('reload');
     const mockAuth = new MockAuthService();
     mockAuth.setMockUser(createMockUser(account ?? uid, {
       preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true }
@@ -123,7 +145,8 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
         { provide: Firestore, useValue: firestore },
         { provide: Auth, useValue: auth },
         { provide: Storage, useValue: storage },
-        { provide: AuthService, useValue: mockAuth }
+        { provide: AuthService, useValue: mockAuth },
+        { provide: PAGE_RELOAD, useValue: reload }
       ],
       teardown: { destroyAfterEach: false }
     });
@@ -227,19 +250,121 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
 
   /**
    * The failed state under `host`: one block, its sentence `sentence` in an
-   * alert, and a Retry described by that sentence. `block` narrows which
-   * blocks are counted, for a page that draws one for each read of its own.
+   * alert, and a button reading `action` described by that sentence, which
+   * is answered. `block` narrows which blocks are counted, for a page that
+   * draws one for each read of its own.
    */
-  function expectFailedState(page: HTMLElement, host: string, sentence: string, block = 'app-load-failed'): void {
+  function expectFailedState(
+    page: HTMLElement,
+    host: string,
+    sentence: string,
+    action: Action,
+    block = 'app-load-failed'
+  ): HTMLButtonElement | null {
     const blocks = Array.from(page.querySelectorAll<HTMLElement>(`${host} ${block}`)).filter(
       block => block.getBoundingClientRect().height > 0
     );
     expect(blocks.length).withContext(`${host}: the failed blocks drawn`).toBe(1);
     const alert = blocks[0]?.querySelector('[role="alert"]');
     expect(alert?.textContent?.trim()).withContext(`${host}: the sentence, in an alert, the key here as no catalog is served`).toBe(sentence);
-    const retry = blocks[0]?.querySelector<HTMLButtonElement>('button.load-failed-retry');
-    expect(retry?.textContent).withContext(`${host}: the Retry`).toContain('common.retry');
-    expect(retry?.getAttribute('aria-describedby')).withContext(`${host}: what describes the Retry`).toBe(alert?.id ?? 'no alert');
+    const button = blocks[0]?.querySelector<HTMLButtonElement>('button.load-failed-retry') ?? null;
+    expect(wordsOf(button)).withContext(`${host}: the button's words`).toBe(action);
+    expect(button?.getAttribute('aria-describedby')).withContext(`${host}: what describes the button`).toBe(alert?.id ?? 'no alert');
+    return button;
+  }
+
+  /** A button's words without its icon's name. */
+  function wordsOf(button: HTMLElement | null | undefined): string | undefined {
+    const label = button?.cloneNode(true) as HTMLElement | undefined;
+    label?.querySelector('mat-icon')?.remove();
+    return label?.textContent?.trim();
+  }
+
+  /**
+   * The page on a client that has shut down: Retry is written nowhere on it,
+   * and a press of `button`, a Reload page, reaches the reload double once.
+   */
+  function expectReloadAlone(page: HTMLElement, button: HTMLButtonElement | null, name: string): void {
+    expect(page.textContent).withContext(`${name}: a Retry anywhere on the page`).not.toContain('common.retry');
+    expect(reload).withContext(`${name}: reloads before the press`).not.toHaveBeenCalled();
+    button?.click();
+    expect(reload).withContext(`${name}: reloads once Reload page is pressed`).toHaveBeenCalledTimes(1);
+  }
+
+  /** What `tapReads` does with a named read as it opens. */
+  type TapMode = 'sdk' | 'wait' | 'refuse';
+
+  /** The case's hands on the reads it named. */
+  interface Tap {
+    /** `sdk` opens the SDK's own listener, `wait` opens none and stays silent, `refuse` fails the read as it opens. */
+    mode: TapMode;
+    /** How many of the named reads opened a listener on the SDK. */
+    sdkOpens: number;
+    /** Fails every named read that stands open with `unavailable`, closing its SDK listener, and says how many. */
+    failOpen: () => number;
+  }
+
+  /**
+   * Stands between FirestoreService and the SDK for the collection reads
+   * `named` picks, on the service the page will use. A read not named, and a
+   * named one opened in `sdk` mode, is `subscribeToCollection` itself on the
+   * emulator. A failure is delivered inside the Angular zone, where
+   * AngularFire runs a listener's callbacks, with the code a dropped
+   * connection ends a listener with.
+   */
+  function tapReads(named: (path: string, options?: QueryOptions) => boolean, mode: TapMode): Tap {
+    const reads = TestBed.inject(FirestoreService);
+    const zone = TestBed.inject(NgZone);
+    const sdk = reads.subscribeToCollection.bind(reads);
+    const open = new Set<() => void>();
+    const tap: Tap = {
+      mode,
+      sdkOpens: 0,
+      failOpen: () => {
+        const failing = [...open];
+        for (const fail of failing) fail();
+        return failing.length;
+      }
+    };
+    spyOn(reads, 'subscribeToCollection').and.callFake(<T>(path: string, options?: QueryOptions): Observable<T[]> => {
+      if (!named(path, options)) return sdk<T>(path, options);
+      return new Observable<T[]>(subscriber => {
+        let listener = Subscription.EMPTY;
+        const fail = (): void => {
+          open.delete(fail);
+          listener.unsubscribe();
+          zone.run(() => subscriber.error(Object.assign(new Error('The case stopped this read'), { code: 'unavailable' })));
+        };
+        if (tap.mode === 'refuse') {
+          fail();
+          return undefined;
+        }
+        open.add(fail);
+        if (tap.mode === 'sdk') {
+          tap.sdkOpens++;
+          listener = sdk<T>(path, options).subscribe({
+            next: rows => subscriber.next(rows),
+            error: (error: unknown) => subscriber.error(error),
+            complete: () => subscriber.complete()
+          });
+        }
+        return () => {
+          open.delete(fail);
+          listener.unsubscribe();
+        };
+      });
+    });
+    return tap;
+  }
+
+  /** The shell's stale line on the page: its host, its status region's words and its button. */
+  function staleLine(page: HTMLElement): { shown: boolean; words: string; button: HTMLButtonElement | null } {
+    const host = page.querySelector('.main-container > app-stale-line');
+    return {
+      shown: !!host?.classList.contains('stale-line-shown'),
+      words: host?.querySelector('.stale-line-box > p.stale-line[role="status"] span')?.textContent?.trim() ?? '',
+      button: host?.querySelector<HTMLButtonElement>('button.stale-line-action') ?? null
+    };
   }
 
   beforeAll(() => {
@@ -273,7 +398,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
   }, 20000);
 
   it(
-    'says the budgets could not be loaded, with a Retry and no empty state, on a client that shut down after its first load',
+    'says the budgets could not be loaded, with a Reload page, no Retry and no empty state, on a client that shut down after its first load',
     async () => {
       const { firestore, uid } = await bringOnline('budgets');
       await seed(firestore, uid);
@@ -289,7 +414,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
 
       const page = await open('/budgets', 'app-budgets app-load-failed');
 
-      expectFailedState(page, 'app-budgets .tab-content', 'budget.loadFailed');
+      const button = expectFailedState(page, 'app-budgets .tab-content', 'budget.loadFailed', 'common.reloadPage');
       expect(page.querySelector('app-budgets .mat-mdc-tab-body-active app-empty-state'))
         .withContext('the empty state of an account with no budget')
         .toBeNull();
@@ -298,12 +423,13 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       expect(reads.clientGone())
         .withContext('clientGone once a listener was refused as it opened')
         .toBeTrue();
+      expectReloadAlone(page, button, '/budgets');
     },
     CASE_TIMEOUT
   );
 
   it(
-    'says the goals could not be loaded, with a Retry and no empty state, on a client whose shutdown ended an open listener',
+    'says the goals could not be loaded, with a Reload page, no Retry and no empty state, on a client whose shutdown ended an open listener',
     async () => {
       const { firestore, uid } = await bringOnline('goals');
       await seed(firestore, uid);
@@ -319,18 +445,19 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
 
       const page = await open('/budgets?tab=goals', 'app-goals app-load-failed');
 
-      expectFailedState(page, 'app-goals', 'goal.loadFailed');
+      const button = expectFailedState(page, 'app-goals', 'goal.loadFailed', 'common.reloadPage');
       expect(page.querySelector('app-goals app-empty-state'))
         .withContext('the empty state of an account with no goal')
         .toBeNull();
       expect(page.querySelector('app-goal-progress-card')).withContext('a goal card').toBeNull();
       expect(reads.clientGone()).withContext('clientGone, which never turns false again').toBeTrue();
+      expectReloadAlone(page, button, '/budgets?tab=goals');
     },
     CASE_TIMEOUT
   );
 
   it(
-    'says the dashboard could not load where its totals sit, with no summary of zeros, chart or insights, on a client that shut down',
+    'says the dashboard could not load where its totals sit, with a Reload page, no Retry and no summary of zeros, chart or insights, on a client that shut down',
     async () => {
       const { firestore, uid } = await bringOnline('dashboard');
       await seed(firestore, uid);
@@ -346,8 +473,14 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
 
       const page = await open('/dashboard', 'app-dashboard app-load-failed');
 
-      expectFailedState(page, 'app-dashboard', 'dashboard.loadFailed', 'app-load-failed.period-load-failed');
-      expectFailedState(page, 'app-dashboard app-recent-transactions', 'dashboard.recentLoadFailed');
+      const button = expectFailedState(
+        page,
+        'app-dashboard',
+        'dashboard.loadFailed',
+        'common.reloadPage',
+        'app-load-failed.period-load-failed'
+      );
+      expectFailedState(page, 'app-dashboard app-recent-transactions', 'dashboard.recentLoadFailed', 'common.reloadPage');
       expect(page.querySelector('app-recent-transactions app-empty-state'))
         .withContext('the Recent Transactions card, which would read "No transactions yet" for rows that never loaded')
         .toBeNull();
@@ -362,6 +495,215 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       expect(page.querySelector('app-spending-chart')).withContext('the spending chart').toBeNull();
       expect(page.querySelector('app-ai-summary')).withContext('the insights card').toBeNull();
       expect(reads.clientGone()).withContext('clientGone').toBeTrue();
+      expectReloadAlone(page, button, '/dashboard');
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    'says the transactions could not be loaded, with a Reload page and no Retry, on a client that shut down',
+    async () => {
+      const { firestore, uid } = await bringOnline('transactions');
+      await seed(firestore, uid);
+      const reads = TestBed.inject(FirestoreService);
+      const loaded = await firstLoad(uid, 'transactions');
+      expect(loaded.answers).withContext('answers of the first load').toBeGreaterThan(0);
+
+      await terminate(firestore);
+      await waitFor('the open listener ended by the shutdown', () => loaded.stoppedWith !== undefined);
+      expect(reads.clientGone()).withContext('clientGone once an open listener ended aborted').toBeTrue();
+
+      const page = await open('/transactions', 'app-transaction-list .initial-error');
+
+      const failed = page.querySelector('app-transaction-list .initial-error');
+      expect(failed?.querySelector('[role="alert"]')?.textContent?.trim())
+        .withContext("the list's failed row, the key here as no catalog is served")
+        .toBe('transactions.loadMoreError');
+      const button = failed?.querySelector<HTMLButtonElement>('button.load-failed-landing') ?? null;
+      expect(wordsOf(button)).withContext("the failed row's button").toBe('common.reloadPage');
+      expect(page.textContent).withContext('a seeded row, which never loaded on this page').not.toContain('Failed read expense');
+      expectReloadAlone(page, button, '/transactions');
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    'keeps the budgets shown when their listener stops after it answered, says so in the shell, and a Refresh brings a budget added since',
+    async () => {
+      const { firestore, uid } = await bringOnline('stale');
+      await seed(firestore, uid);
+      const warn = quietConsole('warn', ['[Budgets]']);
+      const budgets = tapReads(path => path === `users/${uid}/budgets`, 'sdk');
+
+      const page = await open('/budgets', 'app-budgets app-budget-overview');
+      expect(page.textContent).withContext('the budget the emulator answered with').toContain(BUDGET);
+      expect(budgets.sdkOpens).withContext('budgets listeners opened on the SDK by the page').toBeGreaterThan(0);
+      expect(staleLine(page)).withContext('the stale line while the listener runs').toEqual({ shown: false, words: '', button: null });
+      const opensBefore = budgets.sdkOpens;
+
+      expect(budgets.failOpen()).withContext('budgets listeners the case stopped').toBe(opensBefore);
+      await waitFor('the stale line', () => staleLine(page).shown);
+
+      expect(staleLine(page).words).withContext("the line's words, the key here as no catalog is served").toBe('shell.stale');
+      expect(wordsOf(staleLine(page).button)).withContext("the line's button").toBe('common.refresh');
+      expect(page.textContent).withContext('the budget, kept on the page behind the stopped listener').toContain(BUDGET);
+      expect(page.querySelector('app-budgets app-load-failed')).withContext('a failed state over rows that are shown').toBeNull();
+      expect(consoleLines(warn, '[Budgets] The budgets read stopped').length)
+        .withContext('warnings of the stop, one for each listener stopped')
+        .toBe(opensBefore);
+      expect(reload).withContext('reloads').not.toHaveBeenCalled();
+
+      const stamp = Timestamp.now();
+      const start = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+      await addDoc(collection(firestore, `users/${uid}/budgets`), {
+        userId: uid,
+        categoryId: 'transport',
+        name: LATER_BUDGET,
+        amount: 90,
+        currency: 'USD',
+        period: 'monthly',
+        startDate: Timestamp.fromDate(start),
+        spent: 0,
+        spentPeriod: dayKey(budgetPeriodWindow('monthly', start, new Date()).start),
+        isActive: true,
+        alertThreshold: 80,
+        createdAt: stamp,
+        updatedAt: stamp
+      });
+      await new Promise(resolve => setTimeout(resolve, 500));
+      harness?.detectChanges();
+      expect(page.textContent).withContext('the budget added on the server, with no listener open to bring it').not.toContain(LATER_BUDGET);
+      expect(budgets.sdkOpens).withContext('budgets listeners opened on the SDK before the Refresh').toBe(opensBefore);
+
+      staleLine(page).button?.click();
+      await waitFor('the budget added since, brought by the Refresh', () => !!page.textContent?.includes(LATER_BUDGET));
+      await waitFor('the stale line gone', () => !staleLine(page).shown);
+
+      expect(budgets.sdkOpens).withContext('budgets listeners opened on the SDK once refreshed').toBe(opensBefore * 2);
+      expect(staleLine(page)).withContext('the stale line once the read answered again').toEqual({ shown: false, words: '', button: null });
+      expect(page.textContent).withContext('the first budget, still shown').toContain(BUDGET);
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    'says the forecast is loading, then that it could not be loaded when its first read fails, and draws it after a Retry',
+    async () => {
+      const { firestore, uid } = await bringOnline('forecast');
+      await seed(firestore, uid);
+      const due = Timestamp.fromDate(new Date(Date.now() + 3 * DAY_MS));
+      const stamp = Timestamp.now();
+      await addDoc(collection(firestore, `users/${uid}/recurring`), {
+        userId: uid,
+        name: RULE,
+        type: 'expense',
+        amount: 30,
+        currency: 'USD',
+        categoryId: 'food',
+        description: RULE,
+        frequency: { type: 'monthly', interval: 1 },
+        startDate: due,
+        nextOccurrence: due,
+        isActive: true,
+        createdAt: stamp,
+        updatedAt: stamp
+      });
+      const warn = quietConsole('warn', ['[Recurring]']);
+      const rules = tapReads(path => path === `users/${uid}/recurring`, 'wait');
+
+      harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/reports?tab=forecast');
+      const page = harness.routeNativeElement!;
+      await waitFor('the forecast waiting on its rules', () => !!page.querySelector('app-forecast app-loading-spinner'));
+      expect(page.querySelector('app-forecast app-loading-spinner')?.textContent?.trim())
+        .withContext('what the forecast says while its rules have not answered')
+        .toBe('reports.loadingForecast');
+      expect(page.querySelector('app-forecast app-empty-state')).withContext('the no-rules state before the rules answered').toBeNull();
+
+      rules.mode = 'refuse';
+      expect(rules.failOpen()).withContext('rules reads waiting when the case failed them').toBeGreaterThan(0);
+      await waitFor('the forecast owning up', () => !!page.querySelector('app-forecast app-load-failed'));
+
+      const retry = expectFailedState(page, 'app-forecast', 'reports.forecastLoadFailed', 'common.retry');
+      expect(page.querySelector('app-forecast app-loading-spinner')).withContext('the loading state once the read failed').toBeNull();
+      expect(page.querySelector('app-forecast app-empty-state')).withContext('the no-rules state over rules that never loaded').toBeNull();
+      expect(page.querySelector('app-forecast canvas')).withContext('a chart over rules that never loaded').toBeNull();
+      expect(consoleLines(warn, '[Recurring] The recurring rules read stopped').length)
+        .withContext('warnings of the failed rules read')
+        .toBeGreaterThan(0);
+      expect(rules.sdkOpens).withContext('rules listeners opened on the SDK before the Retry').toBe(0);
+
+      rules.mode = 'sdk';
+      retry?.click();
+      await waitFor('the forecast drawn from the seeded rule', () => !!page.querySelector('app-forecast canvas'));
+
+      expect(rules.sdkOpens).withContext('rules listeners the Retry opened on the SDK').toBeGreaterThan(0);
+      expect(page.querySelector('app-forecast app-load-failed')).withContext('the failed state once the Retry landed').toBeNull();
+      expect(page.querySelector('app-forecast .forecast-summary')?.textContent)
+        .withContext('the projected net under the chart')
+        .toContain('reports.forecastProjectedNet');
+      expect(reload).withContext('reloads').not.toHaveBeenCalled();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    'says the comparison with last year could not be loaded when its first read fails, beside the months it has, and compares after a Retry',
+    async () => {
+      const { firestore, uid } = await bringOnline('monthly');
+      await seed(firestore, uid);
+      const now = new Date();
+      const stamp = Timestamp.now();
+      await addDoc(collection(firestore, `users/${uid}/transactions`), {
+        userId: uid,
+        type: 'expense',
+        categoryId: 'food',
+        date: Timestamp.fromDate(new Date(now.getFullYear() - 1, now.getMonth(), 1, 12)),
+        createdAt: stamp,
+        updatedAt: stamp,
+        isRecurring: false,
+        amount: 40,
+        currency: 'USD',
+        amountInBaseCurrency: 40,
+        exchangeRate: 1,
+        description: 'Failed read last year'
+      });
+      const longAgo = Date.now() - 200 * DAY_MS;
+      const yearBefore = tapReads(
+        (path, options) =>
+          path === `users/${uid}/transactions` &&
+          (options?.where ?? []).length === 2 &&
+          (options?.where ?? []).every(bound => bound.value instanceof Timestamp && bound.value.toMillis() < longAgo),
+        'refuse'
+      );
+
+      const page = await open('/reports?tab=monthly', 'app-monthly-comparison app-load-failed.prior-year-failed');
+
+      const retry = expectFailedState(
+        page,
+        'app-monthly-comparison',
+        'reports.priorYearLoadFailed',
+        'common.retry',
+        'app-load-failed.prior-year-failed'
+      );
+      expect(page.querySelectorAll('app-monthly-comparison table.monthly-table tr.mat-mdc-row').length)
+        .withContext("the period's own months, which did load")
+        .toBeGreaterThan(0);
+      expect(page.querySelector('app-monthly-comparison .yoy-cell .change-indicator'))
+        .withContext('a change against a year that never loaded')
+        .toBeNull();
+      expect(page.querySelector('app-reports .tab-content > app-load-failed'))
+        .withContext("the period's own failed state, whose read answered")
+        .toBeNull();
+      expect(yearBefore.sdkOpens).withContext('reads of the year before opened on the SDK before the Retry').toBe(0);
+
+      yearBefore.mode = 'sdk';
+      retry?.click();
+      await waitFor('the change against last year', () => !!page.querySelector('app-monthly-comparison .yoy-cell .change-indicator'));
+
+      expect(yearBefore.sdkOpens).withContext('reads of the year before the Retry opened on the SDK').toBe(1);
+      expect(page.querySelector('app-monthly-comparison app-load-failed')).withContext('the failed state once the Retry landed').toBeNull();
+      expect(reload).withContext('reloads').not.toHaveBeenCalled();
     },
     CASE_TIMEOUT
   );

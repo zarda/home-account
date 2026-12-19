@@ -281,7 +281,7 @@ export class BudgetsComponent implements OnInit, OnDestroy {
    * failed again. Focus the reader has put anywhere else stays there.
    */
   private focusAfterRetry(): void {
-    focusWhenRendered(this.focus, ['.budget-grid .menu-btn', 'app-empty-state button', '.load-failed-retry'], {
+    focusWhenRendered(this.focus, ['.budget-grid .menu-btn', 'app-empty-state button', '.load-failed-landing'], {
       onlyIfDropped: true,
     });
   }

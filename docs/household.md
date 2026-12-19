@@ -416,7 +416,16 @@ reports done, not an error
 **Erasure** ends every membership the account's index lists
 ([below](#erasure-and-backup)).
 
-**Offline.** The page says what is shown may be out of date. Every action on
+**Offline.** The shell's line above the page says the app is offline and
+that what is shown may be out of date, and on this route it leaves out its
+usual promise that changes are saved when the connection returns: the
+route carries `offlineWrites: false`, and the line reads
+`shell.offlineNoSave`. The page's own line, `household.offline`, says only
+what the shell's does not, *Household changes need a connection.*, so
+*You're offline* is said once
+([pwa.md](pwa.md#the-shells-offline-line),
+[ADR 0254](ADR/0254-the-shell-promises-a-saved-change-only-where-one-can-be-saved.md)).
+Every action on
 it — the membership actions, the household's budgets, goals and
 contributions, and *Count toward…* — is refused with *You're offline.
 Household changes need a connection.* before it writes anything; *Accept*,
@@ -509,7 +518,14 @@ invites* heading, never to another *Revoke*, since nothing asks before one;
 *Decline* moves it to the *Invites for you* heading. Creating, joining,
 leaving, dissolving, a lost membership and a switch swap one view for
 another, and focus goes to the first heading of the view that came in; after
-*Retry* it goes to whatever replaced the notice. A budget or goal made moves
+*Retry* it goes to whatever replaced the notice. Once the Firestore client
+has shut down, the failed notice's one button reads *Reload page* and
+reloads, its words changing under focus that rests on it; in the native app
+there is no button, the alert goes on to say *Close the app and open it
+again.*, and a retry that finds the client gone lands on that sentence
+([page-states.md](page-states.md#a-client-that-shut-down),
+[ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md)).
+A budget or goal made moves
 focus to its card's heading, one deleted to *Budgets and goals*, and a
 contribution deleted to its goal's heading. A first load, or a change made on
 another device, moves nothing. *Show more* keeps focus and says how many
@@ -1523,6 +1539,28 @@ the first sign.
   too.
 - **The switcher's other names can be stale.** An entry's name is refreshed
   only when its household is opened.
+- **The household's live reads carry no stale mark.** The shell's line
+  for rows that stopped updating covers the reads the personal pages hold;
+  the household's reads have their own states and are not among them
+  ([ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
+- **A member whose memberships read failed is shown the set-up form.**
+  `HouseholdService.open` answers an error on the index read,
+  `users/<uid>/households`, by setting the index to an empty list, so
+  `status` is `none` and the page draws *Start a household* over *Create
+  household*, with no failed notice. It happens on a client that shut
+  down, where a page entered after the shutdown gets no *Reload page*,
+  and on a healthy client when that one read fails. The notice, with its
+  *Retry* or *Reload page*, belongs to `unavailable`, reached only when
+  the index answered and the household's own read then failed. The status
+  has no word for a memberships read that failed, and needs one; the gap
+  is older than
+  [ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md),
+  which records it, and is left for a follow-up issue
+  ([e2e.md](e2e.md), journey 182's step 4).
+- **A refused action's notice still opens with *You're offline*.**
+  `household.errors.offline` reads *You're offline. Household changes need
+  a connection.* It is a notice raised by a press, not a line that stands
+  on the page, and was left as it is when the page's line was shortened.
 - **An address can be judged from the cache.** One naming a household joined
   on another device, which this device's cache has not heard of, can be
   replaced by the selection before the server answers.

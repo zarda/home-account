@@ -1,5 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
+import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { PwaService } from '../../../core/services/pwa.service';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 
@@ -16,6 +19,12 @@ import { TranslatePipe } from '../../pipes/translate.pipe';
  * while offline and which the shell reads too, to stand the line off the
  * header. It looks as the household page's own offline line does, so the two
  * read as one family.
+ *
+ * The sentence ends by saying that changes are saved when the connection
+ * returns, which is not so on every page: the household page's changes need
+ * a connection (#641). A route that carries `offlineWrites: false` in its
+ * data, or stands under one that does, is shown the sentence without that
+ * promise, and the words follow a navigation made while offline.
  */
 @Component({
   selector: 'app-offline-line',
@@ -23,7 +32,7 @@ import { TranslatePipe } from '../../pipes/translate.pipe';
   imports: [MatIconModule, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.offline-line-shown]': '!isOnline()' },
-  template: `<p class="offline-line" role="status">@if (!isOnline()) {<mat-icon aria-hidden="true">cloud_off</mat-icon><span>{{ 'shell.offline' | translate }}</span>}</p>`,
+  template: `<p class="offline-line" role="status">@if (!isOnline()) {<mat-icon aria-hidden="true">cloud_off</mat-icon><span>{{ wordsKey() | translate }}</span>}</p>`,
   styles: `
     :host {
       display: block;
@@ -61,6 +70,34 @@ import { TranslatePipe } from '../../pipes/translate.pipe';
 export class OfflineLineComponent {
   private pwa = inject(PwaService);
 
+  private router = inject(Router);
+
   /** Whether the connection carries traffic, as PwaService reports it. */
   readonly isOnline = this.pwa.isOnline;
+
+  /** Whether the page on screen saves a change made offline once the connection returns. */
+  private readonly savesOffline = toSignal(
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd),
+      map(() => savesOffline(this.router.routerState.snapshot.root))
+    ),
+    { initialValue: savesOffline(this.router.routerState.snapshot.root) }
+  );
+
+  /** The catalog key of the sentence: the full one, or the one that promises no save. */
+  protected readonly wordsKey = computed(() => (this.savesOffline() ? 'shell.offline' : 'shell.offlineNoSave'));
+}
+
+/**
+ * False when any route on the way down to the page shown carries
+ * `offlineWrites: false`. The whole chain is read, not the last route's
+ * data: the router hands a parent's data down only from a route with no
+ * path or no component, and `/household/:hid` stands under a route that has
+ * both.
+ */
+function savesOffline(root: ActivatedRouteSnapshot): boolean {
+  for (let route: ActivatedRouteSnapshot | null = root; route; route = route.firstChild) {
+    if (route.data['offlineWrites'] === false) return false;
+  }
+  return true;
 }

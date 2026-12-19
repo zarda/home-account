@@ -238,18 +238,21 @@ describe('InsightsService', () => {
         }
       });
 
-      it('fails a read that answered when it then fails in a way other than a shutdown or a refusal', () => {
+      it('keeps the patterns of a read that answered whatever error then reaches it, a late failure being held under the stale mark', () => {
         const read = new Subject<Transaction[]>();
         transactionService.getTransactionsInRange.and.returnValue(read);
         service.load(period, now);
         read.next(history());
-        expect(service.cards().length).toBeGreaterThan(0);
+        const shown = service.cards();
+        expect(shown.length).withContext('the patterns the read found').toBeGreaterThan(0);
 
         read.error(failure('unavailable'));
 
-        expect(service.hasFailed()).toBeTrue();
-        expect(service.isLoading()).toBeFalse();
-        expect(service.cards()).toEqual([]);
+        expect(service.hasFailed()).withContext('failed').toBeFalse();
+        expect(service.needsReload()).withContext('needs a reload').toBeFalse();
+        expect(service.isLoading()).withContext('loading').toBeFalse();
+        expect(service.cards()).withContext('the patterns shown').toEqual(shown);
+        expect(service.windowTransactionCount()).withContext('the rows the read answered with').toBe(66);
       });
     });
 

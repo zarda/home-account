@@ -2,6 +2,8 @@
   <mat-card-content>
     @if (loadFailed()) {
       <app-load-failed [message]="'reports.forecastLoadFailed' | translate" (retry)="retry()" />
+    } @else if (isLoading()) {
+      <app-loading-spinner [message]="'reports.loadingForecast' | translate" />
     } @else if (!hasRules()) {
       <app-empty-state
         icon="query_stats"

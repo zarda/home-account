@@ -95,10 +95,34 @@
   padding: 12px 16px;
 }
 
+.edge-row > button {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
 .initial-error {
   flex-direction: column;
   padding: 32px 16px;
   color: var(--text-muted);
+}
+
+.edge-failed {
+  min-inline-size: 0;
+  color: var(--text-muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.initial-error [role='alert'] {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.reopen-app {
+  display: block;
 }
 
 app-transaction-row.row-selected,

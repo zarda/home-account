@@ -200,6 +200,7 @@ describe('App routes (emulator smoke test)', () => {
     expectCurrentRouteMarked(url);
     expectPageFrame(url);
     expectOfflineLineSilent(url);
+    expectStaleLineSilent(url);
     await expectNoAxeViolations(url);
   }
 
@@ -226,6 +227,34 @@ describe('App routes (emulator smoke test)', () => {
     expect(lines[0]?.textContent).withContext(`${url}: the words the status region holds while online`).toBe('');
     expect(host?.classList.contains('offline-line-shown')).withContext(`${url}: the line shown while online`).toBeFalse();
     expect(host?.getBoundingClientRect().height).withContext(`${url}: the room the line takes while online, px`).toBe(0);
+  }
+
+  /**
+   * The shell's stale line on the page just opened (#642): its host stands
+   * straight after the offline line's, ahead of the routed page, it holds
+   * one paragraph, a status region, and with no read marked that paragraph
+   * is empty and no button stands beside it, so a screen reader that already
+   * knows the region hears the words arrive when a read stops. The host
+   * carries no shown class and takes no room.
+   */
+  function expectStaleLineSilent(url: string): void {
+    const container = harness.routeNativeElement?.querySelector<HTMLElement>('.main-container');
+    if (!container) {
+      throw new Error(`No .main-container on ${url}`);
+    }
+    const host = container.firstElementChild?.nextElementSibling;
+    expect(host?.tagName.toLowerCase()).withContext(`${url}: the element after the offline line`).toBe('app-stale-line');
+    expect(host?.nextElementSibling?.classList.contains('content-wrapper')).withContext(`${url}: the routed page follows the stale line`).toBeTrue();
+    const lines = Array.from(container.querySelectorAll('p.stale-line[role="status"]'));
+    expect(lines.length).withContext(`${url}: the stale line's status regions`).toBe(1);
+    expect(lines[0]?.parentElement?.parentElement === host && host?.firstElementChild?.firstElementChild === lines[0])
+      .withContext(`${url}: the status region is the first element of the stale line's box`)
+      .toBeTrue();
+    expect(lines[0]?.childElementCount).withContext(`${url}: the elements the status region holds with nothing marked`).toBe(0);
+    expect(lines[0]?.textContent).withContext(`${url}: the words the status region holds with nothing marked`).toBe('');
+    expect(host?.querySelector('button')).withContext(`${url}: the stale line's button with nothing marked`).toBeNull();
+    expect(host?.classList.contains('stale-line-shown')).withContext(`${url}: the line shown with nothing marked`).toBeFalse();
+    expect(host?.getBoundingClientRect().height).withContext(`${url}: the room the line takes with nothing marked, px`).toBe(0);
   }
 
   /**

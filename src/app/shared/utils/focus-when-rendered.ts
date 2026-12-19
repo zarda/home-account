@@ -38,6 +38,13 @@ export interface FocusOptions {
    * somewhere the focus's own scroll would not, as landOnSection does.
    */
   scroll?: ScrollIntoViewOptions;
+  /**
+   * Focuses the target without the browser scrolling it into view. For a
+   * landing the reader did not ask to be taken to, as the page's heading is
+   * when a line above it leaves: focus has to stand somewhere, and the page
+   * stays where it was read. Off unless asked for; `scroll` implies it.
+   */
+  preventScroll?: boolean;
 }
 
 /**
@@ -59,7 +66,7 @@ export interface FocusOptions {
 export function focusWhenRendered(
   { host, injector, destroyRef }: FocusContext,
   selectors: string | readonly string[],
-  { onlyIfDropped = false, from = null, unless, scroll }: FocusOptions = {}
+  { onlyIfDropped = false, from = null, unless, scroll, preventScroll = false }: FocusOptions = {}
 ): void {
   if (destroyRef.destroyed) return;
   const landings = typeof selectors === 'string' ? [selectors] : selectors;
@@ -72,6 +79,8 @@ export function focusWhenRendered(
         if (target) {
           if (scroll) {
             target.scrollIntoView(scroll);
+            target.focus({ preventScroll: true });
+          } else if (preventScroll) {
             target.focus({ preventScroll: true });
           } else {
             target.focus();

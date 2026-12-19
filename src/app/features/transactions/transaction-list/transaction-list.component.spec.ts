@@ -21,7 +21,9 @@ import { QuickAddService } from '../../../core/services/quick-add.service';
 import { NoteDialogComponent } from '../note-dialog/note-dialog.component';
 import { ReceiptViewerDialogComponent } from '../receipt-viewer/receipt-viewer-dialog.component';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { ClientGoneService } from '../../../core/services/client-gone.service';
 import { FirestoreService } from '../../../core/services/firestore.service';
+import { PAGE_RELOAD } from '../../../core/services/page-reload';
 import { LedgerShareRefusal, LedgerShareService } from '../../../core/services/ledger-share.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
@@ -1902,6 +1904,8 @@ describe("TransactionListComponent a first load that failed: its words said at o
   let fixture: ComponentFixture<TransactionListComponent>;
   let host: HTMLElement;
   let windowSource: ReturnType<typeof createMockWindowSource>;
+  let reload: jasmine.Spy;
+  let onDevice: boolean;
 
   const banana = createTransaction({ id: 'a', amount: 30, description: 'Banana' });
   const apple = createTransaction({ id: 'b', amount: 10, description: 'Apple' });
@@ -1927,6 +1931,7 @@ describe("TransactionListComponent a first load that failed: its words said at o
         { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
         { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
         { provide: FirestoreService, useValue: NO_HOUSEHOLDS },
+        { provide: PAGE_RELOAD, useValue: onDevice ? null : reload },
         provideNoMotion(),
       ],
     }).compileComponents();
@@ -1980,6 +1985,8 @@ describe("TransactionListComponent a first load that failed: its words said at o
   }
 
   beforeEach(() => {
+    reload = jasmine.createSpy('reload');
+    onDevice = false;
     windowSource = createMockWindowSource();
     windowSource.reachedEnd.set(false);
     windowSource.loadError.set('initial');
@@ -2105,6 +2112,202 @@ describe("TransactionListComponent a first load that failed: its words said at o
     } finally {
       elsewhere.remove();
     }
+  });
+
+  describe('once the client has shut down', () => {
+    /** The client shuts down, as FirestoreService records it, and the list is drawn again. */
+    function clientGoes(): void {
+      TestBed.inject(ClientGoneService).mark();
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    /** How often the list has asked its page for a reload since this was called. */
+    function reloadsAsked(): jasmine.Spy {
+      const asked = jasmine.createSpy('reloadPage');
+      fixture.componentInstance.reloadPage.subscribe(asked);
+      return asked;
+    }
+
+    /** The list's words read from `locale`'s catalog from the next row drawn. */
+    function speak(locale: 'en' | 'ja' | 'tc'): void {
+      const translation = TestBed.inject(TranslationService) as unknown as ReturnType<typeof createTranslationStub>;
+      translation.t = catalogTranslator(locale, { strict: true });
+      translation.currentLocale.set(locale);
+    }
+
+    const words = (el: Element | null): string => {
+      const copy = el?.cloneNode(true) as HTMLElement | undefined;
+      copy?.querySelector('mat-icon')?.remove();
+      return copy?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    };
+
+    it("turns the first load's Retry into Reload page, named by the words it shows, which asks the page for a reload and loads nothing", async () => {
+      await render(false);
+      const alert = host.querySelector('.initial-error [role="alert"]');
+      const asked = reloadsAsked();
+
+      clientGoes();
+
+      const button = host.querySelector<HTMLButtonElement>('.initial-error button');
+      expect(host.querySelector('.initial-error [role="alert"]')).withContext('the alert is the one that was there').toBe(alert);
+      expect(words(alert)).toBe('transactions.loadMoreError');
+      expect(words(button)).toBe('common.reloadPage');
+      expect(button?.hasAttribute('aria-label')).withContext("Retry's own name, kept on a reload").toBeFalse();
+      expect(button?.classList).toContain('load-failed-landing');
+
+      button!.click();
+
+      expect(asked).toHaveBeenCalledTimes(1);
+      expect(windowSource.retry).not.toHaveBeenCalled();
+    });
+
+    for (const edge of ['prev', 'next'] as const) {
+      it(`turns the ${edge} page's Retry into Reload page, which asks the page for a reload and loads nothing`, async () => {
+        windowSource.loadError.set(edge);
+        await render(false, [banana, apple]);
+        const asked = reloadsAsked();
+
+        clientGoes();
+
+        const buttons = host.querySelectorAll<HTMLButtonElement>('.edge-row button');
+        expect(buttons.length).withContext('buttons in the edge rows').toBe(1);
+        expect(words(buttons[0])).toBe('transactions.loadMoreError · common.reloadPage');
+
+        buttons[0].click();
+
+        expect(asked).toHaveBeenCalledTimes(1);
+        expect(windowSource.retry).not.toHaveBeenCalled();
+      });
+    }
+
+    it("keeps an edge row's Reload page inside a 240px row at text size 1.3: en", async () => {
+      const face = "Verdana, 'DejaVu Sans', sans-serif";
+      document.documentElement.style.setProperty('--app-font-scale', '1.3');
+      windowSource.loadError.set(null);
+      await render(false, [banana, apple]);
+      speak('en');
+      host.style.display = 'block';
+      host.style.width = '240px';
+      host.style.fontFamily = face;
+      for (const token of ['--mat-sys-label-large-font', '--mat-sys-body-medium-font']) {
+        host.style.setProperty(token, face);
+      }
+      TestBed.inject(ClientGoneService).mark();
+      windowSource.loadError.set('next');
+      show([banana, apple]);
+
+      try {
+        const row = host.querySelector<HTMLElement>('.edge-row')!;
+        const button = row.querySelector<HTMLButtonElement>('button')!;
+        expect(words(button)).toBe("Couldn't load transactions · Reload page");
+        const bounds = row.getBoundingClientRect();
+        const box = button.getBoundingClientRect();
+        expect(bounds.width).withContext('the row is as wide as its host').toBeLessThanOrEqual(240.5);
+        expect(box.width).withContext('the button is laid out').toBeGreaterThan(0);
+        expect(box.left).withContext('the button starts inside the row').toBeGreaterThanOrEqual(bounds.left - 0.5);
+        expect(box.right).withContext('the button ends inside the row').toBeLessThanOrEqual(bounds.right + 0.5);
+        expect(row.scrollWidth).withContext('the row scrolls sideways').toBeLessThanOrEqual(row.clientWidth);
+      } finally {
+        document.documentElement.style.removeProperty('--app-font-scale');
+      }
+    });
+
+    for (const [locale, first, page] of [
+      ['en', 'Reload page', "Couldn't load transactions · Reload page"],
+      ['ja', 'ページを再読み込み', '取引を読み込めませんでした · ページを再読み込み'],
+      ['tc', '重新載入頁面', '無法載入交易 · 重新載入頁面'],
+    ] as const) {
+      it(`reads in the catalog's words: ${locale}`, async () => {
+        windowSource.loadError.set(null);
+        await render(false, [banana, apple]);
+        speak(locale);
+        TestBed.inject(ClientGoneService).mark();
+
+        windowSource.loadError.set('next');
+        show([banana, apple]);
+        expect(words(host.querySelector('.edge-row button'))).toBe(page);
+
+        windowSource.loadError.set('initial');
+        show([]);
+        expect(words(host.querySelector('.initial-error button'))).toBe(first);
+      });
+    }
+
+    describe('on a device, where the app has no page to reload', () => {
+      beforeEach(() => {
+        onDevice = true;
+      });
+
+      it('still offers Retry while the client runs', async () => {
+        await render(false);
+
+        expect(words(host.querySelector('.initial-error button'))).toBe('common.retry');
+        expect(host.querySelector('.initial-error [role="alert"]')?.hasAttribute('tabindex')).toBeFalse();
+      });
+
+      it("draws no button for the first load, and says inside the alert to open the app again", async () => {
+        await render(false);
+        const alert = host.querySelector<HTMLElement>('.initial-error [role="alert"]');
+
+        clientGoes();
+
+        expect(host.querySelector('.initial-error [role="alert"]')).withContext('the alert is the one that was there').toBe(alert);
+        expect(host.querySelector('.initial-error button')).toBeNull();
+        expect(words(alert)).toBe('transactions.loadMoreError common.reopenApp');
+        expect(alert?.getAttribute('tabindex')).toBe('-1');
+        expect(alert?.classList).toContain('load-failed-landing');
+      });
+
+      for (const edge of ['prev', 'next'] as const) {
+        it(`draws no button for the ${edge} page, and says in an alert to open the app again`, async () => {
+          windowSource.loadError.set(edge);
+          await render(false, [banana, apple]);
+
+          clientGoes();
+
+          const said = host.querySelector<HTMLElement>('.edge-row [role="alert"]');
+          expect(host.querySelector('.edge-row button')).toBeNull();
+          expect(words(said)).toBe('transactions.loadMoreError common.reopenApp');
+          expect(said?.getAttribute('tabindex')).toBe('-1');
+          expect(said?.classList).toContain('load-failed-landing');
+        });
+      }
+
+      it('hands focus to the sentence when the load its Retry started finds the client gone', async () => {
+        await render(false);
+        pressRetry();
+
+        TestBed.inject(ClientGoneService).mark();
+        windowSource.loadError.set('initial');
+        show([]);
+
+        const alert = host.querySelector<HTMLElement>('.initial-error [role="alert"]');
+        expect(host.querySelector('.initial-error button')).toBeNull();
+        expect(document.activeElement).withContext('focus, on the sentence, there being no button').toBe(alert);
+      });
+
+      for (const [locale, said] of [
+        ['en', "Couldn't load transactions Close the app and open it again."],
+        ['ja', '取引を読み込めませんでした アプリを閉じて、もう一度開いてください。'],
+        ['tc', '無法載入交易 請關閉應用程式後再重新開啟。'],
+      ] as const) {
+        it(`reads in the catalog's words: ${locale}`, async () => {
+          windowSource.loadError.set(null);
+          await render(false, [banana, apple]);
+          speak(locale);
+          TestBed.inject(ClientGoneService).mark();
+
+          windowSource.loadError.set('next');
+          show([banana, apple]);
+          expect(words(host.querySelector('.edge-row [role="alert"]'))).toBe(said);
+
+          windowSource.loadError.set('initial');
+          show([]);
+          expect(words(host.querySelector('.initial-error [role="alert"]'))).toBe(said);
+        });
+      }
+    });
   });
 });
 

@@ -88,7 +88,8 @@
 }
 
 .content-wrapper,
-app-offline-line {
+app-offline-line,
+app-stale-line {
   padding: 24px;
   padding-left: max(24px, var(--safe-left));
   padding-right: max(24px, var(--safe-right));
@@ -111,18 +112,21 @@ app-offline-line {
 
 @include bp.mobile {
   .content-wrapper,
-  app-offline-line {
+  app-offline-line,
+  app-stale-line {
     padding: 16px;
     padding-left: max(16px, var(--safe-left));
     padding-right: max(16px, var(--safe-right));
   }
 }
 
-app-offline-line {
+app-offline-line,
+app-stale-line {
   display: block;
   padding-bottom: 0;
 }
 
-app-offline-line:not(.offline-line-shown) {
+app-offline-line:not(.offline-line-shown),
+app-stale-line:not(.stale-line-shown) {
   padding-top: 0;
 }

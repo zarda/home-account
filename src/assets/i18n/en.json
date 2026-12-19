@@ -88,6 +88,8 @@
     "category": "Category",
     "loading": "Loading…",
     "retry": "Retry",
+    "reloadPage": "Reload page",
+    "reopenApp": "Close the app and open it again.",
     "atTodaysRate": "At today's rate",
     "unknownCategory": "Unknown",
     "fileSizeBytes": "{{size}} B",
@@ -141,6 +143,7 @@
     "loadingData": "Loading dashboard data…",
     "loadFailed": "Couldn't load this period's figures",
     "recentLoadFailed": "Couldn't load recent transactions",
+    "upcomingLoadFailed": "Couldn't load upcoming bills",
     "refreshing": "Refreshing dashboard data",
     "spendingByCategory": "Spending by Category",
     "noExpenses": "No expenses yet",
@@ -554,6 +557,7 @@
     "monthlyDetails": "Monthly Details",
     "trend": "Trend",
     "yoyChange": "Spending vs last year",
+    "priorYearLoadFailed": "Couldn't load last year's figures to compare with",
     "incomeLastYear": "Income (last year)",
     "expensesLastYear": "Expenses (last year)",
     "exportData": "Export Data",
@@ -609,6 +613,7 @@
     "forecastNoRulesTitle": "Nothing scheduled to project",
     "forecastNoRulesBody": "The forecast projects your recurring rules forward. Add one, or track a detected subscription from the Patterns tab.",
     "forecastLoadFailed": "Couldn't load the forecast",
+    "loadingForecast": "Loading forecast…",
     "recurringVsOneOff": "Recurring vs One-off Spending",
     "recurringExpenses": "Recurring",
     "oneOffExpenses": "One-off",
@@ -1278,7 +1283,10 @@
     "rateLimited": "The AI service is busy right now (rate limit reached). Please try again in a minute.",
     "invalidApiKey": "AI Insights unavailable: invalid API key. Please check Settings → AI Processing.",
     "summaryUnavailable": "Unable to generate the spending summary right now. Tap refresh to try again.",
-    "adviceFallback": "Keep tracking your expenses to better understand your spending patterns."
+    "adviceFallback": "Keep tracking your expenses to better understand your spending patterns.",
+    "goalsLeftOut": "Goals couldn't be loaded, so these insights leave them out.",
+    "budgetsLeftOut": "Budgets couldn't be loaded, so these insights leave them out.",
+    "goalsAndBudgetsLeftOut": "Goals and budgets couldn't be loaded, so these insights leave them out."
   },
   "aiSearch": {
     "title": "Smart Search",
@@ -2036,7 +2044,6 @@
     "errorTitle": "Could not load your insights",
     "clientGoneTitle": "This page lost its connection to your data. Reload to carry on.",
     "clientGoneReopen": "This page lost its connection to your data. Close the app and open it again.",
-    "reload": "Reload page",
     "offlineTitle": "Offline",
     "offlineBody": "Your transactions are not cached on this device yet. Reconnect to see your patterns.",
     "noPatternsTitle": "No clear patterns yet",
@@ -2126,7 +2133,10 @@
     "budgetDetail": "{{spent}} of {{limit}}"
   },
   "shell": {
-    "offline": "You're offline. What's shown may be out of date, and changes are saved when the connection returns."
+    "offline": "You're offline. What's shown may be out of date, and changes are saved when the connection returns.",
+    "offlineNoSave": "You're offline. What's shown may be out of date.",
+    "stale": "Some of what's shown may be out of date.",
+    "staleStill": "Couldn't refresh. Some of what's shown may still be out of date."
   },
   "household": {
     "title": "Household",
@@ -2135,7 +2145,7 @@
     "cardDescription": "Start or join a household and see the transactions its members share",
     "loading": "Loading your household…",
     "unavailable": "Your household couldn't be loaded.",
-    "offline": "You're offline. What's shown may be out of date, and household changes need a connection.",
+    "offline": "Household changes need a connection.",
     "lostAccess": "You're no longer in that household. The owner removed you or dissolved it.",
     "notLoadedTitle": "Not loaded on this device",
     "notLoadedDescription": "This household hasn't been loaded on this device yet. Connect to see it.",

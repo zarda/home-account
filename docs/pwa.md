@@ -82,13 +82,38 @@ page, in the docked and the overlay layout alike:
 - It shares the routed page's column: the same inline padding, width cap
   and centring ([layout.md](layout.md)).
 
+**The sentence follows the route (#641).** `shell.offline` ends by
+promising that changes are saved when the connection returns, which is
+not so where a page's changes need a connection. A route that carries
+`offlineWrites: false` in its data, or stands under one that does, is
+shown `shell.offlineNoSave` instead: *You're offline. What's shown may be
+out of date.* `/household` is the one route marked, in `app.routes.ts`.
+The component reads the whole chain of routes down to the page shown, not
+the last route's data, since the router hands a parent's data down only
+from a route with no path or no component and `/household/:hid` stands
+under one that has both. The words follow a navigation made while
+offline, inside the same region
+([ADR 0254](ADR/0254-the-shell-promises-a-saved-change-only-where-one-can-be-saved.md)).
+
 A page adds no offline line of its own. Two say something the shell's
 sentence does not, each in a status region of its own, and keep it:
-`/household` (`household.offline`, that household changes need a
-connection) and `/ai`, whose line under the provider cards
-(`aiPage.offlineWarning`) says a scanned image will be queued. `/ai`'s
-*Offline* badge is gone; its status line still reads *Offline* when
-nothing can read a receipt.
+`/household` (`household.offline`, *Household changes need a
+connection.*, and nothing else) and `/ai`, whose line under the provider
+cards (`aiPage.offlineWarning`) says a scanned image will be queued.
+`/ai`'s *Offline* badge is gone; its status line still reads *Offline*
+when nothing can read a receipt.
+
+### The stale line stands after it
+
+`StaleLineComponent` (`shared/layout/stale-line`) is the scroller's second
+element, between the offline line and the routed page, with the same look
+and the same column. It speaks when a live read that had answered has
+stopped, *Some of what's shown may be out of date.*, with **Refresh**. It
+reads `isOnline()` too and is **empty while offline**: the offline line
+already says what is shown may be out of date, and a refresh could not
+answer. It is back with the connection if the read is still stopped
+([page-states.md](page-states.md#stale),
+[ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
 
 ### A save that waits
 
@@ -205,10 +230,19 @@ and on **Sync Now** on the AI settings page
   gone, focus on the feedback button.
 - The offline line: `offline-line.component.spec.ts` (the region empty
   online, filled and emptied in en, ja and tc, the words wrapping in a
-  280px host at text size 1.3), `main-layout.component.spec.ts`'s *the
-  offline line* (its place in both layouts and its column), and
+  280px host at text size 1.3, and, under *on a page that saves nothing
+  while offline (#641)*, the shorter sentence on a marked route and its
+  child, the full one elsewhere, and the words changing with a navigation
+  made while offline), `main-layout.component.spec.ts`'s *the offline
+  line* (its place in both layouts and its column), and
   `app.smoke.spec.ts`, which reads the empty status region as the first
-  element of the scroller on every route it walks. The pending save:
+  element of the scroller on every route it walks, and the stale line's
+  empty region after it. `page-states.smoke.spec.ts` reads `shell.offline`
+  on `/budgets` and `shell.offlineNoSave` on `/household`, moving between
+  them while offline. The stale line offline:
+  `stale-line.component.spec.ts`, *is empty while offline, where the
+  offline line speaks, and back once online if the mark still stands* and
+  *stays empty when a mark arrives offline*. The pending save:
   `pending-save.spec.ts`, the three forms' *a save that waits for a
   connection* describes, and `page-states.smoke.spec.ts`, which saves a
   budget with the SDK's network disabled. Journey 144 in
@@ -238,7 +272,9 @@ and on **Sync Now** on the AI settings page
 - **The offline line reads `isOnline`, not Firestore.** A connection the
   probe reaches and Firestore cannot use shows no line, and a write can
   still be waiting after `isOnline` has turned true again.
-- **Offline, `/household` shows two lines** that open with the same
-  sentence, the shell's and its own (ADR 0215).
+- **Only `/household` is marked as saving nothing offline.** An action
+  elsewhere that is refused offline still stands under the shell's full
+  sentence, and the household's own notice for a refused action,
+  `household.errors.offline`, still opens with *You're offline* (ADR 0254).
 - **What a screen reader says as the line arrives was not heard.** The
   region and its contents are read in the DOM.

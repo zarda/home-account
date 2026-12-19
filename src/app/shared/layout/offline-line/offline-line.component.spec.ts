@@ -1,5 +1,6 @@
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, RouterOutlet, Routes, provideRouter } from '@angular/router';
 import { OfflineLineComponent } from './offline-line.component';
 import { PwaService } from '../../../core/services/pwa.service';
 import { type SupportedLocale, TranslationService } from '../../../core/services/translation.service';
@@ -11,7 +12,21 @@ describe('OfflineLineComponent', () => {
     ja: 'オフラインです。表示内容が最新でない可能性があります。変更は接続が戻ると保存されます。',
     tc: '你目前離線。顯示的內容可能不是最新的，變更會在連線恢復後儲存。',
   };
+  const NO_SAVE: Record<SupportedLocale, string> = {
+    en: "You're offline. What's shown may be out of date.",
+    ja: 'オフラインです。表示内容が最新でない可能性があります。',
+    tc: '你目前離線。顯示的內容可能不是最新的。',
+  };
   const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+
+  @Component({ selector: 'app-offline-line-page', imports: [RouterOutlet], template: '<router-outlet />' })
+  class PageComponent {}
+
+  /** A page that saves nothing offline with a child that says nothing of its own, as `/household/:hid` is, and one that saves. */
+  const ROUTES: Routes = [
+    { path: 'household', component: PageComponent, data: { offlineWrites: false }, children: [{ path: ':hid', children: [] }] },
+    { path: 'budgets', component: PageComponent },
+  ];
 
   let fixture: ComponentFixture<OfflineLineComponent>;
   let isOnline: ReturnType<typeof signal<boolean>>;
@@ -27,6 +42,7 @@ describe('OfflineLineComponent', () => {
       imports: [OfflineLineComponent],
       providers: [
         provideNoMotion(),
+        provideRouter(ROUTES),
         { provide: PwaService, useValue: { isOnline } },
         { provide: TranslationService, useValue: catalogTranslationStub(locale) },
       ],
@@ -88,6 +104,66 @@ describe('OfflineLineComponent', () => {
       expect(host().classList).not.toContain('offline-line-shown');
     });
   }
+
+  describe('on a page that saves nothing while offline (#641)', () => {
+    const words = (): string | undefined => line().querySelector('span')?.textContent?.trim();
+
+    async function visit(url: string): Promise<void> {
+      await TestBed.inject(Router).navigateByUrl(url);
+      fixture.detectChanges();
+    }
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`promises no save on a route marked offlineWrites false, and on its child: ${locale}`, async () => {
+        create(locale);
+        await visit('/household');
+        go(false);
+
+        expect(words()).withContext('on the route').toBe(NO_SAVE[locale]);
+        expect(words()).withContext('a save promised').not.toBe(WORDS[locale]);
+
+        await visit('/household/h1');
+
+        expect(words()).withContext('on its child').toBe(NO_SAVE[locale]);
+      });
+
+      it(`says the full sentence on any other route: ${locale}`, async () => {
+        create(locale);
+        await visit('/budgets');
+        go(false);
+
+        expect(words()).toBe(WORDS[locale]);
+      });
+    }
+
+    it('changes its words, in the same region, with a navigation made while offline', async () => {
+      create();
+      await visit('/budgets');
+      go(false);
+      const region = line();
+      expect(words()).withContext('on a page that saves').toBe(WORDS.en);
+
+      await visit('/household/h1');
+
+      expect(line()).withContext('the region is the one that was there').toBe(region);
+      expect(words()).withContext('on the page that does not').toBe(NO_SAVE.en);
+
+      await visit('/budgets');
+
+      expect(words()).withContext('back on a page that saves').toBe(WORDS.en);
+    });
+
+    it("marks the app's own household route, and no other, as one that saves nothing offline", async () => {
+      const { routes } = await import('../../../app.routes');
+      const marked = (list: Routes, at = ''): string[] =>
+        list.flatMap(route => [
+          ...(route.data?.['offlineWrites'] === false ? [`${at}/${route.path}`] : []),
+          ...marked(route.children ?? [], route.path ? `${at}/${route.path}` : at),
+        ]);
+
+      expect(marked(routes)).toEqual(['/household']);
+    });
+  });
 
   it('marks the line with the cloud_off icon, hidden from a screen reader', () => {
     create();

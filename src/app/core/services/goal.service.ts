@@ -3,6 +3,7 @@ import { deleteField } from '@angular/fire/firestore';
 import { EMPTY, Observable, catchError, map, of } from 'rxjs';
 import { FirestoreService, QueryOptions } from './firestore.service';
 import { AuthService } from './auth.service';
+import { StaleReadsService } from './stale-reads.service';
 import { listenerStopped, readFailed } from '../utils/firebase-error.utils';
 import { roundMoney } from '../utils/transaction-aggregation.utils';
 import { CreateGoalDTO, Goal, Transaction } from '../../models';
@@ -24,6 +25,7 @@ export const GOAL_CONTRIBUTION_BELOW_ZERO = 'GOAL_CONTRIBUTION_BELOW_ZERO';
 export class GoalService {
   private firestoreService = inject(FirestoreService);
   private authService = inject(AuthService);
+  private staleReads = inject(StaleReadsService);
 
   goals = signal<Goal[]>([]);
   isLoading = signal<boolean>(false);
@@ -73,17 +75,20 @@ export class GoalService {
 
   /**
    * Live list; publishes the signal. Callers own the subscription (ADR 0009).
-   * A listener that stops ends the stream as a completion (listenerStopped),
-   * with the signal as it last stood and isLoading lowered; the next call
-   * opens a new listener.
+   * A listener that stops before it answered, or on a refusal or an abort,
+   * ends the stream as a completion (listenerStopped), with the signal as it
+   * last stood and isLoading lowered; the next call opens a new listener.
+   * One that fails after it answered is held open and marked stale
+   * (StaleReadsService).
    */
   getGoals(): Observable<Goal[]> {
     const userId = this.authService.userId();
     if (!userId) return of([]);
 
     this.isLoading.set(true);
-    return this.firestoreService
-      .subscribeToCollection<Goal>(this.userGoalsPath, this.goalQueryOptions())
+    return this.staleReads
+      .hold('Goals', 'goals', () =>
+        this.firestoreService.subscribeToCollection<Goal>(this.userGoalsPath, this.goalQueryOptions()))
       .pipe(
         catchError(error => {
           listenerStopped('Goals', 'goals')(error);

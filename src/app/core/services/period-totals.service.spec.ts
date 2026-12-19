@@ -1,17 +1,22 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { Timestamp } from '@angular/fire/firestore';
+import { FirebaseApp, deleteApp, initializeApp } from '@angular/fire/app';
+import { Firestore, Timestamp, initializeFirestore, terminate } from '@angular/fire/firestore';
 import { AUTO_SWEEP_LIMIT, PeriodTotalsService } from './period-totals.service';
 import { FirestoreService } from './firestore.service';
+import { ClientGoneService } from './client-gone.service';
 import { AuthService } from './auth.service';
 import { CategoryService } from './category.service';
 import { CurrencyService } from './currency.service';
 import { TranslationService } from './translation.service';
 import { MockAuthService, MockFirestoreService, createTransaction } from './testing';
 import { createMockUser } from './testing/mock-auth.service';
+import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { Transaction } from '../../models';
 import { applyClientTransactionFilters, buildTransactionWhere } from '../utils/transaction-query.utils';
 import { sumByType } from '../utils/transaction-aggregation.utils';
+
+silenceFirebaseWarnings();
 
 const PATH = 'users/test-user-123/transactions';
 
@@ -492,6 +497,74 @@ describe('PeriodTotalsService', () => {
 
       expect(service.totals()!.expense).toBe(30);
       expect(service.totals()!.count).toBe(2);
+    });
+  });
+});
+
+describe('PeriodTotalsService over the real FirestoreService, on a client that shut down', () => {
+  let app: FirebaseApp | undefined;
+  let clients = 0;
+
+  afterAll(async () => {
+    if (app) await deleteApp(app).catch(() => undefined);
+  });
+
+  /**
+   * The service over a real client of its own, whose host is a closed local
+   * port, so a read the SDK is handed reaches nothing. The client is
+   * terminated after the case, and afterAll's deleteApp ends the app.
+   */
+  async function totalsOverGoneClient(run: (service: PeriodTotalsService) => Promise<void>): Promise<void> {
+    app ??= initializeApp(
+      { apiKey: 'fake-api-key', projectId: 'demo-home-account' },
+      `period-totals-gone-${Date.now()}`
+    );
+    const client = initializeFirestore(app, { host: '127.0.0.1:9', ssl: false }, `gone-${++clients}`);
+    try {
+      const auth = new MockAuthService();
+      auth.setAuthenticated(true);
+      TestBed.configureTestingModule({
+        providers: [
+          PeriodTotalsService,
+          FirestoreService,
+          { provide: Firestore, useValue: client },
+          { provide: AuthService, useValue: auth },
+          { provide: CategoryService, useValue: { categories: signal([]) } },
+          { provide: TranslationService, useValue: { t: (key: string) => key } },
+          { provide: CurrencyService, useValue: { ensureRatesLoaded: () => Promise.resolve(), amountInBase: () => 0 } }
+        ]
+      });
+      TestBed.inject(ClientGoneService).mark();
+      await run(TestBed.inject(PeriodTotalsService));
+    } finally {
+      await terminate(client).catch(() => undefined);
+    }
+  }
+
+  /** A turn of the task queue, by which a read refused without the SDK has long settled. */
+  const nextTask = () => new Promise<void>(resolve => setTimeout(resolve));
+
+  it('reaches unavailable at once, not computing for good, and has no figures', async () => {
+    await totalsOverGoneClient(async (service) => {
+      void service.reset({});
+      expect(service.status().kind).withContext('while the count is out').toBe('computing');
+
+      await nextTask();
+
+      expect(service.status().kind).toBe('unavailable');
+      expect(service.totals()).toBeNull();
+    });
+  });
+
+  it('settles unavailable again when its Retry is pressed, so the line never spins', async () => {
+    await totalsOverGoneClient(async (service) => {
+      await service.reset({});
+
+      const settled = service.retry();
+      await nextTask();
+
+      expect(service.status().kind).toBe('unavailable');
+      await expectAsync(settled).toBeResolvedTo(true);
     });
   });
 });

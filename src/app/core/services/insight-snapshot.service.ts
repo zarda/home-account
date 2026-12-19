@@ -2,6 +2,7 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { EMPTY, Observable, of } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
 import { AuthService } from './auth.service';
+import { StaleReadsService } from './stale-reads.service';
 import { CurrencyService } from './currency.service';
 import { FirestoreService } from './firestore.service';
 import { PwaService } from './pwa.service';
@@ -62,6 +63,7 @@ export type SnapshotRestoreOutcome = 'written' | 'alreadyCurrent';
 export class InsightSnapshotService {
   private firestoreService = inject(FirestoreService);
   private authService = inject(AuthService);
+  private staleReads = inject(StaleReadsService);
   private transactionService = inject(TransactionService);
   private currencyService = inject(CurrencyService);
   private recurringService = inject(RecurringService);
@@ -115,9 +117,13 @@ export class InsightSnapshotService {
    * A null user clears the signal, so a previous account's history can never
    * flash on a shared device.
    *
-   * A listener that stops ends the stream as a completion (listenerStopped),
-   * with the list as it last stood and isLoading lowered; the next call opens
-   * a new listener.
+   * A listener that stops before it answered, or on a refusal or an abort,
+   * ends the stream as a completion (listenerStopped), with the list as it
+   * last stood and isLoading lowered; the next call opens a new listener.
+   * One that fails after it answered is held open and marked stale
+   * (StaleReadsService). A refresh opens it for the account signed in by
+   * then, and signed out it opens nothing: the mark stays and the refresh is
+   * said to have failed, as with every other held read.
    */
   watch(): Observable<InsightSnapshot[]> {
     const userId = this.authService.userId();
@@ -128,9 +134,13 @@ export class InsightSnapshotService {
     }
 
     this.loading.set(true);
-    return this.firestoreService
-      .subscribeToCollection<InsightSnapshot>(this.path(userId), {
-        orderBy: [{ field: 'monthKey', direction: 'desc' }],
+    return this.staleReads
+      .hold('InsightSnapshot', 'snapshots', () => {
+        const signedIn = this.authService.userId();
+        if (!signedIn) throw new Error('User not authenticated');
+        return this.firestoreService.subscribeToCollection<InsightSnapshot>(this.path(signedIn), {
+          orderBy: [{ field: 'monthKey', direction: 'desc' }],
+        });
       })
       .pipe(
         catchError(error => {

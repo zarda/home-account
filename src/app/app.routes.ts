@@ -9,6 +9,10 @@ import { MainLayoutComponent } from './shared/layout/main-layout/main-layout.com
  * rebuilds a page a navigation moves to another route entry, and a rebuild
  * would close and reopen every household listener and send focus to the
  * document.
+ *
+ * `offlineWrites: false` marks a page whose changes need a connection: the
+ * shell's offline line, which elsewhere says changes are saved when the
+ * connection returns, leaves that promise out there and under it.
  */
 export const routes: Routes = [
   {
@@ -84,6 +88,7 @@ export const routes: Routes = [
       {
         path: 'household',
         title: 'household.title',
+        data: { offlineWrites: false },
         loadComponent: () =>
           import('./features/household/household.component').then(m => m.HouseholdComponent),
         children: [{ path: ':hid', children: [] }]

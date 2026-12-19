@@ -55,7 +55,9 @@ import { AnalyticsService } from '../../core/services/analytics.service';
 import { TransactionFiltersComponent } from './transaction-filters/transaction-filters.component';
 import { DateFormatService } from '../../core/services/date-format.service';
 import { CategoryHelperService } from '../../core/services/category-helper.service';
+import { ClientGoneService } from '../../core/services/client-gone.service';
 import { FirestoreService } from '../../core/services/firestore.service';
+import { PAGE_RELOAD } from '../../core/services/page-reload';
 import { provideAppDialogs } from '../../core/config/dialog.config';
 
 function createMockWindowSource() {
@@ -116,6 +118,7 @@ class TransactionListStubComponent {
   dateSortChange = output<'asc' | 'desc'>();
   edit = output<Transaction>();
   delete = output<Transaction>();
+  reloadPage = output<void>();
 }
 
 function createMockPeriodTotals() {
@@ -1357,6 +1360,19 @@ describe('TransactionsComponent, through its own template', () => {
     expect(el().querySelector('app-transaction-list')).not.toBeNull();
   });
 
+  it("reloads the page when the list's failed row asks for it, as its own totals' reload does", () => {
+    const reload = jasmine.createSpy('reload');
+    TestBed.overrideProvider(PAGE_RELOAD, { useValue: reload });
+    render();
+    windowMock.isInitialLoading.set(false);
+    fixture.detectChanges();
+
+    (fixture.debugElement.query(By.directive(TransactionListStubComponent))
+      .componentInstance as TransactionListStubComponent).reloadPage.emit();
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('puts the add affordance in exactly one place at each width', () => {
     render();
     expect(el().querySelector('.add-fab')).not.toBeNull();
@@ -1783,6 +1799,73 @@ describe('TransactionsComponent, through its own template', () => {
         retryButton()!.click();
 
         expect(retry).toHaveBeenCalled();
+      });
+
+      describe('once the client has shut down', () => {
+        let reload: jasmine.Spy;
+
+        /** The page over a double of the page reload, or over none as on a device, its totals unavailable. */
+        function renderUnavailableOver(device: boolean, locale?: 'en' | 'ja' | 'tc'): void {
+          reload = jasmine.createSpy('reload');
+          TestBed.overrideProvider(PAGE_RELOAD, { useValue: device ? null : reload });
+          if (locale) TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+          renderUnavailable();
+        }
+
+        function clientGoes(): void {
+          TestBed.inject(ClientGoneService).mark();
+          fixture.detectChanges();
+        }
+
+        const lineWords = () => totalsLine()?.textContent?.replace(/\s+/g, ' ').trim();
+
+        it('turns Retry into Reload page, named by the words it shows, which reloads and recounts nothing', () => {
+          renderUnavailableOver(false);
+          const retry = spyOn(component, 'onRetryTotals');
+
+          clientGoes();
+
+          expect(retryButton()?.textContent?.trim()).toBe('common.reloadPage');
+          expect(retryButton()?.hasAttribute('aria-label')).withContext("Retry's own name, kept on a reload").toBeFalse();
+          expect(totalsLine()?.textContent).toContain('transactions.totalsUnavailable');
+
+          retryButton()!.click();
+
+          expect(reload).toHaveBeenCalledTimes(1);
+          expect(retry).not.toHaveBeenCalled();
+          expect(totals.retry).not.toHaveBeenCalled();
+        });
+
+        it('draws no button on a device, and says to open the app again', () => {
+          renderUnavailableOver(true);
+          expect(retryButton()?.textContent?.trim()).withContext('Retry, while the client runs').toBe('common.retry');
+
+          clientGoes();
+
+          expect(totalsLine()?.querySelector('button')).toBeNull();
+          expect(lineWords()).toContain('transactions.totalsUnavailable');
+          expect(totalsLine()?.querySelector('.period-totals-reopen')?.textContent?.trim()).toBe('common.reopenApp');
+        });
+
+        for (const [locale, word, sentence] of [
+          ['en', 'Reload page', 'Close the app and open it again.'],
+          ['ja', 'ページを再読み込み', 'アプリを閉じて、もう一度開いてください。'],
+          ['tc', '重新載入頁面', '請關閉應用程式後再重新開啟。'],
+        ] as const) {
+          it(`names the reload in the catalog's words: ${locale}`, () => {
+            renderUnavailableOver(false, locale);
+            clientGoes();
+
+            expect(retryButton()?.textContent?.trim()).toBe(word);
+          });
+
+          it(`says to open the app again in the catalog's words: ${locale}`, () => {
+            renderUnavailableOver(true, locale);
+            clientGoes();
+
+            expect(totalsLine()?.querySelector('.period-totals-reopen')?.textContent?.trim()).toBe(sentence);
+          });
+        }
       });
 
       it('announces the settled line once the recount lands', async () => {
