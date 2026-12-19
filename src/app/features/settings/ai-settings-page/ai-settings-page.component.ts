@@ -234,14 +234,22 @@ export class AiSettingsPageComponent implements OnInit {
    * A `?section=` link claims the arrival at once and lands on its heading
    * only after the keys have loaded (or failed to), since the key fields
    * filling in above the memory cards would push a section landed on earlier
-   * down out of view.
+   * down out of view. A slow read leaves the reader time to start using the
+   * page, so the landing moves focus only from where the arrival left it, on
+   * the document or the page's own heading, and scrolls only when it does:
+   * focus placed on a control stays there, with the page where it was read.
    */
   ngOnInit(): void {
     this.loadPreferences();
     const section = sectionFromParam(this.route.snapshot.queryParamMap.get('section'), AI_SECTIONS);
     if (section) this.arrival.claim();
     void this.loadApiKeys().then(() => {
-      if (section) landOnSection(this.focus, AI_SECTION_HEADINGS[section]);
+      if (section) {
+        landOnSection(this.focus, AI_SECTION_HEADINGS[section], {
+          onlyIfDropped: true,
+          from: this.focus.host.querySelector('h1.page-title'),
+        });
+      }
       return this.completeOpenrouterReturn();
     });
     this.loadModelSelection();
