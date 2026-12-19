@@ -48,7 +48,7 @@
   }
 
   @if (isSettingPin()) {
-    <div class="pin-setup">
+    <form class="pin-setup" (ngSubmit)="savePin()">
       <mat-form-field appearance="outline">
         <mat-label>{{ 'appLock.newPin' | translate }}</mat-label>
         <input
@@ -85,14 +85,13 @@
         <button
           mat-flat-button
           color="primary"
-          type="button"
+          type="submit"
           [disabled]="!canSavePin"
-          (click)="savePin()"
         >
           {{ 'appLock.savePin' | translate }}
         </button>
       </div>
-    </div>
+    </form>
   } @else {
     <div class="pin-actions">
       <button mat-stroked-button type="button" (click)="startPinSetup()">

@@ -188,10 +188,15 @@ describe('SecuritySettingsComponent', () => {
       fixture.detectChanges();
     }
 
-    beforeEach(() => {
+    /** Opens the form and waits a turn: a field inside a form takes its first keystroke once the form has registered it. */
+    async function openTheForm(): Promise<void> {
       component.startPinSetup();
       fixture.detectChanges();
-    });
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    beforeEach(openTheForm);
 
     it('states the length a PIN takes under New PIN, and describes the field by it', () => {
       expect(formField('newPin').querySelector('mat-hint')?.textContent?.trim()).toBe('appLock.pinHint|{"length":6}');
