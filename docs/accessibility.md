@@ -82,6 +82,22 @@ which a focused heading would take away on every relock, and sign-in's `h1` is
 the app's name, not *Sign in*, so no heading is focused there. Focus stays
 where it is while a dialog is open or focus is inside the overlay container,
 as on the first sign-in, whose welcome opens in the same tick as the arrival.
+A dialog that is closing as the page renders is not one that stays: a
+control inside it closed it and started the move, as Smart Search's *See
+all* does, and with motion on its exit is still playing when the page
+arrives. Material gives focus back to the dialog's opener when that exit
+ends, which left the reader on the header's Smart Search button. When every
+open dialog is closing, the hand-off waits until all have closed
+(`MatDialog.afterAllClosed`) and focuses the heading on the next render,
+after Material's return of focus, so the heading keeps it. The wait is
+given up when a dialog opens meanwhile, and the heading is left alone when
+by then a newer arrival has taken over, the page has claimed the arrival, a
+dialog is open, or focus rests in the overlay container. One dialog closing
+over another that stays open moves nothing. The name is still said once, as
+the page arrives. The camera's and the transaction form's hand-offs to
+`/import/file` and Smart Search's *apply filters* close a dialog and move
+the same way, and take the same wait
+([ADR 0255](ADR/0255-an-arrival-waits-for-a-dialog-that-is-closing-and-a-late-landing-yields-to-the-reader.md)).
 A page that lands on one of its own sections claims the arrival
 (`PageArrivalService.claim()`), and the service then says the name and leaves
 focus to the page: a data hub row's `?section=` link
@@ -89,15 +105,30 @@ focus to the page: a data hub row's `?section=` link
 dashboard's `?bill=` ([dashboard.md](dashboard.md)). A claim is read once the
 page has rendered and is spent with that arrival.
 
+`/ai`'s section landing comes late, after its keys have loaded or failed
+to, and a slow read leaves the reader time to start using the page. So it
+yields to them: `landOnSection` is called with `onlyIfDropped` and the
+page's own `h1` as `from`, and it moves focus only from where the arrival
+left it, on the document or that heading, and scrolls only when it moves
+focus. Focus the reader has placed on a control stays there, with the page
+where it was read
+([routes.md](routes.md#section),
+[ADR 0255](ADR/0255-an-arrival-waits-for-a-dialog-that-is-closing-and-a-late-landing-yields-to-the-reader.md)).
+
 Some screen readers say the name twice, once from the announcement and once
 from the focused heading. Both were chosen, and ADR 0219 records it.
 
 Pinned in `page-arrival.service.spec.ts` (*an arrival at another page*, *a
-navigation that is no arrival*, *a page that claims the arrival* and *focus
-that stays where it is*), in `page-header.component.spec.ts` (the heading's
-`tabindex`), in `app-lock.component.spec.ts` (the real lock screen at `/lock`
-keeps its PIN field focused) and against the emulators in
-`routes-arrival.smoke.spec.ts` ([testing.md](testing.md)). The browser run
+navigation that is no arrival*, *a page that claims the arrival*, *focus
+that stays where it is* and *an arrival a closing dialog started*), in
+`ai-settings-page.component.spec.ts` (*leaves focus the reader placed on a
+control, and the page unscrolled, when ?section=…'s keys answer late* and
+*lands on ?section=… from the page's own heading, where the reader has
+placed nothing*, for each section), in `page-header.component.spec.ts` (the
+heading's `tabindex`), in `app-lock.component.spec.ts` (the real lock screen
+at `/lock` keeps its PIN field focused) and against the emulators in
+`routes-arrival.smoke.spec.ts`, which presses *See all* with motion on
+([testing.md](testing.md)). The browser run
 of 2026-12-07 read every page's title, announcement and focused heading in
 English, every page's title in Japanese and Traditional Chinese, and the
 heading's ring in both palettes and under high contrast (journey 149 in
@@ -389,6 +420,7 @@ row shows, and a control that shows words keeps them whole inside its name
 | Where | Named by | For instance |
 |---|---|---|
 | The review card's fields and its three buttons | the row's description, in 「」 in tc, or *an untitled row*, never quoted (`announceDescription`) | *Amount of {description}*, *Not a duplicate — import {description}*, and the location chip's remove under two names: *Remove the suggested location from {description}* for a place the import proposed, *Remove the location you added from {description}* for one the reviewer made on the card (below) |
+| The review card's type toggle, and its place and country buttons while unset | the row's description, the same way (`typeToggleLabel`, `placeNameLabel`, `countryButtonLabel`); the toggle's name opens with the type it shows, after the flag's sentence on a row the scan doubted, and a row with a place name or a country keeps *Edit place name ({name})* and *Country: {country} — change* | *Expense for {description}* (`import.typeFor`), *Add a place name to {description}* (`import.addPlaceNameTo`), *Set country for {description}* (`import.setCountryFor`) |
 | The review card's *Add location*, *Add tag* and *Notes* | the row's description, as the card's other controls; *Notes* reads its field's own label, `import.notesLabel` | *Add location to {description}*, *Add tag to {description}*, *Notes for {description}* |
 | A receipt image's controls | its number, the one its thumbnail's alt says, and, where the list holds several transactions, the transaction, its day and its amount | *Move image {index} up* in the camera, *Remove image {index} of {description} ({date}, {amount})* in the receipt manager, *Remove new image {index}* and *Remove stored image {index}* on the transaction form |
 | The receipt manager's thumbnails, each a button named by its image's alt | the image's number, the transaction, its day and its amount (`receiptImages.imageNumberOf`) | *Receipt image {index} of {total} for {description} ({date}, {amount})* |
@@ -569,6 +601,19 @@ button held its figure without the sign it shows; it is named with the
 signed figure now, *Edit amount (currently -$5.50)* (*names the amount
 button by the signed figure it shows, on an expense row and an income row*)
 ([ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md)).
+
+Three of the review card's names said no row: the type toggle read the
+type alone, and the place and country buttons read *Add a place name* and
+*Set country* while unset, on every card alike, so a list of the page's
+buttons read them together with nothing to tell them apart. Each now ends
+with its row, through `announceDescription` as the card's other names do.
+They are built in TypeScript, so the gate reads none of them, and the
+card's spec holds them, in en, ja and tc, under *the type toggle, the unset
+place button and the unset country button name their row*: three rows read
+apart on each of the three, two titled and one untitled; the toggle's shown
+words at the head of its name; a doubted row's toggle led by its hint; and
+a row with a place name or a country left the names it had
+([ADR 0259](ADR/0259-every-repeated-control-on-the-review-card-names-its-row.md)).
 
 **Controls that can show together say what each acts on.** Two controls
 rendered once, side by side, can share a name as surely as a list's copies
@@ -2319,12 +2364,30 @@ raises a notice, and the notice is its one voice
 | A budget deleted | *Budget {name} deleted* (`budget.deleted`) | `common.error` |
 | A feedback entry deleted | *Feedback of {date} deleted*, or *Feedback deleted* for an entry not yet stamped (`about.feedback.deleted`, `deletedUndated`) | *Couldn't delete your feedback* (`about.feedback.deleteFailed`) |
 | A saved answer deleted, in the search history or the search dialog | *Deleted {query}* (`aiSearch.historyDeleted`) | *Couldn't delete {query}* (`aiSearch.historyDeleteFailed`) |
+| A typed AI key saved or removed, on each of `/ai`'s three cards that take one | *{provider} API key saved*, *{provider} API key removed* (`aiPage.keySaved`, `aiPage.keyRemoved`) | *Could not save the API key. Try again.* (`aiPage.keySaveFailed`), as before |
 
 The two saves are said in the forms, beside the close, since the add form
 opens from more than ten places; the deletes once the delete has landed,
 with the row already marked as leaving, so focus is handed on as before. A
 transaction's name goes through `quotedTransactionName`, and ja and tc set
 a budget's name and a saved answer's question in 「」 in the key.
+
+A typed AI key is said only when what is stored changes. The key fields
+save every time focus leaves them, changed or not, and a notice at every
+blur would be noise, so the stored key is read before the write and
+compared with the field trimmed, as the store trims it. A new or changed
+key says *saved*, a stored key emptied, by hand or by the card's remove
+button, says *removed*, and each names its provider, since three cards
+stand on the page. Nothing is said when focus leaves a field as it was,
+when the key differs only by a space after it, or when an empty field is
+left with no key stored. A field left a second time while its first write
+is still on its way confirms once. Nothing is said either while the stored
+keys are not known, since nothing shows what the write changed, or of a
+write that lands once the account has changed, which would tell the next
+account of a key that is not theirs. A refused write keeps its failure
+notice and claims no save
+([ai-models.md](ai-models.md#how-a-saved-key-reaches-the-providers),
+[ADR 0257](ADR/0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md)).
 
 A saved transaction's notice is a notice with an action. **View** goes to
 `/transactions?tx=` with the saved row's id, which brings the row into view
@@ -2338,6 +2401,41 @@ notice is hovered or holds focus and starts over once it is let go
 (`ActionNoticeOptions.durationMs`). It takes the place of an Undo notice
 that is up, and that delete is then final, as it is whenever another notice
 takes the Undo's place; the owner chose the save's notice over the Undo.
+
+The three seconds are counted from the moment the notice has opened, not
+from the call. A notice that takes another's place waits for that one to
+leave first, and the wait used to come out of its length, so a save over an
+Undo notice showed View for less than its three seconds. A notice that is
+down or on its way out by the time it opens starts no clock, nor does a
+hold let go before the open. A pointer already resting where the notice
+opens holds it too: no `pointerenter` fires for a pointer that did not
+move, so `:hover` is asked once as the notice opens, and only on a device
+whose pointer can hover (`(hover: hover)`), since a tap leaves a phone's
+`:hover` where it landed and would pin the notice. A pointer that held it
+so can leave with no `pointerleave`, so the notice follows the pointer's
+moves until it no longer answers `:hover`, lets go then, and stays its
+whole length after
+([ADR 0257](ADR/0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md)).
+
+**View reaches its row through the filters.** Pressed on `/transactions`
+under filters that hide the saved row, View used to open the form over a
+list that did not show the row. Now, when a filter is set and the filters
+are what keep the row out of the list, they are cleared, through the
+filters panel, and one notice says so and names the row: *Filters cleared
+to show {description}* (`transactions.filtersClearedToShow`, the name
+through `quotedTransactionName`). A row the filters let through, missing
+for another reason, is jumped to by its date, and nothing is cleared or
+said; nor is anything for a row already listed, with no filter set, or
+while the list's own read has failed. That notice is never raised while a
+delete waits on its Undo, since a notice in the Undo's place makes the
+delete real: the filters are still cleared and the row still opened, which
+the reader sees, and a transaction that is gone by then opens nothing and
+says nothing. View pressed on `/transactions` replaces the history entry,
+so one Back leaves the page, and a transaction form that is already open
+is left alone, with whatever is typed in it: the row is scrolled to and
+highlighted and no second form opens
+([routes.md](routes.md#tx-action-date-and-showall),
+[ADR 0258](ADR/0258-view-reaches-its-row-through-the-filters-in-one-history-entry-and-one-form.md)).
 
 A save that lands after its waiting form was closed says nothing more:
 offline, Cancel has already said the save will land
@@ -3991,6 +4089,24 @@ so 11 are left, four of them drag states.
   `pending-delete.service.spec.ts`, *a saved transaction's notice in the
   Undo's place*; and `transactions.component.spec.ts`, *opens a tx that
   arrives with the page already up where the page stands, and strips it*.
+- A notice's clock, a typed key's notices and View's landing
+  ([ADR 0257](ADR/0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md),
+  [ADR 0258](ADR/0258-view-reaches-its-row-through-the-filters-in-one-history-entry-and-one-form.md)):
+  `notification.service.spec.ts`, under *given a length to stay*, *counts
+  its length from the moment it has opened, not from the call*, *opened
+  under a resting pointer, stays until the pointer leaves it and for its
+  whole length after*, *on a device with no hovering pointer never asks
+  what it opened under, so a tap there cannot pin it* and their kin;
+  `ai-settings-page.component.spec.ts`, *a typed key says when it is saved
+  or removed*, on each of the three cards and in en, ja and tc;
+  `transactions.component.spec.ts`, *a tx whose row the filters hide*,
+  *with a dialog already open* and, through the real filters panel, *a View
+  whose row a filter hides*; and `transaction-form.component.spec.ts`,
+  *View pressed on … replaces the entry and keeps its query* and *View
+  pressed on … adds an entry and merges nothing*. On the emulators,
+  `routes-arrival.smoke.spec.ts` types and removes a key and
+  `transaction-overflow.smoke.spec.ts` makes View's move under a filter
+  ([testing.md](testing.md#the-route-table-on-the-emulators)).
 - The tag grids: axe's `aria-required-children` is run on each grid with a
   tag in it, and with text typed and no tag, under *the Tags input, which
   stands after its chip grid (real template)* in
@@ -4412,10 +4528,6 @@ and opened at the window's corner
   stored before a card carried its merchant (ADR 0223).
 - **A proposed place the reviewer renamed reads *added*** on the review
   card, though its country may still be the import's (ADR 0223).
-- **The review card's type toggle names no item** (`typeToggleLabel`, the
-  type alone), nor do its place and country buttons while unset (*Add a
-  place name*, *Set country*), on every card alike. Each name is built in
-  TypeScript, which no rule reads.
 - **The import card's split field and notes box are not held to their
   placeholders.** en names the split field *Amount to split off
   {description}* while it shows *Split amount*; ja and tc hold theirs, and
@@ -4743,9 +4855,11 @@ and opened at the window's corner
   sentences say none of them, and the save's notice says nothing of the
   delete it made final (ADR 0222).
 - **View stays three seconds.** Hover or focus holds a saved transaction's
-  notice, but a keyboard reader has to reach its action in that time, and
-  nothing lengthens it as *Time to undo a delete* lengthens Undo. The row
-  is in the list either way (ADR 0222).
+  notice, and the three seconds are counted from its own open, but a
+  keyboard reader has to reach its action in that time, and nothing
+  lengthens it as *Time to undo a delete* lengthens Undo. The row is in the
+  list either way (ADR 0222,
+  [ADR 0257](ADR/0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md)).
 - **Undo is last in the Tab order**, and under a modal dialog neither a
   pointer nor Tab reaches it; the hold keeps the delete waiting there, and
   the chord stands down too. Safari's own Cmd+Z outside a field, which
@@ -4798,10 +4912,6 @@ and opened at the window's corner
   whether a second entry there is refused at its first keystroke was not
   driven. In the filters, text that reaches a touched field with no `input`
   event is refused at once (ADR 0225).
-- **Saving or removing a typed AI key says nothing**, on the three cards
-  that take one; it is drafted as a follow-up
-  ([ADR 0208](ADR/0208-a-fourth-provider-reaches-the-app-through-openrouter-and-every-provider-is-named-in-one-list.md),
-  ADR 0222).
 - **A save closed while it waited lands without a word.** Cancel said it
   would be saved; nothing says when it has been (ADR 0222).
 - **The notices of a save and a delete were not heard on a screen reader.**

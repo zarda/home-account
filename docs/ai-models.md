@@ -220,6 +220,34 @@ even when the same account has signed back in: the new session's own
 bring-up reads the keys. And a drain waiting on that save goes on at the
 sign-out, or when another account signs in, without waiting for the write.
 
+A write that lands is said only when it changed what is stored
+([ADR 0257](ADR/0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md)).
+The field saves at every blur, changed or not, so the page (`saveKey`)
+reads the stored key before the write, since after it the store already
+holds the new one, and compares it with the field trimmed, as the store
+trims it:
+
+| The blur | The notice |
+|---|---|
+| a key where none was stored, or a different key | `aiPage.keySaved`, *{{provider}} API key saved* |
+| a stored key emptied, by hand, by the clear button, or left as spaces alone | `aiPage.keyRemoved`, *{{provider}} API key removed* |
+| the field as it was, or differing only by a space after the key | none |
+| an empty field with no key stored | none |
+| a second blur while the first write is still on its way | none: it is compared with what the first write leaves, unless that one was refused |
+| the stored keys not known, before the write or once it has landed | none: nothing shows what the write changed |
+| the write landing once the account has changed | none: the notice would tell the next account of a key that is not theirs |
+| a refused write | `aiPage.keySaveFailed` alone |
+
+`{{provider}}` is the provider's name as its card shows it. The notices are
+success notices, announced once by the service like any other
+([accessibility.md](accessibility.md#announcements)). Pinned in
+`ai-settings-page.component.spec.ts` under *a typed key says when it is
+saved or removed*, once for each of the three cards that take a key, with
+*reads the saved and the removed notice in …'s own words, on each card* in
+en, ja and tc; `routes-arrival.smoke.spec.ts` types a key on the Gemini
+card against the emulators and reads the stored secrets and the one notice
+in the page ([testing.md](testing.md#the-route-table-on-the-emulators)).
+
 The **Test** buttons are the one other way a typed key reaches a provider.
 They arm it through `CloudLLMProviderService.updateProviderApiKey`, with no
 model ids and no write, and report whether the provider came up, never
