@@ -248,7 +248,7 @@ describe('TransactionFormComponent', () => {
       'hasAnyEngine', 'canProcessNow', 'canUseCloud', 'processReceipt', 'suggestCategory',
     ]);
     aiImport = jasmine.createSpyObj('AIImportService', ['importFromMultipleImages']);
-    router = jasmine.createSpyObj('Router', ['navigate']);
+    router = Object.assign(jasmine.createSpyObj<Router>('Router', ['navigate']), { url: '/dashboard' });
     notifications = notificationsDouble();
     strategy.hasAnyEngine.and.returnValue(true);
     strategy.canProcessNow.and.returnValue(true);
@@ -3402,7 +3402,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
         { provide: TranslationService, useValue: createTranslationStub() },
         { provide: AIStrategyService, useValue: strategySpy },
         { provide: AIImportService, useValue: jasmine.createSpyObj('AIImportService', ['importFromMultipleImages']) },
-        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate']) },
+        { provide: Router, useValue: Object.assign(jasmine.createSpyObj<Router>('Router', ['navigate']), { url: '/dashboard' }) },
         { provide: MatSnackBar, useValue: jasmine.createSpyObj('MatSnackBar', ['open']) },
         { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
         { provide: MatDialogRef, useValue: dialogRefSpy },

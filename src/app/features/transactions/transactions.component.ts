@@ -20,7 +20,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogState } from '@angular/material/dialog';
 import { Subscription, take } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TransactionService, TransactionMutation } from '../../core/services/transaction.service';
@@ -626,6 +626,12 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * shortcut) once the window it lands in is settled. getTransactionOnce
    * returns null for a deleted doc — an explicit tap earns an explicit toast,
    * unlike the silent-skip precedent for passive lists.
+   *
+   * A transaction form that is already open is left alone, since it has no
+   * check for unsaved typing and a second form would stack on it: the row is
+   * scrolled to and highlighted and nothing is opened. That holds for a View
+   * pressed on this page and for one that arrives from another page with a
+   * form still open, as a navigation closes no dialog.
    */
   private async openLinkedTransaction(id: string): Promise<void> {
     const transaction = await this.transactionService.getTransactionOnce(id);
@@ -637,7 +643,18 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       await this.windowSource.jumpTo(transaction.date);
     }
     this.windowSource.requestScrollTo(id);
+    if (this.transactionFormIsOpen()) return;
     this.openEditDialog(transaction);
+  }
+
+  /**
+   * Whether a transaction form is open and staying: one that is closing, or
+   * a dialog of another kind, does not count.
+   */
+  private transactionFormIsOpen(): boolean {
+    return this.dialog.openDialogs.some(
+      ref => ref.componentInstance instanceof TransactionFormComponent && ref.getState() === MatDialogState.OPEN
+    );
   }
 
   private scrollToTop(): void {
