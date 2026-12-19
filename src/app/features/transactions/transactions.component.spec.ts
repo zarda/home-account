@@ -917,7 +917,7 @@ describe('TransactionsComponent', () => {
       tick();
       const cleared = page.externalFilters();
 
-      page.onFiltersChanged({ type: 'expense' });
+      page.onFiltersChanged({});
       tick();
 
       expect(page.externalFilters()).withContext('the one clear, not a second').toBe(cleared);
@@ -944,6 +944,84 @@ describe('TransactionsComponent', () => {
       queryParams$.next({ tx: 'tx-7' });
       tick();
       expect(notifications.info).withContext('View pressed again under a filter that hides the row').toHaveBeenCalledTimes(2);
+    }));
+
+    for (const [label, between] of [
+      ['a search committed', { searchQuery: 'dinner' }],
+      ['a filter set that would show the row', { type: 'expense' }],
+      ['the filters that hid the row, sent again', hiding],
+    ] as [string, TransactionFilters][]) {
+      it(`lets go of the landing when ${label} arrives before the cleared set, and opens nothing later`, fakeAsync(() => {
+        resetShowsTheRowOnceUnfiltered();
+        standingUnder(hiding);
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+        transactionService.getTransactionOnce.calls.reset();
+
+        page.onFiltersChanged(between);
+        tick();
+
+        expect(windowSource.reset).toHaveBeenCalledOnceWith(between, 'desc');
+        expect(transactionService.getTransactionOnce).withContext('under the set that is not the cleared one').not.toHaveBeenCalled();
+
+        page.onFiltersChanged({});
+        tick();
+        page.onFiltersChanged({ type: 'income' });
+        tick();
+
+        expect(transactionService.getTransactionOnce).withContext('on any later set').not.toHaveBeenCalled();
+        expect(windowSource.requestScrollTo).not.toHaveBeenCalled();
+        expect(dialog.open).not.toHaveBeenCalled();
+        expect(page.externalFilters()).withContext('the one clear').toEqual({});
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+      }));
+    }
+
+    it('takes a set whose keys hold nothing as the cleared set', fakeAsync(() => {
+      resetShowsTheRowOnceUnfiltered();
+      standingUnder(hiding);
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+
+      page.onFiltersChanged({ searchQuery: '', tags: [] });
+      tick();
+
+      expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+    }));
+
+    it('a second View before the cleared set takes the place of the first, and only its row is opened', fakeAsync(() => {
+      const dinner = createTransaction({ id: 'tx-8', description: 'Dinner', categoryId: 'c1' });
+      transactionService.getTransactionOnce.and.callFake((id: string) => Promise.resolve(id === 'tx-8' ? dinner : lunch));
+      standingUnder(hiding);
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      queryParams$.next({});
+      queryParams$.next({ tx: 'tx-8' });
+      tick();
+
+      page.onFiltersChanged({});
+      tick();
+      page.onFiltersChanged({});
+      tick();
+
+      expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-8');
+      expect(dialog.open).toHaveBeenCalledOnceWith(TransactionFormComponent, jasmine.objectContaining({
+        data: { mode: 'edit', transaction: dinner },
+      }));
+    }));
+
+    it("lands an arrival's tx on the first set the panel sends, whatever it holds", fakeAsync(() => {
+      windowSource.visibleWindow.set([lunch]);
+      routeSnapshotParams = { tx: 'tx-7' };
+      const fixture = build();
+      fixture.detectChanges();
+
+      fixture.componentInstance.onFiltersChanged({ type: 'expense' });
+      tick();
+
+      expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+      expect(dialog.open).toHaveBeenCalledTimes(1);
     }));
 
     it('says so when the landing after the clear cannot read the row', fakeAsync(() => {

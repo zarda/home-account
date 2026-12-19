@@ -294,7 +294,8 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * The transaction id named by ?tx=, read once at init and consumed after
    * the first window seed (see onFiltersChanged) — a later filter change
    * must not replay it. A landing that cleared the filters to show its row
-   * parks the id here again, for the reset the cleared filters cause.
+   * parks the id here again, for the reset the cleared filters cause; a
+   * later such landing takes the place of one still parked.
    */
   private pendingOpenTxId: string | null = null;
   /**
@@ -515,6 +516,17 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * The filters panel's emission: resets the window and the totals under the
+   * new set, and lands the pending id, if any, once that reset is in.
+   *
+   * An arrival's id lands on the first set the panel sends, whatever it
+   * holds. An id parked by a landing that cleared the filters lands only on
+   * a set with no filter in it, the cleared one. Any other set reaching the
+   * page first (a search committed meanwhile, an insight chip, filters handed
+   * over from another page) means the filters have been changed since: the id
+   * is let go, so no form opens later under filters the reader chose.
+   */
   onFiltersChanged(filters: TransactionFilters): void {
     this.currentFilters.set(filters);
     const reset = this.windowSource.reset(filters, this.sortDirection());
@@ -522,14 +534,14 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     this.scrollToTop();
 
     const pending = this.pendingOpenTxId;
-    if (pending) {
-      const filtersCleared = this.pendingOpenClearedFilters;
-      this.pendingOpenTxId = null;
-      this.pendingOpenClearedFilters = false;
-      void reset
-        .then(() => this.openLinkedTransaction(pending, filtersCleared))
-        .catch(() => this.notifications.error(this.translationService.t('common.error')));
-    }
+    if (!pending) return;
+    const filtersCleared = this.pendingOpenClearedFilters;
+    this.pendingOpenTxId = null;
+    this.pendingOpenClearedFilters = false;
+    if (filtersCleared && this.hasFilterSet()) return;
+    void reset
+      .then(() => this.openLinkedTransaction(pending, filtersCleared))
+      .catch(() => this.notifications.error(this.translationService.t('common.error')));
   }
 
   applyExternalFilters(filters: TransactionFilters): void {
