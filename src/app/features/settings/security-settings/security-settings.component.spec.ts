@@ -463,6 +463,58 @@ describe('SecuritySettingsComponent', () => {
         .withContext('no mismatch said of two PINs that match')
         .toBeNull();
     });
+
+    it('saves once and says so once when the form is submitted again while the PIN is being saved, Save PIN off meanwhile', async () => {
+      let finish: (saved: boolean) => void = () => undefined;
+      appLock.setPin.and.returnValue(new Promise<boolean>(resolve => (finish = resolve)));
+      type('newPin', '123456');
+      type('confirmPin', '123456');
+
+      sendSubmit();
+      fixture.detectChanges();
+      expect(button('appLock.savePin').disabled).withContext('Save PIN, with the save on its way').toBeTrue();
+      sendSubmit();
+      requestSubmit();
+      finish(true);
+      await settle();
+
+      expect(appLock.setPin).toHaveBeenCalledOnceWith('123456');
+      expect(notifications.success).toHaveBeenCalledOnceWith('appLock.pinSaved');
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(form()).withContext('the form, once saved').toBeNull();
+    });
+
+    it('can be submitted again after a PIN that could not be saved', async () => {
+      appLock.setPin.and.resolveTo(false);
+      type('newPin', '123456');
+      type('confirmPin', '123456');
+      sendSubmit();
+      await settle();
+      expect(button('appLock.savePin').disabled).withContext('Save PIN, after the save failed').toBeFalse();
+
+      appLock.setPin.and.resolveTo(true);
+      sendSubmit();
+      await settle();
+
+      expect(appLock.setPin).toHaveBeenCalledTimes(2);
+      expect(notifications.error).toHaveBeenCalledOnceWith('appLock.pinSaveFailed');
+      expect(notifications.success).toHaveBeenCalledOnceWith('appLock.pinSaved');
+      expect(form()).withContext('the form, once saved').toBeNull();
+    });
+
+    it('can be submitted again after a save that threw', async () => {
+      appLock.setPin.and.rejectWith(new Error('storage refused'));
+      type('newPin', '123456');
+      type('confirmPin', '123456');
+      await expectAsync(fixture.componentInstance.savePin()).toBeRejected();
+
+      appLock.setPin.and.resolveTo(true);
+      sendSubmit();
+      await settle();
+
+      expect(appLock.setPin).toHaveBeenCalledTimes(2);
+      expect(notifications.success).toHaveBeenCalledOnceWith('appLock.pinSaved');
+    });
   });
 
   describe("the lock notice's glyph, as the text size grows", () => {

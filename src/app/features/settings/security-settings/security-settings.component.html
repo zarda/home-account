@@ -86,7 +86,7 @@
           mat-flat-button
           color="primary"
           type="submit"
-          [disabled]="!canSavePin"
+          [disabled]="!canSavePin || saving()"
         >
           {{ 'appLock.savePin' | translate }}
         </button>

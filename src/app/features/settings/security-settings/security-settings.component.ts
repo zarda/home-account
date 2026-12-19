@@ -59,6 +59,8 @@ export class SecuritySettingsComponent {
   );
 
   isSettingPin = signal(false);
+  /** A PIN is on its way to being saved: Save PIN is off and a second submit saves nothing. */
+  readonly saving = signal(false);
   newPin = '';
   confirmPin = '';
 
@@ -125,14 +127,25 @@ export class SecuritySettingsComponent {
     this.isSettingPin.set(true);
   }
 
+  /**
+   * Saves the PIN the form holds. A save already on its way returns here
+   * first: Enter in a field, or its key repeat, submits the form again
+   * before the first save has answered, and the disabled button does not
+   * stop a submit that lands before the render that disables it.
+   */
   async savePin(): Promise<void> {
-    if (!this.canSavePin) return;
+    if (!this.canSavePin || this.saving()) return;
 
-    if (await this.appLock.setPin(this.newPin)) {
-      this.cancelPinSetup();
-      this.notifications.success(this.translation.t('appLock.pinSaved'));
-    } else {
-      this.notifications.error(this.translation.t('appLock.pinSaveFailed'));
+    this.saving.set(true);
+    try {
+      if (await this.appLock.setPin(this.newPin)) {
+        this.cancelPinSetup();
+        this.notifications.success(this.translation.t('appLock.pinSaved'));
+      } else {
+        this.notifications.error(this.translation.t('appLock.pinSaveFailed'));
+      }
+    } finally {
+      this.saving.set(false);
     }
   }
 
