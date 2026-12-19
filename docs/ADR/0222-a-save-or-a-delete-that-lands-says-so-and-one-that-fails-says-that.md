@@ -103,6 +103,11 @@ An add says *Added*, an edit *Saved*, with the name as it now reads.
   it where the page stands, since the window is seeded by then. The `tx` the
   page was built with is still opened once, after the first window seed
   (`arrivalTxId`). A later one that cannot be read raises `common.error`.
+  *Amended by
+  [0258](0258-view-reaches-its-row-through-the-filters-in-one-history-entry-and-one-form.md):
+  a later `tx` whose row the filters hide clears them and says so, View
+  pressed on the page replaces its history entry, and no form is opened
+  over a transaction form that is open.*
 - **It takes an Undo notice's place.** The owner decided that a save made
   while a deleted row's Undo is up shows its own notice in the Undo's place.
   A snack bar opened over another dismisses it, and `PendingDeleteService`

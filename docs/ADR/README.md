@@ -226,7 +226,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0219](0219-every-route-has-a-title-in-the-readers-language-and-arrival-says-the-pages-name-and-focuses-its-heading.md) | Every route has a title in the reader's language, and arrival says the page's name and focuses its heading | Accepted; builds on 0055 and 0202; applies 0201; amended by 0255; Traditional-Chinese-smoke gap closed by 0255 | 2026-12-07 |
 | [0220](0220-a-link-to-a-section-names-it-with-section-and-the-page-brings-it-into-view-and-hands-it-focus.md) | A link to a section names it with `?section=`, and the page brings it into view and hands it focus | Accepted; claims the arrival of 0219; applies 0201; amended by 0255 | 2026-12-07 |
 | [0221](0221-the-sign-in-page-names-no-document-the-app-does-not-show.md) | The sign-in page names no document the app does not show | Accepted | 2026-12-07 |
-| [0222](0222-a-save-or-a-delete-that-lands-says-so-and-one-that-fails-says-that.md) | A save or a delete that lands says so, and one that fails says that | Accepted; follows 0149; applies 0197, 0203 and 0215; amended by 0257; typed-key gap closed by 0257 | 2026-12-09 |
+| [0222](0222-a-save-or-a-delete-that-lands-says-so-and-one-that-fails-says-that.md) | A save or a delete that lands says so, and one that fails says that | Accepted; follows 0149; applies 0197, 0203 and 0215; amended by 0257 and 0258; typed-key gap closed by 0257 | 2026-12-09 |
 | [0223](0223-a-control-repeated-per-row-names-what-tells-its-row-apart-and-the-gate-reads-a-field-named-by-its-label.md) | A control repeated per row names what tells its row apart, and the gate reads a field named by its label | Accepted; closes two gaps of 0199, one of 0201 and one of 0202; extends the gate of 0192 and 0199 | 2026-12-09 |
 | [0224](0224-the-chip-input-stands-after-its-grid.md) | The chip input stands after its grid | Accepted; keeps the empty freeze of 0151 | 2026-12-09 |
 | [0225](0225-a-filter-dates-refusal-waits-out-every-entry.md) | A filter date's refusal waits out every entry | Accepted; amends 0191 | 2026-12-09 |
@@ -262,6 +262,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0255](0255-an-arrival-waits-for-a-dialog-that-is-closing-and-a-late-landing-yields-to-the-reader.md) | An arrival waits for a dialog that is closing, and a late landing yields to the reader | Accepted; closes a gap of 0219; amends 0219 and 0220; keeps 0219's hand-off after the welcome dialog; applies 0201 | 2026-12-19 |
 | [0256](0256-enter-in-the-pin-form-saves-the-pin.md) | Enter in the PIN form saves the PIN | Accepted | 2026-12-19 |
 | [0257](0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md) | A typed AI key says when it is saved or removed, and a notice's clock starts when it opens | Accepted; closes a gap of 0208 and one of 0222; amends 0222: the clock starts when the notice has opened; keeps 0222's one voice and its hold | 2026-12-19 |
+| [0258](0258-view-reaches-its-row-through-the-filters-in-one-history-entry-and-one-form.md) | View reaches its row through the filters, in one history entry and one form | Accepted; amends 0222; keeps 0222's notice in an Undo's place and 0203's final delete | 2026-12-19 |
 
 ## What belongs here
 
