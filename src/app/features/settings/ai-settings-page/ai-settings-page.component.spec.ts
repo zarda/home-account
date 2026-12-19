@@ -2233,8 +2233,15 @@ describe('AiSettingsPageComponent', () => {
       'api-keys': 'settings.cloudAiProviders',
     };
 
+    /**
+     * Opens the page on `?section=`, with focus on the document first: a
+     * landing moves focus only from there, so a control an earlier spec left
+     * focused would keep it from landing.
+     */
     async function openOn(section: string): Promise<ComponentFixture<AiSettingsPageComponent>> {
       await fixture.whenStable();
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      expect(document.activeElement).withContext('focus, before the page opens').toBe(document.body);
       claim = spyOn(TestBed.inject(PageArrivalService), 'claim');
       scroll = spyOn(HTMLElement.prototype, 'scrollIntoView');
       providerKeysMock.resolve.and.returnValue(new Promise<ProviderSecrets>((resolve) => { releaseKeys = resolve; }));
