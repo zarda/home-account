@@ -177,7 +177,15 @@ reader can have moved, and are unchanged.
 
 ## What the browser runs found
 
-To be written after journeys 187 to 192.
+Journeys 187 and 189 of [e2e.md](../e2e.md), run on 2026-12-19 against the emulators.
+With motion on, *See all* pressed by a real Enter ended on
+`/search-history` with focus on the page's heading and the name said
+once, at 1024 and at 375px. `/ai?section=api-keys` loaded whole landed on
+its section's heading, 64px from the top. The late landing over focus the
+reader had placed was not judged: the emulator answers too fast to hold
+the key read open by hand, and the component spec holds it. Not read: the
+camera's and the form's hand-offs to `/import/file`, and Smart Search's
+*apply filters*, which needs a provider the emulators do not have.
 
 ## Known gaps
 

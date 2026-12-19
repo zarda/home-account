@@ -91,7 +91,12 @@ submitted again.
 
 ## What the browser runs found
 
-To be written after journeys 187 to 192.
+Journey 188 of [e2e.md](../e2e.md), run on 2026-12-19 against the emulators. A real
+Enter did nothing while *Save PIN* was disabled, with the confirm field
+empty and with two PINs that differed; with two that matched it saved,
+said *PIN saved*, shut the form and left focus on *Change PIN*. The pane
+offered to save no password. Not read: the form in Japanese and
+Traditional Chinese.
 
 ## Known gaps
 

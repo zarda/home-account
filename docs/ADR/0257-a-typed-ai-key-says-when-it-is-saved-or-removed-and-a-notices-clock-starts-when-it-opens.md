@@ -187,7 +187,16 @@ new.
 
 ## What the browser runs found
 
-To be written after journeys 187 to 192.
+Journeys 189 and 191 of [e2e.md](../e2e.md), run on 2026-12-19 against the emulators.
+A key typed and left said *Gemini API key saved*; the same field left
+again said nothing; a changed key said it again; the remove button said
+*Gemini API key removed*. The OpenAI card read in Japanese and the Claude
+card in Traditional Chinese. A saved notice that took a standing notice's
+place stayed 3,400ms from its own appearance. With the pointer resting
+where it opened it was still up 6.8 seconds later, and it left 3.2
+seconds after the pointer moved away. At 375px with touch emulated the
+pane's click arrives as a mouse's and held the notice the same way; a
+finger's tap was not read.
 
 ## Known gaps
 

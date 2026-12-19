@@ -227,7 +227,14 @@ since a navigation closes no dialog.
 
 ## What the browser runs found
 
-To be written after journeys 187 to 192.
+Journey 190 of [e2e.md](../e2e.md), run on 2026-12-19 against the emulators. *View*
+from the dashboard opened one form on `/transactions` and added one
+history entry; pressed on `/transactions` it added none. With a type
+filter hiding the row, *View* left the filters empty, said *Filters
+cleared to show Journey lunch*, and showed the row with one form open.
+With another transaction's form open it opened no second one. Not read:
+Back after each, which the smoke holds over the router, and a row hidden
+by a search or a date range.
 
 ## Known gaps
 

@@ -124,7 +124,16 @@ None.
 
 ## What the browser runs found
 
-To be written after journeys 187 to 192.
+Journey 192 of [e2e.md](../e2e.md), run on 2026-12-19 against the emulators, on three
+rows read from a CSV. The type toggles read *Expense for Coffee Shop*,
+*Expense for Book Store* and *Expense for Unknown*; a row with a place and
+no country offered *Set country for Coffee Shop*, and rows with a country
+and no place *Add a place name to Book Store* and *Add a place name to
+Unknown*; the same held in Japanese and Traditional Chinese, and at 320px
+and text size 1.3 with nothing scrolling sideways. At that width the
+place and country buttons measured 18 and 26px tall, which this record
+does not change. Not read: a doubted row, and two rows with one
+description.
 
 ## Known gaps
 
