@@ -1521,8 +1521,8 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
 
     const toggles = Array.from(fixture.nativeElement.querySelectorAll('.type-toggle')) as HTMLButtonElement[];
     expect(toggles.map(toggle => toggle.getAttribute('aria-label'))).toEqual([
-      'import.verifyType. common.income',
-      'import.verifyType. common.expense',
+      'import.verifyType. import.typeFor:{"type":"common.income","description":"Coffee Shop"}',
+      'import.verifyType. import.typeFor:{"type":"common.expense","description":"Coffee Shop"}',
     ]);
     for (const toggle of toggles) {
       const flag = toggle.querySelector('.verify-flag');
@@ -1534,7 +1534,7 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     }
   });
 
-  it('names an unflagged toggle by what it shows alone', () => {
+  it('names an unflagged toggle by what it shows and its row, with no hint before them', () => {
     component.transactions = [
       makeRow({ id: 'salary', type: 'income', suggestedCategoryId: 'salary' }),
       makeRow({ id: 'purchase', fieldConfidence: { amount: 0.4, date: 0.3 } }),
@@ -1543,7 +1543,10 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     fixture.detectChanges();
 
     const toggles = Array.from(fixture.nativeElement.querySelectorAll('.type-toggle')) as HTMLButtonElement[];
-    expect(toggles.map(toggle => toggle.getAttribute('aria-label'))).toEqual(['common.income', 'common.expense']);
+    expect(toggles.map(toggle => toggle.getAttribute('aria-label'))).toEqual([
+      'import.typeFor:{"type":"common.income","description":"Coffee Shop"}',
+      'import.typeFor:{"type":"common.expense","description":"Coffee Shop"}',
+    ]);
     expect(toggles.map(toggle => toggle.querySelector('.verify-flag'))).toEqual([null, null]);
     expect(toggles.map(toggle => toggle.querySelector('mat-icon')?.textContent?.trim()))
       .toEqual(['trending_up', 'trending_down']);
@@ -1561,7 +1564,7 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
 
     expect(toggle().querySelector('.verify-flag')).toBeNull();
     expect(toggle().querySelector('mat-icon')?.textContent?.trim()).toBe('trending_up');
-    expect(toggle().getAttribute('aria-label')).toBe('common.income');
+    expect(toggle().getAttribute('aria-label')).toBe('import.typeFor:{"type":"common.income","description":"Coffee Shop"}');
   });
 
   it('wears no flag after a flip back, though the row still carries the reader\'s verdict', () => {
@@ -1580,7 +1583,7 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       .withContext('precondition: the row still carries the verdict')
       .toBe('expense');
     expect(toggle().querySelector('.verify-flag')).toBeNull();
-    expect(toggle().getAttribute('aria-label')).toBe('common.expense');
+    expect(toggle().getAttribute('aria-label')).toBe('import.typeFor:{"type":"common.expense","description":"Coffee Shop"}');
   });
 
   it('hands each card\'s category menu its row\'s side, and moves it with a flip', () => {
@@ -3435,13 +3438,21 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
           makeRow({ id: 'doubted', fieldConfidence: { type: 0.3 } }),
         ]);
 
-        const shows = [['spent', words('common.expense')], ['earned', words('common.income')], ['doubted', words('common.expense')]] as const;
-        for (const [id, shown] of shows) {
+        const shows = [
+          ['spent', words('common.expense'), 'Coffee Shop'],
+          ['earned', words('common.income'), 'Salary'],
+          ['doubted', words('common.expense'), 'Coffee Shop'],
+        ] as const;
+        for (const [id, shown, described] of shows) {
           const { name, runs } = read(id, '.type-toggle');
+          const own = words('import.typeFor', { type: shown, description: words('common.quotedName', { name: described }) });
           expect(runs).withContext(`the ${id} row's type toggle shows one run, its type`).toEqual([shown]);
           expect(holdsShownWords(name, shown, l)).withContext(`the ${id} row: "${name}" holds "${shown}" whole`).toBeTrue();
-          expect(name.endsWith(shown))
-            .withContext(`the ${id} row: "${name}" ends with "${shown}", which the flag's sentence before it, naming both types, cannot stand in for`)
+          expect(name.endsWith(own))
+            .withContext(`the ${id} row: "${name}" ends with "${own}", the type for its row, whatever hint stands before it`)
+            .toBeTrue();
+          expect(own.startsWith(shown))
+            .withContext(`the ${id} row: "${own}" starts with "${shown}", which the flag's sentence before it, naming both types, cannot stand in for`)
             .toBeTrue();
         }
       });
@@ -3931,7 +3942,7 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     it('offers no way out when there is no country to withdraw', () => {
       render(makeRow({ location: { name: 'Shibuya' } }));
 
-      expect(countryButton()!.getAttribute('aria-label')).toBe('import.setCountry');
+      expect(countryButton()!.getAttribute('aria-label')).toBe('import.setCountryFor:{"description":"Coffee Shop"}');
       expect(countryButton()!.querySelector('mat-icon')?.textContent?.trim()).toBe('public');
       expect(openCountryMenu()[0].textContent?.trim()).not.toBe('import.noCountry');
     });
