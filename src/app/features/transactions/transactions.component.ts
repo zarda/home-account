@@ -662,6 +662,13 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * failed (the window's loadError), since the list then says nothing of
    * the filters; with no filter set; or for a row already listed.
    *
+   * Neither notice here is raised while a delete waits on its Undo
+   * (deleteAwaitsUndo): a notice that takes the Undo notice's place makes
+   * that delete real, and the reads above leave time to delete a row after
+   * View was pressed. The filters are still cleared and the row still
+   * opened, which the reader sees; a row that is gone then opens nothing
+   * and says nothing.
+   *
    * A transaction form that is already open is left alone, since it has no
    * check for unsaved typing and a second form would stack on it: the row is
    * scrolled to and highlighted and nothing is opened. That holds for a View
@@ -671,7 +678,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   private async openLinkedTransaction(id: string, filtersCleared = false): Promise<void> {
     const transaction = await this.transactionService.getTransactionOnce(id);
     if (!transaction) {
-      this.notifications.info(this.translationService.t('import.linkedTransactionGone'));
+      if (!this.deleteAwaitsUndo()) this.notifications.info(this.translationService.t('import.linkedTransactionGone'));
       return;
     }
     const inRange = this.windowSource.isInLoadedRange(transaction.date);
@@ -686,9 +693,11 @@ export class TransactionsComponent implements OnInit, OnDestroy {
         this.pendingOpenTxId = id;
         this.pendingOpenClearedFilters = true;
         this.applyExternalFilters({});
-        this.notifications.info(
-          t('transactions.filtersClearedToShow', { description: quotedTransactionName(transaction.description, t) })
-        );
+        if (!this.deleteAwaitsUndo()) {
+          this.notifications.info(
+            t('transactions.filtersClearedToShow', { description: quotedTransactionName(transaction.description, t) })
+          );
+        }
         return;
       }
       if (inRange) await this.windowSource.jumpTo(transaction.date);
@@ -701,6 +710,19 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   /** Whether the window lists the row, the filters the client applies counted. */
   private isListed(id: string): boolean {
     return this.windowSource.visibleWindow().some(row => row.id === id);
+  }
+
+  /**
+   * Whether a delete this page confirmed has yet to end: its Undo notice is
+   * up, or its window has run out and the delete is on its way. Read from
+   * the rows the page hides, which hold a row from its confirmation until
+   * its delete is carried out, undone or failed.
+   */
+  private deleteAwaitsUndo(): boolean {
+    for (const { settledAt } of this.hidden().values()) {
+      if (settledAt === null) return true;
+    }
+    return false;
   }
 
   /**

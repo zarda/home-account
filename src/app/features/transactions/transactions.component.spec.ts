@@ -1024,6 +1024,77 @@ describe('TransactionsComponent', () => {
       expect(dialog.open).toHaveBeenCalledTimes(1);
     }));
 
+    describe("while a delete's Undo waits", () => {
+      const coffee = createTransaction({ id: 'coffee', description: 'Coffee' });
+      const list = jasmine.createSpyObj<Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone'>>(
+        'list',
+        ['deleteFailed', 'deleteUndone']
+      );
+
+      it('clears the filters and lands on the row with no notice to take the place of the Undo', fakeAsync(() => {
+        resetShowsTheRowOnceUnfiltered();
+        standingUnder(hiding);
+        void page.onDeleteTransaction(coffee, list);
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(page.externalFilters()).toEqual({});
+        expect(notifications.info).not.toHaveBeenCalled();
+
+        page.onFiltersChanged({});
+        tick();
+
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(notices.length).withContext('the Undo notice, the only one').toBe(1);
+        expect(transactionService.deleteTransaction).not.toHaveBeenCalled();
+
+        tick(UNDO_WINDOW_MS);
+      }));
+
+      it('says the filters were cleared once the delete has been undone', fakeAsync(() => {
+        standingUnder(hiding);
+        void page.onDeleteTransaction(coffee, list);
+        notices[0].press();
+        flushMicrotasks();
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(page.externalFilters()).toEqual({});
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+      }));
+
+      it('says the filters were cleared once the delete has been carried out', fakeAsync(() => {
+        standingUnder(hiding);
+        void page.onDeleteTransaction(coffee, list);
+        tick(UNDO_WINDOW_MS);
+        expect(transactionService.deleteTransaction).toHaveBeenCalledTimes(1);
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(page.externalFilters()).toEqual({});
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+      }));
+
+      it('opens nothing and raises no notice for a transaction that is gone', fakeAsync(() => {
+        transactionService.getTransactionOnce.and.resolveTo(null);
+        standingUnder({});
+        void page.onDeleteTransaction(coffee, list);
+
+        queryParams$.next({ tx: 'tx-gone' });
+        tick();
+
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(dialog.open).not.toHaveBeenCalled();
+
+        tick(UNDO_WINDOW_MS);
+      }));
+    });
+
     it('says so when the landing after the clear cannot read the row', fakeAsync(() => {
       standingUnder(hiding);
       queryParams$.next({ tx: 'tx-7' });
