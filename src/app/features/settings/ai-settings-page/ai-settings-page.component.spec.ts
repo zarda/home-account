@@ -1443,6 +1443,49 @@ describe('AiSettingsPageComponent', () => {
             expect(notifications.error).toHaveBeenCalledTimes(1);
             expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
           });
+
+          /** Signs `id` in, as the page reads the account. */
+          function signedInAs(id: string): void {
+            authServiceMock.currentUser.and.returnValue({ id, preferences: {} } as ReturnType<AuthService['currentUser']>);
+          }
+
+          it('says nothing of a key whose write lands after the account has changed, the next account\'s keys already read', async () => {
+            signedInAs('user-a');
+            strategyServiceMock.applyProviderKey.and.callFake(async () => {
+              signedInAs('user-b');
+              providerKeysStored.set({ [provider]: 'the-next-accounts-key' });
+            });
+            field().set('new-key');
+
+            await blur();
+
+            expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledOnceWith(provider, 'new-key');
+            expect(notifications.success).not.toHaveBeenCalled();
+            expect(notifications.error).not.toHaveBeenCalled();
+          });
+
+          it('says nothing of a key when the stored keys are no longer known once its write has landed', async () => {
+            signedInAs('user-a');
+            strategyServiceMock.applyProviderKey.and.callFake(async () => {
+              providerKeysStored.set(null);
+            });
+            field().set('new-key');
+
+            await blur();
+
+            expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledOnceWith(provider, 'new-key');
+            expect(notifications.success).not.toHaveBeenCalled();
+            expect(notifications.error).not.toHaveBeenCalled();
+          });
+
+          it('says the key was saved when the same account is still signed in as its write lands', async () => {
+            signedInAs('user-a');
+            field().set('new-key');
+
+            await blur();
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
         });
       }
 

@@ -444,10 +444,14 @@ export class AiSettingsPageComponent implements OnInit {
    * field left as it was says nothing. A write that follows one still on its
    * way is compared with what that one leaves instead, unless it was refused,
    * so leaving the field twice confirms once. With the stored keys not known
-   * nothing shows what the write changed, and nothing is said.
+   * nothing shows what the write changed, and nothing is said. Nor is
+   * anything said of a write that lands once the account has changed, or
+   * with the stored keys no longer known: the notice would tell the next
+   * account of a key that is not theirs.
    */
   private async saveKey(provider: LLMProvider, value: string): Promise<void> {
     const known = this.providerKeys.keys();
+    const account = this.authService.currentUser()?.id ?? null;
     const earlier = this.keyWrites[provider];
     const write = { value: value.trim(), refused: false };
     this.keyWrites[provider] = write;
@@ -463,7 +467,8 @@ export class AiSettingsPageComponent implements OnInit {
     } finally {
       if (this.keyWrites[provider] === write) delete this.keyWrites[provider];
     }
-    if (!known) return;
+    if (!known || !this.providerKeys.keys()) return;
+    if ((this.authService.currentUser()?.id ?? null) !== account) return;
     const before = earlier && !earlier.refused ? earlier.value : known[provider] ?? '';
     if (write.value === before) return;
     const notice = write.value ? 'aiPage.keySaved' : 'aiPage.keyRemoved';
