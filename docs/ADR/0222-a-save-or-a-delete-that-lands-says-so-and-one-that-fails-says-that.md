@@ -117,6 +117,10 @@ An add says *Added*, an edit *Saved*, with the name as it now reads.
   focus, and starts it again for its whole length once the notice is let
   go. The form passes `NOTIFICATION_DURATION_MS.success`, three seconds.
   The Undo notice passes none and stays until its caller takes it down.
+  *Amended by
+  [0257](0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md):
+  the clock starts when the notice has opened, not when it is asked for,
+  and a pointer already resting where the notice opens holds it too.*
 - **What is heard names the action.** An action notice's own live region is
   off, and it is announced once through the queue (0197), so the action's
   button is no part of what is read. The form passes an `announcement`: the
@@ -291,6 +295,10 @@ place, and the deleted row stayed gone. No defect was met.
   [0208](0208-a-fourth-provider-reaches-the-app-through-openrouter-and-every-provider-is-named-in-one-list.md)
   kept it for filing with #574; it is a different page and was not in
   #574's criteria, and is drafted as a follow-up.
+  *Closed by
+  [0257](0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md):
+  a write that changes the stored key raises one notice that names the
+  provider, saved or removed.*
 - **Two feedback entries of one category sent on one day still read
   alike**, on their deletes and in the notice, *Feedback of {{date}}
   deleted*. The notice is what says an entry went.

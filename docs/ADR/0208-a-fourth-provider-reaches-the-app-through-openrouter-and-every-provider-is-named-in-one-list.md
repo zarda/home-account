@@ -289,6 +289,10 @@ which provider answers when several are.
   notice and is read aloud, and so do OpenRouter's connect and disconnect; a
   key typed or removed on the other three cards changes the card and says no
   word. Kept for filing with #574.
+  *Closed by
+  [0257](0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md):
+  a write that changes the stored key raises one notice that names the
+  provider, saved or removed.*
 - **The legacy key fields stay three.** No install ever held an OpenRouter key
   on the preferences map, so the migration that moves keys off it names the
   first three providers only, on purpose.
