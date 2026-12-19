@@ -605,8 +605,8 @@ button by the signed figure it shows, on an expense row and an income row*)
 Three of the review card's names said no row: the type toggle read the
 type alone, and the place and country buttons read *Add a place name* and
 *Set country* while unset, on every card alike, so a list of the page's
-buttons read them together with nothing to tell them apart. Each now ends
-with its row, through `announceDescription` as the card's other names do.
+buttons read them together with nothing to tell them apart. Each now holds
+its row, through `announceDescription` as the card's other names do.
 They are built in TypeScript, so the gate reads none of them, and the
 card's spec holds them, in en, ja and tc, under *the type toggle, the unset
 place button and the unset country button name their row*: three rows read
