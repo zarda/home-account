@@ -65,8 +65,8 @@ export interface ActionNoticeOptions {
    * length. The clock stands still while the notice is held, by the pointer
    * over it or focus inside it, and starts over, for the whole length, once
    * it is let go; a pointer already resting where the notice opens holds it
-   * too, on a device whose pointer can hover. Left out, the notice stays
-   * until its caller takes it down.
+   * too, on a device whose pointer can hover, until it has moved off. Left
+   * out, the notice stays until its caller takes it down.
    */
   durationMs?: number;
 }
@@ -166,7 +166,12 @@ export class NotificationService {
    * `mat-exit`. A hold let go before the open starts no clock either. A
    * pointer resting where the notice opens fires no `pointerenter`, so as it
    * opens `:hover` is asked once, only where `(hover: hover)` holds, since a
-   * tap leaves a phone's `:hover` where it landed.
+   * tap leaves a phone's `:hover` where it landed. A pointer that held it so
+   * can leave in one move with no `pointerleave`, the browser never having
+   * made the notice its target; so until the notice's first `pointerenter` or
+   * `pointerleave`, or its end, each `pointermove` on the document, heard
+   * outside Angular, asks `:hover` again and lets the notice go once it no
+   * longer answers. A service destroyed before the open starts no clock.
    *
    * It is announced once, politely, through the
    * queue, as `options.announcement` when the caller gives one (which names
@@ -212,9 +217,22 @@ export class NotificationService {
       held = now;
       for (const handler of holdHandlers) handler(held);
     };
+    const doc = this.document;
+    let following = false;
+    const follow = (): void => {
+      if (element.matches(':hover')) return;
+      unfollow();
+      hovered = false;
+      update();
+    };
+    const unfollow = (): void => {
+      if (!following) return;
+      following = false;
+      doc.removeEventListener('pointermove', follow);
+    };
     const listeners: [string, (event: Event) => void][] = [
-      ['pointerenter', () => { hovered = true; update(); }],
-      ['pointerleave', () => { hovered = false; update(); }],
+      ['pointerenter', () => { unfollow(); hovered = true; update(); }],
+      ['pointerleave', () => { unfollow(); hovered = false; update(); }],
       ['focusin', () => { focused = true; update(); }],
       ['focusout', event => {
         focused = element.contains((event as FocusEvent).relatedTarget as Node | null);
@@ -237,7 +255,7 @@ export class NotificationService {
       leaving = null;
     };
     const wait = (): void => {
-      if (!stay || !opened || down || held || element.hasAttribute('mat-exit')) return;
+      if (!stay || !opened || down || held || !this.ends.has(end) || element.hasAttribute('mat-exit')) return;
       leaving = this.zone.runOutsideAngular(() => setTimeout(() => this.zone.run(dismiss), stay));
     };
     holdHandlers.push(nowHeld => {
@@ -248,7 +266,6 @@ export class NotificationService {
       down = true;
       hold();
     });
-    const doc = this.document;
     const mark = {};
     this.marking = mark;
     doc.body.classList.add(ACTION_NOTICE_SHOWN);
@@ -291,6 +308,7 @@ export class NotificationService {
       this.ends.delete(end);
       for (const [type, listener] of watching) doc.removeEventListener(type, listener, true);
       sizing.disconnect();
+      unfollow();
       pressed = null;
       if (this.marking !== mark) return;
       this.marking = null;
@@ -299,10 +317,12 @@ export class NotificationService {
     };
     this.ends.add(end);
     ref.afterOpened().subscribe(() => {
-      if (!stay || down || element.hasAttribute('mat-exit')) return;
+      if (!stay || down || !this.ends.has(end) || element.hasAttribute('mat-exit')) return;
       opened = true;
       if (!hovered && doc.defaultView?.matchMedia('(hover: hover)').matches && element.matches(':hover')) {
         hovered = true;
+        following = true;
+        this.zone.runOutsideAngular(() => doc.addEventListener('pointermove', follow));
         update();
       }
       wait();
