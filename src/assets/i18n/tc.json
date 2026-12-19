@@ -1627,6 +1627,8 @@
     "insightsSettingsHint": "設定消費洞察的產生方式",
     "keysUnavailable": "無法載入已儲存的 API 金鑰。請重新連線後再開啟此頁面。",
     "keySaveFailed": "無法儲存 API 金鑰，請重試。",
+    "keySaved": "已儲存 {{provider}} API 金鑰",
+    "keyRemoved": "已移除 {{provider}} API 金鑰",
     "categoryMemoryTitle": "已記住的類別",
     "categoryMemoryHint": "在匯入時修正類別後，下次遇到相同商家會直接沿用該選擇，不再詢問 AI。",
     "categoryMemoryCount": "已記住的商家數量",
