@@ -7,6 +7,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { BehaviorSubject, Subject, map } from 'rxjs';
 import { HeaderComponent } from './header.component';
 import { AuthService } from '../../../core/services/auth.service';
+import { PageArrivalService } from '../../../core/services/page-arrival.service';
 import { PendingDeleteService } from '../../../core/services/pending-delete.service';
 import { AiSearchDialogComponent } from '../../components/ai-search-dialog/ai-search-dialog.component';
 import { CommandPaletteComponent } from '../../components/command-palette/command-palette.component';
@@ -38,6 +39,7 @@ describe('HeaderComponent', () => {
   let pendingDelete: { flushBeforeSignOut: jasmine.Spy };
   let mockDialog: jasmine.SpyObj<MatDialog>;
   let viewport$: BehaviorSubject<BreakpointState>;
+  let arrivalClaimed: boolean;
 
   const mobileViewport = (matches: boolean): BreakpointState => ({ matches, breakpoints: {} });
 
@@ -64,11 +66,13 @@ describe('HeaderComponent', () => {
     pendingDelete = { flushBeforeSignOut: jasmine.createSpy('flushBeforeSignOut').and.resolveTo(undefined) };
     viewport$ = new BehaviorSubject<BreakpointState>(mobileViewport(true));
     mockDialog = jasmine.createSpyObj('MatDialog', ['open']);
+    arrivalClaimed = false;
 
     await TestBed.configureTestingModule({
       imports: [HeaderComponent],
       providers: [
         { provide: Router, useValue: mockRouter },
+        { provide: PageArrivalService, useValue: { landsItself: () => arrivalClaimed } },
         { provide: AuthService, useValue: mockAuth },
         { provide: PendingDeleteService, useValue: pendingDelete },
         { provide: MatDialog, useValue: mockDialog },
