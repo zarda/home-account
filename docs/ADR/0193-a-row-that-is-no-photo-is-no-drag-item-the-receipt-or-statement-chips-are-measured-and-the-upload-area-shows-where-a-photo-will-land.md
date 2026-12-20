@@ -233,6 +233,12 @@ the arrow's own 28px (`--mat-icon-button-touch-target-size: 28px`), as the
 filters' suggestion removes hold theirs to 40, so neither reaches over the
 other arrow.
 
+*The arrows are superseded by
+[0261](0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md):
+a row has one 40px menu button, holding Move up and Move down, with its
+touch target held to its 40px box. The handle is as this record leaves
+it.*
+
 Beside the name, the preview, the arrows, the remove button and the handle
 now take 204px with their gaps, 196 on a phone. Below a 400px list, where one
 line would leave the name under 162px, the arrows and the remove button take

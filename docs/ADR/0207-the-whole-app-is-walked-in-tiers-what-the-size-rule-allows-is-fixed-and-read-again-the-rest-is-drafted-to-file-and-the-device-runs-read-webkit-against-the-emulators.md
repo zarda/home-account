@@ -342,6 +342,13 @@ owner's word.
 the probes place an `::after` by its margins too, and the five surfaces'
 touch spans no longer overlap.*
 
+*F23, F38 and F43 were filed as #586, #601 and #606 and are fixed in the
+work of
+[0261](0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md):
+a photo's moves sit in a 40px row menu, the upload area's hover looks
+apply only under a pointer that hovers, and a move hands focus on only
+where the render dropped it.*
+
 ### Consent for the walk and the journeys was asked once
 
 Before the walk the owner was asked once for what a run would otherwise ask
