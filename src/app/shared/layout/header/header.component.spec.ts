@@ -20,6 +20,7 @@ import {
   afterTwoFrames,
   createTranslationStub,
   expectIndicatorInEveryPalette,
+  expectTapsWithin,
   keepThePageWhereFound,
   provideNoMotion,
   provideNoPendingDelete,
@@ -909,6 +910,53 @@ describe('HeaderComponent, through its own template', () => {
     expect(auth.signOut)
       .withContext("signOut, reached once the waiting transaction delete's flush, a promise, has settled")
       .toHaveBeenCalled();
+  });
+
+  describe("the icon buttons at the toolbar's end, which stand flush in a row, each wrapped by Material in a 48px touch span", () => {
+    keepThePageWhereFound();
+
+    for (const width of [320, 1024]) {
+      it(`holds each one's touch span to its 40px box, clear of the next one's, each taking a press across its box, in a ${width}px host whose end stands in the window`, () => {
+        const host = el();
+        host.style.right = 'auto';
+        host.style.width = `${width}px`;
+        host.style.left = `${Math.min(0, document.documentElement.clientWidth - width)}px`;
+        fixture.detectChanges();
+
+        const box = (node: Element) => node.getBoundingClientRect();
+        const span = (button: HTMLElement) => box(button.querySelector('.mat-mdc-button-touch-target')!);
+        const toolbar = host.querySelector<HTMLElement>('.header-toolbar')!;
+        const buttons = (
+          [
+            ['the command palette', '.palette-button'],
+            ['Smart Search', '[aria-label="aiSearch.title"]'],
+            ['the user menu', '.user-menu-button'],
+          ] as const
+        )
+          .map(([name, selector]) => ({ name, button: host.querySelector<HTMLElement>(selector) }))
+          .filter((each): each is { name: typeof each.name; button: HTMLElement } => !!each.button && box(each.button).width > 0);
+        expect(buttons.map(each => each.name))
+          .withContext('the buttons shown at the end')
+          .toEqual(['the command palette', 'Smart Search', 'the user menu']);
+        expect(box(toolbar).width).withContext("the toolbar's width, px").toBe(width);
+
+        for (const { name, button } of buttons) {
+          expect([box(button).width, box(button).height]).withContext(`${name}, px`).toEqual([40, 40]);
+          expect([span(button).width, span(button).height]).withContext(`${name}, its touch span, px`).toEqual([40, 40]);
+          expect(box(button).right).withContext(`${name}, inside the toolbar`).toBeLessThanOrEqual(box(toolbar).right + 0.5);
+        }
+        for (let i = 0; i + 1 < buttons.length; i++) {
+          expect(span(buttons[i].button).right)
+            .withContext(`${buttons[i].name}: its touch span ends where that of ${buttons[i + 1].name} begins, or before`)
+            .toBeLessThanOrEqual(span(buttons[i + 1].button).left + 0.5);
+        }
+        const menu = host.querySelector<HTMLElement>('.menu-button')!;
+        expect([span(menu).width, span(menu).height]).withContext('the sidebar toggle, its touch span, px').toEqual([40, 40]);
+        for (const { button } of buttons) {
+          expectTapsWithin(button, 38);
+        }
+      });
+    }
   });
 });
 
