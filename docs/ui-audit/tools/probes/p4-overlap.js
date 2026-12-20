@@ -9,7 +9,11 @@
  * is a pair inside one form field (a field's own suffix button and its text
  * field). Each pair left is a fail, read with the overlap's size and the
  * control `elementFromPoint` gives at the overlap's centre: the one a press
- * there reaches, the other being the one it misses. A dialog still opening or
+ * there reaches, the other being the one it misses, and with each control's
+ * edges figure: how many of the four points 1px inside its area's edges, of
+ * those inside the window, `elementFromPoint` gives to it, so an area read
+ * larger than the browser gives the control shows as fewer than all. The
+ * summary counts every control with such an edge. A dialog still opening or
  * closing is refused, and running animations are finished first. Rows
  * { probe, route, selector, reading, verdict }, the last one the summary.
  */
@@ -85,10 +89,11 @@
       top: r.top + parseFloat(host.borderTopWidth), bottom: r.bottom - parseFloat(host.borderBottomWidth),
     };
     const [l, t, ri, bo, w, h] = [s.left, s.top, s.right, s.bottom, s.width, s.height].map(px);
-    const left = l !== null ? pad.left + l : (ri !== null && w !== null ? pad.right - ri - w : null);
-    const right = ri !== null ? pad.right - ri : (left !== null && w !== null ? left + w : null);
-    const top = t !== null ? pad.top + t : (bo !== null && h !== null ? pad.bottom - bo - h : null);
-    const bottom = bo !== null ? pad.bottom - bo : (top !== null && h !== null ? top + h : null);
+    const [ml, mt, mr, mb] = [s.marginLeft, s.marginTop, s.marginRight, s.marginBottom].map((v) => px(v) ?? 0);
+    const left = l !== null ? pad.left + l + ml : (ri !== null && w !== null ? pad.right - ri - mr - w : null);
+    const right = ri !== null ? pad.right - ri - mr : (left !== null && w !== null ? left + w : null);
+    const top = t !== null ? pad.top + t + mt : (bo !== null && h !== null ? pad.bottom - bo - mb - h : null);
+    const bottom = bo !== null ? pad.bottom - bo - mb : (top !== null && h !== null ? top + h : null);
     if ([left, right, top, bottom].some((v) => v === null) || right <= left || bottom <= top) return null;
     return clipped({ left, top, right, bottom }, el);
   };
@@ -108,8 +113,24 @@
   const field = (n) => n.closest('.mat-mdc-form-field');
   const labelled = (a, b) => [...(a.labels ?? [])].some((label) => label.contains(b))
     || [...(b.labels ?? [])].some((label) => label.contains(a));
+  const reaches = (el, hit, wrapper) => {
+    if (!hit) return false;
+    if (el === hit || el.contains(hit) || [...(el.labels ?? [])].some((label) => label.contains(hit))) return true;
+    if (!wrapper?.contains(hit)) return false;
+    const control = hit.closest(CONTROLS);
+    return !control || !wrapper.contains(control);
+  };
+  const edges = (el, area, wrapper) => {
+    const cx = (area.left + area.right) / 2;
+    const cy = (area.top + area.bottom) / 2;
+    const points = [[area.left + 1, cy], [area.right - 1, cy], [cx, area.top + 1], [cx, area.bottom - 1]]
+      .filter(([x, y]) => x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight);
+    const reached = points.filter(([x, y]) => reaches(el, document.elementFromPoint(x, y), wrapper)).length;
+    return { reached, asked: points.length };
+  };
 
   const targets = [];
+  let shortEdges = 0;
   for (const el of document.querySelectorAll(CONTROLS)) {
     if (el.closest('[aria-hidden="true"], [inert]')) continue;
     if (!el.checkVisibility({ visibilityProperty: true })) continue;
@@ -117,7 +138,9 @@
     if (r.width <= 1 || r.height <= 1) continue;
     const wrapper = fieldWrapper(el);
     const area = join(join(join(box(r), touchSpans(el)), afterBox(el, r)), wrapper ? box(wrapper.getBoundingClientRect()) : null);
-    targets.push({ el, area, layer: layer(el), field: field(el) });
+    const edge = edges(el, area, wrapper);
+    if (edge.reached < edge.asked) shortEdges++;
+    targets.push({ el, area, edges: `${edge.reached}/${edge.asked}`, layer: layer(el), field: field(el) });
   }
 
   let pairs = 0;
@@ -142,11 +165,11 @@
           : hit && (b.el === hit || b.el.contains(hit)) ? 'second'
             : hit ? sel(hit) : 'nothing';
       if (pairs <= 60) {
-        add(`${sel(a.el)} | ${sel(b.el)}`, { overlap: size(overlap), first: size(a.area), second: size(b.area), centreGoesTo: winner }, 'fail');
+        add(`${sel(a.el)} | ${sel(b.el)}`, { overlap: size(overlap), first: size(a.area), second: size(b.area), firstEdges: a.edges, secondEdges: b.edges, centreGoesTo: winner }, 'fail');
       }
     }
   }
 
-  add('(summary)', { targets: targets.length, overlapping: pairs, listed: Math.min(pairs, 60), width: window.innerWidth }, pairs ? 'fail' : 'pass');
+  add('(summary)', { targets: targets.length, overlapping: pairs, shortEdges, listed: Math.min(pairs, 60), width: window.innerWidth }, pairs ? 'fail' : 'pass');
   return rows;
 })()
