@@ -27,12 +27,14 @@ import {
   createTranslationStub,
   echoTranslation,
   expectIndicatorInEveryPalette,
+  expectTapsWithin,
   headingOutline,
   holdsShownWords,
   paintedBackground,
   paintedColor,
   PALETTES,
   inPalette,
+  keepThePageWhereFound,
   pressKey,
   provideNoMotion,
   ratio,
@@ -772,6 +774,52 @@ describe('SearchAnswerHistoryComponent', () => {
           expect(ratio(paintedColor(meta), paintedBackground(meta)))
             .withContext(`${theme} ${where} row's meta on what it sits on`)
             .toBeGreaterThanOrEqual(4.5);
+        }
+      });
+    }
+  });
+
+  describe("each saved answer's pin and delete, 4px apart, each wrapped by Material in a 48px touch span (real template)", () => {
+    keepThePageWhereFound();
+
+    for (const width of [320, 1024]) {
+      it(`holds each one's touch span to its 40px box, clear of the other's and of the next row's, each taking a press across its box, in a ${width}px host`, () => {
+        const host = fixture.nativeElement as HTMLElement;
+        host.style.display = 'block';
+        host.style.width = `${width}px`;
+        host.style.margin = '24px';
+        storedAnswers.set([rec('a-1', 2_000, { pinned: true }), rec('a-2', 1_000)]);
+        fixture.detectChanges();
+
+        const box = (node: Element) => node.getBoundingClientRect();
+        const span = (button: HTMLElement) => box(button.querySelector('.mat-mdc-button-touch-target')!);
+        const rows = Array.from(host.querySelectorAll<HTMLElement>('.history-row'));
+        expect(rows.length).withContext('two saved answers').toBe(2);
+        const pairs = rows.map((row, i) => ({
+          at: `row ${i + 1}`,
+          row,
+          pin: row.querySelector<HTMLElement>('.history-pin')!,
+          remove: row.querySelector<HTMLElement>('.history-delete')!,
+        }));
+
+        for (const { at, row, pin, remove } of pairs) {
+          for (const [name, button] of [['pin', pin], ['delete', remove]] as const) {
+            expect([box(button).width, box(button).height]).withContext(`${at}'s ${name}, px`).toEqual([40, 40]);
+            expect([span(button).width, span(button).height]).withContext(`${at}'s ${name}, its touch span, px`).toEqual([40, 40]);
+            expect(box(button).right).withContext(`${at}'s ${name}, inside its row`).toBeLessThanOrEqual(box(row).right + 0.5);
+          }
+          expect(span(pin).right)
+            .withContext(`${at}: the pin's touch span ends where the delete's begins, or before`)
+            .toBeLessThanOrEqual(span(remove).left + 0.5);
+        }
+        for (const name of ['pin', 'remove'] as const) {
+          expect(span(pairs[0][name]).bottom)
+            .withContext(`row 1's ${name}: its touch span ends where row 2's begins, or before`)
+            .toBeLessThanOrEqual(span(pairs[1][name]).top + 0.5);
+        }
+        for (const { pin, remove } of pairs) {
+          expectTapsWithin(pin, 38);
+          expectTapsWithin(remove, 38);
         }
       });
     }

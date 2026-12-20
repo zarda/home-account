@@ -21,6 +21,7 @@ import {
   iconBox,
   iconSquare,
   inPalette,
+  keepThePageWhereFound,
   paintedBackground,
   paintedColor,
   PALETTES,
@@ -643,6 +644,87 @@ describe('GoalProgressCardComponent, through its own template', () => {
         expect(line.querySelector('.percentage')!.getBoundingClientRect().right)
           .withContext("the percentage ends its line at the card's edge")
           .toBeCloseTo(edge.right, 0);
+      });
+    }
+  });
+
+  describe("the checklist's checkboxes, which stand flush in a column, each wrapped by Material in a 48px touch span (real template)", () => {
+    keepThePageWhereFound();
+
+    const root = document.documentElement;
+    let scaleBefore = '';
+
+    beforeEach(() => {
+      scaleBefore = root.style.getPropertyValue('--app-font-scale');
+    });
+
+    afterEach(() => {
+      if (scaleBefore) root.style.setProperty('--app-font-scale', scaleBefore);
+      else root.style.removeProperty('--app-font-scale');
+    });
+
+    for (const scale of ['1', '1.3']) {
+      it(`holds each item's touch span to its 40px box, clear of the next item's, and gives a press 2px inside a row's top and bottom edge to that row, at text size ${scale}`, () => {
+        root.style.setProperty('--app-font-scale', scale);
+        const host = el();
+        host.style.display = 'block';
+        host.style.width = '280px';
+        host.style.margin = '24px';
+        card({
+          kind: 'project',
+          items: [
+            { name: 'Cabinets', amount: 1200, done: true },
+            { name: 'Countertop', amount: 800, done: false },
+            { name: 'Appliances', amount: 950, done: false },
+          ],
+        });
+
+        const box = (node: Element) => node.getBoundingClientRect();
+        const rows = Array.from(host.querySelectorAll<HTMLElement>('.goal-items mat-checkbox'));
+        expect(rows.length).withContext('three items').toBe(3);
+        const nameOf = (row: HTMLElement) => row.querySelector('.item-label')?.textContent?.trim();
+        const span = (row: HTMLElement) => box(row.querySelector('.mat-mdc-checkbox-touch-target')!);
+        const input = (row: HTMLElement) => box(row.querySelector('input')!);
+
+        for (const row of rows) {
+          expect([input(row).width, input(row).height]).withContext(`${nameOf(row)}: its checkbox, px`).toEqual([40, 40]);
+          expect([span(row).width, span(row).height]).withContext(`${nameOf(row)}: its touch span, px`).toEqual([40, 40]);
+        }
+        for (const [before, after] of [[rows[0], rows[1]], [rows[1], rows[2]]]) {
+          expect(span(before).bottom)
+            .withContext(`${nameOf(before)}: its touch span ends where ${nameOf(after)}'s begins, or before`)
+            .toBeLessThanOrEqual(span(after).top + 0.5);
+        }
+
+        for (const row of rows) {
+          row.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+          const own = box(row);
+          const check = input(row);
+          const others = rows.filter(each => each !== row);
+          for (const [edge, y] of [['top', own.top + 2], ['bottom', own.bottom - 2]] as const) {
+            const inside: readonly (readonly [string, number])[] = [
+              ["2px inside its checkbox's left edge", check.left + 2],
+              ["at its checkbox's centre", check.left + check.width / 2],
+              ["2px inside its checkbox's right edge", check.right - 2],
+            ];
+            for (const [column, x] of inside) {
+              const hit = document.elementFromPoint(x, y);
+              expect(!!hit && row.contains(hit))
+                .withContext(`${nameOf(row)}: a press 2px inside the row's ${edge} edge, ${column}, reaches the row`)
+                .toBeTrue();
+            }
+            const beside: readonly (readonly [string, number])[] = [
+              ['2px before its checkbox, where a 48px span reaches', check.left - 2],
+              ['2px after its checkbox, where a 48px span reaches', check.right + 2],
+            ];
+            for (const [column, x] of beside) {
+              const hit = document.elementFromPoint(x, y);
+              expect(others.some(other => !!hit && other.contains(hit)))
+                .withContext(`${nameOf(row)}: a press 2px inside the row's ${edge} edge, ${column}, reaches another item`)
+                .toBeFalse();
+            }
+          }
+        }
       });
     }
   });
