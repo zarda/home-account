@@ -2277,6 +2277,85 @@ describe('FileDropzoneComponent, through its own template', () => {
     });
   });
 
+  describe('hover looks, where a pointer hovers', () => {
+    const TOKEN = '--mat-icon-button-hover-state-layer-opacity';
+
+    /** The attribute emulated encapsulation writes on this component's own nodes and into each of its selectors. */
+    const scope = (): string => {
+      const attribute = (el().querySelector('.dropzone') as HTMLElement).getAttributeNames().find(name => name.startsWith('_ngcontent-'));
+      if (!attribute) throw new Error('the zone carries no encapsulation attribute, so its rules cannot be told from the page\'s');
+      return `[${attribute}]`;
+    };
+
+    /** This component's own style rules, each with its selector as the stylesheet writes it and the media query around it. */
+    const ownRules = () =>
+      styleRules()
+        .filter(({ rule }) => rule.selectorText.includes(scope()))
+        .map(({ media, rule }) => ({ media, rule, selector: rule.selectorText.split(scope()).join('') }));
+
+    beforeEach(() => {
+      fixture.detectChanges();
+      dropFiles([imageFile('first.png'), imageFile('second.png'), csvFile()]);
+    });
+
+    it('declares each of its five hover looks under a hovering pointer, and no hover look outside one', () => {
+      const looks = new Set<string>();
+      for (const { media, selector } of ownRules()) {
+        if (selector.includes(':hover')) looks.add(`${selector}, under ${media ?? 'no media query'}`);
+      }
+
+      expect([...looks.keys()].sort())
+        .withContext('every rule of the upload area that reads :hover, with the media query it stands under: a finger leaves :hover standing on what it last tapped, so each look is a hovering pointer\'s alone')
+        .toEqual([
+          '.drag-handle:hover mat-icon, under (hover: hover)',
+          '.dropzone:hover, under (hover: hover)',
+          '.dropzone:not(.has-files):not(.dragover):hover, under (hover: hover)',
+          '.file-list:not(.cdk-drop-list-dragging) .file-item.reorderable:hover, under (hover: hover)',
+          '.remove-btn:hover, under (hover: hover)',
+        ]);
+    });
+
+    it('takes the hover layer off each of its icon buttons where no pointer hovers', () => {
+      const buttons = all('button.mat-mdc-icon-button');
+      expect(buttons.map(button => button.className.match(/move-menu-btn|remove-btn/)?.[0]))
+        .withContext('the upload area\'s icon buttons, two photos and a CSV listed')
+        .toEqual(['move-menu-btn', 'remove-btn', 'move-menu-btn', 'remove-btn', 'remove-btn']);
+
+      const zeroing = ownRules().filter(({ rule }) => rule.style.getPropertyValue(TOKEN) !== '');
+      expect(new Set(zeroing.map(({ media }) => media)))
+        .withContext('the media queries the hover layer\'s opacity is set under')
+        .toEqual(new Set(['(hover: none)']));
+      for (const button of buttons) {
+        const values = zeroing
+          .filter(({ rule }) => button.matches(rule.selectorText))
+          .map(({ rule }) => rule.style.getPropertyValue(TOKEN).trim());
+        expect(values.length).withContext(`${button.getAttribute('aria-label')}: the rules that set its hover layer's opacity`).toBeGreaterThan(0);
+        expect(new Set(values)).withContext(`${button.getAttribute('aria-label')}: the opacity they set`).toEqual(new Set(['0']));
+      }
+    });
+
+    it('sets the opacity Material\'s own icon-button hover layer reads', () => {
+      const layers = styleRules().filter(({ rule }) =>
+        rule.selectorText.includes('.mat-mdc-icon-button:hover') && rule.style.getPropertyValue('opacity').includes(TOKEN));
+
+      expect(layers.length)
+        .withContext(`Material's rules that paint a hovered icon button's layer at ${TOKEN}: with none, the name has changed and the rule above zeroes nothing`)
+        .toBeGreaterThan(0);
+      expect(new Set(layers.map(({ media }) => media)))
+        .withContext('the media query Material stands them under, which is none: Material holds its own hover layer to no hovering pointer')
+        .toEqual(new Set([null]));
+    });
+
+    it('leaves the hover layer as Material paints it where a pointer hovers, as this window computes it', () => {
+      const hovers = !matchMedia('(hover: none)').matches;
+      for (const button of all('button.mat-mdc-icon-button')) {
+        expect(getComputedStyle(button).getPropertyValue(TOKEN).trim())
+          .withContext(`${button.getAttribute('aria-label')}: the hover layer's opacity in a window ${hovers ? 'with a hovering pointer, where it is left to Material' : 'with none, where it is taken off'}`)
+          .toBe(hovers ? '' : '0');
+      }
+    });
+  });
+
   describe('at a phone\'s width', () => {
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
 
