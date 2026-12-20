@@ -153,16 +153,16 @@ a mouse every look is what it was.
   name, again once it moves, and the items' words, in en, ja and tc.
 - **Focus.** Under *focus after a photo moves*: *keeps focus on the
   photo's menu button* when Enter moves it to the last place, to the
-  first, and while it can still go down or up. Four cases for a tap with
-  focus outside the area, *ends a tap on Move … with focus on the moved
+  first, and while it can still go down or up. Under *a photo row's menu*,
+  four cases for a tap with focus outside the area, *ends a tap on Move … with focus on the moved
   row's menu button by the menu's own return*, two with *the hand-off
   focusing nothing* and two with *the hand-off putting back what the
   render dropped*, each counting what is focused and how often the button
   blurred.
 - **The held key.** *moves a photo one place … for an Enter held down on
-  its menu button, and opens the menu no second time*, up and down, and
-  *opens the menu again on a fresh Enter once the held one is let go
-  (pin)*. `focus-when-rendered.spec.ts`, *a key held through a press that
+  its menu button, and opens the menu no second time*, up and down, under
+  *focus after a photo moves*, and, under *a photo row's menu*, *opens the
+  menu again on a fresh Enter once the held one is let go (pin)*. `focus-when-rendered.spec.ts`, *a key held through a press that
   hands no focus on*, holds the exported guard.
 - **The boxes.** *gives the drag handle, the menu button and remove a 40px
   box each, tapped across it and clear of one another, at 303px and
@@ -190,7 +190,7 @@ a mouse every look is what it was.
   was in the zone as the item was pressed. The open menu's panel is in the
   overlay, outside the zone, and holds focus at the press, so the read
   would answer no for a keyboard too.
-- **`@media (hover: hover)` across every stylesheet.** 28 more hold a
+- **`@media (hover: hover)` across every stylesheet.** 29 more hold a
   `:hover` rule. The pattern is in the repository now, here and in the
   sidebar
   ([0263](0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md));
@@ -259,7 +259,7 @@ shots show.
 - **Focus on the device is read only as an indicator.** No Web Inspector
   is attached to the simulator, so where focus stands after a tap is the
   spec's.
-- **The other 28 stylesheets' `:hover` rules are as they were.** D5 saw a
+- **The other 29 stylesheets' `:hover` rules are as they were.** D5 saw a
   tapped tab on Budgets keep a grey tint until the next tap, Material's
   own hover layer.
 - **The camera dialog's photo tiles keep their *Move up* and *Move down*

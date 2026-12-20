@@ -338,8 +338,9 @@ refuses the write.
 [0262](0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md):
 a second hand-off to the wizard already open joins its review, and the
 joined result goes into the entry for a reload. Once a round reached the
-record, or the review is out of the entry for a write, only the arrived
-result goes in, so nothing that may have landed is offered again.*
+record, or the review is out of the entry for a write, or the held rows
+are ones the wizard read itself, only the arrived result goes in, so
+nothing that may have landed is offered again.*
 
 ### The catalog is read once per call
 

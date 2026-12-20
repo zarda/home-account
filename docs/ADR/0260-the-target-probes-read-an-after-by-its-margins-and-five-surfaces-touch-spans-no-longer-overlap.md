@@ -107,7 +107,7 @@ banner has the room, and takes the gap.
 
 ### A chip's remove stops at the button's own edge
 
-Material gives the remove's `::after` no token. Since Material 22.2 a chip
+Material gives the remove's `::after` no token. In Material 22.2.7, as installed, a chip
 carries 8px above and below, so stacked chips stand 48px apart and a
 remove's 48px press area already ends where the next line's begins:
 nothing is changed on the block axis. On the inline axis the area reached
@@ -166,8 +166,8 @@ them, is pressed over its own box.
   for the sake of a 4px strip at each edge; the owner chose the held span.
 - **`padding-block` and `margin-block` on the chip's `::after`**, to make
   a 40px-tall target on a 40px line pitch. That was the plan, drawn from a
-  reading made before Material 22.2 set the chips 48px apart; on today's
-  pitch it would only shrink a target that already clears its neighbour.
+  reading that took the chips' lines for 40px apart; in Material 22.2.7,
+  as installed, they stand 48px apart, and on that pitch it would only shrink a target that already clears its neighbour.
 - **Leaving the header as Material lays it out.** 0196's reason was that
   three flush 40px buttons are Material's own arrangement. The same
   arrangement is what #609 names on five other surfaces.
@@ -208,7 +208,7 @@ them, is pressed over its own box.
 Journey 193 of [e2e.md](../e2e.md), on 2026-12-20 against the emulators as
 Alex in English. The first reading, at 1024 and at 320: the checklist's
 spans 40 by 40 and 40px apart, top to top; *View budgets* and the dismissal
-8px apart; a saved answer's pin and delete in 40px boxes 4px apart; and no
+8px apart; a saved answer's pin and delete in 40px boxes 4px apart, at 320; and no
 P3 or P4 row for any of them. Five tags typed into *Add Transaction* stood
 on three lines 48px apart, each remove read by P3 as box 34 by 18, area 41
 by 48, five hits of five; the point 20px below a remove's centre answered

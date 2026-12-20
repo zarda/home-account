@@ -22,7 +22,7 @@ Amends
 which takes a handed-over review out of the history entry before a write
 and puts it back after a refusal: a joined review goes into that entry
 whole, and only the arrived result once part of the review may have been
-written. Applies
+written or the held rows are ones the wizard read itself. Applies
 [0082](0082-one-shot-query-params-leave-the-url-once-consumed.md)'s rule,
 that a thing to do once is done once, to a navigation's state: a hand-off
 is taken once, by its navigation's id. Follows
@@ -245,8 +245,8 @@ entry as the navigation left it, holding the arrived result.
 - A scan made from **+** → **Scan Receipt**, or from the form, while a
   review is open adds to that review. Nothing is dropped unseen.
 - One confirm writes both scans' rows as one import, with one history
-  record, named by the photo count, under the first scan's door and
-  diagnostics.
+  record, named by the photo count where the held side had photos, under
+  the first scan's door and diagnostics.
 - The history entry of an open wizard is rewritten on every join; Back
   still leaves the wizard in one step.
 - A hand-off to `/import/file` from the page itself is now a real
@@ -283,10 +283,10 @@ entry as the navigation left it, holding the arrived result.
 - **Three rules came from the review of the finished change,** each with
   its case: a hand-off waits for a share in flight, a join over rows the
   wizard read itself writes the arrived result alone, and a held file that
-  is no photo keeps its name. The full suites had passed over the tree
-  before them, `test:ci` 14443 of 14443 and the smoke suite 1024 of 1024,
-  with the static checks, the build, the functions' tests and the date
-  specs in New York and Tokyo.
+  is no photo keeps its name. Over the final tree, with those three in,
+  `test:ci` passed 14448 of 14448. The smoke suite had passed 1024 of 1024
+  over the tree before them, with the static checks, the build, the
+  functions' tests and the date specs in New York and Tokyo.
 
 ## What the browser and device runs found
 

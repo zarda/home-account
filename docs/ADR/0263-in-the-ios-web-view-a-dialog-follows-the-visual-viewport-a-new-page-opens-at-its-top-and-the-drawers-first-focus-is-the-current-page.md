@@ -198,7 +198,7 @@ things that could have tinted *Dashboard* are gone.
   than the box scrolling inside the dialog with its title and actions in
   view.
 - **The reset.** `header.component.spec.ts`, under *the scroll reset of a
-  navigation that ended*: the page at its top again once rendered; one
+  navigation that ended (#602)*: the page at its top again once rendered; one
   reset a navigation; the document too; a claimed landing left; a
   reader's own `wheel` or `touchmove` in between left; and the listeners
   taken away. `page-arrival.service.spec.ts` holds `landsItself()` after

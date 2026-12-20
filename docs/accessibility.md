@@ -62,7 +62,7 @@ rows' hover look stands only under a pointer that hovers
 none does, so a tap that opens the drawer under the finger tints nothing
 ([ADR 0263](ADR/0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md)).
 `sidebar.component.spec.ts` holds it under *where the drawer's first focus
-goes* and *its hover looks*, and `main-layout.component.spec.ts` with the
+goes (#605)* and *its hover looks (#605)*, and `main-layout.component.spec.ts` with the
 real header and sidebar.
 
 ## Arriving at a page says its name and focuses its heading

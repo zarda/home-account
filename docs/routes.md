@@ -217,7 +217,7 @@ scroller at its top itself once the review step has opened
 ([ADR 0263](ADR/0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md),
 [ADR 0262](ADR/0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md)).
 `header.component.spec.ts` holds it under *the scroll reset of a
-navigation that ended*, and `routes-arrival.smoke.spec.ts` on the
+navigation that ended (#602)*, and `routes-arrival.smoke.spec.ts` on the
 emulators.
 
 ## Query parameters a page follows
