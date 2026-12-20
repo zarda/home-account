@@ -99,9 +99,11 @@ no review, or one not marked `fromCamera`, is left alone.
 - **What the first result keeps.** `diagnostics`, `confidence`, `rawData`,
   `source` and `fileType` are the held result's. Each is one value the
   confirm reads, and two cannot be folded into one.
-- **Name, size and count.** With more than one photo the name is the count
-  name a batch of several photos carries, *2 images (first-scan.png,
-  ...)*, as `AIImportService` builds it; else the held name. The size is
+- **Name, size and count.** Where the held result carries photos and the
+  two hold more than one between them, the name is the count name a batch
+  of several photos carries, *2 images (first-scan.png, ...)*, as
+  `AIImportService` builds it. A held result with no photo, a CSV the
+  wizard read, keeps its own name however many photos arrive. The size is
   the sum. `multiImageMetadata.totalImages` is the two counts added, each
   result's own figure or, without one, its files.
 
@@ -148,13 +150,16 @@ Files the wizard processed itself came through no door, so there is no
 handed-over result to join to. One is built from the wizard's state: its
 rows and checks, its photos, its diagnostics, and the batch's name and
 size. From then on the review is a handed-over one, under the door
-`'wizard'`, and confirms its own photos with the scan's.
+`'wizard'`, and confirms its own photos with the scan's. A reload does not
+restore it whole (*What a reload restores*).
 
 ### A hand-off that lands at a bad moment waits
 
-Three moments cannot take a join: the first review read from the history
-entry is not on the step yet, a run is reading files, or a confirm is
-writing rows. A hand-off that lands then is kept, in order, and taken when
+Four moments cannot take a join: the first review read from the history
+entry is not on the step yet, a run is reading files, a confirm is
+writing rows, or a share is still being drained into the upload step,
+whose files would otherwise empty the review the hand-off had just
+opened. A hand-off that lands then is kept, in order, and taken when
 that ends. A confirm that ends with one waiting does not leave for Import
 History or the transaction list: it stays, and where every row was written
 the waiting scan opens as a review of its own.
@@ -166,7 +171,12 @@ the join, into the history entry, so a reload opens on both scans. Once
 part of the review may have been written, a round that reached the import
 record or a review taken out of the entry for a write (0178), it writes
 the arrived result alone, as its door handed it over, so nothing already
-imported is offered again. A browser that refuses the write leaves the
+imported is offered again. It writes the arrived result alone, under the
+arriving door, as well when the held rows are ones the wizard read itself:
+a reload restores an entry as one batch of receipt rows, which rows read
+from a CSV are not, and a wizard's own rows are never restored by a reload
+anyway. So only a review whose held side was itself handed over opens on
+both after a reload. A browser that refuses the write leaves the
 entry as the navigation left it, holding the arrived result.
 
 ### Where it is held
@@ -179,8 +189,10 @@ entry as the navigation left it, holding the arrived result.
   colliding id re-keyed with its check, a twin that names it and a split
   off it; no id minted that either result holds, though the counter has
   restarted; the first result's diagnostics, confidence, raw data, source
-  and file type kept; the name, the summed size and the added photo
-  counts; and *changes neither input*.
+  and file type kept; the count name for two results of one photo each,
+  the summed size and the added photo counts; *keeps the name of a held
+  file that is no photo, however many photos arrive*; and *changes neither
+  input*.
 - **The wizard.** `import-wizard.component.spec.ts`, under *a scan handed
   to the wizard already open*: both results' rows on the review step with
   the new non-duplicates ticked; an edit and an untick on a held row kept;
@@ -194,8 +206,11 @@ entry as the navigation left it, holding the arrived result.
   that read nothing, during a confirm that never started and during one
   that wrote every row; the arrived result alone in the entry after a
   partial import; both scans confirmed as one batch under the first's door
-  and diagnostics; a wizard's own photos and rows kept; and a hand-off
-  that lands before the first review has reached the step.
+  and diagnostics; a wizard's own photos and rows kept; *puts the arrived
+  result alone in the history entry when the held rows are ones the wizard
+  read itself*; *holds a result handed over while a share is still
+  draining, and shows it once the drain has ended*; and a hand-off that
+  lands before the first review has reached the step.
 - **The doors.** `camera-capture.component.spec.ts` and
   `transaction-form.component.spec.ts` hold `onSameUrlNavigation: 'reload'`
   on each navigate, the form's exactly and the camera's among its other
@@ -265,6 +280,13 @@ entry as the navigation left it, holding the arrived result.
   `onSameUrlNavigation: 'reload'` and state.
 - **The joined scan's smoke case is a commit of its own**, where the plan
   had one commit for all the emulator proofs.
+- **Three rules came from the review of the finished change,** each with
+  its case: a hand-off waits for a share in flight, a join over rows the
+  wizard read itself writes the arrived result alone, and a held file that
+  is no photo keeps its name. The full suites had passed over the tree
+  before them, `test:ci` 14443 of 14443 and the smoke suite 1024 of 1024,
+  with the static checks, the build, the functions' tests and the date
+  specs in New York and Tokyo.
 
 ## What the browser and device runs found
 
@@ -311,7 +333,13 @@ rule forbids.
 - **The camera's navigate is pinned loosely**, as one of its extras; the
   form's exactly.
 - **A share that arrives mid-review is as it was.** The share door drains
-  its stash into the upload step, and joins no review.
+  its stash into the upload step, and joins no review. A hand-off that
+  lands during the drain waits for it, and the shared file then stays
+  selected on the upload step behind the review; no notice says so.
+- **Two scans joined in turn over a review the wizard read itself leave
+  only the later scan in the history entry.** Each join writes its arrived
+  result alone there, so a reload offers the last scan and neither the
+  wizard's own rows nor the scan before.
 - **The form's unsaved-change check is unchanged.**
 - **A joined scan cannot be taken out again as one**, only row by row.
 - **Journey 195 is diagnostic-grade**, and the form's door was read by

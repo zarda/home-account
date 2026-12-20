@@ -200,6 +200,26 @@ A page that places focus later, after its own data has loaded, does not
 claim: it takes focus from the heading. The dashboard's `?recap=` works that
 way.
 
+### An arrived page opens at its top
+
+The header (`shared/layout/header`) puts `.main-container` and the
+document's own scroller at their tops on each `NavigationEnd`, and once
+more after the next render, so a page that draws late does not open at the
+offset the page before it was left at. The second reset is skipped when
+the page lands the reader itself, which `PageArrivalService.landsItself()`
+answers for as long as a page that claimed its arrival is shown, the claim
+itself being spent as the arrival is handled; and when the reader has
+scrolled since the navigation ended, by a `wheel` or a `touchmove` on the
+document. A scroll by a key in that one render is not heard, and is
+undone. A hand-off to the wizard already open at `/import/file` is a
+navigation too (`onSameUrlNavigation: 'reload'`), and the wizard puts the
+scroller at its top itself once the review step has opened
+([ADR 0263](ADR/0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md),
+[ADR 0262](ADR/0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md)).
+`header.component.spec.ts` holds it under *the scroll reset of a
+navigation that ended*, and `routes-arrival.smoke.spec.ts` on the
+emulators.
+
 ## Query parameters a page follows
 
 Every parameter a page reads, with its values, whether the page takes it off

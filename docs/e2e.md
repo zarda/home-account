@@ -3522,7 +3522,7 @@ here. Both are gitignored.
 | 109 | A shared file lands in the upload area (emulators) | Stash rows written as the share-target worker writes them, drained on a real load into the dropzone's row and thumbnail and the wizard's selection alike; kept through a pick and a real Remove named for its file; a second share joining the open wizard; the shares the gate refuses named in one alert, rewritten in a live switch of language; two photos of one name each keeping its own preview; and a photo row's name column at a real 375px | `109-shared-row.png`, `109-after-remove.png`, `109-second-share.png`, `109-refused-share.png`, `109-same-name.png` |
 | 110 | The shipped parser on a rendered review card, diagnostic-grade (emulators) | The device's reading of a total over a regular price in parentheses and of a priced line over its total, built in the page by the shipped parser and carried through the camera's converter onto a real review card, the aside's amount flagged by a sentence that names the scan | `110-aside-flag.png`, `110-priced-line.png` |
 | 111 | The upload area's one control (emulators) | One tab stop on the empty upload area under a real Tab, the ring its zone draws round Browse inside a real clip in both contrasts, and the picker asked once for a real key or a real click anywhere on the zone and never from its list | `111-browse-ring.png`, `111-csv-dropped.png`, `111-ring-high-contrast.png`, `111-ja.png` |
-| 112 | Photos numbered among photos (emulators) | Badges, arrows and names that count photos among photos in a real pick with a CSV in it, the photos listed above the CSV, in three languages, and a real drag on a handle and a real click on an arrow moving a photo among the photos, the CSV keeping its place last | `112-csv-then-two-photos.png`, `112-after-handle-drag.png`, `112-ja.png`, `112-tc.png`, `112-a-csv-b.png`, `112-after-up-click.png` |
+| 112 | Photos numbered among photos (emulators) | Badges, menu buttons and names that count photos among photos in a real pick with a CSV in it, the photos listed above the CSV, in three languages, and a real drag on a handle and a real click on a row menu's *Move up* moving a photo among the photos, the CSV keeping its place last | `112-csv-then-two-photos.png`, `112-after-handle-drag.png`, `112-ja.png`, `112-tc.png`, `112-a-csv-b.png`, `112-after-up-click.png` |
 | 113 | A goal card at rest, and its names (emulators) | Every resting line of a real goal card and the Goals tab's hint painted in the muted token at full opacity in four palettes, and the card's Edit and Delete named for their goal in three languages | `113-goal-light.png`, `113-goal-dark.png`, `113-goal-dark-hc.png`, `113-goal-light-hc.png`, `113-goal-ja.png`, `113-goal-tc.png` |
 | 114 | The forecast's notes (emulators) | The forecast's note, its bucket note over a long range and its rate caption painted in the muted token at full opacity in four palettes, beside a chart drawn in the palette the page is in | `114-forecast-30d-light.png`, `114-forecast-year-90d-light.png`, `114-forecast-year-90d-dark.png`, `114-forecast-year-90d-dark-hc.png`, `114-forecast-year-90d-light-hc.png` |
 | 115 | Names that tell items apart (emulators) | A slider and a switch named by their words, Sign out named at a real 375px, a review card's fields and overrule, the search removes, the list's note and receipt buttons and a goal's item deletes each named for its item, and the filters' toggle saying what it opens and Save search whether its box is open, all read in a real layout | `115-budget-slider.png`, `115-ai-auto-sync.png`, `115-settings-375-sign-out.png`, `115-review-two-rows.png`, `115-not-a-duplicate.png`, `115-save-search-ring.png`, `115-search-suggestions.png`, `115-list-note-receipt.png`, `115-goal-item-deletes.png`, `115-filter-toggle.png` |
@@ -3537,7 +3537,7 @@ here. Both are gitignored.
 | 124 | Headings one level apart, focus handed on, and a stylesheet without spec-only rules (emulators) | Every page's and tab's headings one level apart, as Alex and as an account with no data, at two widths and in both themes; the shared focus hand-off after real keys on the layout editor and the receipt viewer; and a served stylesheet with no spec-only rule, its alias utility painting its token, beside the sign-in page's one heading | `124-outline-dashboard.png`, `124-empty-dashboard.png`, `124-login.png` |
 | 125 | Names, in three languages (emulators) | The household's buttons named for their goal, member, invite or household, *Try again* named for its member after a purge failed in the page, the import's two Backs, the dashboard's two dismissals, Settings' switches, the filters' calendars, a saved answer's Refresh and View and the twelve single-choice groups, each read in place in en, ja and tc, and journey 121's two rows imported with real clicks | `125-household-ja.png`, `125-household-tc.png`, `125-received-invite.png`, `125-try-again.png`, `125-import-backs.png`, `125-dismissals.png`, `125-switches.png`, `125-review-names.png`, `125-calendars.png`, `125-history-names.png`, `125-retries.png` |
 | 126 | The import at a phone's width, and the upload area (emulators) | The review card a grid at 320 and 375px and a row at 601, its glyph-only controls answering a press across 40px, the wizard's table at a phone's width, photos listed above a CSV, a real hover repainting only the empty zone, no lift while a photo is held, focus handed to *Add more files* after a pick through a Browse a real Tab focused, the focused chip's state layer in four palettes, and a long name and a jump of two rows dragged clear of the CSV | `126-card-320.png`, `126-glyph-targets.png`, `126-cards-375.png`, `126-row-601.png`, `126-photos-first.png`, `126-empty-zone-hover.png`, `126-browse-focused.png`, `126-no-lift-mid-hold.png`, `126-chip-focused.png`, `126-long-name-lift.png`, `126-two-row-jump.png` |
-| 127 | Hand-offs and the held key (emulators) | Focus handed on by real keys after a card's move and hide, the period chip's clear, a photo's arrow, *Add part* and a member's removal, a held key's repeats dropped; Material's indicator on a switch, a tab, a menu item and an import chip in dark; a picker opened from a menu giving focus back to its button; the note lens's hand-offs through a provider answering from the page; and focus clear of the Undo notice at 375px | `127-switch-dark.png`, `127-tab-dark.png`, `127-menu-item-dark.png`, `127-chip-dark.png`, `127-add-part.png`, `127-show-original.png`, `127-try-again.png`, `127-clear-of-notice.png`, `127-last-row.png` |
+| 127 | Hand-offs and the held key (emulators) | Focus handed on by real keys after a card's move and hide, the period chip's clear, a photo's move from its row menu, *Add part* and a member's removal, a held key's repeats dropped; Material's indicator on a switch, a tab, a menu item and an import chip in dark; a picker opened from a menu giving focus back to its button; the note lens's hand-offs through a provider answering from the page; and focus clear of the Undo notice at 375px | `127-switch-dark.png`, `127-tab-dark.png`, `127-menu-item-dark.png`, `127-chip-dark.png`, `127-add-part.png`, `127-show-original.png`, `127-try-again.png`, `127-clear-of-notice.png`, `127-last-row.png` |
 | 128 | Headings and looks (emulators) | The outlines of Settings, its categories link, the AI page, Import History, Reports' five tabs and the welcome; the sign-in title in every page title's size and weight at 1024 and 320px; *Manage* and *View All* alike and Budget Progress padded like its neighbours at three widths in both themes; and the Data page's count note in three languages | `128-welcome.png`, `128-login-1024.png`, `128-login-320-dark.png`, `128-budget-progress-320-dark.png`, `128-dashboard-1024-light.png`, `128-dashboard-1024-dark.png`, `128-data-note-en.png`, `128-data-note-ja.png`, `128-data-note-tc.png` |
 | 129 | A delete that outlives its page, the window, the count (emulators; diagnostic-grade where the page is held in view) | A delete kept on the device and finished at the next start after a real tab close, the reader's window of 30 seconds and until leaving, standing still under a dialog, Ctrl/Cmd+Z from the list and not from the search box, real Tab presses to Undo at two widths, the header's count through a filter change and a scroll, a sign-out in a second tab, and the top category's chip leaving with its row | none |
 | 130 | Reads that stop, receipts that go (emulators; its second half with the functions emulator) | A real Firestore shutdown under the dashboard, the transaction list and Budgets' and Reports' tabs, each keeping what it showed with no notice and no handler line; and the receipt triggers deleting an emptied slot's object and every object of a deleted row, a later append and a raced upload kept | `130-dashboard.png`, `130-transactions.png`, `130-monthly.png`, `130-patterns.png` |
@@ -12622,14 +12622,18 @@ then `sessionStorage.getItem('e2e.109.left')`.
    [...document.querySelectorAll('app-file-dropzone .file-item button')].map(b => b.getAttribute('aria-label'));
    ```
 
-   **Pass:** `['Move photo 1 (image.jpg) up', 'Move photo 1 (image.jpg) down', 'Remove photo 1 (image.jpg)', 'Move photo 2 (image.jpg) up', 'Move photo 2 (image.jpg) down', 'Remove photo 2 (image.jpg)']`:
+   **Pass:** `['Move photo 1 (image.jpg)', 'Remove photo 1 (image.jpg)', 'Move photo 2 (image.jpg)', 'Remove photo 2 (image.jpg)']`,
+   each row's menu button and its remove (the runs on record read six
+   names, the two arrows a row then had reading *Move photo 1 (image.jpg)
+   up* and *… down*):
    each names its photo by its place among the photos, the number its badge
    shows, and its name, where every row's used to read *Move up*, *Move
    down* and *Remove* alike. Switched as in step 5, the same read, in the
    next evaluation rather than the one that switches (the catalogue lands
-   after the switch returns), gives the catalog's names, `1枚目の写真（image.jpg）を上へ移動` first in Japanese,
-   and `將第 1 張照片（image.jpg）上移` first and `移除第 2 張照片（image.jpg）`
-   last in Traditional Chinese; then back to English. Shot:
+   after the switch returns), gives the catalog's names, `1枚目の写真（image.jpg）を移動` first in Japanese,
+   and `移動第 1 張照片（image.jpg）` first and `移除第 2 張照片（image.jpg）`
+   last in Traditional Chinese (the menu button's words as the catalogs
+   hold them, not yet read in a browser); then back to English. Shot:
    `109-same-name.png`. Then a real click on **Remove photo 2 (image.jpg)**.
    **Pass:** the thumbnails read exactly
    `[<the first row's src read before>]`. The two rows used to share one
@@ -12644,7 +12648,7 @@ then `sessionStorage.getItem('e2e.109.left')`.
    const rows = [...document.querySelectorAll('app-file-dropzone .file-item')].map(item => {
      const info = item.querySelector('.file-info');
      const name = item.querySelector('.file-name');
-     const arrows = item.querySelector('.reorder-controls').getBoundingClientRect();
+     const arrows = item.querySelector('.move-menu-btn').getBoundingClientRect();
      return [getComputedStyle(item).display, Math.round(info.getBoundingClientRect().width),
        name.scrollWidth <= name.clientWidth, info.scrollWidth <= info.clientWidth,
        arrows.top >= info.getBoundingClientRect().bottom];
@@ -12654,15 +12658,18 @@ then `sessionStorage.getItem('e2e.109.left')`.
 
    **Pass:** `[375, 375, [['grid', 129, true, true, true], ['grid', 129, true, true, true]]]`:
    the page is 375px wide; under a list narrower than 400px each photo row is
-   a grid that puts its arrows and its remove button under the name, in the
+   a grid that puts its menu button, which holds *Move up* and *Move down*
+   where two arrows stood
+   ([ADR 0261](ADR/0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md)),
+   and its remove button under the name, in the
    order Tab reaches them, which keeps a 129px column; the name fits it, its
    `scrollWidth` its `clientWidth`, and so do its size and type, the column's
    `scrollWidth` its own `clientWidth`. The column used to be 51px, the name
    broke over four lines, and its size and type ran past the column's edge,
-   under the arrows. Set 1280px and read again, with no load: the rule is a
+   under the arrows it then had. Set 1280px and read again, with no load: the rule is a
    container query on the list, which is wider than 400px at 1280px whichever
    layout the observer holds. **Pass:** each row `'flex'`, and `false` last,
-   its arrows beside the name. Clear the width.
+   its menu button beside the name. Clear the width.
 
    The name's line count depends on the font, and the pass never counts
    lines: the pane draws the name in PT Sans at 14px, where
@@ -12698,7 +12705,7 @@ then `sessionStorage.getItem('e2e.109.left')`.
   without emitting*, *hands the next pick the adopted files with it* and
   *names the files a gate upstream refused in its banner, in its own words
   and ahead of its own refusals*. Through its own template: *names each
-  row's remove and move buttons by the file's place and name*, *rewrites a
+  row's remove and menu buttons by the file's place and name*, *rewrites a
   standing refusal in the language the reader switches to*, *gives two
   photos of one name a row and a thumbnail each, and keeps the first one's
   when the second goes*, and, under *at a phone's width*, *gives a
@@ -12948,7 +12955,7 @@ const rows = [...document.querySelectorAll('app-file-dropzone .file-item')];
 ({
   rows: rows.map(r => r.querySelector('.file-name').textContent.trim()),
   badges: rows.map(r => r.querySelector('.image-number')?.textContent.trim() ?? null),
-  arrows: rows.map(r => [...r.querySelectorAll('.reorder-btn')].map(b => b.disabled)),
+  menus: rows.map(r => r.querySelectorAll('.move-menu-btn').length),
   names: rows.map(r => [...r.querySelectorAll('button')].map(b => b.getAttribute('aria-label'))),
   drag: rows.map(r => [r.classList.contains('cdk-drag') && !r.classList.contains('cdk-drag-disabled'),
     !!r.querySelector('.drag-handle')]),
@@ -12956,8 +12963,12 @@ const rows = [...document.querySelectorAll('app-file-dropzone .file-item')];
 });
 ```
 
-`arrows` is each row's up and down arrow, `true` where it is disabled, and
-`drag` whether the row can be dragged and has a handle. A row that is no
+`menus` is how many menu buttons each row has, one on a photo's row once
+two photos are listed and none otherwise; until
+[ADR 0261](ADR/0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md)
+the read was `arrows`, each row's up and down arrow with `true` where it
+was disabled, and the readings on record under that name are of the
+arrows. `drag` is whether the row can be dragged and has a handle. A row that is no
 photo is no drag item at all, so it carries neither `cdk-drag` nor
 `cdk-drag-disabled`, and the read asks for the first before the second
 ([ADR 0193](ADR/0193-a-row-that-is-no-photo-is-no-drag-item-the-receipt-or-statement-chips-are-measured-and-the-upload-area-shows-where-a-photo-will-land.md)):
@@ -13054,7 +13065,7 @@ the absent `cdk-drag-disabled` alone read a CSV's row as draggable.
    ```
 
    **Pass:** the list reads `rows` `['e2e-111.csv']`, `badges` `[null]`,
-   `arrows` `[[]]`, `names` `[['Remove file 1 (e2e-111.csv)']]`, `drag`
+   `menus` `[0]`, `names` `[['Remove file 1 (e2e-111.csv)']]`, `drag`
    `[[false, false]]` and `banner` `false`. Shot: `111-csv-dropped.png`.
    Then real clicks on the list: the file's name (`.file-name`), the row's
    body (`.file-info`), and the zone's padding beside the list, halfway
@@ -13163,7 +13174,7 @@ contrast, and the zone in Japanese.
 **Emulators**, as Alex, at the pane's own width of 1024px, after journey 111,
 in English ([the run order](#emulator-journeys)), with no provider, on
 `/import/file`. In a pick that mixed photos and a CSV, the badges, the move
-arrows and the buttons' names counted every file: with a CSV first the
+arrows a row then had and the buttons' names counted every file: with a CSV first the
 photos read 2 and 3, a photo's arrow swapped it with the CSV beside it, and
 in `[a, csv, b]` b's up arrow gave `[a, b, csv]`. Photos are now numbered
 among photos. They were first numbered in place, the files kept in the
@@ -13173,8 +13184,11 @@ that is no photo; since
 photos stand together above every other file, each kind in the order it
 was picked, so a CSV picked first or between photos lists after them, a
 photo's move or drop is among photos alone, and a row that is no photo is
-never dragged and never moves. A photo's buttons read *Move photo N (name)
-up*, *… down* and *Remove photo N (name)*, N its badge; any other file's
+never dragged and never moves. A photo's buttons read *Move photo N
+(name)*, the row's menu button, and *Remove photo N (name)*, N its badge;
+the menu holds *Move up* and *Move down*, where the row had two arrows
+named *Move photo N (name) up* and *… down*
+([ADR 0261](ADR/0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md)); any other file's
 remove reads *Remove file N (name)*, N its place among the files that are
 not photos
 ([ADR 0187](ADR/0187-repeated-controls-name-their-item-the-upload-area-has-one-button-and-numbers-photos-among-photos-resting-text-is-a-token-sentences-end-in-the-readers-stop-and-a-spec-that-expects-nothing-fails.md),
@@ -13188,7 +13202,11 @@ Every pick goes through the dropzone's hidden input, as journey 88's step 6
 hands its file over. The picker is counted as journey 111 counts it, armed
 after each load, and `e2ePicks` reads `[]` after every step: nothing here
 asks the picker. Each read is journey 111's list read. Real clicks, keys and
-the drag are made at the pane's own width.
+the drag are made at the pane's own width. The steps below are written for
+the row menu. They have not been run as written since the arrows left:
+[journey 194](#194-the-upload-rows-menu) read the menu by real keys and
+real clicks on 2026-12-20, in English, with three photos and no CSV, and
+the readings on record here that name an arrow are of the runs before it.
 
 1. **A CSV, then two photos.** The CSV first:
 
@@ -13218,10 +13236,9 @@ the drag are made at the pane's own width.
 
    **Pass:** `rows` `['e2e-112-a.png', 'e2e-112-b.png', 'e2e-112.csv']`,
    the photos above the CSV picked before them;
-   `badges` `['1', '2', null]`; `arrows`
-   `[[true, false], [false, true], []]`, photo 1's up and the last photo's
-   down disabled; `names`
-   `[['Move photo 1 (e2e-112-a.png) up', 'Move photo 1 (e2e-112-a.png) down', 'Remove photo 1 (e2e-112-a.png)'], ['Move photo 2 (e2e-112-b.png) up', 'Move photo 2 (e2e-112-b.png) down', 'Remove photo 2 (e2e-112-b.png)'], ['Remove file 1 (e2e-112.csv)']]`;
+   `badges` `['1', '2', null]`; `menus` `[1, 1, 0]`, a menu button on each
+   photo's row and none on the CSV's; `names`
+   `[['Move photo 1 (e2e-112-a.png)', 'Remove photo 1 (e2e-112-a.png)'], ['Move photo 2 (e2e-112-b.png)', 'Remove photo 2 (e2e-112-b.png)'], ['Remove file 1 (e2e-112.csv)']]`;
    and `drag` `[[true, true], [true, true], [false, false]]`, the CSV's row
    neither draggable nor handled. The first runs read the CSV first,
    `[null, '1', '2']`, before photos stood together. Shot:
@@ -13249,8 +13266,8 @@ the drag are made at the pane's own width.
    **Pass:** `window.e2eDrops` `[[1, 0]]`, photo 2 to the first place among
    the photos; `rows`
    `['e2e-112-b.png', 'e2e-112-a.png', 'e2e-112.csv']`, the two photos
-   swapped and the CSV still last; `badges` and `arrows` as before; and
-   `names` renumbered, *Move photo 1 (e2e-112-b.png) up* first and *Remove
+   swapped and the CSV still last; `badges` and `menus` as before; and
+   `names` renumbered, *Move photo 1 (e2e-112-b.png)* first and *Remove
    photo 2 (e2e-112-a.png)* the last photo's. The run of 25 November
    pressed at (885, 384) and released at (885, 294); in a hidden pane the
    release can land a frame late, so read after a screenshot. Nothing of
@@ -13271,9 +13288,11 @@ the drag are made at the pane's own width.
 
    **In Japanese and Traditional Chinese.** Switched as journey 109's step
    5 does, with no load. **Pass:** `names` in Japanese
-   `[['1枚目の写真（e2e-112-b.png）を上へ移動', '1枚目の写真（e2e-112-b.png）を下へ移動', '1枚目の写真（e2e-112-b.png）を削除'], ['2枚目の写真（e2e-112-a.png）を上へ移動', '2枚目の写真（e2e-112-a.png）を下へ移動', '2枚目の写真（e2e-112-a.png）を削除'], ['1番目のファイル（e2e-112.csv）を削除']]`,
+   `[['1枚目の写真（e2e-112-b.png）を移動', '1枚目の写真（e2e-112-b.png）を削除'], ['2枚目の写真（e2e-112-a.png）を移動', '2枚目の写真（e2e-112-a.png）を削除'], ['1番目のファイル（e2e-112.csv）を削除']]`,
    and in Traditional Chinese
-   `[['將第 1 張照片（e2e-112-b.png）上移', '將第 1 張照片（e2e-112-b.png）下移', '移除第 1 張照片（e2e-112-b.png）'], ['將第 2 張照片（e2e-112-a.png）上移', '將第 2 張照片（e2e-112-a.png）下移', '移除第 2 張照片（e2e-112-a.png）'], ['移除第 1 個檔案（e2e-112.csv）']]`:
+   `[['移動第 1 張照片（e2e-112-b.png）', '移除第 1 張照片（e2e-112-b.png）'], ['移動第 2 張照片（e2e-112-a.png）', '移除第 2 張照片（e2e-112-a.png）'], ['移除第 1 個檔案（e2e-112.csv）']]`
+   (the menu button's words as the catalogs hold them; no browser has read
+   them yet):
    Japanese counts a photo with 枚目 and a file with 番目, Traditional
    Chinese with 張 and 個. The multi-image hint above the list stays whole,
    two lines in Japanese and one in Traditional Chinese:
@@ -13301,36 +13320,41 @@ the drag are made at the pane's own width.
    **Pass:** `rows` `['e2e-112-a.png', 'e2e-112-b.png', 'e2e-112.csv']`,
    the CSV picked between the photos listed after them;
    `badges` `['1', '2', null]`;
-   `arrows` `[[true, false], [false, true], []]`; and `names` led by *Move
-   photo 1 (e2e-112-a.png) up*, then *Move photo 2 (e2e-112-b.png) up*,
-   then *Remove file 1 (e2e-112.csv)*. The first runs read
+   `menus` `[1, 1, 0]`; and `names` led by *Move photo 1
+   (e2e-112-a.png)*, then *Move photo 2 (e2e-112-b.png)*, then *Remove
+   file 1 (e2e-112.csv)*. The first runs read
    `['e2e-112-a.png', 'e2e-112.csv', 'e2e-112-b.png']`, the photos 1 and 2
    either side of the CSV. Shot: `112-a-csv-b.png`. Then a real
-   click on **Move photo 2 (e2e-112-b.png) up**. **Pass:** `rows`
+   click on **Move photo 2 (e2e-112-b.png)**, which opens the row's menu,
+   and a real click on **Move up** in it. **Pass:** `rows`
    `['e2e-112-b.png', 'e2e-112-a.png', 'e2e-112.csv']`, the CSV unmoved and
    last; `badges` `['1', '2', null]`; `names` renumbered, *Move photo 1
-   (e2e-112-b.png) up* in the first row and *Move photo 2 (e2e-112-a.png)
-   up* in the second; focus on *Move photo 1 (e2e-112-b.png) down*; and
-   `e2ePicks` `[]`. The arrow used to swap b with
+   (e2e-112-b.png)* in the first row and *Move photo 2 (e2e-112-a.png)* in
+   the second; focus on *Move photo 1 (e2e-112-b.png)*, the moved row's
+   menu button, by the menu's own return, and not `:focus-visible` after a
+   pointer; and `e2ePicks` `[]`. An arrow used to swap b with
    the CSV beside it. Shot: `112-after-up-click.png`.
 3. **Focus after a move to either end.** From step 2's list, focus **Move
-   photo 1 (e2e-112-b.png) down** from the console,
-   `document.querySelector('[aria-label="Move photo 1 (e2e-112-b.png) down"]').focus()`,
-   and press **Enter**, a real key. Flush, and read in a later evaluation:
+   photo 1 (e2e-112-b.png)** from the console,
+   `document.querySelector('[aria-label="Move photo 1 (e2e-112-b.png)"]').focus()`,
+   and press **Enter**, a real key: the menu opens with *Move up* disabled
+   and focus on *Move down*. Press **Enter** again. Flush, and read in a
+   later evaluation:
 
    ```js
    [[...document.querySelectorAll('app-file-dropzone .file-name')].map(n => n.textContent.trim()),
      document.activeElement.getAttribute('aria-label') ?? document.activeElement.tagName];
    ```
 
-   **Pass:** `[['e2e-112-a.png', 'e2e-112-b.png', 'e2e-112.csv'], 'Move photo 2 (e2e-112-b.png) up']`:
-   the moved photo is last among the photos, the CSV still after it, the
-   arrow pressed is disabled there, and focus
-   is on that row's other arrow. Press **Enter** again. **Pass:**
-   `[['e2e-112-b.png', 'e2e-112-a.png', 'e2e-112.csv'], 'Move photo 1 (e2e-112-b.png) down']`.
-   The first run met focus on `<body>` after each such move: a disabled
-   button gives its focus up, and with two photos every move ends at an
-   end. *fix(a11y): keyboard focus stays with a photo moved to either end of
+   **Pass:** `[['e2e-112-a.png', 'e2e-112-b.png', 'e2e-112.csv'], 'Move photo 2 (e2e-112-b.png)']`:
+   the moved photo is last among the photos, the CSV still after it, and
+   focus is on the moved row's menu button, `:focus-visible`. Press
+   **Enter** twice more: the menu opens with *Move down* disabled and focus
+   on *Move up*, and the second press moves the photo. **Pass:**
+   `[['e2e-112-b.png', 'e2e-112-a.png', 'e2e-112.csv'], 'Move photo 1 (e2e-112-b.png)']`.
+   The first run, on the arrows, met focus on `<body>` after each such
+   move: a disabled button gives its focus up, and with two photos every
+   move ends at an end. *fix(a11y): keyboard focus stays with a photo moved to either end of
    the list* puts it back on the moved photo's row, and a run after the fix
    is the first to read it. The focus lands after the next render, which a
    hidden pane may hold: read again in a later evaluation, and where it still
@@ -13367,8 +13391,9 @@ the drag are made at the pane's own width.
    With a CSV and two photos listed, the fourth run's three presses on the
    first remove took two files, the third landing on a remove whose file
    had gone and whose row was not yet drawn away. With the three picked
-   again, its two presses on the first photo's down arrow moved it once, to
-   the end, the second finding the arrow not yet disabled. The guard drops
+   again, its two presses on the first photo's down arrow, as the row then
+   had, moved it once, to the end, the second finding the arrow not yet
+   disabled. The guard drops
    only the presses marked `repeat`, so neither is its doing, and neither
    may be read as a pass: record a held key unjudged.
 
@@ -13376,10 +13401,10 @@ the drag are made at the pane's own width.
 
 - **The numbers and the moves.** `file-dropzone.component.spec.ts`, under *a
   pick that mixes photos and a CSV*: *with a CSV picked first, the badges
-  read 1 and 2 and the first photo's up arrow is disabled*, *with two photos
-  before a CSV, the second photo's down arrow is disabled*, *a photo's arrow
-  swaps it with the photo beside it, a CSV picked between them kept below
-  the photos*, *a drop reorders photos among
+  read 1 and 2 and the first photo's Move up is disabled*, *with two photos
+  before a CSV, the second photo's Move down is disabled*, *a photo's Move
+  up and Move down swap it with the photo beside it, a CSV picked between
+  them kept below the photos*, *a drop reorders photos among
   themselves* and *a downward drop reorders photos among themselves*, each
   handing `onFileDrop` the photos' own indices, *a drop on the CSV's row
   leaves the list as it was*, *offers no drag on a non-photo row*, whose
@@ -13389,14 +13414,14 @@ the drag are made at the pane's own width.
   row*, both through mouse events the spec dispatches past CDK's start,
   *names two CSVs of one name apart, and the photo among the photos*, and
   *names carry the badge's number in* en, ja and tc. Under
-  *focus after a photo moves*, its six cases, among them *hands focus to
-  Move up when Enter moves a photo to the last place*, *follows a photo a
-  click moves to the first place, a CSV picked between the photos* and
-  *moves a photo one place
-  for an Enter held down on its arrow*, which used to send it to one end and
-  back for as long as the key was held. Under *focus after a row is
+  *focus after a photo moves*, its cases, among them *keeps focus on the
+  photo's menu button when Enter moves it to the last place*, the four
+  that end a tap on *Move up* or *Move down* with focus on the moved row's
+  menu button by the menu's own return, and *moves a photo one place … for
+  an Enter held down on its menu button, and opens the menu no second
+  time*, up and down. Under *focus after a row is
   removed*, its nine: *moves no focus when an unfocused remove is pressed,
-  as a WebKit tap leaves it*, *moves no focus from an arrow the zone still
+  as a WebKit tap leaves it*, *moves no focus from a menu button the zone still
   shows when an unfocused remove is pressed*, *hands focus to the next
   row's remove when Enter removes a row between two*, *hands focus to the
   row before when a click on a focused remove, as a click in Chrome leaves
@@ -13435,7 +13460,7 @@ emulators, and they go at the [teardown](#teardown).
 
 Six shots: the CSV and two photos, the list after the drag, the names in
 Japanese and in Traditional Chinese, the CSV between two photos, and the list
-after the up arrow.
+after *Move up*.
 
 ### 113. A goal card at rest, and its names
 
@@ -15329,7 +15354,9 @@ no slot is ever drawn over its row. While a photo is held the list shows
 where it will land as an empty dashed outline in the primary's text colour;
 the lifted row keeps up with the pointer and its own layout, and lets its
 badge stand whole past its corner; the handle is a 40px target under grab
-cursors; the reorder arrows' touch targets stop at their own 28px; only a
+cursors; the row's menu button, which took the reorder arrows' place
+([ADR 0261](ADR/0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md)),
+holds its touch target to its 40px box; only a
 row that can move lifts on hover, and none while a photo is held; and only
 the empty zone repaints under the pointer. The
 receipt-or-statement chips are scored in four palettes in both states, and
@@ -15387,7 +15414,7 @@ put the noted classes back after.
    const rows = [...list.querySelectorAll(':scope > .file-item')];
    const box = el => (r => [Math.round(r.width), Math.round(r.height)])(el.getBoundingClientRect());
    const meets = (a, b) => (p => (q => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom)(b.getBoundingClientRect()))(a.getBoundingClientRect());
-   const arrows = [...list.querySelectorAll('.reorder-btn')];
+   const arrows = [...list.querySelectorAll('.move-menu-btn, .remove-btn')];
    const handle = list.querySelector('.drag-handle');
    const lifts = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch { return []; } })
      .flatMap(function flat(r) { return [r, ...(r.cssRules ? [...r.cssRules].flatMap(flat) : [])]; })
@@ -15412,11 +15439,16 @@ put the noted classes back after.
    `['a.png', 'b.png', 'rows.csv']`, the photos together and the CSV last;
    `drag` `[[true, true], [true, true], [false, false]]`, the CSV's row no
    drag item and no handle; `handle` `[40, 40, 'grab']`; `zone`
-   `'default'` once files are picked; `arrows` each `[28, 28]`, and `apart`
-   `true`, no arrow's touch target over the other arrow; and `lifts` one
-   rule, `.file-list:not(.cdk-drop-list-dragging) .file-item.reorderable:hover`.
-   The handle stood 26 by 26 before, the two arrows' touch spans overlapped
-   10px, and the zone kept `cursor: pointer` after a pick. The CSV's row
+   `'default'` once files are picked; `arrows`, now each row's menu button
+   and remove, each `[40, 40]`, and `apart` `true`, no button's touch
+   target over another; and `lifts` one
+   rule, `.file-list:not(.cdk-drop-list-dragging) .file-item.reorderable:hover`,
+   which stands under `@media (hover: hover)`. The runs on record read the
+   two arrows a row then had, each `[28, 28]`; this read has not been made
+   since the menu took their place, and journey 194 read the three boxes
+   at 40 by 40. The handle stood 26 by 26 before, the two arrows' touch
+   spans overlapped 10px, and the zone kept `cursor: pointer` after a
+   pick. The CSV's row
    stood between the photos, `drag`
    `[[true, true], [false, false], [true, true]]`, before *fix: photos stay
    together above other files, so a dragged photo is never drawn over the
@@ -16679,12 +16711,18 @@ true]` on 2026-11-28.
    parts, focus on the second's select, not `:focus-visible`, a pointer's.
    **Cancel** by **Enter**: focus back on the FAB. Shot:
    `127-add-part.png`.
-5. **A photo's arrow.** On `/import/file` with `a.png`, `b.png` and `c.png`,
-   *Move photo 1 (a.png) down* focused from the console, **Enter**.
-   **Pass:** `[b, a, c]`, focus on *Move photo 2 (a.png) down*, the arrow
-   pressed while the photo can still go that way, `true` then `false`.
-   **Enter** again. **Pass:** `[b, c, a]`, the down arrow disabled, focus on
-   *Move photo 3 (a.png) up*, `true` then `false`.
+5. **A photo's move.** On `/import/file` with `a.png`, `b.png` and `c.png`,
+   *Move photo 1 (a.png)*, the row's menu button, focused from the console,
+   **Enter** to open its menu, where focus is on *Move down*, and **Enter**
+   again. **Pass:** `[b, a, c]`, focus on *Move photo 2 (a.png)*, the moved
+   row's menu button, `:focus-visible`. **Enter** twice again. **Pass:**
+   `[b, c, a]`, focus on *Move photo 3 (a.png)*, whose menu now opens on
+   *Move up*, *Move down* disabled. The runs on record pressed the two
+   arrows a row had before
+   [ADR 0261](ADR/0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md),
+   and read focus on the arrow pressed and, at the end, on the other;
+   [journey 194](#194-the-upload-rows-menu) read the menu by real keys on
+   2026-12-20.
 6. **A member's removal.** On `/household/chen-home`, dark, *Remove Sam
    Lee* focused from the console, **Enter**, a real **Tab** to the
    confirm's **Remove**, **Enter**. **Pass:** the notice *Sam Lee was
@@ -21584,8 +21622,10 @@ after, the rows `import_1` and `import_2`, and Back landing on
 `/dashboard`. Step 1 is the first hand-off through the production router,
 which no spec drives. Not read: step 6, which
 `transaction-form.component.spec.ts` holds as the navigation the form
-asks for; a real scan, which is D6's; and a hand-off that lands during a
-run or a confirm.
+asks for; a real scan, which is D6's; a hand-off that lands during a
+run, a confirm or a share's drain; and a join over rows the wizard read
+itself, after which a reload offers the arrived scan alone, as the
+wizard's spec holds.
 
 **What stays in the specs, and why.** `join-import-results.spec.ts` holds
 the join itself: the order, the re-based photos and receipt groups, a
