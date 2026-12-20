@@ -150,7 +150,7 @@ describe('SidebarComponent', () => {
       expect(nav().hasAttribute('tabindex')).withContext('the nav, focusable').toBeFalse();
     });
 
-    it('is Dashboard on the dashboard and no link on a page under it, as its mark is', async () => {
+    it('is Dashboard on the dashboard and no link on a page under it', async () => {
       await drawnOn('/dashboard', true);
       expect(initial()).toEqual(['/dashboard']);
 
@@ -180,7 +180,7 @@ describe('SidebarComponent', () => {
       }
     });
 
-    it('draws the focus indicator inside the drawer when a keyboard opened it on the nav', async () => {
+    it("offsets the nav's focus outline 2px inward, so a keyboard's indicator stays inside the drawer", async () => {
       await drawnOn('/import/file', true);
       const rules = styleRules().filter(({ rule }) => /^nav\[_ngcontent-[^\]]+\]:focus-visible$/.test(rule.selectorText));
 

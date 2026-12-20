@@ -9,8 +9,11 @@ import {
   WritableSignal,
   createEnvironmentInjector,
   signal,
+  APP_INITIALIZER,
+  runInInjectionContext,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { VisualViewportService } from './core/services/visual-viewport.service';
 import { Capacitor } from '@capacitor/core';
 import { FirebaseApp } from '@angular/fire/app';
 import {
@@ -471,6 +474,30 @@ describe('appConfig', () => {
 
   it('does not provide MatStepperIntl: the lazy import wizard does', () => {
     expect(providedTokens(appConfig.providers)).not.toContain(MatStepperIntl);
+  });
+
+  it('starts the visual viewport service with the app, so a dialog follows the keyboard from the first one', () => {
+    const asked: unknown[] = [];
+    const recorder = {
+      get: (token: unknown): unknown => {
+        asked.push(token);
+        throw new Error('nothing is provided here');
+      },
+    } as unknown as Injector;
+    const initializers = providedRecords(appConfig.providers)
+      .filter(record => record.provide === APP_INITIALIZER)
+      .map(record => record.useValue as () => unknown);
+
+    for (const initializer of initializers) {
+      try {
+        runInInjectionContext(recorder, initializer);
+      } catch {
+        continue;
+      }
+    }
+
+    expect(initializers.length).withContext('precondition: the initializers were found').toBeGreaterThan(5);
+    expect(asked).toContain(VisualViewportService);
   });
 
   it('keeps the locale id Angular reads at bootstrap (pin)', () => {

@@ -232,8 +232,8 @@ describe('HeaderComponent', () => {
       TestBed.tick();
       expect(types()).withContext('after the render').toEqual(jasmine.arrayContaining(['wheel', 'touchmove']));
 
-      removed.calls.reset();
       routerEvents.next(new NavigationEnd(2, '/reports', '/reports'));
+      removed.calls.reset();
       fixture.destroy();
       expect(types()).withContext('destroyed before the render').toEqual(jasmine.arrayContaining(['wheel', 'touchmove']));
     });
