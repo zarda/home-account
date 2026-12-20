@@ -349,6 +349,11 @@ a photo's moves sit in a 40px row menu, the upload area's hover looks
 apply only under a pointer that hovers, and a move hands focus on only
 where the render dropped it.*
 
+*F40 was filed as #603 and is fixed in the work of
+[0262](0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md):
+it reproduced on the emulators through the real router, and a result
+handed to a wizard already open joins its review.*
+
 ### Consent for the walk and the journeys was asked once
 
 Before the walk the owner was asked once for what a run would otherwise ask

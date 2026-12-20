@@ -64,3 +64,8 @@ value for a producer to read back.
   Back. Left for its own change: it is a different door, with its own
   producer and its own drain semantics, and folding it into this helper would
   couple two pages that do not otherwise share code.
+- **A hand-off carried in a navigation's state is no query param,** and
+  this helper does not reach it. The camera's and the form's hand-off to
+  the import wizard is taken once by the navigation's id, while the entry
+  keeps the review for a reload on purpose
+  ([0262](0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md)).
