@@ -2988,8 +2988,10 @@ describe('ImportWizardComponent', () => {
       expect(wizard.sourceImagesCount()).toBe(3);
       expect(wizard.fromCamera).toBeTrue();
       expect(joinedNotices().length).toBe(1);
-      expect(keptForReload()?.transactions.map(t => t.id)).toEqual(['o1', 'o2', 'a1']);
-      expect(history.state).toEqual(jasmine.objectContaining({ door: 'wizard', multiImage: true }));
+      expect(keptForReload()?.transactions.map(t => t.id))
+        .withContext("a reload restores the scan alone, as it never restored the wizard's own rows")
+        .toEqual(['a1']);
+      expect(history.state).toEqual(jasmine.objectContaining({ door: 'camera', multiImage: false }));
 
       mockImportService.confirmImport.and.resolveTo(completed({ successCount: 3, transactionCount: 3 }));
       await wizard.confirmImport();

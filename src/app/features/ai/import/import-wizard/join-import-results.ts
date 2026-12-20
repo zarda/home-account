@@ -70,9 +70,11 @@ function movedImageMetadata(
  *
  * `diagnostics`, `confidence`, `rawData`, `source` and `fileType` are the
  * held result's: each is one value the confirm reads, and two cannot be
- * folded into one. The name is the count name a batch of several photos
- * carries (`AIImportService.buildMultiImageImportResult`), the size the sum,
- * and the photo count the two counts added.
+ * folded into one. Where the held result carries photos, the name is the
+ * count name a batch of several photos carries
+ * (`AIImportService.buildMultiImageImportResult`); a held result with none,
+ * a CSV the wizard read, keeps its own name however many photos arrive. The
+ * size is the sum, and the photo count the two counts added.
  *
  * Neither input is changed.
  */
@@ -114,7 +116,7 @@ export function joinImportResults(held: ImportResult, arrived: ImportResult): Im
 
   return {
     ...held,
-    fileName: sourceFiles.length > 1
+    fileName: heldFiles.length > 0 && sourceFiles.length > 1
       ? `${sourceFiles.length} images (${sourceFiles[0].name}, ...)`
       : held.fileName,
     fileSize: held.fileSize + arrived.fileSize,

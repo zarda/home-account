@@ -593,6 +593,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       await this.drainShares(lostAlreadySaid);
     } finally {
       this.shareDraining.set(false);
+      this.takeWaitingHandOffs();
     }
   }
 
@@ -683,11 +684,16 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /**
    * Takes each waiting hand-off once the wizard can: not while its first
-   * review is still on its way to the step, a run is reading files or a
-   * confirm is writing rows. Each of those calls this again as it ends.
+   * review is still on its way to the step, a run is reading files, a
+   * confirm is writing rows or a share is still being drained, whose files
+   * would otherwise empty the review the hand-off had just opened. Each of
+   * those calls this again as it ends.
    */
   private takeWaitingHandOffs(): void {
-    if (this.destroyRef.destroyed || this.firstHandOffSettling || this.runInFlight() || this.isImporting()) return;
+    if (
+      this.destroyRef.destroyed || this.firstHandOffSettling || this.runInFlight() || this.isImporting()
+      || this.shareDraining()
+    ) return;
     for (const handOff of this.waitingHandOffs.splice(0)) {
       if (this.extractedTransactions().length === 0) {
         this.startOverWith(handOff);
@@ -798,11 +804,16 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    * review stood when the second joined. Once part of the review may have
    * been written (a round reached the record, or the review is out of the
    * entry for a write), only the arrived result goes in, as its door handed
-   * it over, so nothing already imported is offered again. A browser that
-   * refuses the write leaves the entry as the navigation left it.
+   * it over, so nothing already imported is offered again. The arrived
+   * result goes in alone as well when the held side is one the wizard read
+   * itself (`resultDoor` is `'wizard'` only then, `joinHandOff` being the one
+   * place that sets it): a reload restores an entry as one batch of receipt
+   * rows, which rows read from a CSV are not, and a wizard's own rows are
+   * never restored by a reload anyway. A browser that refuses the write
+   * leaves the entry as the navigation left it.
    */
   private keepForReload(handOff: HandOff): void {
-    const arrivedAlone = this.recordReached || this.reviewConsumed;
+    const arrivedAlone = this.recordReached || this.reviewConsumed || this.resultDoor === 'wizard';
     try {
       history.replaceState({
         ...(history.state ?? {}),
