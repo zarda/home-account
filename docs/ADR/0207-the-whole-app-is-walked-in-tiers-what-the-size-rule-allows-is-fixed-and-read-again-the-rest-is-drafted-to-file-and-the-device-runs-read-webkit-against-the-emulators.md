@@ -354,6 +354,14 @@ where the render dropped it.*
 it reproduced on the emulators through the real router, and a result
 handed to a wizard already open joins its review.*
 
+*F37, F39 and F42 were filed as #600, #602 and #605 and are answered in
+the work of
+[0263](0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md):
+a dialog follows the visual viewport while a keyboard is up, an arrived
+page is put at its top again once it has rendered, and the drawer's first
+focus is the current page's link. That record says what each device
+reading found, and that F39's cause was not read.*
+
 ### Consent for the walk and the journeys was asked once
 
 Before the walk the owner was asked once for what a run would otherwise ask
