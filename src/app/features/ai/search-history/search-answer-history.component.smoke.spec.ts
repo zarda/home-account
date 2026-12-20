@@ -32,7 +32,7 @@ import { StorageService } from '../../../core/services/storage.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { dayKey } from '../../../core/utils/transaction-date.utils';
 import { Transaction } from '../../../models';
-import { accessibleName, echoTranslation, getDocumentAsOwner } from '../../../core/services/testing';
+import { accessibleName, echoTranslation, expectTapsWithin, getDocumentAsOwner, keepThePageWhereFound } from '../../../core/services/testing';
 import { silenceFirebaseWarnings } from '../../../core/services/testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
@@ -337,5 +337,117 @@ describe('SearchAnswerHistoryComponent Refresh over amounts whose sum carries fl
       .toBe(60.49);
     expect(refreshed?.['transactionCount']).toBe(2);
     expect(refreshed?.['query']).toBe(QUERY);
+  }, 30000);
+});
+
+describe("SearchAnswerHistoryComponent, each saved answer's pin and delete side by side, each in a touch span (emulator smoke test)", () => {
+  keepThePageWhereFound();
+
+  const AUTH_URL = 'http://127.0.0.1:9099';
+  const COMPUTED_AT = Timestamp.fromMillis(Date.UTC(2026, 9, 5, 12));
+
+  let app: FirebaseApp;
+  let firestore: ReturnType<typeof getFirestore>;
+  let uid: string;
+  let fixture: ComponentFixture<SearchAnswerHistoryComponent>;
+
+  const answer = (query: string, pinned: boolean, usedAt: Timestamp): Record<string, unknown> => ({
+    userId: uid,
+    schemaVersion: 2,
+    kind: 'aggregate',
+    query,
+    operation: 'sum',
+    limit: 3,
+    scope: { startDate: '2026-10-01', endDate: '2026-10-31' },
+    baseCurrency: 'USD',
+    value: 40,
+    currency: 'USD',
+    transactionCount: 1,
+    computedAt: COMPUTED_AT,
+    lastUsedAt: usedAt,
+    ...(pinned ? { pinned: true } : {}),
+  });
+
+  beforeAll(async () => {
+    app = initializeApp(
+      { apiKey: 'fake-api-key', projectId: 'demo-home-account' },
+      `search-answer-spans-smoke-${Date.now()}`
+    );
+    const auth = getAuth(app);
+    connectAuthEmulator(auth, AUTH_URL, { disableWarnings: true });
+    firestore = getFirestore(app);
+    connectFirestoreEmulator(firestore, '127.0.0.1', 8080);
+    uid = (await signInAnonymously(auth)).user.uid;
+
+    await Promise.all([
+      setDoc(doc(firestore, `users/${uid}/searchAnswers/ans-tea`), answer('how much on tea in october', true, COMPUTED_AT)),
+      setDoc(
+        doc(firestore, `users/${uid}/searchAnswers/ans-rice`),
+        answer('how much on rice in october', false, Timestamp.fromMillis(COMPUTED_AT.toMillis() - 60000))
+      ),
+    ]);
+  });
+
+  afterAll(async () => {
+    await deleteApp(app).catch(() => undefined);
+  });
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [SearchAnswerHistoryComponent],
+      providers: pageProviders(firestore, () => uid),
+    }).compileComponents();
+    fixture = TestBed.createComponent(SearchAnswerHistoryComponent);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    TestBed.inject(MatSnackBar).dismiss();
+  });
+
+  async function waitFor(condition: () => boolean, what: string): Promise<void> {
+    for (let i = 0; i < 150; i++) {
+      fixture.detectChanges();
+      if (condition()) return;
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    throw new Error(`timed out waiting for ${what}`);
+  }
+
+  it("holds each stored answer's pin and delete touch spans to their 40px boxes, clear of each other's and of the next row's, each button answering taps across its own box (#609)", async () => {
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.width = '320px';
+    host.style.margin = '24px';
+    await waitFor(
+      () => fixture.componentInstance.history.answers().length === 2 && host.querySelectorAll('.history-row').length === 2,
+      'the two seeded answers, drawn');
+
+    const box = (node: Element): DOMRect => node.getBoundingClientRect();
+    const span = (button: HTMLElement): DOMRect => box(button.querySelector('.mat-mdc-button-touch-target')!);
+    const pairs = Array.from(host.querySelectorAll<HTMLElement>('.history-row'), (row, i) => ({
+      at: `row ${i + 1}`,
+      pin: row.querySelector<HTMLElement>('.history-pin')!,
+      remove: row.querySelector<HTMLElement>('.history-delete')!,
+    }));
+
+    for (const { at, pin, remove } of pairs) {
+      for (const [name, button] of [['pin', pin], ['delete', remove]] as const) {
+        expect([box(button).width, box(button).height]).withContext(`${at}'s ${name}, px`).toEqual([40, 40]);
+        expect([span(button).width, span(button).height]).withContext(`${at}'s ${name}, its touch span, px`).toEqual([40, 40]);
+      }
+      expect(span(pin).right)
+        .withContext(`${at}: the pin's touch span ends where the delete's begins, or before`)
+        .toBeLessThanOrEqual(span(remove).left + 0.5);
+    }
+    for (const name of ['pin', 'remove'] as const) {
+      expect(span(pairs[0][name]).bottom)
+        .withContext(`row 1's ${name}: its touch span ends where row 2's begins, or before`)
+        .toBeLessThanOrEqual(span(pairs[1][name]).top + 0.5);
+    }
+    for (const { pin, remove } of pairs) {
+      expectTapsWithin(pin, 38);
+      expectTapsWithin(remove, 38);
+    }
   }, 30000);
 });

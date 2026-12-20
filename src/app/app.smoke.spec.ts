@@ -607,6 +607,53 @@ describe('App routes (emulator smoke test)', () => {
     return words;
   }
 
+  /**
+   * The goal card's checklist rows stand flush in a column, each checkbox
+   * wrapped by Material in a touch span (#609): every span is the 40px box
+   * of its checkbox and ends where the next row's begins, and a press 2px
+   * inside a row's top and bottom edge, at the checkbox's centre and 2px
+   * inside its left and right edges, lands on that row's own input.
+   */
+  function expectChecklistSpansApart(): void {
+    const box = (node: Element): DOMRect => node.getBoundingClientRect();
+    const rows = Array.from(
+      harness.routeNativeElement?.querySelectorAll<HTMLElement>('app-goal-progress-card .goal-items mat-checkbox') ?? []
+    );
+    expect(rows.length).withContext("the seeded goal's checklist rows").toBe(2);
+    const nameOf = (row: Element | null | undefined): string => row?.querySelector('.item-label')?.textContent?.trim() ?? 'no row';
+    const span = (row: HTMLElement): DOMRect => box(row.querySelector('.mat-mdc-checkbox-touch-target')!);
+    const input = (row: HTMLElement): HTMLInputElement => row.querySelector('input')!;
+
+    for (const row of rows) {
+      expect([span(row).width, span(row).height]).withContext(`${nameOf(row)}: its touch span, px`).toEqual([40, 40]);
+    }
+    rows.slice(1).forEach((after, i) => {
+      const before = rows[i];
+      expect(span(before).bottom)
+        .withContext(`${nameOf(before)}: its touch span ends where ${nameOf(after)}'s begins, or before`)
+        .toBeLessThanOrEqual(span(after).top + 0.5);
+    });
+    for (const row of rows) {
+      row.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+      const own = box(row);
+      const check = box(input(row));
+      for (const [edge, y] of [['top', own.top + 2], ['bottom', own.bottom - 2]] as const) {
+        for (const [column, x] of [
+          ["2px inside its checkbox's left edge", check.left + 2],
+          ["at its checkbox's centre", check.left + check.width / 2],
+          ["2px inside its checkbox's right edge", check.right - 2]
+        ] as const) {
+          const hit = document.elementFromPoint(x, y);
+          expect(hit === input(row))
+            .withContext(
+              `${nameOf(row)}: a press 2px inside the row's ${edge} edge, ${column}, lands on its own input, and it landed on ${hit?.tagName.toLowerCase()}.${hit?.className} in ${nameOf(hit?.closest('mat-checkbox'))}`
+            )
+            .toBeTrue();
+        }
+      }
+    }
+  }
+
   beforeAll(async () => {
     app = initializeApp(
       {
@@ -1231,6 +1278,7 @@ describe('App routes (emulator smoke test)', () => {
           for (const part of ['.goal-header', '.goal-progress', '.goal-items', '.goal-note', 'mat-card-actions']) {
             await expectNoAxeViolationsInView('/budgets?tab=goals', `app-goal-progress-card ${part}`);
           }
+          expectChecklistSpansApart();
         } finally {
           await deleteDoc(goalRef);
         }
