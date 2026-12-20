@@ -334,6 +334,14 @@ back after a refusal that follows a partial import, nothing put back into
 an entry the reader left for, and the import going on when the browser
 refuses the write.
 
+*Amended by
+[0262](0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md):
+a second hand-off to the wizard already open joins its review, and the
+joined result goes into the entry for a reload. Once a round reached the
+record, or the review is out of the entry for a write, or the held rows
+are ones the wizard read itself, only the arrived result goes in, so
+nothing that may have landed is offered again.*
+
 ### The catalog is read once per call
 
 `fix: a search with a cold category catalog reads it once` adds

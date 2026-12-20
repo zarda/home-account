@@ -2,7 +2,7 @@ import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ErrorHan
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { concatMap, filter, from, tap } from 'rxjs';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { MatStepperModule, MatStepper } from '@angular/material/stepper';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -31,6 +31,7 @@ import {
 
 import { FileDropzoneComponent } from '../file-dropzone/file-dropzone.component';
 import { TransactionPreviewTableComponent } from '../transaction-preview-table/transaction-preview-table.component';
+import { joinImportResults } from './join-import-results';
 import { DuplicateWarningComponent, DuplicateInfo } from '../duplicate-warning/duplicate-warning.component';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { FitTextDirective } from '../../../../shared/directives/fit-text.directive';
@@ -84,6 +85,16 @@ const SENTENCE_END = /[。！？]|[.!?](?=\s|$)/;
 function countSentences(text: string): number {
   return text.split(SENTENCE_END).filter(sentence => !!sentence.trim()).length;
 }
+
+/** What a door puts in its navigation's state when it hands a review over. */
+interface HandOffState {
+  importResult?: ImportResult;
+  fromCamera?: boolean;
+  multiImage?: boolean;
+  door?: Exclude<ReceiptDoor, 'queue'>;
+}
+
+type HandOff = HandOffState & { importResult: ImportResult };
 
 @Component({
   selector: 'app-import-wizard',
@@ -161,6 +172,30 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    * into the history entry after a later round that never started.
    */
   private recordReached = false;
+  /**
+   * The handed-over review is out of the history entry (`consumeHandedOverReview`)
+   * and has not gone back (`restoreHandedOverReview`).
+   */
+  private reviewConsumed = false;
+  /**
+   * The navigation whose hand-off this wizard has already taken, by its id:
+   * the one that built the wizard, whose review `ngOnInit` reads from the
+   * history entry, and then each one read on its `NavigationEnd`. The entry's
+   * state is a fresh clone after every write, so identity cannot tell a new
+   * result from the held one, and the same navigation seen twice joins
+   * nothing.
+   */
+  private seenNavigationId: number | null = null;
+  /**
+   * Hand-offs that landed while the wizard could not take them: its first
+   * review not yet on the step, a run reading files, or a confirm writing
+   * rows. Each is taken, in order, when that ends.
+   */
+  private waitingHandOffs: HandOff[] = [];
+  /** The review `ngOnInit` read is not on the step yet: `ngAfterViewInit` puts it there a task later. */
+  private firstHandOffSettling = false;
+  /** The warnings behind the rows on the review step, as `showReviewNotices` last took them. */
+  private reviewWarnings: readonly ImportWarning[] = [];
   /**
    * Which door actually ran the extraction the state carries — the camera
    * dialog's own capture by default, since it is the door that predates
@@ -298,7 +333,8 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /**
    * What a handed-over result says of its photos, set only from the router
-   * state: the wizard's own runs never set it.
+   * state: the wizard's own runs never set it. A joined hand-off counts the
+   * photos of both.
    */
   multiImageMetadata = signal<MultiImageMetadata | null>(null);
 
@@ -511,30 +547,18 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe();
 
-    const state = history.state as {
-      importResult?: ImportResult;
-      fromCamera?: boolean;
-      multiImage?: boolean;
-      door?: Exclude<ReceiptDoor, 'queue'>;
-    } | undefined;
+    this.seenNavigationId = this.router.currentNavigation()?.id ?? null;
+    const state = history.state as HandOffState | undefined;
 
     if (state?.importResult && state?.fromCamera) {
-      this.fromCamera = true;
-      this.resultDoor = state.door ?? 'camera';
-      this.isMultiImage = state.multiImage ?? false;
-      this.cameraImportResult = state.importResult;
-      this.processedBatches = [{
-        source: state.importResult.source,
-        fileType: state.importResult.fileType,
-        rows: state.importResult.transactions.length
-      }];
-
-      this.showReviewNotices(state.importResult.warnings ?? []);
-
-      if (state.importResult.multiImageMetadata) {
-        this.multiImageMetadata.set(state.importResult.multiImageMetadata);
-      }
+      this.firstHandOffSettling = true;
+      this.holdHandOff({ ...state, importResult: state.importResult });
     }
+
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(() => this.onNavigationEnd());
 
     this.route.queryParamMap.pipe(
       filter(p => p.get('source') === 'share'),
@@ -569,6 +593,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       await this.drainShares(lostAlreadySaid);
     } finally {
       this.shareDraining.set(false);
+      this.takeWaitingHandOffs();
     }
   }
 
@@ -596,25 +621,240 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     if (this.fromCamera && this.cameraImportResult) {
       setTimeout(() => {
-        const result = this.cameraImportResult!;
-
-        this.extractedTransactions.set(result.transactions);
-        this.duplicateChecks.set(result.duplicates);
-        this.receiptRowIds.set(new Set(result.transactions.map(t => t.id)));
-
-        const nonDuplicateIds = new Set(
-          result.transactions
-            .filter(t => !t.isDuplicate)
-            .map(t => t.id)
-        );
-        this.selectedTransactionIds.set(nonDuplicateIds);
-        this.refreshTagVocabulary(result.transactions);
-
+        this.showHeldRows();
         if (this.stepper) {
           this.stepper.selectedIndex = 2;
         }
+        this.scrollShellToTop();
+        this.firstHandOffSettling = false;
+        this.takeWaitingHandOffs();
       });
     }
+  }
+
+  /** A handed-over result becomes the review this wizard holds: its door, its batch, its notices and its photo count. */
+  private holdHandOff(handOff: HandOff): void {
+    const result = handOff.importResult;
+    this.fromCamera = true;
+    this.resultDoor = handOff.door ?? 'camera';
+    this.isMultiImage = handOff.multiImage ?? false;
+    this.cameraImportResult = result;
+    this.processedBatches = [{
+      source: result.source,
+      fileType: result.fileType,
+      rows: result.transactions.length
+    }];
+    this.showReviewNotices(result.warnings ?? []);
+    this.multiImageMetadata.set(result.multiImageMetadata ?? null);
+  }
+
+  /** The held result's rows go on the review step, every one that is no duplicate ticked. */
+  private showHeldRows(): void {
+    const result = this.cameraImportResult!;
+
+    this.extractedTransactions.set(result.transactions);
+    this.duplicateChecks.set(result.duplicates);
+    this.receiptRowIds.set(new Set(result.transactions.map(t => t.id)));
+
+    const nonDuplicateIds = new Set(
+      result.transactions
+        .filter(t => !t.isDuplicate)
+        .map(t => t.id)
+    );
+    this.selectedTransactionIds.set(nonDuplicateIds);
+    this.refreshTagVocabulary(result.transactions);
+  }
+
+  /**
+   * A door's hand-off to the page already shown (#603). The camera dialog and
+   * the transaction form navigate here with `onSameUrlNavigation: 'reload'`,
+   * so the navigation runs and the router keeps this wizard; its state is
+   * read from the navigation, once per navigation id. Any other navigation
+   * that ends while the wizard lives carries no review and is left alone.
+   */
+  private onNavigationEnd(): void {
+    const navigation = this.router.lastSuccessfulNavigation();
+    if (!navigation || navigation.id === this.seenNavigationId) return;
+    this.seenNavigationId = navigation.id;
+    const state = navigation.extras.state as HandOffState | undefined;
+    if (!state?.importResult || !state.fromCamera) return;
+    this.waitingHandOffs.push({ ...state, importResult: state.importResult });
+    this.takeWaitingHandOffs();
+  }
+
+  /**
+   * Takes each waiting hand-off once the wizard can: not while its first
+   * review is still on its way to the step, a run is reading files, a
+   * confirm is writing rows or a share is still being drained, whose files
+   * would otherwise empty the review the hand-off had just opened. Each of
+   * those calls this again as it ends.
+   */
+  private takeWaitingHandOffs(): void {
+    if (
+      this.destroyRef.destroyed || this.firstHandOffSettling || this.runInFlight() || this.isImporting()
+      || this.shareDraining()
+    ) return;
+    for (const handOff of this.waitingHandOffs.splice(0)) {
+      if (this.extractedTransactions().length === 0) {
+        this.startOverWith(handOff);
+      } else {
+        this.joinHandOff(handOff);
+      }
+    }
+  }
+
+  /**
+   * A hand-off to a wizard that holds no rows is a first hand-off: a review
+   * of its own, with nothing of an earlier one left to answer for, and no
+   * notice. The navigation already put it in the history entry.
+   */
+  private startOverWith(handOff: HandOff): void {
+    this.recordReached = false;
+    this.reviewConsumed = false;
+    this.overruled.clear();
+    this.recheckStamp.clear();
+    this.processingError.set(null);
+    this.holdHandOff(handOff);
+    this.showHeldRows();
+    this.openReviewStep();
+  }
+
+  /**
+   * A hand-off to a wizard that holds rows joins them (#603).
+   *
+   * The held side is read from the review as it stands, so the reviewer's
+   * edits and ticks are kept: `joinImportResults` leaves a held row as the
+   * object it was. The arrived rows are appended, counted as their own
+   * batch, and marked receipt rows as a first hand-off's are. Duplicates are
+   * settled by the re-check's own pass, which honours an overruled verdict
+   * and rewrites only a row whose verdict changed; the selection then gains
+   * the arrived rows that are no duplicate and follows a held row only where
+   * its verdict flipped.
+   *
+   * A wizard that read its own files has no handed-over result to join to,
+   * so one is built from its state first, and from then on the review is a
+   * handed-over one under the wizard's door.
+   */
+  private joinHandOff(handOff: HandOff): void {
+    const arrived = handOff.importResult;
+    const held = this.heldResult();
+    const joined = joinImportResults(held, { ...arrived, warnings: arrived.warnings ?? [] });
+    const added = new Set(joined.transactions.slice(held.transactions.length).map(row => row.id));
+    const wasFlagged = new Map(joined.transactions.map(row => [row.id, row.isDuplicate]));
+
+    if (!this.fromCamera) {
+      this.resultDoor = 'wizard';
+      this.fromCamera = true;
+    }
+    this.processedBatches.push({
+      source: arrived.source,
+      fileType: arrived.fileType,
+      rows: arrived.transactions.length
+    });
+    this.extractedTransactions.set(joined.transactions);
+    this.receiptRowIds.update(ids => new Set([...ids, ...added]));
+    this.settleVerdicts(joined.duplicates.filter(c => c.matchType !== 'within_batch'));
+
+    const rows = this.extractedTransactions();
+    const selection = new Set(this.selectedTransactionIds());
+    for (const row of rows) {
+      if (added.has(row.id)) {
+        if (!row.isDuplicate) selection.add(row.id);
+      } else if (row.isDuplicate !== wasFlagged.get(row.id)) {
+        if (row.selected) selection.add(row.id); else selection.delete(row.id);
+      }
+    }
+    this.selectedTransactionIds.set(selection);
+
+    this.cameraImportResult = { ...joined, transactions: rows, duplicates: this.duplicateChecks() };
+    this.showReviewNotices(joined.warnings);
+    this.multiImageMetadata.set(joined.multiImageMetadata ?? null);
+    this.isMultiImage = (joined.multiImageMetadata?.totalImages ?? 0) > 1;
+    this.refreshTagVocabulary(rows);
+    this.openReviewStep();
+    this.notifications.info(this.t('import.scanJoined', { count: added.size }));
+    this.keepForReload(handOff);
+  }
+
+  /**
+   * The review this wizard holds, as one result a hand-off can join: the
+   * handed-over one with the rows and checks as they stand now, or, for
+   * files the wizard read itself, one built from its own state.
+   */
+  private heldResult(): ImportResult {
+    const transactions = this.extractedTransactions();
+    const duplicates = this.duplicateChecks();
+    if (this.fromCamera && this.cameraImportResult) {
+      return { ...this.cameraImportResult, transactions, duplicates, warnings: [...this.reviewWarnings] };
+    }
+    const batch = this.batchDescriptor();
+    return {
+      ...batch,
+      transactions,
+      confidence: transactions.reduce((sum, row) => sum + row.categoryConfidence, 0) / transactions.length,
+      warnings: [...this.reviewWarnings],
+      duplicates,
+      sourceFiles: this.sourceImageFiles(),
+      ...(this.imageDiagnostics ? { diagnostics: this.imageDiagnostics } : {}),
+    };
+  }
+
+  /**
+   * What a reload of this entry restores after a join: both scans, as the
+   * review stood when the second joined. Once part of the review may have
+   * been written (a round reached the record, or the review is out of the
+   * entry for a write), only the arrived result goes in, as its door handed
+   * it over, so nothing already imported is offered again. The arrived
+   * result goes in alone as well when the held side is one the wizard read
+   * itself (`resultDoor` is `'wizard'` only then, `joinHandOff` being the one
+   * place that sets it): a reload restores an entry as one batch of receipt
+   * rows, which rows read from a CSV are not, and a wizard's own rows are
+   * never restored by a reload anyway. A browser that refuses the write
+   * leaves the entry as the navigation left it.
+   */
+  private keepForReload(handOff: HandOff): void {
+    const arrivedAlone = this.recordReached || this.reviewConsumed || this.resultDoor === 'wizard';
+    try {
+      history.replaceState({
+        ...(history.state ?? {}),
+        importResult: arrivedAlone ? handOff.importResult : this.cameraImportResult,
+        fromCamera: true,
+        door: arrivedAlone ? handOff.door ?? 'camera' : this.resultDoor,
+        multiImage: arrivedAlone ? handOff.multiImage ?? false : this.isMultiImage,
+      }, '');
+    } catch {
+    }
+  }
+
+  /**
+   * Move to the review step from whichever step is shown, after the next
+   * render: a wizard that was linear until this hand-off, or one whose steps
+   * a write had locked, lets the move through only once the template has
+   * caught up (`returnToReview`). The step then starts at its top, as a
+   * first hand-off's does.
+   */
+  private openReviewStep(): void {
+    if (this.destroyRef.destroyed) return;
+    afterNextRender(
+      () => {
+        if (this.stepper) {
+          this.stepper.selectedIndex = 2;
+        }
+        this.scrollShellToTop();
+      },
+      { injector: this.injector }
+    );
+  }
+
+  /**
+   * The review step a hand-off opens starts at the top of the shell's
+   * scroller (#602): the reader came from a page, or a step, scrolled
+   * somewhere else, and the rows just handed over begin at the top. Only a
+   * hand-off does this; a reader's own step change leaves the scroller where
+   * it is.
+   */
+  private scrollShellToTop(): void {
+    document.querySelector('.main-container')?.scrollTo({ top: 0 });
   }
 
   ngOnDestroy(): void {
@@ -783,11 +1023,13 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     } finally {
       this.runInFlight.set(false);
       this.showReviewNotices(warnings);
+      this.takeWaitingHandOffs();
     }
   }
 
   /** Both review-step notices, from one mapping of the warnings behind the rows. */
   private showReviewNotices(warnings: readonly ImportWarning[]): void {
+    this.reviewWarnings = warnings;
     const notices = reviewNoticesFrom(warnings);
     this.answerIncomplete.set(notices.answerIncomplete);
     this.pagesTruncated.set(notices.pagesTruncated);
@@ -971,28 +1213,12 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       const applied = stored.filter(c => standing(c.transactionId));
       if (applied.length === 0) return;
       const appliedIds = new Set(applied.map(c => c.transactionId));
-      const rows = this.extractedTransactions();
-      const storedOnly = [
+      const flipped = this.settleVerdicts([
         ...this.duplicateChecks().filter(c =>
           c.matchType !== 'within_batch' && !appliedIds.has(c.transactionId)
         ),
         ...applied,
-      ];
-      const withinBatch = this.duplicateService
-        .findWithinBatchDuplicates(rows, storedOnly)
-        .filter(c => !this.overruled.has(c.transactionId));
-      const merged = [...storedOnly, ...withinBatch];
-      const byId = new Map(merged.map(c => [c.transactionId, c]));
-      const reconciled = rows.map(row => {
-        const check = byId.get(row.id);
-        const flagged = check?.isDuplicate ?? false;
-        if (flagged === row.isDuplicate) return row;
-        const duplicateOf = check?.matchType === 'within_batch' ? undefined : check?.existingTransactionId;
-        return { ...row, isDuplicate: flagged, duplicateOf, selected: !flagged };
-      });
-      const flipped = reconciled.filter((row, i) => row.isDuplicate !== rows[i].isDuplicate).length;
-      this.duplicateChecks.set(merged);
-      this.extractedTransactions.set(reconciled);
+      ]);
       this.updateSelectedIds();
       if (flipped > 0) {
         this.announcer.announce(this.t('import.announceVerdictsChanged', { count: flipped }));
@@ -1000,6 +1226,32 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     } finally {
       this.rechecksInFlight.update(n => n - 1);
     }
+  }
+
+  /**
+   * The verdicts over the rows as they stand, from the stored checks given
+   * and a within-batch pass run again from nothing, less the rows the
+   * reviewer overruled. A row is rewritten only when its verdict changed.
+   * The second half of a re-check, and the whole of what a joined hand-off
+   * needs: its stored checks came with it. Returns how many rows flipped.
+   */
+  private settleVerdicts(storedOnly: DuplicateCheck[]): number {
+    const rows = this.extractedTransactions();
+    const withinBatch = this.duplicateService
+      .findWithinBatchDuplicates(rows, storedOnly)
+      .filter(c => !this.overruled.has(c.transactionId));
+    const merged = [...storedOnly, ...withinBatch];
+    const byId = new Map(merged.map(c => [c.transactionId, c]));
+    const reconciled = rows.map(row => {
+      const check = byId.get(row.id);
+      const flagged = check?.isDuplicate ?? false;
+      if (flagged === row.isDuplicate) return row;
+      const duplicateOf = check?.matchType === 'within_batch' ? undefined : check?.existingTransactionId;
+      return { ...row, isDuplicate: flagged, duplicateOf, selected: !flagged };
+    });
+    this.duplicateChecks.set(merged);
+    this.extractedTransactions.set(reconciled);
+    return reconciled.filter((row, i) => row.isDuplicate !== rows[i].isDuplicate).length;
   }
 
   onSelectionChanged(selectedIds: Set<string>): void {
@@ -1197,11 +1449,12 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
 
       this.keepOnlyRows(this.extractedTransactions().filter(t => !t.selected));
 
-      if (!this.destroyRef.destroyed) {
+      if (!this.destroyRef.destroyed && this.waitingHandOffs.length === 0) {
         this.router.navigate(['/import/history'], { replaceUrl: true }).catch(() => undefined);
       }
     } finally {
       this.isImporting.set(false);
+      this.takeWaitingHandOffs();
     }
   }
 
@@ -1232,6 +1485,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   private consumeHandedOverReview(): void {
     if (!this.fromCamera) return;
+    this.reviewConsumed = true;
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- _consumed only names the review the rest leaves out
     const { importResult: _consumed, ...rest } = (history.state ?? {}) as Record<string, unknown>;
     try {
@@ -1255,6 +1509,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!this.fromCamera || !this.cameraImportResult || this.destroyRef.destroyed || this.recordReached) return;
     try {
       history.replaceState({ ...(history.state ?? {}), importResult: this.cameraImportResult }, '');
+      this.reviewConsumed = false;
     } catch {
     }
   }
@@ -1338,7 +1593,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   private leaveForTransactions(): void {
     this.keepOnlyRows(this.extractedTransactions().filter(t => !t.selected));
-    if (this.destroyRef.destroyed) return;
+    if (this.destroyRef.destroyed || this.waitingHandOffs.length > 0) return;
     this.router.navigate(['/transactions'], {
       replaceUrl: true,
       queryParams: { showAll: 'true' }

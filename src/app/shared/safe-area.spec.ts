@@ -109,6 +109,29 @@ describe('safe-area insets', () => {
   const rootSelectors = (rule: CSSStyleRule) =>
     rule.selectorText.split(',').map((s) => s.trim());
 
+  it('lays a dialog\'s wrapper in the visual viewport, and as it was while no keyboard has set one', () => {
+    const wrappers = styleRules().filter(({ rule }) =>
+      rule.selectorText === '.cdk-global-overlay-wrapper:has(> .mat-mdc-dialog-panel)');
+
+    expect(wrappers.length).withContext('the rule for the wrapper that holds a dialog, and no notice').toBe(1);
+    expect(wrappers[0].media).toBeNull();
+    const { style } = wrappers[0].rule;
+    expect(style.top).withContext('CDK\'s own top when unset').toBe('var(--visual-top, 0)');
+    expect(style.height).withContext('CDK\'s own height when unset').toBe('var(--visual-height, 100%)');
+    expect(style.paddingTop).withContext('the status bar\'s inset, and none when unset').toBe('min(var(--safe-top), var(--visual-height, 0px))');
+    expect(style.boxSizing).toBe('border-box');
+  });
+
+  it('caps a dialog at the visible height less the two insets, the dynamic viewport\'s while no keyboard has set one', () => {
+    const caps = styleRules()
+      .filter(({ rule }) => rule.selectorText === '.cdk-overlay-pane.mat-mdc-dialog-panel')
+      .map(({ rule }) => rule.style.maxHeight.replace(/\s+/g, ' '));
+
+    expect(caps.length).withContext('the rule that caps a dialog').toBe(1);
+    expect(caps[0]).toMatch(/^min\(90vh, /);
+    expect(caps[0]).toContain('var(--visual-height, 100dvh) - var(--safe-top) - var(--safe-bottom) - 24px');
+  });
+
   it('sizes the Home Screen app to the whole screen, so the bottom nav sits on its edge', () => {
     const standalone = styleRules().filter(
       ({ media, rule }) =>

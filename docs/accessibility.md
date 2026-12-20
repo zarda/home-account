@@ -43,6 +43,28 @@ name with a `computed` over `TranslationService.t`, as it does its link
 labels, and the bottom nav uses the translate pipe
 ([ADR 0165](ADR/0165-the-period-pickers-are-bounded-unavailable-totals-offer-retry-and-three-smaller-papercuts-close.md)).
 
+**The phone drawer opens with focus on the current page's link, or on no
+link.** The drawer is a focus trap that captures focus as it opens, and it
+used to put it on its first link, *Dashboard*, whatever the page: on
+`/import/file`, which no link owns, the row drew Material's focused tint
+and read as the page's own. In the drawer (`inDrawer`, which the docked
+sidebar does not set) the link the page is under carries
+`cdkFocusInitial`; on a page no link owns the `nav` itself does, with
+`tabindex="-1"`, so focus rests on the landmark, the first Tab reaches
+*Dashboard*, and no row is tinted. The nav draws its outline 2px inside
+the drawer when a keyboard opened it. Which link is current is read from
+the router's `isActive` as the sidebar is first drawn, with the match
+`routerLinkActive` makes for each link, since `routerLinkActive` answers
+after the trap has looked; the mark and `aria-current` stay
+`routerLinkActive`'s. Escape still returns focus to the menu button. The
+rows' hover look stands only under a pointer that hovers
+(`@media (hover: hover)`), and Material's own hover layer is zeroed where
+none does, so a tap that opens the drawer under the finger tints nothing
+([ADR 0263](ADR/0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md)).
+`sidebar.component.spec.ts` holds it under *where the drawer's first focus
+goes (#605)* and *its hover looks (#605)*, and `main-layout.component.spec.ts` with the
+real header and sidebar.
+
 ## Arriving at a page says its name and focuses its heading
 
 A move to another page used to change what was drawn and nothing else:
@@ -425,7 +447,7 @@ row shows, and a control that shows words keeps them whole inside its name
 | A receipt image's controls | its number, the one its thumbnail's alt says, and, where the list holds several transactions, the transaction, its day and its amount | *Move image {index} up* in the camera, *Remove image {index} of {description} ({date}, {amount})* in the receipt manager, *Remove new image {index}* and *Remove stored image {index}* on the transaction form |
 | The receipt manager's thumbnails, each a button named by its image's alt | the image's number, the transaction, its day and its amount (`receiptImages.imageNumberOf`) | *Receipt image {index} of {total} for {description} ({date}, {amount})* |
 | The receipt manager's rows of one shop, day, amount and currency | each of the row's four names, and after it the row's place among the rows alike (`receiptImages.amongAlike`); a row that is alone keeps its names as they are | *Remove all images of {description} ({date}, {amount}), receipt 1 of 2* |
-| The upload area's rows | a photo's number among the photos, or a file's among the other files, and its name | *Move photo 2 (image.jpg) up*, *Remove file 1 (rows.csv)* (below) |
+| The upload area's rows | a photo's number among the photos, or a file's among the other files, and its name | *Move photo 2 (image.jpg)*, *Remove file 1 (rows.csv)* (below) |
 | About's feedback list | the entry's place, its category and the day it was sent, which its row shows; an entry not yet stamped, by its place and category | *Delete feedback {position} ({category}, {date})*, *Delete feedback {position} ({category})* |
 | The saved answers, in the search history and the search dialog | the question and the date the row shows | *Delete {query} ({date})*, *Pin {query} ({date})*, and in the history *Refresh {query} ({date})* |
 | An answer card's *View matching transactions* | the answer and its period, or a count answer's period alone, since its label already says what the button says | *View matching transactions ({answer}, {period})* |
@@ -1457,9 +1479,9 @@ the audit's row A28,
 - **In forced colours a sidebar link's indicator is drawn 4px inside the
   link**, clear of the outline that marks the page's own link.
 - **The upload area's drag handle takes no focus**, by decision: a photo's
-  *Move up* and *Move down* are its keyboard path, and *leaves the drag
-  handle out of the tab order and each arrow and remove in it* holds the tab
-  stops.
+  row menu, with *Move up* and *Move down*, is its keyboard path, and
+  *leaves the drag handle out of the tab order and each menu button and
+  remove in it* holds the tab stops.
 
 No control's tint was zeroed: a state layer was to go only where it took the
 line under 3:1, and none did. Hand-rolled controls keep the app's outline.
@@ -2647,15 +2669,18 @@ either scheme (*What is tested*).
 
 Each row names its buttons by the file they act on, and a photo by its
 number among the photos, the number its badge shows: *Remove photo 2
-(image.jpg)*, *Move photo 2 (image.jpg) up* and *down*
-(`import.removePhotoLabel`, `import.movePhotoUpLabel`,
-`import.movePhotoDownLabel`). The number comes first because two photos from
+(image.jpg)* and, on the row's menu button, *Move photo 2 (image.jpg)*
+(`import.removePhotoLabel`, `import.movePhotoMenuLabel`). The menu's two
+items are *Move up* and *Move down* (`common.moveUp`, `common.moveDown`).
+The number comes first because two photos from
 an iPhone are both `image.jpg`. A file that is no photo is numbered among the
 other files and is only ever removed, *Remove file 1 (rows.csv)*
 (`import.removeFileLabel`). ja and tc count a photo with 枚目 and 張, a file
 with 番目 and 個. A screen reader hears the number a sighted reader sees
 ([ADR 0187](ADR/0187-repeated-controls-name-their-item-the-upload-area-has-one-button-and-numbers-photos-among-photos-resting-text-is-a-token-sentences-end-in-the-readers-stop-and-a-spec-that-expects-nothing-fails.md),
-which amends ADR 0186's place-and-name rule).
+which amends ADR 0186's place-and-name rule;
+[ADR 0261](ADR/0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md),
+which puts the two moves in the row's menu).
 
 **Photos stand together above every other file.** A pick lists the photos
 it held, then the new photos, then the other files it held, then the new
@@ -2663,11 +2688,12 @@ ones, each kind in the order it came, so `[a.png, rows.csv, b.png]` lists
 `[a.png, b.png, rows.csv]`, and `[rows.csv, image.jpg, rows.csv]` reads
 *Remove photo 1*, *Remove file 1* and *Remove file 2*. A later pick's photos
 join the photos above an earlier pick's CSV, and a photo removed and picked
-again goes to the end of the photos. The badges, the arrows and the drag
-handles stand once two photos are listed, and the badges count the photos
-by their rows. An arrow swaps a photo with the photo beside it: b's up
-arrow gives `[b.png, a.png, rows.csv]`. Up is disabled at photo 1 and down
-at the last photo, and nothing moves past either end. A row that is no
+again goes to the end of the photos. The badges, the menu buttons and the
+drag handles stand once two photos are listed, and the badges count the
+photos by their rows. A menu's item swaps a photo with the photo beside
+it: b's *Move up* gives `[b.png, a.png, rows.csv]`. *Move up* is disabled
+at photo 1 and *Move down* at the last photo, and nothing moves past
+either end. A row that is no
 photo is no drag item at all: inside the list's one `@for`,
 `@if (isImageFile(file))` picks between two row templates, and only the
 photo's row is a `cdkDrag`, since CDK slides every drag item a drag passes,
@@ -2704,10 +2730,15 @@ without leaning on CDK's own reset layer, which kept it so. The handle says
 pressed; while a photo is held the whole list says `grabbing`; a zone that
 holds files says `default`, since a click there opens nothing. Only a row
 that can move lifts under the pointer, and nothing lifts while a photo is
-held. The handle is a 40 by 40 target round its glyph, and each arrow's
-touch target is held to the arrow's own 28px, so neither reaches over the
-other
-([ADR 0193](ADR/0193-a-row-that-is-no-photo-is-no-drag-item-the-receipt-or-statement-chips-are-measured-and-the-upload-area-shows-where-a-photo-will-land.md)).
+held. The handle is a 40 by 40 target round its glyph
+([ADR 0193](ADR/0193-a-row-that-is-no-photo-is-no-drag-item-the-receipt-or-statement-chips-are-measured-and-the-upload-area-shows-where-a-photo-will-land.md)),
+and so are the menu button and the remove, each with its touch target held
+to its box, so none reaches over another. The two 28px arrows that record
+left are gone. The area's hover looks, the zone's border and fill, a
+movable row's lift, the handle's glyph and the remove's red, stand under
+`@media (hover: hover)`, and the two icon buttons drop Material's hover
+layer where no pointer hovers, so a finger's tap leaves none behind
+([ADR 0261](ADR/0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md)).
 
 **Focus after a pick.** A pick through Browse takes Browse away with the
 empty zone, and a focused button taken off the page drops focus to it. When
@@ -2724,33 +2755,41 @@ holds focus leaves focus on the page (*Known gaps*). The landing is silent:
 nothing says how many files the pick listed
 ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md)).
 
-**Focus after a move or a remove.** A move that lands a photo at either end
-used to drop keyboard focus to the page, since the pressed arrow is disabled
-there. Focus follows the moved photo to its new row: the arrow pressed,
-while the photo can still go that way, else its other arrow, else its
-remove (`focusWhenRendered`, `shared/utils/focus-when-rendered.ts`). A drag
+**Focus after a move or a remove.** A move is made from the row's menu,
+and Material returns focus to the button a menu was opened from as it
+closes, for a key, a click and a tap alike. That button moves with its
+row, so after a move focus is on the moved photo's menu button. Angular
+draws the swap by taking one of the two rows out of the page and putting
+it back; when that is the pressed row its button loses focus, and
+`swapWithPhoto` asks for it again (`focusWhenRendered` with
+`onlyIfDropped`, `shared/utils/focus-when-rendered.ts`), acting only when
+the render dropped focus to the page. After a pointer's press the button
+is not `:focus-visible`, so a tap draws no indicator (ADR 0261). A drag
 moves no focus. A remove takes its own button off the page, and the last
 file's takes the list with it. When focus was inside the zone as the remove
 was pressed, which a key press or a click in Chrome leaves on the remove
 itself, focus goes to the remove of the row that takes the removed file's
 place, else of the row before it, and to Browse once the list is empty, and
 only if the render finds focus dropped to the page: focus on another row's
-arrow stays there. A tap on WebKit, or a click in Safari, presses the remove
+menu button stays there. A tap on WebKit, or a click in Safari, presses the remove
 without focusing it, and nothing moves; before that, a tap on a remove on
 the iPhone simulator drew the focus indicator on the next remove, and its
 row as focused, after a tap that asked for neither (device journey D2 in
-[e2e.md](e2e.md#device-journeys); ADR 0200). A photo's arrows still hand
-focus on after any press, a tap included (*Known gaps*). Nothing is
+[e2e.md](e2e.md#device-journeys); ADR 0200). Nothing is
 announced: the remove that takes focus reads the file now in that place. An
 Enter held down moves a photo one place, or removes one file. Each repeat
-used to press the control focus had moved to, so a held Enter on an arrow
-sent the photo to one end and back, and one on a remove emptied the list
-and then opened the picker from Browse; `focusWhenRendered` now drops the
-repeats where focus lands until the key is let go or pressed afresh.
+used to press the control focus had moved to, so a held Enter on a remove
+emptied the list and then opened the picker from Browse;
+`focusWhenRendered` drops the repeats where focus lands until the key is
+let go or pressed afresh. A move often hands no focus on, the menu's
+return having carried it, so `swapWithPhoto` stands the same guard itself
+(`dropRepeatsOfHeldKey`): a held Enter on a menu's item moves the photo
+once and opens the menu no second time.
 
 Pinned in `file-dropzone.component.spec.ts` by "names each row's remove and
-move buttons by the file's place and name", "renames a row's buttons when its
-file moves", and the cases under *a pick that mixes photos and a CSV*,
+menu buttons by the file's place and name", "renames a row's buttons when its
+file moves", the cases under *a photo row's menu* and *hover looks, where
+a pointer hovers*, and the cases under *a pick that mixes photos and a CSV*,
 *focus after a pick*, *focus after a photo moves* and *focus after a row is
 removed*; the sixth `icon-labels:check` rule holds the class (*Accessible
 names come from the catalog*). The grouping is held by four cases under *a
@@ -3574,14 +3613,13 @@ A label on solid red sits on `--color-error-strong`, since white on
 
 **A glyph at rest is not faded under its bar.** An icon button rests in a
 token that clears 4.5:1 on its surface, at full strength, rather than in a
-stronger colour faded with `opacity`. The upload area's move arrows, drag
+stronger colour faded with `opacity`. The upload area's menu buttons, drag
 handle and remove button rest in `--text-muted`, 7.56:1 on the light card and
 7.07:1 on the dark one, where faded they measured 3.18:1, and the handle 2.34
-and 2.81:1, under even a graphic's 3:1. Hover takes a colour of its own:
-`--text-primary` for the arrows and the handle, and `--color-error` for
-remove, held by its 3:1 row above, since axe never hovers. A disabled arrow
-keeps Material's disabled colour, faded further, which WCAG 1.4.3 and axe
-both exempt, and the fade is what tells it from an arrow that moves. The
+and 2.81:1, under even a graphic's 3:1. Hover, under a pointer that
+hovers, takes a colour of its own: `--text-primary` for the handle, and
+`--color-error` for remove, held by its 3:1 row above, since axe never
+hovers. The
 review card's category chip rests its caret in the chip's label colour, 5.94:1
 in light and 8.34:1 in dark, where at 70% it read 3.2:1. The bar is text's
 4.5:1 rather than a graphic's 3:1 because Karma serves no icon font: axe reads
@@ -4806,12 +4844,11 @@ and opened at the window's corner
   reached up over the bottom of the remove above it, and a tap there removed
   the wrong search. The suggestion removes, the household overview's *Count
   toward…* button and the household plans' edit and delete buttons set
-  `--mat-icon-button-touch-target-size: 40px`, the upload area's reorder
-  arrows hold theirs to their own 28px, where Material's 48 reached 10px over
-  the other arrow
-  ([ADR 0193](ADR/0193-a-row-that-is-no-photo-is-no-drag-item-the-receipt-or-statement-chips-are-measured-and-the-upload-area-shows-where-a-photo-will-land.md)),
-  which leaves each a 28px target
-  ([F23](ui-audit/ledger-2026-11.md#f23-the-imports-photo-arrows-are-28px-targets)),
+  `--mat-icon-button-touch-target-size: 40px`, the upload area's menu
+  button, which took the place of two 28px arrows, holds its own to its
+  40px box
+  ([ADR 0261](ADR/0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md);
+  [F23](ui-audit/ledger-2026-11.md#f23-the-imports-photo-arrows-are-28px-targets)),
   each camera photo's up, down and remove are 40px with their touch spans
   clear of each other (the audit's row A23), and the header's shortcuts hint,
   its dismiss now a 40px button, takes the dismiss's touch target away. The
@@ -4819,10 +4856,11 @@ and opened at the window's corner
   the two 4px edges of their touch spans, where the two touched and their
   spans overlapped by 8px
   ([ADR 0192](ADR/0192-a-control-repeated-per-item-names-its-item-in-its-own-text-too-a-button-is-named-in-every-branch-and-an-unlabelled-switch-fails-the-axe-pass.md));
-  the header's three icon buttons, whose spans reach 4px over each
-  neighbour, which is Material's own layout for adjacent 40px buttons, were
-  read and left as they are
-  ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)).
+  the header's icon buttons, whose spans reached 4px over each neighbour
+  and were once read and left as they were
+  ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)),
+  now hold theirs to 40px (`.header-toolbar`,
+  [ADR 0260](ADR/0260-the-target-probes-read-an-after-by-its-margins-and-five-surfaces-touch-spans-no-longer-overlap.md)).
   The pages round the period chip, the dashboard, Reports and the household
   overview, were not hit-tested in a browser, and could clip the clear's span
   with a container of their own. No other row or scroll container that
@@ -4830,9 +4868,11 @@ and opened at the window's corner
   ([ui-overflow.md](ui-overflow.md#g4--nothing-is-clipped-that-cannot-be-reached-another-way)).
   Journey 132's second run found the spans of flush neighbours overlapping
   on five more surfaces, the goal checklist, the budget banner, each saved
-  answer's pin and delete, the receipt manager's tiles and stacked tag chips,
-  drafted as
-  [F46](ui-audit/ledger-2026-11.md#f46-neighbouring-controls-on-five-surfaces-share-a-strip-of-their-48px-touch-spans).
+  answer's pin and delete, the receipt manager's tiles and stacked tag chips
+  ([F46](ui-audit/ledger-2026-11.md#f46-neighbouring-controls-on-five-surfaces-share-a-strip-of-their-48px-touch-spans)).
+  Each now holds its span to its box or stands its controls apart, and the
+  probes that read a chip remove's span read it by its margins too (ADR
+  0260; journey 193 in [e2e.md](e2e.md)).
 
 ### The Undo notice and its window
 
@@ -4928,12 +4968,13 @@ and opened at the window's corner
   whose state layer then shows; whether `:focus-visible` follows it, and so
   whether the hand-off should wait for keyboard focus, was not read in a
   browser.
-- **A tap on a photo's arrow still hands focus on**, to the moved photo's
-  arrow: the arrows read no held focus, and the tap was not read on a device
-  ([F43](ui-audit/ledger-2026-11.md#f43-a-tap-on-a-photos-arrow-still-hands-focus-on-to-the-moved-photos-arrow)).
-  **WebKit keeps a hover look under the finger**, on the remove and its row
-  and on the emptied zone, until the next tap elsewhere
-  ([F38](ui-audit/ledger-2026-11.md#f38-a-tap-in-the-upload-area-leaves-its-hover-look-standing-on-webkit)).
+- **After a move, focus is read on a device only as an indicator.** The
+  simulator has no inspector attached: a finger's tap on a menu's item drew
+  no indicator and left no hover look (device journey D5), and where focus
+  stands is the spec's. A tap on a remove was not read again on a device
+  since the hover rules moved under `(hover: hover)`. A held key was driven
+  by a synthetic repeat in the spec alone, and the names in ja and tc were
+  not read in a browser (ADR 0261).
 - **Where VoiceOver's place goes after a double-tap on a remove** is unread:
   the simulator has no VoiceOver. A press that leaves focus on the page now
   gets no landing, and
@@ -4941,6 +4982,9 @@ and opened at the window's corner
   found the iOS build's VoiceOver starting again from the top when focus
   falls to the document; if it does here, the remove's hand-off comes back
   for a double-tap.
+- **The camera dialog's photo tiles keep their own *Move up* and *Move
+  down* arrow buttons**, 40px each; the row menu is the upload area's
+  alone (ADR 0261).
 - **The camera dialog's remove still hands focus on after any press**, a tap
   included; its `removeImage` reads no held focus, and its JSDoc still says
   the upload area's remove does the same. Unread on a device, and not
@@ -4952,7 +4996,7 @@ and opened at the window's corner
   thumbnail's `alt` and as the text beside it, in the zone and in the
   wizard's preview grid; the badge's number is read as a bare digit before
   the thumbnail's `alt`; the multi-image hint names only dragging, never the
-  *Move up* and *Move down* arrows, in all three catalogs; and once files
+  row's menu and its *Move up* and *Move down*, in all three catalogs; and once files
   are listed, *Add more files* is described by no hint of the file types.
   These came from reading the template, not from a listener, and have no
   draft under the audit's *To file*

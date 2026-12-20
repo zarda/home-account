@@ -25,6 +25,8 @@ import {
   createTranslationStub,
   createLocaleFormatStub,
   expectPainted,
+  expectTapsWithin,
+  keepThePageWhereFound,
   paintedBackground,
   paintedColor,
   ratio,
@@ -772,6 +774,65 @@ describe('ReceiptImageManagerComponent, through its own template', () => {
     dialogRefSpy.close.calls.reset();
     (el().querySelector('mat-dialog-actions button') as HTMLButtonElement).click();
     expect(dialogRefSpy.close).toHaveBeenCalled();
+  });
+
+  describe("a tile's Convert and remove, 2px apart under a 72px thumbnail, each wrapped by Material in a 48px touch span", () => {
+    keepThePageWhereFound();
+
+    it("holds each one's touch span to its 40px box: clear of the other's, of the thumbnail above and of the next tile's, each of the three taking a press across its box", async () => {
+      await render();
+      el().style.display = 'block';
+      el().style.width = '452px';
+      el().style.margin = '24px';
+      (el().querySelector('mat-dialog-content') as HTMLElement).style.display = 'block';
+
+      const box = (node: Element) => node.getBoundingClientRect();
+      const span = (button: HTMLElement) => box(button.querySelector('.mat-mdc-button-touch-target')!);
+      const pair = tiles(groups()[0]);
+      expect(pair.length).withContext("the first receipt's two tiles").toBe(2);
+      const parts = pair.map((tile, i) => {
+        const [convert, remove] = Array.from(tile.querySelectorAll<HTMLButtonElement>('.tile-actions button'));
+        return { at: `tile ${i + 1}`, thumbnail: tile.querySelector<HTMLElement>('.thumbnail-link')!, convert, remove };
+      });
+
+      for (const { at, thumbnail, convert, remove } of parts) {
+        for (const [name, button] of [['Convert', convert], ['remove', remove]] as const) {
+          expect([box(button).width, box(button).height]).withContext(`${at}'s ${name}, px`).toEqual([40, 40]);
+          expect([span(button).width, span(button).height]).withContext(`${at}'s ${name}, its touch span, px`).toEqual([40, 40]);
+          expect(span(button).top)
+            .withContext(`${at}'s ${name}: its touch span begins where the thumbnail ends, or after`)
+            .toBeGreaterThanOrEqual(box(thumbnail).bottom - 0.5);
+        }
+        expect(span(convert).right)
+          .withContext(`${at}: Convert's touch span ends where the remove's begins, or before`)
+          .toBeLessThanOrEqual(span(remove).left + 0.5);
+      }
+      expect(box(parts[0].thumbnail).top)
+        .withContext('the two tiles share a row')
+        .toBeCloseTo(box(parts[1].thumbnail).top, 0);
+      expect(span(parts[0].remove).right)
+        .withContext("tile 1's remove: its touch span ends where tile 2's Convert's begins, or before")
+        .toBeLessThanOrEqual(span(parts[1].convert).left + 0.5);
+
+      for (const { at, thumbnail, convert, remove } of parts) {
+        expectTapsWithin(convert, 38);
+        expectTapsWithin(remove, 38);
+        thumbnail.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+        const picture = box(thumbnail);
+        const points: readonly (readonly [string, number, number])[] = [
+          ['at its centre', picture.left + picture.width / 2, picture.top + picture.height / 2],
+          ['1px inside its bottom left corner', picture.left + 1, picture.bottom - 1],
+          ['1px inside its bottom edge, at the middle', picture.left + picture.width / 2, picture.bottom - 1],
+          ['1px inside its bottom right corner', picture.right - 1, picture.bottom - 1],
+        ];
+        for (const [where, x, y] of points) {
+          const hit = document.elementFromPoint(x, y);
+          expect(!!hit && thumbnail.contains(hit))
+            .withContext(`${at}'s thumbnail: a press ${where} reaches it`)
+            .toBeTrue();
+        }
+      }
+    });
   });
 
   describe('colours', () => {

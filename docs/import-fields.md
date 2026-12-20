@@ -443,8 +443,9 @@ lists the photos together above every other file, each kind in the order it
 came, so a pick of `[a.png, rows.csv, b.png]` reads `[a.png, b.png,
 rows.csv]` and a later pick's photos join the photos above an earlier pick's
 CSV. It numbers the photos among themselves, and the image subset is the
-photos in that order. A photo moves only among the photos: its arrows swap
-it with the photo beside it, and at either end of the photos nothing moves;
+photos in that order. A photo moves only among the photos: *Move up* and
+*Move down*, in its row's menu, swap it with the photo beside it, and at
+either end of the photos nothing moves;
 its handle drags it to another photo's place. A row that is no photo is no
 drag item at all, so it stays below the photos under any drag, and a drop's
 indices count the photos alone
@@ -454,9 +455,11 @@ which amends how
 kept such a row in its place, and
 [ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md),
 which lists the photos together). While a photo is held, an empty outline dashed
-in `--color-primary-text` stands where it will land; the handle is a 40px
-target, and each arrow's touch target is held to the arrow's own 28px, so
-neither reaches over the other. The names, the focus after a move and the
+in `--color-primary-text` stands where it will land; the handle, the menu
+button and the remove are 40px targets, each with its touch target held to
+its box
+([ADR 0261](ADR/0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md)).
+The names, the focus after a move and the
 row's layout on a phone are in [accessibility.md](accessibility.md) and
 [ui-overflow.md](ui-overflow.md).
 

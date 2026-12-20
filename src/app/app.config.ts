@@ -39,6 +39,7 @@ import { provideAppRouting } from './core/services/app-title.strategy';
 import { TranslationService } from './core/services/translation.service';
 import { ThemeService } from './core/services/theme.service';
 import { AccessibilityService } from './core/services/accessibility.service';
+import { VisualViewportService } from './core/services/visual-viewport.service';
 import { AppDirectionality } from './core/services/app-directionality';
 import { OfflineQueueProcessorService } from './core/services/offline-queue-processor.service';
 import { AppLockService } from './core/services/app-lock.service';
@@ -589,6 +590,9 @@ export const appConfig: ApplicationConfig = {
     }),
     provideAppInitializer(() => {
       inject(AccessibilityService);
+    }),
+    provideAppInitializer(() => {
+      inject(VisualViewportService);
     }),
     provideAppInitializer(() => {
       inject(OfflineQueueProcessorService);

@@ -2,7 +2,8 @@
  * P3, targets under 40px and under 24px. For every shown control: its box,
  * Material's touch-target span (a `*touch-target*` element inside it, or
  * beside a native input), an absolutely placed `::after` that reaches past
- * it, and, for a text field, a text area or a select inside a form field, the
+ * it (its insets and its margins: a negative margin grows it, a positive one
+ * shrinks it), and, for a text field, a text area or a select inside a form field, the
  * field's `.mat-mdc-text-field-wrapper`, whose press Material hands to the
  * control, all joined into the area a press can land in. A span and an
  * `::after` are first cut to every ancestor whose overflow clips them, since
@@ -93,10 +94,11 @@
       top: r.top + parseFloat(host.borderTopWidth), bottom: r.bottom - parseFloat(host.borderBottomWidth),
     };
     const [l, t, ri, bo, w, h] = [s.left, s.top, s.right, s.bottom, s.width, s.height].map(px);
-    const left = l !== null ? pad.left + l : (ri !== null && w !== null ? pad.right - ri - w : null);
-    const right = ri !== null ? pad.right - ri : (left !== null && w !== null ? left + w : null);
-    const top = t !== null ? pad.top + t : (bo !== null && h !== null ? pad.bottom - bo - h : null);
-    const bottom = bo !== null ? pad.bottom - bo : (top !== null && h !== null ? top + h : null);
+    const [ml, mt, mr, mb] = [s.marginLeft, s.marginTop, s.marginRight, s.marginBottom].map((v) => px(v) ?? 0);
+    const left = l !== null ? pad.left + l + ml : (ri !== null && w !== null ? pad.right - ri - mr - w : null);
+    const right = ri !== null ? pad.right - ri - mr : (left !== null && w !== null ? left + w : null);
+    const top = t !== null ? pad.top + t + mt : (bo !== null && h !== null ? pad.bottom - bo - mb - h : null);
+    const bottom = bo !== null ? pad.bottom - bo - mb : (top !== null && h !== null ? top + h : null);
     if ([left, right, top, bottom].some((v) => v === null) || right <= left || bottom <= top) return null;
     return clipped({ left, top, right, bottom }, el);
   };

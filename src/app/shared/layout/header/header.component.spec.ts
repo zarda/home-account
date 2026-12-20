@@ -7,6 +7,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { BehaviorSubject, Subject, map } from 'rxjs';
 import { HeaderComponent } from './header.component';
 import { AuthService } from '../../../core/services/auth.service';
+import { PageArrivalService } from '../../../core/services/page-arrival.service';
 import { PendingDeleteService } from '../../../core/services/pending-delete.service';
 import { AiSearchDialogComponent } from '../../components/ai-search-dialog/ai-search-dialog.component';
 import { CommandPaletteComponent } from '../../components/command-palette/command-palette.component';
@@ -19,6 +20,8 @@ import {
   afterTwoFrames,
   createTranslationStub,
   expectIndicatorInEveryPalette,
+  expectTapsWithin,
+  keepThePageWhereFound,
   provideNoMotion,
   provideNoPendingDelete,
   runAxe,
@@ -38,6 +41,7 @@ describe('HeaderComponent', () => {
   let pendingDelete: { flushBeforeSignOut: jasmine.Spy };
   let mockDialog: jasmine.SpyObj<MatDialog>;
   let viewport$: BehaviorSubject<BreakpointState>;
+  let arrivalClaimed: boolean;
 
   const mobileViewport = (matches: boolean): BreakpointState => ({ matches, breakpoints: {} });
 
@@ -64,11 +68,13 @@ describe('HeaderComponent', () => {
     pendingDelete = { flushBeforeSignOut: jasmine.createSpy('flushBeforeSignOut').and.resolveTo(undefined) };
     viewport$ = new BehaviorSubject<BreakpointState>(mobileViewport(true));
     mockDialog = jasmine.createSpyObj('MatDialog', ['open']);
+    arrivalClaimed = false;
 
     await TestBed.configureTestingModule({
       imports: [HeaderComponent],
       providers: [
         { provide: Router, useValue: mockRouter },
+        { provide: PageArrivalService, useValue: { landsItself: () => arrivalClaimed } },
         { provide: AuthService, useValue: mockAuth },
         { provide: PendingDeleteService, useValue: pendingDelete },
         { provide: MatDialog, useValue: mockDialog },
@@ -134,6 +140,103 @@ describe('HeaderComponent', () => {
 
     expect(component.isVisible()).toBeTrue();
     expect(el.scrollTop).toBe(0);
+  });
+
+  describe('the scroll reset of a navigation that ended (#602)', () => {
+    keepThePageWhereFound();
+    let tall: HTMLElement;
+
+    beforeEach(() => {
+      tall = document.createElement('div');
+      tall.style.height = '4000px';
+      document.body.appendChild(tall);
+    });
+
+    afterEach(() => tall.remove());
+
+    function arriveWith(): HTMLElement {
+      const { el } = addScrollContainer();
+      fixture.detectChanges();
+      component.ngAfterViewInit();
+      el.scrollTop = 200;
+      routerEvents.next(new NavigationEnd(1, '/import/file', '/import/file'));
+      expect(el.scrollTop).withContext('the reset at the navigation end').toBe(0);
+      return el;
+    }
+
+    it('puts the page at its top again once the arrived page has rendered', () => {
+      const el = arriveWith();
+
+      el.scrollTop = 300;
+      TestBed.tick();
+
+      expect(el.scrollTop).withContext('an offset the late content was given').toBe(0);
+    });
+
+    it('resets once a navigation: an offset after that render is left alone', () => {
+      const el = arriveWith();
+      TestBed.tick();
+
+      el.scrollTop = 300;
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(el.scrollTop).toBe(300);
+    });
+
+    it('puts the document at its top too, at the navigation end and after the render', () => {
+      const page = document.scrollingElement as Element;
+      const { el } = addScrollContainer();
+      fixture.detectChanges();
+      component.ngAfterViewInit();
+      page.scrollTop = 250;
+      expect(page.scrollTop).withContext('the fixture scrolls the document').toBe(250);
+
+      routerEvents.next(new NavigationEnd(1, '/import/file', '/import/file'));
+      expect(page.scrollTop).withContext('at the navigation end').toBe(0);
+
+      page.scrollTop = 250;
+      TestBed.tick();
+
+      expect(page.scrollTop).withContext('after the render').toBe(0);
+      expect(el.scrollTop).toBe(0);
+    });
+
+    it('leaves the section a page that claimed its arrival landed on', () => {
+      const el = arriveWith();
+
+      arrivalClaimed = true;
+      el.scrollTop = 300;
+      TestBed.tick();
+
+      expect(el.scrollTop).toBe(300);
+    });
+
+    for (const type of ['wheel', 'touchmove']) {
+      it(`leaves the page where a reader's own ${type} scrolled it in between`, () => {
+        const el = arriveWith();
+
+        el.dispatchEvent(new Event(type, { bubbles: true }));
+        el.scrollTop = 300;
+        TestBed.tick();
+
+        expect(el.scrollTop).toBe(300);
+      });
+    }
+
+    it("stops listening for the reader's scroll once the render has run, and when the header goes first", () => {
+      const removed = spyOn(document, 'removeEventListener').and.callThrough();
+      const types = (): string[] => removed.calls.allArgs().map(([type]) => type);
+
+      arriveWith();
+      TestBed.tick();
+      expect(types()).withContext('after the render').toEqual(jasmine.arrayContaining(['wheel', 'touchmove']));
+
+      routerEvents.next(new NavigationEnd(2, '/reports', '/reports'));
+      removed.calls.reset();
+      fixture.destroy();
+      expect(types()).withContext('destroyed before the render').toEqual(jasmine.arrayContaining(['wheel', 'touchmove']));
+    });
   });
 
   it('hides on scroll down and shows on scroll up (mobile)', () => {
@@ -807,6 +910,53 @@ describe('HeaderComponent, through its own template', () => {
     expect(auth.signOut)
       .withContext("signOut, reached once the waiting transaction delete's flush, a promise, has settled")
       .toHaveBeenCalled();
+  });
+
+  describe("the icon buttons at the toolbar's end, which stand flush in a row, each wrapped by Material in a 48px touch span", () => {
+    keepThePageWhereFound();
+
+    for (const width of [320, 1024]) {
+      it(`holds each one's touch span to its 40px box, clear of the next one's, each taking a press across its box, in a ${width}px host whose end stands in the window`, () => {
+        const host = el();
+        host.style.right = 'auto';
+        host.style.width = `${width}px`;
+        host.style.left = `${Math.min(0, document.documentElement.clientWidth - width)}px`;
+        fixture.detectChanges();
+
+        const box = (node: Element) => node.getBoundingClientRect();
+        const span = (button: HTMLElement) => box(button.querySelector('.mat-mdc-button-touch-target')!);
+        const toolbar = host.querySelector<HTMLElement>('.header-toolbar')!;
+        const buttons = (
+          [
+            ['the command palette', '.palette-button'],
+            ['Smart Search', '[aria-label="aiSearch.title"]'],
+            ['the user menu', '.user-menu-button'],
+          ] as const
+        )
+          .map(([name, selector]) => ({ name, button: host.querySelector<HTMLElement>(selector) }))
+          .filter((each): each is { name: typeof each.name; button: HTMLElement } => !!each.button && box(each.button).width > 0);
+        expect(buttons.map(each => each.name))
+          .withContext('the buttons shown at the end')
+          .toEqual(['the command palette', 'Smart Search', 'the user menu']);
+        expect(box(toolbar).width).withContext("the toolbar's width, px").toBe(width);
+
+        for (const { name, button } of buttons) {
+          expect([box(button).width, box(button).height]).withContext(`${name}, px`).toEqual([40, 40]);
+          expect([span(button).width, span(button).height]).withContext(`${name}, its touch span, px`).toEqual([40, 40]);
+          expect(box(button).right).withContext(`${name}, inside the toolbar`).toBeLessThanOrEqual(box(toolbar).right + 0.5);
+        }
+        for (let i = 0; i + 1 < buttons.length; i++) {
+          expect(span(buttons[i].button).right)
+            .withContext(`${buttons[i].name}: its touch span ends where that of ${buttons[i + 1].name} begins, or before`)
+            .toBeLessThanOrEqual(span(buttons[i + 1].button).left + 0.5);
+        }
+        const menu = host.querySelector<HTMLElement>('.menu-button')!;
+        expect([span(menu).width, span(menu).height]).withContext('the sidebar toggle, its touch span, px').toEqual([40, 40]);
+        for (const { button } of buttons) {
+          expectTapsWithin(button, 38);
+        }
+      });
+    }
   });
 });
 

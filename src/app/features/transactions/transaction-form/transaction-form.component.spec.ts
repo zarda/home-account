@@ -2713,6 +2713,7 @@ describe('TransactionFormComponent', () => {
         );
         expect(dialogRef.close).toHaveBeenCalledWith(false);
         expect(router.navigate).toHaveBeenCalledWith(['/import/file'], {
+          onSameUrlNavigation: 'reload',
           state: { importResult, fromCamera: true, door: 'form', multiImage: false },
         });
       });
@@ -5089,6 +5090,84 @@ describe('TransactionFormComponent, through its own template, its note lens and 
       expect(box.top).withContext("the input's top, px, against the chip's bottom").toBeLessThan(chip.bottom);
       expect(box.left).withContext("the input's start, px, 8 px after the chip").toBeCloseTo(chip.right + 8, 0);
       expect(box.right).withContext("the input's end, px, at the field's").toBeCloseTo(infix.right, 0);
+    });
+
+    describe("two tags on two lines, each chip's remove wrapped by Material in a 48px-tall press area", () => {
+      keepThePageWhereFound();
+
+      it("holds each remove's press area clear of the chip's words and on its own line: starting at the button's edge, 40px or more each way, no taller than the lines stand apart, a press 1px inside each of its four edges reaching the remove, in a 300px field", () => {
+        renderWith(['reimbursable-invoice', 'net-30-reimbursable']);
+        el().style.display = 'block';
+        el().style.margin = '24px';
+        tagsField().style.width = '300px';
+        settleAnimations(document);
+
+        const removes = chips().map(chip => chip.querySelector<HTMLElement>('.mat-mdc-chip-remove')!);
+        expect(removes.length).withContext('two tags').toBe(2);
+        const [upper, lower] = removes;
+        const box = (node: Element) => node.getBoundingClientRect();
+        const centre = (node: Element) => ({ x: box(node).left + box(node).width / 2, y: box(node).top + box(node).height / 2 });
+        const area = (remove: HTMLElement) => {
+          const after = getComputedStyle(remove, '::after');
+          const px = (value: string) => parseFloat(value) || 0;
+          return {
+            top: Math.min(box(remove).top, box(remove).top + px(after.top) + px(after.marginTop)),
+            bottom: Math.max(box(remove).bottom, box(remove).bottom - px(after.bottom) - px(after.marginBottom)),
+            left: Math.min(box(remove).left, box(remove).left + px(after.left) + px(after.marginLeft)),
+            right: Math.max(box(remove).right, box(remove).right - px(after.right) - px(after.marginRight)),
+          };
+        };
+        const pitch = centre(lower).y - centre(upper).y;
+        expect(box(lower).top).withContext("the lower chip's remove stands under the upper's").toBeGreaterThanOrEqual(box(upper).bottom);
+
+        for (const [name, remove] of [['the upper remove', upper], ['the lower remove', lower]] as const) {
+          const height = area(remove).bottom - area(remove).top;
+          expect(height).withContext(`${name}: its press area's height, px, against the 40px floor`).toBeGreaterThanOrEqual(40);
+          expect(height)
+            .withContext(`${name}: its press area's height, px, against the ${pitch}px the two lines stand apart, 48 since Material 22.2 set 8px over and under a chip`)
+            .toBeLessThanOrEqual(pitch + 0.5);
+        }
+        expect(area(upper).bottom)
+          .withContext("the upper remove's press area ends where the lower's begins, or before")
+          .toBeLessThanOrEqual(area(lower).top + 0.5);
+
+        upper.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+        const answers = (remove: HTMLElement, x: number, y: number) => {
+          const hit = document.elementFromPoint(x, y);
+          return !!hit && remove.contains(hit);
+        };
+        expect(answers(lower, centre(upper).x, centre(upper).y + 20))
+          .withContext("a point 20px below the upper remove's centre answers the lower remove")
+          .toBeFalse();
+        for (const [name, remove] of [['the upper remove', upper], ['the lower remove', lower]] as const) {
+          const { x, y } = centre(remove);
+          let answered = 0;
+          for (let offset = -30; offset <= 30; offset += 0.5) {
+            if (answers(remove, x, y + offset)) answered += 0.5;
+          }
+          expect(answered)
+            .withContext(`${name}: how much of the vertical line through its centre answers it, px`)
+            .toBeGreaterThanOrEqual(39.5);
+          expect(answers(remove, x, y)).withContext(`${name}: a press at its centre reaches it`).toBeTrue();
+
+          const joined = area(remove);
+          expect(joined.left)
+            .withContext(`${name}: its press area starts at the button's own edge, clear of the chip's words before it`)
+            .toBeGreaterThanOrEqual(box(remove).left - 0.5);
+          expect(joined.right - joined.left).withContext(`${name}: its press area's width, px, against the 40px floor`).toBeGreaterThanOrEqual(40);
+          const edges: readonly (readonly [string, number, number])[] = [
+            ['left', joined.left + 1, (joined.top + joined.bottom) / 2],
+            ['right', joined.right - 1, (joined.top + joined.bottom) / 2],
+            ['top', (joined.left + joined.right) / 2, joined.top + 1],
+            ['bottom', (joined.left + joined.right) / 2, joined.bottom - 1],
+          ];
+          for (const [edge, atX, atY] of edges) {
+            expect(answers(remove, atX, atY))
+              .withContext(`${name}: a press 1px inside its press area's ${edge} edge reaches it`)
+              .toBeTrue();
+          }
+        }
+      });
     });
   });
 

@@ -16,6 +16,10 @@
  * On a phone the header a scroll took off screen stays laid out under a
  * class of its own, comes back for keyboard focus inside it, and opens the
  * focused button's tooltip below the button once it rests (#620, #619).
+ * A page opened from a scrolled one opens at the top of the content's own
+ * scroller (#602), and the phone's drawer puts its first focus on the link
+ * of the page it opened on, or on the sidebar's nav where no link owns the
+ * page, marking none (#605).
  *
  * The title and arrival cases, one walking the twelve pages in English and
  * one each in Japanese and in Traditional Chinese after a switch on the
@@ -880,4 +884,106 @@ describe('the route table: the guard on every move, titles, arrivals and section
     },
     CASE_TIMEOUT
   );
+
+  it(
+    "opens /import/file at its top after a move from a dashboard scrolled to its end, the arrival's focus kept from scrolling: the content's own scroller and the document both at 0 once the page has rendered (#602)",
+    async () => {
+      configure(await bringOnline('top-of-page'));
+      await open('/dashboard', 'app-dashboard');
+      const router = TestBed.inject(Router);
+      const scroller = document.querySelector<HTMLElement>('.main-container')!;
+      const whole = document.scrollingElement!;
+      const reach = (): number => scroller.scrollHeight - scroller.clientHeight;
+      const where = (): string =>
+        `scroller at ${scroller.scrollTop} of ${reach()}, document at ${whole.scrollTop}, router at ${router.url}`;
+
+      /**
+       * Chrome scrolls a focused element into view, and the arrival's focus on
+       * the heading alone would bring this scroller to its top. The web view
+       * the defect was read in did not, so focus is kept from scrolling here
+       * and the shell's own reset is what the scroller answers to.
+       */
+      const focus = HTMLElement.prototype.focus;
+      spyOn(HTMLElement.prototype, 'focus').and.callFake(function (this: HTMLElement): void {
+        focus.call(this, { preventScroll: true });
+      });
+      const end = reach();
+      expect(end).withContext("the dashboard's scroll inside the content's scroller, px").toBeGreaterThan(64);
+      scroller.scrollTop = end;
+      await waitFor('the dashboard, scrolled to its end', () => scroller.scrollTop >= end - 1, 5000, where);
+
+      await harness!.navigateByUrl('/import/file');
+      await waitFor(
+        '/import/file, drawn with its heading and no dashboard left',
+        () =>
+          router.url === '/import/file'
+          && !!harness!.routeNativeElement?.querySelector('h1.page-title')
+          && !document.querySelector('app-dashboard'),
+        15000,
+        where
+      );
+      expect(reach())
+        .withContext("the import page's own scroll inside the scroller, px: with none, the browser would put it at its top whatever the app did")
+        .toBeGreaterThan(0);
+      const heading = harness!.routeNativeElement!.querySelector<HTMLElement>('h1.page-title');
+      await waitFor("the arrival's focus on the heading", () => document.activeElement === heading, 10000, () => `focus on ${focused()}`);
+      expect(scroller.scrollTop).withContext(`the content's scroller once /import/file has rendered; ${where()}`).toBe(0);
+      expect(whole.scrollTop).withContext(`the document once /import/file has rendered; ${where()}`).toBe(0);
+    },
+    CASE_TIMEOUT
+  );
+
+  for (const { url, owner } of [
+    { url: '/import/file', owner: null },
+    { url: '/transactions', owner: '/transactions' }
+  ] as const) {
+    it(
+      owner === null
+        ? `marks no item in the phone drawer opened on ${url}, which no link owns, and puts focus on the sidebar's nav and on no link (#605)`
+        : `puts focus on the ${owner} link, the one marked, in the phone drawer opened on ${url} (#605)`,
+      async () => {
+        configure(await bringOnline(`drawer-${owner === null ? 'unowned' : 'owned'}`), { phone: true });
+        await open(url, 'h1.page-title');
+        const menuButton = document.querySelector<HTMLElement>('app-header .menu-button')!;
+        const drawer = (): HTMLElement | null => document.querySelector<HTMLElement>('.sidebar-drawer');
+        const marked = (): string[] =>
+          Array.from(
+            drawer()?.querySelectorAll<HTMLElement>('[aria-current], .active, .mdc-list-item--activated') ?? [],
+            item => item.getAttribute('href') ?? item.tagName.toLowerCase()
+          );
+        expect(document.body.classList.contains('bottom-nav-shown')).withContext("the phone's shell, its bottom bar shown").toBeTrue();
+        expect(drawer()).withContext('the drawer before the menu button is pressed').toBeNull();
+
+        menuButton.focus();
+        menuButton.click();
+        await waitFor(
+          'the drawer, open with focus inside it',
+          () => !!drawer() && drawer()!.contains(document.activeElement),
+          10000,
+          () => `focus on ${focused()}`
+        );
+        await new Promise(resolve => setTimeout(resolve, 200));
+        harness!.detectChanges();
+        TestBed.tick();
+
+        const nav = drawer()!.querySelector<HTMLElement>('nav')!;
+        const links = Array.from(drawer()!.querySelectorAll<HTMLElement>('a.nav-item'));
+        expect(links.length).withContext("the drawer's links").toBeGreaterThan(1);
+        if (owner === null) {
+          expect(marked()).withContext('items drawn or announced as the current page').toEqual([]);
+          expect(document.activeElement === nav).withContext(`focus on the sidebar's nav, and it is on ${focused()}`).toBeTrue();
+          expect(links.filter(link => link === document.activeElement || link.matches(':focus')).length)
+            .withContext('links holding focus, which Material would tint')
+            .toBe(0);
+        } else {
+          const own = links.find(link => link.getAttribute('href') === owner);
+          expect(own).withContext(`the drawer's ${owner} link`).toBeDefined();
+          expect(document.activeElement === own).withContext(`focus on the ${owner} link, and it is on ${focused()}`).toBeTrue();
+          expect(own?.getAttribute('aria-current')).withContext('the focused link, which is the marked one').toBe('page');
+          expect(marked()).withContext('items drawn or announced as the current page').toEqual([owner]);
+        }
+      },
+      CASE_TIMEOUT
+    );
+  }
 });

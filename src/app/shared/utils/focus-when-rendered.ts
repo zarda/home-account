@@ -14,8 +14,8 @@ export interface FocusOptions {
    * Move focus only when it was left on the document itself (focusDropped),
    * or inside `from`: wherever else the viewer has put it by then, it stays.
    * Without it, focus moves wherever it is, which a control that keeps focus
-   * as it disables itself needs: a photo's arrow that a move disables can
-   * keep focus in Chrome, and focus is meant to leave it.
+   * as it disables itself needs: a captured photo's arrow that a move
+   * disables can keep focus in Chrome, and focus is meant to leave it.
    */
   onlyIfDropped?: boolean;
   /**
@@ -94,6 +94,17 @@ export function focusWhenRendered(
   );
 }
 
+/**
+ * Stands the held-key guard (dropHeldRepeats) for a press whose focus
+ * something else carries, with no hand-off of its own. A menu returns focus
+ * to its trigger as it closes, so an Enter held down on a menu item went on
+ * to press that trigger, open the menu again and press the item again, for
+ * as long as it was held.
+ */
+export function dropRepeatsOfHeldKey({ host, destroyRef }: Pick<FocusContext, 'host' | 'destroyRef'>): void {
+  dropHeldRepeats(host.ownerDocument, destroyRef);
+}
+
 /** Whether focus is on `region` or inside it. */
 function holdsFocus(region: Element | null): boolean {
   const active = region?.ownerDocument.activeElement;
@@ -110,8 +121,9 @@ const standing = new WeakMap<Window, () => void>();
  * control it landed on pressed by every repeat after: Clear all's filter
  * toggle closed and opened the panel, Save search opened the box a close
  * had just shut, a remove walked down the list to Browse and the picker,
- * a photo's arrow sent it to one end and back, a card's Move down took it
- * to the last row, and a member's Remove asked about the next member. A
+ * a captured photo's arrow sent it to one end and back, a card's Move down
+ * took it to the last row, and a member's Remove asked about the next
+ * member. A
  * held Space's repeat presses nothing itself, but it arms the button it
  * reaches, and the keyup that ends the hold presses that button.
  *

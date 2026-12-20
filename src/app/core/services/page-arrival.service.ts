@@ -52,6 +52,11 @@ export class PageArrivalService {
   private shown: Route | null | undefined = undefined;
   /** The titled route of a page that places focus itself on this arrival. */
   private claimed: Route | null = null;
+  /**
+   * The titled route of the page that last claimed, kept while that page is the one shown. `claimed` is
+   * spent as the arrival is handled; this one is not, so the shell can still ask after that render.
+   */
+  private landing: Route | null = null;
 
   constructor() {
     this.router.events
@@ -73,12 +78,22 @@ export class PageArrivalService {
    */
   claim(): void {
     this.claimed = titledRoute(this.router.routerState.snapshot.root);
+    this.landing = this.claimed;
+  }
+
+  /**
+   * Whether the page now shown claimed its arrival, and so places the reader itself. The shell asks
+   * before it scrolls an arrived page to its top a second time, which would undo that landing.
+   */
+  landsItself(): boolean {
+    return this.landing !== null && this.landing === titledRoute(this.router.routerState.snapshot.root);
   }
 
   private arrive(): void {
     const route = titledRoute(this.router.routerState.snapshot.root);
     const previous = this.shown;
     this.shown = route;
+    if (this.landing !== route) this.landing = null;
     if (previous === undefined || route === previous || !route) return;
     if (this.claimed !== route) this.claimed = null;
     this.announcer.announce(this.translation.t(route.title as string), 'polite', 'queue');

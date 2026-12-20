@@ -928,10 +928,20 @@ a decision of its own.
   arrow: `swapWithPhoto` reads no held focus and asks for no dropped focus,
   and the tap was not read on a device
   ([the audit's F43](../ui-audit/ledger-2026-11.md#f43-a-tap-on-a-photos-arrow-still-hands-focus-on-to-the-moved-photos-arrow)).
+  *Closed by
+  [0261](0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md):
+  the arrows are a row menu, whose own return leaves focus on its button,
+  the hand-off acts only where the render dropped that focus, and a tap
+  read on the simulator drew no indicator.*
 - **WebKit keeps a hover look under the finger**, on the remove and its row
   and on the emptied zone, until the next tap elsewhere; no rule holds a
   hover look to a pointer that can hover
   ([the audit's F38](../ui-audit/ledger-2026-11.md#f38-a-tap-in-the-upload-area-leaves-its-hover-look-standing-on-webkit)).
+  *Closed by
+  [0261](0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md):
+  the upload area's hover looks stand under `@media (hover: hover)`. A tap
+  on a menu button and its item left none on the simulator; a tap on a
+  remove was not read again.*
 - **Where VoiceOver's place goes after a double-tap on a remove** is unread:
   the simulator has no VoiceOver. A press that leaves focus on the page now
   gets no landing, and

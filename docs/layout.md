@@ -206,6 +206,18 @@ corners' radius kept. The widths are variables because a dialog's options
 are strings handed to the overlay pane once, and only a variable can change
 under a breakpoint. None is `!important`.
 
+**Under a keyboard a dialog keeps to what shows.** On iOS the keyboard
+shrinks and pans the visual viewport and leaves the layout viewport as it
+was, so a dialog centred in the layout viewport could go up off the
+screen. While a keyboard covers part of the window, `VisualViewportService`
+writes `--visual-top` and `--visual-height` on the root, the wrapper that
+centres a dialog is laid in that box with its top below `--safe-top`, and
+the pane's height cap reads `--visual-height`. With no keyboard up neither
+property is set and a dialog is where it was. The rules and their specs
+are in
+[ui-overflow.md](ui-overflow.md#g5--screen-sized-boxes-use-dvh-and-inset-by---safe-)
+([ADR 0263](ADR/0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md)).
+
 ### Opening a dialog at a size
 
 ```ts
@@ -517,6 +529,15 @@ page past 64px takes it off screen, and an upward scroll, the top of the
 page, a navigation or keyboard focus entering it brings it back. From 600px
 it never leaves
 ([ADR 0136](ADR/0136-the-shell-paints-the-status-bar-band-and-the-header-may-leave.md)).
+
+On each navigation's end the header puts the content's scroller and the
+document at their tops, and again once the arrived page has rendered,
+unless the page lands the reader itself or the reader has scrolled since
+([routes.md](routes.md#an-arrived-page-opens-at-its-top), ADR 0263). The
+icon buttons at the toolbar's end stand flush, and `.header-toolbar` holds
+each one's touch target to its 40px box, where Material's 48px spans
+reached 4px over each neighbour
+([ADR 0260](ADR/0260-the-target-probes-read-an-after-by-its-margins-and-five-surfaces-touch-spans-no-longer-overlap.md)).
 
 - **The class that marks it off screen is `scrolled-away`.** The host
   carries it while the header is away (`SCROLLED_AWAY` in

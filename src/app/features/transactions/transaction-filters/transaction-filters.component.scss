@@ -311,6 +311,11 @@
   margin-inline-end: -8px;
 }
 
+::ng-deep .tags-field .mat-mdc-chip-remove::after {
+  padding-inline-start: 5px;
+  margin-inline-start: -5px;
+}
+
 ::ng-deep .tags-field input.mat-mdc-chip-input {
   min-width: 0;
   max-width: 100%;

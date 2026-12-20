@@ -1469,6 +1469,11 @@ drop steps past a row that is no photo, and such a row never moves.
    and *Remove file 2*. `import.moveFileUpLabel` and
    `import.moveFileDownLabel` leave all three catalogs: only a photo moves. A
    screen reader now hears the number a sighted reader sees.
+   *Amended by
+   [0261](0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md):
+   the two arrows are one menu button, named by
+   `import.movePhotoMenuLabel` (*Move photo {position} ({name})*), and the
+   two arrow keys leave the catalogs.*
 5. **The number is read directly, not through `@let`.** Each of the six
    places a row needs its photo's number — the badge, both arrows'
    `[disabled]` and the three names' `position` — reads `photoNumber(file)`,
@@ -1488,6 +1493,11 @@ drop steps past a row that is no photo, and such a row never moves.
    other arrow, else on its remove. It asks after every swap, since a swap
    can also drop focus from an arrow that stays enabled. A drag moves no
    focus; it is a pointer gesture.
+   *Amended by
+   [0261](0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md):
+   the moves sit in a row menu, which returns focus to its button, and
+   `swapWithPhoto` asks for that button only where the render dropped
+   focus. The rows keep `data-row`; `data-move` is gone.*
 
    The request goes through `focusWhenRendered` (*One shared helper per job*,
    item 11), which moves focus wherever it is by then. `household-focus.ts`'s

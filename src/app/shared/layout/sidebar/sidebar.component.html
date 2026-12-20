@@ -1,4 +1,8 @@
-<nav [attr.aria-label]="landmarkLabel()">
+<nav
+  [attr.aria-label]="landmarkLabel()"
+  [attr.tabindex]="inDrawer && currentRoute() === null ? -1 : null"
+  [attr.cdkFocusInitial]="inDrawer && currentRoute() === null ? '' : null"
+>
   <mat-nav-list>
     @for (item of navItems(); track item.route) {
       <a
@@ -9,6 +13,7 @@
         [activated]="rla.isActive"
         [routerLinkActiveOptions]="{ exact: item.route === '/dashboard' }"
         class="nav-item"
+        [attr.cdkFocusInitial]="inDrawer && item.route === currentRoute() ? '' : null"
         (click)="onNavClick()"
       >
         <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>

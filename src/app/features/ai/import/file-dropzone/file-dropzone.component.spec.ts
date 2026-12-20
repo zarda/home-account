@@ -3,6 +3,7 @@ import { Component, NO_ERRORS_SCHEMA } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { InteractivityChecker } from '@angular/cdk/a11y';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
+import { MatMenuTrigger } from '@angular/material/menu';
 
 import { FileDropzoneComponent } from './file-dropzone.component';
 import { IMPORT_FILE_MAX_BYTES, RefusedShare } from '../../../../core/services/share-intake.service';
@@ -19,6 +20,7 @@ import {
   expectOneRule,
   expectPainted,
   fileRowOf,
+  expectTapsWithin,
   hoverValue,
   inPalette,
   keepThePageWhereFound,
@@ -549,9 +551,46 @@ describe('FileDropzoneComponent, through its own template', () => {
   /** The hidden input whose own click is the picker. */
   const fileInput = () => el().querySelector('input[type="file"]') as HTMLInputElement;
   const rowNames = () => all('.file-name').map(n => n.textContent?.trim());
-  /** The up and down arrows of the row at `row`, in that order. */
-  const arrows = (row: number) =>
-    Array.from(all('.file-item')[row]?.querySelectorAll<HTMLButtonElement>('.reorder-btn') ?? []);
+  /** The button that opens the move menu of the row at `row`; null where the row has none. */
+  const menuButton = (row: number) =>
+    all('.file-item')[row]?.querySelector<HTMLButtonElement>('.move-menu-btn') ?? null;
+  /**
+   * The items of the menu `button` has open, Move up and then Move down,
+   * read from the panel the button says it controls, so a menu still leaving
+   * the page is never read for the one just opened.
+   */
+  const menuItems = (button: HTMLButtonElement | null): HTMLButtonElement[] => {
+    const panel = document.getElementById(button?.getAttribute('aria-controls') ?? '');
+    return Array.from(panel?.querySelectorAll<HTMLButtonElement>('button[mat-menu-item]') ?? []);
+  };
+  /** Opens the move menu of the row at `row` by a click, and gives back its items. */
+  function openMenu(row: number): HTMLButtonElement[] {
+    const button = menuButton(row);
+    expect(button).withContext(`the menu button of row ${row}`).toBeTruthy();
+    button?.click();
+    fixture.detectChanges();
+    TestBed.tick();
+    return menuItems(button);
+  }
+  /** Closes the menu `button` has open, through its own trigger, then renders. */
+  function closeMenu(button: HTMLButtonElement | null): void {
+    fixture.debugElement
+      .queryAll(By.directive(MatMenuTrigger))
+      .find(trigger => trigger.nativeElement === button)
+      ?.injector.get(MatMenuTrigger)
+      .closeMenu();
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(button?.getAttribute('aria-expanded')).withContext('the menu, closed again').toBe('false');
+  }
+  /** Chooses Move up or Move down from the menu of the row at `row` by two clicks, then renders. */
+  function move(row: number, direction: 'up' | 'down'): void {
+    const item = openMenu(row)[direction === 'up' ? 0 : 1];
+    expect(item).withContext(`Move ${direction}, in the menu of row ${row}`).toBeTruthy();
+    item?.click();
+    fixture.detectChanges();
+    TestBed.tick();
+  }
   const focusedName = () =>
     document.activeElement instanceof HTMLButtonElement ? accessibleName(document.activeElement) : null;
 
@@ -566,10 +605,22 @@ describe('FileDropzoneComponent, through its own template', () => {
     if (!button) return;
     button.focus();
     expect(document.activeElement).withContext('the button, focused before the press').toBe(button);
-    if (key) pressKey(button, key);
+    if (key) pressKey(button, key, { legacyKeyCode: true });
     else button.click();
     fixture.detectChanges();
     TestBed.tick();
+  }
+
+  /**
+   * Chooses Move up or Move down from the menu of the row at `row` as a
+   * keyboard does, or with `key` absent a click in Chrome: the menu button
+   * focused and pressed, then the item focused and pressed.
+   */
+  function chooseMove(row: number, direction: 'up' | 'down', key?: 'Enter'): void {
+    const button = menuButton(row);
+    pressFocused(button, key);
+    expect(button?.getAttribute('aria-expanded')).withContext('the menu, open').toBe('true');
+    pressFocused(menuItems(button)[direction === 'up' ? 0 : 1], key);
   }
 
   /** The listed row that shows `name`; never the slot or the preview a drag leaves. */
@@ -635,7 +686,7 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(stops).toEqual(['browse']);
   });
 
-  it('leaves the drag handle out of the tab order and each arrow and remove in it', () => {
+  it('leaves the drag handle out of the tab order and each menu button and remove in it', () => {
     fixture.detectChanges();
     dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png'), csvFile()]);
     const checker = TestBed.inject(InteractivityChecker);
@@ -646,14 +697,13 @@ describe('FileDropzoneComponent, through its own template', () => {
       .filter(node => checker.isFocusable(node) && checker.isTabbable(node))
       .map(node => (node.classList.contains('drag-handle') ? 'a drag handle' : accessibleName(node)));
     expect(stops)
-      .withContext('the handle is pointer-only; the arrows are its keyboard path, the ends disabled')
+      .withContext('the handle is pointer-only; the row\'s menu is its keyboard path')
       .toEqual([
-        'import.movePhotoDownLabel:{"position":1,"name":"a.png"}',
+        'import.movePhotoMenuLabel:{"position":1,"name":"a.png"}',
         'import.removePhotoLabel:{"position":1,"name":"a.png"}',
-        'import.movePhotoUpLabel:{"position":2,"name":"b.png"}',
-        'import.movePhotoDownLabel:{"position":2,"name":"b.png"}',
+        'import.movePhotoMenuLabel:{"position":2,"name":"b.png"}',
         'import.removePhotoLabel:{"position":2,"name":"b.png"}',
-        'import.movePhotoUpLabel:{"position":3,"name":"c.png"}',
+        'import.movePhotoMenuLabel:{"position":3,"name":"c.png"}',
         'import.removePhotoLabel:{"position":3,"name":"c.png"}',
         'import.removeFileLabel:{"position":1,"name":"rows.csv"}',
         'import.addMoreFiles',
@@ -821,11 +871,11 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(thumbnails()).withContext('the thumbnails left').toEqual([first]);
   });
 
-  it('keeps the reorder controls out of a single-image pick', () => {
+  it('keeps the move menu out of a single-image pick', () => {
     fixture.detectChanges();
     dropFiles([imageFile('only.png')]);
 
-    expect(el().querySelector('.reorder-controls')).toBeNull();
+    expect(el().querySelector('.move-menu-btn')).toBeNull();
     expect(el().querySelector('.image-number')).toBeNull();
     expect(el().querySelector('.multi-image-hint')).toBeNull();
   });
@@ -837,20 +887,17 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(text('.multi-image-hint span')).toBe('import.multiImageHint');
     expect(all('.image-number').map(n => n.textContent?.trim())).toEqual(['1', '2']);
 
-    const firstRow = all('.file-item')[0];
-    const [up, down] = Array.from(
-      firstRow.querySelectorAll('.reorder-btn')
-    ) as HTMLButtonElement[];
-    expect(up.disabled).toBeTrue();
-    expect(down.disabled).toBeFalse();
+    const [up, down] = openMenu(0);
+    expect(up?.disabled).withContext('the first photo\'s Move up').toBeTrue();
+    expect(down?.disabled).withContext('the first photo\'s Move down').toBeFalse();
 
-    down.click();
+    down?.click();
     fixture.detectChanges();
 
     expect(all('.file-name').map(n => n.textContent?.trim())).toEqual(['second.png', 'first.png']);
   });
 
-  it('names each row\'s remove and move buttons by the file\'s place and name', () => {
+  it('names each row\'s remove and menu buttons by the file\'s place and name', () => {
     fixture.detectChanges();
     dropFiles([imageFile('image.jpg'), imageFile('image.jpg'), csvFile('rows.csv')]);
     const labels = (selector: string) => all(selector).map(b => b.getAttribute('aria-label'));
@@ -860,11 +907,9 @@ describe('FileDropzoneComponent, through its own template', () => {
       'import.removePhotoLabel:{"position":2,"name":"image.jpg"}',
       'import.removeFileLabel:{"position":1,"name":"rows.csv"}',
     ]);
-    expect(labels('.reorder-btn')).withContext('the move buttons').toEqual([
-      'import.movePhotoUpLabel:{"position":1,"name":"image.jpg"}',
-      'import.movePhotoDownLabel:{"position":1,"name":"image.jpg"}',
-      'import.movePhotoUpLabel:{"position":2,"name":"image.jpg"}',
-      'import.movePhotoDownLabel:{"position":2,"name":"image.jpg"}',
+    expect(labels('.move-menu-btn')).withContext('the menu buttons').toEqual([
+      'import.movePhotoMenuLabel:{"position":1,"name":"image.jpg"}',
+      'import.movePhotoMenuLabel:{"position":2,"name":"image.jpg"}',
     ]);
   });
 
@@ -872,38 +917,48 @@ describe('FileDropzoneComponent, through its own template', () => {
     fixture.detectChanges();
     dropFiles([imageFile('first.png'), imageFile('second.png')]);
 
-    (all('.file-item')[0].querySelectorAll('.reorder-btn')[1] as HTMLButtonElement).click();
-    fixture.detectChanges();
+    move(0, 'down');
 
-    expect(all('.remove-btn').map(b => b.getAttribute('aria-label'))).toEqual([
+    expect(all('.remove-btn').map(b => b.getAttribute('aria-label'))).withContext('the remove buttons').toEqual([
       'import.removePhotoLabel:{"position":1,"name":"second.png"}',
       'import.removePhotoLabel:{"position":2,"name":"first.png"}',
+    ]);
+    expect(all('.move-menu-btn').map(b => b.getAttribute('aria-label'))).withContext('the menu buttons').toEqual([
+      'import.movePhotoMenuLabel:{"position":1,"name":"second.png"}',
+      'import.movePhotoMenuLabel:{"position":2,"name":"first.png"}',
     ]);
   });
 
   describe('a pick that mixes photos and a CSV', () => {
     const badges = () => all('.image-number').map(n => n.textContent?.trim());
 
-    it('with a CSV picked first, the badges read 1 and 2 and the first photo\'s up arrow is disabled', () => {
+    /**
+     * Whether Move up and Move down are disabled in the menu of the row at
+     * `row`, read from the open menu, which is then closed; nothing for a
+     * row with no menu.
+     */
+    function disabledMoves(row: number): boolean[] {
+      const button = menuButton(row);
+      if (!button) return [];
+      const read = openMenu(row).map(item => item.disabled);
+      closeMenu(button);
+      return read;
+    }
+
+    it('with a CSV picked first, the badges read 1 and 2 and the first photo\'s Move up is disabled', () => {
       fixture.detectChanges();
       dropFiles([csvFile(), imageFile('a.png'), imageFile('b.png')]);
 
       expect(badges()).withContext('the badges').toEqual(['1', '2']);
-      const [up, down] = arrows(0);
-      expect(up).withContext('the first photo\'s up arrow').toBeDefined();
-      expect(up?.disabled).withContext('the first photo\'s up arrow, disabled').toBeTrue();
-      expect(down?.disabled).withContext('the first photo\'s down arrow, disabled').toBeFalse();
+      expect(disabledMoves(0)).withContext('the first photo\'s Move up and Move down, disabled').toEqual([true, false]);
     });
 
-    it('with two photos before a CSV, the second photo\'s down arrow is disabled', () => {
+    it('with two photos before a CSV, the second photo\'s Move down is disabled', () => {
       fixture.detectChanges();
       dropFiles([imageFile('a.png'), imageFile('b.png'), csvFile()]);
 
       expect(badges()).withContext('the badges').toEqual(['1', '2']);
-      const [up, down] = arrows(1);
-      expect(down).withContext('the second photo\'s down arrow').toBeDefined();
-      expect(up?.disabled).withContext('the second photo\'s up arrow, disabled').toBeFalse();
-      expect(down?.disabled).withContext('the second photo\'s down arrow, disabled').toBeTrue();
+      expect(disabledMoves(1)).withContext('the second photo\'s Move up and Move down, disabled').toEqual([false, true]);
     });
 
     it('lists a pick\'s photos above a CSV picked between them, in the order picked, and badges and names each photo by its row among them', () => {
@@ -922,14 +977,14 @@ describe('FileDropzoneComponent, through its own template', () => {
       ]);
     });
 
-    it('disables the up arrow of the first photo and the down arrow of the last at the ends of the photos, a CSV picked between them listed below with no arrows', () => {
+    it('disables Move up for the first photo and Move down for the last at the ends of the photos, a CSV picked between them listed below with no menu', () => {
       fixture.detectChanges();
       dropFiles([imageFile('a.png'), csvFile(), imageFile('b.png')]);
 
-      expect(all('.file-list > .file-item').map(row => [
+      expect(all('.file-list > .file-item').map((row, at) => [
         row.querySelector('.file-name')?.textContent?.trim(),
-        Array.from(row.querySelectorAll<HTMLButtonElement>('.reorder-btn'), arrow => arrow.disabled),
-      ])).withContext('each row from a pick of a, the CSV and b: its name, then its up and down arrows, disabled').toEqual([
+        disabledMoves(at),
+      ])).withContext('each row from a pick of a, the CSV and b: its name, then its Move up and Move down, disabled').toEqual([
         ['a.png', [true, false]],
         ['b.png', [false, true]],
         ['rows.csv', []],
@@ -967,7 +1022,7 @@ describe('FileDropzoneComponent, through its own template', () => {
         .withContext('b\'s badge, picked again').toBe('3');
     });
 
-    it('moves nothing when the last photo\'s Move down or the first one\'s Move up is called past its disabled arrow, a CSV after the photos', () => {
+    it('moves nothing when the last photo\'s Move down or the first one\'s Move up is called past its disabled item, a CSV after the photos', () => {
       const emitted: File[][] = [];
       component.filesSelected.subscribe(files => emitted.push(files));
       fixture.detectChanges();
@@ -975,32 +1030,28 @@ describe('FileDropzoneComponent, through its own template', () => {
       const [a, b] = component.selectedFiles();
       const before = emitted.length;
 
-      component.moveFileDown(b, new MouseEvent('click'));
-      component.moveFileUp(a, new MouseEvent('click'));
+      component.moveFileDown(b);
+      component.moveFileUp(a);
       fixture.detectChanges();
 
       expect(rowNames()).withContext('the rows, b moved down and a moved up').toEqual(['a.png', 'b.png', 'rows.csv']);
       expect(emitted.length - before).withContext('what the zone emits for the two moves').toBe(0);
     });
 
-    it('a photo\'s arrow swaps it with the photo beside it, a CSV picked between them kept below the photos', () => {
+    it('a photo\'s Move up and Move down swap it with the photo beside it, a CSV picked between them kept below the photos', () => {
       const emitted: File[][] = [];
       component.filesSelected.subscribe(files => emitted.push(files));
       fixture.detectChanges();
       dropFiles([imageFile('a.png'), csvFile(), imageFile('b.png')]);
 
-      const up = arrows(1)[0];
-      expect(up).withContext('b\'s up arrow').toBeDefined();
-      up?.click();
-      fixture.detectChanges();
+      move(1, 'up');
 
       expect(rowNames()).withContext('the rows, b moved up').toEqual(['b.png', 'a.png', 'rows.csv']);
       expect(emitted.at(-1)?.map(f => f.name)).withContext('what the zone emits, b moved up')
         .toEqual(['b.png', 'a.png', 'rows.csv']);
       expect(badges()).withContext('the badges, b moved up').toEqual(['1', '2']);
 
-      arrows(0)[1]?.click();
-      fixture.detectChanges();
+      move(0, 'down');
 
       expect(rowNames()).withContext('the rows, b moved back down').toEqual(['a.png', 'b.png', 'rows.csv']);
       expect(emitted.at(-1)?.map(f => f.name)).withContext('what the zone emits, b moved back down')
@@ -1059,8 +1110,7 @@ describe('FileDropzoneComponent, through its own template', () => {
       expect(rowOf('rows.csv')?.classList.contains('cdk-drag'))
         .withContext('the CSV\'s row, a cdk-drag, two photos and a CSV').toBeFalse();
 
-      arrows(1)[0]?.click();
-      fixture.detectChanges();
+      move(1, 'up');
       all('.file-item')[1]?.querySelector<HTMLButtonElement>('.remove-btn')?.click();
       fixture.detectChanges();
 
@@ -1234,12 +1284,10 @@ describe('FileDropzoneComponent, through its own template', () => {
 
         expect(badges()).withContext('the badges').toEqual(['1', '2']);
         const photo = (position: number) => ({ position, name: 'image.jpg' });
-        expect(all('.reorder-btn, .remove-btn').map(button => accessibleName(button))).toEqual([
-          t('import.movePhotoUpLabel', photo(1)),
-          t('import.movePhotoDownLabel', photo(1)),
+        expect(all('.move-menu-btn, .remove-btn').map(button => accessibleName(button))).toEqual([
+          t('import.movePhotoMenuLabel', photo(1)),
           t('import.removePhotoLabel', photo(1)),
-          t('import.movePhotoUpLabel', photo(2)),
-          t('import.movePhotoDownLabel', photo(2)),
+          t('import.movePhotoMenuLabel', photo(2)),
           t('import.removePhotoLabel', photo(2)),
           t('import.removeFileLabel', { position: 1, name: 'rows.csv' }),
         ]);
@@ -1248,92 +1296,283 @@ describe('FileDropzoneComponent, through its own template', () => {
   });
 
   describe('focus after a photo moves', () => {
-    it('hands focus to Move up when Enter moves a photo to the last place', () => {
+    it('keeps focus on the photo\'s menu button when Enter moves it to the last place', () => {
       fixture.detectChanges();
       dropFiles([imageFile('first.png'), imageFile('second.png')]);
 
-      pressFocused(arrows(0)[1], 'Enter');
+      chooseMove(0, 'down', 'Enter');
 
       expect(rowNames()).withContext('the rows, first moved down').toEqual(['second.png', 'first.png']);
-      const [up, down] = arrows(1);
-      expect(down?.disabled).withContext('the moved photo\'s down arrow').toBeTrue();
-      expect(document.activeElement).withContext('focus, on the moved photo\'s up arrow').toBe(up ?? null);
+      expect(document.activeElement).withContext('focus, on the moved photo\'s menu button').toBe(menuButton(1));
       expect(focusedName()).withContext('the focused control\'s name')
-        .toBe('import.movePhotoUpLabel:{"position":2,"name":"first.png"}');
+        .toBe('import.movePhotoMenuLabel:{"position":2,"name":"first.png"}');
     });
 
-    it('hands focus to Move down when Enter moves a photo to the first place', () => {
+    it('keeps focus on the photo\'s menu button when Enter moves it to the first place', () => {
       fixture.detectChanges();
       dropFiles([imageFile('first.png'), imageFile('second.png')]);
 
-      pressFocused(arrows(1)[0], 'Enter');
+      chooseMove(1, 'up', 'Enter');
 
       expect(rowNames()).withContext('the rows, second moved up').toEqual(['second.png', 'first.png']);
-      const [up, down] = arrows(0);
-      expect(up?.disabled).withContext('the moved photo\'s up arrow').toBeTrue();
-      expect(document.activeElement).withContext('focus, on the moved photo\'s down arrow').toBe(down ?? null);
+      expect(document.activeElement).withContext('focus, on the moved photo\'s menu button').toBe(menuButton(0));
       expect(focusedName()).withContext('the focused control\'s name')
-        .toBe('import.movePhotoDownLabel:{"position":1,"name":"second.png"}');
+        .toBe('import.movePhotoMenuLabel:{"position":1,"name":"second.png"}');
     });
 
-    it('keeps focus on Move down while the photo can still go down', () => {
+    it('keeps focus on the photo\'s menu button while the photo can still go down', () => {
       fixture.detectChanges();
       dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png')]);
 
-      pressFocused(arrows(0)[1], 'Enter');
+      chooseMove(0, 'down', 'Enter');
 
       expect(rowNames()).withContext('the rows, a moved down').toEqual(['b.png', 'a.png', 'c.png']);
-      const [, down] = arrows(1);
-      expect(down?.disabled).withContext('the moved photo\'s down arrow').toBeFalse();
-      expect(document.activeElement).withContext('focus, on the moved photo\'s down arrow').toBe(down ?? null);
+      expect(document.activeElement).withContext('focus, on the moved photo\'s menu button').toBe(menuButton(1));
       expect(focusedName()).withContext('the focused control\'s name')
-        .toBe('import.movePhotoDownLabel:{"position":2,"name":"a.png"}');
+        .toBe('import.movePhotoMenuLabel:{"position":2,"name":"a.png"}');
     });
 
-    it('keeps focus on Move up while the photo can still go up', () => {
+    it('keeps focus on the photo\'s menu button while the photo can still go up', () => {
       fixture.detectChanges();
       dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png')]);
 
-      pressFocused(arrows(2)[0], 'Enter');
+      chooseMove(2, 'up', 'Enter');
 
       expect(rowNames()).withContext('the rows, c moved up').toEqual(['a.png', 'c.png', 'b.png']);
-      const [up] = arrows(1);
-      expect(up?.disabled).withContext('the moved photo\'s up arrow').toBeFalse();
-      expect(document.activeElement).withContext('focus, on the moved photo\'s up arrow').toBe(up ?? null);
+      expect(document.activeElement).withContext('focus, on the moved photo\'s menu button').toBe(menuButton(1));
       expect(focusedName()).withContext('the focused control\'s name')
-        .toBe('import.movePhotoUpLabel:{"position":2,"name":"c.png"}');
+        .toBe('import.movePhotoMenuLabel:{"position":2,"name":"c.png"}');
     });
 
     it('follows a photo a click moves to the first place, a CSV picked between the photos', () => {
       fixture.detectChanges();
       dropFiles([imageFile('a.png'), csvFile(), imageFile('b.png')]);
 
-      pressFocused(arrows(1)[0]);
+      chooseMove(1, 'up');
 
       expect(rowNames()).withContext('the rows, b moved up').toEqual(['b.png', 'a.png', 'rows.csv']);
-      const [up, down] = arrows(0);
-      expect(up?.disabled).withContext('the moved photo\'s up arrow').toBeTrue();
-      expect(document.activeElement).withContext('focus, on the moved photo\'s down arrow').toBe(down ?? null);
+      expect(document.activeElement).withContext('focus, on the moved photo\'s menu button').toBe(menuButton(0));
       expect(focusedName()).withContext('the focused control\'s name')
-        .toBe('import.movePhotoDownLabel:{"position":1,"name":"b.png"}');
+        .toBe('import.movePhotoMenuLabel:{"position":1,"name":"b.png"}');
     });
 
-    it('moves a photo one place for an Enter held down on its arrow', () => {
+    for (const [direction, from, moved] of [['up', 1, ['second.png', 'first.png', 'third.png']], ['down', 1, ['first.png', 'third.png', 'second.png']]] as const) {
+      it(`moves a photo one place ${direction} for an Enter held down on its menu button, and opens the menu no second time`, () => {
+        fixture.detectChanges();
+        dropFiles([imageFile('first.png'), imageFile('second.png'), imageFile('third.png')]);
+        const button = menuButton(from);
+
+        pressFocused(button, 'Enter');
+        expect(button?.getAttribute('aria-expanded')).withContext('the menu, opened by the press').toBe('true');
+        const item = menuItems(button)[direction === 'up' ? 0 : 1];
+        item?.focus();
+        expect(document.activeElement).withContext(`focus, on Move ${direction}, as the menu's own keys put it`).toBe(item ?? null);
+
+        pressKey(item!, 'Enter', { repeat: true, legacyKeyCode: true });
+        fixture.detectChanges();
+        TestBed.tick();
+        expect(rowNames()).withContext('the rows, moved by the first repeat, which presses the item focus stands on').toEqual(moved);
+        const landed = menuButton(direction === 'up' ? from - 1 : from + 1);
+        expect(document.activeElement).withContext('focus, on the moved photo\'s menu button').toBe(landed);
+
+        for (const n of [2, 3, 4]) {
+          const repeat = pressKey(document.activeElement!, 'Enter', { repeat: true, legacyKeyCode: true });
+          fixture.detectChanges();
+          TestBed.tick();
+          expect(repeat.defaultPrevented).withContext(`repeat ${n}, cancelled`).toBeTrue();
+          expect(rowNames()).withContext(`the rows, after repeat ${n}`).toEqual(moved);
+          expect(all('.move-menu-btn').map(b => b.getAttribute('aria-expanded')))
+            .withContext(`the menus, after repeat ${n}, none open`)
+            .toEqual(['false', 'false', 'false']);
+        }
+        expect(document.activeElement).withContext('focus, still on the moved photo\'s menu button').toBe(landed);
+      });
+    }
+  });
+
+  describe('a photo row\'s menu', () => {
+    const CATALOGS = [['en', en], ['ja', ja], ['tc', tc]] as const;
+
+    /** A tap on WebKit: a click that focuses nothing; then the render it asks for and its render hooks. */
+    function tap(button: HTMLElement | null | undefined): void {
+      expect(button).withContext('the control tapped').toBeTruthy();
+      button?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    it('gives each of three photos one menu button, 40 by 40 with its touch span held to 40, and a lone photo none', () => {
+      fixture.detectChanges();
+      dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png'), csvFile()]);
+
+      const rows = all('.file-list > .file-item');
+      expect(rows.map(row => row.querySelectorAll('.move-menu-btn').length))
+        .withContext('the menu buttons on each row: one a photo, none on the CSV')
+        .toEqual([1, 1, 1, 0]);
+      expect(el().querySelector('.reorder-btn, [data-move]')).withContext('the arrows, gone').toBeNull();
+      for (const button of all('.move-menu-btn')) {
+        const name = button.getAttribute('aria-label');
+        const box = button.getBoundingClientRect();
+        const span = button.querySelector('.mat-mdc-button-touch-target')?.getBoundingClientRect();
+        expect(button.getAttribute('aria-haspopup')).withContext(`${name}: what it opens`).toBe('menu');
+        expect(button.querySelector('mat-icon')?.textContent?.trim()).withContext(`${name}: its glyph`).toBe('more_vert');
+        expect([box.width, box.height]).withContext(`${name}: its box`).toEqual([40, 40]);
+        expect(span).withContext(`${name}: its touch span`).toBeDefined();
+        expect([span?.width, span?.height]).withContext(`${name}: its touch span`).toEqual([40, 40]);
+        expect(Math.abs((span?.left ?? NaN) - box.left)).withContext(`${name}: its touch span's left edge, off its box's`).toBeLessThanOrEqual(0.5);
+        expect(Math.abs((span?.top ?? NaN) - box.top)).withContext(`${name}: its touch span's top edge, off its box's`).toBeLessThanOrEqual(0.5);
+      }
+
+      for (const name of ['b.png', 'c.png']) {
+        rowOf(name)?.querySelector<HTMLButtonElement>('.remove-btn')?.click();
+        fixture.detectChanges();
+      }
+      expect(rowNames()).withContext('the rows left').toEqual(['a.png', 'rows.csv']);
+      expect(el().querySelector('.move-menu-btn')).withContext('a lone photo\'s menu button').toBeNull();
+    });
+
+    it('offers Move up and Move down, each under its glyph, up off on the first photo and down off on the last', () => {
+      fixture.detectChanges();
+      dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png')]);
+
+      const read = [0, 1, 2].map(row => {
+        const items = openMenu(row).map(item => [
+          item.querySelector('mat-icon')?.textContent?.trim(),
+          item.querySelector('.mat-mdc-menu-item-text')?.textContent?.trim(),
+          item.disabled,
+        ]);
+        closeMenu(menuButton(row));
+        return items;
+      });
+
+      expect(read).withContext('each photo\'s menu: each item\'s glyph, words and whether it is off').toEqual([
+        [['arrow_upward', 'common.moveUp', true], ['arrow_downward', 'common.moveDown', false]],
+        [['arrow_upward', 'common.moveUp', false], ['arrow_downward', 'common.moveDown', false]],
+        [['arrow_upward', 'common.moveUp', false], ['arrow_downward', 'common.moveDown', true]],
+      ]);
+    });
+
+    it('swaps a photo with its neighbour for each item, and emits the new order', () => {
+      const emitted: string[][] = [];
+      component.filesSelected.subscribe(files => emitted.push(files.map(f => f.name)));
+      fixture.detectChanges();
+      dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png')]);
+      emitted.length = 0;
+
+      move(0, 'down');
+      expect(rowNames()).withContext('the rows, a moved down').toEqual(['b.png', 'a.png', 'c.png']);
+      move(2, 'up');
+      expect(rowNames()).withContext('the rows, c moved up').toEqual(['b.png', 'c.png', 'a.png']);
+
+      expect(emitted).withContext('what the zone emits, a move at a time').toEqual([
+        ['b.png', 'a.png', 'c.png'],
+        ['b.png', 'c.png', 'a.png'],
+      ]);
+      expect(all('.image-number').map(n => n.textContent?.trim())).withContext('the badges').toEqual(['1', '2', '3']);
+    });
+
+    for (const [locale, catalog] of CATALOGS) {
+      it(`names each menu button by its photo's place and name, again once it moves, and words its items, in ${locale}`, () => {
+        const stub = TestBed.inject(TranslationService) as unknown as TranslationStub;
+        const words = catalogTranslationStub(locale);
+        stub.t = words.t;
+        stub.currentLocale.set(words.currentLocale());
+        const t = catalogTranslator(locale, { strict: true });
+        fixture.detectChanges();
+        dropFiles([imageFile('first.png'), imageFile('second.png')]);
+        const names = () => all('.move-menu-btn').map(button => accessibleName(button));
+
+        expect(names()).withContext('the menu buttons').toEqual([
+          t('import.movePhotoMenuLabel', { position: 1, name: 'first.png' }),
+          t('import.movePhotoMenuLabel', { position: 2, name: 'second.png' }),
+        ]);
+        for (const name of names()) {
+          expect(name).withContext('the name, which carries the photo\'s file name').toMatch(/(first|second)\.png/);
+          expect(name).withContext('the name, with every slot filled').not.toContain('{{');
+        }
+        expect(names()[0]).withContext('two photos, two names').not.toBe(names()[1]);
+        expect(catalog.import.movePhotoMenuLabel)
+          .withContext('the catalog\'s sentence, with a slot for the place and one for the name')
+          .toMatch(/\{\{position\}\}.*\{\{name\}\}/);
+
+        const items = openMenu(0);
+        expect(items.map(item => item.querySelector('.mat-mdc-menu-item-text')?.textContent?.trim()))
+          .withContext('the menu\'s items')
+          .toEqual([catalog.common.moveUp, catalog.common.moveDown]);
+        items[1]?.click();
+        fixture.detectChanges();
+        TestBed.tick();
+
+        expect(names()).withContext('the menu buttons, first moved down').toEqual([
+          t('import.movePhotoMenuLabel', { position: 1, name: 'second.png' }),
+          t('import.movePhotoMenuLabel', { position: 2, name: 'first.png' }),
+        ]);
+      });
+    }
+
+    for (const [direction, from, to, dropped] of [
+      ['down', 0, 1, false],
+      ['down', 1, 2, false],
+      ['up', 2, 1, true],
+      ['up', 1, 0, true],
+    ] as const) {
+      const handOff = dropped
+        ? 'the hand-off putting back what the render dropped'
+        : 'the hand-off focusing nothing';
+      it(`ends a tap on Move ${direction} from row ${from}, focus outside the upload area, with focus on the moved row's menu button by the menu's own return, ${handOff}`, () => {
+        fixture.detectChanges();
+        dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png')]);
+        const active = document.activeElement;
+        if (active instanceof HTMLElement) active.blur();
+        expect(document.activeElement).withContext('focus before the taps, on the page').toBe(document.body);
+        const moved = rowNames()[from];
+        const button = menuButton(from);
+
+        tap(button);
+        expect(button?.getAttribute('aria-expanded')).withContext('the menu, open').toBe('true');
+        const item = menuItems(button)[direction === 'up' ? 0 : 1];
+        const focus = spyOn(HTMLElement.prototype, 'focus').and.callThrough();
+        const focused = (): (string | null)[] =>
+          focus.calls.all().map(call => (call.object as HTMLElement).getAttribute('aria-label'));
+        expect(item).withContext(`Move ${direction}`).toBeTruthy();
+        item?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+
+        expect(focused())
+          .withContext('what is focused as the menu closes, before any render: the menu button pressed, by the menu')
+          .toEqual([button?.getAttribute('aria-label') ?? null]);
+        expect(document.activeElement).withContext('focus as the menu closes, on the menu button pressed').toBe(button);
+        focus.calls.reset();
+        const lost = jasmine.createSpy('the menu button\'s blur');
+        button?.addEventListener('blur', lost);
+        fixture.detectChanges();
+        TestBed.tick();
+
+        expect(lost)
+          .withContext('how often the render that moves the row takes focus off the menu button: a swap of two rows is drawn by taking one out of the page and putting it back, the pressed row for a move up and the other for a move down, and a button taken out of the page loses focus')
+          .toHaveBeenCalledTimes(dropped ? 1 : 0);
+
+        expect(rowNames()[to]).withContext('the moved photo, at its new row').toBe(moved);
+        expect(document.activeElement).withContext('focus after the render, on the moved row\'s menu button').toBe(menuButton(to));
+        expect(menuButton(to)).withContext('the moved row\'s menu button, the one the menu was opened from').toBe(button);
+        expect(focused())
+          .withContext(`what the hand-off focuses once the row has moved, ${handOff}`)
+          .toEqual(dropped ? [button?.getAttribute('aria-label') ?? null] : []);
+      });
+    }
+
+    it('opens the menu again on a fresh Enter once the held one is let go (pin)', () => {
       fixture.detectChanges();
       dropFiles([imageFile('first.png'), imageFile('second.png')]);
 
-      pressFocused(arrows(1)[0], 'Enter');
-      expect(rowNames()).withContext('the rows, second moved up').toEqual(['second.png', 'first.png']);
+      chooseMove(0, 'down', 'Enter');
+      expect(rowNames()).withContext('the rows, first moved down').toEqual(['second.png', 'first.png']);
+      const button = menuButton(1);
+      expect(document.activeElement).withContext('focus, on the moved photo\'s menu button').toBe(button);
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
 
-      for (const n of [1, 2, 3]) {
-        const repeat = pressKey(document.activeElement!, 'Enter', { repeat: true });
-        fixture.detectChanges();
-        TestBed.tick();
-        expect(repeat.defaultPrevented).withContext(`repeat ${n}, cancelled`).toBeTrue();
-        expect(rowNames()).withContext(`the rows, after repeat ${n}`).toEqual(['second.png', 'first.png']);
-      }
-      expect(focusedName()).withContext('the focused control\'s name')
-        .toBe('import.movePhotoDownLabel:{"position":1,"name":"second.png"}');
+      pressFocused(button, 'Enter');
+      expect(button?.getAttribute('aria-expanded')).withContext('the menu, open again').toBe('true');
+      expect(menuItems(button).map(item => item.disabled)).withContext('Move up and Move down, off').toEqual([false, true]);
     });
   });
 
@@ -1384,12 +1623,12 @@ describe('FileDropzoneComponent, through its own template', () => {
         .toBe(document.body);
     });
 
-    it('moves no focus from an arrow the zone still shows when an unfocused remove is pressed', () => {
+    it('moves no focus from a menu button the zone still shows when an unfocused remove is pressed', () => {
       fixture.detectChanges();
       dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png')]);
-      const down = arrows(0)[1] ?? null;
-      down?.focus();
-      expect(document.activeElement).withContext('focus before the press, on a\'s down arrow').toBe(down);
+      const held = menuButton(0);
+      held?.focus();
+      expect(document.activeElement).withContext('focus before the press, on a\'s menu button').toBe(held);
 
       const remove = removeOf(2);
       expect(remove).withContext('c\'s remove').toBeTruthy();
@@ -1398,11 +1637,10 @@ describe('FileDropzoneComponent, through its own template', () => {
       TestBed.tick();
 
       expect(rowNames()).withContext('the rows, c removed').toEqual(['a.png', 'b.png']);
-      expect(down?.isConnected).withContext('a\'s down arrow, still shown').toBeTrue();
-      expect(down?.disabled).withContext('a\'s down arrow, still enabled').toBeFalse();
+      expect(held?.isConnected).withContext('a\'s menu button, still shown').toBeTrue();
       expect(document.activeElement)
-        .withContext('focus, still on a\'s down arrow: the press dropped nothing, so nothing lands on b\'s remove')
-        .toBe(down);
+        .withContext('focus, still on a\'s menu button: the press dropped nothing, so nothing lands on b\'s remove')
+        .toBe(held);
     });
 
     it('hands focus to the next row\'s remove when Enter removes a row between two', () => {
@@ -1431,9 +1669,9 @@ describe('FileDropzoneComponent, through its own template', () => {
       pressFocused(removeOf(1));
 
       expect(rowNames()).withContext('the rows, b removed').toEqual(['a.png']);
-      expect(el().querySelector('.reorder-controls')).withContext('one photo left, no arrows').toBeNull();
+      expect(el().querySelector('.move-menu-btn')).withContext('one photo left, no menu').toBeNull();
       expect(document.activeElement)
-        .withContext('focus, on a\'s remove, the row before: the one control a row keeps once the arrows go')
+        .withContext('focus, on a\'s remove, the row before: the one control a row keeps once the menu goes')
         .toBe(removeOf(0));
       expect(focusedName()).withContext('the focused control\'s name, b removed')
         .toBe('import.removePhotoLabel:{"position":1,"name":"a.png"}');
@@ -1950,7 +2188,7 @@ describe('FileDropzoneComponent, through its own template', () => {
           ['the list', el().querySelector('.file-list')],
           ['a photo\'s row', rowOf('second.png')],
           ['the CSV\'s row', rowOf('rows.csv')],
-          ['a move arrow', rowOf('second.png')?.querySelector('.reorder-btn')],
+          ['a menu button', rowOf('second.png')?.querySelector('.move-menu-btn')],
           ['a remove button', rowOf('rows.csv')?.querySelector('.remove-btn')],
         ];
         for (const [what, node] of across) {
@@ -2039,6 +2277,85 @@ describe('FileDropzoneComponent, through its own template', () => {
     });
   });
 
+  describe('hover looks, where a pointer hovers', () => {
+    const TOKEN = '--mat-icon-button-hover-state-layer-opacity';
+
+    /** The attribute emulated encapsulation writes on this component's own nodes and into each of its selectors. */
+    const scope = (): string => {
+      const attribute = (el().querySelector('.dropzone') as HTMLElement).getAttributeNames().find(name => name.startsWith('_ngcontent-'));
+      if (!attribute) throw new Error('the zone carries no encapsulation attribute, so its rules cannot be told from the page\'s');
+      return `[${attribute}]`;
+    };
+
+    /** This component's own style rules, each with its selector as the stylesheet writes it and the media query around it. */
+    const ownRules = () =>
+      styleRules()
+        .filter(({ rule }) => rule.selectorText.includes(scope()))
+        .map(({ media, rule }) => ({ media, rule, selector: rule.selectorText.split(scope()).join('') }));
+
+    beforeEach(() => {
+      fixture.detectChanges();
+      dropFiles([imageFile('first.png'), imageFile('second.png'), csvFile()]);
+    });
+
+    it('declares each of its five hover looks under a hovering pointer, and no hover look outside one', () => {
+      const looks = new Set<string>();
+      for (const { media, selector } of ownRules()) {
+        if (selector.includes(':hover')) looks.add(`${selector}, under ${media ?? 'no media query'}`);
+      }
+
+      expect([...looks.keys()].sort())
+        .withContext('every rule of the upload area that reads :hover, with the media query it stands under: a finger leaves :hover standing on what it last tapped, so each look is a hovering pointer\'s alone')
+        .toEqual([
+          '.drag-handle:hover mat-icon, under (hover: hover)',
+          '.dropzone:hover, under (hover: hover)',
+          '.dropzone:not(.has-files):not(.dragover):hover, under (hover: hover)',
+          '.file-list:not(.cdk-drop-list-dragging) .file-item.reorderable:hover, under (hover: hover)',
+          '.remove-btn:hover, under (hover: hover)',
+        ]);
+    });
+
+    it('takes the hover layer off each of its icon buttons where no pointer hovers', () => {
+      const buttons = all('button.mat-mdc-icon-button');
+      expect(buttons.map(button => button.className.match(/move-menu-btn|remove-btn/)?.[0]))
+        .withContext('the upload area\'s icon buttons, two photos and a CSV listed')
+        .toEqual(['move-menu-btn', 'remove-btn', 'move-menu-btn', 'remove-btn', 'remove-btn']);
+
+      const zeroing = ownRules().filter(({ rule }) => rule.style.getPropertyValue(TOKEN) !== '');
+      expect(new Set(zeroing.map(({ media }) => media)))
+        .withContext('the media queries the hover layer\'s opacity is set under')
+        .toEqual(new Set(['(hover: none)']));
+      for (const button of buttons) {
+        const values = zeroing
+          .filter(({ rule }) => button.matches(rule.selectorText))
+          .map(({ rule }) => rule.style.getPropertyValue(TOKEN).trim());
+        expect(values.length).withContext(`${button.getAttribute('aria-label')}: the rules that set its hover layer's opacity`).toBeGreaterThan(0);
+        expect(new Set(values)).withContext(`${button.getAttribute('aria-label')}: the opacity they set`).toEqual(new Set(['0']));
+      }
+    });
+
+    it('sets the opacity Material\'s own icon-button hover layer reads', () => {
+      const layers = styleRules().filter(({ rule }) =>
+        rule.selectorText.includes('.mat-mdc-icon-button:hover') && rule.style.getPropertyValue('opacity').includes(TOKEN));
+
+      expect(layers.length)
+        .withContext(`Material's rules that paint a hovered icon button's layer at ${TOKEN}: with none, the name has changed and the rule above zeroes nothing`)
+        .toBeGreaterThan(0);
+      expect(new Set(layers.map(({ media }) => media)))
+        .withContext('the media query Material stands them under, which is none: Material holds its own hover layer to no hovering pointer')
+        .toEqual(new Set([null]));
+    });
+
+    it('leaves the hover layer as Material paints it where a pointer hovers, as this window computes it', () => {
+      const hovers = !matchMedia('(hover: none)').matches;
+      for (const button of all('button.mat-mdc-icon-button')) {
+        expect(getComputedStyle(button).getPropertyValue(TOKEN).trim())
+          .withContext(`${button.getAttribute('aria-label')}: the hover layer's opacity in a window ${hovers ? 'with a hovering pointer, where it is left to Material' : 'with none, where it is taken off'}`)
+          .toBe(hovers ? '' : '0');
+      }
+    });
+  });
+
   describe('at a phone\'s width', () => {
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
 
@@ -2102,7 +2419,7 @@ describe('FileDropzoneComponent, through its own template', () => {
             .toBeLessThanOrEqual(info.right + 1);
         }
         for (const [selector, what] of [
-          ['.reorder-controls', 'the arrows'],
+          ['.move-menu-btn', 'the menu button'],
           ['.remove-btn', 'remove'],
           ['.drag-handle', 'the handle'],
         ] as const) {
@@ -2126,7 +2443,7 @@ describe('FileDropzoneComponent, through its own template', () => {
       for (const row of all('.file-item')) {
         const label = row.querySelector('.file-name')?.textContent?.trim();
         const buttons = Array.from(row.querySelectorAll<HTMLElement>('button'));
-        expect(buttons.length).withContext(`${label}: the buttons`).toBe(3);
+        expect(buttons.length).withContext(`${label}: the buttons`).toBe(2);
         for (let i = 1; i < buttons.length; i++) {
           const before = buttons[i - 1].getBoundingClientRect();
           const after = buttons[i].getBoundingClientRect();
@@ -2147,10 +2464,10 @@ describe('FileDropzoneComponent, through its own template', () => {
 
       const row = all('.file-item')[0];
       const info = box(row, '.file-info');
-      const controls = box(row, '.reorder-controls');
+      const controls = box(row, '.move-menu-btn');
       expect(getComputedStyle(row).display).withContext('the row').toBe('flex');
       expect(controls.top < info.bottom && controls.bottom > info.top)
-        .withContext('the arrows beside the name').toBeTrue();
+        .withContext('the menu button beside the name').toBeTrue();
     });
 
     it('leaves a lone photo\'s row on one line at a phone\'s width', () => {
@@ -2267,32 +2584,42 @@ describe('FileDropzoneComponent, through its own template', () => {
       });
     });
 
-    it('gives the drag handle a 40px box and keeps each arrow\'s touch target off the other arrow, at 303px and 600px', () => {
+    it('gives the drag handle, the menu button and remove a 40px box each, tapped across it and clear of one another, at 303px and 600px', () => {
       narrow(303);
       fixture.detectChanges();
       dropFiles([imageFile('e2e-109-shared.png'), imageFile('image.jpg'), imageFile('third.png')]);
+      const span = (button: HTMLElement) =>
+        button.querySelector('.mat-mdc-button-touch-target')?.getBoundingClientRect() ?? button.getBoundingClientRect();
+      /**
+       * A 40px box answers a point up to its far edges and not on them, so
+       * the square probed is a pixel short of the floor.
+       */
+      const across = 39;
 
       for (const width of [303, 600]) {
         narrow(width);
         for (const row of all('.file-item')) {
           const label = `${width}px, ${row.querySelector('.file-name')?.textContent?.trim()}`;
-          const handle = box(row, '.drag-handle');
-          expect(handle.width).withContext(`${label}: the handle's width`).toBeGreaterThanOrEqual(40);
-          expect(handle.height).withContext(`${label}: the handle's height`).toBeGreaterThanOrEqual(40);
-
-          const [up, down] = Array.from(row.querySelectorAll<HTMLElement>('.reorder-btn'));
-          for (const [arrow, other, what] of [[up, down, 'up'], [down, up, 'down']] as const) {
-            const target = arrow.querySelector('.mat-mdc-button-touch-target')?.getBoundingClientRect();
-            expect(target).withContext(`${label}: the ${what} arrow's touch target`).toBeTruthy();
-            if (!target) continue;
-            const own = arrow.getBoundingClientRect();
-            const theOther = other.getBoundingClientRect();
-            expect(target.left <= own.left + 0.5 && target.right >= own.right - 0.5
-              && target.top <= own.top + 0.5 && target.bottom >= own.bottom - 0.5)
-              .withContext(`${label}: the ${what} arrow's touch target covers the arrow`).toBeTrue();
-            const overlaps = Math.min(target.right, theOther.right) - Math.max(target.left, theOther.left) > 0.5
-              && Math.min(target.bottom, theOther.bottom) - Math.max(target.top, theOther.top) > 0.5;
-            expect(overlaps).withContext(`${label}: the ${what} arrow's touch target over the other arrow`).toBeFalse();
+          const controls = [
+            ['the handle', row.querySelector<HTMLElement>('.drag-handle')],
+            ['the menu button', row.querySelector<HTMLElement>('.move-menu-btn')],
+            ['remove', row.querySelector<HTMLElement>('.remove-btn')],
+          ] as const;
+          for (const [what, control] of controls) {
+            expect(control).withContext(`${label}: ${what}`).toBeTruthy();
+            if (!control) continue;
+            const own = control.getBoundingClientRect();
+            expect(own.width).withContext(`${label}: ${what}'s width`).toBeGreaterThanOrEqual(39.5);
+            expect(own.height).withContext(`${label}: ${what}'s height`).toBeGreaterThanOrEqual(39.5);
+            expectTapsWithin(control, across);
+            const target = span(control);
+            for (const [whatElse, other] of controls) {
+              if (!other || other === control) continue;
+              const theOther = other.getBoundingClientRect();
+              const overlaps = Math.min(target.right, theOther.right) - Math.max(target.left, theOther.left) > 0.5
+                && Math.min(target.bottom, theOther.bottom) - Math.max(target.top, theOther.top) > 0.5;
+              expect(overlaps).withContext(`${label}: the touch span of ${what} over ${whatElse}`).toBeFalse();
+            }
           }
         }
       }
@@ -2523,29 +2850,19 @@ describe('FileDropzoneComponent, through its own template', () => {
       }
     });
 
-    it('rests a two-photo pick\'s move arrows, drag handles and remove buttons in --text-muted at AA on the row, in both themes', () => {
+    it('rests a two-photo pick\'s menu buttons, drag handles and remove buttons in --text-muted at AA on the row, in both themes', () => {
       fixture.detectChanges();
       dropFiles([imageFile('first.png'), imageFile('second.png')]);
       const [first, second] = all('.file-item');
       const icon = (control: Element | null | undefined) => control?.querySelector<HTMLElement>('mat-icon') ?? null;
-      const contrast = (glyph: HTMLElement) => ratio(paintedColor(glyph), paintedBackground(glyph));
-      const [firstUp, firstDown] = arrows(0);
-      const [secondUp, secondDown] = arrows(1);
-      expect([firstUp?.disabled, firstDown?.disabled, secondUp?.disabled, secondDown?.disabled])
-        .withContext('the arrows with nowhere to move')
-        .toEqual([true, false, false, true]);
 
       const resting: [string, HTMLElement | null][] = [
-        ['the first photo\'s down arrow', icon(firstDown)],
-        ['the second photo\'s up arrow', icon(secondUp)],
+        ['the first photo\'s menu button', icon(menuButton(0))],
+        ['the second photo\'s menu button', icon(menuButton(1))],
         ['the first photo\'s drag handle', icon(first.querySelector('.drag-handle'))],
         ['the second photo\'s drag handle', icon(second.querySelector('.drag-handle'))],
         ['the first photo\'s remove button', icon(first.querySelector('.remove-btn'))],
         ['the second photo\'s remove button', icon(second.querySelector('.remove-btn'))],
-      ];
-      const disabled: [string, HTMLElement, HTMLElement][] = [
-        ['the first photo\'s up arrow', icon(firstUp) as HTMLElement, icon(firstDown) as HTMLElement],
-        ['the second photo\'s down arrow', icon(secondDown) as HTMLElement, icon(secondUp) as HTMLElement],
       ];
 
       for (const theme of THEMES) {
@@ -2554,30 +2871,23 @@ describe('FileDropzoneComponent, through its own template', () => {
           for (const [label, glyph] of resting) {
             expectPainted(glyph, '--text-muted', `${theme} ${label} at rest`);
           }
-          for (const [label, glyph, moving] of disabled) {
-            expect(contrast(glyph))
-              .withContext(`${theme} ${label}, disabled, against the arrow that moves`)
-              .toBeLessThan(contrast(moving));
-          }
         });
       }
     });
 
-    it('turns a hovered move arrow and drag handle --text-primary and a hovered remove button --color-error, apart from their resting colour, in both themes', () => {
+    it('turns a hovered drag handle --text-primary and a hovered remove button --color-error, apart from their resting colour, in both themes', () => {
       fixture.detectChanges();
       dropFiles([imageFile('first.png'), imageFile('second.png')]);
       const row = all('.file-item')[1];
-      const arrow = row.querySelector<HTMLElement>('.reorder-btn:not(:disabled)') as HTMLElement;
       const handle = row.querySelector<HTMLElement>('.drag-handle mat-icon') as HTMLElement;
       const remove = row.querySelector<HTMLElement>('.remove-btn') as HTMLElement;
       const controls = [
-        { label: 'move arrow', styled: arrow, glyph: arrow.querySelector<HTMLElement>('mat-icon') as HTMLElement, hovered: hoverValue(arrow, '.reorder-btn', 'color') },
         { label: 'drag handle', styled: handle, glyph: handle, hovered: hoverValue(handle, '.drag-handle', 'color') },
         { label: 'remove button', styled: remove, glyph: remove.querySelector<HTMLElement>('mat-icon') as HTMLElement, hovered: hoverValue(remove, '.remove-btn', 'color') },
       ];
       expect(controls.map(({ hovered }) => hovered))
-        .withContext('the arrow\'s, the handle\'s and the remove button\'s hover rules')
-        .toEqual(['var(--text-primary)', 'var(--text-primary)', 'var(--color-error)']);
+        .withContext('the handle\'s and the remove button\'s hover rules')
+        .toEqual(['var(--text-primary)', 'var(--color-error)']);
 
       for (const theme of THEMES) {
         withTheme(theme, () => {

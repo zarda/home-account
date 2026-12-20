@@ -52,6 +52,11 @@ app-empty-state {
   }
 }
 
+.history-pin,
+.history-delete {
+  --mat-icon-button-touch-target-size: 40px;
+}
+
 .history-pin {
   color: var(--text-secondary);
 

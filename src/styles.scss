@@ -481,11 +481,18 @@ mat-dialog-actions.mat-mdc-dialog-actions {
   }
 }
 
+.cdk-global-overlay-wrapper:has(> .mat-mdc-dialog-panel) {
+  box-sizing: border-box;
+  top: var(--visual-top, 0);
+  height: var(--visual-height, 100%);
+  padding-top: min(var(--safe-top), var(--visual-height, 0px));
+}
+
 .cdk-overlay-pane.mat-mdc-dialog-panel {
   max-height: 90vh;
   max-height: min(
     90vh,
-    calc(100dvh - var(--safe-top) - var(--safe-bottom) - 24px)
+    calc(var(--visual-height, 100dvh) - var(--safe-top) - var(--safe-bottom) - 24px)
   );
 }
 

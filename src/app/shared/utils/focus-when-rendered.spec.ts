@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { FocusContext, focusWhenRendered } from './focus-when-rendered';
+import { FocusContext, dropRepeatsOfHeldKey, focusWhenRendered } from './focus-when-rendered';
 import { pressKey } from '../../core/services/testing';
 
 /**
@@ -322,6 +322,45 @@ describe('focusWhenRendered', () => {
       for (const type of ['keydown', 'keyup']) {
         expect(listening(added, type) - listening(removed, type)).withContext(`${type} listeners standing`).toBe(1);
       }
+    });
+  });
+
+  describe('a key held through a press that hands no focus on', () => {
+    it('cancels the repeats of an Enter or a Space where focus already stands, and moves no focus', () => {
+      const pressed = find('.pressed');
+      pressed.focus();
+      const clicked = jasmine.createSpy('the control\'s click');
+      pressed.addEventListener('click', clicked);
+
+      dropRepeatsOfHeldKey(probe.context);
+
+      expect(document.activeElement).withContext('focus, where it stood').toBe(pressed);
+      for (const n of [1, 2, 3]) {
+        expect(pressKey(pressed, 'Enter', { repeat: true }).defaultPrevented)
+          .withContext(`Enter's repeat ${n}, cancelled`)
+          .toBeTrue();
+        expect(pressKey(pressed, ' ', { repeat: true }).defaultPrevented)
+          .withContext(`Space's repeat ${n}, cancelled`)
+          .toBeTrue();
+      }
+      expect(clicked).withContext('presses').not.toHaveBeenCalled();
+    });
+
+    it('lets go once the key comes up, and on a fresh press', () => {
+      dropRepeatsOfHeldKey(probe.context);
+      keyup('Enter');
+      expect(keydown('Enter', true).defaultPrevented).withContext('a repeat, after the key came up').toBeFalse();
+
+      dropRepeatsOfHeldKey(probe.context);
+      expect(keydown('Enter', false).defaultPrevented).withContext('a fresh Enter').toBeFalse();
+      expect(keydown('Enter', true).defaultPrevented).withContext('a repeat, after the fresh press').toBeFalse();
+    });
+
+    it('stands nothing once its component is gone', () => {
+      fixture.destroy();
+
+      expect(() => dropRepeatsOfHeldKey(probe.context)).not.toThrow();
+      expect(keydown('Enter', true).defaultPrevented).withContext('a repeat, with no guard standing').toBeFalse();
     });
   });
 

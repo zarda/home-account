@@ -9,6 +9,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../../core/services/auth.service';
+import { PageArrivalService } from '../../../core/services/page-arrival.service';
 import { PendingDeleteService } from '../../../core/services/pending-delete.service';
 import { SmartSearchOpenerService } from '../../../core/services/smart-search-opener.service';
 import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcut.service';
@@ -28,6 +29,9 @@ const SHORTCUTS_HINT_KEY = 'homeaccount.shortcuts-hint-dismissed';
  * the header out of layout wherever that sheet comes after this component's.
  */
 const SCROLLED_AWAY = 'scrolled-away';
+
+/** The events only a reader's own scroll raises: a script's or the browser's move of the page raises neither. */
+const READER_SCROLLS = ['wheel', 'touchmove'] as const;
 
 /**
  * When the toolbar runs short, the wordmark gives way and never the buttons: search and the account
@@ -60,6 +64,7 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
 
   private authService = inject(AuthService);
   private pendingDelete = inject(PendingDeleteService);
+  private pageArrival = inject(PageArrivalService);
   private router = inject(Router);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private injector = inject(Injector);
@@ -74,6 +79,8 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
   private scrollHandler: (() => void) | null = null;
   private rafPending = false;
   private rafId = 0;
+  /** Takes away the listeners of the reset that waits for a render; replaced by each navigation. */
+  private stopHearingReader: () => void = () => undefined;
 
   /** Auto-hide is a mobile pattern; on tablet/desktop the header stays put. */
   private isMobileViewport = toSignal(
@@ -186,10 +193,52 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
       .subscribe(() => {
         this.isVisible.set(true);
         this.lastScrollY = 0;
-        if (this.scrollContainer) {
-          this.scrollContainer.scrollTop = 0;
-        }
+        this.scrollToTop();
+        this.scrollToTopOnceRendered();
       });
+  }
+
+  /**
+   * Puts the page at its top: the content's own scroller, and the document, which is what scrolls where
+   * a web view lets the fixed shell move.
+   */
+  private scrollToTop(): void {
+    if (this.scrollContainer) {
+      this.scrollContainer.scrollTop = 0;
+    }
+    const page = document.scrollingElement;
+    if (page) {
+      page.scrollTop = 0;
+    }
+  }
+
+  /**
+   * Puts the page at its top once more after the arrived page has rendered. At `NavigationEnd` the page
+   * has drawn nothing, so an offset the browser gives its content as it arrives comes after the first
+   * reset. A page that claimed its arrival lands the reader on a section of its own, and a reader who has
+   * scrolled since chose where to be: neither is moved.
+   */
+  private scrollToTopOnceRendered(): void {
+    this.stopHearingReader();
+    let readerScrolled = false;
+    const heard = (): void => {
+      readerScrolled = true;
+    };
+    this.ngZone.runOutsideAngular(() =>
+      READER_SCROLLS.forEach(type => document.addEventListener(type, heard, { capture: true, passive: true }))
+    );
+    const stop = (): void => READER_SCROLLS.forEach(type => document.removeEventListener(type, heard, { capture: true }));
+    this.stopHearingReader = stop;
+    afterNextRender(
+      () => {
+        stop();
+        if (this.stopHearingReader !== stop) return;
+        if (!readerScrolled && !this.pageArrival.landsItself()) {
+          this.scrollToTop();
+        }
+      },
+      { injector: this.injector }
+    );
   }
 
   /**
@@ -312,6 +361,7 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
 
   ngOnDestroy(): void {
     this.routerSubscription?.unsubscribe();
+    this.stopHearingReader();
     cancelAnimationFrame(this.rafId);
     this.host.nativeElement.removeEventListener('transitionend', this.slideEnded);
     if (this.scrollContainer && this.scrollHandler) {

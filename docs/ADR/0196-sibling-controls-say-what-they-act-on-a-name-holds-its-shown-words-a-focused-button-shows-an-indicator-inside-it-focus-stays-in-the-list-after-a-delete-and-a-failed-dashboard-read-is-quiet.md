@@ -732,6 +732,11 @@ their neighbours' touch spans by 4px each way, which is Material's own layout
 for adjacent 40px buttons; and a dashboard row's `.row-head` is 24px tall
 inside an 83px row.
 
+*The header's buttons are amended by
+[0260](0260-the-target-probes-read-an-after-by-its-margins-and-five-surfaces-touch-spans-no-longer-overlap.md):
+the toolbar's icon buttons hold their touch spans to their 40px boxes, as
+five other surfaces with flush neighbours now do.*
+
 **Found:** four defects of this record's kinds, all small, each fixed with a
 spec red before its fix and read again in the browser the same day, at
 1024×768 in dark, in en, ja and tc through the live language switch. A fifth,

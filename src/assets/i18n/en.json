@@ -1458,6 +1458,10 @@
     },
     "importSavedHistoryUnavailable": "Import finished, but the summary could not be loaded. See Import History for details.",
     "shareLost": "The shared files couldn't be received. Share them again to import them.",
+    "scanJoined": {
+      "one": "Added {{count}} row from the new scan to this review",
+      "other": "Added {{count}} rows from the new scan to this review"
+    },
     "selectAll": "Select all",
     "deselectAll": "Deselect all",
     "duplicatesSkipped": "Duplicates skipped",
@@ -1653,8 +1657,7 @@
     "selectRowLabel": "Select {{description}}",
     "removeFileLabel": "Remove file {{position}} ({{name}})",
     "removePhotoLabel": "Remove photo {{position}} ({{name}})",
-    "movePhotoUpLabel": "Move photo {{position}} ({{name}}) up",
-    "movePhotoDownLabel": "Move photo {{position}} ({{name}}) down",
+    "movePhotoMenuLabel": "Move photo {{position}} ({{name}})",
     "removeRowTitle": "Remove this row?",
     "removeRowConfirm": "Your changes to {{description}} will be lost. To leave it out of this import and keep them, deselect it instead.",
     "announceRowRemoved": "{{description}} removed",

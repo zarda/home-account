@@ -1096,6 +1096,39 @@ a reload offer rows already written. The header's back arrow is disabled while
 the write runs. A wizard closed while the write ran raises its notice,
 navigates nowhere and puts nothing back.
 
+**A result handed to a wizard already open joins its review.** A scan made
+from **+** → **Scan Receipt**, or from the form, while the wizard is open
+used to close its dialog and show nothing: the router skips a navigation
+to the address already shown, and the wizard read `history.state` only as
+it was built. Both doors now navigate with
+`onSameUrlNavigation: 'reload'`, and the wizard takes a hand-off on each
+`NavigationEnd`, once, by the navigation's id. With rows on the review the
+arrived rows are added after the held ones (`joinImportResults`,
+`import-wizard/join-import-results.ts`): each arrived row's image index
+and image id move past the held photos and its receipt group past the held
+groups, so each scan's first row keeps its own photo; an id a held row
+already carries is given anew, with the duplicate check and the split that
+name it; the duplicate verdicts are settled again across both, less the
+ones the reviewer overruled; the new rows that are no duplicate are
+ticked, and a held row's edits and ticks stay. The review step opens at
+its top and one notice says how many rows joined, *Added 1 row from the
+new scan to this review* (`import.scanJoined`). The joined review confirms
+as one import, under the first scan's door, diagnostics and confidence,
+named by the photo count where the held side had photos; a held CSV keeps
+its own name. A wizard with no rows takes the result as a first hand-off,
+with no notice. A wizard that read its own files joins too, from a result
+built out of its own state, under the door `wizard`.
+
+A hand-off that lands while the first review is still on its way to the
+step, while a run is reading files, while a confirm is writing, or while a
+share is still being drained waits, and is taken when that ends; a confirm
+that ends with one waiting stays in the wizard. After a join over a
+handed-over review the entry holds the joined result, so a reload opens on
+both scans. It holds the arrived result alone, under the arriving door,
+once part of the review may have been written, and whenever the held rows
+are ones the wizard read itself, which no reload restores
+([ADR 0262](ADR/0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md)).
+
 **A whole import that is refused says what was written.** The confirm splits
 on whether the import's history record had opened
 ([ADR 0178](ADR/0178-a-schedule-is-held-to-its-ranges-and-a-refusal-says-what-was-written.md)):

@@ -1697,6 +1697,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       this.closedUnsaved = true;
       this.dialogRef.close(false);
       this.router.navigate(['/import/file'], {
+        onSameUrlNavigation: 'reload',
         state: { importResult, fromCamera: true, door: 'form', multiImage: false },
       });
     } catch (error) {

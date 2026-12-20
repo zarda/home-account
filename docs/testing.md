@@ -348,6 +348,20 @@ to [ADR 0220](ADR/0220-a-link-to-a-section-names-it-with-section-and-the-page-br
   still scrolled; and that button's tooltip opens below it only once the
   header rests, the button answering a hit test at its centre
   ([ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md)).
+- **A new page's top**, from a dashboard scrolled to its end to
+  `/import/file`: the content's scroller and the document both at 0 once
+  the page has rendered. In Chrome the arrival's focus on the heading
+  scrolls the heading into view by itself, so the scroller would end at 0
+  with no reset at all; the case spies `HTMLElement.prototype.focus` to
+  pass `preventScroll: true`, and so sees the header's reset. It does not
+  tell the reset at `NavigationEnd` from the one after the render, the
+  document's half was not seen to fail, and the two skips, a claimed
+  landing and a reader's own scroll, are held by `header.component.spec.ts`
+  alone.
+- **The phone drawer**, at a phone's breakpoint: opened on `/import/file`
+  it marks no item as the current page and rests focus on the `nav`; on
+  `/transactions` focus is on that page's link
+  ([ADR 0263](ADR/0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md)).
 
 *View*'s move on the transactions page is proved beside that page's other
 emulator cases, in `transaction-overflow.smoke.spec.ts`, made as View makes
@@ -358,6 +372,21 @@ the transactions page for the dashboard before it on one Back after View's
 move on the page opened its one form*. TestBed's location is a mock, so
 the browser's own history length is not read here
 ([ADR 0258](ADR/0258-view-reaches-its-row-through-the-filters-in-one-history-entry-and-one-form.md)).
+
+A second hand-off to the import wizard is proved beside the wizard's other
+emulator cases, in `import-wizard.smoke.spec.ts`: *a second camera hand-off
+to the wizard already open ends with both receipts' rows on the review and
+one notice*. The harness's location never writes the real history, so the
+first hand-off is seeded with `history.replaceState` before
+`navigateByUrl`; the second is a real `router.navigate` with
+`onSameUrlNavigation: 'reload'` and state, as the camera makes it. On the
+wizard as it was the case failed with *the review never held 2 rows: it
+holds 1*
+([ADR 0262](ADR/0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md)).
+Two touch-span cases stand on the emulators too, the goal checklist's in
+`app.smoke.spec.ts` and each saved answer's pin and delete in
+`search-answer-history.component.smoke.spec.ts`
+([ADR 0260](ADR/0260-the-target-probes-read-an-after-by-its-margins-and-five-surfaces-touch-spans-no-longer-overlap.md)).
 
 The other cases use `MockAuthService` with onboarding complete, and the
 ones on the real service store a profile with onboarding complete, so the
@@ -712,7 +741,7 @@ exclusion the config holds*).
 | `silenceFirebaseWarnings()` | `silence-firebase-warnings.ts` | AngularFire's injection-context lines, called at module scope by each file that prints them (*The noise floor*, below). |
 | The page guard; `pageSnapshot`, `pageChanges`, `putPageBack`, `settlePage`, `leftBehindFailure`, `seedReporter` | `page-guard.ts`, imported by `src/test-main.ts` alone; `page-state.ts` | Puts the page back before every spec of every run and fails the run a spec left changed, and prints a failing run's seed (*The page guard*, below). No spec imports the guard; `page-state.ts` registers nothing, so `page-state.spec.ts` calls each of its functions on the page as it stands. |
 | `withEveryCardShown(root, pass)` | `features/ai/import/transaction-preview-table/transaction-preview-table.testing.ts`, beside the review card | A pass over the whole review list. The list clips at its `70dvh` cap, about two cards in Karma's frame, and axe takes a clipped card as off screen; this lets the list out to its full height for the pass, checks that every card then sits inside the container, and puts the cap back. It throws when there is no review list under `root`. |
-| `focusWhenRendered(context, selectors, { onlyIfDropped, from })` | `shared/utils/focus-when-rendered.ts`, app code | Focus on the first of `selectors`, one selector or a list of fallbacks, found under the host once the next render has settled. Without options it moves focus wherever focus is by then: the review card, the upload area's photo move and, when focus was in the area as it was pressed, its file remove, the filter panel's Clear all, keyboard-applied suggestion and save-search box, the dashboard layout settings and the split parts call it so. With `onlyIfDropped` it moves focus only when focus has fallen to the page (`focusDropped`) or was left inside `from`, and leaves it wherever else the reader has put it: the household page, with the switcher as `from` after a switch, and its sections, the plans section with the control an action was taken from as `from`; the receipt viewer and the note translation lens, each with its own host as `from`; and the transaction list after a delete, and after Undo with the notice as `from` when focus is in it. Twenty-eight app files call it, and lint refuses a `.focus()` inside an `afterNextRender` hook anywhere else (`RENDER_HOOK_FOCUS_SELECTOR` in `eslint.config.js`); a focus a hook reaches through a method is not read, as Upcoming Bills' row focus is not. Every caller drops the repeats of Enter and Space held down across the hand-off until a keyup or a fresh keydown of either, so a held Enter presses once. Its guard listens on the window in the capture phase: zone.js runs every capture listener of one event on one target from a single native listener, registered with the first one's options, and the CDK's `InputModalityDetector` registers the document's keydown as passive before any control renders, so a `preventDefault` in a capture listener on the document does nothing. `focus-when-rendered.spec.ts` holds where focus lands, `onlyIfDropped`, the held key and the hand-off a destroyed component takes with it. It is the only copy: `household-focus.ts` and the four components that kept their own no longer do ([ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md), [ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)). |
+| `focusWhenRendered(context, selectors, { onlyIfDropped, from })` | `shared/utils/focus-when-rendered.ts`, app code | Focus on the first of `selectors`, one selector or a list of fallbacks, found under the host once the next render has settled. Without options it moves focus wherever focus is by then: the review card, the filter panel's Clear all, keyboard-applied suggestion and save-search box, the dashboard layout settings and the split parts call it so. With `onlyIfDropped` it moves focus only when focus has fallen to the page (`focusDropped`) or was left inside `from`, and leaves it wherever else the reader has put it: the household page, with the switcher as `from` after a switch, and its sections, the plans section with the control an action was taken from as `from`; the receipt viewer and the note translation lens, each with its own host as `from`; the upload area's pick, its file remove when focus was in the area as it was pressed, and its photo move, whose menu returns focus by itself and which fills in only where the render dropped it; and the transaction list after a delete, and after Undo with the notice as `from` when focus is in it. Thirty-nine app files call it, and lint refuses a `.focus()` inside an `afterNextRender` hook anywhere else (`RENDER_HOOK_FOCUS_SELECTOR` in `eslint.config.js`); a focus a hook reaches through a method is not read, as Upcoming Bills' row focus is not. Every caller drops the repeats of Enter and Space held down across the hand-off until a keyup or a fresh keydown of either, so a held Enter presses once. Its guard listens on the window in the capture phase: zone.js runs every capture listener of one event on one target from a single native listener, registered with the first one's options, and the CDK's `InputModalityDetector` registers the document's keydown as passive before any control renders, so a `preventDefault` in a capture listener on the document does nothing. A press whose focus something else carries, as a menu's return does, stands the same guard through `dropRepeatsOfHeldKey(context)`, exported beside it, which the upload area's move calls ([ADR 0261](ADR/0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md)). `focus-when-rendered.spec.ts` holds where focus lands, `onlyIfDropped`, the held key, with and without a hand-off, and the hand-off a destroyed component takes with it. It is the only copy: `household-focus.ts` and the four components that kept their own no longer do ([ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md), [ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)). |
 | `focusDropped()` | `core/utils/focus.utils.ts`, app code | Whether focus has fallen to the page: `document.activeElement` is `null` or `<body>`, as it is once the element holding it is removed. The dialogs' return to a menu's button, `focusWhenRendered`'s `onlyIfDropped`, the household page, the transactions page and the transaction list read it. |
 
 ### A delete that waits, in a spec

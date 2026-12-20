@@ -337,6 +337,31 @@ owner's word.
   names*; F57, *The phone header's hidden class shares a Tailwind utility's
   name*. F3, F20 and F25 are amended with its readings of them.
 
+*F46 and F47 were filed as #609 and #610 and are fixed in the work of
+[0260](0260-the-target-probes-read-an-after-by-its-margins-and-five-surfaces-touch-spans-no-longer-overlap.md):
+the probes place an `::after` by its margins too, and the five surfaces'
+touch spans no longer overlap.*
+
+*F23, F38 and F43 were filed as #586, #601 and #606 and are fixed in the
+work of
+[0261](0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md):
+a photo's moves sit in a 40px row menu, the upload area's hover looks
+apply only under a pointer that hovers, and a move hands focus on only
+where the render dropped it.*
+
+*F40 was filed as #603 and is fixed in the work of
+[0262](0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md):
+it reproduced on the emulators through the real router, and a result
+handed to a wizard already open joins its review.*
+
+*F37, F39 and F42 were filed as #600, #602 and #605 and are answered in
+the work of
+[0263](0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md):
+a dialog follows the visual viewport while a keyboard is up, an arrived
+page is put at its top again once it has rendered, and the drawer's first
+focus is the current page's link. That record says what each device
+reading found, and that F39's cause was not read.*
+
 ### Consent for the walk and the journeys was asked once
 
 Before the walk the owner was asked once for what a run would otherwise ask

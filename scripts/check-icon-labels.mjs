@@ -2810,7 +2810,7 @@ export function scanSiblingLabels(source, componentRepeated = false, across = nu
  * name. The self-test holds it to file-dropzone.component.html, so the hint
  * never quotes a binding the tree no longer has.
  */
-export const ITEMLESS_MODEL = "'import.movePhotoUpLabel' | translate: { position: photoNumber(file), name: file.name }";
+export const ITEMLESS_MODEL = "'import.movePhotoMenuLabel' | translate: { position: photoNumber(file), name: file.name }";
 
 /** The fix the sixth rule prints under each hit, ITEMLESS_MODEL its example. */
 export function itemlessHint() {

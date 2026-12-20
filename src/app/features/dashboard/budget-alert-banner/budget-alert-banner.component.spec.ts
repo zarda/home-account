@@ -6,7 +6,7 @@ import { BudgetService } from '../../../core/services/budget.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { BudgetAlert, FONT_SCALES } from '../../../models';
-import { accessibleName, catalogTranslator, pressKey } from '../../../core/services/testing';
+import { accessibleName, catalogTranslator, expectTapsWithin, keepThePageWhereFound, pressKey } from '../../../core/services/testing';
 
 /**
  * A page with the banner between a control before it and a section after
@@ -276,6 +276,57 @@ describe('BudgetAlertBannerComponent', () => {
         expect(buttons.left).withContext("the actions' left, px, against the message's right").toBeGreaterThanOrEqual(words.right);
         expect(buttons.top).withContext("the actions' top, px, against the message's bottom").toBeLessThan(words.bottom);
         expect(buttons.bottom).withContext("the actions' bottom, px, against the message's top").toBeGreaterThan(words.top);
+      });
+    }
+  });
+
+  describe('View budgets and the dismissal, side by side, each wrapped by Material in a 48px touch span (real template)', () => {
+    keepThePageWhereFound();
+
+    for (const width of [320, 1024]) {
+      it(`ends View budgets' touch span where the dismissal's begins or before, each taking a press across its own span, in a ${width}px host`, () => {
+        (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(catalogTranslator('en'));
+        const host = fixture.nativeElement as HTMLElement;
+        host.style.display = 'block';
+        host.style.width = `${width}px`;
+        host.style.margin = '24px';
+        budgetAlerts.set([exceededAlert, warningAlert]);
+        fixture.detectChanges();
+
+        const box = (node: Element) => node.getBoundingClientRect();
+        const view = host.querySelector<HTMLElement>('.banner-actions a.view-link');
+        const dismissal = host.querySelector<HTMLElement>('.banner-actions button.dismiss-button');
+        expect(view).withContext('View budgets').not.toBeNull();
+        expect(dismissal).withContext('the dismissal').not.toBeNull();
+        if (!view || !dismissal) return;
+        const span = (control: HTMLElement) => box(control.querySelector('.mat-mdc-button-touch-target')!);
+
+        expect(box(view).top).withContext('the two share a row: View budgets starts above the dismissal\'s end').toBeLessThan(box(dismissal).bottom);
+        expect(span(view).height).withContext("View budgets' touch span, px").toBeGreaterThanOrEqual(48);
+        expect([span(dismissal).width, span(dismissal).height]).withContext("the dismissal's touch span, px").toEqual([48, 48]);
+        expect(span(view).right)
+          .withContext("View budgets' touch span ends where the dismissal's begins, or before")
+          .toBeLessThanOrEqual(span(dismissal).left + 0.5);
+
+        view.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+        const area = span(view);
+        const across = box(view);
+        const points: readonly (readonly [string, number, number])[] = [
+          ['at its centre', across.left + across.width / 2, across.top + across.height / 2],
+          ["1px inside its box's left edge", across.left + 1, across.top + across.height / 2],
+          ["1px inside its box's right edge, beside the dismissal", across.right - 1, across.top + across.height / 2],
+          ["1px inside its span's top right corner", area.right - 1, area.top + 1],
+          ["1px inside its span's bottom right corner", area.right - 1, area.bottom - 1],
+          ["1px inside its span's top left corner", area.left + 1, area.top + 1],
+          ["1px inside its span's bottom left corner", area.left + 1, area.bottom - 1],
+        ];
+        for (const [where, x, y] of points) {
+          const hit = document.elementFromPoint(x, y);
+          expect(!!hit && view.contains(hit))
+            .withContext(`View budgets: a press ${where} reaches it`)
+            .toBeTrue();
+        }
+        expectTapsWithin(dismissal, 46);
       });
     }
   });
