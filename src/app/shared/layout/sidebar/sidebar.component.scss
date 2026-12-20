@@ -22,8 +22,20 @@ nav {
   border-radius: var(--radius-sm);
 }
 
-.nav-item:hover {
-  background-color: var(--surface-hover);
+nav:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .nav-item:hover {
+    background-color: var(--surface-hover);
+  }
+}
+
+@media (hover: none) {
+  .nav-item {
+    --mat-list-list-item-hover-state-layer-opacity: 0;
+  }
 }
 
 .nav-item.active {
