@@ -279,6 +279,28 @@ describe('joinImportResults', () => {
     expect(joined.multiImageMetadata).toEqual({ totalImages: 3 });
   });
 
+  it('keeps the name of a held file that is no photo, however many photos arrive', () => {
+    const held = result({ source: 'csv', fileType: 'generic_csv', fileName: 'rows.csv', transactions: [row('a')] });
+    const arrived = result({
+      fileName: '2 images',
+      transactions: [row('b', {})],
+      sourceFiles: [photo('second-a.png'), photo('second-b.png')],
+    });
+
+    const joined = joinImportResults(held, arrived);
+
+    expect(joined.fileName).toBe('rows.csv');
+    expect(joined.sourceFiles?.map(f => f.name)).toEqual(['second-a.png', 'second-b.png']);
+    expect(joined.multiImageMetadata).toEqual({ totalImages: 2 });
+  });
+
+  it('names two results of one photo each by the count and the held photo', () => {
+    const held = result({ fileName: 'first-scan.png', transactions: [row('a', {})], sourceFiles: [photo('first-scan.png')] });
+    const arrived = result({ fileName: 'second.png', transactions: [row('b', {})], sourceFiles: [photo('second.png')] });
+
+    expect(joinImportResults(held, arrived).fileName).toBe('2 images (first-scan.png, ...)');
+  });
+
   it('keeps the held name, and says nothing of photos, when neither result carries one', () => {
     const held = result({ source: 'csv', fileType: 'generic_csv', fileName: 'rows.csv', transactions: [row('a')] });
     const arrived = result({ source: 'csv', fileType: 'generic_csv', fileName: 'more.csv', transactions: [row('b')] });

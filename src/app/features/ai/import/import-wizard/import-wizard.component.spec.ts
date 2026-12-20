@@ -2758,7 +2758,9 @@ describe('ImportWizardComponent', () => {
 
     it('stops listening once the wizard is destroyed', async () => {
       await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+      expect(events$.observed).withContext('precondition: listening').toBeTrue();
       wizardFixture.destroy();
+      expect(events$.observed).withContext('still listening').toBeFalse();
 
       navigationId += 1;
       lastNavigation.set({ id: navigationId, extras: { state: stateOf(scan([receiptRow('a1', 'Sakura Mart')])) } });
@@ -3002,6 +3004,61 @@ describe('ImportWizardComponent', () => {
       expect(args[2]).toBe(ownA.size + ownB.size + 40);
       expect(args[5]).toEqual([ownA, ownB, ...arrived.sourceFiles!]);
       expect(args[6]).toEqual({ door: 'wizard', ...ownDiagnostics });
+    });
+
+    it('holds a result handed over while a share is still draining, and shows it once the drain has ended', async () => {
+      await open({}, 0);
+      const answer = holdConsumeAll();
+      params$.next(convertToParamMap({ source: 'share' }));
+      expect(wizard.shareDraining()).withContext('precondition: the drain waits').toBeTrue();
+      const shared = photo('shared.png');
+
+      handOver(scan([receiptRow('a1', 'Sakura Mart')]));
+
+      expect(ids()).withContext('while the drain waits').toEqual([]);
+      expect(wizard.fromCamera).withContext('while the drain waits').toBeFalse();
+
+      answer({ accepted: [shared], refused: [] });
+      await settle();
+
+      expect(wizard.shareDraining()).toBeFalse();
+      expect(ids()).withContext('once the drain ended').toEqual(['a1']);
+      expect([...wizard.selectedTransactionIds()]).toEqual(['a1']);
+      expect(wizard.fromCamera).toBeTrue();
+      expect(wizard.selectedFiles()).withContext('the shared file stays selected on the upload step').toEqual([shared]);
+      expect(stepper.selectedIndex).toBe(2);
+      expect(notifications.info).not.toHaveBeenCalled();
+    });
+
+    it('puts the arrived result alone in the history entry when the held rows are ones the wizard read itself', async () => {
+      await open({ navigationId: 4 }, 1);
+      mockImportService.importFromFile.and.resolveTo({
+        ...mockImportResult, transactions: [{ ...mockTransactions[0] }],
+      });
+      wizard.selectedFiles.set([new File(['a,b'], 'rows.csv', { type: 'text/csv' })]);
+      await wizard.processFiles();
+      const arrived = scan([receiptRow('a1', 'Sakura Mart')], { fileSize: 40 });
+
+      handOver(arrived, { door: 'form' });
+
+      expect(ids()).withContext('the review holds both').toEqual(['txn1', 'a1']);
+      expect(joinedNotices().length).toBe(1);
+      const kept = keptForReload();
+      expect(kept?.transactions.map(t => t.id)).withContext('a reload offers no CSV row as a receipt row').toEqual(['a1']);
+      expect(kept?.fileName).toBe('scan.png');
+      expect(kept?.fileSize).toBe(40);
+      expect(kept?.sourceFiles?.map(f => f.name)).toEqual(['a1.png']);
+      expect(history.state).toEqual(jasmine.objectContaining({
+        navigationId: 4, fromCamera: true, door: 'form', multiImage: false,
+      }));
+
+      handOver(scan([receiptRow('b1', 'Third Stop')]));
+
+      expect(ids()).toEqual(['txn1', 'a1', 'b1']);
+      expect(keptForReload()?.transactions.map(t => t.id))
+        .withContext('a later scan over the same review goes in alone as well')
+        .toEqual(['b1']);
+      expect(history.state).toEqual(jasmine.objectContaining({ door: 'camera', multiImage: false }));
     });
 
     it("shows the warnings of both results, and counts both results' photos", async () => {
