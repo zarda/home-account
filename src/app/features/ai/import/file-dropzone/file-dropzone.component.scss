@@ -229,35 +229,10 @@
   box-shadow: var(--shadow-md);
 }
 
-.reorder-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-
-  .reorder-btn {
-    --mat-icon-button-touch-target-size: 28px;
-    width: 28px;
-    height: 28px;
-    transition: color 0.2s;
-
-    &:not(:disabled) {
-      color: var(--text-muted);
-    }
-
-    &:hover:not(:disabled) {
-      color: var(--text-primary);
-    }
-
-    &:disabled {
-      opacity: 0.3;
-    }
-
-    mat-icon {
-      font-size: var(--text-base);
-      width: 1em;
-      height: 1em;
-    }
-  }
+.move-menu-btn {
+  --mat-icon-button-touch-target-size: 40px;
+  flex-shrink: 0;
+  color: var(--text-muted);
 }
 
 .drag-handle {
@@ -309,9 +284,8 @@
     grid-area: remove;
   }
 
-  .file-item.reorderable .reorder-controls {
+  .file-item.reorderable .move-menu-btn {
     grid-area: reorder;
-    flex-direction: row;
     justify-self: start;
   }
 

@@ -19,6 +19,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
+import { MatMenuModule } from '@angular/material/menu';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import {
@@ -30,7 +31,7 @@ import { TranslationService } from '../../../../core/services/translation.servic
 import { LocaleFormatService } from '../../../../core/services/locale-format.service';
 import { looksLikeImageFile } from '../../../../core/utils/file.utils';
 import { joinSentences } from '../../../../core/utils/import-review.utils';
-import { FocusContext, focusWhenRendered } from '../../../../shared/utils/focus-when-rendered';
+import { FocusContext, dropRepeatsOfHeldKey, focusWhenRendered } from '../../../../shared/utils/focus-when-rendered';
 
 /**
  * A file the zone, or a gate upstream, refused: its name as the disk spells
@@ -57,6 +58,7 @@ let hintSeq = 0;
     CommonModule,
     MatIconModule,
     MatButtonModule,
+    MatMenuModule,
     DragDropModule,
     TranslatePipe
   ],
@@ -155,7 +157,7 @@ export class FileDropzoneComponent implements OnDestroy {
     return this.places().photos.size;
   }
 
-  /** The badges, the arrows and the drag handles stand once two photos are listed. */
+  /** The badges, the rows' move menus and the drag handles stand once two photos are listed. */
   readonly hasMultipleImages = computed(() => this.photoCount() > 1);
 
   /** What Browse's aria-describedby names: the hint under the zone's title. */
@@ -434,7 +436,7 @@ export class FileDropzoneComponent implements OnDestroy {
    * Whether it was is read before the list changes, as a pick reads it, and
    * the landing is made, as a pick's is, only when the render finds focus
    * dropped to the page: focus on a control the zone still shows, such as
-   * another row's arrow, was not dropped and stays there. A tap on WebKit,
+   * another row's menu button, was not dropped and stays there. A tap on WebKit,
    * or a click in Safari, presses the remove without focusing it, so
    * nothing was dropped and nothing moves: a landing there drew the focus
    * indicator on the next remove, and its row as focused, after a tap that
@@ -463,23 +465,34 @@ export class FileDropzoneComponent implements OnDestroy {
     ], { onlyIfDropped: true });
   }
 
-  moveFileUp(file: File, event: Event): void {
-    event.stopPropagation();
+  /** Move up, in the menu a photo's row opens: one place towards the first photo. */
+  moveFileUp(file: File): void {
     this.swapWithPhoto(file, -1);
   }
 
-  moveFileDown(file: File, event: Event): void {
-    event.stopPropagation();
+  /** Move down, in the menu a photo's row opens: one place towards the last photo. */
+  moveFileDown(file: File): void {
     this.swapWithPhoto(file, 1);
   }
 
   /**
-   * The arrows move a photo among the photos: it swaps rows with the photo
-   * before or after it, which stands beside it, since the photos are listed
-   * together above every other file. At either end of the photos, where the
-   * arrow is disabled, nothing moves, and the file after the last photo is
-   * never one it swaps with. The photos are sent in list order, so the
-   * badges stay the order they are read in.
+   * A row's menu moves its photo among the photos: it swaps rows with the
+   * photo before or after it, which stands beside it, since the photos are
+   * listed together above every other file. At either end of the photos,
+   * where the menu's item is disabled, nothing moves, and the file after the
+   * last photo is never one it swaps with. The photos are sent in list
+   * order, so the badges stay the order they are read in.
+   *
+   * The menu takes focus while it is open and returns it to the button it
+   * was opened from as it closes, whatever opened it, and that button moves
+   * with its row. So the hand-off here acts only when the render that moves
+   * the row drops that focus to the page, and then puts it back on the moved
+   * row's menu button; focus the menu's return has kept is left alone.
+   *
+   * That return is why the repeats of a held key are dropped here and not
+   * left to the hand-off, which stands its guard only when it moves focus:
+   * an Enter held down on an item would go on to press the button the menu
+   * returned focus to, open the menu again and move the photo again.
    */
   private swapWithPhoto(file: File, step: -1 | 1): void {
     const files = this.selectedFiles();
@@ -493,13 +506,8 @@ export class FileDropzoneComponent implements OnDestroy {
     this.selectedFiles.set(moved);
     this.filesSelected.emit(moved);
 
-    const [pressed, other] = step === -1 ? ['up', 'down'] : ['down', 'up'];
-    const row = `[data-row="${to}"]`;
-    focusWhenRendered(this.focus, [
-      `${row} [data-move="${pressed}"]:enabled`,
-      `${row} [data-move="${other}"]:enabled`,
-      `${row} .remove-btn`,
-    ]);
+    dropRepeatsOfHeldKey(this.focus);
+    focusWhenRendered(this.focus, `[data-row="${to}"] .move-menu-btn`, { onlyIfDropped: true });
   }
 
   /**

@@ -96,28 +96,25 @@
                 <ng-container [ngTemplateOutlet]="fileInfo" [ngTemplateOutletContext]="{ $implicit: file }" />
 
                 @if (hasMultipleImages()) {
-                  <div class="reorder-controls">
-                    <button
-                      mat-icon-button
-                      data-move="up"
-                      (click)="moveFileUp(file, $event)"
-                      [disabled]="photoNumber(file) === 1"
-                      class="reorder-btn"
-                      [attr.aria-label]="'import.movePhotoUpLabel' | translate: { position: photoNumber(file), name: file.name }"
-                    >
+                  <button
+                    mat-icon-button
+                    class="move-menu-btn"
+                    [matMenuTriggerFor]="moveMenu"
+                    [attr.aria-label]="'import.movePhotoMenuLabel' | translate: { position: photoNumber(file), name: file.name }"
+                  >
+                    <mat-icon>more_vert</mat-icon>
+                  </button>
+
+                  <mat-menu #moveMenu="matMenu">
+                    <button mat-menu-item [disabled]="photoNumber(file) === 1" (click)="moveFileUp(file)">
                       <mat-icon>arrow_upward</mat-icon>
+                      <span>{{ 'common.moveUp' | translate }}</span>
                     </button>
-                    <button
-                      mat-icon-button
-                      data-move="down"
-                      (click)="moveFileDown(file, $event)"
-                      [disabled]="photoNumber(file) === photoCount()"
-                      class="reorder-btn"
-                      [attr.aria-label]="'import.movePhotoDownLabel' | translate: { position: photoNumber(file), name: file.name }"
-                    >
+                    <button mat-menu-item [disabled]="photoNumber(file) === photoCount()" (click)="moveFileDown(file)">
                       <mat-icon>arrow_downward</mat-icon>
+                      <span>{{ 'common.moveDown' | translate }}</span>
                     </button>
-                  </div>
+                  </mat-menu>
                 }
 
                 <button

@@ -3831,9 +3831,10 @@ describe('ImportWizardComponent', () => {
       const host = realFixture.nativeElement as HTMLElement;
       drop(photo('a.png'), csv(), photo('b.png'));
 
-      const up = host.querySelectorAll('app-file-dropzone .file-item')[1]?.querySelector<HTMLButtonElement>('.reorder-btn');
-      expect(up).withContext('b\'s up arrow').toBeTruthy();
-      up?.click();
+      expect(host.querySelectorAll('app-file-dropzone .file-item')[1]?.querySelector('.move-menu-btn'))
+        .withContext('b\'s menu button, which offers Move up')
+        .toBeTruthy();
+      zone().moveFileUp(zone().selectedFiles()[1]);
       realFixture.detectChanges();
 
       expect(rowNames()).withContext('the zone\'s rows').toEqual(['b.png', 'a.png', 'ledger.csv']);

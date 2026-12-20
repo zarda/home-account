@@ -4656,11 +4656,16 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const rowOf = (name: string): HTMLElement | undefined =>
         Array.from(host.querySelectorAll<HTMLElement>('app-file-dropzone .file-item'))
           .find(item => item.querySelector('.file-name')?.textContent?.trim() === name);
-      const up = rowOf(b.name)?.querySelector<HTMLButtonElement>('.reorder-btn') ?? null;
-      expect(up).withContext("photo 2's up arrow").not.toBeNull();
-      expect(up!.getAttribute('aria-label'))
-        .toBe(translation.t('import.movePhotoUpLabel', { position: 2, name: b.name }));
-      expect(up!.disabled).withContext("photo 2's up arrow is live").toBeFalse();
+      const menu = rowOf(b.name)?.querySelector<HTMLButtonElement>('.move-menu-btn') ?? null;
+      expect(menu).withContext("photo 2's menu button").not.toBeNull();
+      expect(menu!.getAttribute('aria-label'))
+        .toBe(translation.t('import.movePhotoMenuLabel', { position: 2, name: b.name }));
+      menu!.click();
+      fixture.detectChanges();
+      const up = document.getElementById(menu!.getAttribute('aria-controls') ?? '')
+        ?.querySelector<HTMLButtonElement>('button[mat-menu-item]') ?? null;
+      expect(up).withContext("photo 2's Move up").not.toBeNull();
+      expect(up!.disabled).withContext("photo 2's Move up is live").toBeFalse();
       up!.click();
       fixture.detectChanges();
 
