@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Component, NO_ERRORS_SCHEMA, WritableSignal, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { A11yModule } from '@angular/cdk/a11y';
+import { A11yModule, InteractivityChecker } from '@angular/cdk/a11y';
 import { BehaviorSubject, Subject, of } from 'rxjs';
 import { BreakpointObserver, BreakpointState, Breakpoints } from '@angular/cdk/layout';
 import { APP_BREAKPOINTS } from '../../../core/layout/breakpoints';
@@ -11,11 +11,15 @@ import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcu
 import { MainLayoutComponent } from './main-layout.component';
 import { TranslationService } from '../../../core/services/translation.service';
 import { TranslatePipe } from '../../pipes/translate.pipe';
-import { createTranslationStub, expectOneRule, pinToggleFace, provideNoMotion, styleRules, textLines } from '../../../core/services/testing';
+import { createTranslationStub, expectOneRule, pinToggleFace, provideNoMotion, provideNoPendingDelete, styleRules, textLines } from '../../../core/services/testing';
 import { ActionNotice, NotificationService } from '../../../core/services/notification.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { QuickAddService } from '../../../core/services/quick-add.service';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
+import { HeaderComponent } from '../header/header.component';
+import { SidebarComponent } from '../sidebar/sidebar.component';
+import { AuthService } from '../../../core/services/auth.service';
+import { User } from '../../../models';
 
 const MOBILE = APP_BREAKPOINTS.mobile;
 const TABLET = APP_BREAKPOINTS.tablet;
@@ -1135,3 +1139,117 @@ describe('MainLayoutComponent, its real bottom nav under a notice on a phone', (
   });
 });
 
+
+/** Somewhere for the router to land; the drawer is what is under test. */
+@Component({ standalone: true, template: '' })
+class StubPage {}
+
+describe('MainLayoutComponent, the phone drawer with its real header and sidebar: where focus goes as it opens (#605)', () => {
+  let fixture: ComponentFixture<MainLayoutComponent>;
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const drawer = () => el().querySelector<HTMLElement>('.sidebar-drawer');
+  const menuButton = () => el().querySelector<HTMLElement>('app-header button.menu-button')!;
+  const link = (route: string) => drawer()!.querySelector<HTMLElement>(`a.nav-item[href="${route}"]`)!;
+
+  beforeEach(async () => {
+    localStorage.removeItem('homeaccount.sidebar-collapsed');
+
+    await TestBed.configureTestingModule({
+      imports: [MainLayoutComponent],
+      providers: [
+        provideRouter([
+          { path: 'dashboard', component: StubPage },
+          { path: 'transactions', component: StubPage },
+          { path: 'import/file', component: StubPage },
+        ]),
+        { provide: BreakpointObserver, useValue: { observe: () => of(state([MOBILE])) } },
+        { provide: OnboardingService, useValue: { shouldShow: signal(false), show: jasmine.createSpy('show') } },
+        {
+          provide: KeyboardShortcutService,
+          useValue: {
+            ...jasmine.createSpyObj('KeyboardShortcutService', [
+              'handleAddHotkey', 'handlePaletteHotkey', 'handleHelpHotkey', 'handleUndoHotkey', 'openPalette',
+            ]),
+            paletteOpened: signal(false),
+            characterShortcuts: signal(true),
+          },
+        },
+        { provide: AuthService, useValue: { currentUser: signal<User | null>({ id: 'u1', displayName: 'Tester' } as User) } },
+        provideNoPendingDelete(),
+        { provide: TranslationService, useValue: createTranslationStub() },
+        { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
+        provideNoMotion(),
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+    })
+      .overrideComponent(MainLayoutComponent, {
+        set: { imports: [A11yModule, TranslatePipe, HeaderComponent, SidebarComponent], schemas: [NO_ERRORS_SCHEMA] },
+      })
+      .compileComponents();
+  });
+
+  afterEach(() => localStorage.removeItem('homeaccount.sidebar-collapsed'));
+
+  /** The shell on `url` at a phone's width, its drawer opened from the header's menu button, which holds focus. */
+  async function openDrawerOn(url: string): Promise<void> {
+    await TestBed.inject(Router).navigateByUrl(url);
+    fixture = TestBed.createComponent(MainLayoutComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(drawer()).withContext('precondition: the drawer, closed').toBeNull();
+
+    menuButton().focus();
+    expect(document.activeElement).withContext('precondition: focus on the menu button').toBe(menuButton());
+    menuButton().click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(drawer()).withContext('the drawer, open').not.toBeNull();
+  }
+
+  it("puts focus on the current page's link on /transactions, and on Dashboard no more", async () => {
+    await openDrawerOn('/transactions');
+
+    expect(document.activeElement).toBe(link('/transactions'));
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(link('/transactions').getAttribute('aria-current')).withContext('the focused link, which is the marked one').toBe('page');
+  });
+
+  it('puts focus on the nav and on no link on /import/file, which no link owns', async () => {
+    await openDrawerOn('/import/file');
+    const nav = drawer()!.querySelector('nav') as HTMLElement;
+
+    expect(document.activeElement).toBe(nav);
+    expect(drawer()!.querySelectorAll('a.nav-item:focus').length).withContext('links holding focus, which Material would tint').toBe(0);
+    expect(drawer()!.querySelectorAll('[aria-current], .active, .mdc-list-item--activated').length)
+      .withContext('items drawn or announced as the current page')
+      .toBe(0);
+  });
+
+  it('leaves the first link the next stop of a Tab from the nav', async () => {
+    await openDrawerOn('/import/file');
+    const nav = drawer()!.querySelector('nav') as HTMLElement;
+    const checker = TestBed.inject(InteractivityChecker);
+    const stops = Array.from(nav.querySelectorAll<HTMLElement>('*')).filter(node => checker.isTabbable(node));
+
+    expect(checker.isFocusable(nav)).withContext('the nav, focusable').toBeTrue();
+    expect(checker.isTabbable(nav)).withContext('the nav, a Tab stop of its own').toBeFalse();
+    expect(stops[0]).withContext('the first Tab stop inside the focused nav, in document order').toBe(link('/dashboard'));
+    expect(stops.length).withContext('every link, still a Tab stop').toBe(9);
+  });
+
+  for (const url of ['/transactions', '/import/file']) {
+    it(`returns focus to the menu button when Escape closes the drawer on ${url}`, async () => {
+      await openDrawerOn(url);
+
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(drawer()).withContext('the drawer, closed').toBeNull();
+      expect(document.activeElement).toBe(menuButton());
+    });
+  }
+});
