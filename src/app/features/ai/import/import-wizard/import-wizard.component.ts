@@ -624,6 +624,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
         if (this.stepper) {
           this.stepper.selectedIndex = 2;
         }
+        this.scrollShellToTop();
         this.firstHandOffSettling = false;
         this.takeWaitingHandOffs();
       });
@@ -818,7 +819,8 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    * Move to the review step from whichever step is shown, after the next
    * render: a wizard that was linear until this hand-off, or one whose steps
    * a write had locked, lets the move through only once the template has
-   * caught up (`returnToReview`).
+   * caught up (`returnToReview`). The step then starts at its top, as a
+   * first hand-off's does.
    */
   private openReviewStep(): void {
     if (this.destroyRef.destroyed) return;
@@ -827,9 +829,21 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
         if (this.stepper) {
           this.stepper.selectedIndex = 2;
         }
+        this.scrollShellToTop();
       },
       { injector: this.injector }
     );
+  }
+
+  /**
+   * The review step a hand-off opens starts at the top of the shell's
+   * scroller (#602): the reader came from a page, or a step, scrolled
+   * somewhere else, and the rows just handed over begin at the top. Only a
+   * hand-off does this; a reader's own step change leaves the scroller where
+   * it is.
+   */
+  private scrollShellToTop(): void {
+    document.querySelector('.main-container')?.scrollTo({ top: 0 });
   }
 
   ngOnDestroy(): void {
