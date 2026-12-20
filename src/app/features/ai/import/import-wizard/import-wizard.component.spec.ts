@@ -3022,6 +3022,89 @@ describe('ImportWizardComponent', () => {
       expect(wizard.isMultiImage).toBeTrue();
     });
 
+    describe("the shell's scroller, when a hand-off opens the review step", () => {
+      let scroller: HTMLElement;
+
+      beforeEach(() => {
+        scroller = document.createElement('div');
+        scroller.className = 'main-container';
+        scroller.style.cssText = 'height: 100px; overflow: auto;';
+        const tall = document.createElement('div');
+        tall.style.height = '1000px';
+        scroller.appendChild(tall);
+        document.body.prepend(scroller);
+        scroller.scrollTop = 300;
+        expect(document.querySelector('.main-container')).withContext('the scroller the wizard finds').toBe(scroller);
+        expect(scroller.scrollTop).withContext('scrolled before the hand-off').toBe(300);
+      });
+
+      afterEach(() => {
+        scroller.remove();
+      });
+
+      it('starts at its top for a first hand-off', async () => {
+        await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+
+        expect(stepper.selectedIndex).toBe(2);
+        expect(scroller.scrollTop).toBe(0);
+      });
+
+      it('starts at its top for a joined hand-off, once the step has moved', async () => {
+        await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+        scroller.scrollTop = 300;
+        stepper.selectedIndex = 3;
+
+        navigationId += 1;
+        lastNavigation.set({ id: navigationId, extras: { state: stateOf(scan([receiptRow('a1', 'Sakura Mart')])) } });
+        events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
+
+        expect(scroller.scrollTop).withContext('with the step, not before it').toBe(300);
+
+        wizardFixture.detectChanges();
+
+        expect(stepper.selectedIndex).toBe(2);
+        expect(scroller.scrollTop).toBe(0);
+      });
+
+      it('starts at its top for a hand-off to a wizard that held no rows', async () => {
+        await open({}, 0);
+        scroller.scrollTop = 300;
+
+        handOver(scan([receiptRow('a1', 'Sakura Mart')]));
+
+        expect(stepper.selectedIndex).toBe(2);
+        expect(scroller.scrollTop).toBe(0);
+      });
+
+      it('stays where it is when a navigation that carries no review ends', async () => {
+        await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+        scroller.scrollTop = 300;
+
+        navigationId += 1;
+        lastNavigation.set({ id: navigationId, extras: {} });
+        events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
+        wizardFixture.detectChanges();
+
+        expect(scroller.scrollTop).toBe(300);
+      });
+
+      it('stays where it is when a partial import puts the failed rows back on the review step', async () => {
+        await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies'), receiptRow('h2', 'Harbour Extras')])));
+        scroller.scrollTop = 300;
+        stepper.selectedIndex = 3;
+        mockImportService.confirmImport.and.resolveTo(completed({
+          successCount: 1, errorCount: 1, status: 'partial',
+          errors: [{ message: 'refused', transactionId: 'h2' }],
+        }));
+
+        await wizard.confirmImport();
+        wizardFixture.detectChanges();
+
+        expect(stepper.selectedIndex).toBe(2);
+        expect(scroller.scrollTop).toBe(300);
+      });
+    });
+
     it('holds a result handed over before the first review reached the step, and joins it once it has', async () => {
       history.replaceState(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])), '');
       wizardFixture = TestBed.createComponent(ImportWizardComponent);
@@ -3872,6 +3955,39 @@ describe('ImportWizardComponent', () => {
         }
       });
     }
+
+    it("leaves the shell's scroller where it is when a reader changes step", () => {
+      const scroller = document.createElement('div');
+      scroller.className = 'main-container';
+      scroller.style.cssText = 'height: 100px; overflow: auto;';
+      const tall = document.createElement('div');
+      tall.style.height = '1000px';
+      scroller.appendChild(tall);
+      document.body.prepend(scroller);
+      try {
+        scroller.scrollTop = 300;
+        expect(document.querySelector('.main-container')).withContext('the scroller the wizard would find').toBe(scroller);
+        const stepper = realFixture.componentInstance.stepper;
+        stepper.linear = false;
+
+        for (const step of [2, 3, 1, 2]) {
+          stepper.selectedIndex = step;
+          realFixture.detectChanges();
+
+          expect(stepper.selectedIndex).toBe(step);
+          expect(scroller.scrollTop).withContext(`on step ${step + 1}`).toBe(300);
+        }
+
+        const headers = (realFixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('mat-step-header');
+        headers[0].click();
+        realFixture.detectChanges();
+
+        expect(stepper.selectedIndex).withContext('a press on a step header').toBe(0);
+        expect(scroller.scrollTop).toBe(300);
+      } finally {
+        scroller.remove();
+      }
+    });
 
     describe('its title', () => {
       const host = () => realFixture.nativeElement as HTMLElement;
