@@ -246,8 +246,16 @@ place 1; on photo 1 *Move up* was greyed and *Move down* moved it back.
 After each tap no menu button drew a focus indicator, and no hover look
 was left on a row, the zone or a button.
 
-Not read: the names in Japanese and Traditional Chinese, and a CSV beside
-the photos, in a browser; a real pointer resting on a row; and on the
+Read on 2026-12-20 over the merged tree, in a browser: the menu button's
+and the items' names in Japanese and Traditional Chinese, as the catalogs
+hold them, and a CSV beside two photos, its row with no menu button and no
+handle. The widths' and the scheme's stand-ins were run that day too: the
+unit lane with Arial in Verdana's place failed two cases of 14,448, the
+household overview's phone-width case and the tags field's on a 375px
+phone, the two known to fail so before this work; under a browser forced
+to the light scheme all 14,448 passed.
+
+Not read: a real pointer resting on a row; and on the
 device a tap on a remove, and the empty zone after a tap beyond what the
 shots show.
 

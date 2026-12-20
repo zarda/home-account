@@ -314,7 +314,12 @@ new scan to this review*, the review at its top, and *Check 2 dates before
 continuing*. The review was left by the bottom bar's *Dashboard*, and
 nothing was imported.
 
-Not read: the form's door, in a browser or on the device; a hand-off
+The form's door was read in a browser on 2026-12-20, as journey 195's
+step 6: two hand-offs under the door `form` joined as the camera's do, and
+a reload restored both rows. The form's own scan was not made, there or on
+the device.
+
+Not read: a hand-off
 during a run or a confirm; and a confirm of a joined review, which D6's
 rule forbids.
 

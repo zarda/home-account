@@ -12632,8 +12632,10 @@ then `sessionStorage.getItem('e2e.109.left')`.
    next evaluation rather than the one that switches (the catalogue lands
    after the switch returns), gives the catalog's names, `1枚目の写真（image.jpg）を移動` first in Japanese,
    and `移動第 1 張照片（image.jpg）` first and `移除第 2 張照片（image.jpg）`
-   last in Traditional Chinese (the menu button's words as the catalogs
-   hold them, not yet read in a browser); then back to English. Shot:
+   last in Traditional Chinese (the menu button's words, read so in a
+   browser on 2026-12-20 with two photos picked under one name, the second
+   row's remove reading `2枚目の写真（image.jpg）を削除` in Japanese); then
+   back to English. Shot:
    `109-same-name.png`. Then a real click on **Remove photo 2 (image.jpg)**.
    **Pass:** the thumbnails read exactly
    `[<the first row's src read before>]`. The two rows used to share one
@@ -12670,6 +12672,12 @@ then `sessionStorage.getItem('e2e.109.left')`.
    container query on the list, which is wider than 400px at 1280px whichever
    layout the observer holds. **Pass:** each row `'flex'`, and `false` last,
    its menu button beside the name. Clear the width.
+
+   A read of 2026-12-20, over the row menu, with two photos picked under
+   the name `image.jpg` in place of the two shared ones, gave
+   `[375, 375, [['grid', 161, true, true, true], ['grid', 161, true, true, true]]]`:
+   the column 161px where the runs on record read 129, and every other
+   value as the pass has it. The two widths were not told apart.
 
    The name's line count depends on the font, and the pass never counts
    lines: the pane draws the name in PT Sans at 14px, where
@@ -13203,10 +13211,14 @@ hands its file over. The picker is counted as journey 111 counts it, armed
 after each load, and `e2ePicks` reads `[]` after every step: nothing here
 asks the picker. Each read is journey 111's list read. Real clicks, keys and
 the drag are made at the pane's own width. The steps below are written for
-the row menu. They have not been run as written since the arrows left:
-[journey 194](#194-the-upload-rows-menu) read the menu by real keys and
-real clicks on 2026-12-20, in English, with three photos and no CSV, and
-the readings on record here that name an arrow are of the runs before it.
+the row menu. [Journey 194](#194-the-upload-rows-menu) read the menu by
+real keys and real clicks on 2026-12-20, in English, with three photos and
+no CSV, and the readings on record here that name an arrow are of the runs
+before it. Step 1 alone was read again over the menu that day, with a CSV
+and two photos handed to the dropzone's input: the photos above the CSV,
+`badges` `['1', '2', null]`, `menus` `[1, 1, 0]`, the names as the step
+gives them and `drag` `[[true, true], [true, true], [false, false]]`. The
+other steps have not been run as written since the arrows left.
 
 1. **A CSV, then two photos.** The CSV first:
 
@@ -15445,9 +15457,10 @@ put the noted classes back after.
    target over another; and `lifts` one
    rule, `.file-list:not(.cdk-drop-list-dragging) .file-item.reorderable:hover`,
    which stands under `@media (hover: hover)`. The runs on record read the
-   two arrows a row then had, each `[28, 28]`; this read has not been made
-   since the menu took their place, and journey 194 read the three boxes
-   at 40 by 40. The handle stood 26 by 26 before, the two arrows' touch
+   two arrows a row then had, each `[28, 28]`; a read of 2026-12-20, at
+   1024 with `a.png`, `b.png` and `rows.csv`, gave every value of this
+   pass over the menu: five buttons of `[40, 40]`, `apart` `true`, and the
+   one lifting rule under `(hover: hover)`. The handle stood 26 by 26 before, the two arrows' touch
    spans overlapped 10px, and the zone kept `cursor: pointer` after a
    pick. The CSV's row
    stood between the photos, `drag`
@@ -21481,9 +21494,10 @@ Nothing is saved.
 7. **Each surface at 320, 375, 1024 and 1440px.** Steps 1 to 3 again at
    each width. **Pass:** P4's summary reads `overlapping` 0 for these
    surfaces, and each span as step 1 to 3 read it.
-8. **The receipt tiles and the review card's chip removals.** A
-   transaction with two receipt photos, opened for edit, and an import's
-   review card with a location or a tag on a row. **Pass:** each tile's *Convert* and remove hold their spans
+8. **The receipt tiles and the review card's chip removals.** The Data
+   page's *Manage receipt images* dialog, on an account whose rows hold
+   receipt photos (`seed-audit.mjs` gives Alex 198 on 48 rows), and an
+   import's review card with a location or a tag on a row. **Pass:** each tile's *Convert* and remove hold their spans
    to their 40px boxes with no pair listed; the review card's
    `.extra-remove`, whose `::after` is placed by insets alone, reads as it
    did before the change.
@@ -21573,8 +21587,13 @@ The run of 2026-12-20, made once, on the tree before the header's fix (`c4edcbbb
 read steps 1 to 5 as written, at 1024 with a pointer
 that hovers and at 320 under the mobile emulation: there the row measured
 236px wide, the handle at 221, 308, the menu button at 103, 415 and the
-remove at 221, 415. Not read: step 6, which
-`file-dropzone.component.spec.ts` holds in the three catalogs; a real
+remove at 221, 415. Step 6 was read on 2026-12-20 over the merged tree,
+at 1024, with three photos and the language switched by the app's own
+preference write: *1枚目の写真（receipt-one.png）を移動* to *3枚目…* with
+the items *上へ移動* and *下へ移動*, and *移動第 1 張照片（receipt-one.png）*
+to *第 3 張* with *上移* and *下移*, the first photo's *Move up* off in
+each, every menu button 40px wide and the page no wider than its window;
+the menus were opened by a script's click. Not read: a real
 pointer resting on a row, a handle or a remove, whose painted colours the
 spec holds; and a finger, which is D5's.
 
@@ -21624,9 +21643,16 @@ read steps 1 to 5 as written: the second hand-off
 made with the review scrolled to 234, `history.length` 17 before and
 after, the rows `import_1` and `import_2`, and Back landing on
 `/dashboard`. Step 1 is the first hand-off through the production router,
-which no spec drives. Not read: step 6, which
-`transaction-form.component.spec.ts` holds as the navigation the form
-asks for; a real scan, which is D6's; a hand-off that lands during a
+which no spec drives. Step 6 was read on 2026-12-20 over the merged
+tree: from a dashboard scrolled to its end, a first hand-off with `door`
+`'form'` opened *Review 1 Transaction* at the scroller's top; a second,
+with the review scrolled to 200, gave *Review 2 Transactions*, the notice
+on screen and in the live region, the scroller at 0 and `history.length`
+unchanged; the entry held `import_1` on image 0 and receipt 0 and
+`import_2` on image 1 and receipt 1 under the door `form`, a load of the
+same address restored both, and Back landed on `/dashboard`. The form's
+own scan, which needs a model's read, was not made. Not read: a real scan,
+which is D6's; a hand-off that lands during a
 run, a confirm or a share's drain; and a join over rows the wizard read
 itself, after which a reload offers the arrived scan alone, as the
 wizard's spec holds.
