@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
-import { BehaviorSubject, of, EMPTY } from 'rxjs';
-import { ErrorHandler, NO_ERRORS_SCHEMA, signal } from '@angular/core';
-import { ActivatedRoute, ParamMap, Router, convertToParamMap } from '@angular/router';
+import { BehaviorSubject, Subject, of, EMPTY } from 'rxjs';
+import { ErrorHandler, NO_ERRORS_SCHEMA, WritableSignal, signal } from '@angular/core';
+import { ActivatedRoute, NavigationEnd, ParamMap, Router, convertToParamMap } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatStepper } from '@angular/material/stepper';
 import { FocusMonitor } from '@angular/cdk/a11y';
@@ -2438,6 +2438,605 @@ describe('ImportWizardComponent', () => {
       await component.confirmImport();
 
       expect(mockImportService.confirmImport.calls.mostRecent().args[6]).toBeUndefined();
+    });
+  });
+
+  describe('a scan handed to the wizard already open', () => {
+    interface HandOffExtras {
+      door?: 'camera' | 'form';
+      multiImage?: boolean;
+    }
+    let events$: Subject<unknown>;
+    let lastNavigation: WritableSignal<{ id: number; extras: { state?: unknown } } | null>;
+    let currentNavigation: WritableSignal<{ id: number } | null>;
+    let wizardFixture: ComponentFixture<ImportWizardComponent>;
+    let wizard: ImportWizardComponent;
+    let stepper: { selectedIndex: number };
+    let navigationId: number;
+
+    const pointRouter = (name: 'events' | 'currentNavigation' | 'lastSuccessfulNavigation', value: unknown): void => {
+      (Object.getOwnPropertyDescriptor(mockRouter, name)!.get as jasmine.Spy).and.returnValue(value);
+    };
+    const receiptRow = (
+      id: string,
+      description: string,
+      rest: Partial<CategorizedImportTransaction> = {}
+    ): CategorizedImportTransaction => ({
+      id, description, amount: 10, currency: 'USD', date: new Date('2026-07-01T12:00:00'), type: 'expense',
+      suggestedCategoryId: 'food', categoryConfidence: 0.9, isDuplicate: false, selected: true,
+      imageMetadata: { imageIndex: 0, imageId: 'image_0', confidenceScore: 0.9, receiptId: 0 },
+      ...rest,
+    });
+    const scan = (rows: CategorizedImportTransaction[], rest: Partial<ImportResult> = {}): ImportResult => ({
+      source: 'image', fileType: 'receipt_image', fileName: 'scan.png', fileSize: 100,
+      transactions: rows, confidence: 0.9, warnings: [], duplicates: [],
+      sourceFiles: [photo(`${rows[0]?.id ?? 'empty'}.png`)],
+      multiImageMetadata: { totalImages: 1 },
+      ...rest,
+    });
+    const stateOf = (importResult: ImportResult, extras: HandOffExtras = {}) =>
+      ({ importResult, fromCamera: true, door: 'camera', multiImage: false, ...extras });
+    const settle = async (): Promise<void> => {
+      await new Promise(resolve => setTimeout(resolve));
+      wizardFixture.detectChanges();
+    };
+    /** Builds the wizard on the entry's state, on step `at`, and waits for a first hand-off to reach the step. */
+    const open = async (state: object = {}, at = 0): Promise<void> => {
+      history.replaceState(state, '');
+      wizardFixture = TestBed.createComponent(ImportWizardComponent);
+      wizard = wizardFixture.componentInstance;
+      wizardFixture.detectChanges();
+      stepper = { selectedIndex: at };
+      wizard.stepper = stepper as unknown as MatStepper;
+      await settle();
+    };
+    /** A door's navigation to the page already shown ends, carrying `importResult` as the camera carries one. */
+    const handOver = (importResult: ImportResult, extras: HandOffExtras = {}): void => {
+      navigationId += 1;
+      lastNavigation.set({ id: navigationId, extras: { state: stateOf(importResult, extras) } });
+      events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
+      wizardFixture.detectChanges();
+    };
+    const ids = () => wizard.extractedTransactions().map(t => t.id);
+    const rowOf = (id: string) => wizard.extractedTransactions().find(t => t.id === id)!;
+    const joinedNotices = () =>
+      notifications.info.calls.allArgs().filter(([message]) => `${message}`.startsWith('import.scanJoined'));
+    const keptForReload = () => (history.state as { importResult?: ImportResult }).importResult;
+    const twin = (transactionId: string, of: string): DuplicateCheck =>
+      ({ transactionId, isDuplicate: true, matchType: 'within_batch', existingTransactionId: of, confidence: 0.9 });
+    function deferred<T>() {
+      let resolve!: (value: T) => void;
+      let reject!: (reason?: unknown) => void;
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    }
+    const completed = (rest: Partial<ImportHistory> = {}): ImportHistory => ({
+      id: 'history1', userId: 'user1', importedAt: { seconds: 0 } as never,
+      source: 'image', fileType: 'receipt_image', fileName: 'scan.png', fileSize: 100,
+      transactionCount: 2, successCount: 2, skippedCount: 0, errorCount: 0,
+      totalIncome: 0, totalExpenses: 20, duplicatesSkipped: 0, status: 'completed', ...rest,
+    });
+
+    beforeEach(() => {
+      events$ = new Subject<unknown>();
+      lastNavigation = signal(null);
+      currentNavigation = signal(null);
+      navigationId = 1;
+      pointRouter('events', events$);
+      pointRouter('lastSuccessfulNavigation', lastNavigation);
+      pointRouter('currentNavigation', currentNavigation);
+      mockTranslationService.t.and.callFake(echoTranslation);
+    });
+
+    afterEach(() => {
+      history.replaceState({}, '');
+    });
+
+    it("stands both results' rows on the review step, the held ones first, and ticks the new ones that are no duplicate", async () => {
+      await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+      expect(ids()).toEqual(['h1']);
+
+      handOver(scan(
+        [receiptRow('a1', 'Sakura Mart'), receiptRow('a2', 'Sakura Mart again', { isDuplicate: true, selected: false })],
+        { duplicates: [{ transactionId: 'a2', isDuplicate: true, matchType: 'exact', existingTransactionId: 'doc-9', confidence: 1 }] }
+      ));
+
+      expect(ids()).toEqual(['h1', 'a1', 'a2']);
+      expect([...wizard.selectedTransactionIds()].sort()).toEqual(['a1', 'h1']);
+      expect(rowOf('a2').isDuplicate).toBeTrue();
+      expect(wizard.duplicateChecks().map(c => c.transactionId)).toEqual(['a2']);
+      expect([...wizard.receiptRowIds()].sort()).withContext('every row is a receipt row').toEqual(['a1', 'a2', 'h1']);
+      expect(stepper.selectedIndex).toBe(2);
+      expect(mockImportService.tagVocabulary.calls.mostRecent().args[0].map(t => t.id)).toEqual(['h1', 'a1', 'a2']);
+    });
+
+    it('keeps an edit and an untick already made on a held row', async () => {
+      await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies'), receiptRow('h2', 'Harbour Extras')])));
+      wizard.onTransactionsUpdated(wizard.extractedTransactions().map(t =>
+        t.id === 'h1' ? { ...t, notes: 'typed on the card' } : { ...t, selected: false }
+      ));
+      wizard.onSelectionChanged(new Set(['h1']));
+      const [editedBefore, untickedBefore] = wizard.extractedTransactions();
+
+      handOver(scan([receiptRow('a1', 'Sakura Mart')]));
+
+      expect(wizard.extractedTransactions()[0]).withContext('the edited row, as the object it was').toBe(editedBefore);
+      expect(wizard.extractedTransactions()[1]).toBe(untickedBefore);
+      expect(rowOf('h1').notes).toBe('typed on the card');
+      expect(rowOf('h2').selected).toBeFalse();
+      expect([...wizard.selectedTransactionIds()].sort()).toEqual(['a1', 'h1']);
+    });
+
+    it('flags a new row that repeats one already held, by the within-batch pass, and leaves it unticked', async () => {
+      await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+      mockDuplicateService.findWithinBatchDuplicates.and.callFake(rows =>
+        rows.some(t => t.id === 'a1') ? [twin('a1', 'h1')] : []
+      );
+
+      handOver(scan(
+        [receiptRow('a1', 'Harbour Supplies'), receiptRow('a2', 'Sakura Mart')],
+        { duplicates: [twin('a2', 'a1')] }
+      ));
+
+      const [passRows, passChecks] = mockDuplicateService.findWithinBatchDuplicates.calls.mostRecent().args;
+      expect(passRows.map(t => t.id)).withContext('the pass reads every row').toEqual(['h1', 'a1', 'a2']);
+      expect(passChecks).withContext("an arrived within-batch verdict is the pass's to make again").toEqual([]);
+      expect(rowOf('a1')).toEqual(jasmine.objectContaining({ isDuplicate: true, selected: false, duplicateOf: undefined }));
+      expect(rowOf('a2').isDuplicate).toBeFalse();
+      expect(wizard.duplicateChecks()).toEqual([twin('a1', 'h1')]);
+      expect([...wizard.selectedTransactionIds()].sort()).toEqual(['a2', 'h1']);
+      expect(rowOf('h1').selected).toBeTrue();
+    });
+
+    it('leaves a verdict the reviewer overruled overruled', async () => {
+      await open(stateOf(scan(
+        [receiptRow('h1', 'Harbour Supplies'), receiptRow('h2', 'Harbour Supplies', { isDuplicate: true, selected: false })],
+        { duplicates: [twin('h2', 'h1')] }
+      )));
+      wizard.onTransactionsUpdated(wizard.extractedTransactions().map(t =>
+        t.id === 'h2' ? { ...t, isDuplicate: false, selected: true } : t
+      ));
+      wizard.onSelectionChanged(new Set(['h1', 'h2']));
+      mockDuplicateService.findWithinBatchDuplicates.and.returnValue([twin('h2', 'h1'), twin('a1', 'h1')]);
+
+      handOver(scan([receiptRow('a1', 'Harbour Supplies')]));
+
+      expect(rowOf('h2')).toEqual(jasmine.objectContaining({ isDuplicate: false, selected: true }));
+      expect(rowOf('a1').isDuplicate).toBeTrue();
+      expect([...wizard.selectedTransactionIds()].sort()).toEqual(['h1', 'h2']);
+    });
+
+    it('re-keys a new row whose id a held row carries, so each row answers for itself', async () => {
+      await open(stateOf(scan([receiptRow('import_1', 'Harbour Supplies')])));
+
+      handOver(scan([receiptRow('import_1', 'Sakura Mart')]));
+
+      expect(new Set(ids()).size).toBe(2);
+      expect(wizard.extractedTransactions().map(t => t.description)).toEqual(['Harbour Supplies', 'Sakura Mart']);
+      expect(wizard.selectedTransactionIds().size).toBe(2);
+    });
+
+    it("points each new row at its own photo, past the held one's", async () => {
+      await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+
+      handOver(scan([receiptRow('a1', 'Sakura Mart')]));
+
+      expect(wizard.extractedTransactions().map(t => t.imageMetadata?.imageIndex)).toEqual([0, 1]);
+      expect(wizard.extractedTransactions().map(t => t.imageMetadata?.receiptId)).toEqual([0, 1]);
+      expect(wizard.receiptsDetectedCount()).toBe(2);
+    });
+
+    const said: Record<'en' | 'ja' | 'tc', { one: string; two: string }> = {
+      en: {
+        one: 'Added 1 row from the new scan to this review',
+        two: 'Added 2 rows from the new scan to this review',
+      },
+      ja: {
+        one: '新しいスキャンの1件を確認中の一覧に追加しました',
+        two: '新しいスキャンの2件を確認中の一覧に追加しました',
+      },
+      tc: {
+        one: '已將新掃描的 1 筆加入此次檢閱',
+        two: '已將新掃描的 2 筆加入此次檢閱',
+      },
+    };
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`says once how many rows joined, in ${locale}`, async () => {
+        mockTranslationService.t.and.callFake(catalogTranslator(locale, { strict: true }));
+        await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+
+        handOver(scan([receiptRow('a1', 'Sakura Mart'), receiptRow('a2', 'Sakura Extras')]));
+
+        expect(notifications.info).toHaveBeenCalledOnceWith(said[locale].two);
+
+        notifications.info.calls.reset();
+        handOver(scan([receiptRow('b1', 'Third Stop')]));
+
+        expect(notifications.info).toHaveBeenCalledOnceWith(said[locale].one);
+        expect(notifications.success).not.toHaveBeenCalled();
+        expect(notifications.error).not.toHaveBeenCalled();
+      });
+    }
+
+    it('puts the joined result in the history entry, so a reload restores both scans', async () => {
+      const first = scan([receiptRow('h1', 'Harbour Supplies')]);
+      const second = scan([receiptRow('a1', 'Sakura Mart')], { fileSize: 40 });
+      await open({ ...stateOf(first), navigationId: 4 });
+
+      handOver(second);
+
+      const kept = keptForReload();
+      expect(kept?.transactions.map(t => t.id)).toEqual(['h1', 'a1']);
+      expect(kept?.transactions.map(t => t.imageMetadata?.imageIndex)).toEqual([0, 1]);
+      expect(kept?.sourceFiles?.map(f => f.name)).toEqual(['h1.png', 'a1.png']);
+      expect(kept?.fileName).toBe('2 images (h1.png, ...)');
+      expect(kept?.fileSize).toBe(140);
+      expect(kept?.multiImageMetadata).toEqual({ totalImages: 2 });
+      expect(history.state).toEqual(jasmine.objectContaining({
+        navigationId: 4, fromCamera: true, door: 'camera', multiImage: true,
+      }));
+    });
+
+    it('a reload of the joined entry opens on both scans', async () => {
+      await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+      handOver(scan([receiptRow('a1', 'Sakura Mart')]));
+      const entry = history.state as object;
+      wizardFixture.destroy();
+      notifications.info.calls.reset();
+
+      await open(entry);
+
+      expect(ids()).toEqual(['h1', 'a1']);
+      expect(wizard.sourceImagesCount()).toBe(2);
+      expect(notifications.info).not.toHaveBeenCalled();
+    });
+
+    for (const at of [0, 1, 3]) {
+      it(`moves to the review step from step ${at + 1}, once the next render has run`, async () => {
+        await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+        stepper.selectedIndex = at;
+
+        navigationId += 1;
+        lastNavigation.set({ id: navigationId, extras: { state: stateOf(scan([receiptRow('a1', 'Sakura Mart')])) } });
+        events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
+
+        expect(stepper.selectedIndex)
+          .withContext('not in the same task: a step unlocked by this hand-off takes the move only after a render')
+          .toBe(at);
+
+        wizardFixture.detectChanges();
+
+        expect(stepper.selectedIndex).toBe(2);
+      });
+    }
+
+    it('joins nothing when the same navigation is seen twice', async () => {
+      await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+      handOver(scan([receiptRow('a1', 'Sakura Mart')]));
+
+      events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
+      wizardFixture.detectChanges();
+
+      expect(ids()).toEqual(['h1', 'a1']);
+      expect(joinedNotices().length).toBe(1);
+    });
+
+    it('joins nothing for the navigation that built the wizard, whose review the history entry already gave it', async () => {
+      const first = scan([receiptRow('h1', 'Harbour Supplies')]);
+      currentNavigation.set({ id: 7 });
+      lastNavigation.set({ id: 7, extras: { state: stateOf(first) } });
+      history.replaceState(stateOf(first), '');
+      wizardFixture = TestBed.createComponent(ImportWizardComponent);
+      wizard = wizardFixture.componentInstance;
+      wizardFixture.detectChanges();
+      currentNavigation.set(null);
+
+      events$.next(new NavigationEnd(7, '/import/file', '/import/file'));
+      await settle();
+
+      expect(ids()).toEqual(['h1']);
+      expect(notifications.info).not.toHaveBeenCalled();
+    });
+
+    it('leaves the review alone when a navigation that carries no review ends', async () => {
+      await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+
+      navigationId += 1;
+      lastNavigation.set({ id: navigationId, extras: {} });
+      events$.next(new NavigationEnd(navigationId, '/import/file?source=share', '/import/file'));
+      navigationId += 1;
+      lastNavigation.set({ id: navigationId, extras: { state: { importResult: scan([receiptRow('x', 'Not handed over')]) } } });
+      events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
+      wizardFixture.detectChanges();
+
+      expect(ids()).toEqual(['h1']);
+      expect(notifications.info).not.toHaveBeenCalled();
+    });
+
+    it('stops listening once the wizard is destroyed', async () => {
+      await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+      wizardFixture.destroy();
+
+      navigationId += 1;
+      lastNavigation.set({ id: navigationId, extras: { state: stateOf(scan([receiptRow('a1', 'Sakura Mart')])) } });
+      events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
+
+      expect(ids()).toEqual(['h1']);
+      expect(notifications.info).not.toHaveBeenCalled();
+    });
+
+    it('takes a result handed to a wizard that holds no rows as a first hand-off, with no notice', async () => {
+      await open({}, 0);
+      expect(wizard.fromCamera).toBeFalse();
+      const arrived = scan(
+        [receiptRow('a1', 'Sakura Mart'), receiptRow('a2', 'Sakura again', { isDuplicate: true, selected: false })],
+        {
+          warnings: [{ type: 'parse_error', message: 'cut' }],
+          duplicates: [{ transactionId: 'a2', isDuplicate: true, matchType: 'exact', existingTransactionId: 'doc-1', confidence: 1 }],
+          multiImageMetadata: { totalImages: 2 },
+          diagnostics: { engine: 'cloud', provider: 'gemini', durationMs: 500 },
+        }
+      );
+
+      handOver(arrived, { door: 'form' });
+
+      expect(wizard.fromCamera).toBeTrue();
+      expect(wizard.extractedTransactions()).toEqual(arrived.transactions);
+      expect(wizard.duplicateChecks()).toEqual(arrived.duplicates);
+      expect([...wizard.selectedTransactionIds()]).toEqual(['a1']);
+      expect([...wizard.receiptRowIds()].sort()).toEqual(['a1', 'a2']);
+      expect(wizard.answerIncomplete()).toBeTrue();
+      expect(wizard.sourceImagesCount()).toBe(2);
+      expect(stepper.selectedIndex).toBe(2);
+      expect(notifications.info).not.toHaveBeenCalled();
+
+      await wizard.confirmImport();
+
+      const args = mockImportService.confirmImport.calls.mostRecent().args;
+      expect(args[1]).toBe('scan.png');
+      expect(args[5]).toEqual(arrived.sourceFiles);
+      expect(args[6]).toEqual({ door: 'form', engine: 'cloud', provider: 'gemini', durationMs: 500 });
+    });
+
+    it('joins a result handed over during a run when the run ends', async () => {
+      await open({}, 1);
+      const read = deferred<ImportResult>();
+      mockImportService.importFromFile.and.returnValue(read.promise);
+      wizard.selectedFiles.set([new File(['a,b'], 'rows.csv', { type: 'text/csv' })]);
+      const run = wizard.processFiles();
+
+      handOver(scan([receiptRow('a1', 'Sakura Mart')]));
+
+      expect(ids()).withContext('while the run reads').toEqual([]);
+      expect(notifications.info).not.toHaveBeenCalled();
+
+      read.resolve({ ...mockImportResult, transactions: mockTransactions.map(t => ({ ...t })) });
+      await run;
+      wizardFixture.detectChanges();
+
+      expect(ids()).toEqual(['txn1', 'txn2', 'a1']);
+      expect(joinedNotices().length).toBe(1);
+      expect([...wizard.selectedTransactionIds()].sort()).toEqual(['a1', 'txn1', 'txn2']);
+      expect(stepper.selectedIndex).toBe(2);
+    });
+
+    it('takes a result handed over during a run that read nothing as a first hand-off when the run ends', async () => {
+      await open({}, 1);
+      const read = deferred<ImportResult>();
+      mockImportService.importFromFile.and.returnValue(read.promise);
+      wizard.selectedFiles.set([new File(['a,b'], 'rows.csv', { type: 'text/csv' })]);
+      const run = wizard.processFiles();
+      handOver(scan([receiptRow('a1', 'Sakura Mart')]));
+
+      read.resolve({ ...mockImportResult, transactions: [] });
+      await run;
+      wizardFixture.detectChanges();
+
+      expect(ids()).toEqual(['a1']);
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(stepper.selectedIndex).toBe(2);
+    });
+
+    it('joins a result handed over during a confirm that never started when it ends, and a reload restores both', async () => {
+      await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+      const write = deferred<ImportHistory>();
+      mockImportService.confirmImport.and.returnValue(write.promise);
+      const confirm = wizard.confirmImport();
+
+      handOver(scan([receiptRow('a1', 'Sakura Mart')]));
+
+      expect(ids()).withContext('while the confirm writes').toEqual(['h1']);
+      expect(joinedNotices().length).toBe(0);
+
+      write.reject(new Error(IMPORT_NOT_STARTED));
+      await confirm;
+      wizardFixture.detectChanges();
+
+      expect(ids()).toEqual(['h1', 'a1']);
+      expect(joinedNotices().length).toBe(1);
+      expect(keptForReload()?.transactions.map(t => t.id)).toEqual(['h1', 'a1']);
+      expect(stepper.selectedIndex).toBe(2);
+    });
+
+    it('stays for a result handed over during a confirm that wrote every row, and opens it as a review of its own', async () => {
+      await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+      const write = deferred<ImportHistory>();
+      mockImportService.confirmImport.and.returnValue(write.promise);
+      const confirm = wizard.confirmImport();
+      const arrived = scan([receiptRow('a1', 'Sakura Mart')]);
+      handOver(arrived);
+
+      write.resolve(completed({ successCount: 1, transactionCount: 1 }));
+      await confirm;
+      wizardFixture.detectChanges();
+
+      expect(mockRouter.navigate).withContext('the wizard does not leave a scan unseen').not.toHaveBeenCalled();
+      expect(ids()).toEqual(['a1']);
+      expect(joinedNotices().length).toBe(0);
+      expect(stepper.selectedIndex).toBe(2);
+
+      mockImportService.confirmImport.and.resolveTo(completed({ successCount: 1, transactionCount: 1 }));
+      await wizard.confirmImport();
+
+      const args = mockImportService.confirmImport.calls.mostRecent().args;
+      expect(args[0].map(t => t.id)).toEqual(['a1']);
+      expect(args[5]).toEqual(arrived.sourceFiles);
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/transactions'], jasmine.any(Object));
+    });
+
+    it('after a partial import, puts the arrived result alone in the history entry, as its door handed it over', async () => {
+      await open(stateOf(scan([receiptRow('import_1', 'Harbour Supplies'), receiptRow('import_2', 'Harbour Extras')])));
+      mockImportService.confirmImport.and.resolveTo(completed({
+        successCount: 1, errorCount: 1, status: 'partial',
+        errors: [{ message: 'refused', transactionId: 'import_2' }],
+      }));
+      await wizard.confirmImport();
+      wizardFixture.detectChanges();
+      expect(ids()).withContext('the failed row is re-offered').toEqual(['import_2']);
+      expect(keptForReload()).withContext('consumed before the write').toBeUndefined();
+      const arrived = scan([receiptRow('import_2', 'Sakura Mart')]);
+
+      handOver(arrived, { door: 'form' });
+
+      expect(wizard.extractedTransactions().map(t => t.description)).toEqual(['Harbour Extras', 'Sakura Mart']);
+      expect(new Set(ids()).size).toBe(2);
+      expect(joinedNotices().length).toBe(1);
+      const kept = keptForReload();
+      expect(kept?.transactions.map(t => t.id)).withContext('the id its door gave it').toEqual(['import_2']);
+      expect(kept?.transactions.map(t => t.description)).toEqual(['Sakura Mart']);
+      expect(kept?.transactions[0].imageMetadata?.imageIndex).toBe(0);
+      expect(kept?.sourceFiles?.map(f => f.name)).toEqual(['import_2.png']);
+      expect(history.state).toEqual(jasmine.objectContaining({ fromCamera: true, door: 'form', multiImage: false }));
+    });
+
+    it("confirms both scans' rows and photos as one batch, under the first scan's door and diagnostics", async () => {
+      const first = scan([receiptRow('h1', 'Harbour Supplies')], {
+        fileName: 'first.png', fileSize: 300,
+        diagnostics: { engine: 'native', provider: null, durationMs: 120 },
+      });
+      const second = scan([receiptRow('a1', 'Sakura Mart'), receiptRow('a2', 'Sakura Extras')], {
+        fileName: 'second.png', fileSize: 45,
+        diagnostics: { engine: 'cloud', provider: 'gemini', durationMs: 900 },
+      });
+      await open(stateOf(first, { door: 'form' }));
+      handOver(second, { door: 'camera' });
+      mockImportService.confirmImport.and.resolveTo(completed({ successCount: 3, transactionCount: 3 }));
+
+      await wizard.confirmImport();
+
+      const args = mockImportService.confirmImport.calls.mostRecent().args;
+      expect(args[0].map(t => t.id)).toEqual(['h1', 'a1', 'a2']);
+      expect(args[1]).toBe('2 images (h1.png, ...)');
+      expect(args[2]).toBe(345);
+      expect(args[3]).toBe('image');
+      expect(args[4]).toBe('receipt_image');
+      expect(args[5]).toEqual([...first.sourceFiles!, ...second.sourceFiles!]);
+      expect(args[6]).toEqual({ door: 'form', engine: 'native', durationMs: 120 });
+      expect(analytics.trackReceiptConfirm).toHaveBeenCalledTimes(1);
+    });
+
+    it("counts the arrived rows as a batch of their own, so the record's kind follows the rows", async () => {
+      await open({}, 1);
+      mockImportService.importFromFile.and.resolveTo({
+        ...mockImportResult, transactions: [{ ...mockTransactions[0] }],
+      });
+      wizard.selectedFiles.set([new File(['a,b'], 'rows.csv', { type: 'text/csv' })]);
+      await wizard.processFiles();
+
+      handOver(scan([receiptRow('a1', 'Sakura Mart'), receiptRow('a2', 'Sakura Extras')]));
+      expect([...wizard.receiptRowIds()].sort()).withContext('a CSV row owes no date answer').toEqual(['a1', 'a2']);
+      await wizard.confirmImport();
+
+      const args = mockImportService.confirmImport.calls.mostRecent().args;
+      expect(args[3]).toBe('image');
+      expect(args[4]).toBe('receipt_image');
+      expect(args[1]).withContext('one photo among the files: the held name stays').toBe('rows.csv');
+      expect(args[5]?.map(f => f.name)).toEqual(['a1.png']);
+    });
+
+    it('keeps the photos and rows a wizard read itself, and confirms them with the scan under its own door', async () => {
+      const ownA = new File(['aa'], 'own-a.png', { type: 'image/png' });
+      const ownB = new File(['bbb'], 'own-b.png', { type: 'image/png' });
+      const ownDiagnostics = { engine: 'cloud' as const, provider: 'openai' as const, durationMs: 700 };
+      mockImportService.importFromMultipleImages.and.resolveTo({
+        ...mockImportResult, source: 'image', fileType: 'receipt_image',
+        transactions: [
+          receiptRow('o1', 'Own first', { imageMetadata: { imageIndex: 0, imageId: 'image_0', confidenceScore: 0.9, receiptId: 0 } }),
+          receiptRow('o2', 'Own second', { imageMetadata: { imageIndex: 1, imageId: 'image_1', confidenceScore: 0.9, receiptId: 1 } }),
+        ],
+        warnings: [{ type: 'parse_error', message: 'cut' }],
+        diagnostics: ownDiagnostics,
+      });
+      await open({}, 1);
+      wizard.selectedFiles.set([ownA, ownB]);
+      await wizard.processFiles();
+      expect(wizard.fromCamera).toBeFalse();
+      const arrived = scan([receiptRow('a1', 'Sakura Mart')], {
+        fileSize: 40, diagnostics: { engine: 'native', provider: null, durationMs: 90 },
+      });
+
+      handOver(arrived);
+
+      expect(ids()).toEqual(['o1', 'o2', 'a1']);
+      expect(wizard.extractedTransactions().map(t => t.imageMetadata?.imageIndex)).toEqual([0, 1, 2]);
+      expect(wizard.extractedTransactions().map(t => t.imageMetadata?.receiptId)).toEqual([0, 1, 2]);
+      expect(wizard.selectedFiles()).withContext("the wizard's own selection").toEqual([ownA, ownB]);
+      expect(wizard.answerIncomplete()).withContext("the held run's notice stands").toBeTrue();
+      expect(wizard.sourceImagesCount()).toBe(3);
+      expect(wizard.fromCamera).toBeTrue();
+      expect(joinedNotices().length).toBe(1);
+      expect(keptForReload()?.transactions.map(t => t.id)).toEqual(['o1', 'o2', 'a1']);
+      expect(history.state).toEqual(jasmine.objectContaining({ door: 'wizard', multiImage: true }));
+
+      mockImportService.confirmImport.and.resolveTo(completed({ successCount: 3, transactionCount: 3 }));
+      await wizard.confirmImport();
+
+      const args = mockImportService.confirmImport.calls.mostRecent().args;
+      expect(args[0].map(t => t.id)).toEqual(['o1', 'o2', 'a1']);
+      expect(args[1]).toBe('3 images (own-a.png, ...)');
+      expect(args[2]).toBe(ownA.size + ownB.size + 40);
+      expect(args[5]).toEqual([ownA, ownB, ...arrived.sourceFiles!]);
+      expect(args[6]).toEqual({ door: 'wizard', ...ownDiagnostics });
+    });
+
+    it("shows the warnings of both results, and counts both results' photos", async () => {
+      await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')], {
+        warnings: [{ type: 'pages_truncated', read: 3, total: 9 }],
+      })));
+      expect(wizard.answerIncomplete()).toBeFalse();
+      expect(wizard.hasMultiImageData()).toBeFalse();
+
+      handOver(scan([receiptRow('a1', 'Sakura Mart')], {
+        warnings: [{ type: 'parse_error', message: 'cut' }],
+        sourceFiles: [photo('a.png'), photo('b.png')],
+        multiImageMetadata: { totalImages: 2 },
+      }));
+
+      expect(wizard.answerIncomplete()).toBeTrue();
+      expect(wizard.pagesTruncated()).toEqual(jasmine.objectContaining({ read: 3, total: 9 }));
+      expect(wizard.multiImageMetadata()).toEqual({ totalImages: 3 });
+      expect(wizard.hasMultiImageData()).toBeTrue();
+      expect(wizard.isMultiImage).toBeTrue();
+    });
+
+    it('holds a result handed over before the first review reached the step, and joins it once it has', async () => {
+      history.replaceState(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])), '');
+      wizardFixture = TestBed.createComponent(ImportWizardComponent);
+      wizard = wizardFixture.componentInstance;
+      wizardFixture.detectChanges();
+      stepper = { selectedIndex: 0 };
+      wizard.stepper = stepper as unknown as MatStepper;
+
+      handOver(scan([receiptRow('a1', 'Sakura Mart')]));
+      expect(ids()).toEqual([]);
+
+      await settle();
+
+      expect(ids()).toEqual(['h1', 'a1']);
+      expect(joinedNotices().length).toBe(1);
     });
   });
 
