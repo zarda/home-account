@@ -224,7 +224,11 @@ describe('ImportWizardComponent', () => {
 
     mockSnackBar = jasmine.createSpyObj('MatSnackBar', ['open']);
     mockAnnouncer = jasmine.createSpyObj('AnnouncerService', ['announce']);
-    mockRouter = jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY });
+    mockRouter = jasmine.createSpyObj('Router', ['navigate'], {
+      events: EMPTY,
+      currentNavigation: signal(null),
+      lastSuccessfulNavigation: signal(null)
+    });
     mockRouter.navigate.and.resolveTo(true);
     mockDuplicateService = jasmine.createSpyObj('DuplicateDetectionService', [
       'findWithinBatchDuplicates',

@@ -2713,6 +2713,7 @@ describe('TransactionFormComponent', () => {
         );
         expect(dialogRef.close).toHaveBeenCalledWith(false);
         expect(router.navigate).toHaveBeenCalledWith(['/import/file'], {
+          onSameUrlNavigation: 'reload',
           state: { importResult, fromCamera: true, door: 'form', multiImage: false },
         });
       });

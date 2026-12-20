@@ -326,7 +326,10 @@ describe('CameraCaptureComponent', () => {
       await component.processImage();
       expect(strategyService.processMultipleImages).toHaveBeenCalled();
       expect(strategyService.processReceipt).not.toHaveBeenCalled();
-      expect(router.navigate).toHaveBeenCalledWith(['/import/file'], jasmine.any(Object));
+      expect(router.navigate).toHaveBeenCalledWith(
+        ['/import/file'],
+        jasmine.objectContaining({ onSameUrlNavigation: 'reload' })
+      );
     });
 
     it('hands the strategy result to the shared converter and carries its rows, marks included, to review', async () => {
