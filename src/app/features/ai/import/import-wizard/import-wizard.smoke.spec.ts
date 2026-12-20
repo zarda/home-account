@@ -4465,6 +4465,112 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   );
 
   it(
+    "a second camera hand-off to the wizard already open ends with both receipts' rows on the review and one notice",
+    async () => {
+      stubReceiptSeams();
+      history.replaceState({}, '');
+
+      const scanOf = (description: string, amount: number, photoName: string): ImportResult => ({
+        source: 'image',
+        fileType: 'receipt_image',
+        fileName: photoName,
+        fileSize: 3,
+        confidence: 0.9,
+        warnings: [],
+        duplicates: [],
+        sourceFiles: [new File([new Uint8Array([1, 2, 3])], photoName, { type: 'image/png' })],
+        transactions: [
+          {
+            id: 'import_1',
+            description,
+            amount,
+            currency: 'USD',
+            date: new Date(),
+            type: 'expense',
+            suggestedCategoryId: 'other_expense',
+            categoryConfidence: 0.9,
+            isDuplicate: false,
+            selected: true,
+            imageMetadata: { imageIndex: 0, imageId: 'image_0', confidenceScore: 0.9, receiptId: 0 }
+          }
+        ],
+        multiImageMetadata: { totalImages: 1 }
+      });
+      const handOff = (importResult: ImportResult) =>
+        router.navigate(['/import/file'], {
+          onSameUrlNavigation: 'reload',
+          state: { importResult, fromCamera: true, door: 'camera', multiImage: false }
+        });
+
+      const router = TestBed.inject(Router);
+      router.resetConfig([{ path: 'import/file', component: ImportWizardComponent }]);
+      const translation = TestBed.inject(TranslationService);
+      const harness = await RouterTestingHarness.create();
+      const host = harness.fixture.nativeElement as HTMLElement;
+      const held = (): number =>
+        (harness.routeDebugElement?.componentInstance as ImportWizardComponent | undefined)
+          ?.extractedTransactions().length ?? 0;
+      const settle = async (rows: number): Promise<void> => {
+        const deadline = Date.now() + 10000;
+        while (held() !== rows) {
+          if (Date.now() > deadline) {
+            throw new Error(`the review never held ${rows} rows: it holds ${held()}`);
+          }
+          await new Promise(resolve => setTimeout(resolve, 50));
+          harness.detectChanges();
+        }
+        harness.detectChanges();
+      };
+
+      history.replaceState(
+        {
+          importResult: scanOf('Harbour Supplies', 12.5, 'first-scan.png'),
+          fromCamera: true,
+          door: 'camera',
+          multiImage: false
+        },
+        ''
+      );
+      await harness.navigateByUrl('/import/file');
+      const wizard: ImportWizardComponent = harness.routeDebugElement?.componentInstance;
+      expect(wizard).toEqual(jasmine.any(ImportWizardComponent));
+      await settle(1);
+      expect(wizard.stepper.selectedIndex).toBe(2);
+
+      expect(await handOff(scanOf('Sakura Mart', 8.25, 'second-scan.png')))
+        .withContext('the navigation to the page already shown runs')
+        .toBeTrue();
+      await settle(2);
+
+      expect(harness.routeDebugElement?.componentInstance).withContext('the same wizard').toBe(wizard);
+      expect(wizard.stepper.selectedIndex).toBe(2);
+      const text = host.textContent ?? '';
+      expect(text).toContain('Harbour Supplies');
+      expect(text).toContain('Sakura Mart');
+      const rows = wizard.extractedTransactions();
+      expect(new Set(rows.map(row => row.id)).size).withContext('two rows, two ids').toBe(2);
+      expect(rows.map(row => row.selected)).toEqual([true, true]);
+      expect(rows.map(row => row.imageMetadata?.imageIndex)).toEqual([0, 1]);
+
+      const notices = document.querySelectorAll('.snackbar-info');
+      expect(notices.length).withContext('one notice for one joined scan').toBe(1);
+      expect(notices[0]?.textContent ?? '').toContain(translation.t('import.scanJoined', { count: 1 }));
+      const restored = (history.state as { importResult?: ImportResult }).importResult;
+      expect(restored?.transactions.map(row => row.description))
+        .withContext('a reload restores both scans')
+        .toEqual(['Harbour Supplies', 'Sakura Mart']);
+      expect(restored?.sourceFiles?.map(file => file.name)).toEqual(['first-scan.png', 'second-scan.png']);
+
+      TestBed.inject(MatSnackBar).dismiss();
+      history.replaceState({}, '');
+      harness.fixture.destroy();
+      await new Promise(resolve => setTimeout(resolve, 300));
+      document.querySelector('.cdk-overlay-container')?.remove();
+    },
+    30000
+  );
+
+  it(
     "says a lost share and takes the worker's flags off the URL",
     async () => {
       stubReceiptSeams();
