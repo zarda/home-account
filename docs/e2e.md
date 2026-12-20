@@ -114,11 +114,12 @@ goal's names, 127 to remove a member by keys, 132 to walk it, 168 to
 read its switcher's width, 182 to read it on a client that shut down, and
 185 to read its lines offline.
 
-**The iPhone simulator: device journeys D1 to D4.** The same two back ends,
+**The iPhone simulator: device journeys D1 to D6.** The same two back ends,
 driven from an iPhone 17 simulator on iOS 26.2 rather than a desktop
-browser: D1 to D3
-in Mobile Safari against the emulators, and D4 in the native build, which
-signs in to production and runs only on the owner's go-ahead
+browser: D1 to D3 and D5
+in Mobile Safari against the emulators, and D4 and D6 in the native build,
+which signs in to production and runs only on the owner's go-ahead, D6
+saving nothing
 ([Device journeys](#device-journeys)).
 
 **Journeys 58 to 67 are superseded** by 68 to 78 and are not run. They drove
@@ -689,8 +690,10 @@ still cost the account a real provider call, two not even that, one leaves a
 notification standing in the operating system rather than anything on the
 account, and two leave a file on disk — what an import journey, a raised
 notification or an export leaves behind is worth stating rather than leaving
-to be inferred. One more, device journeys D1 to D3, writes only into the
-emulators, and is listed for what it leaves on the simulator.
+to be inferred. One more, device journeys D1 to D3 and D5, writes only into
+the emulators, and is listed for what it leaves on the simulator. And
+device journey D6, in the native build signed in to production, saves
+nothing, and is listed for what its two scans leave.
 
 | Action | What it writes | How it is put back |
 |---|---|---|
@@ -710,7 +713,8 @@ emulators, and is listed for what it leaves on the simulator.
 | Draining a receipt captured offline (journey 36) | One provider call under the account's own key, one transaction document, one storage object under that document's id, one queue record that reaches `completed`, and — for an expense row — the `spent` of any budget on its category: the drain's `addTransaction` recomputes `spent` and `spentPeriod` on every active budget on the row's category and stamps its `updatedAt` | The row deleted through the list, which, once its Undo window has run out or the page has been left by the app's own navigation, removes its receipt object with it and recomputes the budget; the list count read back after that; the completed queue entry cleared from the AI settings page. The delete's recompute writes `spent` and `spentPeriod` afresh and stamps `updatedAt` with the time of the delete, so `spent` reads as it did before only where it was current before the run; those stamps, and such a refreshed figure, are what a run leaves changed |
 | Scanning the device-only refund slips in the iOS simulator, signed in to production (#464's on-device check, [ADR 0162](ADR/0162-a-refund-read-on-the-device-is-filed-as-income-and-the-review-asks-about-it.md)) | No document while a scan reads something: `refund.png`, `refund-tender.png` and `jp.png` ([model-probe/README.md](model-probe/README.md)) each go through the camera dialog's library picker and stop on the review card. When analytics consent is on, one `receipt_import` event per scan. A scan that reads nothing writes one failed Import History record, door `camera`. A native read under the strategy's usable floor (`USABLE_CONFIDENCE`, 0.4, `ai-strategy.service.ts`) may make one cloud request under the account's own key. The form's Scan Receipt is not driven: its only file input carries `capture="environment"`, which on the simulator opens a camera with no scene to shoot, so no fixture reaches it and the run takes no shot there. The in-form refund is covered by `transaction-form.component.spec.ts`, `transaction-form.smoke.spec.ts` and journey 79's step 7 | Nothing is confirmed or saved: each review card is left by **Cancel**. `/import/history` is read before the first scan and after the last, and any new failed record is reported: the user deletes it by its own **Delete** — the run does not — and the list is read back without it. The events and the provider requests cannot be recalled |
 | Driving the Home Screen widget in the iOS simulator, signed in to production (#441's session, [ADR 0183](ADR/0183-the-widget-reaches-the-lock-screen-opens-the-dashboard-names-itself-in-the-devices-language-and-follows-the-accounts-language-currency-and-hidden-cards.md); [widget.md](widget.md#the-run-on-record) holds the record) | Three writes to the account's user document, each through the app's own control, and state on the device alone. **W1**, `preferences.enableAppLock`: a PIN made up for the session and set on this device, where it lives and never reaches the account, then *Require a PIN* switched on, so that the widget's locked sentence and a tap through the lock can be driven; the relock timeout is read and never written. **W2**, `preferences.dashboardLayout`: Budget Progress hidden from its card menu and Upcoming Bills from the editor in Settings, so that the widget file's hidden set can be read; the editor writes the whole order on any change. **W3**, `preferences.language`, only as a fallback when the device's language does not reach the web view: it did on 2026-10-22, and the write was not made. On the device alone: the widgets placed on the Home Screen and the Lock Screen, the App Group's snapshot file, the simulator's language and region (`AppleLanguages` and `AppleLocale`, each change followed by a reboot), the software keyboard's preference where a step needs it, and the app reinstalled over the top, never uninstalled, which would sign the account out. Opening the dashboard runs the account's normal catch-up and snapshot writes, as every open does. Never: the base currency, the relock timeout, a sign-out by the run, or a real credential, password or provider key typed by the run (W1's made-up PIN is the one value typed, and it stays on the device) | Each read before the first write, put back, and read again. W1: the lock state read first (off, with no PIN on this device, on 2026-10-22): *Remove PIN*, which turns the lock off, then *Require a PIN* read off, the PIN gone, and the widget's file back on its figures once the dashboard repaints. W2: the arrangement read first, put back with the editor's own switches and not with **Reset**, which would also bring back a card the account hides (AI Insights, on 2026-10-22), then the dashboard repainted and the file read back with `hidden []`. What stays: the editor writes the whole order on any change, so a layout that was absent may now hold the default order explicitly, the arrangement shown unchanged. A scroll that starts on a drag handle moves the card, as it did once on 2026-10-22, when it was moved back at once: scroll from the right edge, clear of the handles. W3: the value read first, written back and read back. The device's languages written back from the values read first, a reboot, and read back; the keyboard preference the same; the widgets removed from both screens; the app left installed, built from a clean tree. The shots stay out of the repository ([Evidence](#evidence)), and `ios/` is checked after every build and left as it was |
-| Device journeys D1 to D3, in Mobile Safari on the iPhone simulator against the emulators ([Device journeys](#device-journeys)) | Nothing on a real account: every write lands in the emulators — D3's undo window of 2 minutes, `preferences.undoWindowSeconds` 120, and its delete of the row `ovf-001`, seeded by `seed-audit.mjs` — and goes with them. On the simulator: Safari's site data for `http://localhost:4300`, which holds emulator tokens only, and three screenshots, `photo-1` to `photo-3`, added to the photo library for D1's pick. Never a production sign-in: Alex signs in through the Auth emulator's own account chooser | The [teardown](#teardown), the origin cleared on the simulator too, by Safari's *Clear History and Website Data* in the simulator's Settings, since no Web Inspector runs check 8's script there: Safari terminated on the simulator, the 4300 server and the emulators stopped, the sessions file and the logs deleted, and the ports check printing nothing. What stays: the three photos in the simulator's photo library; and from the run of 2026-11-26, Safari's site data for localhost, which that run did not clear ([The runs on record](#the-runs-on-record)) |
+| Device journeys D1 to D3 and D5, in Mobile Safari on the iPhone simulator against the emulators ([Device journeys](#device-journeys)) | Nothing on a real account: every write lands in the emulators — D3's undo window of 2 minutes, `preferences.undoWindowSeconds` 120, and its delete of the row `ovf-001`, seeded by `seed-audit.mjs`, and D5's text size, `preferences.fontScale` 1.3, removed after its reading — and goes with them. On the simulator: Safari's site data for `http://localhost:4300`, which holds emulator tokens only, and three screenshots, `photo-1` to `photo-3`, added to the photo library for D1's pick. Never a production sign-in: Alex signs in through the Auth emulator's own account chooser | The [teardown](#teardown), the origin cleared on the simulator too, by Safari's *Clear History and Website Data* in the simulator's Settings, since no Web Inspector runs check 8's script there: Safari terminated on the simulator, the 4300 server and the emulators stopped, the sessions file and the logs deleted, and the ports check printing nothing. What stays: the three photos in the simulator's photo library; and from the run of 2026-11-26, Safari's site data for localhost, which that run did not clear ([The runs on record](#the-runs-on-record)) |
+| Device journey D6, in the native build on the iPhone simulator, signed in to production (**only on the owner's go-ahead**, read-only; [Device journeys](#device-journeys), and the record under [The runs on record](#the-runs-on-record)) | No document: the rule dialog is opened, typed into and left by *Cancel*, and two receipt scans through the camera dialog's library picker, read on the device, each stop on the review step, the second joining the first's review; neither is continued and nothing is imported. When usage statistics are on — always, in the account's plan — the analytics events the two scans send, as *Scanning the device-only refund slips* above. Never a credential typed by the run or a sign-out by it | Nothing to put back, and read as such: the dashboard's totals the same before and after, the Recurring tab's rules as they were, the review left by the bottom bar's *Dashboard* without **Continue**. The build's `Package.resolved` reverted. What stays: the scans' analytics events, which cannot be recalled; whether a scan made a cloud request, which only a network log could show; and the receipts picked, in the simulator's photo library |
 | Device journey D4, in the native build on the iPhone simulator, signed in to production (**only on the owner's go-ahead**; [Device journeys](#device-journeys), and the record under [The runs on record](#the-runs-on-record)) | Through the app's own controls, on the account the owner signs in: *Send reminders* switched on (`preferences.enableReminders`), with the simulator's permission to notify allowed; one monthly rule, *D4 device run test*, an expense of NT$1 in Food & Drinks starting the day after next with a reminder one day before, which books one local notification for 09:00 the next morning: from 2026-11-28 on 2026-11-26, and from 2026-11-29 for the second morning, set up on 2026-11-27; `preferences.language`, switched in Settings before 09:00 (step 4), which books the pending notification again in the new language, and to ja and then tc for a scan in each (step 6), not made on 2026-11-27, the morning half having begun at 09:53; one row added for the notice's read, *D4 device run test row*, NT$1, so no real row is at risk, deleted from the list, brought back by **Undo** inside the 10-second window, and deleted again for good, and — for an expense row — the `spent` of any budget on its category: its add and its final delete each recompute `spent` and `spentPeriod` on every active budget on the row's category and stamp its `updatedAt`, while the delete undone inside the window was never made and writes nothing; and receipt scans through the camera dialog's library picker, each stopped on its review card: `refund.png` and the `jp` receipt in English, and one in each of ja and tc, not made on 2026-11-27; and on 2026-11-27, between the two in English, a third start, of the `jp` receipt from **+** → **Scan Receipt** while the wizard held the first's result, whose dialog closed with no card of its own ([the ledger's F40](ui-audit/ledger-2026-11.md#f40-a-second-scan-while-the-wizard-holds-an-earlier-ones-result-shows-the-earlier-row)). When usage statistics are on — always, in the account's plan — the scans' analytics events, one `settings_change` event (`setting` `language`) for each language switch and its put-back, and one `transaction_add` event for the extra row. On the device alone, in the web view's `localStorage`: `home-account.reminders.sent.<uid>`, the log of each reminder booked or raised, and `home-account.reminders.language.<uid>`, the language the pending ones were booked in, each written as a reminder is booked and again at a language switch's re-booking. Not written: the undo window, read at 10 seconds and left. Never a credential typed by the run or a sign-out by it | Each read before the first write, put back, and read again. The extra row deleted for good after **Undo**, and the list's count and the month's expenses read as they were before it was added; the final delete's recompute writes `spent` and `spentPeriod` afresh and stamps `updatedAt` with the time of the delete, so `spent` reads as it did before only where it was current before the run. The rule deleted through its own menu before its first posting date, the confirm dialog naming it and the notice reading *Recurring transaction deleted*, and Recurring read back with only the account's own rules. *Send reminders* switched off and read off. The language written back to the value read first, and read back; on 2026-11-27 it never left English. The scans: neither review card was continued, nothing was imported, and Import History, read on Your Data before the first scan and after the last, unchanged, with no failed record. The build's `ios/App/App/Info.plist` and `Package.resolved` reverted, and the app terminated. The second morning's rule and *Send reminders*, written again on 2026-11-27 at 10:05, were put back the same way at 11:23 that morning, the read given up: the rule deleted before its first posting date, *Send reminders* off, each read back, the language never switched ([The runs on record](#the-runs-on-record)). What stays: the budget stamps of the extra row's add and final delete, and such a refreshed figure, on any active budget on its category; the analytics events, the scans', the third start's where it sent one, the language switches' and the extra row's, which cannot be recalled; whether a scan made a cloud request, which only a network log could show (none was observed, and the scans carried the *Native Vision OCR* badge); and on the simulator, `refund.png` added to the photo library once more, the delivered notification, consumed by its tap, the permission to notify, which is not among what was put back, and the web view's two reminder keys: switching *Send reminders* off cancels what is still pending and drops its entries from the log, while a reminder that fired keeps its entry until it is sixty days old, and the booked language stays until the account is erased on this device |
 | Importing a scanned receipt (journeys 46 and 50) | Everything *Scanning a receipt* writes, then at **Import**: one transaction document, one storage object under its id, one import-history record naming it, the `spent` of any budget on its category, and the category memory's entry for the receipt's merchant — with the tag memory's beside it where the row was offered a tag | Three restores, each confirmed by a read: the row deleted through the list, which, once its Undo window has run out, removes its receipt object with it and recomputes the budget, and a search for its description then read back empty; the import-history record the Import wrote deleted on `/import/history` by its own **Delete**, and the list read back without it; and every memory entry the Import added or changed — the category memory's for the merchant, and the tag memory's where one was written — through the two memory services, reached from the wizard before the Import. An entry the Import added is removed with `forget(merchantKey)`, and a server read (`exportAll()`) finds the key gone. An entry the merchant already had is put back with `restore(entry)` from a server read taken before the Import — the category memory's `categoryId`, `sampleDescription` and `count`, the tag memory's `tags`, `suppressed`, `sampleDescription` and `count` — and a second server read finds each of those fields as it was first read. Its `updatedAt` is not put back: the write stamps it with the time of the restore. Nor are a budget's fields: the delete's recompute writes `spent` and `spentPeriod` afresh on every active budget on the row's category and stamps its `updatedAt` with the time of the delete, so `spent` reads as it did before only where it was current before the run. Those stamps, and such a refreshed figure, are what a run leaves changed. Journey 46 has both scripts |
 | Importing the two-row CSV on `/data` (journey 53) | Two transaction documents, and the `spent` of any budget on the expense row's category: the door writes the rows without a recompute each, then recomputes `spent` and `spentPeriod` once on every active budget on that category and stamps its `updatedAt`; the income row moves no budget. No provider call, no import record and no memory | Both deleted through the list, and, once the second one's Undo window has run out or the page has been left by the app's own navigation, a search for `e2e-53` read back empty. Deleting the expense row recomputes the same budgets, writing `spent` and `spentPeriod` afresh and stamping `updatedAt` with the time of the delete, so `spent` reads as it did before only where it was current before the run; those stamps, and such a refreshed figure, are what a run leaves changed |
@@ -21632,13 +21636,14 @@ one page are the journey's.
 
 ## Device journeys
 
-Four journeys driven on the iPhone simulator, an iPhone 17 on iOS 26.2, for
+Six journeys driven on the iPhone simulator, an iPhone 17 on iOS 26.2, for
 what only WebKit on a phone shows: a finger's drag and tap in the upload
-list, a notice above a phone's tab bar, and, in the native build, a local
-notification, its tap and the on-device reader. They are lettered rather
-than numbered.
+list, a notice above a phone's tab bar, a dialog over the software
+keyboard, and, in the native build, a local notification, its tap, the
+on-device reader and a second scan handed to an open review. They are
+lettered rather than numbered.
 
-**D1 to D3, Mobile Safari against the emulators.** The emulators and
+**D1 to D3 and D5, Mobile Safari against the emulators.** The emulators and
 `npm run start:emulators` as for any emulator journey
 ([Pre-flight](#pre-flight)), with the one more seed D3 names for its row,
 and Safari on the simulator opening
@@ -21646,7 +21651,9 @@ and Safari on the simulator opening
 real read or written. Alex signs in through the Auth emulator's own account
 chooser. Each time the address is opened on the simulator from outside
 Safari, Safari opens a tab of its own, so other tabs of the same origin and
-account may stand open beside the page; D3 says what they did. They end
+account may stand open beside the page; D3 says what they did. On the
+account chooser a first tap may only highlight the row; a tap on the
+name's own text goes through. They end
 with the [teardown](#teardown). No Web Inspector runs check 8's script on
 the simulator, so its origin is cleared there by Safari's *Clear History
 and Website Data* in the simulator's Settings.
@@ -21660,6 +21667,13 @@ account the owner signs in, and each of its writes is listed in
 days, or more where a missed reading is set up again for the next morning:
 a reminder for 09:00 is booked the day before.
 
+**D6, the native build, on production, read-only.** The same build, on the
+owner's go-ahead, on the account the simulator's app is already signed in
+to; where it is signed in to none, D6 is recorded as not run, since the run
+types no credential. It saves, confirms, imports and deletes nothing: a
+dialog is opened, typed into and cancelled, and each scan stops on its
+review card.
+
 **How a step is driven.** By finger: taps, long presses and touch paths, in
 the simulator's device points. A shot is the evidence: a step's reading is
 what its shot shows, beside, in D4, what the app's console logs from a
@@ -21669,7 +21683,8 @@ relaunch, and, in D3, the emulators read over REST from a shell, as
 **What cannot be read there.** No Web Inspector is attached: no
 `document.activeElement`, and no pending request's body. Where focus lands
 is read only as the indicator a shot shows, so a row that takes focus and
-draws none is not read at all. Nor iOS 15: this Mac runs only the iOS 26.2
+draws none is not read at all. Nor which element scrolled, nor which state
+tints a row: a hover kept from a tap and a focus look alike in a shot. Nor iOS 15: this Mac runs only the iOS 26.2
 runtime (15.5 is listed unavailable), so the iOS 15 gaps wait on the floor
 #559 asks the owner to settle.
 
@@ -21818,10 +21833,13 @@ the morning half reads it, and builds nothing.
    app's console for `LocalNotifications` `getPending`. **Pass:** one
    notification, at 09:00 local the next morning, its body *D4 device run
    test is due in 1 day*, its `extra.route` `/dashboard?bill=<the rule's
-   id>`. With the keyboard up in the rule dialog, the dialog's title draws
-   under the status bar and the Dynamic Island
-   ([the ledger's F37](ui-audit/ledger-2026-11.md#f37-in-the-native-app-the-rule-dialogs-title-draws-under-the-status-bar-and-the-dynamic-island-while-the-keyboard-is-up)).
-   Shot: `d4-dialog-title-under-island.png`.
+   id>`. On 2026-11-26, with the keyboard up in the rule dialog, the
+   dialog's title drew under the status bar and the Dynamic Island
+   ([the ledger's F37](ui-audit/ledger-2026-11.md#f37-in-the-native-app-the-rule-dialogs-title-draws-under-the-status-bar-and-the-dynamic-island-while-the-keyboard-is-up));
+   shot: `d4-dialog-title-under-island.png`. Since
+   [ADR 0263](ADR/0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md)
+   a dialog follows the visual viewport, and D6's step 4 reads the title
+   below the status bar.
 3. **The notice in the app's web view.** At the phone's width and the
    account's text size, a row added for the read, *D4 device run test row*,
    NT$1, so no real row is at risk, then deleted from the list. **Pass:**
@@ -21896,6 +21914,113 @@ ja and tc too ([The runs on record](#the-runs-on-record)).
 
 Six shots: the rule dialog's title, the banner, the tap's landing, the two
 review cards, and *Send reminders* off.
+
+### D5. A row's menu by finger, a dialog over the keyboard, a new page's top and the drawer
+
+**Mobile Safari against the emulators**, as Alex in English, at the phone's
+own width
+([ADR 0261](ADR/0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md),
+[ADR 0263](ADR/0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md);
+#586, #601, #606, #600, #602, #605). Three of its readings were first made
+on a tree whose header, sidebar and dialog code was still `main`'s, so
+that each fix was built on what WebKit did and not on a guess
+([The runs on record](#the-runs-on-record)).
+
+1. **A photo moved by finger.** On `/import/file`, three photos picked
+   from the simulator's photo library. A tap on photo 2's menu button, then
+   on *Move up*. **Pass:** the photo is first. A tap on photo 1's menu
+   button. **Pass:** *Move up* is greyed; a tap on *Move down* moves the
+   photo back. After each tap: no focus indicator on any menu button, and
+   no hover look left on a row, the zone or a button.
+2. **A dialog over the keyboard.** Budgets → Recurring → *Add recurring*,
+   and a tap in *Name*, so the keyboard comes up. **Pass:** the dialog's
+   top stands just under the status bar, its title *Add Recurring
+   Transaction* and its close button whole; the dialog is as tall as the
+   visible area above the keyboard, with *Cancel* and *Create* shown.
+   Scroll the form inside the dialog and tap *Amount*. **Pass:** focus on
+   *Amount* with the numeric keyboard; the title and the close button
+   still shown; nothing panned. Left by *Cancel*.
+3. **The same at text size 1.3.** `preferences.fontScale` set to 1.3 on the
+   emulator account, and the page loaded again. **Pass:** as step 2. The
+   preference is removed after.
+4. **A page opened from a scrolled page.** Budgets → Recurring scrolled to
+   its end, then **+** → **Import photos**. **Pass:** *Smart Import* opens
+   at its top, its heading and the header in view.
+5. **The drawer on a page no link owns.** On `/import/file`, a tap on the
+   header's menu button. **Pass:** no row of the drawer is tinted or
+   marked, the *Dashboard* row, which opens under the tap point, among
+   them.
+
+**What stays in the specs, and why.** `file-dropzone.component.spec.ts`
+holds the menu, its focus and its hover rules;
+`visual-viewport.service.spec.ts`, `dialog-visual-viewport.spec.ts` and
+`safe-area.spec.ts` hold the two custom properties and a dialog laid in
+them; `header.component.spec.ts`, `sidebar.component.spec.ts` and
+`main-layout.component.spec.ts` hold the scroll reset and the drawer's
+first focus. None of them has WebKit's visual viewport, its pan to a
+focused field, or the hover it keeps under a finger: those are this
+journey's.
+
+**What it does not drive.** A tap on a remove, read last by D2 and not
+again; where focus stands after a tap, which no Web Inspector reads here,
+only that no indicator is drawn; VoiceOver; and Material's own hover
+layer outside the upload area and the drawer: a tapped tab on Budgets
+keeps a grey tint until the next tap, which is kept for filing with the
+other stylesheets' `:hover` rules.
+
+**Cleanup.** Nothing is imported and no rule is saved. The text size is a
+write to the emulators, removed in step 3, and goes with them at the
+[teardown](#teardown). The picked photos stay in the simulator's photo
+library.
+
+### D6. The native build, read-only: a dialog over the keyboard, a new page's top, the drawer, and a second scan
+
+**The native build on the iPhone simulator, signed in to production**,
+only on the owner's go-ahead, on the account already signed in there, and
+**read-only**: nothing is saved, confirmed, imported or deleted
+([ADR 0262](ADR/0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md),
+[ADR 0263](ADR/0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md);
+#603, #600, #602, #605). `npm run build:ios`, then a Debug simulator build
+installed over the simulator's signed-in app; the build needs the
+gitignored `GoogleService-Info.plist`, and `Package.resolved` is reverted
+after it.
+
+1. **The state before.** The dashboard's totals read. **Pass:** noted, to
+   be read again at the end.
+2. **A page opened from a scrolled page.** The dashboard scrolled down,
+   then **+** → **Import photos**. **Pass:** *Smart Import* opens at its
+   top.
+3. **The drawer on a page no link owns.** On `/import/file`, a tap on the
+   header's menu button. **Pass:** no item tinted or marked, and no focus
+   ring.
+4. **A dialog over the keyboard.** Budgets → Recurring → *Add recurring*,
+   and a tap in *Name*. **Pass:** the dialog's top below the status bar,
+   its title and close button shown. Scroll the form and tap *Amount*.
+   **Pass:** the title and the close button still below the status bar.
+   Left by *Cancel*. **Pass:** the tab's rules as they were.
+5. **A first scan.** The camera dialog's **Choose from library**, a
+   receipt, read on the device. **Pass:** the review step, *Review 1
+   Transaction*, at its top.
+6. **A second scan onto the open review.** With that review open, **+** →
+   **Scan Receipt**, **Choose from library**, a second receipt, **Process
+   with AI**. **Pass:** *Review 2 Transactions*; the notice *Added 1 row
+   from the new scan to this review*; the review step at its top.
+7. **Out, importing nothing.** Left by the bottom bar's *Dashboard*.
+   **Pass:** the dashboard's totals as step 1 read them.
+
+**What stays in the specs, and why.** As D5's, with
+`join-import-results.spec.ts`, `import-wizard.component.spec.ts` and
+`import-wizard.smoke.spec.ts` for the joined review. Two real scans read
+on the device, handed over by the real camera dialog to the wizard
+already open, are this journey's alone: the emulators have no provider.
+
+**What it does not drive.** **Continue** and **Import**, by its rule; the
+default text size and 1.3 as readings of their own, the run reading at the
+account's own size; where focus stands, which no Web Inspector reads; and
+whether a scan made a cloud request, which only a network log shows.
+
+**Cleanup.** Nothing to put back: [What a run may touch](#what-a-run-may-touch)'s
+row for D6 says what the two scans leave.
 
 ### The runs on record
 
@@ -21972,6 +22097,59 @@ language stays **not read on a device**: the re-booking runs only on the
 reminder's own day, before 09:00, and the simulator keeps the Mac's clock,
 so the read cannot be made at another hour. #560 asks for a device run
 that sets its own clock, against the emulators.
+
+**2026-12-20, three readings before the fixes.** iPhone 17 simulator,
+iOS 26.2, Mobile Safari against the emulators, as Alex in English at the
+default text size, the branch at `63f975f2`, whose header, sidebar and
+dialog code was `main`'s.
+
+| Part | What was done | Result |
+|---|---|---|
+| A page opened from a scrolled page (#602) | The dashboard scrolled down by two swipes, its header hidden; **+** → **Import photos** | **Not reproduced.** `/import/file` opened at its top, the *Smart Import* heading and the header in view. Not read at text size 1.3 |
+| The drawer on `/import/file` (#605) | A tap on the header's menu button | Reproduced. The *Dashboard* row drawn with a grey tint, not the active row's indigo text, and no other row marked. The tap landed where the *Dashboard* row then stood, so a hover kept from the tap and the trap's first focus were both possible, and were not told apart |
+| The rule dialog over the keyboard (#600) | Budgets → Recurring → *Add recurring*; a tap in *Name*; then the keyboard's next-field arrow to *Amount* | Reproduced. With *Name* focused the dialog stood unmoved, its title shown. On the move to *Amount* the whole dialog panned up by about 180pt: the title and the close button off the top of the screen, the *Expense* and *Income* toggle directly under the status bar |
+
+Met on the way: the **+** menu's first item, *Add manually*, drew a focus
+ring after a finger's tap; and with the software keyboard shown, one tap
+landed on a key and typed a letter into *Name*, which was not saved.
+
+**2026-12-20, D5.** The same simulator and runtime, Mobile Safari against
+the emulators through `localhost:4300`, as Alex in English, the branch at
+`c9739091`.
+
+| Part | What was done | Result |
+|---|---|---|
+| A photo moved by finger | Three photos picked from the photo library; photo 2's menu, *Move up*; photo 1's menu, *Move down* | Pass. `jp.png` to place 1; on photo 1 *Move up* greyed, and *Move down* moved it back. After each tap no focus indicator on any menu button, and no hover look left on a row, the zone or a button |
+| The rule dialog over the keyboard | *Add recurring*, a tap in *Name*; the form scrolled inside the dialog, a tap on *Amount*; then the same at text size 1.3 | Pass, at both sizes. The dialog's top just under the status bar, *Add Recurring Transaction* and the close button whole, the dialog as tall as the visible area above the keyboard with *Cancel* and *Create* shown; on *Amount*, the numeric keyboard, the title and the close still shown, nothing panned. Before the fix the same move panned the dialog about 180pt up |
+| A page opened from a scrolled page | Budgets → Recurring scrolled to its end; **+** → **Import photos** | Pass: *Smart Import* at its top. It had not reproduced before the fix either, so this reading shows no change |
+| The drawer on `/import/file` | A tap on the header's menu button | Pass. No row tinted, the *Dashboard* row under the tap point plain, where it was tinted grey before |
+
+The **+** menu's first item drew no ring on this run. Seen and not fixed:
+a tapped tab on Budgets keeps a grey tint until another tap, Material's
+own hover layer. Not read: a tap on a remove, and the empty zone after a
+tap beyond what the shots show. The text size was set as
+`preferences.fontScale` on the emulator account and removed after.
+
+**2026-12-20, D6.** The same simulator and runtime, a Debug build of
+`c9739091` installed over the simulator's app, which was signed in;
+`Package.resolved` reverted after it. Production, read-only: nothing
+saved, confirmed, imported or deleted, and the dashboard's totals the
+same before and after.
+
+| Part | What was done | Result |
+|---|---|---|
+| A page opened from a scrolled page | The dashboard scrolled down; **+** → **Import photos** | Pass: *Smart Import* at its top |
+| The drawer on `/import/file` | A tap on the header's menu button | Pass. No item tinted or marked, and no ring |
+| The rule dialog over the keyboard | *Add recurring* at the account's own text size, larger than the default; a tap in *Name*; the form scrolled, a tap on *Amount*; *Cancel* | Pass for the dialog: its top below the status bar with the title and the close shown, on *Name* and on *Amount*. On *Amount* the web view panned the page behind the backdrop: the app's header drew about 78pt higher, under the status bar's clock, while the dialog kept its place. The one rule on the tab unchanged |
+| A second scan onto an open review | **Choose from library**, the *Harbour Supplies* refund, read by the on-device reader; then, with its review open, **+** → **Scan Receipt**, the library, a second receipt, **Process with AI** | Pass. *Review 1 Transaction* at its top; then *Review 2 Transactions*, the notice *Added 1 row from the new scan to this review*, the review step at its top, and *Check 2 dates before continuing*. Left by the bottom bar's *Dashboard*, nothing imported |
+
+Seen and not fixed, each kept for filing: in the native app the **+**
+menu's first item, *Add manually*, draws a focus ring after a finger's
+tap; and the camera dialog's own photo tiles still carry *Move up* and
+*Move down* arrow buttons, a component #586 did not name. Not read: the
+default text size and 1.3 apart, the one reading being at the account's
+own size. A shot of the dialog was taken and is kept outside the
+repository.
 
 ## Evidence
 
@@ -22253,8 +22431,14 @@ remove and where it hands focus; D3 the kept delete (`PendingDeleteService`,
 reminders and a notification's tap (`reminder.service.ts`, the reminder's
 words `reminders.billDueIn` in any catalog, the dashboard's `?bill`), the
 notice in the app's own web view, or the device lane's review sentences
-(`import.categoryFromDevice`, `import.categoryUnresolved`). D1 to D3 run
-from the emulators the emulator journeys use. D4 runs only on the owner's
+(`import.categoryFromDevice`, `import.categoryUnresolved`); D5 the upload
+row's menu and the area's hover rules, a dialog's place over the keyboard
+(`visual-viewport.service.ts`, the dialog rules of `src/styles.scss`), the
+header's scroll reset or the drawer's first focus; and D6 the same three
+in the app's own web view, or a hand-off to the wizard
+(`join-import-results.ts`, the wizard's `NavigationEnd`). D1 to D3 and D5
+run from the emulators the emulator journeys use. D6 runs only on the
+owner's go-ahead, as D4 does, and saves nothing. D4 runs only on the owner's
 go-ahead, since the native build signs in to production, and spans two days,
 or more where a missed reading is set up again for the next morning: its
 rule is made the day before the 09:00 reminder it reads.
