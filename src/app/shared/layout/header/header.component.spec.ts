@@ -20,6 +20,7 @@ import {
   afterTwoFrames,
   createTranslationStub,
   expectIndicatorInEveryPalette,
+  keepThePageWhereFound,
   provideNoMotion,
   provideNoPendingDelete,
   runAxe,
@@ -138,6 +139,103 @@ describe('HeaderComponent', () => {
 
     expect(component.isVisible()).toBeTrue();
     expect(el.scrollTop).toBe(0);
+  });
+
+  describe('the scroll reset of a navigation that ended (#602)', () => {
+    keepThePageWhereFound();
+    let tall: HTMLElement;
+
+    beforeEach(() => {
+      tall = document.createElement('div');
+      tall.style.height = '4000px';
+      document.body.appendChild(tall);
+    });
+
+    afterEach(() => tall.remove());
+
+    function arriveWith(): HTMLElement {
+      const { el } = addScrollContainer();
+      fixture.detectChanges();
+      component.ngAfterViewInit();
+      el.scrollTop = 200;
+      routerEvents.next(new NavigationEnd(1, '/import/file', '/import/file'));
+      expect(el.scrollTop).withContext('the reset at the navigation end').toBe(0);
+      return el;
+    }
+
+    it('puts the page at its top again once the arrived page has rendered', () => {
+      const el = arriveWith();
+
+      el.scrollTop = 300;
+      TestBed.tick();
+
+      expect(el.scrollTop).withContext('an offset the late content was given').toBe(0);
+    });
+
+    it('resets once a navigation: an offset after that render is left alone', () => {
+      const el = arriveWith();
+      TestBed.tick();
+
+      el.scrollTop = 300;
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(el.scrollTop).toBe(300);
+    });
+
+    it('puts the document at its top too, at the navigation end and after the render', () => {
+      const page = document.scrollingElement as Element;
+      const { el } = addScrollContainer();
+      fixture.detectChanges();
+      component.ngAfterViewInit();
+      page.scrollTop = 250;
+      expect(page.scrollTop).withContext('the fixture scrolls the document').toBe(250);
+
+      routerEvents.next(new NavigationEnd(1, '/import/file', '/import/file'));
+      expect(page.scrollTop).withContext('at the navigation end').toBe(0);
+
+      page.scrollTop = 250;
+      TestBed.tick();
+
+      expect(page.scrollTop).withContext('after the render').toBe(0);
+      expect(el.scrollTop).toBe(0);
+    });
+
+    it('leaves the section a page that claimed its arrival landed on', () => {
+      const el = arriveWith();
+
+      arrivalClaimed = true;
+      el.scrollTop = 300;
+      TestBed.tick();
+
+      expect(el.scrollTop).toBe(300);
+    });
+
+    for (const type of ['wheel', 'touchmove']) {
+      it(`leaves the page where a reader's own ${type} scrolled it in between`, () => {
+        const el = arriveWith();
+
+        el.dispatchEvent(new Event(type, { bubbles: true }));
+        el.scrollTop = 300;
+        TestBed.tick();
+
+        expect(el.scrollTop).toBe(300);
+      });
+    }
+
+    it("stops listening for the reader's scroll once the render has run, and when the header goes first", () => {
+      const removed = spyOn(document, 'removeEventListener').and.callThrough();
+      const types = (): string[] => removed.calls.allArgs().map(([type]) => type);
+
+      arriveWith();
+      TestBed.tick();
+      expect(types()).withContext('after the render').toEqual(jasmine.arrayContaining(['wheel', 'touchmove']));
+
+      removed.calls.reset();
+      routerEvents.next(new NavigationEnd(2, '/reports', '/reports'));
+      fixture.destroy();
+      expect(types()).withContext('destroyed before the render').toEqual(jasmine.arrayContaining(['wheel', 'touchmove']));
+    });
   });
 
   it('hides on scroll down and shows on scroll up (mobile)', () => {

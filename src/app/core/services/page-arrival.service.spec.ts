@@ -292,6 +292,21 @@ describe('PageArrivalService', () => {
       expect(document.activeElement).toBe(find('.section'));
     });
 
+    it('still says the page lands the reader itself once the arrival has rendered, for the shell that asks then', async () => {
+      const arrival = TestBed.inject(PageArrivalService);
+      await open('/budgets');
+      expect(arrival.landsItself()).withContext('a page that claimed nothing').toBeFalse();
+
+      await open('/claiming?land=1');
+      expect(arrival.landsItself()).withContext('the claiming page, its arrival rendered and handled').toBeTrue();
+
+      await open('/reports');
+      expect(arrival.landsItself()).withContext('the next page').toBeFalse();
+
+      await open('/claiming');
+      expect(arrival.landsItself()).withContext('the same page, arrived at with no claim').toBeFalse();
+    });
+
     it('keeps it through a query-stripping navigation the page starts before the render', async () => {
       await open('/budgets');
       find('.nav-link').focus();
