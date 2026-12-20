@@ -284,9 +284,9 @@ entry as the navigation left it, holding the arrived result.
   its case: a hand-off waits for a share in flight, a join over rows the
   wizard read itself writes the arrived result alone, and a held file that
   is no photo keeps its name. Over the final tree, with those three in,
-  `test:ci` passed 14448 of 14448. The smoke suite had passed 1024 of 1024
-  over the tree before them, with the static checks, the build, the
-  functions' tests and the date specs in New York and Tokyo.
+  `test:ci` passed 14448 of 14448 and the smoke suite 1024 of 1024, with
+  the static checks, the build, the functions' tests and the date specs in
+  New York and Tokyo.
 
 ## What the browser and device runs found
 
