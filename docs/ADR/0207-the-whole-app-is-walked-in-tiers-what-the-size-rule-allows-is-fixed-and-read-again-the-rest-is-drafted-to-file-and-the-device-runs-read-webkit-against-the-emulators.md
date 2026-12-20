@@ -337,6 +337,11 @@ owner's word.
   names*; F57, *The phone header's hidden class shares a Tailwind utility's
   name*. F3, F20 and F25 are amended with its readings of them.
 
+*F46 and F47 were filed as #609 and #610 and are fixed in the work of
+[0260](0260-the-target-probes-read-an-after-by-its-margins-and-five-surfaces-touch-spans-no-longer-overlap.md):
+the probes place an `::after` by its margins too, and the five surfaces'
+touch spans no longer overlap.*
+
 ### Consent for the walk and the journeys was asked once
 
 Before the walk the owner was asked once for what a run would otherwise ask
