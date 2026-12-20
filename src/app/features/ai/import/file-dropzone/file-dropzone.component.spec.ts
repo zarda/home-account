@@ -1390,6 +1390,192 @@ describe('FileDropzoneComponent, through its own template', () => {
     }
   });
 
+  describe('a photo row\'s menu', () => {
+    const CATALOGS = [['en', en], ['ja', ja], ['tc', tc]] as const;
+
+    /** A tap on WebKit: a click that focuses nothing; then the render it asks for and its render hooks. */
+    function tap(button: HTMLElement | null | undefined): void {
+      expect(button).withContext('the control tapped').toBeTruthy();
+      button?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    it('gives each of three photos one menu button, 40 by 40 with its touch span held to 40, and a lone photo none', () => {
+      fixture.detectChanges();
+      dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png'), csvFile()]);
+
+      const rows = all('.file-list > .file-item');
+      expect(rows.map(row => row.querySelectorAll('.move-menu-btn').length))
+        .withContext('the menu buttons on each row: one a photo, none on the CSV')
+        .toEqual([1, 1, 1, 0]);
+      expect(el().querySelector('.reorder-btn, [data-move]')).withContext('the arrows, gone').toBeNull();
+      for (const button of all('.move-menu-btn')) {
+        const name = button.getAttribute('aria-label');
+        const box = button.getBoundingClientRect();
+        const span = button.querySelector('.mat-mdc-button-touch-target')?.getBoundingClientRect();
+        expect(button.getAttribute('aria-haspopup')).withContext(`${name}: what it opens`).toBe('menu');
+        expect(button.querySelector('mat-icon')?.textContent?.trim()).withContext(`${name}: its glyph`).toBe('more_vert');
+        expect([box.width, box.height]).withContext(`${name}: its box`).toEqual([40, 40]);
+        expect(span).withContext(`${name}: its touch span`).toBeDefined();
+        expect([span?.width, span?.height]).withContext(`${name}: its touch span`).toEqual([40, 40]);
+        expect(Math.abs((span?.left ?? NaN) - box.left)).withContext(`${name}: its touch span's left edge, off its box's`).toBeLessThanOrEqual(0.5);
+        expect(Math.abs((span?.top ?? NaN) - box.top)).withContext(`${name}: its touch span's top edge, off its box's`).toBeLessThanOrEqual(0.5);
+      }
+
+      for (const name of ['b.png', 'c.png']) {
+        rowOf(name)?.querySelector<HTMLButtonElement>('.remove-btn')?.click();
+        fixture.detectChanges();
+      }
+      expect(rowNames()).withContext('the rows left').toEqual(['a.png', 'rows.csv']);
+      expect(el().querySelector('.move-menu-btn')).withContext('a lone photo\'s menu button').toBeNull();
+    });
+
+    it('offers Move up and Move down, each under its glyph, up off on the first photo and down off on the last', () => {
+      fixture.detectChanges();
+      dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png')]);
+
+      const read = [0, 1, 2].map(row => {
+        const items = openMenu(row).map(item => [
+          item.querySelector('mat-icon')?.textContent?.trim(),
+          item.querySelector('.mat-mdc-menu-item-text')?.textContent?.trim(),
+          item.disabled,
+        ]);
+        closeMenu(menuButton(row));
+        return items;
+      });
+
+      expect(read).withContext('each photo\'s menu: each item\'s glyph, words and whether it is off').toEqual([
+        [['arrow_upward', 'common.moveUp', true], ['arrow_downward', 'common.moveDown', false]],
+        [['arrow_upward', 'common.moveUp', false], ['arrow_downward', 'common.moveDown', false]],
+        [['arrow_upward', 'common.moveUp', false], ['arrow_downward', 'common.moveDown', true]],
+      ]);
+    });
+
+    it('swaps a photo with its neighbour for each item, and emits the new order', () => {
+      const emitted: string[][] = [];
+      component.filesSelected.subscribe(files => emitted.push(files.map(f => f.name)));
+      fixture.detectChanges();
+      dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png')]);
+      emitted.length = 0;
+
+      move(0, 'down');
+      expect(rowNames()).withContext('the rows, a moved down').toEqual(['b.png', 'a.png', 'c.png']);
+      move(2, 'up');
+      expect(rowNames()).withContext('the rows, c moved up').toEqual(['b.png', 'c.png', 'a.png']);
+
+      expect(emitted).withContext('what the zone emits, a move at a time').toEqual([
+        ['b.png', 'a.png', 'c.png'],
+        ['b.png', 'c.png', 'a.png'],
+      ]);
+      expect(all('.image-number').map(n => n.textContent?.trim())).withContext('the badges').toEqual(['1', '2', '3']);
+    });
+
+    for (const [locale, catalog] of CATALOGS) {
+      it(`names each menu button by its photo's place and name, again once it moves, and words its items, in ${locale}`, () => {
+        const stub = TestBed.inject(TranslationService) as unknown as TranslationStub;
+        const words = catalogTranslationStub(locale);
+        stub.t = words.t;
+        stub.currentLocale.set(words.currentLocale());
+        const t = catalogTranslator(locale, { strict: true });
+        fixture.detectChanges();
+        dropFiles([imageFile('first.png'), imageFile('second.png')]);
+        const names = () => all('.move-menu-btn').map(button => accessibleName(button));
+
+        expect(names()).withContext('the menu buttons').toEqual([
+          t('import.movePhotoMenuLabel', { position: 1, name: 'first.png' }),
+          t('import.movePhotoMenuLabel', { position: 2, name: 'second.png' }),
+        ]);
+        for (const name of names()) {
+          expect(name).withContext('the name, which carries the photo\'s file name').toMatch(/(first|second)\.png/);
+          expect(name).withContext('the name, with every slot filled').not.toContain('{{');
+        }
+        expect(names()[0]).withContext('two photos, two names').not.toBe(names()[1]);
+        expect(catalog.import.movePhotoMenuLabel)
+          .withContext('the catalog\'s sentence, with a slot for the place and one for the name')
+          .toMatch(/\{\{position\}\}.*\{\{name\}\}/);
+
+        const items = openMenu(0);
+        expect(items.map(item => item.querySelector('.mat-mdc-menu-item-text')?.textContent?.trim()))
+          .withContext('the menu\'s items')
+          .toEqual([catalog.common.moveUp, catalog.common.moveDown]);
+        items[1]?.click();
+        fixture.detectChanges();
+        TestBed.tick();
+
+        expect(names()).withContext('the menu buttons, first moved down').toEqual([
+          t('import.movePhotoMenuLabel', { position: 1, name: 'second.png' }),
+          t('import.movePhotoMenuLabel', { position: 2, name: 'first.png' }),
+        ]);
+      });
+    }
+
+    for (const [direction, from, to, dropped] of [
+      ['down', 0, 1, false],
+      ['down', 1, 2, false],
+      ['up', 2, 1, true],
+      ['up', 1, 0, true],
+    ] as const) {
+      const handOff = dropped
+        ? 'the hand-off putting back what the render dropped'
+        : 'the hand-off focusing nothing';
+      it(`ends a tap on Move ${direction} from row ${from}, focus outside the upload area, with focus on the moved row's menu button by the menu's own return, ${handOff}`, () => {
+        fixture.detectChanges();
+        dropFiles([imageFile('a.png'), imageFile('b.png'), imageFile('c.png')]);
+        const active = document.activeElement;
+        if (active instanceof HTMLElement) active.blur();
+        expect(document.activeElement).withContext('focus before the taps, on the page').toBe(document.body);
+        const moved = rowNames()[from];
+        const button = menuButton(from);
+
+        tap(button);
+        expect(button?.getAttribute('aria-expanded')).withContext('the menu, open').toBe('true');
+        const item = menuItems(button)[direction === 'up' ? 0 : 1];
+        const focus = spyOn(HTMLElement.prototype, 'focus').and.callThrough();
+        const focused = (): (string | null)[] =>
+          focus.calls.all().map(call => (call.object as HTMLElement).getAttribute('aria-label'));
+        expect(item).withContext(`Move ${direction}`).toBeTruthy();
+        item?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+
+        expect(focused())
+          .withContext('what is focused as the menu closes, before any render: the menu button pressed, by the menu')
+          .toEqual([button?.getAttribute('aria-label') ?? null]);
+        expect(document.activeElement).withContext('focus as the menu closes, on the menu button pressed').toBe(button);
+        focus.calls.reset();
+        const lost = jasmine.createSpy('the menu button\'s blur');
+        button?.addEventListener('blur', lost);
+        fixture.detectChanges();
+        TestBed.tick();
+
+        expect(lost)
+          .withContext('how often the render that moves the row takes focus off the menu button: a swap of two rows is drawn by taking one out of the page and putting it back, the pressed row for a move up and the other for a move down, and a button taken out of the page loses focus')
+          .toHaveBeenCalledTimes(dropped ? 1 : 0);
+
+        expect(rowNames()[to]).withContext('the moved photo, at its new row').toBe(moved);
+        expect(document.activeElement).withContext('focus after the render, on the moved row\'s menu button').toBe(menuButton(to));
+        expect(menuButton(to)).withContext('the moved row\'s menu button, the one the menu was opened from').toBe(button);
+        expect(focused())
+          .withContext(`what the hand-off focuses once the row has moved, ${handOff}`)
+          .toEqual(dropped ? [button?.getAttribute('aria-label') ?? null] : []);
+      });
+    }
+
+    it('opens the menu again on a fresh Enter once the held one is let go (pin)', () => {
+      fixture.detectChanges();
+      dropFiles([imageFile('first.png'), imageFile('second.png')]);
+
+      chooseMove(0, 'down', 'Enter');
+      expect(rowNames()).withContext('the rows, first moved down').toEqual(['second.png', 'first.png']);
+      const button = menuButton(1);
+      expect(document.activeElement).withContext('focus, on the moved photo\'s menu button').toBe(button);
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
+
+      pressFocused(button, 'Enter');
+      expect(button?.getAttribute('aria-expanded')).withContext('the menu, open again').toBe('true');
+      expect(menuItems(button).map(item => item.disabled)).withContext('Move up and Move down, off').toEqual([false, true]);
+    });
+  });
+
   describe('focus after a row is removed', () => {
     /** The remove button of the row at `row`, or null once there is no such row. */
     const removeOf = (row: number) =>
