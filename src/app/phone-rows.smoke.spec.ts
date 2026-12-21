@@ -70,6 +70,7 @@ import { AuthService } from './core/services/auth.service';
 import { BudgetService } from './core/services/budget.service';
 import { CurrencyService } from './core/services/currency.service';
 import { HouseholdService } from './core/services/household.service';
+import { ThemeService } from './core/services/theme.service';
 import { TranslationService } from './core/services/translation.service';
 import { addDays } from './core/utils/transaction-date.utils';
 import {
@@ -770,10 +771,120 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
     CASE_TIMEOUT
   );
 
+  /** What `--radius-card` computes to on this page, read off a probe that draws nothing else. */
+  function cardRadiusToken(): string {
+    const probe = document.createElement('div');
+    probe.style.borderRadius = 'var(--radius-card)';
+    document.body.appendChild(probe);
+    try {
+      return getComputedStyle(probe).borderTopLeftRadius;
+    } finally {
+      probe.remove();
+    }
+  }
+
+  /** Opens `url` and hands back the one element `selector` names once it is drawn with no spinner on the page. */
+  async function drawnOn(url: string, selector: string): Promise<HTMLElement> {
+    await harness!.navigateByUrl(url);
+    await waitFor(`${url}: ${selector}`, () => !!document.querySelector(selector) && !document.querySelector('app-loading-spinner'));
+    settleAnimations(document);
+    return document.querySelector<HTMLElement>(selector)!;
+  }
+
+  it(
+    "draws a budget card, a goal card, Reports' tab strip and chart card and /data's Danger Zone, a card each on a page of its own, with the one 16px corner of --radius-card on all four corners",
+    async () => {
+      const { firestore, uid } = await bringOnline('corners');
+      await TestBed.inject(BudgetService).createBudget({
+        categoryId: 'rows-spent',
+        name: 'Rows budget',
+        amount: 100,
+        currency: 'USD',
+        period: 'monthly'
+      });
+      await addDoc(collection(firestore, `users/${uid}/goals`), {
+        userId: uid,
+        kind: 'saving',
+        name: 'Rows goal',
+        targetAmount: 800,
+        contributedAmount: 120,
+        linkedAmount: 0,
+        currency: 'USD',
+        isActive: true,
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now()
+      });
+      const token = cardRadiusToken();
+      expect(token).withContext('--radius-card, as the page computes it').toBe('16px');
+
+      const corners = (card: HTMLElement): string[] => {
+        const style = getComputedStyle(card);
+        return [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius];
+      };
+      const cards: [string, string, string][] = [
+        ['/budgets', 'app-budget-progress-card mat-card.budget-card', "Budgets' card for the seeded budget"],
+        ['/budgets?tab=goals', 'app-goal-progress-card mat-card.goal-card', "Goals' card for the seeded goal"],
+        ['/reports?tab=analysis', 'app-reports .reports-tabs', "Reports' tab strip"],
+        ['/reports?tab=analysis', 'app-spending-analysis mat-card.chart-card', "Spending Analysis's chart card"],
+        ['/data', 'app-data-management .danger-zone', "/data's Danger Zone"]
+      ];
+      for (const [url, selector, name] of cards) {
+        const card = await drawnOn(url, selector);
+        expect(card.getBoundingClientRect().height).withContext(`${name}: drawn, its height`).toBeGreaterThan(0);
+        expect(corners(card)).withContext(`${name}: its four corners, against --radius-card`).toEqual([token, token, token, token]);
+      }
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "firms /data's Danger Zone's tinted edge, translucent as it ships, to an opaque 3:1 against its own fill and the page once high contrast is set as the settings page sets it, in light and in dark",
+    async () => {
+      await bringOnline('danger-edge');
+      const accessibility = TestBed.inject(AccessibilityService);
+      const theme = TestBed.inject(ThemeService);
+      const chosen = theme.theme();
+      const zone = await drawnOn('/data', 'app-data-management .danger-zone');
+      const edge = (): string => getComputedStyle(zone).borderTopColor;
+
+      try {
+        for (const [scheme, palette] of [['light', 'high contrast'], ['dark', 'dark high contrast']] as const) {
+          theme.setTheme(scheme);
+          accessibility.setHighContrast(false);
+          TestBed.tick();
+          await waitFor(`${scheme}, without high contrast`, () => !document.documentElement.classList.contains('high-contrast'));
+          settleAnimations(document);
+          expect(channels(edge()).alpha)
+            .withContext(`${scheme}: the edge's alpha before high contrast, the 30% tint it ships with`)
+            .toBeLessThan(1);
+
+          accessibility.setHighContrast(true);
+          TestBed.tick();
+          await waitFor(`${palette} on the page`, () => paletteShown() === palette);
+          settleAnimations(document);
+          const style = getComputedStyle(zone);
+          expect([style.borderTopStyle, style.borderTopWidth]).withContext(`${palette}: the edge, style and width`).toEqual(['solid', '1px']);
+          expect(new Set([style.borderTopColor, style.borderRightColor, style.borderBottomColor, style.borderLeftColor]).size)
+            .withContext(`${palette}: colours across the four sides`)
+            .toBe(1);
+          expectEdgeAtThreeToOne(edge(), zone, `${palette}: the Danger Zone's edge`);
+        }
+      } finally {
+        accessibility.setHighContrast(false);
+        theme.setTheme(chosen);
+        TestBed.tick();
+        harness!.detectChanges();
+      }
+      expect(document.documentElement.classList.contains('high-contrast')).withContext('high contrast, off again').toBeFalse();
+    },
+    CASE_TIMEOUT
+  );
+
   /**
    * Opens the chart table in `page` by its button, a real click, and fails
-   * the case unless the button says it is open and names the scroll region it
-   * opened, the table has its caption and a column head for each column, and
+   * the case unless the button's words say it is open, with no aria-expanded
+   * to say so a second time, and it names the scroll region it opened, the
+   * table has its caption and a column head for each column, and
    * it holds one row for each label the chart beside it was drawn with,
    * headed by that label, first to last. Closes it again by the same button.
    * Hands back the rows' cells, by row.
@@ -788,7 +899,7 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
 
     const button = root.querySelector<HTMLButtonElement>('app-chart-data-table button.chart-data-table-toggle')!;
     expect(button.textContent?.trim()).withContext(`${name}: the button, closed`).toBe('common.showAsTable');
-    expect(button.getAttribute('aria-expanded')).withContext(`${name}: aria-expanded, closed`).toBe('false');
+    expect(button.hasAttribute('aria-expanded')).withContext(`${name}: aria-expanded, closed, which the words already say`).toBeFalse();
     expect(root.querySelector('app-chart-data-table table')).withContext(`${name}: no table before the press`).toBeNull();
 
     button.click();
@@ -796,7 +907,7 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
     const region = root.querySelector<HTMLElement>('app-chart-data-table .chart-data-table-scroller')!;
     const table = region.querySelector<HTMLTableElement>('table')!;
     expect(button.textContent?.trim()).withContext(`${name}: the button, open`).toBe('common.hideTable');
-    expect(button.getAttribute('aria-expanded')).withContext(`${name}: aria-expanded, open`).toBe('true');
+    expect(button.hasAttribute('aria-expanded')).withContext(`${name}: aria-expanded, open, which the words already say`).toBeFalse();
     expect(button.getAttribute('aria-controls')).withContext(`${name}: aria-controls, the region it opened`).toBe(region.id);
     expect(table.caption?.textContent?.trim()).withContext(`${name}: the caption`).not.toBe('');
     const heads = Array.from(table.querySelectorAll('thead th'));
@@ -813,7 +924,8 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
 
     button.click();
     await waitFor(`${name}: the table, closed again`, () => !root.querySelector('app-chart-data-table table'));
-    expect(button.getAttribute('aria-expanded')).withContext(`${name}: aria-expanded, closed again`).toBe('false');
+    expect(button.textContent?.trim()).withContext(`${name}: the button, closed again`).toBe('common.showAsTable');
+    expect(button.hasAttribute('aria-expanded')).withContext(`${name}: aria-expanded, closed again`).toBeFalse();
     expect(button.getAttribute('aria-controls')).withContext(`${name}: aria-controls, closed again`).toBeNull();
     return cells;
   }

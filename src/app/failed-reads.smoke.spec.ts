@@ -53,6 +53,7 @@ import { provideAppDatepicker } from './core/config/datepicker.config';
 import { provideAppDialogs } from './core/config/dialog.config';
 import { AuthService } from './core/services/auth.service';
 import { FirestoreService, QueryOptions } from './core/services/firestore.service';
+import { HouseholdService } from './core/services/household.service';
 import { PAGE_RELOAD } from './core/services/page-reload';
 import { budgetPeriodWindow, dayKey } from './core/utils/transaction-date.utils';
 import {
@@ -82,6 +83,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
   const GOAL = 'Failed read trip';
   const LATER_BUDGET = 'Failed read transport';
   const RULE = 'Failed read gym';
+  const HOUSEHOLD = 'Failed read home';
   const DAY_MS = 24 * 60 * 60 * 1000;
 
   type Action = 'common.retry' | 'common.reloadPage';
@@ -704,6 +706,80 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       expect(yearBefore.sdkOpens).withContext('reads of the year before the Retry opened on the SDK').toBe(1);
       expect(page.querySelector('app-monthly-comparison app-load-failed')).withContext('the failed state once the Retry landed').toBeNull();
       expect(reload).withContext('reloads').not.toHaveBeenCalled();
+    },
+    CASE_TIMEOUT
+  );
+
+  /**
+   * The household page's notice of a memberships read that failed: its
+   * sentence in an alert and its one button, with neither the set-up form,
+   * which would offer a second household to an account that has one, nor a
+   * spinner.
+   */
+  function expectMembershipsUnavailable(page: HTMLElement, action: Action): HTMLButtonElement | null {
+    expect(page.querySelector('.household-unavailable [role="alert"]')?.textContent?.trim())
+      .withContext('the sentence, in an alert, the key here as no catalog is served')
+      .toBe('household.membershipsUnavailable');
+    const button = page.querySelector<HTMLButtonElement>('button.household-retry.load-failed-landing');
+    expect(wordsOf(button)).withContext("the notice's button").toBe(action);
+    expect(page.querySelector('app-household-setup'))
+      .withContext('the set-up form, over memberships that never loaded')
+      .toBeNull();
+    expect(page.querySelector('app-loading-spinner')).withContext('a spinner beside the notice').toBeNull();
+    expect(page.querySelector('.member-view')).withContext('a household drawn from a read that failed').toBeNull();
+    return button;
+  }
+
+  it(
+    'says the households could not be loaded, with a Retry and no set-up form, when the memberships read fails, and shows the household after the Retry',
+    async () => {
+      const { uid } = await bringOnline('household');
+      await TestBed.inject(HouseholdService).create(HOUSEHOLD);
+      const warn = quietConsole('warn', ['[HouseholdService]']);
+      const memberships = tapReads(path => path === `users/${uid}/households`, 'refuse');
+
+      const page = await open('/household', '.household-unavailable');
+
+      const retry = expectMembershipsUnavailable(page, 'common.retry');
+      expect(page.textContent).withContext('the household, which never loaded on this page').not.toContain(HOUSEHOLD);
+      expect(consoleLines(warn, '[HouseholdService] The memberships listener stopped').length)
+        .withContext('warnings of the failed memberships read')
+        .toBeGreaterThan(0);
+      expect(memberships.sdkOpens).withContext('memberships listeners opened on the SDK before the Retry').toBe(0);
+
+      memberships.mode = 'sdk';
+      retry?.click();
+      await waitFor(
+        'the household the Retry brought',
+        () => !!page.querySelector('.member-view') && !!page.textContent?.includes(HOUSEHOLD)
+      );
+
+      expect(memberships.sdkOpens).withContext('memberships listeners the Retry opened on the SDK').toBe(1);
+      expect(page.querySelector('.household-unavailable')).withContext('the notice once the Retry landed').toBeNull();
+      expect(page.querySelector('app-household-setup')).withContext('the set-up form beside the household').toBeNull();
+      expect(reload).withContext('reloads').not.toHaveBeenCalled();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    'says the households could not be loaded, with a Reload page, no Retry and no set-up form, on a client that shut down',
+    async () => {
+      const { firestore } = await bringOnline('household-gone');
+      await TestBed.inject(HouseholdService).create(HOUSEHOLD);
+      const reads = TestBed.inject(FirestoreService);
+      const warn = quietConsole('warn', ['[HouseholdService]']);
+
+      await terminate(firestore);
+
+      const page = await open('/household', '.household-unavailable');
+
+      const button = expectMembershipsUnavailable(page, 'common.reloadPage');
+      expect(consoleLines(warn, '[HouseholdService] The memberships listener stopped').length)
+        .withContext('warnings of the refused memberships listener')
+        .toBeGreaterThan(0);
+      expect(reads.clientGone()).withContext('clientGone once a listener was refused as it opened').toBeTrue();
+      expectReloadAlone(page, button, '/household');
     },
     CASE_TIMEOUT
   );
