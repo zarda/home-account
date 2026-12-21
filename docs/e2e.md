@@ -103,8 +103,9 @@ and, for journeys 193 to 196, five tags typed into a form closed unsaved,
 three photos listed and never processed, and two one-row reviews handed
 to the wizard and never imported; and, for journeys 197 to 202, one
 household budget renamed through its own edit dialog, a delete opened and
-cancelled, and the account's language switched through its own preference
-and put back to English.
+cancelled, a goal's contribution dialog opened and left by Escape, and the
+account's language switched through its own preference and put back to
+English.
 None of them
 calls a function but journey 130, whose second half starts the functions
 emulator for the two receipt triggers it drives; and only 82, 89, 101, 103,
@@ -822,7 +823,9 @@ alone, and journey 195's two reviews are never imported.
 Journeys 197 to 202 rename the household budget *Food* through its own
 edit dialog, to one word of 63 letters, and switch Alex's language
 through the account's own preference, put back to English; the budget's
-delete is opened and left by *Cancel*. The palettes
+delete is opened and left by *Cancel*, and a goal's contribution dialog
+by Escape with nothing saved. The renamed budget is not put back: it
+goes with the emulators' data when they are stopped. The palettes
 and the text size are set on `<html>` in the running page alone.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
@@ -1464,10 +1467,13 @@ row's mark under the select bar and the chart table's button (199), glyphs
 at *Extra large* (200), a long name in a confirm's title and the header's
 tooltips after a cancelled slide (201), and a failed memberships read
 (202). Journey 201 renames a household budget and the others rest on no
-write of it. Their one reading so far was taken with the pane out of view
+write of it. Their first reading, and the second that 200 and 202 had
+after the review's fixes, were taken with the pane out of view
 ([In a hidden pane](#in-a-hidden-pane)), the palettes set by the classes
-on `<html>` and *Extra large* by `--app-font-scale` on `<html>`, so it is
-diagnostic-grade for both.
+on `<html>` and *Extra large* by `--app-font-scale` on `<html>`, so they
+are diagnostic-grade for both. Journeys 197, 198, 199 and 201 were not
+read a second time: no commit after the first reading touched their
+production code.
 
 A run of journeys 93 to 96 alone first re-runs the steps of 87, 88 and 90
 they rest on, as regressions, in this order: journey 87's steps 4 and 5,
@@ -3641,10 +3647,10 @@ here. Both are gitignored.
 | 196 | A new page's top, and the drawer (emulators) | `/import/file` at its top from a dashboard scrolled to its end; the phone drawer opening on the current page's link, and on its `nav` with no item marked where no link is current | in-pane only |
 | 197 | One corner (emulators) | Every visible card on ten routes at 16px, the stat card inside an insight card at 12px, the import history card's `::after` edge round the same corner, and the sign-in card at its own 24px in the four palettes | in-pane only |
 | 198 | High contrast's tinted edges (emulators; the palettes set diagnostic-grade) | The sign-in card's one edge in the four palettes; `/data`'s danger zone and smart-import section, the failed import's errors box and `/ai`'s disabled stroked buttons firm under high contrast and tinted outside it | in-pane only |
-| 199 | The mark under the bar, and the table's button (emulators; the mark set diagnostic-grade) | *Show as table* and *Hide table* by a real Enter and a real Space with no `aria-expanded`, as the pane's accessibility tree lists them; a marked row scrolled under the sticky select bar, the bar answering at the mark's centre | in-pane only |
-| 200 | Glyphs at Extra large (emulators; the text size set diagnostic-grade) | Every glyph 1.3 times its size in a button that stays its size, at 1024px and on eight pages at 320px; nothing more past the window's edge than with a 24px glyph; a row's menu and the form's type group whole at 320px | in-pane only |
+| 199 | The mark under the bar, and the table's button (emulators; the mark set diagnostic-grade) | *Show as table* and *Hide table* by a real Enter and a real Space with no `aria-expanded`, as the pane's accessibility tree lists them, and Spending Analysis's button the same by a scripted click; a marked row scrolled under the sticky select bar, the bar answering at the mark's centre | in-pane only |
+| 200 | Glyphs at Extra large (emulators; the text size set diagnostic-grade) | Every glyph 1.3 times its size in a button that stays its size, at 1024px and on eight pages at 320px; nothing more past the window's edge than with a 24px glyph; a row's menu and the form's type group whole at 320px; the goal contribution's *Add / Take back* with its glyphs at 1024px and at 320px, and without them at 320px and 1.3 | in-pane only |
 | 201 | A long name, and a cancelled slide (emulators) | A 63-letter budget name on the plan card and in its delete confirm's title, broken inside a 320px pane, at 1.3 too; the header's tooltips held while it is away and free 2.5 s after a slide that was interrupted | in-pane only |
-| 202 | A failed memberships read (emulators; diagnostic-grade) | One box with its sentence and *Retry* in place of the set-up form, in three languages at 320px; *Retry* failing and then succeeding with focus on the overview's heading; *Reload page* on a client marked gone | in-pane only |
+| 202 | A failed memberships read (emulators; diagnostic-grade) | One box with its sentence and *Retry* in place of the set-up form, and no switcher, in three languages at 320px; *Retry* failing and then succeeding with focus on the overview's heading; *Reload page* on a client marked gone | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -21895,8 +21901,14 @@ the bar is above it now. Nothing is saved.
    before the scroll the tick is drawn at the row's start; with the row
    under the bar the point at the mark's centre answers the bar, and a
    capture shows the bar's fill with no tick on it.
+5. **Spending Analysis's button.** On Reports' first tab, with focus on
+   the button. **Pass:** closed, it reads *Show as table* with no
+   `aria-expanded` and no `aria-controls`; open, *Hide table*, still no
+   `aria-expanded`, its `aria-controls` naming a region that exists, 31
+   rows on the seed, and focus still on the button; closed again, as at
+   first.
 
-The run of 2026-12-21, made once, on the tree at `329752ce`, with the pane
+The first reading of 2026-12-21, on the tree at `329752ce`, with the pane
 out of view for the whole of it ([In a hidden pane](#in-a-hidden-pane)),
 read steps 1 to 3 as written, by real keys. Step 4 is
 **diagnostic-grade**: the mark lasts two seconds after a save, so no save
@@ -21904,10 +21916,15 @@ was made and the `row-highlight` class was put on the fourth row by
 script. That row was scrolled until its top stood 30px above the bar's
 bottom edge, the row's top at 138, the mark from 140 to 154 and the bar
 from 64 to 168; the point at the mark's centre answered the bar, and a
-capture showed the bar's white fill with no tick on it. Not read:
-Spending Analysis's button, the same component, which the smoke case
-reads beside Forecast's; the phone list's mark under the bar; and a real
-save.
+capture showed the bar's white fill with no tick on it. Step 5 was added
+after that first pass, in the same venue on the same day with the pane
+still out of view, and was read by a scripted click with focus on the
+button, not by a real key. Not read: the phone list's mark under the bar,
+and a real save.
+
+The journey was not read a second time after the review's fixes: no
+commit after the first reading touched the production code it reads,
+`5e851472` and `6ee3c261` being specs and the colour gate.
 
 **What stays in the specs, and why.** `chart-data-table.component.spec.ts`
 holds the button closed at first, controlling nothing with no table, and
@@ -21956,8 +21973,16 @@ large*, in a button that keeps its box. Nothing is saved.
    is as wide as the row that holds it, *Expense* and *Income* each 48px
    tall with a 31.2px trend glyph, and the dialog does not scroll
    sideways.
+6. **The goal contribution's *Add / Take back*.** Open *Record a
+   contribution* on a goal, *Emergency fund* on the seed, at 1024px and
+   scale 1, at 320 by 700 and scale 1, and at 320 by 700 and 1.3; leave
+   each by Escape. **Pass:** the group shows its two glyphs except in a
+   row under `15rem`: both are displayed at 1024px and at 320px at scale
+   1, and neither at 320px and 1.3. In each the group is as wide as the
+   row that holds it, and at 320px and 1.3 the dialog's surface is 320 of
+   320.
 
-The run of 2026-12-21, made once, on the tree at `329752ce`, read the five
+The first reading of 2026-12-21, on the tree at `329752ce`, read the five
 steps as written, with the pane out of view for the whole of it
 ([In a hidden pane](#in-a-hidden-pane)), each box read after a flush of
 the page. Step 3 counted 10 elements on the dashboard, 45 on
@@ -21968,21 +21993,38 @@ bodies, as before this work. Budgets' six icon buttons read 52 by 52 at
 1.3, by a rule of their own in rem that is older than this work. In step
 4 the items were 166px wide and the panel stood from 122 to 288 of 320.
 In step 5 the group was 278px inside 278px, *Expense* 139px and *Income*
-140px. Not read: Japanese and Traditional Chinese; 375px; the goal
-contribution's *Add / Take back*; and a form field's suffix. The
+140px. Not read: Japanese and Traditional Chinese; 375px; and a form
+field's suffix. The
 comparison of step 3 was with a 24px glyph forced in the page, not with a
 build of `main`. Seen and left: at 1024px and 1.3 the dashboard's middle
 stat figure stood wider than its neighbours, which is the figure's
 fitting not running where no frame is drawn, the venue's and not the
 app's.
 
+Step 6 was read twice. Added after the first pass, on the same tree and
+in the same venue, the contribution dialog at 320 by 700 and 1.3 showed
+the group 256px inside 256px with its two glyphs not displayed, *Add*
+104px and *Take back* 151px, each 40px tall, and the dialog's surface and
+content 320 of 320. On that tree the group's narrow layout applied at
+every width, which the review found; `4d01ed38` set it to a row under
+`15rem`. The second reading, on the tree at `6ee3c261` in the same venue
+with the pane out of view, read step 6 as it is written above: at 1024px
+and scale 1 both glyphs displayed and the group 350 of 350px; at 320 by
+700 and scale 1 both displayed, 270 of 270; at 320 by 700 and 1.3 neither
+displayed, *Add* 104px and *Take back* 151px, the group 256 of 256 and
+the surface 320 of 320. Each was left by Escape with nothing saved. The
+second reading covered step 6 alone.
+
 **What stays in the specs, and why.** `glyph-size.spec.ts`, under *a
 glyph no rule sizes*, holds it at one and a half of the root, 24px, 27.6px
 at *Large* and 31.2px at *Extra large*, in an icon button that stays 40px
 and one a holder sets to 48px, as a date picker's svg, in a menu item and
-as a form field's suffix; `transaction-form.component.spec.ts` and
-`goal-contribute-dialog.component.spec.ts` hold the two toggle groups to
-the row a 320px phone leaves them, in each language at each size; and
+as a form field's suffix; `transaction-form.component.spec.ts` holds the
+type group to the row a 320px phone leaves it, in each language at each
+size, and `goal-contribute-dialog.component.spec.ts` the contribution's
+group to six rows, a 400px dialog's, a 375px phone's and a 320px phone's
+at text sizes 1 and 1.3, in each language, full where the row is wider
+than `15rem` and narrow under it; and
 `phone-rows.smoke.spec.ts` an unsized glyph at 24px and at 31.2px in a button whose box stays the
 size it was, on the emulators. A spec builds one control in a host, so
 whole pages at a phone's width with every glyph grown at once, and what
@@ -22021,7 +22063,7 @@ nothing is deleted.
    returned, the class is off and they are free; and after the
    interrupted return, once no slide is running, they are free.
 
-The run of 2026-12-21, made once, on the tree at `329752ce`, read the four
+The run of 2026-12-21, on the tree at `329752ce`, read the four
 steps as written, with the pane out of view
 ([In a hidden pane](#in-a-hidden-pane)). In step 2 the title took 5
 lines, its words from 50 to 270 inside a pane from 0 to 320; in step 3,
@@ -22034,7 +22076,11 @@ ran and they were free. Over the run the host dispatched one
 `transitioncancel` and three `transitionend`, and the page drew 26 frames
 in 400 ms there. Not read: the member's *Remove …* title, a member's name
 not being one Alex's page can set; and a hover or a keyboard focus
-opening a tooltip afterwards.
+opening a tooltip afterwards. The renamed budget was not put back: at
+teardown the emulators were stopped, and their data, the rename with it,
+went with them. The journey was not read a second time after the
+review's fixes: no commit after the first reading touched the production
+code it reads, `5e851472` and `6ee3c261` being specs and the colour gate.
 
 **What stays in the specs, and why.** `confirm-dialog.component.spec.ts`
 holds one long name broken in the title, the words ending inside the
@@ -22066,9 +22112,10 @@ own preference and put back.
 
 1. **The read fails.** **Pass:** the page shows one box,
    `.household-unavailable`, 288 of 288px: an icon, the alert *Your
-   households couldn't be loaded.* and a *Retry* button; no set-up form,
-   no member view and no spinner; the address stays `/household`; the
-   service's status is `unavailable` and `membershipsFailed` is true.
+   households couldn't be loaded.* and a *Retry* button, the only button
+   in the page; no set-up form, no member view, no spinner and no
+   switcher; the address stays `/household`; the service's status is
+   `unavailable` and `membershipsFailed` is true.
 2. **In Japanese and Traditional Chinese.** **Pass:**
    「世帯の一覧を読み込めませんでした。」 with 「再試行」, and
    「無法載入家庭清單。」 with 「重試」; the box 288 of 288 in each, and in
@@ -22085,14 +22132,28 @@ own preference and put back.
    `performance.timeOrigin`, into the member view with the status
    `member`.
 
-The run of 2026-12-21, made once, on the tree at `329752ce`, read the five
-steps as written, with the pane out of view for the whole of it
+The first reading of 2026-12-21, on the tree at `329752ce`, read the five
+steps as written, but for the switcher and the only button of step 1,
+with the pane out of view for the whole of it
 ([In a hidden pane](#in-a-hidden-pane)). The failed read and the client
 that shut down are both stand-ins: the site's storage was not cleared,
 `ClientGoneService.mark()` standing for it. The clicks of steps 3 and 4
 were real ones, and the language was switched live. Not read: a client really shut down by
 clearing the site's storage; `/household/<id>` kept through a retry; a
 failure after an answer with two households; and the native app's words.
+
+The second reading, on the tree at `6ee3c261` in the same venue with the
+pane out of view, followed `3f82b43e`, which takes the switcher away
+under a failed read. With the stand-in again, an observable that errors
+`unavailable` for `users/<uid>/households`, then `disconnect()` and
+`connect()`, it read steps 1 and 4: the status `unavailable`, the box
+with *Your households couldn't be loaded.*, *Retry* the only button in
+the page, no set-up form, no member view and no switcher; and, on *Retry*
+with the read let through, the status `member`, the member view, focus on
+`h2.overview-title` and the address `/household`. Alex has one household,
+so no switcher stood there before the fix either: its absence with two
+households is held by the spec only. Steps 2, 3 and 5 were not read a
+second time.
 
 **What stays in the specs, and why.** `household.service.spec.ts` holds
 the index listener's failure as `unavailable` and never as none, before
@@ -22101,8 +22162,9 @@ rules and a sign-out's abort still reading as none, and a clean start on
 a retry and for the next account; `household.component.spec.ts`, under
 *with the memberships read failed*, the sentence with its retry and no
 set-up, the words in three languages with *Retry* and then *Reload page*,
-focus after a retry that succeeds and one that fails again, and the
-address kept; and `failed-reads.smoke.spec.ts` the notice with a *Retry*
+focus after a retry that succeeds and one that fails again, no switcher
+while the read stands failed after it answered, and the address kept; and
+`failed-reads.smoke.spec.ts` the notice with a *Retry*
 and the household after it, and *Reload page* on a client that shut
 down, on the emulators. A spec fails a listener it made, so the page in
 the running app with the header and the shell around it, real clicks on
