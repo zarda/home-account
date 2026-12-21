@@ -5,7 +5,6 @@
     color-mix(in srgb, var(--color-accent) 10%, var(--surface-card))
   );
   border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
-  border-radius: var(--radius-lg);
   overflow: hidden;
   --high-contrast-card-edge: transparent;
 }

@@ -362,11 +362,11 @@ describe('RecentTransactionsComponent', () => {
       });
   });
 
-  it('pads its header 16px 16px 12px, 14px 14px 10px at 480px and under, and rounds its corners at --radius-lg', async () => {
+  it('pads its header 16px 16px 12px, 14px 14px 10px at 480px and under, and rounds its corners at --radius-card', async () => {
     const header = fixture.nativeElement.querySelector('.card-header') as HTMLElement;
     const card = fixture.nativeElement.querySelector('mat-card') as HTMLElement;
     expect(getComputedStyle(header).padding).withContext('header').toBe('16px 16px 12px');
-    expect(getComputedStyle(card).borderRadius).withContext('corners').toBe(tokenValue('--radius-lg', 'border-radius'));
+    expect(getComputedStyle(card).borderRadius).withContext('corners').toBe(tokenValue('--radius-card', 'border-radius'));
 
     const scope = header.getAttributeNames().find(name => name.startsWith('_ngcontent-'));
     const rules = styleRules().map(({ rule }) => rule);

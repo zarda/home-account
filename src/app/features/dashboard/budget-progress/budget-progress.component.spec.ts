@@ -589,7 +589,7 @@ describe('BudgetProgressComponent', () => {
       expect(getComputedStyle(content).padding)
         .withContext("content: Material's 16px a side, and its 16px under a card's last part")
         .toBe('0px 16px 16px');
-      expect(getComputedStyle(card).borderRadius).withContext('corners').toBe(tokenValue('--radius-lg', 'border-radius'));
+      expect(getComputedStyle(card).borderRadius).withContext('corners').toBe(tokenValue('--radius-card', 'border-radius'));
 
       const scope = header.getAttributeNames().find(name => name.startsWith('_ngcontent-'));
       const rules = styleRules().map(({ rule }) => rule);

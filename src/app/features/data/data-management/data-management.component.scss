@@ -93,7 +93,7 @@
     color-mix(in srgb, var(--color-accent) 10%, var(--surface-background)),
     color-mix(in srgb, var(--color-ai) 10%, var(--surface-background))
   );
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   padding: 20px;
   border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
 
@@ -273,7 +273,7 @@
 
 .danger-zone {
   border: 1px solid color-mix(in srgb, var(--color-error) 30%, transparent);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   padding: 16px;
   background: color-mix(in srgb, var(--color-error) 8%, var(--surface-card));
 }

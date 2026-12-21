@@ -328,7 +328,7 @@ describe('StatCardComponent as a card among the content cards', () => {
             expect(card.backgroundColor).withContext('fill').toBe(bare.backgroundColor);
             expect(card.borderTopWidth).withContext('border width').toBe(bare.borderTopWidth);
             expect(card.boxShadow).withContext('shadow').toBe(bare.boxShadow);
-            expect(card.borderTopLeftRadius).withContext('radius').toBe(tokenValue('--radius-lg', 'border-top-left-radius'));
+            expect(card.borderTopLeftRadius).withContext('radius').toBe(tokenValue('--radius-card', 'border-top-left-radius'));
             expect(card.borderTopLeftRadius).withContext('radius, px').toBe('16px');
           })
         );

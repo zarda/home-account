@@ -14,7 +14,6 @@
 
 .info-card {
   background: var(--surface-card);
-  border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
 
   ::ng-deep .mat-mdc-card-content {
@@ -72,7 +71,6 @@
 
 .copyright-card {
   background: var(--surface-card);
-  border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
 
   ::ng-deep .mat-mdc-card-content {
@@ -148,7 +146,6 @@
 
 .welcome-card {
   background: var(--surface-card);
-  border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
 
   ::ng-deep .mat-mdc-card-content {
@@ -213,7 +210,6 @@
 
 .feedback-card {
   background: var(--surface-card);
-  border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
 
   ::ng-deep .mat-mdc-card-content {
@@ -354,7 +350,6 @@
     color-mix(in srgb, var(--color-accent) 10%, var(--surface-card)),
     color-mix(in srgb, var(--color-primary) 10%, var(--surface-card))
   );
-  border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
   border: 1px solid color-mix(in srgb, var(--color-accent) 20%, transparent);
   --high-contrast-card-edge: transparent;
@@ -433,7 +428,6 @@
 
 .tech-card {
   background: var(--surface-card);
-  border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
 
   ::ng-deep .mat-mdc-card-content {
