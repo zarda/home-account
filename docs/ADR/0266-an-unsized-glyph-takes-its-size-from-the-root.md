@@ -145,6 +145,11 @@ at text sizes 1 and 1.3, through the shared toggle-row check; and *keeps
 each glyph, one and a half of the root, and the tick in a row wider than
 420px, at Extra large*.
 
+On the emulators, `phone-rows.smoke.spec.ts`: *draws a glyph no rule
+sizes, the header's sidebar button's and a dashboard card's menu button's,
+at 24px and at 31.2px once Extra large is set, in a button whose box stays
+the size it was and holds the glyph whole*.
+
 `npm run font-size:check`, with its self-test.
 
 ## What was rejected
