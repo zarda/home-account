@@ -71,9 +71,8 @@ afresh.
 
 ### After an error that follows an answer
 
-`memberships()` and `selectedHouseholdId()` keep their values, so the
-page's switcher stays. `household()` reads null and `members()` empty,
-their listeners closed. The received-invites listener is its own read and
+`memberships()` and `selectedHouseholdId()` keep their values.
+`household()` reads null and `members()` empty, their listeners closed. The received-invites listener is its own read and
 stays open. `lostAccess()` stays false.
 
 ### The page
@@ -92,6 +91,14 @@ stays open. `lostAccess()` stays false.
   replaced by `/household`, and *Retry* lands on the household asked for.
   The address falls back only once a retried index answers without that
   household.
+- **No switcher.** The header's switcher is drawn only while
+  `membershipsFailed()` is false. The index keeps what it last answered,
+  so the switcher would otherwise stand above the notice with those
+  households and *Start or join another household* in it. A choice there
+  opened a set-up behind the notice, or asked the service for a household
+  while its listeners were closed, and left a request for focus that
+  could not complete. The switcher comes back once the read is heard. It
+  stood there at first; the review found it, and `3f82b43e` took it away.
 - **No tidy.** The page's once-a-visit tidy of lost memberships is handed
   a failed read as it is handed *offline*: nothing is asked, and the
   visit's tidy is not spent. It runs once a retried read answers.
@@ -142,8 +149,13 @@ says *the list of households*.
   be loaded, with a retry, and never offers the setup*; *keeps the
   sentence for one household when that household is what failed*; *shows
   the notice, not the setup, over a setup the viewer had opened beside a
-  household*; the catalog's words with *Retry* and then *Reload page*, and
-  the device's sentence, in en, ja and tc; *reconnects on Retry, and lands
+  household*; *leaves a setup the viewer had opened open through a
+  retried read that fails unheard and a second retry that answers*;
+  *offers no switcher while the read stands failed after it answered, so
+  neither another household nor the setup is chosen from memberships
+  nobody can vouch for, and offers it again once the read is heard*; the
+  catalog's words with *Retry* and then *Reload page*, and the device's
+  sentence, in en, ja and tc; *reconnects on Retry, and lands
   focus on the household that comes in*; *lands focus on the retry that
   came back when the memberships read fails again*; and *reads Reload page
   on a client that shut down, which reloads and reconnects nothing*.
@@ -152,8 +164,13 @@ says *the list of households*.
   for*; *lands a retry on the household the address asked for*; and *falls
   back to /household only once a retried index answers without that
   household*.
-- *keeps the address of the household shown when the memberships read
-  fails after it answered*.
+- *leaves the address alone when the memberships read fails after it
+  answered: the selection still stands, as it did before a failed read was
+  told from an empty index*, a pin of what already held; and, under
+  *through a retry*, *keeps the address when the retried memberships read
+  fails before it answers: nothing selected under a failed read is no
+  move*, which holds the line that hands such a read to the two followers
+  as unheard.
 - *is not looked for on a failed memberships read, which does not spend
   the visit's tidy: it runs once a retried read answers*, and *is not
   looked for when the memberships read fails after a household was shown
@@ -178,6 +195,8 @@ On the emulators, `failed-reads.smoke.spec.ts`:
   focus; one signal beside it says which sentence.
 - **The set-up left open over the notice.** It judges the limit on
   households by memberships nobody can vouch for then.
+- **The switcher left above the notice.** Built first; a choice made from
+  it acted on memberships nobody can vouch for, behind the notice.
 
 ## Consequences
 
@@ -187,6 +206,8 @@ On the emulators, `failed-reads.smoke.spec.ts`:
   when its read fails, and its set-up form only once a read answers.
 - A household already shown is taken off the page when the index listener
   fails after it: the notice stands in its place until a retry.
+- Under the notice a member of two households cannot switch, nor open the
+  set-up, until a retry is heard.
 - A sign-out and a rules refusal are as quiet as they were.
 
 ## Departures from the issues and the plan
@@ -210,7 +231,7 @@ On the emulators, `failed-reads.smoke.spec.ts`:
 
 ## What the browser runs found
 
-Journey 202 of [e2e.md](../e2e.md), read once on 2026-12-21 at 320 by
+Journey 202 of [e2e.md](../e2e.md), read on 2026-12-21 at 320 by
 700 with the browser pane out of view; diagnostic-grade, the read failed
 by a stand-in in the page and the client that shut down by
 `ClientGoneService.mark()`. The page showed one box with *Your households
@@ -219,10 +240,19 @@ couldn't be loaded.* and *Retry*, no set-up form, the address still
 in each. A real click on *Retry* kept the box and focus on the button
 while the read still failed, and showed the member view with focus on the
 overview's heading once it was let through; on the marked client the
-button read *Reload page* and the reload landed in the member view. Not
-read: a client shut down by clearing the site's storage, `/household/<id>`
-kept through a retry, a failure after an answer with two households, and
-the native app's words.
+button read *Reload page* and the reload landed in the member view.
+
+A second reading followed `3f82b43e`, on the tree at `6ee3c261` with the
+same stand-in: the status `unavailable`, the box with its sentence,
+*Retry* the only button in the page, no set-up form, no member view and
+no switcher; and on *Retry* with the read let through, the member view,
+focus on `h2.overview-title` and the address `/household`. Alex has one
+household, so no switcher stood there before the fix either; its absence
+with two households is held by the spec only.
+
+Not read: a client shut down by clearing the site's storage,
+`/household/<id>` kept through a retry, a failure after an answer with
+two households, and the native app's words.
 
 ## Known gaps
 
@@ -232,6 +262,9 @@ the native app's words.
   [0252](0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)
   keeps a list's rows after such a failure and marks them old.
 - **The received invites are still listened for** under the notice.
+- **A rules refusal of the index on an account still signed in reads as
+  no household**, and the page draws its set-up. That is by decision, 0204's
+  pass-over of a refusal kept; it is listed for a follow-up.
 - **The smoke case refuses the read by a stand-in**, before the SDK. A
   failure the server itself sends was not driven.
 - **Not driven on a device.** The device's sentence, *Close the app and

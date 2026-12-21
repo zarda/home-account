@@ -457,9 +457,12 @@ client that shut down, the page says *Your households couldn't be loaded.*
 gone client, and on a device the sentence that says to open the app
 again. It never offers the setup then, a setup the viewer had opened from
 the switcher included: the setup judges the limit by memberships nobody
-can vouch for. The service keeps what the index last answered, so the
-switcher stays, closes the shown household's listeners, and opens none
-until a retry opens them all afresh. The address is kept: with nothing
+can vouch for. The service keeps what the index last answered, closes the
+shown household's listeners, and opens none until a retry opens them all
+afresh. The page draws no switcher while the read stands failed, since a
+choice made from what the index last answered would open a setup, or ask
+for a household, behind the notice; the switcher is back once the read is
+heard. The address is kept: with nothing
 selected, `/household/<id>` is not replaced by `/household`, so *Retry*
 lands on the household asked for. A rules refusal, and an abort on a
 client that stands, are a sign-out under the listener and read as no

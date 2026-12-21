@@ -1441,8 +1441,13 @@ Two specs stand on it:
   `componentRules`, twenty-nine cases hold that a component's `mat-card`
   class declares no radius, so the token is what it draws, and fourteen
   that a `div` card's class declares `var(--radius-card)` and nothing
-  else. A new card's class goes into one of the two lists, `MATERIAL_CARDS`
-  or `DRAWN_CARDS`.
+  else. A `mat-card` case also requires that the component's compiled
+  template writes the class, so an entry for a class that does not exist
+  fails where it would have passed for declaring no radius; a `div` card's
+  case requires that the stylesheet names it. Each case is titled by the
+  component's element name, `app-settings`, which a bundler leaves alone
+  where it may rename the class. A new card's class goes into one of the
+  two lists, `MATERIAL_CARDS` or `DRAWN_CARDS`.
 - **`src/app/tinted-edge.spec.ts`**, *a tinted border*. Each box that takes
   the `tinted-edge` mixin is laid by `mountUnderSheet` and read in the four
   palettes once its own transition has settled: in the plain two the mix it
@@ -1911,9 +1916,15 @@ case pins or its own, and a run with Arial in Verdana's place is made by
 hand. So where a narrower face changes the layout, and not only a width by
 a few pixels, the case loops over `['Verdana', 'Arial', "'DejaVu Sans'"]`,
 a wide face, a narrow one and the runner's, pins each in turn and puts the
-face in its title. A machine without one of them draws the generic face
-in its place: DejaVu Sans is not installed on the Mac that ran the
-cases, and the runner draws the face itself. Two cases do it
+face in its title. On a machine without one of them that face's case
+reports itself pending, where it would otherwise measure the generic face
+under the missing one's name: DejaVu Sans is not installed on the Mac
+that ran the cases, and the runner draws the face itself. `faceInstalled`
+in `core/services/testing/toggle-row.ts` decides it by measuring a line on
+a canvas, set in the face ahead of a generic family and in that generic
+family alone, for `monospace` and for `serif`; `document.fonts.check`
+cannot say, since it answers true for any family no `@font-face` declares.
+Two cases do it
 ([ADR 0268](ADR/0268-four-small-holds-and-what-two-width-cases-assumed.md)):
 
 - `transaction-filters.component.spec.ts`, *with a tag, keeps the input on
@@ -1927,10 +1938,13 @@ cases, and the runner draws the face itself. Two cases do it
   room allows; it had assumed Verdana's one column.
 - `household-overview.component.spec.ts`, *keeps the heading, the period,
   every member line, every caption and every row inside the section, a
-  fitted figure within a pixel of its cell, in Verdana*. `FitTextDirective`
+  fitted figure inside its cell, in Verdana*, and *a fitted figure within
+  a pixel of its cell* in Arial and in 'DejaVu Sans'. `FitTextDirective`
   acts only when `scrollWidth > clientWidth + 1`, so Arial's `-USD 1200.00`
-  overhangs its 87.66px cell by 1.06px and is left alone; the case allows
-  a part that holds a fitted figure that pixel, and had allowed none.
+  overhangs its 87.66px cell by 1.06px and is left alone; outside Verdana
+  the case allows a part that holds a fitted figure that pixel. Under
+  Verdana nothing reaches past its cell, and the case allows no margin
+  there.
 
 A dialog's title takes its face from `--mat-sys-headline-small-font`, so
 `dialog-header.component.spec.ts` pins the runner's face there as well, for

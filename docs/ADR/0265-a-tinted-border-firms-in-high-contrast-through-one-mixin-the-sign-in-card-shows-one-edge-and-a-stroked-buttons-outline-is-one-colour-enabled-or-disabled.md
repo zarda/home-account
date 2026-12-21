@@ -118,13 +118,22 @@ too.
 `scripts/check-colors.mjs` gains two rules. `edge-mix` fails a
 `color-mix()` written in any `border*` or `outline*` declaration, in a
 stylesheet or a component's inline styles: a tinted edge is written with
-the mixin and nowhere else. `tinted-edge-hue` reads the first argument of a
+the mixin and nowhere else. It fails one by two other doors as well,
+added after the review (`6ee3c261`): a custom property whose name ends in
+`outline-color` or `border-color`, as
+`--mat-button-outlined-outline-color` does, and a key so named in a
+Material override map, as `outlined-outline-color` in
+`mat.button-overrides`. A mix given to either reaches the same outline and
+would stay under 3:1 in high contrast. The tree held no such value, so
+nothing is exempted. `tinted-edge-hue` reads the first argument of a
 `tinted-edge` include, which the scanner would otherwise never see inside
 the mix, and passes a declared `var()` with no fallback or `currentColor`;
 an undeclared token there would make the border invalid and paint
 `currentColor`. A hex given as the hue is the literal rule's, once. A
-Material override's `outlined-*` key is not an outline, and a `color-mix()`
-in a fill beside a tinted edge passes.
+Material override's key that names no edge's colour,
+`outlined-ripple-color` for one, is not an outline; a custom property
+whose name only holds the words, `--border-color-wash`, is not one either;
+and a `color-mix()` in a fill beside a tinted edge passes.
 
 ### Where it is held
 

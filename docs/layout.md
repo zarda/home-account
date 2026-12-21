@@ -483,11 +483,20 @@ its `::ng-deep` rules carry the component's scope, which is what lets them
 beat Material's own stylesheet, and a global rule loses that cascade. It
 works wherever the row is narrow, a dialog on a wide window included.
 
-It is on five groups: Reports' *Expense* / *Income* pair (`breakdown-type`),
-the Forecast horizon (`forecast-horizon`), the goal form's kind
-(`goal-kind`), the category manager's pair (`category-type`) and the goal
-contribution's *Add / Take back* (`goal-direction`), which needed 281px of
-the 249.6px a 320px phone's dialog leaves it at Extra large. The theme
+It is on five groups. Four take it in a row of 420px or less: Reports'
+*Expense* / *Income* pair (`breakdown-type`), the Forecast horizon
+(`forecast-horizon`), the goal form's kind (`goal-kind`) and the category
+manager's pair (`category-type`). The fifth, the goal contribution's *Add /
+Take back* (`goal-direction`), takes it under
+`@container goal-direction (max-width: 15rem)`: its dialog is the compact
+size, whose row is never wider than 352px, so a 420px bound would hold at
+every width and the group would never show its glyphs. The full group
+needs 236.5px at text size 1 and 282.5px at Extra large in English (194.5px
+and 229.5px in Japanese and Traditional Chinese), and `15rem` is 240px and
+312px there, so the narrow group stands on a 320px or a 375px phone at
+Extra large, rows of 249.6px and 304.6px, while every row at text size 1
+and the 400px dialog at Extra large keep the glyphs and the tick. The
+theme
 and text-size toggles in Settings keep a copy of their own: their segments
 are `flex: 1`, equal, where the mixin's size by their words, and the text
 size pads on the block axis only. The transaction form's type toggle has a
@@ -508,10 +517,16 @@ calls `expectGroupHeldToRow` (`core/services/testing/toggle-row.ts`) at the
 row's width in a 320px window, in en, ja and tc, at text sizes 1 and 1.3
 ([testing.md](testing.md#one-helper-per-job)).
 
-**Enforced by** a describe in each of the five components' specs, which
-lays the row out at its 320px width (248, 216, 272, 256 and 272px; the
-kind's and the contribution's rows at 249.6px at text size 1.3) in the pinned face and, with each segment checked in turn, holds the group inside
-its row, every segment's words whole, and the checked label at weight 600;
+**Enforced by** a describe in each of the first four components' specs,
+which lays the row out at its 320px width (248, 216, 272 and 256px; the
+kind's row at 249.6px at text size 1.3) in the pinned face and, with each
+segment checked in turn, holds the group inside its row, every segment's
+words whole, and the checked label at weight 600; by
+`goal-contribute-dialog.component.spec.ts`, which lays the contribution's
+row at six widths, the 400px dialog's, a 375px phone's and a 320px
+phone's at text sizes 1 and 1.3, in en, ja and tc, and holds the full
+group, glyphs at one and a half of the root and the tick, in the four
+rows wider than `15rem` and the narrow one in the two under it;
 and by `focus-indicator.forced-colors.spec.ts`, *a toggle group in a narrow
 row, in forced colours*, which holds the band Material draws on a checked
 segment once the tick is gone (`npm run test:forced-colors`, local only).

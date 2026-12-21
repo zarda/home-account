@@ -3210,9 +3210,12 @@ of the phones the app is held at is that phone at that text size alone,
 the group drops its tick and the room Material keeps for it, pads its
 words 8px a side and sets the checked word at weight 600; both glyphs
 stay. The goal contribution's *Add / Take back* needed 281px of a 249.6px
-row, and takes the narrow rule its sibling groups take in a row of 420px
-or less: no glyph, no tick, words that wrap last
-([layout.md](layout.md)).
+row, and in a row under the same `15rem` takes the shared narrow rule: no
+glyph, no tick, the checked word at weight 600, words that wrap last. A
+320px or a 375px phone at Extra large is under it; every row at the
+default text size, and the 400px dialog at Extra large, keep the glyphs
+and the tick
+([layout.md](layout.md#a-toggle-group-in-a-narrow-row)).
 
 **What still does not follow.** Glyphs Material sizes in px in its own
 stylesheets: a chip's remove, trailing and primary icons at 18px and its
@@ -3823,10 +3826,14 @@ stylesheet it is, so every rule below applies to it:
   `var(--undeclared, <colour>)`, which always does; and a `color-mix()`
   with an operand that is not a declared `var()`, `transparent` or
   `currentColor`;
-- any `color-mix()` in a `border*` or `outline*` declaration, which is
-  written with the `tinted-edge` mixin instead (*High contrast is not a
-  second theme*), and a `tinted-edge` include whose hue is not a declared
-  `var()` with no fallback or `currentColor`;
+- any `color-mix()` in a `border*` or `outline*` declaration, in a custom
+  property whose name ends in `outline-color` or `border-color`
+  (`--mat-button-outlined-outline-color` for one), or under a key so named
+  in a Material override map (`outlined-outline-color` in
+  `mat.button-overrides`): a tinted edge is written with the `tinted-edge`
+  mixin instead (*High contrast is not a second theme*). And a
+  `tinted-edge` include whose hue is not a declared `var()` with no
+  fallback or `currentColor`;
 - a colour bound in a template (`[style.color]`, `[style.background]`,
   `[style.background-image]`, `[style.filter]`, `[style]`, `[attr.fill]`,
   …), in any spelling Angular compiles to the same binding:

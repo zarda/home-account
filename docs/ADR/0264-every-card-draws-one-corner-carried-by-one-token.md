@@ -113,9 +113,12 @@ that sheet, scoped as the renderer scopes it. The card cases use
 - *draws a stat card at --radius-card on a page and at the tighter
   --radius-md inside another card*.
 - Twenty-nine cases, one a class, of the form *leaves
-  BudgetProgressCardComponent's mat-card .budget-card to the token: its
-  stylesheet declares no radius for it*.
-- Fourteen cases, one a class, of the form *draws SettingsComponent's
+  app-budget-progress-card's mat-card .budget-card to the token: its
+  template writes the class and its stylesheet declares no radius for
+  it*. The template's half was added after the review (`5e851472`):
+  without it an entry for a class no template writes passed, having no
+  radius to declare.
+- Fourteen cases, one a class, of the form *draws app-settings's
   .user-card at --radius-card*: the stylesheet names the class and
   declares `var(--radius-card)` for it and nothing else.
 - *keeps the sign-in card at its own 24px* and *keeps the import review's

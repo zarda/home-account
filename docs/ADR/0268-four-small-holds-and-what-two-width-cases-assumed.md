@@ -120,11 +120,17 @@ wider, passes the margin and is fitted. The line's scroll width then reads
 280 in 279, and nothing is cut off. Production was right here too. The
 case now allows a part that holds a fitted figure one pixel, and reads
 each figure's own box against its cell and its drawn right edge against
-the section.
+the section. The pixel is allowed outside Verdana only: under Verdana
+nothing reaches past its cell, and the case allows none.
 
 **Three faces.** Each case runs once under Verdana, once under Arial and
 once under DejaVu Sans, the Linux runner's face. No lane pins a face, so
-the case does.
+the case does. A face the machine cannot draw is reported pending:
+`faceInstalled` in `core/services/testing/toggle-row.ts` measures a line
+on a canvas in the face ahead of a generic family and in the generic
+family alone, since `document.fonts.check` answers true for any family no
+`@font-face` declares. Before the review (`5e851472`) such a case ran in
+the generic face under the missing one's name.
 
 ### Where it is held
 
@@ -168,8 +174,8 @@ the case does.
   one-column grid, in Verdana*, in Arial and in 'DejaVu Sans'.
   `household-overview.component.spec.ts`: *keeps the heading, the period,
   every member line, every caption and every row inside the section, a
-  fitted figure within a pixel of its cell, in Verdana*, in Arial and in
-  'DejaVu Sans'.
+  fitted figure inside its cell, in Verdana*, and *a fitted figure within
+  a pixel of its cell* in Arial and in 'DejaVu Sans'.
 
 ## What was rejected
 
@@ -203,18 +209,22 @@ the case does.
 
 ## What the browser runs found
 
-Journeys 199 and 201 of [e2e.md](../e2e.md), read once on 2026-12-21
+Journeys 199 and 201 of [e2e.md](../e2e.md), read on 2026-12-21
 with the browser pane out of view. The Forecast table's button read *Show
 as table* and *Hide table* by a real Enter and a real Space with no
-`aria-expanded`, as the pane's accessibility tree listed it; a marked row
+`aria-expanded`, as the pane's accessibility tree listed it, and Spending
+Analysis's button, read after the first pass by a scripted click with
+focus on it, did the same, its open table a region of 31 rows; a marked row
 scrolled under the select bar gave the bar at the mark's centre, the mark
 put on by script, so diagnostic-grade. A 63-letter budget name broke over
 5 lines inside a 320px confirm and stayed inside it at 1.3, and the page
 did not scroll sideways. The header's tooltips were free 2.5 s after an interrupted
 return, the host having dispatched one `transitioncancel` and three
-`transitionend`. Not read: Spending Analysis's button, the phone list's
-mark, a real save, the member's *Remove …* title, and a hover or a
-keyboard focus opening a tooltip afterwards.
+`transitionend`. Not read: the phone list's mark, a real save, the
+member's *Remove …* title, and a hover or a keyboard focus opening a
+tooltip afterwards. Neither journey was read a second time after the
+review's fixes: no commit after the first reading touched the production
+code they read.
 
 ## Known gaps
 
@@ -227,9 +237,8 @@ keyboard focus opening a tooltip afterwards.
 - **`FitTextDirective`'s margin lets a value overhang its box by up to
   about 1.5px.** Under a parent with `overflow: hidden` that could shave
   the edge of a digit.
-- **DejaVu Sans is not installed on the Mac that ran the cases.** That
-  run drew the generic face in its place; the runner draws the face
-  itself.
+- **DejaVu Sans is not installed on the Mac that ran the cases.** Its
+  two cases are pending there; the runner draws the face and runs them.
 - **The title's case reads one caller's sentence**, *Remove {{name}}?*, in
   English. The two *Delete {{name}}?* callers are held to handing the name
   on whole.

@@ -90,11 +90,23 @@ fixed in production (`c5f83499`) and not by holding a glyph back.
   343px row keeps the tick.
 - **The goal contribution's *Add / Take back*.** The group needed 281px of
   a 249.6px row, and 267px before the glyphs grew, so it overflowed
-  already. It stands in a new `.direction-row` container and, in a row
-  of 420px or less, takes 0213's `toggle-row` narrow rule as its sibling
-  groups do: no glyph, no tick, the checked word at weight 600, words that
-  wrap last. A phone's dialog is under that width, so on a phone the group
-  shows words alone.
+  already. It stands in a new `.direction-row` container,
+  `goal-direction`, and in a row under `15rem`, the bound the form's type
+  row takes, it takes 0213's `toggle-row` narrow rule: no glyph, no tick,
+  the checked word at weight 600, words that wrap last. The full group,
+  glyphs and tick, needs 236.5px at the default text size and 282.5px at
+  *Extra large* in English, and 194.5px and 229.5px in Japanese and
+  Traditional Chinese; `15rem` is 240px and 312px at those sizes. So the
+  narrow group stands on a 320px or a 375px phone at *Extra large*, whose
+  rows are 249.6px and 304.6px, and every row at the default text size
+  and the 400px dialog at *Extra large*, 337.6px inside its padding, keep
+  the glyphs and the tick.
+
+  The rule was first written for a row of 420px or less, as 0213's other
+  groups write it (`c5f83499`). The dialog is the compact size, 400px at
+  most and 352px inside its padding, so its row is never wider than
+  352px and the group had lost its glyphs and its tick at every width.
+  The review found it, and `4d01ed38` set the bound to `15rem`.
 
 ### One box moved with its glyph
 
@@ -121,7 +133,8 @@ case at the three text sizes under the app's sheet order:
 - *in an icon button grows in a box that stays 40px, and stays in its
   middle*, with the button's padding half of what the glyph leaves.
 - *in an icon button a holder sets to 48px grows in a box that stays 48px,
-  and stays in its middle*.
+  and stays in its middle*, its padding too half of what the glyph leaves,
+  which a glyph token left at 24px fails.
 - *drawn as an svg in an icon button, as a date picker's toggle is, grows
   with it in the same 40px*.
 - *in a menu item grows with a box at least its own size, so the item cuts
@@ -139,11 +152,22 @@ where it stood when the type flag appears, at Extra large*; and *keeps the
 tick in the 343px row a 375px phone leaves it, at Extra large*.
 
 `goal-contribute-dialog.component.spec.ts`, under *its Add / Take back
-group in the row a 320px dialog leaves it*: *holds the group to its row
-with every word whole and the checked one at weight 600*, in en, ja and tc
-at text sizes 1 and 1.3, through the shared toggle-row check; and *keeps
-each glyph, one and a half of the root, and the tick in a row wider than
-420px, at Extra large*.
+group, which drops its glyphs and tick only in a row under 15rem: the full
+group needs 236.5px at text size 1 and 282.5px at 1.3 in English, and
+15rem is 240px and 312px*: six rows in en, ja and tc, each with either
+segment checked, of the form *holds the full group to a 352px row with
+every word whole, in en at text size 1: the 400px compact dialog less 24px
+a side*. The rows are the 400px dialog's, 352px and 337.6px, a 375px
+phone's, 327px and 304.6px, and a 320px phone's, 272px and 249.6px, at
+text sizes 1 and 1.3. The two under `15rem`, 304.6px and 249.6px at 1.3,
+are titled *the narrow group*: no glyph is displayed, no tick, and the
+checked word is at weight 600. In the other four each glyph is one and a
+half of the root and the tick is drawn. In all six the group stays inside
+its row with no word split.
+
+`period-selector.component.spec.ts`: *grows the clear's box with the text:
+1.5rem, 31.2px a side at Extra large, round a glyph the scale already
+sizes*.
 
 On the emulators, `phone-rows.smoke.spec.ts`: *draws a glyph no rule
 sizes, the header's sidebar button's and a dashboard card's menu button's,
@@ -171,7 +195,9 @@ the size it was and holds the glyph whole*.
   than they were.
 - On a 320px phone at *Extra large* the form's type toggle shows no tick;
   the checked segment is told by its fill and its heavier word.
-- On a phone the goal contribution's two choices show no glyph.
+- On a 320px or a 375px phone at *Extra large* the goal contribution's two
+  choices show no glyph and no tick; at the default text size, and in the
+  400px dialog at *Extra large*, they show both.
 
 ## Departures from the issues and the plan
 
@@ -180,11 +206,12 @@ the size it was and holds the glyph whole*.
 - **No pin was re-pinned.** The plan expected the growth to move pins in
   about fifty specs that set the text size; none moved.
 - **The contribution's group was fixed too.** The plan named the form's
-  type toggle; the contribution's group was found beside it.
+  type toggle; the contribution's group was found beside it. Its bound
+  was corrected once, from 420px to `15rem`, as above.
 
 ## What the browser runs found
 
-Journey 200 of [e2e.md](../e2e.md), read once on 2026-12-21 with the
+Journey 200 of [e2e.md](../e2e.md), read on 2026-12-21 with the
 browser pane out of view and *Extra large* set by `--app-font-scale` on
 `<html>`, so diagnostic-grade. At 1024px every glyph read 1.3 times its
 size, an unsized one 31.2px, in icon buttons that stayed 40 by 40. At 320
@@ -192,9 +219,20 @@ by 700 on eight pages no glyph stood outside its button, `.main-container`
 did not scroll sideways, and the elements past the window's edge were the
 same in number and in kind as with a 24px glyph forced in the page. A
 row's menu held four items with their glyphs whole, and *Add
-Transaction*'s type group stood 278px inside 278px. Not read: Japanese and
-Traditional Chinese, 375px, the goal contribution's *Add / Take back*, a
-form field's suffix, and a build of `main` for the comparison.
+Transaction*'s type group stood 278px inside 278px.
+
+The goal contribution's dialog was read twice. After the first pass, on
+the tree before `4d01ed38`, at 320 by 700 and 1.3: the *Add / Take back*
+group 256px inside 256px, its two glyphs not displayed, *Add* 104px and
+*Take back* 151px, each 40px tall, the dialog's surface 320 of 320. After
+the review's fix, on the tree at `6ee3c261`: at 1024px and scale 1 both
+glyphs displayed and the group 350 of 350px; at 320 by 700 and scale 1
+both displayed, 270 of 270; at 320 by 700 and 1.3 neither displayed, the
+group 256 of 256 and the surface 320 of 320. The second reading covered
+that dialog alone.
+
+Not read: Japanese and Traditional Chinese, 375px, a form field's suffix,
+and a build of `main` for the comparison.
 
 ## Known gaps
 
@@ -207,3 +245,5 @@ form field's suffix, and a build of `main` for the comparison.
 - **The six illustration glyphs keep their px**, as 0241 recorded.
 - **A longer catalog word was not tried** in either group; the cases read
   en, ja and tc as the catalogs hold them.
+- **The contribution's group is read at the default text size and at
+  *Extra large*,** and not at *Large*, where `15rem` is 276px.

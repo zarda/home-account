@@ -69,7 +69,8 @@ nothing there until the key comes up; a clear made while focus is elsewhere
 leaves focus there
 ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md),
 [ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)).
-The clear is a 24px box, and Material's 48px touch span round it takes a
+The clear is a `1.5rem` box, 24px at the default text size, and Material's
+48px touch span round it takes a
 tap 20px from its centre each way, in a phone page's 16px gutter. The span
 also reaches over the label's last 10px, where a tap clears the period; that
 is accepted, since the label stands 2px from the box and a span that
