@@ -142,6 +142,32 @@ describe('ChartDataTableComponent', () => {
     }
   }
 
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    const t = catalogTranslator(locale, { strict: true });
+
+    it(`says its state once in ${locale}: the words turn, no aria-expanded stands beside them, closed or open`, () => {
+      create({ locale });
+      const said = (): string[] => [
+        button().textContent?.trim() ?? '',
+        ...button().getAttributeNames().filter(name => name === 'aria-expanded' || name === 'aria-pressed'),
+      ];
+
+      expect(said()).withContext('closed').toEqual([t('common.showAsTable')]);
+      expect(accessibleName(button())).withContext('closed, the name a reader hears').toBe(t('common.showAsTable'));
+
+      button().click();
+      render();
+      expect(said()).withContext('open').toEqual([t('common.hideTable')]);
+      expect(accessibleName(button())).withContext('open, the name a reader hears').toBe(t('common.hideTable'));
+      expect(button().getAttribute('aria-controls')).withContext('open, the region it names').toBe(scroller().id);
+
+      button().click();
+      render();
+      expect(said()).withContext('closed again').toEqual([t('common.showAsTable')]);
+      expect(t('common.showAsTable')).withContext('the two states read apart').not.toBe(t('common.hideTable'));
+    });
+  }
+
   it('opens a real table: the caption, a scope="col" header per column, a scope="row" header per row and an empty cell for a missing value', () => {
     const rows = rowsOf(3);
     create({ rows });

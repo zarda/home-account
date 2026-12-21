@@ -647,6 +647,15 @@ describe('ForecastComponent, through its own template', () => {
       expect(toggle().textContent?.trim()).withContext('the words, closed').toBe('common.showAsTable');
     });
 
+    it('says it is open in its words alone, with no aria-expanded beside them', () => {
+      render();
+      open();
+
+      expect(toggle().textContent?.trim()).withContext('the words, open').toBe('common.hideTable');
+      expect(toggle().hasAttribute('aria-expanded')).withContext('no second statement of the state').toBeFalse();
+      expect(toggle().getAttribute('aria-controls')).withContext('the region it opened').toBeTruthy();
+    });
+
     it("captions the table with the Forecast's words and heads its columns with the date and the two series", () => {
       render();
       open();
