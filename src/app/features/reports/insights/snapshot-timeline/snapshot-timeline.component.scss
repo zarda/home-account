@@ -1,3 +1,5 @@
+@use 'tinted-edge' as edge;
+
 .timeline {
   display: flex;
   flex-direction: column;
@@ -72,7 +74,7 @@
   padding: 12px;
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-warning) 8%, var(--mat-sys-surface));
-  border: 1px solid color-mix(in srgb, var(--color-warning) 40%, transparent);
+  @include edge.tinted-edge(var(--color-warning), 40%);
 
   mat-icon {
     flex-shrink: 0;

@@ -1,4 +1,5 @@
 @use 'page';
+@use 'tinted-edge' as edge;
 
 .about-container {
   display: flex;
@@ -351,16 +352,12 @@
     color-mix(in srgb, var(--color-primary) 10%, var(--surface-card))
   );
   box-shadow: var(--shadow-sm);
-  border: 1px solid color-mix(in srgb, var(--color-accent) 20%, transparent);
+  @include edge.tinted-edge(var(--color-accent), 20%);
   --high-contrast-card-edge: transparent;
 
   ::ng-deep .mat-mdc-card-content {
     padding: 24px;
   }
-}
-
-:host-context(.high-contrast) .donate-card {
-  border-color: var(--border-primary);
 }
 
 .donate-content {

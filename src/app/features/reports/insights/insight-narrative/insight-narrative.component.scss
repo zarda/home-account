@@ -1,16 +1,14 @@
+@use 'tinted-edge' as edge;
+
 .narrative-card {
   background-image: linear-gradient(
     to bottom right,
     color-mix(in srgb, var(--color-primary) 12%, var(--surface-card)),
     color-mix(in srgb, var(--color-accent) 10%, var(--surface-card))
   );
-  border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
+  @include edge.tinted-edge(var(--color-primary), 30%);
   overflow: hidden;
   --high-contrast-card-edge: transparent;
-}
-
-:host-context(.high-contrast) .narrative-card {
-  border-color: var(--border-primary);
 }
 
 mat-card-header {

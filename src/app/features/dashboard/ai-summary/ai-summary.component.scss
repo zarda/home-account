@@ -1,16 +1,14 @@
+@use 'tinted-edge' as edge;
+
 .ai-summary-card {
   background-image: linear-gradient(
     to bottom right,
     color-mix(in srgb, var(--color-primary) 12%, var(--surface-card)),
     color-mix(in srgb, var(--color-accent) 10%, var(--surface-card))
   );
-  border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
+  @include edge.tinted-edge(var(--color-primary), 30%);
   overflow: hidden;
   --high-contrast-card-edge: transparent;
-}
-
-:host-context(.high-contrast) .ai-summary-card {
-  border-color: var(--border-primary);
 }
 
 mat-card-header {
@@ -150,13 +148,13 @@ mat-card-content {
   .markdown-h1 {
     font-size: var(--text-xl);
     padding-block-end: 8px;
-    border-block-end: 2px solid color-mix(in srgb, var(--color-primary) 40%, transparent);
+    @include edge.tinted-edge(var(--color-primary), 40%, block-end, 2px);
   }
 
   .markdown-h2 {
     font-size: var(--text-lg);
     padding-block-end: 6px;
-    border-block-end: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
+    @include edge.tinted-edge(var(--color-primary), 30%, block-end);
   }
 
   .markdown-h3 {
@@ -199,7 +197,7 @@ mat-card-content {
   padding: 12px;
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--color-warning) 8%, var(--surface-card));
-  border: 1px solid color-mix(in srgb, var(--color-warning) 40%, transparent);
+  @include edge.tinted-edge(var(--color-warning), 40%);
   color: var(--color-warning-text);
 }
 

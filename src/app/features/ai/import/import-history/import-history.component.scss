@@ -1,4 +1,5 @@
 @use 'page';
+@use 'tinted-edge' as edge;
 
 .import-history {
   @include page.reading-column;
@@ -155,7 +156,7 @@ mat-chip {
   padding: 12px;
   margin-top: 12px;
   background: color-mix(in srgb, var(--color-error) 8%, var(--surface-card));
-  border: 1px solid color-mix(in srgb, var(--color-error) 30%, transparent);
+  @include edge.tinted-edge(var(--color-error), 30%);
   overflow-wrap: anywhere;
 
   .error-title {

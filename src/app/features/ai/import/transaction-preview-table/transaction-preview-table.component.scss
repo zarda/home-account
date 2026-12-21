@@ -1,3 +1,5 @@
+@use 'tinted-edge' as edge;
+
 .table-container {
   container: review-table / inline-size;
   border: 1px solid var(--border-primary);
@@ -118,17 +120,17 @@
 
 .transaction-card.selected {
   background: var(--surface-review-selected);
-  border-color: color-mix(in srgb, var(--color-primary) 25%, transparent);
+  @include edge.tinted-edge(var(--color-primary), 25%, $width: null);
 }
 
 .transaction-card.duplicate {
   background: var(--surface-review-duplicate);
-  border-color: color-mix(in srgb, var(--color-warning) 25%, transparent);
+  @include edge.tinted-edge(var(--color-warning), 25%, $width: null);
 }
 
 :host-context(.dark-theme) .transaction-card.selected {
   background: var(--surface-review-selected);
-  border-color: color-mix(in srgb, var(--color-primary) 35%, transparent);
+  @include edge.tinted-edge(var(--color-primary), 35%, $width: null);
 }
 
 .card-select {
@@ -222,7 +224,7 @@
   color: inherit;
   background: none;
   border: 0;
-  border-block-end: 1px dotted color-mix(in srgb, currentColor 35%, transparent);
+  @include edge.tinted-edge(currentColor, 35%, block-end, 1px, dotted);
   padding: 0;
   min-block-size: 40px;
   display: inline-flex;

@@ -1,3 +1,5 @@
+@use 'tinted-edge' as edge;
+
 .hidden-input {
   display: none;
 }
@@ -175,7 +177,7 @@
   font-size: var(--text-sm);
   cursor: pointer;
   background-color: var(--surface-suggestion);
-  border: 1px solid color-mix(in srgb, var(--color-primary) 40%, transparent);
+  @include edge.tinted-edge(var(--color-primary), 40%);
   transition: all 0.2s ease;
 
   &:hover {
