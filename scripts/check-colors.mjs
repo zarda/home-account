@@ -39,7 +39,9 @@
  *     reads as if it mattered; `var(--undeclared, #literal)` always paints its
  *     fallback, whatever the theme. A `color-mix()` passes only when every
  *     operand is a declared var(), `transparent` or `currentColor`.
- *     In a `border*` or `outline*` declaration no `color-mix()` passes at
+ *     In a `border*` or `outline*` declaration, in a custom property whose
+ *     name ends in `outline-color` or `border-color`, and under a key so
+ *     named in a Material override map, no `color-mix()` passes at
  *     all: a tinted edge is written with the `tinted-edge` mixin of
  *     src/theme/_tinted-edge.scss, which firms it under high contrast, and
  *     the mixin's hue is held to the same rule as a written operand, a
@@ -911,6 +913,16 @@ function valueHits(value, offset, { declared, named, forced }) {
 /** A border or an outline, shorthand or longhand, physical or logical. */
 const EDGE_PROPERTY = /^(?:border|outline)(?:-[\w-]+)?$/i;
 
+/**
+ * A custom property that carries an edge's colour to a rule elsewhere, as
+ * `--mat-button-outlined-outline-color` does: its name ends in
+ * `outline-color` or `border-color`.
+ */
+const EDGE_TOKEN = /^--(?:[\w-]+-)?(?:outline|border)-color$/i;
+
+/** A key of a Material override map that names an edge's colour, up to its `:`. */
+const EDGE_OVERRIDE_KEY = /(?<![\w$-])(?:[\w-]+-)?(?:outline|border)-color\s*:/gi;
+
 /** An include of the tinted-edge mixin, under any namespace, up to its `(`. */
 const TINTED_EDGE_INCLUDE = /^@include\s+(?:[\w-]+\.)?tinted-edge\s*\(/;
 
@@ -928,6 +940,32 @@ function edgeMixHits(value, offset, found) {
     const end = closeParen(value, match.index + match[0].length - 1);
     if (hits.some((hit) => start < hit.end)) continue;
     hits.push({ start, end: offset + end, token: normalise(value.slice(match.index, end)), rule: 'edge-mix' });
+  }
+  return hits;
+}
+
+/**
+ * Each `color-mix()` an include hands to a key that names an edge's colour,
+ * as `mat.button-overrides((outlined-outline-color: …))` does: Material
+ * writes the value to the custom property its outline reads, so the mix is a
+ * tinted edge by another door. A key's value runs to the comma or the
+ * parenthesis that ends its entry.
+ */
+function overrideEdgeHits(text, offset, found) {
+  if (!/^@include\b/.test(text)) return [];
+  const hits = [];
+  for (const key of text.matchAll(EDGE_OVERRIDE_KEY)) {
+    const from = key.index + key[0].length;
+    let depth = 0;
+    let to = from;
+    for (; to < text.length; to += 1) {
+      if (text[to] === '(') depth += 1;
+      else if (text[to] === ')') {
+        if (depth === 0) break;
+        depth -= 1;
+      } else if (text[to] === ',' && depth === 0) break;
+    }
+    hits.push(...edgeMixHits(text.slice(from, to), offset + from, [...found, ...hits]));
   }
   return hits;
 }
@@ -1027,6 +1065,7 @@ function stylesheetHits(source, { global, declared }) {
     } else if (statement.text.startsWith('@')) {
       found.push(...literalHits(statement.text, statement.start, quotedRanges(statement.text)));
       found.push(...tintedEdgeHits(statement.text, statement.start, declared));
+      found.push(...overrideEdgeHits(statement.text, statement.start, found));
     } else {
       const colon = statement.text.indexOf(':');
       if (colon === -1) continue;
@@ -1037,7 +1076,9 @@ function stylesheetHits(source, { global, declared }) {
         /^(?:--|\$|-)?[a-zA-Z][\w-]*$/.test(property) &&
         !IDENTIFIER_PROPERTIES.test(property.replace(/^-[a-z]+-/i, ''));
       found.push(...valueHits(value, statement.start + colon + 1, { declared, named, forced }));
-      if (EDGE_PROPERTY.test(property)) found.push(...edgeMixHits(value, statement.start + colon + 1, found));
+      if (EDGE_PROPERTY.test(property) || EDGE_TOKEN.test(property)) {
+        found.push(...edgeMixHits(value, statement.start + colon + 1, found));
+      }
       if (/^--(?:mat|mdc)-/.test(property)) {
         for (const hit of found) if (hit.rule === 'literal') hit.rule = 'material-token';
       }
@@ -1901,6 +1942,36 @@ function selfTest() {
     ['color-mix']
   );
   check(
+    "a color-mix() given to a custom property that names an edge's colour",
+    kept(
+      'scss',
+      '.a {\n  --mat-button-outlined-outline-color: color-mix(in srgb, var(--color-primary) 40%, transparent);\n  --mat-focus-indicator-border-color: color-mix(in srgb, currentColor 40%, transparent);\n}'
+    ).map((hit) => [hit.rule, hit.token]),
+    [
+      ['edge-mix', 'color-mix(in srgb, var(--color-primary) 40%, transparent)'],
+      ['edge-mix', 'color-mix(in srgb, currentcolor 40%, transparent)'],
+    ]
+  );
+  check(
+    "a color-mix() under a Material override's key that names an edge's colour, and not the one under the key beside it",
+    kept(
+      'scss',
+      '.a {\n  @include mat.button-overrides((\n    outlined-ripple-color: color-mix(in srgb, var(--color-error) 12%, transparent),\n    outlined-outline-color: color-mix(in srgb, var(--color-error) 40%, transparent),\n  ));\n  @include mat.focus-indicators-overrides((border-color: color-mix(in srgb, var(--color-primary) 50%, transparent)));\n}'
+    ).map((hit) => [hit.rule, hit.token]),
+    [
+      ['edge-mix', 'color-mix(in srgb, var(--color-error) 40%, transparent)'],
+      ['edge-mix', 'color-mix(in srgb, var(--color-primary) 50%, transparent)'],
+    ]
+  );
+  check(
+    "a color-mix() given to an edge's custom property, and under an override's edge key, in inline styles",
+    rules(
+      'ts',
+      '@Component({ styles: `.a {\n  --mat-button-outlined-outline-color: color-mix(in srgb, var(--color-primary) 40%, transparent);\n  @include mat.button-overrides((outlined-disabled-outline-color: color-mix(in srgb, var(--color-primary) 40%, transparent)));\n}` })\nclass A {}'
+    ),
+    ['edge-mix', 'edge-mix']
+  );
+  check(
     'a tinted-edge include over an undeclared token, which would paint currentColor',
     kept('scss', '.a { @include edge.tinted-edge(var(--color-warn), 30%); }').map((hit) => [hit.rule, hit.token]),
     [['tinted-edge-hue', 'var(--color-warn)']]
@@ -2027,6 +2098,13 @@ function selfTest() {
   check(
     "a Material override's outlined-* key is not an outline",
     scss('.a { @include mat.button-overrides((outlined-ripple-color: color-mix(in srgb, var(--color-error) 12%, transparent))); }'),
+    []
+  );
+  check(
+    "an edge's custom property and an override's edge key given a token, and a mix under a name that only holds the words",
+    scss(
+      '.a {\n  --mat-button-outlined-outline-color: var(--border-primary);\n  --border-color-wash: color-mix(in srgb, var(--color-primary) 8%, transparent);\n  @include mat.button-overrides((outlined-outline-color: var(--border-primary), outline-color-wash: color-mix(in srgb, var(--color-primary) 8%, transparent)));\n}'
+    ),
     []
   );
   check(
