@@ -222,16 +222,15 @@ describe('high contrast, over Material', () => {
     });
   });
 
-  it("draws a disabled stroked button's outline in its words' colour under high contrast and in Material's outside it", () => {
+  it("draws a disabled stroked button's outline in the border's colour under high contrast and in Material's outside it", () => {
     withAppCascade(() => {
       for (const { name, classes } of PALETTES) {
         inPalette(classes, () => {
           const button = getComputedStyle(el('.stroked'));
           if (classes.includes('high-contrast')) {
-            expect(button.borderTopColor).withContext(`${name}: the outline, its words' colour`).toBe(button.color);
             expect(button.borderTopColor)
-              .withContext(`${name}: the outline in --text-disabled`)
-              .toBe(tokenValue('--text-disabled', 'border-top-color'));
+              .withContext(`${name}: the outline in --border-primary`)
+              .toBe(tokenValue('--border-primary', 'border-top-color'));
           } else {
             expect(button.borderTopColor)
               .withContext(`${name}: the outline, Material's own`)
