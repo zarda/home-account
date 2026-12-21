@@ -850,20 +850,24 @@ as a model's (ADR 0202).
 
 **Every card is padded and rounded alike.** Budget Progress's sheet pads its
 header 16px 16px 12px (14px 14px 10px at 480px and under) and its content
-Material's 0 16px 16px (14px sides at 480px and under), and its `.card`
-class rounds the corner at `--radius-lg`, as the other cards' do, where
-`!rounded-xl` gave 12px. The rules are in the sheet, not utilities, since
+Material's 0 16px 16px (14px sides at 480px and under). Its corner is
+`--radius-card`, 16px, which every `mat-card` takes from Material's
+container-shape tokens with no rule of its own
+([ADR 0264](ADR/0264-every-card-draws-one-corner-carried-by-one-token.md));
+`!rounded-xl` once gave it 12px. The rules are in the sheet, not utilities, since
 `material:check` fails a card part whose utility Material's card sheet
 overrides ([performance.md](performance.md#what-a-component-declares)).
 
 **The three totals are cards like the rest.** The stat card's root is a
-`mat-card` (`<mat-card class="stat-card">`), laid out as a row, with
-`border-radius: var(--radius-lg)`, 16px, as each content card sets for
-itself, and Material's fill, border and shadow: no border, and Material's
+`mat-card` (`<mat-card class="stat-card">`), laid out as a row, with the
+16px corner of `--radius-card` that every card draws, and Material's fill,
+border and shadow: no border, and Material's
 level-1 shadow to tell it from the page. Every stat card takes it, through
 the stat card's eleven uses in the templates: the dashboard's three totals,
 which the household overview renders as well, and eight on Reports, one of
-them inside each insight card. The totals used to draw
+them inside each insight card. That one is a card inside a card, and draws
+the tighter 12px of `--radius-md`, by
+`:host-context(.mat-mdc-card) .stat-card` in the stat card's stylesheet. The totals used to draw
 their own `--surface-card` fill and a 12px corner, and the shared
 `.elevation-card` class gave them a 1px border, beside content cards in
 Material's fill with a 16px corner and no border; that class is gone from

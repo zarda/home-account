@@ -226,7 +226,11 @@ forced colours against the surface painted under it ([ADR 0248](ADR/0248-chosen-
   on `tr.row-highlight > td:first-child::after` in the table, is placed
   absolutely in logical properties, moves no box, and leaves select mode's
   bar, the row's `::before`, in place. A hovered row has none. Under reduced
-  motion the row keeps its still tint as well.
+  motion the row keeps its still tint as well. The mark stands at
+  `z-index: 2`, over the chosen row's edge at 1, and the sticky select bar
+  (`.select-bar.selecting`) at 3, so the mark of a row scrolled under that
+  bar passes beneath it
+  ([ADR 0268](ADR/0268-four-small-holds-and-what-two-width-cases-assumed.md)).
 
 What forced colours keep: the two pins differ by face and font-set class
 (the system gives both one colour); the chosen chip's tick and the chosen
@@ -245,7 +249,9 @@ press swapping the face with `aria-pressed`), `snapshot-timeline.component.spec.
 (the tick in the four palettes, whole words, the chosen segment inside the
 scroller after a choice, on arrival and after a resize, with motion on),
 `transaction-list.component.spec.ts` (the ringed tick in the list and the
-table, its silence, the row's unmoved box), and in forced colours by
+table, its silence, the row's unmoved box, and *lies under the sticky
+select bar when its row is scrolled beneath it: one stacking context, the
+bar above*), and in forced colours by
 `src/app/state-cues.forced-colors.spec.ts` (*Forced colours are rendered in
 a local run*).
 
@@ -264,8 +270,12 @@ Analysis's trend stands `app-chart-data-table`
 (`shared/components/chart-data-table/`): a text button, *Show as table*,
 that opens a real `<table>` and turns to *Hide table*
 (`common.showAsTable`, `common.hideTable`). It is closed at first, with no
-table in the tree; it carries `aria-expanded`, and `aria-controls` only while
-the table exists, and focus stays on it either way. The table has the
+table in the tree. Its words alone say its state: it carries no
+`aria-expanded`, which beside words that turn was read as *Hide table,
+expanded*, the state said twice
+([ADR 0268](ADR/0268-four-small-holds-and-what-two-width-cases-assumed.md)).
+It carries `aria-controls` only while the table exists, and focus stays on
+it either way. The table has the
 chart's name as its caption, a `scope="col"` header per column and a
 `scope="row"` header per point, and a value the series lacks is an empty
 cell, neither a dash nor a zero. It stands in a scroller at most `20rem`
@@ -2055,6 +2065,14 @@ the audit's row D2-j132b-1, read on 2026-11-28 at 375 and 320px).
   nothing slides, on a host whose transition is off, the header rests after
   the render that brings it back. Under reduced motion the slide is 0.01ms
   and still ends with the event.
+- **A slide back that is cancelled rests the header too.** A cancelled
+  slide sends no `transitionend`, so the host also hears its own
+  `transitioncancel` for `transform`, and rests when the header is coming
+  back and holds no slide. The second condition keeps a return that
+  interrupts the slide away from resting anything: that slide is
+  cancelled as the slide back starts, and the slide back is already among
+  the host's animations when the cancel is heard
+  ([ADR 0268](ADR/0268-four-small-holds-and-what-two-width-cases-assumed.md)).
 - **The focused control's tooltip then opens below it.** Once a render has
   let the three go, the tooltip of the button that matches `:focus-visible`
   is opened through Material's public `show()`, and is placed against a
@@ -2086,7 +2104,14 @@ header slides back, and opens it below its button once the slide has ended,
 the button answering a hit test at its centre*, and beside them a host whose
 transition is off, the app's reduced-motion class, a `transitionend` that is
 not the header's own slide, a header that leaves again before its slide back
-has ended and focus a tap handed over; *HeaderComponent, through its own
+has ended and focus a tap handed over, and five cases of a cancelled slide
+(*opens the tooltip below its button when the slide back is cancelled
+without ending, its transition taken off the host half-way, and no
+transitionend comes*, *stays shut when a return interrupts the slide that
+takes the header away: the cancel of that slide is heard with the slide
+back already running, and rests nothing*, a `transitioncancel` that is not
+the header's own slide, one heard while the header leaves again, and the
+listener's removal); *HeaderComponent, through its own
 template* pins a header that never left, on keyboard focus and on hover
 ([ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md);
 [testing.md](testing.md#a-slide-is-held-half-way-not-raced) for how the
@@ -2197,7 +2222,11 @@ browser's.
 The message breaks a long word. Its paragraph carries the class
 `confirm-message`, which `confirm-dialog.component.scss` gives
 `overflow-wrap: anywhere`, so a name or an address the message quotes
-wraps inside the pane. Without the rule one unbroken word made the content
+wraps inside the pane. The title, an `h2` with the class `confirm-title`,
+takes the same rule, so a member, a budget or a goal named by one long word
+breaks in *Remove {{name}}?* and *Delete {{name}}?*
+([ADR 0268](ADR/0268-four-small-holds-and-what-two-width-cases-assumed.md)).
+Without the rule one unbroken word made the content
 overflow sideways, and the directive, which marks a host that overflows
 either way, made a region of a message that fitted downward. The browser
 run met that at 320px on the transaction list's *Delete Transaction*
@@ -2321,7 +2350,7 @@ name
 The hand-off goes through `focusWhenRendered`, the clear reading for itself
 that it held focus, and *keeps a held Enter's repeats, as Chrome sends
 them, from This Month's toggle once the clear has handed it focus* holds
-it. The clear's box is 24px; Material's 48px touch span carries it to the
+it. The clear's box is `1.5rem`, 24px at the default text size; Material's 48px touch span carries it to the
 40px floor, reaching 12px past each side, 7px past the chip's end, top and
 bottom, and over the label's last 10px, where a tap clears the period,
 accepted: a span that stopped short of the label would be 28px at most
@@ -3148,20 +3177,59 @@ offset was `-4px`. No other holder changed: a 32px button holds a 23.4px
 glyph with 4.3px clear a side, and a chip that is as large as its content
 grows with its glyph.
 
-**What still does not follow.** A glyph no rule sizes keeps the icon font's
-24px base (`%material-icon-base` in `src/theme/_fonts.scss`) at every text
-size: Material's icon buttons, the header's and every row menu's among them,
-the Smart Search title's glyph and the transaction form's two trend glyphs.
+**A glyph no rule sizes follows the root.** It takes the icon font's base,
+`%material-icon-base` in `src/theme/_fonts.scss`, which is `1.5rem`: 24px
+at the default text size, 27.6px at Large and 31.2px at Extra large
+([ADR 0266](ADR/0266-an-unsized-glyph-takes-its-size-from-the-root.md)).
+That is the Smart Search title's glyph, the transaction form's two trend
+glyphs, a field's suffix and every other bare `mat-icon`. Material sizes
+two glyphs from tokens of its own, 24px unless set, and the `html` rule in
+`src/styles.scss` sets both to the same `1.5rem`:
+`mat.icon-button-overrides((icon-size: 1.5rem))`, for an icon button's
+glyph, a drawn `svg` in one, the date picker's toggle and the paginator's
+arrows, and `mat.menu-overrides((item-icon-size: 1.5rem))`, for a menu
+item's glyph box, which would otherwise cut a 31.2px glyph. An icon
+button's box does not grow: it stays 40px, or 48px where a holder sets it,
+and its padding is what the glyph leaves, 4.4px a side round 31.2px in
+40px. The period chip's clear, a box round a glyph the scale already
+sizes, is `1.5rem` too.
+
 The form's type flag is the sixteenth glyph, and takes no size of its own
 by decision: it stands in the checked segment in place of that segment's
-trend glyph, so it keeps the trend glyph's 24px box at every text size and
-its arrival moves neither the group nor the checked word (the flag is
+trend glyph, so it keeps the trend glyph's box at every text size, 24px
+and then 31.2px, and its arrival moves neither the group nor the checked
+word (the flag is
 [ADR 0185](ADR/0185-a-refund-is-asked-about-at-every-door-and-a-category-follows-its-rows-side-there-and-back.md)'s;
-sized by the scale it was 31.2px at Extra large beside a 24px trend glyph,
-and slid the segment's word 7.19px in English). Six large glyphs keep their
-px too, each an illustration above its words and not a glyph beside them:
-the lock screen's padlock, the import wizard's three and the two upload
-areas' (the table below).
+sized by the scale it was 31.2px at Extra large beside a trend glyph then
+24px, and slid the segment's word 7.19px in English).
+
+**Two toggle rows make room on a 320px phone at Extra large.** With its
+glyphs grown, the transaction form's *Expense / Income* group needed 303px
+of the 286px its row leaves it, in English. In a row under `15rem`, which
+of the phones the app is held at is that phone at that text size alone,
+the group drops its tick and the room Material keeps for it, pads its
+words 8px a side and sets the checked word at weight 600; both glyphs
+stay. The goal contribution's *Add / Take back* needed 281px of a 249.6px
+row, and takes the narrow rule its sibling groups take in a row of 420px
+or less: no glyph, no tick, words that wrap last
+([layout.md](layout.md)).
+
+**What still does not follow.** Glyphs Material sizes in px in its own
+stylesheets: a chip's remove, trailing and primary icons at 18px and its
+avatar at 24px, a stepper's step glyph at 16px and its error's at 24px, an
+expansion panel's indicator and a sort header's arrow at 24px, the
+select's and the calendar's arrows, a slide toggle's icons at 16px and a
+button toggle's tick at 18px. Six large glyphs keep their px too, each an
+illustration above its words and not a glyph beside them: the lock
+screen's padlock, the import wizard's three and the two upload areas' (the
+table below).
+
+Held in `src/app/glyph-size.spec.ts`, the describe *a glyph no rule
+sizes*, at the three text sizes under the app's sheet order: a bare glyph,
+one in an icon button at 40px and at 48px, a drawn `svg` in an icon
+button, one in an open menu's item and one as a field's suffix; and the
+two rows in `transaction-form.component.spec.ts` and
+`goal-contribute-dialog.component.spec.ts`, in en, ja and tc.
 
 **Check:**
 
@@ -3208,8 +3276,8 @@ resting opacity* and before *Check colour contrast*.
   `opacity:check` reads a stylesheet.
 - **`KEPT`, `DUE_TO_MOVE` and their ratchet.** A size in px that the tree
   holds is recorded by name in one of two tables, each row with its
-  reason. `KEPT` holds the seven that are in px on purpose, in the table
-  below. `DUE_TO_MOVE` holds the sizes a repair has yet to reach, and holds
+  reason. `KEPT` holds the six that are in px on purpose, in the table
+  below; the icon font's base was a seventh until it moved to rem, and the self-test fails a base written in px. `DUE_TO_MOVE` holds the sizes a repair has yet to reach, and holds
   no row: the sixteen glyphs were recorded there when the gate landed, and
   the commit that converted a rule deleted its row. A row is one rule,
   keyed by its file and its resolved selector, `&` standing for the level
@@ -3219,7 +3287,8 @@ resting opacity* and before *Check colour contrast*.
   row's count, and a row whose rule holds fewer, or none, or whose file is
   clean or gone, fails as stale, so a repair edits the table in its own
   commit.
-- **What it cannot see**: a glyph no rule sizes, above; a size that arrives
+- **What it cannot see**: a glyph Material sizes in px in its own
+  stylesheets, above; a size that arrives
   from elsewhere, that is, `font-size: var(--x)` under a name that does not
   say font size, a Sass variable, a mixin's argument, a function's result,
   a unit joined on by interpolation (`#{$n}px`) and Sass's nested
@@ -3237,7 +3306,6 @@ resting opacity* and before *Check colour contrast*.
 
 | File | Rule | Size | What it is |
 |---|---|---|---|
-| `src/theme/_fonts.scss` | `%material-icon-base` | 24px | the icon font's base, which every glyph no rule sizes keeps |
 | `app-lock.component.scss` | `.lock-icon` | 48px | the lock screen's padlock, above its title |
 | `import-wizard.component.scss` | `.ai-icon` | 48px | the wizard's glyph while a file is read |
 | `import-wizard.component.scss` | `.success-icon` | 72px | the wizard's tick when a read has finished |
@@ -3245,9 +3313,9 @@ resting opacity* and before *Check colour contrast*.
 | `file-dropzone.component.scss` | `.upload-icon` | 40px | the import upload area's glyph |
 | `data-management.component.scss` | `.import-dropzone mat-icon` | 40px | the data import upload area's glyph |
 
-The run reads *Checked 114 stylesheets and 106 templates, inline ones
-included, for font sizes set in px (7 recorded: 7 that stay, none due to
-move to the type scale)*; its self-test has 147 cases. A finding names its
+The run reads *Checked 117 stylesheets and 108 templates, inline ones
+included, for font sizes set in px (6 recorded: 6 that stay, none due to
+move to the type scale)*; its self-test has 148 cases. A finding names its
 file, its line and the rule it stands in, and the advice under it is to set
 the size in rem or em, or take a step of the scale, and give a glyph a `1em`
 box.
@@ -3272,23 +3340,48 @@ which amends [ADR 0070](ADR/0070-accessibility-preferences-ride-the-account-and-
   contrast is a property of a pair*). Eight dividers once drawn in
   `--surface-muted`, a surface's colour high contrast never moved, are drawn
   in `--border-secondary`, the same colour outside high contrast.
-- **Four of Material's roles, by their own tokens**, in the `.high-contrast`
+- **Five of Material's roles, by their own tokens**, in the `.high-contrast`
   block: `--mat-sys-outline-variant` takes `--border-primary` (an outlined
   card's border, `/ai`'s rules, every other Material hairline); the disabled
   label colour of the text, filled, stroked, tonal and raised buttons and the
-  icon button's disabled icon colour take `--text-disabled`; and an outlined
-  form field's focus outline is 3px
-  (`--mat-form-field-outlined-focus-outline-width`).
+  icon button's disabled icon colour take `--text-disabled`; a stroked
+  button's outline takes `--border-primary`, enabled
+  (`--mat-button-outlined-outline-color`) and disabled
+  (`--mat-button-outlined-disabled-outline-color`) alike, so that a
+  disabled one is told by its words and reads no heavier than an enabled
+  one (in the disabled words' colour it read 7.56:1 in light and 11.31:1 in
+  dark, against 4.83 and 5.15); and an outlined form field's focus outline
+  is 3px (`--mat-form-field-outlined-focus-outline-width`).
+- **Every tinted border.** A border that mixes a share of a hue over
+  transparent, an error box's, a warning's, an AI card's, is written by
+  one mixin, `tinted-edge` in `src/theme/_tinted-edge.scss`, as
+  `var(--tinted-edge-firm, color-mix(in srgb, <hue> <share>, transparent))`.
+  `.high-contrast` sets `--tinted-edge-firm: var(--border-primary)`, which
+  inherits from `<html>`, so all 24 such borders in 12 stylesheets take
+  the border's own colour there and compute as they did outside it. The
+  lowest the firm edge reads is 3.83:1 in light, on `/data`'s smart-import
+  section against its gradient's first stop, and 4.20:1 in dark, on the
+  import drop zone's hovered fill. The hue is lost: a box told by the tint
+  of its edge is told there by its fill and its words. In the import
+  review a selected row keeps its checked checkbox and a duplicate row its
+  *Duplicate* badge. Three hover rules take the mixin too, and each also
+  changes its fill
+  ([ADR 0265](ADR/0265-a-tinted-border-firms-in-high-contrast-through-one-mixin-the-sign-in-card-shows-one-edge-and-a-stroked-buttons-outline-is-one-colour-enabled-or-disabled.md)).
 - **Two of Material's transparent lines.** A progress bar's own 1px
   transparent outline takes `--border-primary`
   (`.high-contrast .mdc-linear-progress`), so a track gains an edge and its
   fill is left as Material ships it. Every elevated card's transparent 1px
   `::after` border takes `--border-primary` and the card's own corner
-  (`.high-contrast .mat-mdc-card:not(.mat-mdc-card-outlined)::after`). Five
+  (`.high-contrast .mat-mdc-card:not(.mat-mdc-card-outlined)::after`). Six
   cards that draw a border of their own, the budget progress card, import
-  history, the AI summary, the insight narrative and `/about`'s donate card, set
+  history, the AI summary, the insight narrative, `/about`'s donate card and
+  the sign-in card, set
   `--high-contrast-card-edge: transparent`, which the rule reads first, so
-  each shows one edge, its own, held at 3:1. Both lines are drawn where
+  each shows one edge, its own, held at 3:1. The sign-in card's glass
+  border takes `--border-primary` there, 4.83:1 in light and 5.15:1 in dark
+  against the card's fill; against the brand gradient behind the card it
+  reads 1.32 to 2.36:1 in light and 3.39 to 4.94:1 in dark, and the card's
+  fill is what tells the card from the page. Both lines are drawn where
   Material already drew them, so no box moves by a pixel in either mode.
 - **A 3px focus ring**, and a 3px focus indicator inside a Material button
   (*A focused control shows one indicator*).
@@ -3298,8 +3391,15 @@ A tab strip keeps one line, the app's: `--mat-tab-divider-height: 0` on
 every mode, so high contrast firms one line and not two. Each rule over a
 Material selector counts more than the rule it meets, and
 `src/app/high-contrast.spec.ts` reads the cards' edges, the outlined card's
-border, the tracks, the disabled words, the field's focus and the boxes in
-the four palettes under the app's sheet order ([testing.md](testing.md)).
+border, the tracks, the disabled words, a stroked button's outline enabled
+and disabled, the field's focus and the boxes in the four palettes under
+the app's sheet order; `src/app/tinted-edge.spec.ts` reads each tinted
+border under its component's compiled stylesheet, and
+`login.component.spec.ts` the sign-in card's one edge
+([testing.md](testing.md)). `npm run colors:check` fails a `color-mix()`
+written in a border or an outline outside the mixin, and holds the mixin's
+hue to a declared `var()` or `currentColor`; `contrast:check` cannot read
+a `color-mix()`, so the 3:1 is the painted cases'.
 
 It is unrelated to forced-colors mode, which replaces author colours with
 system ones regardless of this setting.
@@ -3723,6 +3823,10 @@ stylesheet it is, so every rule below applies to it:
   `var(--undeclared, <colour>)`, which always does; and a `color-mix()`
   with an operand that is not a declared `var()`, `transparent` or
   `currentColor`;
+- any `color-mix()` in a `border*` or `outline*` declaration, which is
+  written with the `tinted-edge` mixin instead (*High contrast is not a
+  second theme*), and a `tinted-edge` include whose hue is not a declared
+  `var()` with no fallback or `currentColor`;
 - a colour bound in a template (`[style.color]`, `[style.background]`,
   `[style.background-image]`, `[style.filter]`, `[style]`, `[attr.fill]`,
   …), in any spelling Angular compiles to the same binding:
@@ -4733,10 +4837,13 @@ and opened at the window's corner
   known. A long press on a phone, which opens a tooltip through the same
   `show()`, was not read. A pointer resting where the header arrives gets
   no tooltip from the slide back, until it leaves the button and returns;
-  `transitioncancel` is not heard, so a slide back
-  cancelled without ending would leave the three tooltips held until the
-  header next left and came back, which the shell, always rendering the
-  header, does not do; and a pane that draws no frames never ends the
+  `transitioncancel` is heard since
+  [ADR 0268](ADR/0268-four-small-holds-and-what-two-width-cases-assumed.md),
+  by a case that takes the transition off the host half-way; a cancel
+  caused by the header leaving layout in the middle of its slide, which
+  the shell, always rendering the header, does not do, was not verified,
+  and that the slide back is already running when the cancel of an
+  interrupted leave is heard was read in Chrome alone; and a pane that draws no frames never ends the
   slide, so a browser run that reads the tooltips keeps its pane in view.
   Out of view at 375px, the second run's page drew no frames, the shell's
   scroll handling did not run and the header never left, which is no
@@ -4776,11 +4883,11 @@ and opened at the window's corner
   them: each takes the region wherever it scrolls. Every confirm that
   quotes a name breaks a long word through the same paragraph, and only
   the transaction Delete sentence is read with one. The confirm's title
-  breaks no long word: its `h2` has no such rule, and three callers put a
-  name in it, the household's *Remove {{name}}?* and its plans' two
-  *Delete {{name}}?*, so a member, a budget or a goal named by one long
-  unbroken word should run past the title; that is read from the code, not
-  measured. At Extra large
+  breaks a long word since
+  [ADR 0268](ADR/0268-four-small-holds-and-what-two-width-cases-assumed.md):
+  the household's *Remove {{name}}?* is read in a 288px and a 320px pane
+  with one name of sixty letters, and its plans' two *Delete {{name}}?*
+  are held to handing the name on whole. At Extra large
   in a 288px pane the region is a window of a line or two on its message,
   42px on the English backup message and 27px on the Japanese, since the
   title and the stacked buttons take the room: the message can be reached
@@ -5076,19 +5183,22 @@ and opened at the window's corner
   Material's 500, and in forced colours by Material's band; it carries no
   tick, by decision, so outside forced colours a reader who cannot tell 600
   from 500 is left with its colour ([ADR 0248](ADR/0248-chosen-pinned-and-saved-carry-a-tick-or-a-filled-glyph.md)). High
-  contrast moves Material's outline-variant role, its disabled words and two
-  of its transparent lines, and leaves its surfaces and its other roles as
-  they were ([ADR 0246](ADR/0246-high-contrast-moves-materials-roles-and-its-own-borders-reach-3-1.md)).
-- **A glyph no rule sizes stays 24px at every text size.** That is every
-  `mat-icon` without a size of its own: Material's icon buttons, the Smart
-  Search title's glyph, the transaction form's two trend glyphs and its
-  type flag, each 24px beside words that grew. The follow-up is to move the
-  icon font's base to `rem`, which resizes all of them at once and takes
-  the base's row out of the gate's `KEPT`; Material writes its own
-  `--mat-icon-button-icon-size`, 24px unless set, as an icon button's font
-  size and into its padding, so the follow-up has both to read. The six
-  large glyphs keep their px by decision, and what `font-size:check` cannot
-  see is listed with it (*Font size is a variable, not a class*).
+  contrast moves Material's outline-variant role, its disabled words, a
+  stroked button's outline and two of its transparent lines, and leaves its
+  surfaces and its other roles as they were ([ADR 0246](ADR/0246-high-contrast-moves-materials-roles-and-its-own-borders-reach-3-1.md)).
+- **A tinted border loses its hue under high contrast**, and the sign-in
+  card's firm border is faint against the gradient behind it, 1.32 to
+  2.36:1 in light
+  ([ADR 0265](ADR/0265-a-tinted-border-firms-in-high-contrast-through-one-mixin-the-sign-in-card-shows-one-edge-and-a-stroked-buttons-outline-is-one-colour-enabled-or-disabled.md)).
+- **Material's px glyphs stay put when the text grows**: a chip's remove
+  at 18px, a stepper's glyph, an expansion panel's indicator, a sort
+  header's arrow and the others *Font size is a variable, not a class*
+  lists. A glyph no rule sizes follows the root since
+  [ADR 0266](ADR/0266-an-unsized-glyph-takes-its-size-from-the-root.md),
+  and at Extra large a menu item and a field's suffix are 7.2px wider for
+  it; no case measures either on a 320px phone. The six large glyphs keep
+  their px by decision, and what `font-size:check` cannot see is listed
+  with it.
 - **Seven of the fifteen glyphs were read in a browser, and the rest in
   Karma alone.** Karma serves no icon
   font, so a glyph there is its ligature's letters in a clipped box of
@@ -5104,11 +5214,10 @@ and opened at the window's corner
   default size is not 16px has read any, and none of the cases has run on
   the Linux runner. The
   hit area of the import review's remove, change and country buttons at
-  Extra large, 40 by 46px by its rule, was computed and not measured. The
-  form's type toggle in English at 320px and Extra large runs 3px past its
-  group in Verdana, 289 against 286px, with no flag at all; it is older
-  than the change and was not touched
+  Extra large, 40 by 46px by its rule, was computed and not measured
   ([ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md)).
+  The form's type toggle in English at 320px and Extra large holds its row
+  since ADR 0266, with 7 to 8px to spare in Verdana.
 
 - **Nothing sweeps for the next animation CSS cannot reach.** Chart.js and the
   Material tab strips were found by reading the code; a new WAAPI duration or
