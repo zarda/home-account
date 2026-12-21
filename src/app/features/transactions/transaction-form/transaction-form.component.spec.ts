@@ -40,6 +40,8 @@ import { AIImportService } from '../../../core/services/ai-import.service';
 import { Router } from '@angular/router';
 import { CategoryService } from '../../../core/services/category.service';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { AccessibilityService } from '../../../core/services/accessibility.service';
+import { FONT_SCALES } from '../../../models/user.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
@@ -64,6 +66,7 @@ import {
   GLYPH_PROBE_COLOURS,
   accessibleName,
   atExtraLarge,
+  brokenWords,
   catalogTranslationStub,
   channels,
   chooseOption,
@@ -80,6 +83,7 @@ import {
   expectGlyphSquare,
   expectIconCentred,
   expectIconHeld,
+  expectLabelWhole,
   expectPainted,
   expectSharedRow,
   expectStacked,
@@ -4477,6 +4481,100 @@ describe('TransactionFormComponent, through its own template, its note lens and 
         });
       }
     }
+
+    describe('in the 288px row a 320px phone leaves it, 16px of padding a side', () => {
+      const PHONE = 320;
+      const segments = () => Array.from(el().querySelectorAll<HTMLElement>('.type-toggle mat-button-toggle'));
+      const tick = (segment: HTMLElement) => segment.querySelector('.mat-button-toggle-checkbox-wrapper') as HTMLElement | null;
+      const word = (segment: HTMLElement) => segment.querySelector('.mat-button-toggle-label-content > span') as HTMLElement;
+      const textSizes = [
+        { size: 'the default text size', scale: FONT_SCALES[0], tight: false },
+        { size: 'Large', scale: FONT_SCALES[1], tight: false },
+        { size: 'Extra large', scale: FONT_SCALES[2], tight: true },
+      ] as const;
+
+      function renderAt(hostWidth: number, scale: number, locale: 'en' | 'ja' | 'tc'): void {
+        TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+        renderInColumn(hostWidth, '16px', true);
+        TestBed.inject(AccessibilityService).setFontScale(scale);
+        fixture.detectChanges();
+        settleAnimations(document);
+      }
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        for (const { size, scale, tight } of textSizes) {
+          it(`holds both segments whole in the group with either checked, each glyph one and a half of the root, in ${locale} at ${size}`, () => {
+            renderAt(PHONE, scale, locale);
+            expect(group().parentElement?.getBoundingClientRect().width).withContext('the row, px').toBeCloseTo(288, 0);
+
+            for (const checked of segments()) {
+              (checked.querySelector('.mat-button-toggle-button') as HTMLElement).click();
+              fixture.detectChanges();
+              settleAnimations(document);
+              const name = `${word(checked).textContent?.trim()} checked`;
+
+              expect(checked.classList).withContext(name).toContain('mat-button-toggle-checked');
+              expect(group().getBoundingClientRect().width)
+                .withContext(`${name}: the group against its row`)
+                .toBeLessThanOrEqual(288.5);
+              for (const segment of segments()) {
+                expectLabelWhole(group(), segment, name);
+                const label = segment.querySelector('.mat-button-toggle-label-content') as HTMLElement;
+                expect(brokenWords(label)).withContext(`${name}: words split across lines`).toEqual([]);
+                const glyph = segment.querySelector('mat-icon') as HTMLElement;
+                expectGlyphSquare(glyph, 24 * scale, `${name}: a segment's glyph`);
+                expectIconHeld(segment, glyph, `${name}: a segment's glyph`, { across: 1, down: 1 });
+              }
+            }
+          });
+
+          it(`${tight ? 'drops the tick and sets the checked word at weight 600' : 'keeps the tick and the checked word at weight 500'}, in ${locale} at ${size}`, () => {
+            renderAt(PHONE, scale, locale);
+            const checked = segments().find(segment => segment.classList.contains('mat-button-toggle-checked'));
+            expect(checked).withContext('a segment is checked').toBeDefined();
+            if (!checked) return;
+            const mark = tick(checked);
+
+            if (tight) {
+              expect(mark === null || getComputedStyle(mark).display === 'none').withContext('the tick is not drawn').toBeTrue();
+              expect(getComputedStyle(checked.querySelector('.mat-button-toggle-button') as HTMLElement).paddingInlineStart)
+                .withContext("the room Material keeps for the tick")
+                .toBe('0px');
+              expect(getComputedStyle(word(checked)).fontWeight).withContext("the checked segment's word").toBe('600');
+              const other = segments().find(segment => segment !== checked) as HTMLElement;
+              expect(getComputedStyle(word(other)).fontWeight).withContext("the other segment's word").toBe('500');
+            } else {
+              expect(mark && getComputedStyle(mark).display).withContext('the tick is drawn').not.toBe('none');
+              expect(getComputedStyle(word(checked)).fontWeight).withContext("the checked segment's word").toBe('500');
+            }
+          });
+        }
+      }
+
+      it("keeps the checked segment's word where it stood when the type flag appears, at Extra large", () => {
+        renderAt(PHONE, FONT_SCALES[2], 'en');
+        const before = stand();
+
+        component.scanFieldConfidence.set({ type: 0.5 });
+        fixture.detectChanges();
+
+        const flag = el().querySelector('mat-button-toggle.mat-button-toggle-checked .verify-flag') as HTMLElement | null;
+        expect(flag).withContext('the flag stands in the checked segment').not.toBeNull();
+        const after = stand();
+        expect(after.group.width).withContext('the group, width').toBeCloseTo(before.group.width, 1);
+        expect(after.label.left).withContext("the checked segment's word, left").toBeCloseTo(before.label.left, 1);
+        expect(after.label.width).withContext("the checked segment's word, width").toBeCloseTo(before.label.width, 1);
+      });
+
+      it('keeps the tick in the 343px row a 375px phone leaves it, at Extra large', () => {
+        renderAt(375, FONT_SCALES[2], 'en');
+        const checked = segments().find(segment => segment.classList.contains('mat-button-toggle-checked')) as HTMLElement;
+        const mark = tick(checked);
+        expect(mark && getComputedStyle(mark).display).withContext('the tick is drawn').not.toBe('none');
+        expect(getComputedStyle(word(checked)).fontWeight).withContext("the checked segment's word").toBe('500');
+        for (const segment of segments()) expectLabelWhole(group(), segment, 'a 375px phone at Extra large');
+      });
+    });
   });
 
   describe('its glyphs beside words, as the text size grows (real template)', () => {

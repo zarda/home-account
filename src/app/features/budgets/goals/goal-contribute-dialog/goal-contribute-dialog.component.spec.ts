@@ -7,8 +7,13 @@ import { GoalContributeDialogComponent } from './goal-contribute-dialog.componen
 import { Goal } from '../../../../models';
 import { TranslationService } from '../../../../core/services/translation.service';
 import {
+  type TranslationStub,
   accessibleName,
+  atExtraLarge,
+  catalogTranslator,
   createTranslationStub,
+  expectGlyphSquare,
+  expectGroupHeldToRow,
   provideNoMotion,
   actionRowLook,
   expectSharedRow,
@@ -183,6 +188,35 @@ describe('GoalContributeDialogComponent, through its own template', () => {
     dialogRef.close.calls.reset();
     (el().querySelector('.dialog-header-close') as HTMLButtonElement).click();
     expect(dialogRef.close).toHaveBeenCalledWith();
+  });
+
+  describe('its Add / Take back group in the row a 320px dialog leaves it: 272px at text size 1, the dialog less 24px a side, and 249.6px at 1.3, less 31.2px a side and the 8px scrollbar of a dialog that scrolls', () => {
+    const rowWidth = (scale: 1 | 1.3): number => (scale === 1 ? 272 : 249.6);
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      for (const scale of [1, 1.3] as const) {
+        it(`holds the group to its row with every word whole and the checked one at weight 600, in ${locale} at text size ${scale}`, () => {
+          (TestBed.inject(TranslationService) as unknown as TranslationStub).t = catalogTranslator(locale, { strict: true });
+          fixture.detectChanges();
+          const group = el().querySelector('.direction-toggle') as HTMLElement;
+
+          expectGroupHeldToRow({ fixture, row: group.parentElement as HTMLElement, width: rowWidth(scale), scale, group });
+        });
+      }
+    }
+
+    it('keeps each glyph, one and a half of the root, and the tick in a row wider than 420px, at Extra large', () => {
+      fixture.detectChanges();
+      const group = el().querySelector('.direction-toggle') as HTMLElement;
+      (group.parentElement as HTMLElement).style.width = '440px';
+      atExtraLarge(fixture);
+
+      for (const glyph of Array.from(group.querySelectorAll<HTMLElement>('mat-icon'))) {
+        expectGlyphSquare(glyph, 31.2, "a segment's glyph");
+      }
+      const tick = group.querySelector('.mat-button-toggle-checked .mat-button-toggle-checkbox-wrapper') as HTMLElement | null;
+      expect(tick && getComputedStyle(tick).display).withContext('the tick is drawn').not.toBe('none');
+    });
   });
 
   it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
