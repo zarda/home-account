@@ -560,6 +560,9 @@ gaps*).
   in `login.component.spec.ts` (0202) moves Material's card sheet after
   the global one. It reads the same order by another route, and was not
   folded into the shared helper.
+  *Closed by
+  [0265](0265-a-tinted-border-firms-in-high-contrast-through-one-mixin-the-sign-in-card-shows-one-edge-and-a-stroked-buttons-outline-is-one-colour-enabled-or-disabled.md):
+  the spec reads the order through `withAppCascade`.*
 - **The sheet's older rules over Material were not swept.** The rule on
   weight was applied to every rule this wave added or rewrote, and to the
   class it retired; the rest of `src/styles.scss` was not read rule by

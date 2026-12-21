@@ -635,6 +635,11 @@ moved but what the wave meant to move. Tinted borders drawn by
   take; they are left to a follow-up issue. `/ai`'s two disabled stroked
   buttons draw Material's 12% outline, 1.27 and 1.33, and are exempt as
   disabled.
+  *Closed by
+  [0265](0265-a-tinted-border-firms-in-high-contrast-through-one-mixin-the-sign-in-card-shows-one-edge-and-a-stroked-buttons-outline-is-one-colour-enabled-or-disabled.md):
+  the 24 are written by one mixin and take `--border-primary` under high
+  contrast, and a stroked button's outline takes it too, enabled or
+  disabled.*
 - **The `/ai` provider card's dark reading is the light edge.** The case
   reads 3.83:1 in dark high contrast, which is exactly `#6b7280`, light
   high contrast's `--border-primary`, on the card's dark fill; the
