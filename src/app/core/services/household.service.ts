@@ -5,6 +5,7 @@ import { Timestamp, deleteField, serverTimestamp } from '@angular/fire/firestore
 import type { FunctionsError } from '@angular/fire/functions';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
+import { ClientGoneService } from './client-gone.service';
 import { PwaService } from './pwa.service';
 import { TranslationService } from './translation.service';
 import { HOUSEHOLD_INVITE_CALLABLE, HouseholdInviteResponse } from './household-invite-callable';
@@ -22,7 +23,7 @@ import {
   MAX_HOUSEHOLDS_PER_ACCOUNT,
   isMemberPhotoUrl
 } from '../../models';
-import { errorCode, isRefused } from '../utils/firebase-error.utils';
+import { errorCode, isRefused, readFailed } from '../utils/firebase-error.utils';
 import { givenName } from '../utils/person-name.utils';
 import {
   HouseholdIndexData as IndexData,
@@ -171,7 +172,10 @@ const ENDED_ENTRIES = { field: 'endedAt', op: '>' as const, value: new Timestamp
  *   trail it by a round trip.
  * - `unavailable` when the household or members listener failed, for a
  *   reason other than the rules ending the membership, before the member
- *   view was first heard. A failure after that keeps the last view.
+ *   view was first heard. A failure after that keeps the last view. Also
+ *   while the read of the account's index stands failed (#675), whatever
+ *   was heard before it: with no index there is no saying which households
+ *   the account is in, and `none` would offer a member the set-up.
  */
 export type HouseholdStatus = 'idle' | 'loading' | 'notLoaded' | 'none' | 'member' | 'unavailable';
 
@@ -279,6 +283,7 @@ function ownerThenJoined(a: HouseholdMember, b: HouseholdMember): number {
 export class HouseholdService {
   private readonly firestore = inject(FirestoreService);
   private readonly auth = inject(AuthService);
+  private readonly client = inject(ClientGoneService);
   private readonly pwa = inject(PwaService);
   private readonly translation = inject(TranslationService);
   private readonly inviteCallable = inject(HOUSEHOLD_INVITE_CALLABLE);
@@ -287,6 +292,13 @@ export class HouseholdService {
   private readonly connected = signal(false);
   /** The account's index as its listener last answered; undefined until it has. */
   private readonly index = signal<HouseholdMembership[] | undefined>(undefined);
+  /**
+   * The index listener ended on a failed read, or on a client that shut
+   * down (#675). The index keeps what it last answered, or stays unanswered;
+   * only closeListeners clears this, so a retry or another account starts
+   * clean.
+   */
+  private readonly indexFailed = signal(false);
   /** The household asked for on this device: select(), or the one remembered. */
   private readonly preferred = signal<string | null>(null);
   /** Undefined while unknown, null when there is no member document. */
@@ -323,8 +335,16 @@ export class HouseholdService {
     return live.find(m => m.householdId === preferred)?.householdId ?? live[0]?.householdId ?? null;
   });
 
+  /**
+   * The read of the account's memberships failed, so `unavailable` says
+   * nothing of any one household: the page words its notice by this, keeps
+   * the address it was asked for and holds its tidy back.
+   */
+  readonly membershipsFailed = this.indexFailed.asReadonly();
+
   readonly status = computed<HouseholdStatus>(() => {
     if (!this.connected()) return 'idle';
+    if (this.indexFailed()) return 'unavailable';
     if (this.index() === undefined) return 'loading';
     if (!this.selectedHouseholdId()) return 'none';
     const own = this.ownMemberDoc();
@@ -743,11 +763,7 @@ export class HouseholdService {
     this.preferred.set(readSelection(uid));
     this.indexSub = this.firestore.subscribeToCollection<IndexData>(indexCollectionPath(uid)).subscribe({
       next: entries => this.onIndex(entries),
-      error: error => {
-        this.quietly(error, 'memberships');
-        this.index.set([]);
-        this.followSelection();
-      }
+      error: error => this.indexListenerFailed(error)
     });
     this.receivedSub = this.firestore
       .subscribeToCollection<HouseholdInvite>(INVITES, {
@@ -760,6 +776,27 @@ export class HouseholdService {
           this.receivedDocs.set([]);
         }
       });
+  }
+
+  /**
+   * The index listener ended. A refusal, or an abort on a client still
+   * standing, is the account signing out under it: the index reads as
+   * empty, as it always has. A failed read, or any ending on a client that
+   * shut down (its listeners end `aborted` or `failed-precondition`), says
+   * nothing about the memberships, so the index keeps what it last
+   * answered and the status reads `unavailable` until the listeners are
+   * opened afresh. Either way the selected household's listeners close.
+   */
+  private indexListenerFailed(error: unknown): void {
+    this.quietly(error, 'memberships');
+    if (readFailed(error) || this.client.gone()) {
+      this.indexFailed.set(true);
+      this.followed = null;
+      this.closeMembership();
+      return;
+    }
+    this.index.set([]);
+    this.followSelection();
   }
 
   private close(): void {
@@ -780,6 +817,7 @@ export class HouseholdService {
     this.ending.clear();
     this.asked.clear();
     this.index.set(undefined);
+    this.indexFailed.set(false);
     this.preferred.set(null);
     this.setOwnMemberDoc(undefined);
     this.receivedDocs.set([]);
@@ -798,10 +836,14 @@ export class HouseholdService {
     this.liftAnswered();
   }
 
-  /** Points the per-household listeners at the selected household, when it changed. */
+  /**
+   * Points the per-household listeners at the selected household, when it
+   * changed. Nothing opens while the index read stands failed: a retry
+   * opens every listener afresh.
+   */
   private followSelection(): void {
     const uid = this.uid;
-    if (!uid) return;
+    if (!uid || untracked(this.indexFailed)) return;
     const householdId = untracked(this.selectedHouseholdId);
     if (householdId === this.followed) return;
     this.followed = householdId;

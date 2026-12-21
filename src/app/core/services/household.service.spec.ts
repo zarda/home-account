@@ -632,15 +632,17 @@ describe('HouseholdService', () => {
       expect(service.status()).toBe('member');
     });
 
-    it('reads as none, quietly, when the index listener fails', () => {
-      goLive();
-      const failure = firebaseError('internal');
+    it('reads as unavailable, with one warning and never as none, when the index listener fails before it answered', () => {
+      service.connect();
+      const failure = firebaseError('unavailable');
       index$.error(failure);
 
-      expect(service.status()).toBe('none');
+      expect(service.status()).toBe('unavailable');
+      expect(service.membershipsFailed()).toBeTrue();
       expect(service.memberships()).toEqual([]);
-      expect(own$.observed).toBeFalse();
-      expect(household$.observed).toBeFalse();
+      expect(service.selectedHouseholdId()).toBeNull();
+      expect(service.household()).toBeNull();
+      expect(listenedTo(`households/${HID}/members/${ME}`)).toBe(0);
       expect(service.lostAccess()).toBeFalse();
       expect(serviceWarnings()).toEqual([[jasmine.stringMatching(/^\[HouseholdService\]/), failure]]);
     });

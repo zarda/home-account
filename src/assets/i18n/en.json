@@ -2152,6 +2152,7 @@
     "cardDescription": "Start or join a household and see the transactions its members share",
     "loading": "Loading your household…",
     "unavailable": "Your household couldn't be loaded.",
+    "membershipsUnavailable": "Your households couldn't be loaded.",
     "offline": "Household changes need a connection.",
     "lostAccess": "You're no longer in that household. The owner removed you or dissolved it.",
     "notLoadedTitle": "Not loaded on this device",

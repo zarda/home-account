@@ -149,6 +149,8 @@ describe('HouseholdComponent', () => {
   let client: { gone: Signal<boolean>; canReload: boolean; reload: jasmine.Spy };
   let clientGoes: () => void;
   let status: ReturnType<typeof signal<HouseholdStatus>>;
+  /** The memberships read is what failed: the service then reads `unavailable` whatever else it heard. */
+  let membershipsFailed: ReturnType<typeof signal<boolean>>;
   let household: ReturnType<typeof signal<Household | null>>;
   let lostHouseholds: ReturnType<typeof signal<ReadonlySet<string>>>;
   let online: ReturnType<typeof signal<boolean>>;
@@ -166,6 +168,7 @@ describe('HouseholdComponent', () => {
   let analytics: jasmine.SpyObj<Pick<AnalyticsService, 'trackHouseholdAction'>>;
   let service: {
     status: typeof status;
+    membershipsFailed: typeof membershipsFailed;
     household: typeof household;
     members: typeof members;
     memberships: typeof memberships;
@@ -242,6 +245,7 @@ describe('HouseholdComponent', () => {
 
   beforeEach(async () => {
     status = signal<HouseholdStatus>('idle');
+    membershipsFailed = signal(false);
     household = signal<Household | null>(null);
     lostHouseholds = signal<ReadonlySet<string>>(new Set());
     online = signal(true);
@@ -263,6 +267,7 @@ describe('HouseholdComponent', () => {
     analytics = jasmine.createSpyObj('AnalyticsService', ['trackHouseholdAction']);
     service = {
       status,
+      membershipsFailed,
       household,
       members,
       memberships,
