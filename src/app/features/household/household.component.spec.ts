@@ -750,6 +750,24 @@ describe('HouseholdComponent', () => {
         expect(wordsOf(said())).toBe('household.membershipsUnavailable');
       });
 
+      it('offers no switcher while the read stands failed after it answered, so neither another household nor the setup is chosen from memberships nobody can vouch for, and offers it again once the read is heard', () => {
+        showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+        expect(switcher()).withContext('before the read fails').not.toBeNull();
+
+        failMemberships();
+        household.set(null);
+        render();
+
+        expect(wordsOf(said())).toBe('household.membershipsUnavailable');
+        expect(switcher()).withContext('while the read stands failed').toBeNull();
+
+        membershipsFailed.set(false);
+        arrive(HOUSEHOLD);
+        render();
+
+        expect(switcher()).withContext('once the read is heard again').not.toBeNull();
+      });
+
       for (const [locale, sentence, retry, reload, reopen] of [
         ['en', "Your households couldn't be loaded.", 'Retry', 'Reload page', 'Close the app and open it again.'],
         ['ja', '世帯の一覧を読み込めませんでした。', '再試行', 'ページを再読み込み', 'アプリを閉じて、もう一度開いてください。'],
