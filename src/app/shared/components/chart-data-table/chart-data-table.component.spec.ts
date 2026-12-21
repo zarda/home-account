@@ -98,10 +98,10 @@ describe('ChartDataTableComponent', () => {
     fixture = null;
   });
 
-  it('is closed at first: the button is not expanded, controls nothing and there is no table', () => {
+  it('is closed at first: the button controls nothing and there is no table', () => {
     create();
 
-    expect(button().getAttribute('aria-expanded')).toBe('false');
+    expect(button().hasAttribute('aria-expanded')).withContext('the words alone say it is closed').toBeFalse();
     expect(button().hasAttribute('aria-controls')).withContext('no aria-controls while there is nothing to control').toBeFalse();
     expect(table()).toBeNull();
   });
@@ -122,7 +122,7 @@ describe('ChartDataTableComponent', () => {
         press(button());
         render();
 
-        expect(button().getAttribute('aria-expanded')).toBe('true');
+        expect(button().hasAttribute('aria-expanded')).withContext('the words alone say it is open').toBeFalse();
         expect(button().textContent?.trim()).toBe(t('common.hideTable'));
         expect(table()).withContext('the table is in the tree').not.toBeNull();
         const controlled = button().getAttribute('aria-controls');
@@ -133,7 +133,7 @@ describe('ChartDataTableComponent', () => {
         press(button());
         render();
 
-        expect(button().getAttribute('aria-expanded')).toBe('false');
+        expect(button().hasAttribute('aria-expanded')).withContext('the words alone say it is closed again').toBeFalse();
         expect(button().textContent?.trim()).toBe(t('common.showAsTable'));
         expect(table()).toBeNull();
         expect(button().hasAttribute('aria-controls')).toBeFalse();

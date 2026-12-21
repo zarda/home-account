@@ -643,7 +643,8 @@ describe('ForecastComponent, through its own template', () => {
       expect(host).withContext('the disclosure is there').not.toBeNull();
       expect(host.previousElementSibling?.classList).withContext('directly under the chart').toContain('chart-container');
       expect(table()).toBeNull();
-      expect(toggle().getAttribute('aria-expanded')).toBe('false');
+      expect(toggle().hasAttribute('aria-expanded')).withContext('the words alone say it is closed').toBeFalse();
+      expect(toggle().textContent?.trim()).withContext('the words, closed').toBe('common.showAsTable');
     });
 
     it("captions the table with the Forecast's words and heads its columns with the date and the two series", () => {
