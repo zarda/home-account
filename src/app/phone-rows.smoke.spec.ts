@@ -14,7 +14,10 @@
  * household switcher against its column (#611), a detected payment's row on
  * Reports' Patterns tab, whose text opens its payments (#597), the bottom
  * bar's glyphs and a stat card's arrow at Extra large (#570), and Monthly
- * Details' scroll region under End and Home (#618).
+ * Details' scroll region under End and Home (#618). Two glyphs no rule
+ * sizes, the header's sidebar button's and a dashboard card's menu button's,
+ * are read beside them: 24px at the default text size and 31.2px at Extra
+ * large, each in a button whose box does not move.
  *
  * And what ADRs 0245, 0246, 0248 and 0249 changed, read on the real pages
  * over seeded rows: the dashboard's three totals and its content cards in
@@ -86,11 +89,14 @@ import {
   closeEveryDialog,
   createMockUser,
   expectGlyphSquare,
+  expectIconHeld,
   expectLabelWhole,
   getDocumentAsOwner,
   glyphBox,
+  iconBox,
   keepTheThemeWhereFound,
   listDocumentIdsAsOwner,
+  overflowOf,
   paintedBackground,
   pinToggleFace,
   pressKey,
@@ -609,6 +615,49 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
       expect(larger.length).withContext('the same five glyphs at Extra large').toBe(sizes.length);
       larger.forEach(([name, icon], index) => {
         expectGlyphSquare(icon, sizes[index] * 1.3, `${name}, at Extra large, 1.3 times its ${sizes[index]}px`);
+      });
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "draws a glyph no rule sizes, the header's sidebar button's and a dashboard card's menu button's, at 24px and at 31.2px once Extra large is set, in a button whose box stays the size it was and holds the glyph whole",
+    async () => {
+      await bringOnline('unsized');
+      await harness!.navigateByUrl('/dashboard');
+      const buttons: [string, string][] = [
+        ["the header's sidebar button", 'app-header button.menu-button'],
+        ["a dashboard card's menu button", 'app-dashboard app-dashboard-card-menu button.card-menu-trigger']
+      ];
+      const drawn = (selector: string): { button: HTMLElement; glyph: HTMLElement } => {
+        const button = document.querySelector<HTMLElement>(selector)!;
+        return { button, glyph: button.querySelector<HTMLElement>('mat-icon')! };
+      };
+      await waitFor("the header's sidebar button and a card's menu button over the seeded rows, each with its glyph", () =>
+        buttons.every(([, selector]) => !!document.querySelector(`${selector} mat-icon`)) &&
+        !document.querySelector('app-dashboard app-loading-spinner'));
+      settleAnimations(document);
+
+      expect(getComputedStyle(document.documentElement).fontSize).withContext('the root font-size, the default').toBe('16px');
+      const before = buttons.map(([name, selector]) => {
+        const { button, glyph } = drawn(selector);
+        expectGlyphSquare(glyph, 24, `${name}'s glyph, ${glyph.textContent?.trim()}, at the default text size`);
+        const box = iconBox(button);
+        expect(box.width).withContext(`${name}: drawn, its width, px`).toBeGreaterThanOrEqual(40);
+        expect(box.height).withContext(`${name}: drawn, its height, px`).toBeGreaterThanOrEqual(40);
+        const overflow = overflowOf(button);
+        expectIconHeld(button, glyph, `${name}, at the default text size`, overflow);
+        return { box, overflow };
+      });
+
+      atExtraLarge(harness!.fixture);
+      buttons.forEach(([name, selector], index) => {
+        const { button, glyph } = drawn(selector);
+        expectGlyphSquare(glyph, 31.2, `${name}'s glyph, ${glyph.textContent?.trim()}, at Extra large, one and a half of the 20.8px root`);
+        const box = iconBox(button);
+        expect(box.width).withContext(`${name}: its width at Extra large against its width before, px`).toBeCloseTo(before[index].box.width, 1);
+        expect(box.height).withContext(`${name}: its height at Extra large against its height before, px`).toBeCloseTo(before[index].box.height, 1);
+        expectIconHeld(button, glyph, `${name}, at Extra large`, before[index].overflow);
       });
     },
     CASE_TIMEOUT
