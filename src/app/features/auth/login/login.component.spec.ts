@@ -6,12 +6,17 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 import { AuthService } from '../../../core/services/auth.service';
 import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import {
+  PALETTES,
+  channels,
   expectToken,
+  inPalette,
   paintedBackground,
   paintedColor,
   ratio,
+  tokenValue,
   withTheme,
 } from '../../../core/services/testing/painted-contrast';
+import { withAppCascade } from '../../../core/services/testing/app-cascade';
 import {
   AUDIT_SCHEMES,
   CATALOGS,
@@ -312,49 +317,6 @@ describe('LoginComponent', () => {
     }
   });
 
-  /**
-   * Runs `read` with Material's card sheet moved after the global sheet, the order those two sheets
-   * have in the built app, then puts each sheet back where Karma put it. The built app links the
-   * global sheet in the head, before the sheets components add, so there a Material rule as heavy
-   * as a utility wins; Karma links the global sheet in its body, after them, so there the utility
-   * wins. The card sheet is the one whose rule is `.mat-mdc-card-title` alone, and the global sheet
-   * the one that holds `.text-center`. Every other component sheet, the login card's own among
-   * them, stays ahead of the global sheet where Karma put it, though the built app has it after:
-   * a case that rests on a tie between such a sheet and a utility still reads Karma's answer here.
-   * A sheet from another origin keeps its rules to itself, so it is passed over.
-   */
-  function inTheAppSheetOrder(read: () => void): void {
-    const sheetsHolding = (selector: string): Element[] =>
-      Array.from(document.styleSheets)
-        .filter(sheet => {
-          try {
-            return Array.from(sheet.cssRules).some(rule => rule instanceof CSSStyleRule && rule.selectorText === selector);
-          } catch {
-            return false;
-          }
-        })
-        .map(sheet => sheet.ownerNode as Element);
-    const cardSheets = sheetsHolding('.mat-mdc-card-title');
-    const globalSheets = sheetsHolding('.text-center');
-    expect(cardSheets.length).withContext("the sheets that hold the card title's rule").toBeGreaterThan(0);
-    expect(globalSheets.length).withContext('the global sheet, which holds the utilities').toBeGreaterThan(0);
-    if (cardSheets.length === 0 || globalSheets.length === 0) return;
-
-    const sheetOrder = () => Array.from(document.styleSheets).map(sheet => sheet.ownerNode);
-    const karmaOrder = sheetOrder();
-    const places = cardSheets.map(node => ({ node, parent: node.parentNode!, next: node.nextSibling }));
-    globalSheets[globalSheets.length - 1].after(...cardSheets);
-    try {
-      read();
-    } finally {
-      for (const { node, parent, next } of places.reverse()) parent.insertBefore(node, next);
-    }
-    const restored = sheetOrder();
-    expect(restored.length === karmaOrder.length && restored.every((node, i) => node === karmaOrder[i]))
-      .withContext("the page's sheets, back in Karma's order")
-      .toBeTrue();
-  }
-
   describe('its heading (real template)', () => {
     const host = () => fixture.nativeElement as HTMLElement;
     const title = () => host().querySelector('.mat-mdc-card-title') as HTMLElement | null;
@@ -417,12 +379,12 @@ describe('LoginComponent', () => {
       expect(heading).withContext('the card title').toBeTruthy();
       if (!heading) return;
 
-      inTheAppSheetOrder(() => {
+      withAppCascade(() => {
         for (const theme of ['light', 'dark'] as const) {
           withTheme(theme, () => {
             const drawn = look(heading);
             expect({ ...drawn, color: undefined })
-              .withContext(`${theme}: the title's type and spacing in the app's sheet order, Material's card sheet last`)
+              .withContext(`${theme}: the title's type and spacing in the app's sheet order, the global sheet first`)
               .toEqual({ fontSize: '24px', fontWeight: '700', lineHeight: '32px', margin: '16px 0px 0px 0px', color: undefined });
             expectToken(heading, '--text-primary', `${theme}: the title's colour`);
             expect(drawn).withContext(`${theme}: the same title drawn as a mat-card-title`).toEqual(twinLook(heading));
@@ -448,7 +410,7 @@ describe('LoginComponent', () => {
           .toBeCloseTo(16, 2);
       };
       expectLogoFirst("Karma's sheet order");
-      inTheAppSheetOrder(() => expectLogoFirst("the app's sheet order"));
+      withAppCascade(() => expectLogoFirst("the app's sheet order"));
     });
 
     it("sets its title in the size and weight of every page's title, at text sizes 1 and 1.3, in both sheet orders", () => {
@@ -479,7 +441,7 @@ describe('LoginComponent', () => {
           expect(type(heading))
             .withContext(`text size ${scale}, Karma's sheet order: the sign-in title beside the page header's h1`)
             .toEqual(type(pageTitle));
-          inTheAppSheetOrder(() =>
+          withAppCascade(() =>
             expect(type(heading))
               .withContext(`text size ${scale}, the app's sheet order: the sign-in title beside the page header's h1`)
               .toEqual(type(pageTitle))
@@ -523,13 +485,13 @@ describe('LoginComponent', () => {
 
       const inKarmasOrder = drawn();
       const inTheAppsOrder: ReturnType<typeof drawn>[] = [];
-      inTheAppSheetOrder(() => inTheAppsOrder.push(drawn()));
+      withAppCascade(() => inTheAppsOrder.push(drawn()));
       const [app] = inTheAppsOrder;
       expect(app).withContext("the page read in the app's sheet order").toBeDefined();
       if (!app) return;
 
       expect({ subtitleMargin: app.subtitleMargin, contentDisplay: app.contentDisplay, contentPadding: app.contentPadding })
-        .withContext("the app's sheet order, Material's card sheet last: the subtitle's margin and the content's display and padding as the app shows them")
+        .withContext("the app's sheet order, the global sheet first: the subtitle's margin and the content's display and padding as the app shows them")
         .toEqual({ subtitleMargin: '0px 0px 0px 0px', contentDisplay: 'block', contentPadding: '0px 16px 0px 16px' });
       expect(inKarmasOrder)
         .withContext("Karma's sheet order, the global sheet last, beside the app's: the same margin, display and padding, and each box, read from the card's corner so its entrance slide is left out, where it was")
@@ -612,6 +574,37 @@ describe('LoginComponent', () => {
         }
       }
     }, FOUR_AXE_PASSES_TIMEOUT_MS);
+  });
+
+  describe('its edge (real template)', () => {
+    const GLASS_EDGE = { 'light-theme': 'rgba(255, 255, 255, 0.3)', 'dark-theme': 'rgba(255, 255, 255, 0.1)' } as const;
+
+    it("shows one edge under high contrast, its own border in the border's colour at 3:1 on the card's fill, and the glass edge outside it", () => {
+      const card = (fixture.nativeElement as HTMLElement).querySelector('.login-card') as HTMLElement;
+      withAppCascade(() => {
+        for (const { name, classes } of PALETTES) {
+          inPalette(classes, () => {
+            settleAnimations(document);
+            const border = getComputedStyle(card);
+            const edge = getComputedStyle(card, '::after').borderTopColor;
+            expect(border.borderTopWidth).withContext(`${name}: the border's width`).toBe('1px');
+            expect(border.borderTopStyle).withContext(`${name}: the border's style`).toBe('solid');
+            if (classes.includes('high-contrast')) {
+              expect(edge).withContext(`${name}: the card's ::after edge, off`).toBe('rgba(0, 0, 0, 0)');
+              expect(border.borderTopColor)
+                .withContext(`${name}: the border in --border-primary`)
+                .toBe(tokenValue('--border-primary', 'border-top-color'));
+              expect(ratio(channels(border.borderTopColor).rgb, channels(tokenValue('--surface-card', 'background-color')).rgb))
+                .withContext(`${name}: the border against the card's fill`)
+                .toBeGreaterThanOrEqual(3);
+            } else {
+              const theme = classes.includes('dark-theme') ? 'dark-theme' : 'light-theme';
+              expect(border.borderTopColor).withContext(`${name}: the glass edge it was`).toBe(GLASS_EDGE[theme]);
+            }
+          });
+        }
+      });
+    });
   });
 
   describe('colours', () => {
