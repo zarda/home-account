@@ -24,6 +24,13 @@ html {
 
 html {
   font-size: calc(100% * var(--app-font-scale, 1));
+
+  @include mat.icon-button-overrides((
+    icon-size: 1.5rem,
+  ));
+  @include mat.menu-overrides((
+    item-icon-size: 1.5rem,
+  ));
 }
 
 .mat-mdc-button-base.mat-warn {
