@@ -540,6 +540,10 @@ gaps*).
   at 12px, matched the cards beside them; they are now 16px beside 12px.
   Matching them is the app-wide decision on one radius for every card,
   left to a follow-up issue.
+  *Closed by
+  [0264](0264-every-card-draws-one-corner-carried-by-one-token.md):
+  every card draws 16px, from `--radius-card`, and a stat card inside
+  another card 12px.*
 - **The nested stat card's outline is faint outside high contrast.**
   Journey 176 read it at 1.62:1 on its own fill and 1.54 on its parent's
   in light, and 1.99 and 1.84 in dark; under high contrast it reads 4.6
@@ -564,6 +568,9 @@ gaps*).
   rule, is still in `src/styles.scss`, used by no template. On a
   `mat-card` it would tie Material's shadow as `.elevation-card` did. It
   was not part of this change.
+  *Closed by
+  [0264](0264-every-card-draws-one-corner-carried-by-one-token.md):
+  the rule is deleted.*
 - **The phone stack's weight is counted, not cascaded.** `stackedLook`
   lays the phone rule's declarations inline for its reading, since
   Karma's window is 756px wide and `withAppCascade` takes no `await`, so
