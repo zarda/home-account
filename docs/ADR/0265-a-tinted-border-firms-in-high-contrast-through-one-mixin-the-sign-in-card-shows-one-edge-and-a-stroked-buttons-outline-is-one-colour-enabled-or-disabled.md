@@ -207,7 +207,22 @@ in light and in dark*.
 
 ## What the browser runs found
 
-The browser runs are recorded in `docs/e2e.md`, journey 198.
+Journey 198 of [e2e.md](../e2e.md), read once on 2026-12-21 with the
+browser pane out of view and the palettes set by the classes on `<html>`,
+so diagnostic-grade. The sign-in card showed one edge in each of the four
+palettes, its `::after` transparent, the border 4.83:1 on white in light
+high contrast. As read in the browser, against the nearest opaque fill
+behind each box, `/data`'s danger zone was 4.32:1 in light high contrast
+and 6.49:1 in dark, its smart-import section 4.43:1 and 5.79:1 against the
+page behind its gradient, and the failed import's errors box on
+`/import/history` 4.32:1 and 6.49:1 on its own fill, 4.83:1 and 5.15:1 on
+the card; these are the browser's readings of four boxes, and the lowest
+ratios above, 3.83:1 and 4.20:1, are the spec's over every box and stand
+as they are. `/ai`'s two disabled stroked buttons read 4.6:1 and 5.73:1 on
+the card. Not read: the sign-in card's border against its fill as painted
+over the gradient, an enabled stroked button beside the disabled two, the
+import review's selected and duplicate rows, and the other nine
+stylesheets' boxes.
 
 ## Known gaps
 

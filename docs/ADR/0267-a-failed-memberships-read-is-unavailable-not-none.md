@@ -210,7 +210,19 @@ On the emulators, `failed-reads.smoke.spec.ts`:
 
 ## What the browser runs found
 
-The browser runs are recorded in `docs/e2e.md`, journey 202.
+Journey 202 of [e2e.md](../e2e.md), read once on 2026-12-21 at 320 by
+700 with the browser pane out of view; diagnostic-grade, the read failed
+by a stand-in in the page and the client that shut down by
+`ClientGoneService.mark()`. The page showed one box with *Your households
+couldn't be loaded.* and *Retry*, no set-up form, the address still
+`/household`, in English, Japanese and Traditional Chinese, 288 of 288px
+in each. A real click on *Retry* kept the box and focus on the button
+while the read still failed, and showed the member view with focus on the
+overview's heading once it was let through; on the marked client the
+button read *Reload page* and the reload landed in the member view. Not
+read: a client shut down by clearing the site's storage, `/household/<id>`
+kept through a retry, a failure after an answer with two households, and
+the native app's words.
 
 ## Known gaps
 

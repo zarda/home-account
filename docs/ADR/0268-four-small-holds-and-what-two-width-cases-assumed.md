@@ -203,7 +203,18 @@ the case does.
 
 ## What the browser runs found
 
-The browser runs are recorded in `docs/e2e.md`, journeys 199 and 201.
+Journeys 199 and 201 of [e2e.md](../e2e.md), read once on 2026-12-21
+with the browser pane out of view. The Forecast table's button read *Show
+as table* and *Hide table* by a real Enter and a real Space with no
+`aria-expanded`, as the pane's accessibility tree listed it; a marked row
+scrolled under the select bar gave the bar at the mark's centre, the mark
+put on by script, so diagnostic-grade. A 63-letter budget name broke over
+5 lines inside a 320px confirm and stayed inside it at 1.3, and the page
+did not scroll sideways. The header's tooltips were free 2.5 s after an interrupted
+return, the host having dispatched one `transitioncancel` and three
+`transitionend`. Not read: Spending Analysis's button, the phone list's
+mark, a real save, the member's *Remove …* title, and a hover or a
+keyboard focus opening a tooltip afterwards.
 
 ## Known gaps
 

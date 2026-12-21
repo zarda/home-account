@@ -167,7 +167,15 @@ all four corners*.
 
 ## What the browser runs found
 
-The browser runs are recorded in `docs/e2e.md`, journey 197.
+Journey 197 of [e2e.md](../e2e.md), read once on 2026-12-21 at 1024px
+wide in light, with the browser pane out of view. Every visible card on
+`/dashboard`, `/transactions`, `/budgets` and its Goals and Recurring
+tabs, `/reports` and its Trends, Forecast and Patterns tabs, `/household`,
+`/ai`, `/data`, `/settings`, `/about` and `/import/history` read 16px, the
+history card's `::after` edge with it; the stat card inside an insight
+card read 12px, and the sign-in card 24px in the four palettes. Not read:
+375 and 1440px, dark on most pages, the household set-up card and the
+not-loaded note, the lock card and the import wizard's summary card.
 
 ## Known gaps
 

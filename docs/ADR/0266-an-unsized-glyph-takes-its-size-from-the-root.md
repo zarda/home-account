@@ -184,7 +184,17 @@ the size it was and holds the glyph whole*.
 
 ## What the browser runs found
 
-The browser runs are recorded in `docs/e2e.md`, journey 200.
+Journey 200 of [e2e.md](../e2e.md), read once on 2026-12-21 with the
+browser pane out of view and *Extra large* set by `--app-font-scale` on
+`<html>`, so diagnostic-grade. At 1024px every glyph read 1.3 times its
+size, an unsized one 31.2px, in icon buttons that stayed 40 by 40. At 320
+by 700 on eight pages no glyph stood outside its button, `.main-container`
+did not scroll sideways, and the elements past the window's edge were the
+same in number and in kind as with a 24px glyph forced in the page. A
+row's menu held four items with their glyphs whole, and *Add
+Transaction*'s type group stood 278px inside 278px. Not read: Japanese and
+Traditional Chinese, 375px, the goal contribution's *Add / Take back*, a
+form field's suffix, and a build of `main` for the comparison.
 
 ## Known gaps
 
