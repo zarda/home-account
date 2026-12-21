@@ -769,6 +769,10 @@ for all three.
   the shell never does that: the main layout always renders
   `<app-header>`. A header that leaves again in the middle of its slide
   back is the case that happens, and case 7 holds it.
+  *Closed by
+  [0268](0268-four-small-holds-and-what-two-width-cases-assumed.md):
+  the host hears `transitioncancel` and rests when the header is coming
+  back with no slide running.*
 - **A fixture that runs change detection by hand can run the effect
   before the render that takes the class off.** Rest then comes only
   from the slide's `transitionend`, and a header whose transition is off

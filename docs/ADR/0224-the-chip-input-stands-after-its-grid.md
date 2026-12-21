@@ -103,6 +103,11 @@ bound. A case in each spec holds that the rule reports no violation there.
   the input inside the field in the three grids, in en, ja and tc; the
   input on the chip line on a 375px phone; and with no tag, the input
   starting where the field starts, as wide as the field.
+  *Amended by
+  [0268](0268-four-small-holds-and-what-two-width-cases-assumed.md):
+  the phone case measures the room, and keeps the input on the chip line
+  where the field has room for both and under the chip where it has not,
+  under three faces.*
 - **On the emulators.** `app.smoke.spec.ts`: the filters' axe pass with a
   tag set and with text typed and no tag.
 - **In a browser.** Journey 155 in [../e2e.md](../e2e.md).

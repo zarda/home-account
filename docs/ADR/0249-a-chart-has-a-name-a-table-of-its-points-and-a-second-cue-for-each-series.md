@@ -140,6 +140,9 @@ axe asks no name of a canvas that has no role.
   closed state has no table in the tree at all: the box stands inside an
   `@if (open())`. So `aria-controls` never points at nothing. Opening
   leaves focus on the button, and so does closing.
+  *Amended by
+  [0268](0268-four-small-holds-and-what-two-width-cases-assumed.md):
+  the button carries no `aria-expanded`; its words alone say the state.*
 - **A real table.** A `<caption>` with the chart's own name, a header row
   of `<th scope="col">`, the row headers' column first, and in each body
   row a `<th scope="row">` and a `<td>` per value. A value the chart does
@@ -342,6 +345,10 @@ describe *ChartDataTableComponent* (`f9fd5994`, `07af0463`):
    for ja and tc in their catalogs' words, nine cases in all. Each holds
    `aria-expanded`, `aria-controls` resolving to the box only while it is
    open, and focus on the button after each press.
+   *Amended by
+   [0268](0268-four-small-holds-and-what-two-width-cases-assumed.md):
+   the first case is now titled without *is not expanded*, and each case
+   holds that no `aria-expanded` stands on the button.*
 3. *opens a real table: the caption, a scope="col" header per column, a
    scope="row" header per row and an empty cell for a missing value*
 4. *makes a table taller than its box a tab stop and a region named by
