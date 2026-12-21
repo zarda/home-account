@@ -205,7 +205,10 @@ export class HouseholdComponent implements OnInit {
   /**
    * A failed memberships read shows its notice over everything, a setup the
    * viewer opened included: the setup judges the limit by memberships
-   * nobody can vouch for then.
+   * nobody can vouch for then. For the same reason the template offers no
+   * switcher while it stands: the index keeps what it last answered, and a
+   * choice made from it would open a setup, or ask for a household, behind
+   * the notice.
    */
   readonly view = computed<HouseholdView>(() => {
     const status = this.status();
