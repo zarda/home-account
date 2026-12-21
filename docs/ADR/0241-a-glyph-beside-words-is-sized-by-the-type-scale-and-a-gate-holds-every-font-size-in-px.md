@@ -982,6 +982,10 @@ Settings, not written to the profile; WebKit; and a phone.
   that token, 24px unless set, as an icon button's own `font-size` and
   into its padding, and the app does not set it; the glyph inside takes
   the base on itself. The follow-up has both to read.
+  *Closed by
+  [0266](0266-an-unsized-glyph-takes-its-size-from-the-root.md):
+  the base is `1.5rem`, and the icon button's and the menu item's tokens
+  are set to it.*
 - **The issue's first criterion is not met for the form's type flag**,
   one of its sixteen glyphs (*Departures from the issue and the plan*).
   Since `11a180fe` deleted its rule it takes the icon font's 24px base,
@@ -1010,6 +1014,9 @@ Settings, not written to the profile; WebKit; and a phone.
   the cut falls in the second segment's 12px end padding, so its word
   should be whole; the word's own box was not read there. Verdana is the
   wide case, and the app's own face was not read.
+  *Closed by
+  [0266](0266-an-unsized-glyph-takes-its-size-from-the-root.md):
+  in a row under `15rem` the group drops its tick, and holds its row.*
 - **`.extra-remove, .extra-country`'s `width` never applies.** The two
   `inline-size` rules after it decide the width. It could be deleted.
   0200's known gap on a long country name quotes the box at
