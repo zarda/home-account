@@ -131,6 +131,9 @@ describe('a glyph no rule sizes', () => {
       expect(iconBox(button).width).withContext(`${name}: the button's width, px`).toBeCloseTo(48, 1);
       expect(iconBox(button).height).withContext(`${name}: the button's height, px`).toBeCloseTo(48, 1);
       expectIconCentred(button, glyph, `a 48px icon button's glyph at ${name}`);
+      expect(parseFloat(getComputedStyle(button).paddingTop))
+        .withContext(`${name}: the button's padding, half of what the glyph leaves of 48px`)
+        .toBeCloseTo((48 - size) / 2, 1);
     });
   });
 

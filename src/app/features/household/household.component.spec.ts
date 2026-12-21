@@ -750,6 +750,33 @@ describe('HouseholdComponent', () => {
         expect(wordsOf(said())).toBe('household.membershipsUnavailable');
       });
 
+      it('leaves a setup the viewer had opened open through a retried read that fails unheard and a second retry that answers', async () => {
+        showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+        choose('household.switcher.setup');
+        await settleRoute();
+        retryStartsClean();
+
+        failMemberships();
+        household.set(null);
+        await settleRoute();
+        button()?.click();
+        await settleRoute();
+        failMemberships();
+        await settleRoute();
+        expect(selected()).withContext('nothing is selected under the second failure').toBeNull();
+        expect(wordsOf(said())).toBe('household.membershipsUnavailable');
+
+        button()?.click();
+        await settleRoute();
+        memberships.set([membership(HOUSEHOLD), membership(FLAT)]);
+        selected.set(HOUSEHOLD.id);
+        arrive(HOUSEHOLD);
+        await settleRoute();
+
+        expect(element().querySelector('app-household-setup')).withContext('the setup the viewer opened').not.toBeNull();
+        expect(element().querySelector('.member-view')).toBeNull();
+      });
+
       it('offers no switcher while the read stands failed after it answered, so neither another household nor the setup is chosen from memberships nobody can vouch for, and offers it again once the read is heard', () => {
         showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
         expect(switcher()).withContext('before the read fails').not.toBeNull();
@@ -1291,7 +1318,7 @@ describe('HouseholdComponent', () => {
       });
     });
 
-    it('keeps the address of the household shown when the memberships read fails after it answered', async () => {
+    it('leaves the address alone when the memberships read fails after it answered: the selection still stands, as it did before a failed read was told from an empty index', async () => {
       showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
       await router.navigateByUrl('/household/h2');
       await settleRoute();
@@ -1340,6 +1367,16 @@ describe('HouseholdComponent', () => {
         expect(navigate).not.toHaveBeenCalled();
         expect(router.url).toBe('/household/h1');
         expect(element().querySelector('.member-view')).not.toBeNull();
+      });
+
+      it('keeps the address when the retried memberships read fails before it answers: nothing selected under a failed read is no move', async () => {
+        membershipsFailed.set(true);
+        status.set('unavailable');
+        await settleRoute();
+
+        expect(element().querySelector('.household-unavailable')).not.toBeNull();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(router.url).toBe('/household/h1');
       });
 
       it('falls back to /household, in place, when the index heard again lists no membership', async () => {

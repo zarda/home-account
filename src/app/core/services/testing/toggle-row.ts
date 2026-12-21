@@ -42,6 +42,25 @@ export function expectLabelWhole(group: HTMLElement, segment: HTMLElement, name:
 /** The face Karma lays text in when the case pins it: the one `docs/testing.md` *Karma serves no fonts* names. */
 const TOGGLE_FACE = "Verdana, 'DejaVu Sans', sans-serif";
 
+/**
+ * Whether this machine can draw `face`, a family name quoted as CSS quotes
+ * it: a line set in it ahead of a generic family is not as wide as the line
+ * in that generic family alone, for one of two generic families at least.
+ * `document.fonts.check` cannot say, since it answers true for a family no
+ * `@font-face` declares. A case that pins a face the machine lacks would
+ * measure the generic face under that face's name, so it marks itself
+ * pending instead.
+ */
+export function faceInstalled(face: string): boolean {
+  const context = document.createElement('canvas').getContext('2d');
+  if (!context) throw new Error('faceInstalled: no canvas to measure on');
+  const width = (family: string): number => {
+    context.font = `72px ${family}`;
+    return context.measureText('mmmmmmmmmmlli10WQ@gj').width;
+  };
+  return ['monospace', 'serif'].some(generic => width(`${face}, ${generic}`) !== width(generic));
+}
+
 /** The tokens the toggles and the page take their face from. */
 const FACE_TOKENS = ['--mat-sys-body-large-font', '--mat-sys-body-medium-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font'];
 

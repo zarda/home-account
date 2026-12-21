@@ -29,6 +29,7 @@ import {
   createUser,
   expectEdgeFirmInHighContrast,
   expectOneRule,
+  faceInstalled,
   provideNoMotion,
   rulesUnder,
   TranslationStub,
@@ -728,8 +729,9 @@ describe('HouseholdOverviewComponent', () => {
 
     /**
      * The faces a width-sensitive case runs itself under, since no lane pins
-     * one: a wide face, a narrow one and the Linux runner's. A machine without
-     * one of them draws the generic face in its place.
+     * one: a wide face, a narrow one and the Linux runner's. On a machine
+     * without one of them that face's case is pending, not run in the generic
+     * face under its name.
      */
     const FACES = ['Verdana', 'Arial', "'DejaVu Sans'"] as const;
 
@@ -738,9 +740,11 @@ describe('HouseholdOverviewComponent', () => {
      * leaves a value alone until its scroll width passes its box by more than
      * a pixel, so that a rounded width never shrinks a value that fits. Arial
      * draws a negative balance of four digits 88.72 px wide in an 87.66 px
-     * cell, which is inside that margin, where Verdana's wraps at the floor.
+     * cell, which is inside that margin, where Verdana's wraps at the floor:
+     * under Verdana nothing reaches past its cell, and the case allows none.
      */
     const FIT_TEXT_MARGIN_PX = 1;
+    const fitTextMargin = (face: string): number => (face === 'Verdana' ? 0 : FIT_TEXT_MARGIN_PX);
 
     let host: HTMLElement;
 
@@ -788,7 +792,8 @@ describe('HouseholdOverviewComponent', () => {
     });
 
     for (const face of FACES) {
-      it(`keeps the heading, the period, every member line, every caption and every row inside the section, a fitted figure within a pixel of its cell, in ${face}`, () => {
+      it(`keeps the heading, the period, every member line, every caption and every row inside the section, a fitted figure ${fitTextMargin(face) ? 'within a pixel of' : 'inside'} its cell, in ${face}`, () => {
+        if (!faceInstalled(face)) pending(`${face} is not installed on this machine`);
         pinFace(`${face}, sans-serif`);
         answered();
         const long: HouseholdMemberIdentity = { uid: 'long', displayName: 'W'.repeat(100) };
@@ -813,7 +818,7 @@ describe('HouseholdOverviewComponent', () => {
         expect(parts.length).toBe(1 + 2 + 1 + 1 + 4 * 2 + 1);
         for (const part of parts) {
           const label = part.className;
-          const margin = part.querySelector('.figure-value') ? FIT_TEXT_MARGIN_PX : 0;
+          const margin = part.querySelector('.figure-value') ? fitTextMargin(face) : 0;
           expect(part.scrollWidth)
             .withContext(`nothing overflows ${label}, past the ${margin} px a fitted figure may reach`)
             .toBeLessThanOrEqual(part.clientWidth + margin);
@@ -830,7 +835,7 @@ describe('HouseholdOverviewComponent', () => {
           drawn.selectNodeContents(figure);
           expect(figure.scrollWidth)
             .withContext(`${label} reaches past its cell, px`)
-            .toBeLessThanOrEqual(figure.clientWidth + FIT_TEXT_MARGIN_PX);
+            .toBeLessThanOrEqual(figure.clientWidth + fitTextMargin(face));
           expect(drawn.getBoundingClientRect().right)
             .withContext(`${label} ends inside the section`)
             .toBeLessThanOrEqual(section.right + 0.5);

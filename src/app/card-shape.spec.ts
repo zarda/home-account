@@ -94,6 +94,26 @@ function namesItsClass(component: Type<unknown>, cls: string): boolean {
   return componentRules(component).some(rule => rule.selectorText.includes(`.${cls}`));
 }
 
+interface CompiledComponent {
+  ɵcmp: { selectors: readonly (readonly unknown[])[]; consts: unknown; template: unknown };
+}
+
+/** The component's element name, which a bundler leaves alone where it may rename the class. */
+function tagOf(component: Type<unknown>): string {
+  return String((component as unknown as CompiledComponent).ɵcmp.selectors[0][0]);
+}
+
+/**
+ * Whether the component's compiled template writes `cls` on an element: as
+ * one of the class names its constants hold, or as the name of a class
+ * binding in its template function.
+ */
+function templateNamesClass(component: Type<unknown>, cls: string): boolean {
+  const { consts, template } = (component as unknown as CompiledComponent).ɵcmp;
+  const compiled = `${typeof consts === 'function' ? String(consts) : JSON.stringify(consts)}${String(template)}`;
+  return compiled.includes(`"${cls}"`) || compiled.includes(`'${cls}'`);
+}
+
 const MATERIAL_CARDS: readonly (readonly [Type<unknown>, string])[] = [
   [BudgetProgressCardComponent, 'budget-card'],
   [GoalProgressCardComponent, 'goal-card'],
@@ -204,13 +224,14 @@ describe('one corner for every card', () => {
   });
 
   for (const [component, cls] of MATERIAL_CARDS) {
-    it(`leaves ${component.name}'s mat-card .${cls} to the token: its stylesheet declares no radius for it`, () => {
+    it(`leaves ${tagOf(component)}'s mat-card .${cls} to the token: its template writes the class and its stylesheet declares no radius for it`, () => {
+      expect(templateNamesClass(component, cls)).withContext('the template writes the class').toBeTrue();
       expect(declaredRadii(component, cls)).toEqual([]);
     });
   }
 
   for (const [component, cls] of DRAWN_CARDS) {
-    it(`draws ${component.name}'s .${cls} at --radius-card`, () => {
+    it(`draws ${tagOf(component)}'s .${cls} at --radius-card`, () => {
       expect(namesItsClass(component, cls)).withContext('the stylesheet styles the class').toBeTrue();
       expect(declaredRadii(component, cls)).toEqual(['var(--radius-card)']);
     });

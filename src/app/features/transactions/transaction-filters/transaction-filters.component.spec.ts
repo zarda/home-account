@@ -31,6 +31,7 @@ import {
   expectIndicatorInEveryPalette,
   expectOneRule,
   expectPainted,
+  faceInstalled,
   hoverValue,
   inPalette,
   keepThePageWhereFound,
@@ -3669,8 +3670,9 @@ describe('TransactionFiltersComponent', () => {
 
     /**
      * The faces a width-sensitive case runs itself under, since no lane pins
-     * one: a wide face, a narrow one and the Linux runner's. A machine without
-     * one of them draws the generic face in its place.
+     * one: a wide face, a narrow one and the Linux runner's. On a machine
+     * without one of them that face's case is pending, not run in the generic
+     * face under its name.
      */
     const FACES = ['Verdana', 'Arial', "'DejaVu Sans'"] as const;
 
@@ -3725,6 +3727,7 @@ describe('TransactionFiltersComponent', () => {
 
     for (const face of FACES) {
       it(`with a tag, keeps the input on the chip line where the field has the room for both and under the chip where it has not, on a 375 px phone and in the widest one-column grid, in ${face}`, fakeAsync(() => {
+        if (!faceInstalled(face)) pending(`${face} is not installed on this machine`);
         render(['travel'], 'en', `${face}, sans-serif`);
         const tags = tagsField();
         const widestOneColumnPx = layOutNarrowestTwoColumnGrid() - 1;
