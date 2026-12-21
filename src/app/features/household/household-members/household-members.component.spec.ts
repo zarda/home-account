@@ -288,6 +288,17 @@ describe('HouseholdMembersComponent', () => {
         expect(analytics.trackHouseholdAction).not.toHaveBeenCalled();
       });
 
+      it('hands the confirm a long name whole in its title, one word of sixty letters, for the dialog to break', async () => {
+        const longName = 'Wolfeschlegelstein'.repeat(4).slice(0, 60);
+        members.set([alex, member('sam', longName)]);
+        render();
+        answerDialogs(false);
+        await click(memberRow(longName)?.querySelector<HTMLButtonElement>('button.member-remove'));
+
+        expect(dialog.open.calls.mostRecent().args[0]).toBe(ConfirmDialogComponent);
+        expect(dialogData().title).toBe(`household.members.removeTitle:${JSON.stringify({ name: longName })}`);
+      });
+
       it('removes that member on a confirm, says so, and counts it once', async () => {
         await remove();
 
