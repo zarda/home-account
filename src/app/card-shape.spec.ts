@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatCardModule } from '@angular/material/card';
-import { PALETTES, inPalette, provideNoMotion, selectorsOf, tokenValue } from './core/services/testing';
+import { PALETTES, componentRules, inPalette, provideNoMotion, selectorsOf, tokenValue } from './core/services/testing';
 import { withAppCascade } from './core/services/testing/app-cascade';
 import { AboutComponent } from './features/about/about.component';
 import { ImportHistoryComponent } from './features/ai/import/import-history/import-history.component';
@@ -43,8 +43,7 @@ import { StatCardComponent } from './shared/components/stat-card/stat-card.compo
  * Material's three container-shape tokens, so the rendered host below reads
  * a card of each appearance with no rule of its own, and a card nested in
  * another keeps the tighter 12px. A component's own card is held through its
- * compiled stylesheet, read off the component's definition without rendering
- * it: a `mat-card` class declares no radius, so the token is what it draws,
+ * compiled stylesheet (`componentRules`), read without rendering it: a `mat-card` class declares no radius, so the token is what it draws,
  * and a `div` drawn as a card declares the token itself.
  */
 @Component({
@@ -79,45 +78,20 @@ import { StatCardComponent } from './shared/components/stat-card/stat-card.compo
 class CardShapeHostComponent {}
 
 /**
- * The style rules of a component's compiled stylesheets, media blocks walked
- * into. The compiler leaves two placeholders in the text, the component's id
- * in each scoping attribute and a namespace before each custom property's
- * name, which the renderer fills in; here the first takes a stand-in and the
- * second is empty, as it is in the app.
- */
-function sheetRules(component: Type<unknown>): CSSStyleRule[] {
-  const styles = (component as unknown as { ɵcmp?: { styles?: string[] } }).ɵcmp?.styles ?? [];
-  if (styles.length === 0) throw new Error(`card-shape: ${component.name} carries no stylesheet`);
-  const found: CSSStyleRule[] = [];
-  const walk = (rules: CSSRuleList): void => {
-    for (const rule of Array.from(rules)) {
-      if (rule instanceof CSSStyleRule) found.push(rule);
-      else if (rule instanceof CSSGroupingRule) walk(rule.cssRules);
-    }
-  };
-  for (const css of styles) {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(css.replace(/%COMP%/g, 'c0').replace(/%NS%/g, ''));
-    walk(sheet.cssRules);
-  }
-  return found;
-}
-
-/**
  * The radii a component's stylesheet declares for the element that carries
  * `cls`: each `border-radius` of a rule whose selector ends on that class,
  * leaving out a pseudo-element's.
  */
 function declaredRadii(component: Type<unknown>, cls: string): string[] {
   const subject = new RegExp(`\\.${cls}(?![\\w-])[^\\s>+~]*$`);
-  return sheetRules(component)
+  return componentRules(component)
     .filter(rule => selectorsOf(rule.selectorText).some(selector => !selector.includes('::') && subject.test(selector)))
     .map(rule => rule.style.getPropertyValue('border-radius').trim())
     .filter(value => value !== '');
 }
 
 function namesItsClass(component: Type<unknown>, cls: string): boolean {
-  return sheetRules(component).some(rule => rule.selectorText.includes(`.${cls}`));
+  return componentRules(component).some(rule => rule.selectorText.includes(`.${cls}`));
 }
 
 const MATERIAL_CARDS: readonly (readonly [Type<unknown>, string])[] = [

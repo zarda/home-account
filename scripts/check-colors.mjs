@@ -39,6 +39,12 @@
  *     reads as if it mattered; `var(--undeclared, #literal)` always paints its
  *     fallback, whatever the theme. A `color-mix()` passes only when every
  *     operand is a declared var(), `transparent` or `currentColor`.
+ *     In a `border*` or `outline*` declaration no `color-mix()` passes at
+ *     all: a tinted edge is written with the `tinted-edge` mixin of
+ *     src/theme/_tinted-edge.scss, which firms it under high contrast, and
+ *     the mixin's hue is held to the same rule as a written operand, a
+ *     declared var() or `currentColor`, since the mix it writes is outside
+ *     what this scans.
  *   - **Bound colours (#461).** A binding to any colour property —
  *     `[style.color]`, `[style.background]`, `[style.border]`,
  *     `[style.borderTopColor]`, `[style.outline-color]`, `[style.fill]`,
@@ -902,6 +908,51 @@ function valueHits(value, offset, { declared, named, forced }) {
   return hits;
 }
 
+/** A border or an outline, shorthand or longhand, physical or logical. */
+const EDGE_PROPERTY = /^(?:border|outline)(?:-[\w-]+)?$/i;
+
+/** An include of the tinted-edge mixin, under any namespace, up to its `(`. */
+const TINTED_EDGE_INCLUDE = /^@include\s+(?:[\w-]+\.)?tinted-edge\s*\(/;
+
+/**
+ * Each `color-mix()` in a border's or an outline's value that no other rule
+ * has flagged already. A tinted edge reads well under 3:1 in high contrast,
+ * and src/theme/_tinted-edge.scss is where one is firmed there, so the mix is
+ * written in that mixin and nowhere else.
+ */
+function edgeMixHits(value, offset, found) {
+  const hits = [];
+  for (const match of value.matchAll(/color-mix\(/gi)) {
+    const start = offset + match.index;
+    if (found.some((hit) => start >= hit.start && start < hit.end)) continue;
+    const end = closeParen(value, match.index + match[0].length - 1);
+    if (hits.some((hit) => start < hit.end)) continue;
+    hits.push({ start, end: offset + end, token: normalise(value.slice(match.index, end)), rule: 'edge-mix' });
+  }
+  return hits;
+}
+
+/**
+ * The hue a tinted-edge include is given, when it is not one the mixin can
+ * mix: a declared `var()` with no fallback, or `currentColor`. The mixin
+ * writes the hue into a `color-mix()` the scanner never sees, and an
+ * undeclared token there makes the whole border invalid, which paints
+ * `currentColor`. A hex or a functional literal is left to the literal rule.
+ */
+function tintedEdgeHits(text, offset, declared) {
+  const include = text.match(TINTED_EDGE_INCLUDE);
+  if (!include) return [];
+  const open = include[0].length - 1;
+  const hue = topLevelArguments(text.slice(open + 1, closeParen(text, open) - 1))[0] ?? '';
+  const colour = hue.trim();
+  if (/^currentcolor$/i.test(colour)) return [];
+  const plainVar = colour.match(/^var\(\s*(--[\w-]+)\s*\)$/);
+  if (plainVar && isDeclared(plainVar[1], declared)) return [];
+  if (literalHits(colour, 0).length > 0) return [];
+  const start = offset + open + 1 + (hue.length - hue.trimStart().length);
+  return [{ start, end: start + colour.length, token: normalise(colour), rule: 'tinted-edge-hue' }];
+}
+
 /**
  * A stylesheet cut into statements: each prelude (ending in `{`) and each
  * declaration or at-statement (ending in `;` or `}`), with the block it sits
@@ -975,6 +1026,7 @@ function stylesheetHits(source, { global, declared }) {
       continue;
     } else if (statement.text.startsWith('@')) {
       found.push(...literalHits(statement.text, statement.start, quotedRanges(statement.text)));
+      found.push(...tintedEdgeHits(statement.text, statement.start, declared));
     } else {
       const colon = statement.text.indexOf(':');
       if (colon === -1) continue;
@@ -985,6 +1037,7 @@ function stylesheetHits(source, { global, declared }) {
         /^(?:--|\$|-)?[a-zA-Z][\w-]*$/.test(property) &&
         !IDENTIFIER_PROPERTIES.test(property.replace(/^-[a-z]+-/i, ''));
       found.push(...valueHits(value, statement.start + colon + 1, { declared, named, forced }));
+      if (EDGE_PROPERTY.test(property)) found.push(...edgeMixHits(value, statement.start + colon + 1, found));
       if (/^--(?:mat|mdc)-/.test(property)) {
         for (const hit of found) if (hit.rule === 'literal') hit.rule = 'material-token';
       }
@@ -1542,6 +1595,9 @@ const ADVICE = {
   'dead-fallback': 'the token is declared, so the fallback never paints — drop it',
   'undeclared-fallback': 'the token is declared nowhere, so the fallback always paints — use a declared token',
   'color-mix': 'every color-mix() operand must be a declared var(), transparent or currentColor',
+  'edge-mix':
+    "a tinted border reads under 3:1 in high contrast — write it with the tinted-edge mixin (@use 'tinted-edge'), which firms it there",
+  'tinted-edge-hue': 'the tinted-edge mixin mixes a declared var() with no fallback, or currentColor',
   binding:
     "a bound colour bypasses every stylesheet — draw a category colour through the chip, or end the binding in | categoryGlyph:'<surface>' or | readableOn",
   'category-fallback': "a missing category's colour is CATEGORY_FALLBACK_COLOR, from src/app/models/category.model.ts",
@@ -1821,6 +1877,47 @@ function selfTest() {
     scss('.a { border-color: color-mix(in srgb, var(--color-warn) 30%, white); }'),
     ['color-mix(in srgb, var(--color-warn) 30%, white)']
   );
+  check(
+    'a color-mix() written in a border',
+    kept('scss', '.a { border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent); }').map((hit) => [hit.rule, hit.token]),
+    [['edge-mix', 'color-mix(in srgb, var(--color-primary) 30%, transparent)']]
+  );
+  check(
+    'a color-mix() written in a border colour, a logical side and an outline',
+    rules(
+      'scss',
+      '.a {\n  border-color: color-mix(in srgb, currentColor 20%, transparent);\n  border-block-end: 2px solid color-mix(in srgb, var(--color-error) 40%, transparent);\n  outline: 1px solid color-mix(in srgb, var(--color-primary) 40%, transparent);\n  outline-color: color-mix(in srgb, var(--color-primary) 40%, var(--surface-card));\n}'
+    ),
+    ['edge-mix', 'edge-mix', 'edge-mix', 'edge-mix']
+  );
+  check(
+    'a color-mix() written in a border in inline styles',
+    rules('ts', '@Component({ styles: `.a { border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent); }` })\nclass A {}'),
+    ['edge-mix']
+  );
+  check(
+    'a border mix that is already flagged is still one hit',
+    rules('scss', '.a { border-color: color-mix(in srgb, var(--color-warn) 30%, transparent); }'),
+    ['color-mix']
+  );
+  check(
+    'a tinted-edge include over an undeclared token, which would paint currentColor',
+    kept('scss', '.a { @include edge.tinted-edge(var(--color-warn), 30%); }').map((hit) => [hit.rule, hit.token]),
+    [['tinted-edge-hue', 'var(--color-warn)']]
+  );
+  check(
+    'a tinted-edge include over a Sass variable, a fallback or a named colour',
+    rules(
+      'scss',
+      '.a {\n  @include edge.tinted-edge($hue, 30%);\n  @include edge.tinted-edge(var(--color-primary, blue), 30%);\n  @include tinted-edge(red, 30%, $width: null);\n}'
+    ),
+    ['tinted-edge-hue', 'tinted-edge-hue', 'tinted-edge-hue']
+  );
+  check(
+    'a tinted-edge include over a hex is the literal, once',
+    kept('scss', '.a { @include edge.tinted-edge(#3f51b5, 30%); }').map((hit) => [hit.rule, hit.token]),
+    [['literal', '#3f51b5']]
+  );
   check('a palette utility before an interpolated !important', scss('.a { @apply text-gray-500 #{!important}; }'), [
     'text-gray-500',
   ]);
@@ -1916,7 +2013,27 @@ function selfTest() {
     scss('.a { background: color-mix(in srgb, var(--color-primary) 30%, var(--mat-sys-surface)); }'),
     []
   );
-  check('a color-mix() with currentColor', scss('.a { border-color: color-mix(in srgb, currentColor 20%, transparent); }'), []);
+  check('a color-mix() with currentColor', scss('.a { background: color-mix(in srgb, currentColor 20%, transparent); }'), []);
+  check(
+    'a tinted-edge include over a declared token',
+    scss(".a { @include edge.tinted-edge(var(--color-primary), 30%); }"),
+    []
+  );
+  check(
+    'a tinted-edge include over currentColor, with a side, a width and a style',
+    scss('.a { @include tinted-edge(currentColor, 35%, block-end, 1px, dotted); }'),
+    []
+  );
+  check(
+    "a Material override's outlined-* key is not an outline",
+    scss('.a { @include mat.button-overrides((outlined-ripple-color: color-mix(in srgb, var(--color-error) 12%, transparent))); }'),
+    []
+  );
+  check(
+    'a color-mix() in a fill beside a tinted edge',
+    scss('.a {\n  @include edge.tinted-edge(var(--color-error), 30%);\n  background: color-mix(in srgb, var(--color-error) 8%, var(--surface-card));\n}'),
+    []
+  );
   check('a non-colour fallback', scss('html { font-size: calc(100% * var(--app-font-scale, 1)); }'), []);
   check('a Material token given a length', scss('.a { --mat-icon-button-state-layer-size: 40px; }'), []);
   check('an interpolated !important', scss('.a { @apply text-fg #{!important}; color: var(--text-primary) #{!important}; }'), []);

@@ -34,3 +34,4 @@ export * from './divider-edge';
 export * from './pattern-pixels';
 export * from './dialog-actions';
 export * from './button-glyph';
+export * from './component-sheet';
