@@ -222,17 +222,29 @@ describe('high contrast, over Material', () => {
     });
   });
 
-  it("draws a disabled stroked button's outline in the border's colour under high contrast and in Material's outside it", () => {
+  it("draws a disabled stroked button's outline as an enabled one's under high contrast, firm and no heavier, and in Material's outside it", () => {
     withAppCascade(() => {
       for (const { name, classes } of PALETTES) {
         inPalette(classes, () => {
-          const button = getComputedStyle(el('.stroked'));
+          const outline = getComputedStyle(el('.stroked')).borderTopColor;
           if (classes.includes('high-contrast')) {
-            expect(button.borderTopColor)
-              .withContext(`${name}: the outline in --border-primary`)
-              .toBe(tokenValue('--border-primary', 'border-top-color'));
+            const enabled = getComputedStyle(el('.stroked-on')).borderTopColor;
+            expect(outline).withContext(`${name}: the outline, an enabled button's`).toBe(enabled);
+            expect(outline).withContext(`${name}: the outline in --border-primary`).toBe(tokenValue('--border-primary', 'border-top-color'));
+            expectFirm(outline, "the disabled stroked button's outline", name);
+            for (const [surface, node] of [
+              ["the card's fill", el('.elevated')],
+              ['the page', page()],
+            ] as const) {
+              expect(ratio(channels(outline).rgb, paintedBackground(node)))
+                .withContext(`${name}: the disabled outline is no heavier than the enabled against ${surface}`)
+                .toBeLessThanOrEqual(ratio(channels(enabled).rgb, paintedBackground(node)));
+            }
+            expect(getComputedStyle(el('.stroked')).color)
+              .withContext(`${name}: the words tell a disabled button`)
+              .toBe(tokenValue('--text-disabled', 'color'));
           } else {
-            expect(button.borderTopColor)
+            expect(outline)
               .withContext(`${name}: the outline, Material's own`)
               .toBe(computedAs(MATERIAL_DISABLED_OUTLINE, 'border-top-color'));
           }
