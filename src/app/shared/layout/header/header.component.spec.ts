@@ -662,6 +662,114 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
       expectTooltipBelow(button, 'common.toggleSidebar');
     });
 
+    it('opens the tooltip below its button when the slide back is cancelled without ending, its transition taken off the host half-way, and no transitionend comes', async () => {
+      const heard: string[] = [];
+      for (const type of ['transitionend', 'transitioncancel'] as const) {
+        host().addEventListener(type, event => {
+          if (event.target === host()) heard.push(`${type} ${event.propertyName}`);
+        });
+      }
+      const button = control('.menu-button');
+
+      focus(button);
+      await holdSlideHalfWay();
+      host().style.transition = 'none';
+      expect(slides().length).withContext('slides running, the transition taken off').toBe(0);
+      await afterTwoFrames();
+      await afterTwoFrames();
+
+      expect(heard).withContext("what the host heard of its own slide").toEqual(['transitioncancel transform']);
+      expect(host().getBoundingClientRect().top).withContext("the header's top, its slide cancelled").toBe(0);
+      expect(heldShut()).withContext('the three tooltips disabled, the header at rest').toEqual([false, false, false]);
+      expectTooltipBelow(button, 'common.toggleSidebar');
+    });
+
+    it('stays shut when a return interrupts the slide that takes the header away: the cancel of that slide is heard with the slide back already running, and rests nothing', async () => {
+      const button = control('.menu-button');
+      focus(button);
+      await endSlide();
+      expect(heldShut()).withContext('the three tooltips disabled, the header at rest').toEqual([false, false, false]);
+
+      focus(pageControl);
+      scrollTo(400);
+      expect(shown()).withContext('focus back on the page, scrolled down to 400').toBeFalse();
+      const leaving = slides();
+      expect(leaving.length).withContext('the slide away, running').toBe(1);
+      leaving[0].pause();
+      leaving[0].currentTime = Number(leaving[0].effect?.getComputedTiming().duration) / 2;
+      await afterTwoFrames();
+
+      const slidesAtCancel: number[] = [];
+      host().addEventListener('transitioncancel', event => {
+        if (event.target === host() && event.propertyName === 'transform') slidesAtCancel.push(slides().length);
+      });
+      focus(button);
+      await holdSlideHalfWay();
+      await afterTwoFrames();
+
+      expect(slidesAtCancel).withContext('slides the host held as each cancel of its own slide was heard').toEqual([1]);
+      expect(tooltips()).withContext('the tooltips open, the slide back held half-way').toEqual([]);
+      expect(heldShut()).withContext('the three tooltips disabled, the slide back held half-way').toEqual([true, true, true]);
+
+      await endSlide();
+      expectTooltipBelow(button, 'common.toggleSidebar');
+    });
+
+    it("stays shut for a dispatched transitioncancel that is not the header's own slide, with no slide for the host to report: one from inside the header, for transform or for opacity, or the host's for another property; the host's own for transform then rests it", async () => {
+      const button = control('.menu-button');
+      const ripple = button.querySelector('.mat-mdc-button-persistent-ripple') as HTMLElement;
+      const cancel = (target: Element, propertyName: string) =>
+        target.dispatchEvent(new TransitionEvent('transitioncancel', { propertyName, bubbles: true }));
+
+      focus(button);
+      await holdSlideHalfWay();
+      spyOn(host(), 'getAnimations').and.returnValue([]);
+      cancel(button, 'transform');
+      cancel(ripple, 'opacity');
+      cancel(host(), 'opacity');
+      await afterTwoFrames();
+      expect(tooltips()).withContext('the tooltips open').toEqual([]);
+      expect(heldShut()).withContext('the three tooltips disabled, no cancel of the slide heard').toEqual([true, true, true]);
+
+      cancel(host(), 'transform');
+      await afterTwoFrames();
+      expect(heldShut()).withContext("the three tooltips disabled, the slide's own cancel heard").toEqual([false, false, false]);
+    });
+
+    it('stays shut for a cancel heard while the header leaves again, the one of the slide back it interrupts and a dispatched one with no slide for the host to report', async () => {
+      const cancelled: string[] = [];
+      host().addEventListener('transitioncancel', event => {
+        if (event.target === host()) cancelled.push(event.propertyName);
+      });
+
+      focus(control('.menu-button'));
+      await holdSlideHalfWay();
+      focus(pageControl);
+      scrollTo(400);
+      expect(shown()).withContext('focus back on the page, scrolled down to 400').toBeFalse();
+      await afterTwoFrames();
+      expect(cancelled).withContext("the host's own transitions cancelled, the slide back interrupted").toEqual(['transform']);
+
+      const animations = spyOn(host(), 'getAnimations').and.returnValue([]);
+      host().dispatchEvent(new TransitionEvent('transitioncancel', { propertyName: 'transform', bubbles: true }));
+      animations.and.callThrough();
+      await afterTwoFrames();
+      expect(component.tooltipsHeld()).withContext('the tooltips held, the header leaving').toBeTrue();
+
+      await endSlide();
+      expect(host().getBoundingClientRect().bottom).withContext("the header's foot, its slide away ended").toBeLessThanOrEqual(0);
+      expect(tooltips()).withContext('the tooltips open').toEqual([]);
+      expect(heldShut()).withContext('the three tooltips disabled, the header away again').toEqual([true, true, true]);
+    });
+
+    it('stops listening for the cancel of a slide once it is destroyed', () => {
+      const removed = spyOn(host(), 'removeEventListener').and.callThrough();
+
+      fixture.destroy();
+
+      expect(removed).toHaveBeenCalledWith('transitioncancel', jasmine.any(Function));
+    });
+
     it('stops listening for the end of a slide once it is destroyed', () => {
       const removed = spyOn(host(), 'removeEventListener').and.callThrough();
 
