@@ -725,16 +725,36 @@ describe('HouseholdOverviewComponent', () => {
 
   describe('at a phone width', () => {
     const PHONE = 'max-width: 599.98px';
+
+    /**
+     * The faces a width-sensitive case runs itself under, since no lane pins
+     * one: a wide face, a narrow one and the Linux runner's. A machine without
+     * one of them draws the generic face in its place.
+     */
+    const FACES = ['Verdana', 'Arial', "'DejaVu Sans'"] as const;
+
+    /**
+     * How far a fitted figure may reach past its cell, px: the directive
+     * leaves a value alone until its scroll width passes its box by more than
+     * a pixel, so that a rounded width never shrinks a value that fits. Arial
+     * draws a negative balance of four digits 88.72 px wide in an 87.66 px
+     * cell, which is inside that margin, where Verdana's wraps at the floor.
+     */
+    const FIT_TEXT_MARGIN_PX = 1;
+
     let host: HTMLElement;
 
-    beforeEach(() => {
-      host = fixture.nativeElement as HTMLElement;
-      host.style.width = '311px';
-      const face = "Verdana, 'DejaVu Sans', sans-serif";
+    function pinFace(face: string): void {
       host.style.fontFamily = face;
       for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
         host.style.setProperty(token, face);
       }
+    }
+
+    beforeEach(() => {
+      host = fixture.nativeElement as HTMLElement;
+      host.style.width = '311px';
+      pinFace("Verdana, 'DejaVu Sans', sans-serif");
       document.body.appendChild(host);
     });
 
@@ -767,36 +787,56 @@ describe('HouseholdOverviewComponent', () => {
       );
     });
 
-    it('keeps the heading, the period, every member line, every caption and every row inside the section', () => {
-      answered();
-      const long: HouseholdMemberIdentity = { uid: 'long', displayName: 'W'.repeat(100) };
-      ledger.totalsByMember.set([
-        { member: long, totals: totals(123456.78, 98765.43, 1, true) },
-        { member: alex, totals: totals(0, 1200) }
-      ]);
-      ledger.combined.set(totals(123456.78, 99965.43, 2, true));
-      ledger.rows.update(rows => [
-        row('long', 'tx-l1', {
-          description: 'Rent', type: 'expense', amount: 98765.43, currency: 'EUR', inBase: 123456.79, atTodaysRate: true
-        }),
-        ...rows
-      ]);
-      render();
-      TestBed.inject(FitTextRegistry).flush();
+    for (const face of FACES) {
+      it(`keeps the heading, the period, every member line, every caption and every row inside the section, a fitted figure within a pixel of its cell, in ${face}`, () => {
+        pinFace(`${face}, sans-serif`);
+        answered();
+        const long: HouseholdMemberIdentity = { uid: 'long', displayName: 'W'.repeat(100) };
+        ledger.totalsByMember.set([
+          { member: long, totals: totals(123456.78, 98765.43, 1, true) },
+          { member: alex, totals: totals(0, 1200) }
+        ]);
+        ledger.combined.set(totals(123456.78, 99965.43, 2, true));
+        ledger.rows.update(rows => [
+          row('long', 'tx-l1', {
+            description: 'Rent', type: 'expense', amount: 98765.43, currency: 'EUR', inBase: 123456.79, atTodaysRate: true
+          }),
+          ...rows
+        ]);
+        render();
+        TestBed.inject(FitTextRegistry).flush();
 
-      const section = (element().querySelector('.overview') as HTMLElement).getBoundingClientRect();
-      const parts = Array.from(element().querySelectorAll<HTMLElement>(
-        '.overview-head, .member-line, .rate-caption, .overview-row, .overview-row .row-meta'
-      ));
-      expect(parts.length).toBe(1 + 2 + 1 + 1 + 4 * 2 + 1);
-      for (const part of parts) {
-        const label = part.className;
-        expect(part.scrollWidth).withContext(`nothing overflows ${label}`).toBeLessThanOrEqual(part.clientWidth);
-        const rect = part.getBoundingClientRect();
-        expect(rect.left).withContext(`${label} starts inside`).toBeGreaterThanOrEqual(section.left - 0.5);
-        expect(rect.right).withContext(`${label} ends inside`).toBeLessThanOrEqual(section.right + 0.5);
-      }
-    });
+        const section = (element().querySelector('.overview') as HTMLElement).getBoundingClientRect();
+        const parts = Array.from(element().querySelectorAll<HTMLElement>(
+          '.overview-head, .member-line, .rate-caption, .overview-row, .overview-row .row-meta'
+        ));
+        expect(parts.length).toBe(1 + 2 + 1 + 1 + 4 * 2 + 1);
+        for (const part of parts) {
+          const label = part.className;
+          const margin = part.querySelector('.figure-value') ? FIT_TEXT_MARGIN_PX : 0;
+          expect(part.scrollWidth)
+            .withContext(`nothing overflows ${label}, past the ${margin} px a fitted figure may reach`)
+            .toBeLessThanOrEqual(part.clientWidth + margin);
+          const rect = part.getBoundingClientRect();
+          expect(rect.left).withContext(`${label} starts inside`).toBeGreaterThanOrEqual(section.left - 0.5);
+          expect(rect.right).withContext(`${label} ends inside`).toBeLessThanOrEqual(section.right + 0.5);
+        }
+
+        const figures = Array.from(element().querySelectorAll<HTMLElement>('.member-line .figure-value'));
+        expect(figures.length).withContext('three figures a member').toBe(2 * 3);
+        for (const figure of figures) {
+          const label = `the figure ${figure.textContent}`;
+          const drawn = document.createRange();
+          drawn.selectNodeContents(figure);
+          expect(figure.scrollWidth)
+            .withContext(`${label} reaches past its cell, px`)
+            .toBeLessThanOrEqual(figure.clientWidth + FIT_TEXT_MARGIN_PX);
+          expect(drawn.getBoundingClientRect().right)
+            .withContext(`${label} ends inside the section`)
+            .toBeLessThanOrEqual(section.right + 0.5);
+        }
+      });
+    }
 
     it('keeps the button for more rows inside the section, its label taking a second line', () => {
       answered();
