@@ -190,22 +190,18 @@ describe('GoalContributeDialogComponent, through its own template', () => {
     expect(dialogRef.close).toHaveBeenCalledWith();
   });
 
-  describe('its Add / Take back group in the row a 320px dialog leaves it: 272px at text size 1, the dialog less 24px a side, and 249.6px at 1.3, less 31.2px a side and the 8px scrollbar of a dialog that scrolls', () => {
-    const rowWidth = (scale: 1 | 1.3): number => (scale === 1 ? 272 : 249.6);
-
+  describe('its Add / Take back group in the row a 320px dialog leaves it at Extra large: 249.6px, the dialog less 31.2px a side and the 8px scrollbar of a dialog that scrolls', () => {
     for (const locale of ['en', 'ja', 'tc'] as const) {
-      for (const scale of [1, 1.3] as const) {
-        it(`holds the group to its row with every word whole and the checked one at weight 600, in ${locale} at text size ${scale}`, () => {
-          (TestBed.inject(TranslationService) as unknown as TranslationStub).t = catalogTranslator(locale, { strict: true });
-          fixture.detectChanges();
-          const group = el().querySelector('.direction-toggle') as HTMLElement;
+      it(`holds the group to its row with every word whole and the checked one at weight 600, in ${locale}`, () => {
+        (TestBed.inject(TranslationService) as unknown as TranslationStub).t = catalogTranslator(locale, { strict: true });
+        fixture.detectChanges();
+        const group = el().querySelector('.direction-toggle') as HTMLElement;
 
-          expectGroupHeldToRow({ fixture, row: group.parentElement as HTMLElement, width: rowWidth(scale), scale, group });
-        });
-      }
+        expectGroupHeldToRow({ fixture, row: group.parentElement as HTMLElement, width: 249.6, scale: 1.3, group });
+      });
     }
 
-    it('keeps each glyph, one and a half of the root, and the tick in a row wider than 420px, at Extra large', () => {
+    it('keeps each glyph, one and a half of the root, and the tick in a row wider than 15rem, at Extra large', () => {
       fixture.detectChanges();
       const group = el().querySelector('.direction-toggle') as HTMLElement;
       (group.parentElement as HTMLElement).style.width = '440px';

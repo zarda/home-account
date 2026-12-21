@@ -19,7 +19,7 @@
   }
 }
 
-@container goal-direction (max-width: 420px) {
+@container goal-direction (max-width: 15rem) {
   .contribute-dialog .direction-toggle {
     @include tr.narrow;
   }
