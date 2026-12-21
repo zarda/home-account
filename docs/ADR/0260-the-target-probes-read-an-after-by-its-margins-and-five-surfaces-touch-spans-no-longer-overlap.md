@@ -219,14 +219,23 @@ pairs, fixed that day. The second reading, over the final tree at 1440 and
 375, read `overlapping` 0 on the Goals tab, the dashboard with its banner
 and `/search-history`, and the header's pairs gone.
 
-Not read in a browser: the receipt tiles, since the seeded row opened for
-edit showed none; the review card's `.extra-remove`; the tag chips at 375
-and 1440; and the checklist's side strips by a real click.
+A third reading, on 2026-12-20 over the merged tree, read the receipt
+tiles, which stand in the Data page's *Manage receipt images* dialog and
+not on a transaction's edit form, where the earlier readings looked for
+them. With the audit seed's 198 photos on 48 rows, at 320, 375, 1024 and
+1440: each tile's *Convert* and remove 40 by 40 under spans of 40 by 40,
+2px apart, below a 72px thumbnail, and P4 listing no pair between a tile's
+controls or between two tiles. P4 listed none at 375, one at 320 and two
+at 1024 and at 1440, each a row scrolled under the dialog's *Close*, the
+false pairs of the gap below.
+
+Not read in a browser: the review card's `.extra-remove`; the tag chips at
+375 and 1440; and the checklist's side strips by a real click.
 
 ## Known gaps
 
-- **The receipt tiles and the review card's chip removals were not read
-  in a browser.** Their specs stand for them.
+- **The review card's chip removals were not read in a browser.** Their
+  spec stands for them.
 - **The probes count what is scrolled under a fixed bar as one layer with
   it.** Page content under the fixed header or the bottom bar is paired
   with the buttons there, and a field scrolled out of a dialog's content
