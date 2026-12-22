@@ -1242,8 +1242,8 @@ describe('TransactionsComponent', () => {
 
     for (const [locale, words] of [
       ['en', 'Showing all dates to show Lunch'],
-      ['ja', 'Lunchを表示するため、すべての日付を表示しています。'],
-      ['tc', '已改為所有日期，以顯示「Lunch」。'],
+      ['ja', 'Lunchを表示するため、日付の絞り込みを解除しました。'],
+      ['tc', '已取消日期範圍，以顯示「Lunch」。'],
     ] as [SupportedLocale, string][]) {
       it(`reads "${words}" in ${locale} when only the dates were set`, fakeAsync(() => {
         (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(
