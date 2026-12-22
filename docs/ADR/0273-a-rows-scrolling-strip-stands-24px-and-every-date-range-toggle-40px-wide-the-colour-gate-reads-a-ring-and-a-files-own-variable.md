@@ -40,13 +40,14 @@ already held.
 
 ### What 0260 listed, and what was there
 
-0260's Known gaps say the dashboard lists two targets under 24px in P3 at
-375 and 1440: *a date-range toggle, and the recent rows' `.row-category`
-beside `.row-head.row-activate`*.
+0260's Known gaps say two rows on the dashboard read under 24px at 375 and
+1440: *a date-range toggle and the recent rows' `.row-category` beside
+`.row-head.row-activate`*.
 
-Read again on 2026-12-22 with `docs/ui-audit/tools/probes/p3-targets.js`
-over this branch's tree before the fix, as the seeded account Alex at
-text size 1:
+Read again in the browser on 2026-12-22 with
+`docs/ui-audit/tools/probes/p3-targets.js` over this branch's tree before
+the fix, as the seeded account Alex at text size 1. Journey 208 of
+[e2e.md](../e2e.md) reads the page after it:
 
 | Width | Under 24px | Box | `takenBy` |
 |---|---|---|---|
@@ -96,8 +97,7 @@ the first or the record say why not.
 - **Its chips stay at its middle.** The strip already set
   `align-items: center`.
 - **What grows.** A row whose strip scrolls is 3px taller at text size 1,
-  83 to 86px in the spec's 343px row, and no taller at 1.3, where the line
-  is 27.3px already.
+  and no taller at 1.3, where the line is 27.3px already.
 - **Where.** The row is one component, on the dashboard's recent list,
   `/transactions`' phone rows and the household overview.
 - **The scrollbar test is untouched.** `onActivate` leaves a click whose
@@ -125,7 +125,8 @@ reads what is left as lengths, cut at top-level whitespace
 
 | The layer | Verdict |
 |---|---|
-| both offsets zero as written (`ZERO_LENGTH`: `0`, `0px`, `0.0rem`), and no blur or a blur written as zero | `ring-mix` |
+| both offsets and the blur zero as written (`ZERO_LENGTH`: `0`, `0px`, `0.0rem`), and a spread that is written and is not zero | `ring-mix` |
+| no spread, with or without a blur, or a spread written as zero: a layer that paints nothing, the rest state of a pulse or a transition | passes |
 | an offset or a blur that is not zero: a hard offset shadow, a blurred shadow, a glow | passes |
 | an offset or a blur written as a `var()` or a `calc()` | unknown, and passes |
 | a spread written as a `var()`, the offsets and the blur zero | `ring-mix` |
@@ -162,7 +163,8 @@ so the self-test's rows are the variable rule's only proof.
 scrolls (real template)*, three cases:
 
 - *stands a strip that scrolls 24px tall or more, its chips at its middle,
-  at text size 1*, seen red before the fix on the strip's height;
+  at text size 1*, seen red before the fix on the strip's height, 21
+  against 24;
 - the same *at text size 1.3*, a guard: the line is 27.3px there and it
   passed before the change;
 - *leaves a strip that shows all it holds its line's height, under 24px at
@@ -175,19 +177,19 @@ stylesheet laid on a 343px row:
 
 - six cases, *stands every quick range's button 40px or more each way in a
   343px row, in en at text size 1* and its like in en, ja and tc at 1 and
-  1.3. Five were seen red before the fix; the sixth held already and is a
-  guard;
+  1.3. On this machine five of the six failed before the fix and one held
+  already (en at text size 1.3); which one depends on the face;
 - *stands a button whose word is one letter 40px wide, the border its
-  segment draws beside it not taken out of it*.
+  segment draws beside it not taken out of it*, seen red before the fix at
+  39.
 
-**The gate.** `npm run colors:check` runs its self-test first: 203 rows,
-184 before. The nineteen new ones are, as must-hit rows:
+**The gate.** `npm run colors:check` runs its self-test first: 205 rows,
+184 before. The twenty-one new ones are, as must-hit rows:
 
 - *a ring drawn by an inset box-shadow over a color-mix()* and *by an
   outer box-shadow*;
 - *a ring whose inset trails its colour*;
-- *a ring whose colour leads, whose zeros carry units and whose blur is
-  not written*;
+- *a ring whose colour leads, and one whose zeros carry units*;
 - *a ring among the layers of a box-shadow is the one layer that fails*;
 - *a ring in a box-shadow written over several lines, at the line of its
   mix*;
@@ -204,6 +206,10 @@ And as rows that must pass:
 - *a glow, which has a blur and no offset*;
 - *a blur or an offset that only ends in a zero*;
 - *a hard offset shadow over a color-mix()*;
+- *a shadow whose spread is not written, with or without its blur, which
+  paints nothing*;
+- *a shadow whose spread is written as zero, with a unit or without, which
+  paints nothing*;
 - *a box-shadow whose blur or offset is a var() or a calc(), which nothing
   here can read*;
 - *a ring in a token, and no box-shadow at all*;
@@ -211,7 +217,13 @@ And as rows that must pass:
 - *a mix's variable in a fill, and a border given a variable that holds no
   mix or one of another module*.
 
-No emulator case holds the strip or the toggle yet.
+On the emulators, `app.smoke.spec.ts`, under *App routes (emulator smoke
+test)*: *stands every quick range's button 40px wide or more and a recent
+row's scrolling strip 24px tall or more on the dashboard held to a 375px
+window's 343px column, its phone rules laid on and its words English*.
+Karma's window does not narrow, so the column and the phone
+rules are laid on by hand; what a 375px window draws is the journey's to
+read.
 
 ## What was rejected
 
@@ -236,11 +248,11 @@ No emulator case holds the strip or the toggle yet.
   household overview.
 - A period strip is 1px wider for each narrow segment that draws a
   border.
-- A tinted ring written as a zero-offset, unblurred `box-shadow` over a
-  `color-mix()` fails the gate, as does a border given a mix through a
+- A tinted ring written as a zero-offset, unblurred `box-shadow` with a
+  spread, over a `color-mix()`, fails the gate, as does a border given a mix through a
   variable of its own file. The answer to both is a border written by the
   `tinted-edge` mixin.
-- The gate's self-test is 203 rows.
+- The gate's self-test is 205 rows.
 
 ## Departures from the issues and the plan
 
@@ -279,7 +291,8 @@ Journey 208 of [e2e.md](../e2e.md) reads this.
 - **CI's face was not run locally.** The cases' widths are this machine's
   faces', and which of the six toggle cases is the guard may differ on the
   runner.
-- **No emulator case.**
+- **The emulator case stands the phone's dashboard up by hand**, in
+  English only and at text size 1; no case runs under a real 375px window.
 - **`ring-mix` reads one declaration's own words.** It does not see:
   - a ring carried through a custom property (`--ring: 0 0 0 1px
     color-mix(…)` and then `box-shadow: var(--ring)`), the `--shadow-*`
@@ -295,11 +308,12 @@ Journey 208 of [e2e.md](../e2e.md) reads this.
   `filter: drop-shadow()`, an edge drawn by a background, and a one-sided
   hairline drawn by an offset shadow (`inset 0 -1px 0 color-mix(…)`),
   which passes by design.
-- **`ring-mix` over-reaches twice.** `0 0 color-mix(…)`, a layer with no
-  blur and no spread, paints nothing and fails. And a ring written as the
-  mixin writes a border, `var(--tinted-edge-firm, color-mix(…))`, would
-  firm under high contrast and fails all the same; the answer is still a
-  border.
+- **`ring-mix` over-reaches twice.** A ring written as the mixin writes a
+  border, `var(--tinted-edge-firm, color-mix(…))`, would firm under high
+  contrast and fails all the same; the answer is still a border. And a
+  spread written as a `var()` or a `calc()` that comes to zero is taken
+  for a ring, where one written as zero, or not written, paints nothing
+  and passes.
 - **The variable rule reads one file.** It does not see:
   - a variable brought in by `@use`, `@forward` or `@import`, nor anything
     under `src/theme`, which the gate does not scan;

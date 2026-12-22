@@ -344,7 +344,9 @@ to [ADR 0220](ADR/0220-a-link-to-a-section-names-it-with-section-and-the-page-br
   made the listener heard no ending at all, the service's account effect
   having closed it first, so the case holds that a real sign-out draws no
   notice and not the session's question; the unit cases of
-  `household.service.spec.ts` hold that
+  `household.service.spec.ts` hold that. `failed-reads.smoke.spec.ts`
+  holds the other half on the emulators, the rules' own
+  `permission-denied` reaching the page as the notice
   ([ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
 - **Section links**, one case for each data hub row that names a section:
   the row's link is focused and clicked on `/data`, the address carries its
@@ -380,7 +382,13 @@ it, the id merged into the address in place of the entry: *shows a row the
 type filter hides when View moves to it on the page: the filters cleared,
 the row listed, one notice that says so and one edit form*, and *leaves
 the transactions page for the dashboard before it on one Back after View's
-move on the page opened its one form*. TestBed's location is a mock, so
+move on the page opened its one form*. A third makes the move with no
+filter set, onto a row outside the month the page opens on: *shows a row
+dated two months back when View moves to it under the month the page opens
+on: the row listed, one notice that says all dates are shown, not that
+filters were cleared, and one edit form*
+([ADR 0271](ADR/0271-view-says-the-dates-were-widened-when-only-dates-were-set.md)).
+TestBed's location is a mock, so
 the browser's own history length is not read here
 ([ADR 0258](ADR/0258-view-reaches-its-row-through-the-filters-in-one-history-entry-and-one-form.md)).
 
@@ -396,8 +404,8 @@ holds 1*
 ([ADR 0262](ADR/0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md)).
 
 The end of a hand-off at the wizard's own run, and the trigger a hand-off
-must carry, are held by `import-wizard.component.spec.ts` alone, with no
-emulator case: under *a scan handed to the wizard already open*, the five
+must carry, are held by `import-wizard.component.spec.ts`: under *a scan
+handed to the wizard already open*, the five
 cases of *once the wizard reads files of its own after a hand-off*, and
 for `popstate` and `hashchange` each *takes no result from a navigation
 the browser began (…) into the review it holds, then or after a confirm*
@@ -409,14 +417,20 @@ render*. Two readings there are guards that held before the change: that
 the selected step is 1 after the press, and *takes the result of a
 navigation the app began (imperative), once*. The router is a double
 whose navigation names its trigger, so a true Back between two entries of
-the page is read only in a browser, by journey 207 of [e2e.md](e2e.md)
+the page is read only in a browser, by journey 207 of [e2e.md](e2e.md).
+On the emulators `import-wizard.smoke.spec.ts` holds the run alone: *a CSV
+the wizard reads itself after a camera hand-off confirms under the CSV's
+name and size, with the hand-off's row left out of the ledger and the
+record*.
+The trigger has no emulator case
 ([ADR 0272](ADR/0272-the-wizards-own-run-ends-a-hand-off-and-only-an-imperative-navigation-hands-one-over.md)).
 
 **Chrome drops a `history.replaceState` past the 200th in ten seconds,
 without a word.** No error is thrown and `history.state` keeps the last
-write that landed. The wizard's spec had come to about 209 writes in some
-three seconds; five were dropped, and whichever cases read the history
-last failed on another case's entry. The describe *a scan handed to the
+write that landed. A count made while the cases were written read 209
+writes in about three seconds in the wizard's spec, five of them dropped,
+and whichever cases read the history last failed on another case's entry.
+The describe *a scan handed to the
 wizard already open* therefore holds the entry in memory: its
 `beforeEach` spies `history.replaceState`, keeping a `structuredClone` of
 each write as the browser clones one, and answers `history.state` from
@@ -429,8 +443,12 @@ Two touch-span cases stand on the emulators too, the goal checklist's in
 `search-answer-history.component.smoke.spec.ts`
 ([ADR 0260](ADR/0260-the-target-probes-read-an-after-by-its-margins-and-five-surfaces-touch-spans-no-longer-overlap.md)).
 A transaction row's scrolling strip at 24px and a quick range's button at
-40px are held by unit cases alone, in `transaction-row.component.spec.ts`
-and `period-selector.overflow.spec.ts`
+40px stand on the emulators too, in `app.smoke.spec.ts`: *stands every quick
+range's button 40px wide or more and a recent row's scrolling strip 24px
+tall or more on the dashboard held to a 375px window's 343px column, its
+phone rules laid on and its words English*, beside the
+unit cases of `transaction-row.component.spec.ts` and
+`period-selector.overflow.spec.ts`
 ([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md)).
 
 The other cases use `MockAuthService` with onboarding complete, and the
@@ -1219,7 +1237,7 @@ client, and leaves the flag down over a `failed-precondition` of its own.
 FirestoreService, on a client that shut down*, the totals reaching
 *unavailable* at once.
 
-**On the emulators.** `failed-reads.smoke.spec.ts` has eight cases, each
+**On the emulators.** `failed-reads.smoke.spec.ts` has eleven cases, each
 on a client of its own that `afterEach` deletes, and each with a
 `PAGE_RELOAD` spy:
 
@@ -1244,8 +1262,17 @@ on a client of its own that `afterEach` deletes, and each with a
   could not be loaded when its first read fails, beside the months it
   has, and compares after a Retry* each press *Retry* to a success over
   seeded rows.
-- **One refusal:** the budgets page left on its empty state, with no
-  failed state, when the rules refuse its read.
+- **Two on `/household`'s memberships read**
+  ([ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md)):
+  a failed read with *Retry*, and a client that shut down with *Reload
+  page*.
+- **Two refusals:** the budgets page left on its empty state, with no
+  failed state, when the rules refuse its read; and *carries the rules' own
+  permission-denied on a memberships index to the household page as the
+  notice and a Retry, never the set-up form, for an account the auth double
+  says is signed in*, which reads
+  another account's index, the rules never refusing an owner their own
+  ([ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
 
 ### The other page states
 
@@ -1516,13 +1543,14 @@ Two specs stand on it:
   No unit case holds the two other ways to a tinted edge, a ring drawn by
   `box-shadow` and a mix carried by a Sass variable of the file's own.
   Neither stands in the tree, so there is no box to lay: `npm run
-  colors:check` fails them, and its self-test, 203 rows, is their proof.
-  Nineteen of the rows are theirs, eleven that must hit, *a ring among the
+  colors:check` fails them, and its self-test, 205 rows, is their proof.
+  Twenty-one of the rows are theirs, eleven that must hit, *a ring among the
   layers of a box-shadow is the one layer that fails* and *a border given
-  a variable the file declares as a color-mix()* among them, and eight
-  that must pass, *a blurred box-shadow over a color-mix()* and *a
-  box-shadow whose blur or offset is a var() or a calc(), which nothing
-  here can read* among them
+  a variable the file declares as a color-mix()* among them, and ten
+  that must pass, *a blurred box-shadow over a color-mix()*, *a shadow
+  whose spread is not written, with or without its blur, which paints
+  nothing* and *a box-shadow whose blur or offset is a var() or a calc(),
+  which nothing here can read* among them
   ([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md),
   [accessibility.md](accessibility.md)).
 

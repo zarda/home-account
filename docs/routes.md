@@ -446,6 +446,7 @@ history or reaches a reload
   Chinese, one case a language, each signing in on `/login`, *See all*
   pressed with motion on, and the six section links with Back.
   `transaction-overflow.smoke.spec.ts` makes View's move on `/transactions`
-  under a filter that hides the row, and goes Back once. `app.smoke.spec.ts` walks the routes and checks
+  under a filter that hides the row and under the month the page opens on,
+  and goes Back once. `app.smoke.spec.ts` walks the routes and checks
   `page_title` on each.
 - Journeys 148 to 151 in [e2e.md](e2e.md).

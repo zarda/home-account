@@ -198,7 +198,11 @@ A true Back between two entries of the page is not in the unit spec. Its
 router is a double, and the testing harness's location writes no history.
 Journey 207 reads it.
 
-No emulator case holds either decision yet.
+On the emulators, `import-wizard.smoke.spec.ts` holds the run, under
+*ImportWizardComponent camera handoff (emulator smoke test)*: *a CSV the
+wizard reads itself after a camera hand-off confirms under the CSV's name
+and size, with the hand-off's row left out of the ledger and the record*. No
+emulator case holds the trigger.
 
 ## What was rejected
 
@@ -233,10 +237,10 @@ No emulator case holds either decision yet.
   own history would be passed over.
 - **The wizard's spec holds its history entry in memory for the hand-off
   cases.** Chrome drops a `history.replaceState` past the 200th within
-  ten seconds, without a word. With the cases of this work the file had
-  come to about 209 writes in some three seconds, five were dropped, and
-  whichever cases read the history last built their wizard on another
-  case's entry. The describe *a scan handed to the wizard already open*
+  ten seconds, without a word. A count made while the cases of this work
+  were written read 209 writes in about three seconds, five of them
+  dropped, and whichever cases read the history last built their wizard
+  on another case's entry. The describe *a scan handed to the wizard already open*
   now stands in `history.replaceState`, cloning each write with
   `structuredClone` as the browser clones one, and `history.state`, in a
   `beforeEach`. The browser's own entry is still read and written under
@@ -277,7 +281,9 @@ Journeys 206 and 207 of [e2e.md](../e2e.md) read this.
   own scan, which needs a model's read, was not made.
 - **A true Back between two entries is held by no case**, only by the
   trigger a double names. Journey 207 is its one reading.
-- **No emulator case.**
+- **No emulator case holds the trigger**, nor a run's photos, diagnostics
+  or stepper; the one emulator case reads a CSV's name and size and what
+  was written.
 - **The 200-write limit is Chrome's.** What another engine does past it
   was not read; WebKit is known to throw (0178).
 - **Not driven on a device.**

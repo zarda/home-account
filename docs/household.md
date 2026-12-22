@@ -1578,9 +1578,11 @@ the first sign.
 - **A household on show is replaced by the notice when the memberships
   read fails after it answered.** The household's own listeners are closed
   with it, where a list keeps its rows after such a failure and the shell
-  marks them old. The smoke case refuses the read by a stand-in before the
-  SDK; a failure the server itself sends was not driven
+  marks them old. The smoke case fails the read by a stand-in before the
+  SDK; an `unavailable` the server itself sends was not driven
   ([ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md)).
+  A refusal the rules send is, on another account's index
+  ([ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
 - **A refusal of the account's own member document still reads as no
   household.** Only the memberships index asks whether the account is
   still signed in. A member removed from a household is rightly refused

@@ -3873,11 +3873,13 @@ stylesheet it is, so every rule below applies to it:
   edge-named custom property uses it, interpolated or not, declared before
   or after; the same variable in a fill passes. And a `box-shadow` or
   `-webkit-box-shadow` layer over a `color-mix()` fails, as `ring-mix`,
-  when both its offsets are zero as written and its blur is absent or
-  zero, `inset` or not, since all it paints is a line round the box. A
-  shadow that is offset or blurred passes, the bottom bar's *Add* button's
-  `0 4px 12px` for one, and so does a layer whose offset or blur is a
-  `var()` or a `calc()`, which the gate cannot read. The tree holds no hit
+  when its offsets and its blur are zero as written and its spread is
+  written and is not zero, `inset` or not, since all it paints is a line
+  round the box. A shadow that is offset or blurred passes, the bottom
+  bar's *Add* button's `0 4px 12px` for one; so does a layer whose offset
+  or blur is a `var()` or a `calc()`, which the gate cannot read; and so
+  does one with no spread or a spread written as zero, which paints
+  nothing. The tree holds no hit
   of either, and `src/app` and `src/styles.scss` declare no Sass variable,
   so the self-test's rows are the variable rule's only proof;
 - a colour bound in a template (`[style.color]`, `[style.background]`,
@@ -4301,6 +4303,7 @@ so 11 are left, four of them drag states.
   pressed on … adds an entry and merges nothing*. On the emulators,
   `routes-arrival.smoke.spec.ts` types and removes a key and
   `transaction-overflow.smoke.spec.ts` makes View's move under a filter
+  and under the opening month
   ([testing.md](testing.md#the-route-table-on-the-emulators)).
 - The tag grids: axe's `aria-required-children` is run on each grid with a
   tag in it, and with text typed and no tag, under *the Tags input, which
@@ -4492,13 +4495,18 @@ so 11 are left, four of them drag states.
   *stands a strip that scrolls 24px tall or more, its chips at its middle,
   at text size 1* and at 1.3, and *leaves a strip that shows all it holds
   its line's height, under 24px at text size 1, the floor being the Tab
-  stop's alone*. `period-selector.overflow.spec.ts`, *the period
-  selector's own buttons take a press 40px across, under the phone rule*,
-  with the stylesheet's own phone rules laid on a 343px row: *stands every
-  quick range's button 40px or more each way in a 343px row*, in en, ja
-  and tc at text sizes 1 and 1.3, and *stands a button whose word is one
-  letter 40px wide, the border its segment draws beside it not taken out
-  of it*.
+  stop's alone*. `period-selector.overflow.spec.ts`, *overflow guard: the
+  period selector's own buttons take a press 40px across, under the phone
+  rule*, with the stylesheet's own phone rules laid on a 343px row:
+  *stands every quick range's button 40px or more each way in a 343px
+  row, in en at text size 1* and its like in ja and tc and at 1.3, and
+  *stands a button whose word is one letter 40px wide, the border its
+  segment draws beside it not taken out of it*. On the emulators,
+  `app.smoke.spec.ts` holds both on a dashboard stood up at a phone's
+  column by hand: *stands every quick range's button 40px wide or more and a
+  recent row's scrolling strip 24px tall or more on the dashboard held to a
+  375px window's 343px column, its phone rules laid on and its words
+  English*.
 - A page's states: `load-failed.component.spec.ts` (the alert, the
   description, the labels); `failed-reads.spec.ts` (where focus lands
   after each *Retry*, on Reports' Analysis tab on its table's button, on
@@ -5058,7 +5066,8 @@ and opened at the window's corner
   floor. A press anywhere on the row opens it (*A transaction row is a
   button beside its controls*), so the button's box is the keyboard's.
   The strip's height where a platform draws a classic scrollbar inside it
-  was not measured, and no emulator case holds either target.
+  was not measured. On the emulators one case holds both targets on a
+  dashboard stood up at a phone's column by hand (`app.smoke.spec.ts`).
 
 ### The Undo notice and its window
 
