@@ -3257,6 +3257,42 @@ describe('ImportWizardComponent', () => {
         expect(kept?.fileSize).toBe(40);
         expect(history.state).toEqual(jasmine.objectContaining({ fromCamera: true, door: 'form', multiImage: false }));
       });
+
+      it('leaves nothing of the review the run took out of the entry to answer for: after a run that failed, a first hand-off and a scan that joins it are both kept for a reload', async () => {
+        await open(stateOf(handed()));
+        mockImportService.importFromFile.and.rejectWith(new Error('the reader failed'));
+        wizard.onFilesSelected([csv()]);
+        await wizard.processFiles();
+        expect(ids()).withContext('precondition: the failed run left no rows').toEqual([]);
+
+        handOver(scan([receiptRow('a1', 'Sakura Mart')]));
+        handOver(scan([receiptRow('b1', 'Third Stop')]));
+
+        expect(ids()).toEqual(['a1', 'b1']);
+        expect(joinedNotices().length).toBe(1);
+        expect(keptForReload()?.transactions.map(t => t.id)).withContext('both scans').toEqual(['a1', 'b1']);
+      });
+
+      it('leaves nothing of a partial import of the hand-off to answer for: after a run that failed, a first hand-off and a scan that joins it are both kept for a reload', async () => {
+        await open(stateOf(scan([receiptRow('import_1', 'Harbour Supplies'), receiptRow('import_2', 'Harbour Extras')])));
+        mockImportService.confirmImport.and.resolveTo(completed({
+          successCount: 1, errorCount: 1, status: 'partial',
+          errors: [{ message: 'refused', transactionId: 'import_2' }],
+        }));
+        await wizard.confirmImport();
+        wizardFixture.detectChanges();
+        expect(ids()).withContext('precondition: the failed row is re-offered').toEqual(['import_2']);
+        mockImportService.importFromFile.and.rejectWith(new Error('the reader failed'));
+        wizard.onFilesSelected([csv()]);
+        await wizard.processFiles();
+        expect(ids()).withContext('precondition: the failed run left no rows').toEqual([]);
+
+        handOver(scan([receiptRow('a1', 'Sakura Mart')]));
+        handOver(scan([receiptRow('b1', 'Third Stop')]));
+
+        expect(ids()).toEqual(['a1', 'b1']);
+        expect(keptForReload()?.transactions.map(t => t.id)).withContext('both scans').toEqual(['a1', 'b1']);
+      });
     });
 
     describe("the shell's scroller, when a hand-off opens the review step", () => {
