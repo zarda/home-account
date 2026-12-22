@@ -36,7 +36,7 @@ import { Transaction, TransactionFilters, Category, baseCurrencyOf } from '../..
 import { injectIsMobileViewport } from '../../core/layout/viewport';
 import { parseDayKey, yearWindow } from '../../core/utils/transaction-date.utils';
 import { quotedTransactionName } from '../../core/utils/transaction-display.utils';
-import { applyClientTransactionFilters, matchesTransactionWhere } from '../../core/utils/transaction-query.utils';
+import { applyClientTransactionFilters, matchesTransactionWhere, onlyDatesSet } from '../../core/utils/transaction-query.utils';
 import { pinLeadingMinus, snapDisplayZero } from '../../core/utils/money-display.utils';
 import { FitTextDirective } from '../../shared/directives/fit-text.directive';
 import { TransactionListComponent } from './transaction-list/transaction-list.component';
@@ -662,6 +662,11 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * failed (the window's loadError), since the list then says nothing of
    * the filters; with no filter set; or for a row already listed.
    *
+   * The notice says which it was. With dates alone set (onlyDatesSet, read
+   * before the clear) it says all dates are shown: the panel opens on this
+   * month, which no reader chose, and *filters cleared* would name a filter
+   * they never set. With any other key set it says the filters were cleared.
+   *
    * Neither notice here is raised while a delete waits on its Undo
    * (deleteAwaitsUndo): a notice that takes the Undo notice's place makes
    * that delete real, and the reads above leave time to delete a row after
@@ -694,12 +699,16 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     if (!filtersCleared && !this.isListed(id) && this.hasFilterSet() && !this.windowSource.loadError()) {
       if (this.filtersHide(transaction)) {
         const t = (key: string, params?: Record<string, string | number>) => this.translationService.t(key, params);
+        const datesAlone = onlyDatesSet(this.currentFilters());
         this.pendingOpenTxId = id;
         this.pendingOpenClearedFilters = true;
         this.applyExternalFilters({});
         if (!this.deleteAwaitsUndo()) {
+          const description = quotedTransactionName(transaction.description, t);
           this.notifications.info(
-            t('transactions.filtersClearedToShow', { description: quotedTransactionName(transaction.description, t) })
+            datesAlone
+              ? t('transactions.datesWidenedToShow', { description })
+              : t('transactions.filtersClearedToShow', { description })
           );
         }
         return;

@@ -293,6 +293,7 @@
     "added": "{{description}}を追加しました。",
     "saved": "{{description}}を保存しました。",
     "filtersClearedToShow": "{{description}}を表示するため、フィルターをクリアしました。",
+    "datesWidenedToShow": "{{description}}を表示するため、すべての日付を表示しています。",
     "savedActionOpens": "「{{action}}」で開けます。",
     "deleted": "{{description}}を削除しました。",
     "deletedWithUndoFor": "{{description}}を削除しました。{{length}}間は「{{action}}」で削除を取り消せます。",
