@@ -779,9 +779,10 @@ export class HouseholdService {
   }
 
   /**
-   * The index listener ended. A refusal, or an abort on a client still
-   * standing, is the account signing out under it: the index reads as
-   * empty, as it always has. A failed read, or any ending on a client that
+   * The index listener ended. A refusal once the account has gone, or an
+   * abort on a client still standing, is the account signing out under it:
+   * the index reads as empty, as it always has. A failed read, a refusal
+   * while the account is still signed in, or any ending on a client that
    * shut down (its listeners end `aborted` or `failed-precondition`), says
    * nothing about the memberships, so the index keeps what it last
    * answered and the status reads `unavailable` until the listeners are
@@ -789,7 +790,7 @@ export class HouseholdService {
    */
   private indexListenerFailed(error: unknown): void {
     this.quietly(error, 'memberships');
-    if (readFailed(error) || this.client.gone()) {
+    if (readFailed(error) || this.client.gone() || this.refusedWhileSignedIn(error)) {
       this.indexFailed.set(true);
       this.followed = null;
       this.closeMembership();
@@ -797,6 +798,17 @@ export class HouseholdService {
     }
     this.index.set([]);
     this.followSelection();
+  }
+
+  /**
+   * Whether a refusal reached an account that is still signed in (#683).
+   * The rules never refuse an owner their own index, so such a refusal is a
+   * fault and not an answer of "no memberships". The session is asked of
+   * the SDK (`AuthService.stillSignedInAs`), which a sign-out clears before
+   * the signals move, and only for a refusal: nothing else needs to know.
+   */
+  private refusedWhileSignedIn(error: unknown): boolean {
+    return isRefused(error) && this.uid !== null && this.auth.stillSignedInAs(this.uid);
   }
 
   private close(): void {

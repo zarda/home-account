@@ -132,7 +132,14 @@ describe('AccountDeletionService (emulator smoke test)', () => {
       LedgerShareService,
       FirestoreService,
       { provide: Firestore, useValue: other.firestore },
-      { provide: AuthService, useValue: { userId: () => other.uid, currentUser: () => other.user } },
+      {
+        provide: AuthService,
+        useValue: {
+          userId: () => other.uid,
+          currentUser: () => other.user,
+          stillSignedInAs: (id: string) => getAuth(other.app).currentUser?.uid === id
+        }
+      },
       { provide: PwaService, useValue: { isOnline: () => true } },
       { provide: TranslationService, useValue: createTranslationStub() },
       {
@@ -413,6 +420,7 @@ describe('AccountDeletionService (emulator smoke test)', () => {
           useValue: {
             userId: () => uid,
             currentUser: () => null,
+            stillSignedInAs: (id: string) => auth.currentUser?.uid === id,
             profileDegraded: () => false,
             reauthenticate: async () => undefined,
             deleteFirebaseUser: async () => {

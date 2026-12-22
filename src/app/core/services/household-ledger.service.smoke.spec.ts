@@ -108,7 +108,10 @@ describe('HouseholdLedgerService (emulator smoke test)', () => {
       LedgerShareService,
       FirestoreService,
       { provide: Firestore, useValue: account.firestore },
-      { provide: AuthService, useValue: { userId: () => account.uid, currentUser: () => account.user } },
+      {
+        provide: AuthService,
+        useValue: { userId: () => account.uid, currentUser: () => account.user, stillSignedInAs: (uid: string) => getAuth(account.app).currentUser?.uid === uid }
+      },
       {
         provide: HOUSEHOLD_INVITE_CALLABLE,
         useValue: () => Promise.reject(new Error('the functions emulator is not part of the smoke run'))
