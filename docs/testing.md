@@ -428,6 +428,10 @@ Two touch-span cases stand on the emulators too, the goal checklist's in
 `app.smoke.spec.ts` and each saved answer's pin and delete in
 `search-answer-history.component.smoke.spec.ts`
 ([ADR 0260](ADR/0260-the-target-probes-read-an-after-by-its-margins-and-five-surfaces-touch-spans-no-longer-overlap.md)).
+A transaction row's scrolling strip at 24px and a quick range's button at
+40px are held by unit cases alone, in `transaction-row.component.spec.ts`
+and `period-selector.overflow.spec.ts`
+([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md)).
 
 The other cases use `MockAuthService` with onboarding complete, and the
 ones on the real service store a profile with onboarding complete, so the
@@ -1509,6 +1513,18 @@ Two specs stand on it:
   firms one by hand, and two count the twelve stylesheets and the
   twenty-four declarations
   ([ADR 0265](ADR/0265-a-tinted-border-firms-in-high-contrast-through-one-mixin-the-sign-in-card-shows-one-edge-and-a-stroked-buttons-outline-is-one-colour-enabled-or-disabled.md)).
+  No unit case holds the two other ways to a tinted edge, a ring drawn by
+  `box-shadow` and a mix carried by a Sass variable of the file's own.
+  Neither stands in the tree, so there is no box to lay: `npm run
+  colors:check` fails them, and its self-test, 203 rows, is their proof.
+  Nineteen of the rows are theirs, eleven that must hit, *a ring among the
+  layers of a box-shadow is the one layer that fails* and *a border given
+  a variable the file declares as a color-mix()* among them, and eight
+  that must pass, *a blurred box-shadow over a color-mix()* and *a
+  box-shadow whose blur or offset is a var() or a calc(), which nothing
+  here can read* among them
+  ([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md),
+  [accessibility.md](accessibility.md)).
 
 What it does not read: a class the component sets in code that the markup
 leaves out, and anything the template itself would draw.

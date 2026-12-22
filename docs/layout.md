@@ -541,7 +541,11 @@ The period selector's group sits in its own sideways scroller
 scrolls ([ui-overflow.md](ui-overflow.md#g7--a-strip-of-discrete-chips-scrolls-prose-wraps)).
 It does not take the mixin. Its own phone rule, under `bp.mobile` in
 `period-selector.component.scss`, pads each segment's words 8px a side,
-gives each segment a 40px floor and keeps the words on one line.
+gives each segment a 40px floor and keeps the words on one line. The
+button inside a segment takes the same floor: a segment that follows
+another draws a 1px border beside its button, and with the floor on the
+segment alone that button stood 39px wide
+([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md)).
 
 **The chosen segment carries Material's tick at every width.** The group no
 longer sets `hideSingleSelectionIndicator`, so Material draws its selection
