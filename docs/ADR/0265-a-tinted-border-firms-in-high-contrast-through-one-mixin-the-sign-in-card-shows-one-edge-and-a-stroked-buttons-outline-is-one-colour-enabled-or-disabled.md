@@ -140,7 +140,9 @@ and a `color-mix()` in a fill beside a tinted edge passes.
 `edge-mix` also fails a Sass variable the file itself declares as a
 `color-mix()` where a border, an outline or an edge-named custom property
 uses it, and a third rule, `ring-mix`, fails a `box-shadow` layer over a
-`color-mix()` that has no offset and no blur.*
+`color-mix()` that draws a ring: no offset on either axis, a blur written
+as zero, and a spread that is written and is not zero as written. A layer
+with no spread, or a spread of zero, paints nothing and passes.*
 
 ### Where it is held
 
@@ -262,8 +264,9 @@ stylesheets' boxes.
   Not listed when this record was written; #683 lists it.
   *Closed by
   [0273](0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md):
-  `ring-mix` fails a layer with no offset and no blur over a
-  `color-mix()`.*
+  `ring-mix` fails a layer over a `color-mix()` with no offset, a blur
+  written as zero and a spread that is written and is not zero as
+  written; a layer with no spread paints no ring and passes.*
 - **Nor a Sass variable that holds a mix and is used in a border later.**
   Not listed when this record was written; #683 lists it.
   *Closed by

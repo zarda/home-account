@@ -126,12 +126,21 @@ and reads that no listener ending read as a failed read, that
 that the notice's row was not drawn at any moment, a `MutationObserver`
 watching the page throughout.
 
-What that case can and cannot show: in the runs made, the index listener
-heard no ending across the sign-out, the account effect having closed the
-listeners first. The case would therefore not fail if the session's
-question were taken out of the service. It holds that a real sign-out on
-the page does not draw the row. The branch that reads a refusal after a
-sign-out as `none` is held by the unit case alone.
+`failed-reads.smoke.spec.ts` carries a refusal the rules themselves send
+to the page: *carries the rules' own permission-denied on a memberships
+index to the household page as the notice and a Retry, never the set-up
+form, for an account the auth double says is signed in*. The rules never
+refuse an owner their own index, so the case reads another account's, and
+its auth double names that account as the one signed in. It holds the
+road from the rules' `permission-denied` to the notice, not the session's
+question.
+
+What the sign-out case can and cannot show: in the runs made, the index
+listener heard no ending across the sign-out, the account effect having
+closed the listeners first. The case would therefore not fail if the
+session's question were taken out of the service. It holds that a real
+sign-out on the page does not draw the row. The branch that reads a
+refusal after a sign-out as `none` is held by the unit case alone.
 
 The literal `AuthService` doubles of the specs that run the real
 `HouseholdService` gained `stillSignedInAs`, answered from the SDK's
@@ -179,9 +188,9 @@ read failed* cases already hold.
   case in two. The signed-out half is the old case re-pinned; the
   signed-in half is five cases, the session's question never being asked
   for other endings among them.
-- **The smoke case asserts more than the row.** Beside the row it reads
-  every listener ending and every answer the session gave, since the row
-  alone would pass for any reason.
+- **The sign-out smoke case asserts more than the row.** Beside the row
+  it reads every listener ending and every answer the session gave, since
+  the row alone would pass for any reason.
 
 ## What the browser runs found
 
@@ -229,9 +238,10 @@ native app.
   now says the read failed; if with another code, it already did. Neither
   was driven.
 - **The emulator cannot refuse an owner their own index.** The rules
-  never do, so the smoke lane can refuse only another uid's path. No
-  emulator case drives a refusal on a signed-in account's own index; the
-  unit cases refuse it by a double.
+  never do, so the smoke case refuses another account's index and has
+  its auth double call that account signed in. No emulator case drives a
+  refusal on a signed-in account's own index with the real `AuthService`;
+  the unit cases refuse it by a double.
 - **The sign-out smoke case does not prove the session's question**, as
   said above: the listeners are closed before any ending is heard.
 - **Not driven on a device.**

@@ -118,6 +118,11 @@ the row still opened.
   *clears the month the panel opens on when the row is dated outside it*;
   and *says the filters were cleared when the reader set a type beside
   the opening month*.
+- **On the emulators.** `transaction-overflow.smoke.spec.ts`: *shows a
+  row dated two months back when View moves to it under the month the
+  page opens on: the row listed, one notice that says all dates are
+  shown, not that filters were cleared, and one edit form*. The notice is
+  read by its catalog key, no catalog being served.
 
 ## What was rejected
 
