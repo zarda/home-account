@@ -584,3 +584,91 @@ describe('overflow guard: the period selector keeps the chosen segment inside it
     });
   });
 });
+
+describe("overflow guard: the period selector's own buttons take a press 40px across, under the phone rule", () => {
+  const PHONE = 'max-width: 599.98px';
+
+  /** The house floor for a target, px, each way. */
+  const MIN_TARGET_PX = 40;
+
+  /** The selector's row in a 375px window: the shell's 16px gutters taken off. */
+  const PHONE_HOST_PX = 343;
+
+  /**
+   * Runs `fn` with every phone rule the selector's stylesheet holds for its
+   * strip laid on the nodes that rule's own selector finds in `host`, one
+   * rule inside the next (`underRule`).
+   */
+  async function underThePhoneRules(host: HTMLElement, fn: () => void): Promise<void> {
+    const rules = rulesUnder(PHONE, text => text.includes('.period-toggle'));
+    expect(rules.length).withContext('the phone rules for the strip').toBeGreaterThan(0);
+    const lay = (index: number): unknown =>
+      index === rules.length
+        ? fn()
+        : underRule(
+            rules[index],
+            Array.from(host.querySelectorAll<HTMLElement>(rules[index].selectorText)),
+            `the phone rule ${rules[index].selectorText}`,
+            () => lay(index + 1)
+          );
+    await lay(0);
+  }
+
+  /** Builds the selector in a phone's row with its short labels shown, in `translation`'s words. */
+  async function mount(translation: unknown, scale: 1 | 1.3): Promise<HTMLElement> {
+    await TestBed.configureTestingModule({
+      imports: [PeriodSelectorOverflowProbeComponent],
+      providers: [provideNoMotion(), provideNativeDateAdapter(), { provide: TranslationService, useValue: translation }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(PeriodSelectorOverflowProbeComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    fixture.componentInstance.width = PHONE_HOST_PX;
+    pinToggleFace(host);
+    if (scale === 1.3) atExtraLarge(fixture);
+    fixture.detectChanges();
+    host.querySelectorAll<HTMLElement>('.desktop-label').forEach(label => (label.style.display = 'none'));
+    host.querySelectorAll<HTMLElement>('.mobile-label').forEach(label => (label.style.display = 'inline'));
+    return host;
+  }
+
+  function expectEveryButtonAcrossTheFloor(host: HTMLElement): void {
+    const buttons = Array.from(host.querySelectorAll<HTMLElement>('mat-button-toggle button.mat-button-toggle-button'));
+    expect(buttons.length).withContext('the quick ranges').toBe(4);
+    for (const button of buttons) {
+      const box = button.getBoundingClientRect();
+      const name = `"${button.textContent?.trim()}"`;
+      expect(box.width).withContext(`${name}: its button's width, px`).toBeGreaterThanOrEqual(MIN_TARGET_PX);
+      expect(box.height).withContext(`${name}: its button's height, px`).toBeGreaterThanOrEqual(MIN_TARGET_PX);
+    }
+  }
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    for (const scale of [1, 1.3] as const) {
+      it(`stands every quick range's button ${MIN_TARGET_PX}px or more each way in a ${PHONE_HOST_PX}px row, in ${locale} at text size ${scale}`, async () => {
+        const host = await mount(catalogTranslationStub(locale), scale);
+        try {
+          await underThePhoneRules(host, () => expectEveryButtonAcrossTheFloor(host));
+        } finally {
+          host.remove();
+        }
+      });
+    }
+  }
+
+  it(`stands a button whose word is one letter ${MIN_TARGET_PX}px wide, the border its segment draws beside it not taken out of it`, async () => {
+    const oneLetter = jasmine.createSpyObj('TranslationService', ['t']);
+    oneLetter.t.and.returnValue('I');
+    const host = await mount(oneLetter, 1);
+    try {
+      await underThePhoneRules(host, () => {
+        const bordered = Array.from(host.querySelectorAll<HTMLElement>('mat-button-toggle'))
+          .filter(segment => parseFloat(getComputedStyle(segment).borderInlineStartWidth) > 0);
+        expect(bordered.length).withContext('the segments that draw a border beside their button').toBeGreaterThan(0);
+        expectEveryButtonAcrossTheFloor(host);
+      });
+    } finally {
+      host.remove();
+    }
+  });
+});

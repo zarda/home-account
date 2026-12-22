@@ -1258,4 +1258,36 @@ describe("TransactionRowComponent's category strip, which the keys reach where i
       .withContext("the outline's four edges inside the row, which clips")
       .toEqual([true, true, true, true]);
   });
+
+  /** The least height WCAG 2.5.8 asks of a target, px. */
+  const MIN_TARGET_PX = 24;
+
+  for (const scale of [1, 1.3] as const) {
+    it(`stands a strip that scrolls ${MIN_TARGET_PX}px tall or more, its chips at its middle, at text size ${scale}`, () => {
+      render(PHONE_ROW_PX, withPlaceAndTags);
+      if (scale === 1.3) {
+        atExtraLarge(fixture);
+        TestBed.tick();
+      }
+      expect(strip().getAttribute('tabindex')).withContext("the strip's tabindex").toBe('0');
+
+      const box = strip().getBoundingClientRect();
+      expect(box.height).withContext("the scrolling strip's height, px").toBeGreaterThanOrEqual(MIN_TARGET_PX);
+      const place = strip().querySelector<HTMLElement>('.location-chip')!.getBoundingClientRect();
+      expect(Math.abs(place.top - box.top - (box.top + strip().clientHeight - place.bottom)))
+        .withContext("the room above the place against the room under it, in the strip's content box, px")
+        .toBeLessThanOrEqual(1);
+    });
+  }
+
+  it(`leaves a strip that shows all it holds its line's height, under ${MIN_TARGET_PX}px at text size 1, the floor being the Tab stop's alone`, () => {
+    render(PHONE_ROW_PX, {});
+    expect(strip().hasAttribute('tabindex')).withContext('a tabindex on the strip').toBeFalse();
+
+    const height = strip().getBoundingClientRect().height;
+    expect(height).withContext("the strip's height, px").toBeLessThan(MIN_TARGET_PX);
+    expect(height)
+      .withContext("the strip's height against its line's, px")
+      .toBeCloseTo(parseFloat(getComputedStyle(strip()).lineHeight), 1);
+  });
 });
