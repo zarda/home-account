@@ -984,6 +984,207 @@ describe('NotificationService: a notice with an action', () => {
         .toEqual([true]);
     });
 
+    /** The `pointerenter` a browser sends a notice that has come to lie under a pointer at rest: no move comes before it. */
+    const browsersOwnEnter = (): PointerEvent => new PointerEvent('pointerenter');
+
+    /** The document's listeners for the pointer's first move since a notice was raised, heard in the capture phase. */
+    const firstMoveListeners = (spy: jasmine.Spy): unknown[] =>
+      spy.calls
+        .allArgs()
+        .filter(([type, , options]) => type === 'pointermove' && options === true)
+        .map(([, listener]) => listener);
+
+    const lettingGoAtRest: [string, () => Event][] = [
+      ['a key', () => key({ key: 'ArrowDown' })],
+      ['a press elsewhere', press],
+    ];
+    for (const [what, event] of lettingGoAtRest) {
+      it(`sent the browser's own pointerenter before it has opened, the pointer never having moved, is held as it opens, is let go by ${what} and stays its whole length after`, async () => {
+        hovering(true);
+        const notice = service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
+        const takenDown = watched(notice);
+        const held = jasmine.createSpy('onHold');
+        notice.onHold(held);
+        const container = opening();
+        resting(container, true);
+        container.dispatchEvent(browsersOwnEnter());
+        await shown();
+        jasmine.clock().tick(60_000);
+        expect(held.calls.allArgs()).withContext('held as it opened').toEqual([[true]]);
+        expect(takenDown).withContext('with the pointer resting on it').not.toHaveBeenCalled();
+
+        controlElsewhere().dispatchEvent(event());
+
+        expect(held.calls.allArgs()).withContext('let go').toEqual([[true], [false]]);
+        jasmine.clock().tick(LENGTH - 1);
+        expect(takenDown).withContext('let go, a moment short of its length').not.toHaveBeenCalled();
+        jasmine.clock().tick(1);
+        expect(takenDown).toHaveBeenCalledTimes(1);
+      });
+
+      it(`opened under a resting pointer and then sent the browser's own pointerenter, the pointer never having moved, is still let go by ${what} and stays its whole length after`, async () => {
+        const { takenDown, held, container } = await openedUnderRestingPointer();
+        jasmine.clock().tick(911);
+        container.dispatchEvent(browsersOwnEnter());
+        jasmine.clock().tick(60_000);
+        expect(held.calls.allArgs()).withContext('held once, as it opened').toEqual([[true]]);
+        expect(takenDown).withContext('with the pointer resting on it').not.toHaveBeenCalled();
+
+        controlElsewhere().dispatchEvent(event());
+
+        expect(held.calls.allArgs()).withContext('let go').toEqual([[true], [false]]);
+        jasmine.clock().tick(LENGTH - 1);
+        expect(takenDown).withContext('let go, a moment short of its length').not.toHaveBeenCalled();
+        jasmine.clock().tick(1);
+        expect(takenDown).toHaveBeenCalledTimes(1);
+      });
+
+      it(`opened under a resting pointer and let go by ${what}, is not held again by the browser's own pointerenter coming after, the pointer still not having moved, and leaves on its clock`, async () => {
+        const { takenDown, held, container } = await openedUnderRestingPointer();
+        jasmine.clock().tick(13);
+        controlElsewhere().dispatchEvent(event());
+        expect(held.calls.allArgs()).withContext('let go').toEqual([[true], [false]]);
+
+        jasmine.clock().tick(697);
+        container.dispatchEvent(browsersOwnEnter());
+
+        expect(held.calls.allArgs()).withContext('not held again').toEqual([[true], [false]]);
+        jasmine.clock().tick(LENGTH - 697 - 1);
+        expect(takenDown).withContext('a moment short of its length since it was let go').not.toHaveBeenCalled();
+        jasmine.clock().tick(1);
+        expect(takenDown).toHaveBeenCalledTimes(1);
+      });
+    }
+
+    it("sent the browser's own pointerenter and let go by a key before it has opened, is not held again as it opens under the pointer still resting there", async () => {
+      hovering(true);
+      const notice = service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
+      const takenDown = watched(notice);
+      const held = jasmine.createSpy('onHold');
+      notice.onHold(held);
+      const container = opening();
+      resting(container, true);
+      container.dispatchEvent(browsersOwnEnter());
+      controlElsewhere().dispatchEvent(key({ key: 'ArrowDown' }));
+      expect(held.calls.allArgs()).withContext('held and let go before it has opened').toEqual([[true], [false]]);
+
+      await shown();
+
+      expect(held.calls.allArgs()).withContext('not held again as it opens').toEqual([[true], [false]]);
+      jasmine.clock().tick(LENGTH - 1);
+      expect(takenDown).withContext('a moment short of its length since it opened').not.toHaveBeenCalled();
+      jasmine.clock().tick(1);
+      expect(takenDown).toHaveBeenCalledTimes(1);
+    });
+
+    it("opened clear of the pointer by what :hover answers and then sent the browser's own pointerenter, the pointer never having moved, is held, is let go by a key and stays its whole length after", async () => {
+      hovering(true);
+      const notice = service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
+      const takenDown = watched(notice);
+      const held = jasmine.createSpy('onHold');
+      notice.onHold(held);
+      const container = opening();
+      resting(container, false);
+      await shown();
+      jasmine.clock().tick(911);
+
+      container.dispatchEvent(browsersOwnEnter());
+      jasmine.clock().tick(60_000);
+      expect(held.calls.allArgs()).withContext('held by the pointer it came to lie under').toEqual([[true]]);
+      expect(takenDown).withContext('with the pointer resting on it').not.toHaveBeenCalled();
+
+      controlElsewhere().dispatchEvent(key({ key: 'ArrowDown' }));
+
+      expect(held.calls.allArgs()).withContext('let go').toEqual([[true], [false]]);
+      jasmine.clock().tick(LENGTH);
+      expect(takenDown).toHaveBeenCalledTimes(1);
+    });
+
+    it('entered before it has opened by a pointer that has moved since it was raised, is let go by no press elsewhere and no key', async () => {
+      const added = spyOn(document, 'addEventListener').and.callThrough();
+      hovering(true);
+      const notice = service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
+      const takenDown = watched(notice);
+      const held = jasmine.createSpy('onHold');
+      notice.onHold(held);
+      const container = opening();
+      resting(container, true);
+      document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+      container.dispatchEvent(new PointerEvent('pointerenter'));
+      await shown();
+      const control = controlElsewhere();
+
+      control.dispatchEvent(press());
+      control.dispatchEvent(key({ key: 'a' }));
+      jasmine.clock().tick(60_000);
+
+      expect(releaseListeners(added)).withContext('the listeners that would let it go').toEqual([]);
+      expect(held.calls.allArgs()).toEqual([[true]]);
+      expect(started()).withContext('clocks started while it is held').toBe(0);
+      expect(takenDown).not.toHaveBeenCalled();
+    });
+
+    it("on a device with a hovering pointer, listens outside Angular for the pointer's first move from the moment it is raised, and no longer once the pointer has moved", async () => {
+      const zone = TestBed.inject(NgZone);
+      const addedInAngular = new Map<unknown, boolean>();
+      const add = document.addEventListener.bind(document);
+      const added = spyOn(document, 'addEventListener').and.callFake(((
+        type: string,
+        listener: EventListener,
+        options?: boolean | AddEventListenerOptions
+      ) => {
+        addedInAngular.set(listener, NgZone.isInAngularZone());
+        add(type, listener, options);
+      }) as typeof document.addEventListener);
+      const removed = spyOn(document, 'removeEventListener').and.callThrough();
+      hovering(true);
+
+      zone.run(() => service.withAction('Added Coffee', 'View', { durationMs: LENGTH }));
+
+      expect(firstMoveListeners(added).map(listener => addedInAngular.get(listener)))
+        .withContext('the listener added as it is raised, and whether it was added inside Angular')
+        .toEqual([false]);
+      expect(firstMoveListeners(removed)).withContext('taken off before the pointer has moved').toEqual([]);
+
+      document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+
+      expect(firstMoveListeners(removed)).withContext('taken off at the first move').toEqual(firstMoveListeners(added));
+      await zone.run(() => shown());
+      expect(firstMoveListeners(added).length).withContext('added once, never again').toBe(1);
+    });
+
+    const goingBeforeAMove: [string, (notice: ActionNotice) => void][] = [
+      ['it is taken down', notice => notice.dismiss()],
+      ['a notice has opened in its place', () => service.info('Saved')],
+    ];
+    for (const [ending, end] of goingBeforeAMove) {
+      it(`stops listening for the pointer's first move once ${ending}, the pointer never having moved`, async () => {
+        const added = spyOn(document, 'addEventListener').and.callThrough();
+        const removed = spyOn(document, 'removeEventListener').and.callThrough();
+        hovering(true);
+        const notice = service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
+        resting(opening(), false);
+        await shown();
+        expect(firstMoveListeners(added).length).withContext('the listener it added as it was raised').toBe(1);
+        expect(firstMoveListeners(removed)).withContext('still listening while it is up').toEqual([]);
+
+        end(notice);
+        await shown();
+
+        expect(firstMoveListeners(removed)).withContext('the listener taken off').toEqual(firstMoveListeners(added));
+      });
+    }
+
+    it('with no length given, listens for no first move of the pointer', async () => {
+      const added = spyOn(document, 'addEventListener').and.callThrough();
+      hovering(true);
+
+      service.withAction('Deleted Coffee', 'Undo');
+      await shown();
+
+      expect(firstMoveListeners(added)).toEqual([]);
+    });
+
     it('its action pressed before it has opened, starts no clock', async () => {
       const notice = service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
       const takenDown = watched(notice);
