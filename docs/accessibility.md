@@ -2468,10 +2468,10 @@ leave first, and the wait used to come out of its length, so a save over an
 Undo notice showed View for less than its three seconds. A notice that is
 down or on its way out by the time it opens starts no clock, nor does a
 hold let go before the open. A pointer already resting where the notice
-opens holds it too: no `pointerenter` fires for a pointer that did not
-move, so `:hover` is asked once as the notice opens, and only on a device
-whose pointer can hover (`(hover: hover)`), since a tap leaves a phone's
-`:hover` where it landed and would pin the notice. A pointer that held it
+opens holds it too: a `pointerenter` may not have come for a pointer that
+did not move, so `:hover` is asked once as the notice opens, and only on a
+device whose pointer can hover (`(hover: hover)`), since a tap leaves a
+phone's `:hover` where it landed and would pin the notice. A pointer that held it
 so can leave with no `pointerleave`, so the notice follows the pointer's
 moves until it no longer answers `:hover`, lets go then, and stays its
 whole length after
@@ -2488,7 +2488,19 @@ Enter that saved the form may be, or Shift, Control, Alt or Meta alone.
 Focus is a hold of its own: a Tab onto the action lets the resting
 pointer's hold go and the focus takes the notice up at once. A hold the
 pointer took by coming over the notice is let go by neither, only by
-its leaving
+its leaving.
+
+A browser sends a notice that has come to lie under a resting pointer a
+`pointerenter` of its own, with no `pointermove`: as layout puts it
+there, or most of a second later. That is the notice arriving, not the
+pointer coming over it. So on a device whose pointer can hover, a notice
+with a length listens on the document, in the capture phase and outside
+Angular, for the pointer's first move since it was raised, and for
+nothing after it. A `pointerenter` before that move takes the same hold
+as `:hover` at the open and is let go the same ways, whether it comes
+before the notice has opened or after; one after it is the pointer
+coming over the notice. Once a key or a press elsewhere has let the
+notice go, nothing holds it again for a pointer that still has not moved
 ([ADR 0270](ADR/0270-a-press-elsewhere-or-a-key-lets-go-a-notice-held-where-it-opened.md)).
 
 **View reaches its row through the filters.** Pressed on `/transactions`

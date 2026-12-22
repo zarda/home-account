@@ -864,7 +864,14 @@ document listeners that can let it go, `pointermove`, `pointerdown` and
 them has let the notice go, once it is taken down and once another has
 opened in its place. That the press and the key are heard in the capture
 phase is read by dispatching each on a control that stops it from
-travelling on
+travelling on. The capture-phase `pointermove` listener that waits for
+the pointer's first move since the notice was raised is read apart from
+those three, by its capture phase: added outside Angular as the notice is
+raised on a device whose pointer hovers, taken off at the first move or
+as the notice goes, and never added with no hovering pointer or no
+length. A case that means the browser's own `pointerenter` sends it with
+no `pointermove` before it, and one that means the pointer coming over
+the notice sends the move first
 ([ADR 0270](ADR/0270-a-press-elsewhere-or-a-key-lets-go-a-notice-held-where-it-opened.md)). `main-layout.component.spec.ts`'s
 *MainLayoutComponent, its real bottom nav under a notice on a phone* renders
 the shell's own bar under a real notice, with `AnnouncerService` a spy and

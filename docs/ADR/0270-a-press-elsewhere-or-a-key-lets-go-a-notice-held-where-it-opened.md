@@ -11,13 +11,18 @@ there was held until that pointer moved. A reader at the keyboard moves
 no pointer, and a touch or a pen that presses elsewhere moves none first,
 so the notice stayed for as long as the mouse lay still. Now a press
 outside the notice, or a key, lets it go, and it leaves after its whole
-length. The findings are rows of tracker #622, from its follow-up bundle
-#678.
+length. The `pointerenter` a browser sends such a notice by itself, with
+no move, is taken for what it is, the notice arriving under the pointer,
+and not for the pointer coming over it. The findings are rows of tracker
+#622, from its follow-up bundle #678.
 
 Closes a gap of
 [0257](0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md):
 a reader who works by keyboard, the mouse parked where notices open,
 seeing each *View* notice stay until the mouse was moved.
+
+Amends 0257 on one premise: a `pointerenter` does fire for a pointer that
+did not move, late or early, and the service now tells it from an entry.
 
 Keeps 0257's decision that a pointer resting where a notice opens holds
 it, its clock from the open, and
@@ -48,6 +53,17 @@ That left the move as the only release. Two readers send none:
 A mouse's own click elsewhere was never the problem: the mouse moves
 before it presses, and the move already let the notice go.
 
+**The premise did not hold.** Journey 204's first reading, on the tree
+at `5c16c018`, met a trusted `pointerenter` on the notice with no
+`pointermove` before it: 5ms after the notice arrived where the pane
+drew frames, before it had opened, and some 900ms after where frames
+were held back, after it had opened. The service's `pointerenter`
+listener took it for the pointer coming over the notice, stopped the
+following, and left a hold that no key and no press elsewhere lets go.
+So by real input the release never worked, and a key that came first
+was undone when the event arrived. The specs stubbed `:hover` and sent
+no boundary event without a move, so they could not see it.
+
 ## Decision
 
 ### While the hold at opening is followed, the document also hears a press and a key
@@ -72,19 +88,43 @@ Letting go is what the move's release already did: the three listeners
 come off, the hold ends, and the clock starts for the notice's whole
 length.
 
+### A `pointerenter` before the pointer has moved is the notice arriving
+
+On a device whose pointer hovers, `(hover: hover)` asked once per notice
+as it is raised, a notice given a length adds one more listener to the
+document as it is raised: a `pointermove` listener in the capture phase,
+outside Angular's zone, which sets a `moved` flag and takes itself off.
+It waits for the pointer's first move since the notice was raised and
+for nothing else.
+
+- **A `pointerenter` while `moved` is unset is the notice arriving under
+  a resting pointer.** It takes the same hold as `:hover` answering at
+  the open, and is followed the same way, by the move, the press and the
+  key, whether it comes before the notice has opened or after. Whichever
+  of the two comes first takes the hold; the other adds nothing and
+  stops no following.
+- **A release is final for a pointer that still has not moved.** Once a
+  key or a press elsewhere has let the notice go, neither the browser's
+  late `pointerenter` nor `:hover` at the open holds it again.
+- **A `pointerenter` once `moved` is set is the pointer coming over the
+  notice**, as before.
+
 ### The three listeners live and die together
 
-`unfollow()` removes all three. It runs at the notice's first
-`pointerenter` or `pointerleave`, when any one of the three lets the
-notice go, and at the notice's end, dismissed or replaced. A notice that
-opens clear of the pointer, or on a device with no hovering pointer,
-adds none of them.
+`unfollow()` removes all three. It runs at a `pointerenter` that follows
+a move, at the notice's first `pointerleave`, when any one of the three
+lets the notice go, and at the notice's end, dismissed or replaced. A
+notice that opens clear of the pointer and is sent no `pointerenter`, or
+one on a device with no hovering pointer, adds none of them. The
+first-move listener is apart from the three: it comes off at the first
+move or at the notice's end, and a device with no hovering pointer, or a
+notice with no length, never adds it.
 
 ### A hold the pointer took by coming over the notice is untouched
 
-Once the pointer has entered the notice the following has stopped, and
-neither a press elsewhere nor a key lets the notice go. Only its
-`pointerleave` does, as before.
+Once the pointer has moved and then entered the notice the following has
+stopped, and neither a press elsewhere nor a key lets the notice go.
+Only its `pointerleave` does, as before.
 
 ### Focus is a hold of its own
 
@@ -97,44 +137,76 @@ pointer no longer holds it, and it goes by its clock.
 
 ### Nothing else has a length
 
-Only the saved transaction's notice passes `durationMs`
-(`transaction-form.component.ts`). The Undo notice passes none, is asked
-nothing and hears none of this.
+Of the notices with an action, only the saved transaction's passes
+`durationMs` (`transaction-form.component.ts`). The Undo notice passes
+none, is asked nothing and hears none of this. A plain notice can pass
+one too, but Material runs its clock and none of this is its.
 
 ### Where it is held
 
 `notification.service.spec.ts`, *given a length to stay*, over the real
-`MatSnackBar`, twenty-one cases:
+`MatSnackBar`, thirty-four cases:
 
 - **The press.** *opened under a resting pointer, is let go by a press
   elsewhere and stays its whole length after*; *opened under a resting
   pointer, is kept by a press on it*.
 - **The key.** *opened under a resting pointer, is let go by a key and
-  stays its whole length after*; *… is kept through the repeats of a key
-  held down, as the Enter that saved the form is*; and *… is kept through
-  Shift pressed alone*, with Control, Alt and Meta likewise.
+  stays its whole length after*; *opened under a resting pointer, is kept
+  through the repeats of a key held down, as the Enter that saved the
+  form is*; and *opened under a resting pointer, is kept through Shift
+  pressed alone*, with *Control*, *Alt* and *Meta* in Shift's place.
 - **A control that stops the event.** *opened under a resting pointer, is
   let go by a press on a control that stops it from travelling on*, and
   by a key there.
 - **The other hold.** *held by the pointer coming over it, is let go by
   no press elsewhere and no key*; *opened clear of the pointer and then
   held by the pointer coming over it, is let go by no press elsewhere and
-  no key*.
+  no key*; *entered before it has opened by a pointer that has moved
+  since it was raised, is let go by no press elsewhere and no key*. Each
+  sends a `pointermove` on the document and then the `pointerenter`.
+- **The browser's own `pointerenter`**, sent with no `pointermove`
+  before it. *sent the browser's own pointerenter before it has opened,
+  the pointer never having moved, is held as it opens, is let go by a
+  key and stays its whole length after*, and with *a press elsewhere* in
+  the key's place; *opened under a resting pointer and then sent the
+  browser's own pointerenter, the pointer never having moved, is still
+  let go by a key and stays its whole length after*, and by *a press
+  elsewhere*; *opened under a resting pointer and let go by a key, is
+  not held again by the browser's own pointerenter coming after, the
+  pointer still not having moved, and leaves on its clock*, and *let go
+  by a press elsewhere*; *sent the browser's own pointerenter and let go
+  by a key before it has opened, is not held again as it opens under the
+  pointer still resting there*; *opened clear of the pointer by what
+  :hover answers and then sent the browser's own pointerenter, the
+  pointer never having moved, is held, is let go by a key and stays its
+  whole length after*.
 - **Focus.** *opened under a resting pointer, let go by the Tab that
   moves focus onto its action, is held by the focus and stays its whole
   length once focus has left*; *opened under a resting pointer with focus
   on its action, stays held by the focus through a key pressed there, and
   goes by its clock once focus has left*.
 - **The listeners.** *opened under a resting pointer, listens for the
-  move, the press and the key that let it go outside Angular*; *… stops
-  listening for the move, the press and the key once a press elsewhere
-  has let it go*, once a key has, once it is taken down and once a notice
-  has opened in its place; and *on a device with no hovering pointer,
-  listens for no move, no press and no key*, with *opened clear of the
-  pointer* likewise.
+  move, the press and the key that let it go outside Angular*; *opened
+  under a resting pointer, stops listening for the move, the press and
+  the key once a press elsewhere has let it go*, and once *a key has let
+  it go*, *it is taken down* and *a notice has opened in its place*; *on
+  a device with no hovering pointer, listens for no move, no press and
+  no key*; and *opened clear of the pointer, listens for no press and no
+  key, and for no move but the pointer's first*.
+- **The first move's listener.** *on a device with a hovering pointer,
+  listens outside Angular for the pointer's first move from the moment
+  it is raised, and no longer once the pointer has moved*; *stops
+  listening for the pointer's first move once it is taken down, the
+  pointer never having moved*, and once *a notice has opened in its
+  place*; *with no length given, listens for no first move of the
+  pointer*.
 
-0257's cases for the move's release and for `:hover` asked once stand as
-they were.
+0257's cases for the move's release and for `:hover` asked once stand,
+with one change: where a case means the pointer coming over the notice,
+it now sends a `pointermove` on the document before the `pointerenter`,
+as a pointer that comes over it does. The helpers that list the
+following listeners leave the first move's out, told apart by its
+capture phase.
 
 ## What was rejected
 
@@ -149,6 +221,16 @@ they were.
   Shift+Tab is not yet a move anywhere.
 - **Keeping the hold for a key pressed inside the notice.** Focus already
   holds it there; a second rule would say the same thing.
+- **Taking every `pointerenter` for an entry**, as 0257 and the first cut
+  of this record did. The browser sends one to a notice that arrives
+  under a pointer at rest, and the release then never works by real
+  input.
+- **Dropping the `pointerenter` listener and asking `:hover` alone.** A
+  pointer that comes over the notice later has to hold it, and nothing
+  but the boundary event says when.
+- **Holding again at a late `pointerenter` after a release.** The reader
+  has gone on by key or by press; the pointer has not moved, and says
+  nothing new.
 
 ## Consequences
 
@@ -160,6 +242,11 @@ they were.
 - While a notice is held where it opened, the document carries three
   listeners in place of one; all are added outside Angular and none
   outlives the notice.
+- On a device whose pointer hovers, each notice given a length puts one
+  capture-phase `pointermove` listener on the document from the moment
+  it is raised until the pointer first moves or the notice ends.
+- A notice let go by a key or a press stays let go while the pointer
+  lies still on it, and leaves from under it after its length.
 
 ## Departures from the issue and the plan
 
@@ -169,6 +256,13 @@ they were.
 - **Two cases for the other hold.** The plan named one; a notice that
   opened clear of the pointer and was entered later is held apart from
   one entered while it was followed.
+- **0257's premise about `pointerenter` was wrong, and the plan built on
+  it.** Both took a `pointerenter` to mean the pointer had come over the
+  notice, since none was thought to fire for a pointer that did not
+  move. Journey 204's first reading found the browser sending one by
+  itself. The `moved` flag, the resting entry and the release that is
+  final were added after that reading, in a second cut; neither the
+  issue nor the plan names them.
 
 ## What the browser runs found
 
@@ -209,14 +303,36 @@ it. Clear of the pointer, a saved notice left 3,407ms after it arrived.
 Not read: a bare modifier by a real key, a finger's tap, the pane in
 view, and a second browser.
 
+That was the reading of the first cut. The service has since been
+changed as the Decision now says, and the reading by real input is to
+be made again on the changed tree; a later commit records what it
+finds. Until it does, the release by real input after the fix stands on
+the specs alone.
+
 ## Known gaps
 
-- **A `pointerenter` the browser sends by itself ends the release.**
-  Journey 204 met a trusted `pointerenter` on a notice that opened under
-  a resting pointer, with no move. The service takes it for the pointer
-  coming over the notice, so from then on neither a press elsewhere nor
-  a key lets the notice go, and a reader at the keyboard is where 0257
-  left them. The specs send no such event. Not fixed here.
+- **A `pointerenter` the browser sends by itself ended the release, in
+  this record's first cut.** Journey 204 met a trusted `pointerenter` on
+  a notice that opened under a resting pointer, with no move. The
+  service took it for the pointer coming over the notice, so from then
+  on neither a press elsewhere nor a key let the notice go, and a reader
+  at the keyboard was where 0257 left them. The specs sent no such
+  event. Closed since: a `pointerenter` before the pointer has moved is
+  now the notice arriving, and the specs send it. What is still open is
+  the reading: the fix is not yet read by real input.
+- **A pointer whose very first move carries it onto the notice is held
+  as one at rest.** The browser sends the `pointerenter` of a move ahead
+  of its `pointermove`, so `moved` is still unset when it arrives. The
+  notice is held and followed, and leaves when the pointer does, but a
+  key or a press elsewhere lets it go with the pointer over it. A
+  pointer that had already moved since the notice was raised is not
+  affected.
+- **A notice let go by a key leaves from under a pointer still lying on
+  it**, even if that pointer then moves within the notice: no boundary
+  event comes for a pointer already inside.
+- **The specs send the `pointerenter` alone.** A browser sends
+  `pointerover`, `mouseover` and `mouseenter` with it, which the service
+  does not listen for.
 - **A mouse parked where notices open still holds each timed notice until
   something is pressed or it moves.** That is by decision: 0257's hold
   stands, and a reader who only watches sees the notice stay.
