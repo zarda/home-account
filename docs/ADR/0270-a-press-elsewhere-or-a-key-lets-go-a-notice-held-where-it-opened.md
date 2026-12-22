@@ -42,8 +42,8 @@ That left the move as the only release. Two readers send none:
   listed it.
 - **A touch or a pen on a device that also hovers**, a touch laptop say.
   A tap where the notice then opens can leave `:hover` on it, and a later
-  tap elsewhere may send no `pointermove` first. The review of PR #677
-  found it, and #678 lists it.
+  tap elsewhere may send no `pointermove` first. #678 lists it; 0257's
+  own list did not.
 
 A mouse's own click elsewhere was never the problem: the mouse moves
 before it presses, and the move already let the notice go.

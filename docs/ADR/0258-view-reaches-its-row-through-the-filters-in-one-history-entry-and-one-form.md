@@ -93,6 +93,12 @@ dated inside it that the window lacks leaves it alone.
 The description goes through `quotedTransactionName`, as the saved notice's
 does, so an untitled row is named by the catalog's words for one.
 
+*Amended by
+[0271](0271-view-says-the-dates-were-widened-when-only-dates-were-set.md):
+when dates are all that is set, the opening month among them, the notice
+says `transactions.datesWidenedToShow`, that all dates are shown, and not
+that filters were cleared. The clear itself is as it was.*
+
 The landing that cleared parks its id for the reset, marked as having
 cleared, and:
 
@@ -256,4 +262,10 @@ by a search or a date range.
   window's `reset` does, and only for the newest read, so a jump or a
   refresh that overtakes the first read can leave the first-load state
   up. Older than this work, and met while reading the landing.
+- **The notice said *Filters cleared…* for the month the panel opens
+  on**, which no reader set. Not listed when this record was written;
+  #678 lists it.
+  *Closed by
+  [0271](0271-view-says-the-dates-were-widened-when-only-dates-were-set.md):
+  with dates alone set the notice says all dates are shown.*
 - **Not heard on a screen reader.**
