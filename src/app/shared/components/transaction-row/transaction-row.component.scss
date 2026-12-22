@@ -128,6 +128,10 @@ app-category-chip {
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
+
+  &[tabindex] {
+    min-block-size: 24px;
+  }
 }
 
 .row-tags {

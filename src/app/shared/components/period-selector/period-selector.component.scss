@@ -112,6 +112,10 @@
       min-width: 40px;
     }
 
+    ::ng-deep .mat-button-toggle-button {
+      min-width: 40px;
+    }
+
     ::ng-deep .mat-button-toggle-label-content {
       padding-inline: 8px;
       white-space: nowrap;
