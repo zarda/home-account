@@ -2502,9 +2502,13 @@ describe('ImportWizardComponent', () => {
       await settle();
     };
     /** A door's navigation to the page already shown ends, carrying `importResult` as the camera carries one. */
-    const handOver = (importResult: ImportResult, extras: HandOffExtras = {}): void => {
+    const handOver = (
+      importResult: ImportResult,
+      extras: HandOffExtras = {},
+      trigger: Navigation['trigger'] = 'imperative'
+    ): void => {
       navigationId += 1;
-      lastNavigation.set({ id: navigationId, trigger: 'imperative', extras: { state: stateOf(importResult, extras) } });
+      lastNavigation.set({ id: navigationId, trigger, extras: { state: stateOf(importResult, extras) } });
       events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
       wizardFixture.detectChanges();
     };
@@ -2770,6 +2774,55 @@ describe('ImportWizardComponent', () => {
 
       expect(ids()).toEqual(['h1']);
       expect(notifications.info).not.toHaveBeenCalled();
+    });
+
+    for (const trigger of ['popstate', 'hashchange'] as const) {
+      it(`takes no result from a navigation the browser began (${trigger}) into the review it holds, then or after a confirm`, async () => {
+        await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+        const entry = keptForReload();
+
+        handOver(scan([receiptRow('a1', 'Sakura Mart')]), { door: 'form' }, trigger);
+
+        expect(ids()).toEqual(['h1']);
+        expect(joinedNotices().length).toBe(0);
+        expect(keptForReload()).withContext('the history entry, as it stood').toEqual(entry);
+
+        mockImportService.confirmImport.and.rejectWith(new Error(IMPORT_NOT_STARTED));
+        await wizard.confirmImport();
+        wizardFixture.detectChanges();
+
+        expect(ids()).withContext('after a confirm ended and took whatever waited').toEqual(['h1']);
+        expect(joinedNotices().length).toBe(0);
+      });
+
+      it(`queues no result from a navigation the browser began (${trigger}) while a run reads, and joins none once it ends`, async () => {
+        await open({}, 0);
+        const reading = deferred<ImportResult>();
+        mockImportService.importFromFile.and.returnValue(reading.promise);
+        wizard.onFilesSelected([new File(['a,b'], 'rows.csv', { type: 'text/csv' })]);
+        const run = wizard.processFiles();
+
+        handOver(scan([receiptRow('a1', 'Sakura Mart')]), {}, trigger);
+        reading.resolve({ ...mockImportResult, transactions: [{ ...mockTransactions[0] }] });
+        await run;
+        wizardFixture.detectChanges();
+
+        expect(ids()).withContext('the run rows alone').toEqual(['txn1']);
+        expect(wizard.fromCamera).toBeFalse();
+        expect(joinedNotices().length).toBe(0);
+        expect(keptForReload()).toBeUndefined();
+      });
+    }
+
+    it('takes the result of a navigation the app began (imperative), once', async () => {
+      await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+
+      handOver(scan([receiptRow('a1', 'Sakura Mart')]), {}, 'imperative');
+      events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
+      wizardFixture.detectChanges();
+
+      expect(ids()).toEqual(['h1', 'a1']);
+      expect(joinedNotices().length).toBe(1);
     });
 
     it('stops listening once the wizard is destroyed', async () => {
