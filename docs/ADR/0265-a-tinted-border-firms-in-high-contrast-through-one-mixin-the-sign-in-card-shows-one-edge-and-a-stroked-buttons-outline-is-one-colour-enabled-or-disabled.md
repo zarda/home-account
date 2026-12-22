@@ -135,6 +135,13 @@ Material override's key that names no edge's colour,
 whose name only holds the words, `--border-color-wash`, is not one either;
 and a `color-mix()` in a fill beside a tinted edge passes.
 
+*Amended by
+[0273](0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md):
+`edge-mix` also fails a Sass variable the file itself declares as a
+`color-mix()` where a border, an outline or an edge-named custom property
+uses it, and a third rule, `ring-mix`, fails a `box-shadow` layer over a
+`color-mix()` that has no offset and no blur.*
+
 ### Where it is held
 
 `src/app/tinted-edge.spec.ts`, the describe *a tinted border*, lays each
@@ -250,6 +257,19 @@ stylesheets' boxes.
   the painted mix.
 - **The contrast gate still cannot read `color-mix`.** The 3:1 is held by
   the painted cases above and not by `contrast:check`.
+- **`colors:check` did not read a tinted ring drawn by `box-shadow`**,
+  `inset 0 0 0 1px color-mix(…)`, which is an edge by another property.
+  Not listed when this record was written; #683 lists it.
+  *Closed by
+  [0273](0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md):
+  `ring-mix` fails a layer with no offset and no blur over a
+  `color-mix()`.*
+- **Nor a Sass variable that holds a mix and is used in a border later.**
+  Not listed when this record was written; #683 lists it.
+  *Closed by
+  [0273](0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md):
+  `edge-mix` fails such a variable of the file's own in a border, an
+  outline or an edge-named custom property.*
 - **`colors:check` reads the mixin's first argument only.** A share that
   is no percentage, or a side that names no border, is the compiler's to
   refuse.
