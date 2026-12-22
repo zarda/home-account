@@ -3081,6 +3081,115 @@ describe('ImportWizardComponent', () => {
       expect(wizard.isMultiImage).toBeTrue();
     });
 
+    describe('once the wizard reads files of its own after a hand-off', () => {
+      const csv = () => new File(['a,b'], 'rows.csv', { type: 'text/csv' });
+      const csvResult = (): ImportResult => ({ ...mockImportResult, transactions: [{ ...mockTransactions[0] }] });
+      const handed = (rest: Partial<ImportResult> = {}) => scan([receiptRow('h1', 'Harbour Supplies')], rest);
+
+      it("confirms them under their own name, size, photos, diagnostics and door, not the hand-off's", async () => {
+        await open(stateOf(
+          handed({ fileName: 'handed.png', fileSize: 999, diagnostics: { engine: 'native', provider: null, durationMs: 120 } }),
+          { door: 'form' }
+        ));
+        const own = new File(['abc'], 'own.png', { type: 'image/png' });
+        const ownDiagnostics = { engine: 'cloud' as const, provider: 'openai' as const, durationMs: 700 };
+        mockImportService.importFromMultipleImages.and.resolveTo({
+          ...mockImportResult, source: 'image', fileType: 'receipt_image',
+          transactions: [receiptRow('o1', 'Own row')],
+          diagnostics: ownDiagnostics,
+        });
+
+        wizard.onFilesSelected([own]);
+        await wizard.processFiles();
+        mockImportService.confirmImport.and.resolveTo(completed({ successCount: 1, transactionCount: 1 }));
+        await wizard.confirmImport();
+
+        expect(wizard.fromCamera).withContext('no hand-off is held any more').toBeFalse();
+        const args = mockImportService.confirmImport.calls.mostRecent().args;
+        expect(args[0].map(t => t.id)).toEqual(['o1']);
+        expect(args[1]).withContext('name').toBe('own.png');
+        expect(args[2]).withContext('size').toBe(own.size);
+        expect(args[5]?.map(f => f.name)).withContext('source photos').toEqual(['own.png']);
+        expect(args[6]).withContext('door and diagnostics').toEqual({ door: 'wizard', ...ownDiagnostics });
+      });
+
+      it("takes the handed-over review out of the history entry as the run starts, and leaves the entry's other keys", async () => {
+        await open(stateOf(handed(), { door: 'form' }));
+        expect(keptForReload()).withContext('precondition: the entry holds the review').toBeDefined();
+        const reading = deferred<ImportResult>();
+        mockImportService.importFromFile.and.returnValue(reading.promise);
+
+        wizard.onFilesSelected([csv()]);
+        const run = wizard.processFiles();
+
+        expect(keptForReload()).withContext('while the run reads').toBeUndefined();
+        expect(history.state).toEqual(jasmine.objectContaining({ fromCamera: true, door: 'form', multiImage: false }));
+
+        reading.resolve(csvResult());
+        await run;
+
+        expect(keptForReload()).withContext('after the run').toBeUndefined();
+      });
+
+      it("stops counting the hand-off's photos on the processed-images card", async () => {
+        await open(stateOf(
+          handed({ sourceFiles: [photo('a.png'), photo('b.png'), photo('c.png')], multiImageMetadata: { totalImages: 3 } }),
+          { multiImage: true }
+        ));
+        expect(wizard.hasMultiImageData()).withContext('precondition: the hand-off shows the card').toBeTrue();
+        expect(wizard.sourceImagesCount()).withContext("precondition: the hand-off's count").toBe(3);
+        mockImportService.importFromFile.and.resolveTo(csvResult());
+
+        wizard.onFilesSelected([csv()]);
+        await wizard.processFiles();
+
+        expect(wizard.hasMultiImageData()).withContext('the card').toBeFalse();
+        expect(wizard.sourceImagesCount()).toBe(0);
+        expect(wizard.multiImageMetadata()).toBeNull();
+        expect(wizard.isMultiImage).toBeFalse();
+      });
+
+      it('puts no handed-over review back in the history entry when the run fails', async () => {
+        await open(stateOf(handed()));
+        mockImportService.importFromFile.and.rejectWith(new Error('the reader failed'));
+
+        wizard.onFilesSelected([csv()]);
+        await wizard.processFiles();
+
+        expect(wizard.processingError()).withContext('precondition: the run failed').not.toBeNull();
+        expect(ids()).toEqual([]);
+        expect(keptForReload()).toBeUndefined();
+        expect(wizard.fromCamera).toBeFalse();
+      });
+
+      it('joins a hand-off that arrives during the run once it ends, and writes that one alone to the history entry', async () => {
+        await open(stateOf(handed()));
+        const reading = deferred<ImportResult>();
+        mockImportService.importFromFile.and.returnValue(reading.promise);
+        wizard.onFilesSelected([csv()]);
+        const run = wizard.processFiles();
+        const arrived = scan([receiptRow('a1', 'Sakura Mart')], { fileSize: 40 });
+
+        handOver(arrived, { door: 'form' });
+
+        expect(ids()).withContext('while the run reads').toEqual([]);
+        expect(joinedNotices().length).withContext('while the run reads').toBe(0);
+
+        reading.resolve(csvResult());
+        await run;
+        wizardFixture.detectChanges();
+
+        expect(ids()).withContext('the run rows, then the arrived ones').toEqual(['txn1', 'a1']);
+        expect(joinedNotices().length).toBe(1);
+        expect(wizard.fromCamera).toBeTrue();
+        const kept = keptForReload();
+        expect(kept?.transactions.map(t => t.id)).withContext('the arrived result alone').toEqual(['a1']);
+        expect(kept?.fileName).toBe('scan.png');
+        expect(kept?.fileSize).toBe(40);
+        expect(history.state).toEqual(jasmine.objectContaining({ fromCamera: true, door: 'form', multiImage: false }));
+      });
+    });
+
     describe("the shell's scroller, when a hand-off opens the review step", () => {
       let scroller: HTMLElement;
 
@@ -4045,6 +4154,38 @@ describe('ImportWizardComponent', () => {
         expect(scroller.scrollTop).toBe(300);
       } finally {
         scroller.remove();
+      }
+    });
+
+    it('moves to the processing step on Process after a hand-off, and is a linear stepper again from that render', async () => {
+      history.replaceState({
+        importResult: { ...mockImportResult, source: 'image', fileType: 'receipt_image' },
+        fromCamera: true,
+      }, '');
+      try {
+        const handedFixture = TestBed.createComponent(ImportWizardComponent);
+        handedFixture.detectChanges();
+        await new Promise(resolve => setTimeout(resolve));
+        handedFixture.detectChanges();
+        const handed = handedFixture.componentInstance;
+        expect(handed.stepper.selectedIndex).withContext('precondition: the hand-off stands on the review step').toBe(2);
+        expect(handed.stepper.linear).withContext('precondition: a hand-off unlocks the steps').toBeFalse();
+        handed.stepper.selectedIndex = 0;
+        handed.onFilesSelected([new File(['a,b'], 'rows.csv', { type: 'text/csv' })]);
+        handedFixture.detectChanges();
+        const process = (handedFixture.nativeElement as HTMLElement)
+          .querySelector<HTMLButtonElement>('.upload-step .step-actions .action-button');
+        expect(process?.disabled).withContext('Process, enabled').toBeFalse();
+
+        process?.click();
+        handedFixture.detectChanges();
+
+        expect(handed.stepper.selectedIndex).withContext('the processing step').toBe(1);
+        expect(handed.stepper.linear).withContext('linear, as a wizard with no hand-off is').toBeTrue();
+        await handedFixture.whenStable();
+        handedFixture.destroy();
+      } finally {
+        history.replaceState({}, '');
       }
     });
 
