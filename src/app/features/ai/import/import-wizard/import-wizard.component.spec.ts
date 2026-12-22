@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { BehaviorSubject, Subject, of, EMPTY } from 'rxjs';
 import { ErrorHandler, NO_ERRORS_SCHEMA, WritableSignal, signal } from '@angular/core';
-import { ActivatedRoute, NavigationEnd, ParamMap, Router, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, Navigation, NavigationEnd, ParamMap, Router, convertToParamMap } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatStepper } from '@angular/material/stepper';
 import { FocusMonitor } from '@angular/cdk/a11y';
@@ -2447,12 +2447,23 @@ describe('ImportWizardComponent', () => {
       multiImage?: boolean;
     }
     let events$: Subject<unknown>;
-    let lastNavigation: WritableSignal<{ id: number; extras: { state?: unknown } } | null>;
+    let lastNavigation: WritableSignal<{ id: number; trigger: Navigation['trigger']; extras: { state?: unknown } } | null>;
     let currentNavigation: WritableSignal<{ id: number } | null>;
     let wizardFixture: ComponentFixture<ImportWizardComponent>;
     let wizard: ImportWizardComponent;
     let stepper: { selectedIndex: number };
     let navigationId: number;
+    /**
+     * The history entry, held in memory for this describe. Chrome drops a
+     * `replaceState` past the 200th in ten seconds without a word, and the
+     * cases here, each writing the entry two to four times, took the file
+     * past that: whichever cases ran last then built their wizard on another
+     * case's entry. The wizard reads `history.state` and writes through
+     * `history.replaceState`, so the two are stood in together, a write
+     * cloned as the browser clones one. The browser's own entry is the one
+     * read and written under 'a review handed over in history'.
+     */
+    let heldEntry: unknown;
 
     const pointRouter = (name: 'events' | 'currentNavigation' | 'lastSuccessfulNavigation', value: unknown): void => {
       (Object.getOwnPropertyDescriptor(mockRouter, name)!.get as jasmine.Spy).and.returnValue(value);
@@ -2493,7 +2504,7 @@ describe('ImportWizardComponent', () => {
     /** A door's navigation to the page already shown ends, carrying `importResult` as the camera carries one. */
     const handOver = (importResult: ImportResult, extras: HandOffExtras = {}): void => {
       navigationId += 1;
-      lastNavigation.set({ id: navigationId, extras: { state: stateOf(importResult, extras) } });
+      lastNavigation.set({ id: navigationId, trigger: 'imperative', extras: { state: stateOf(importResult, extras) } });
       events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
       wizardFixture.detectChanges();
     };
@@ -2525,6 +2536,11 @@ describe('ImportWizardComponent', () => {
       lastNavigation = signal(null);
       currentNavigation = signal(null);
       navigationId = 1;
+      heldEntry = {};
+      spyOn(history, 'replaceState').and.callFake((state: unknown) => {
+        heldEntry = structuredClone(state);
+      });
+      spyOnProperty(history, 'state', 'get').and.callFake(() => heldEntry);
       pointRouter('events', events$);
       pointRouter('lastSuccessfulNavigation', lastNavigation);
       pointRouter('currentNavigation', currentNavigation);
@@ -2700,7 +2716,7 @@ describe('ImportWizardComponent', () => {
         stepper.selectedIndex = at;
 
         navigationId += 1;
-        lastNavigation.set({ id: navigationId, extras: { state: stateOf(scan([receiptRow('a1', 'Sakura Mart')])) } });
+        lastNavigation.set({ id: navigationId, trigger: 'imperative', extras: { state: stateOf(scan([receiptRow('a1', 'Sakura Mart')])) } });
         events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
 
         expect(stepper.selectedIndex)
@@ -2727,7 +2743,7 @@ describe('ImportWizardComponent', () => {
     it('joins nothing for the navigation that built the wizard, whose review the history entry already gave it', async () => {
       const first = scan([receiptRow('h1', 'Harbour Supplies')]);
       currentNavigation.set({ id: 7 });
-      lastNavigation.set({ id: 7, extras: { state: stateOf(first) } });
+      lastNavigation.set({ id: 7, trigger: 'imperative', extras: { state: stateOf(first) } });
       history.replaceState(stateOf(first), '');
       wizardFixture = TestBed.createComponent(ImportWizardComponent);
       wizard = wizardFixture.componentInstance;
@@ -2745,10 +2761,10 @@ describe('ImportWizardComponent', () => {
       await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
 
       navigationId += 1;
-      lastNavigation.set({ id: navigationId, extras: {} });
+      lastNavigation.set({ id: navigationId, trigger: 'imperative', extras: {} });
       events$.next(new NavigationEnd(navigationId, '/import/file?source=share', '/import/file'));
       navigationId += 1;
-      lastNavigation.set({ id: navigationId, extras: { state: { importResult: scan([receiptRow('x', 'Not handed over')]) } } });
+      lastNavigation.set({ id: navigationId, trigger: 'imperative', extras: { state: { importResult: scan([receiptRow('x', 'Not handed over')]) } } });
       events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
       wizardFixture.detectChanges();
 
@@ -2763,7 +2779,7 @@ describe('ImportWizardComponent', () => {
       expect(events$.observed).withContext('still listening').toBeFalse();
 
       navigationId += 1;
-      lastNavigation.set({ id: navigationId, extras: { state: stateOf(scan([receiptRow('a1', 'Sakura Mart')])) } });
+      lastNavigation.set({ id: navigationId, trigger: 'imperative', extras: { state: stateOf(scan([receiptRow('a1', 'Sakura Mart')])) } });
       events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
 
       expect(ids()).toEqual(['h1']);
@@ -3223,7 +3239,7 @@ describe('ImportWizardComponent', () => {
         stepper.selectedIndex = 3;
 
         navigationId += 1;
-        lastNavigation.set({ id: navigationId, extras: { state: stateOf(scan([receiptRow('a1', 'Sakura Mart')])) } });
+        lastNavigation.set({ id: navigationId, trigger: 'imperative', extras: { state: stateOf(scan([receiptRow('a1', 'Sakura Mart')])) } });
         events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
 
         expect(scroller.scrollTop).withContext('with the step, not before it').toBe(300);
@@ -3249,7 +3265,7 @@ describe('ImportWizardComponent', () => {
         scroller.scrollTop = 300;
 
         navigationId += 1;
-        lastNavigation.set({ id: navigationId, extras: {} });
+        lastNavigation.set({ id: navigationId, trigger: 'imperative', extras: {} });
         events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
         wizardFixture.detectChanges();
 

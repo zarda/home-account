@@ -671,11 +671,21 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    * so the navigation runs and the router keeps this wizard; its state is
    * read from the navigation, once per navigation id. Any other navigation
    * that ends while the wizard lives carries no review and is left alone.
+   *
+   * Only a navigation the app began hands a result over (#680): both doors
+   * call `router.navigate`, whose trigger is `'imperative'`. One the browser
+   * began, a Back or Forward between two entries of this page or a change of
+   * the hash, can bring back the state of an entry whose review was already
+   * taken, so its state is not read at all. Its id is still recorded first,
+   * as every ended navigation's is: a navigation's trigger never changes, so
+   * the order cannot change which are taken, and the id stays the one thing
+   * that makes a taking happen once.
    */
   private onNavigationEnd(): void {
     const navigation = this.router.lastSuccessfulNavigation();
     if (!navigation || navigation.id === this.seenNavigationId) return;
     this.seenNavigationId = navigation.id;
+    if (navigation.trigger !== 'imperative') return;
     const state = navigation.extras.state as HandOffState | undefined;
     if (!state?.importResult || !state.fromCamera) return;
     this.waitingHandOffs.push({ ...state, importResult: state.importResult });
