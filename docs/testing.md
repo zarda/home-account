@@ -335,6 +335,17 @@ to [ADR 0220](ADR/0220-a-link-to-a-section-names-it-with-section-and-the-page-br
   the field from that document and one notice, *Gemini API key removed*,
   stands in its place, with no failure notice raised
   ([ADR 0257](ADR/0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md)).
+- **A sign-out on `/household`**, on the real `AuthService`: the page is
+  opened for a signed-in account in no household, the account signs out,
+  and the case reads that no ending of the memberships listener read as a
+  failed read, that `stillSignedInAs` never answered yes once the account
+  had gone, and, by a `MutationObserver` over the page, that *Your
+  households couldn't be loaded.* was not drawn at any moment. In the runs
+  made the listener heard no ending at all, the service's account effect
+  having closed it first, so the case holds that a real sign-out draws no
+  notice and not the session's question; the unit cases of
+  `household.service.spec.ts` hold that
+  ([ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
 - **Section links**, one case for each data hub row that names a section:
   the row's link is focused and clicked on `/data`, the address carries its
   `?section=`, the target ends up focused, and its top lies below the
@@ -794,7 +805,15 @@ and takes off as it goes, with the body's `action-notice-shown` mark; a
 case builds the service in a child `EnvironmentInjector` and destroys it
 with the notice still up (*drops its mark and stops listening when its
 injector is destroyed with the notice still up*); and a message run to three
-lines or more gets room as tall as the notice. `main-layout.component.spec.ts`'s
+lines or more gets room as tall as the notice. For a notice given a
+length and opened under a resting pointer, the same spies read the three
+document listeners that can let it go, `pointermove`, `pointerdown` and
+`keydown`: added outside Angular, and all three taken off once one of
+them has let the notice go, once it is taken down and once another has
+opened in its place. That the press and the key are heard in the capture
+phase is read by dispatching each on a control that stops it from
+travelling on
+([ADR 0270](ADR/0270-a-press-elsewhere-or-a-key-lets-go-a-notice-held-where-it-opened.md)). `main-layout.component.spec.ts`'s
 *MainLayoutComponent, its real bottom nav under a notice on a phone* renders
 the shell's own bar under a real notice, with `AnnouncerService` a spy and
 `--safe-bottom` set to 34px by hand for a home indicator. Its
@@ -930,7 +949,8 @@ today:
   sign-in*, the one case that builds the real service, in an injector over
   the case's own client.
 - `routes-arrival.smoke.spec.ts`: a spy in `configure()`, for every case,
-  though only the guard's and the walk's build the real service.
+  though only the guard's, the household sign-out's and the walk's build
+  the real service.
 
 Every other suite provides an `AuthService` double and never builds the
 listener. An eighth that builds the real one must provide the token too.

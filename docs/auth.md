@@ -225,7 +225,12 @@ first profile, so a guard keyed on it would abandon every legitimate sign-in.
 This is where the rule differs from `ProviderKeyService`, which compares
 `userId()` because it is a *consumer* of the identity rather than its owner.
 The check is `stillSignedInAs(uid)`, and it is public: `PendingDeleteService`
-asks it too ([below](#a-delete-waiting-across-an-account-change)).
+asks it too ([below](#a-delete-waiting-across-an-account-change)), and so
+does `HouseholdService`, when the rules refuse the account's memberships
+index: a refusal that reaches an account the SDK still names is a failed
+read, and one that follows a sign-out is the sign-out
+([household.md](household.md#flows),
+[ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
 
 **Compare uids, not objects.** A token refresh hands over a fresh
 `FirebaseUser` for the same person; that is the session continuing, not a
@@ -437,7 +442,10 @@ post-await write. `ProviderKeyService` checks for itself after every await in
 account, are held by the counts
 [above](#the-ai-providers-across-an-account-change), and a waiting delete asks
 `stillSignedInAs` before it sends
-([above](#a-delete-waiting-across-an-account-change)).
+([above](#a-delete-waiting-across-an-account-change)). `HouseholdService`
+asks it for another reason, to read a refusal and not to guard a write: it
+is how a refused memberships index is told from a sign-out
+([ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
 
 A cross-session bail is the case that now re-arms: the abandoned read bumps
 the counter on its way out, so a session that degraded while its predecessor's

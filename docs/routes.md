@@ -349,7 +349,15 @@ dashboard follows either while open and strips both.
   are what hide it, they are cleared through the filters panel, one notice
   names the row they were cleared for (`transactions.filtersClearedToShow`,
   *Filters cleared to show {description}*), and the row is landed on after
-  the reset the panel's emission causes, with no second clear. A row the
+  the reset the panel's emission causes, with no second clear. The notice
+  has a second sentence for a set that holds dates and nothing else, a
+  start, an end or both: `transactions.datesWidenedToShow`, *Showing all
+  dates to show {description}*. The panel opens on this month, which it
+  wrote and no reader chose, and nothing in the set says who wrote a date,
+  so the test is dates alone (`onlyDatesSet`), read before the clear, and
+  a range the reader picked with nothing beside it reads the same words
+  ([ADR 0271](ADR/0271-view-says-the-dates-were-widened-when-only-dates-were-set.md)).
+  A row the
   filters let through is missing for another reason, such as a day with
   more rows than the window holds: its date is jumped to, and nothing is
   cleared or said. Nor is anything while the refresh or the jump has failed,
@@ -357,8 +365,8 @@ dashboard follows either while open and strips both.
   the cleared filters waits for a set with no filter in it; any other set
   that reaches the page first means the filters have been changed since,
   and the id is let go, so no form opens later under filters the reader
-  chose. Neither that notice nor `import.linkedTransactionGone` is raised
-  while a delete waits on its Undo, since a notice in the Undo's place
+  chose. Neither of those notices nor `import.linkedTransactionGone` is
+  raised while a delete waits on its Undo, since a notice in the Undo's place
   makes the delete real.
 
   View reads where the router stands when it is pressed. On

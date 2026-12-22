@@ -2468,16 +2468,34 @@ moves until it no longer answers `:hover`, lets go then, and stays its
 whole length after
 ([ADR 0257](ADR/0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md)).
 
+A move is not the only thing that lets such a notice go. A reader at the
+keyboard moves no pointer, and a touch or a pen can press elsewhere with
+no move first, so for as long as the pointer's moves are followed the
+document is also listened to, in the capture phase, for a `pointerdown`
+and a `keydown`. A press whose target is outside the notice lets it go,
+judged by the target and not by `:hover`; a press on the notice keeps
+it. A key lets it go unless it is a repeat of a key held down, as the
+Enter that saved the form may be, or Shift, Control, Alt or Meta alone.
+Focus is a hold of its own: a Tab onto the action lets the resting
+pointer's hold go and the focus takes the notice up at once. A hold the
+pointer took by coming over the notice is let go by neither, only by
+its leaving
+([ADR 0270](ADR/0270-a-press-elsewhere-or-a-key-lets-go-a-notice-held-where-it-opened.md)).
+
 **View reaches its row through the filters.** Pressed on `/transactions`
 under filters that hide the saved row, View used to open the form over a
 list that did not show the row. Now, when a filter is set and the filters
 are what keep the row out of the list, they are cleared, through the
 filters panel, and one notice says so and names the row: *Filters cleared
 to show {description}* (`transactions.filtersClearedToShow`, the name
-through `quotedTransactionName`). A row the filters let through, missing
+through `quotedTransactionName`). When dates are all that was set, the
+month the panel opens on among them, the notice says *Showing all dates to
+show {description}* instead (`transactions.datesWidenedToShow`): no reader
+chose that month, and *filters cleared* would name a filter they never
+set ([ADR 0271](ADR/0271-view-says-the-dates-were-widened-when-only-dates-were-set.md)). A row the filters let through, missing
 for another reason, is jumped to by its date, and nothing is cleared or
 said; nor is anything for a row already listed, with no filter set, or
-while the list's own read has failed. That notice is never raised while a
+while the list's own read has failed. Neither notice is raised while a
 delete waits on its Undo, since a notice in the Undo's place makes the
 delete real: the filters are still cleared and the row still opened, which
 the reader sees, and a transaction that is gone by then opens nothing and
@@ -5014,6 +5032,9 @@ and opened at the window's corner
   lengthens it as *Time to undo a delete* lengthens Undo. The row is in the
   list either way (ADR 0222,
   [ADR 0257](ADR/0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md)).
+  A mouse parked where the notice opens holds it past that, until the
+  mouse moves, something outside the notice is pressed, or a key is
+  ([ADR 0270](ADR/0270-a-press-elsewhere-or-a-key-lets-go-a-notice-held-where-it-opened.md)).
 - **Undo is last in the Tab order**, and under a modal dialog neither a
   pointer nor Tab reaches it; the hold keeps the delete waiting there, and
   the chord stands down too. Safari's own Cmd+Z outside a field, which

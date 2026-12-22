@@ -356,10 +356,15 @@ well, where the service used to write an empty index, read `none`, and
 let the page draw its set-up form, *Start a household*, to a member. The
 notice then says *Your households couldn't be loaded.*
 (`household.membershipsUnavailable`), with the same one button, and
-stands over a set-up the viewer had opened. A rules refusal and a
-sign-out's abort on a client that stands read `none` as before
+stands over a set-up the viewer had opened. A rules refusal that reaches
+an account still signed in reads `unavailable` as well: the rules never
+refuse an owner their own index, so it is a fault, and the service asks
+the SDK's session to tell it from a sign-out. A refusal once the account
+has gone and a sign-out's abort on a client that stands read `none` as
+before
 ([household.md](household.md#flows),
-[ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md)).
+[ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md),
+[ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
 
 The Spending Patterns tab keeps fuller sentences for a tab that failed on
 a gone client, `insights.clientGoneTitle` and `insights.clientGoneReopen`
