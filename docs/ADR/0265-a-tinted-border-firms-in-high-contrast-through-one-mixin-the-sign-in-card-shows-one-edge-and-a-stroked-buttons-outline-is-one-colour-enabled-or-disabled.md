@@ -135,6 +135,15 @@ Material override's key that names no edge's colour,
 whose name only holds the words, `--border-color-wash`, is not one either;
 and a `color-mix()` in a fill beside a tinted edge passes.
 
+*Amended by
+[0273](0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md):
+`edge-mix` also fails a Sass variable the file itself declares as a
+`color-mix()` where a border, an outline or an edge-named custom property
+uses it, and a third rule, `ring-mix`, fails a `box-shadow` layer over a
+`color-mix()` that draws a ring: no offset on either axis, a blur written
+as zero, and a spread that is written and is not zero as written. A layer
+with no spread, or a spread of zero, paints nothing and passes.*
+
 ### Where it is held
 
 `src/app/tinted-edge.spec.ts`, the describe *a tinted border*, lays each
@@ -233,6 +242,16 @@ over the gradient, an enabled stroked button beside the disabled two, the
 import review's selected and duplicate rows, and the other nine
 stylesheets' boxes.
 
+Read on 2026-12-23, out of view, on the tree at `88970142`, with high
+contrast and dark set through the services: the review's selected row
+and duplicate row, as the gap below records; and an enabled stroked
+button beside a disabled one, *Forget all* twice on `/ai` and *Sign
+Out* and *Set a PIN* beside *Reset to default* on `/settings`, every
+outline `rgb(107,114,128)` in light high contrast, 4.6:1 on the card and
+4.83:1 on white, and `rgb(143,143,143)` in dark, 5.73:1 and 5.15:1. Not
+read: the sign-in card over its gradient, the other nine stylesheets'
+boxes, and any of it with the pane in view.
+
 ## Known gaps
 
 - **The hue is lost under high contrast.** A box that was told from its
@@ -241,6 +260,12 @@ stylesheets' boxes.
   edge colour there.** Each keeps another cue: a selected row its checked
   checkbox and its own fill, a duplicate row its *Duplicate* badge and its
   own fill.
+  Read on 2026-12-23, out of view: the two edges are 1:1 against each
+  other in both high-contrast palettes, and the two fills 1.05:1 in
+  light and 1.03:1 in dark, so the fill tells little. The checked box
+  reads 5.95:1 on its row in light and 8.37:1 in dark beside an empty
+  box outlined at 8.95:1 and 11.43:1, and the word *Duplicate* 4.68:1
+  and 4.75:1 on its badge: the checkbox and the word carry it.
 - **The sign-in card's border is faint against the gradient behind it.**
   It reads 1.32 to 2.36:1 against the light gradient's three stops and
   3.39 to 4.94:1 against the dark one's. The 3:1 is against the card's
@@ -250,6 +275,20 @@ stylesheets' boxes.
   the painted mix.
 - **The contrast gate still cannot read `color-mix`.** The 3:1 is held by
   the painted cases above and not by `contrast:check`.
+- **`colors:check` did not read a tinted ring drawn by `box-shadow`**,
+  `inset 0 0 0 1px color-mix(…)`, which is an edge by another property.
+  Not listed when this record was written; #683 lists it.
+  *Closed by
+  [0273](0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md):
+  `ring-mix` fails a layer over a `color-mix()` with no offset, a blur
+  written as zero and a spread that is written and is not zero as
+  written; a layer with no spread paints no ring and passes.*
+- **Nor a Sass variable that holds a mix and is used in a border later.**
+  Not listed when this record was written; #683 lists it.
+  *Closed by
+  [0273](0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md):
+  `edge-mix` fails such a variable of the file's own in a border, an
+  outline or an edge-named custom property.*
 - **`colors:check` reads the mixin's first argument only.** A share that
   is no percentage, or a side that names no border, is the compiler's to
   refuse.

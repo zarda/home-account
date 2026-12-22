@@ -234,6 +234,16 @@ that dialog alone.
 Not read: Japanese and Traditional Chinese, 375px, a form field's suffix,
 and a build of `main` for the comparison.
 
+Read on 2026-12-23, out of view, on the tree at `88970142`: five pages at
+320, 375 and 1024px in Japanese and in Traditional Chinese, at the
+default size, at *Large* and at *Extra large*. An unsized glyph read 24,
+27.6 and 31.2px, no glyph stood outside its button, the icon buttons
+kept their boxes but for Budgets' six, and the audit's overflow and
+clipped-text probes found nothing at *Large* or *Extra large* that they
+had not found at the default size. The dashboard's stat figures stood
+inside their cells once fitted. Not read: a build of `main` for the
+comparison, a form field's suffix, and any of it with the pane in view.
+
 ## Known gaps
 
 - **Menu items and field suffixes are 7.2px wider at *Extra large*,** and
@@ -247,3 +257,7 @@ and a build of `main` for the comparison.
   en, ja and tc as the catalogs hold them.
 - **The contribution's group is read at the default text size and at
   *Extra large*,** and not at *Large*, where `15rem` is 276px.
+  Read on 2026-12-23, out of view, at *Large* in English: full with both
+  glyphs in a row of 344.8px at 1024px and of 319.8px at 375px, and
+  narrow with neither in a row of 264.8px at 320px, the group as wide as
+  its row in each. No case holds it at *Large*.

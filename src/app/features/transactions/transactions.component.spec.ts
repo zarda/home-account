@@ -742,6 +742,52 @@ describe('TransactionsComponent', () => {
       );
     }));
 
+    describe('says which it was, the dates widened or the filters cleared', () => {
+      const today = new Date();
+      const datedToday: Transaction = { ...lunch, date: Timestamp.fromDate(today) };
+      const lastMonth: TransactionFilters = {
+        startDate: new Date(today.getFullYear(), today.getMonth() - 1, 1),
+        endDate: new Date(today.getFullYear(), today.getMonth(), 0, 23, 59, 59, 999),
+      };
+      const widened = echoTranslation('transactions.datesWidenedToShow', { description: 'Lunch' });
+      const cleared = echoTranslation('transactions.filtersClearedToShow', { description: 'Lunch' });
+
+      for (const [label, filters, row, words] of [
+        ['only a month set, the row dated outside it', december, inJune, widened],
+        ['a start date alone, the row dated before it', { startDate: december.startDate }, inJune, widened],
+        ['an end date alone, the row dated after it', { endDate: new Date(2026, 0, 31) }, inJune, widened],
+        ["last month's window alone, the page left open over the 1st", lastMonth, datedToday, widened],
+        ['a month and emptied boxes beside it', { ...december, searchQuery: '', tags: [], minAmount: null as unknown as number }, inJune, widened],
+        ['a month and a type', { ...december, type: 'expense' }, inJune, cleared],
+        ['a month and a search', { ...december, searchQuery: 'lun' }, inJune, cleared],
+      ] as [string, TransactionFilters, Transaction, string][]) {
+        it(`clears the filters and says "${words}" with ${label}`, fakeAsync(() => {
+          echo();
+          transactionService.getTransactionOnce.and.resolveTo(row);
+          standingUnder(filters);
+
+          queryParams$.next({ tx: 'tx-7' });
+          tick();
+
+          expect(page.externalFilters()).toEqual({});
+          expect(notifications.info).toHaveBeenCalledOnceWith(words);
+        }));
+      }
+
+      it('names an untitled row by the words for one when the dates were widened', fakeAsync(() => {
+        echo();
+        transactionService.getTransactionOnce.and.resolveTo({ ...inJune, description: '' });
+        standingUnder(december);
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(notifications.info).toHaveBeenCalledOnceWith(
+          echoTranslation('transactions.datesWidenedToShow', { description: 'transactions.untitledRow' })
+        );
+      }));
+    });
+
     it('changes no filter and says nothing for a row already shown', fakeAsync(() => {
       windowSource.visibleWindow.set([lunch]);
       standingUnder({ type: 'expense' });
@@ -1075,6 +1121,22 @@ describe('TransactionsComponent', () => {
         tick(UNDO_WINDOW_MS);
       }));
 
+      it('widens the dates and says neither sentence in the place of the Undo', fakeAsync(() => {
+        echo();
+        transactionService.getTransactionOnce.and.resolveTo(inJune);
+        standingUnder(december);
+        void page.onDeleteTransaction(coffee, list);
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(page.externalFilters()).toEqual({});
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(notices.length).withContext('the Undo notice, the only one').toBe(1);
+
+        tick(UNDO_WINDOW_MS);
+      }));
+
       it('says the filters were cleared once the delete has been undone', fakeAsync(() => {
         standingUnder(hiding);
         void page.onDeleteTransaction(coffee, list);
@@ -1170,6 +1232,25 @@ describe('TransactionsComponent', () => {
           catalogTranslator(locale, { strict: true })
         );
         standingUnder(hiding);
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(notifications.info).toHaveBeenCalledOnceWith(words);
+      }));
+    }
+
+    for (const [locale, words] of [
+      ['en', 'Showing all dates to show Lunch'],
+      ['ja', 'Lunchを表示するため、日付の絞り込みを解除しました。'],
+      ['tc', '已取消日期範圍，以顯示「Lunch」。'],
+    ] as [SupportedLocale, string][]) {
+      it(`reads "${words}" in ${locale} when only the dates were set`, fakeAsync(() => {
+        (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(
+          catalogTranslator(locale, { strict: true })
+        );
+        transactionService.getTransactionOnce.and.resolveTo(inJune);
+        standingUnder(december);
 
         queryParams$.next({ tx: 'tx-7' });
         tick();
@@ -3104,7 +3185,7 @@ describe('TransactionsComponent, a link to its saved searches (real template and
       expect(notifications.info).toHaveBeenCalledTimes(1);
     }));
 
-    it("clears the month the panel opens on when the row is dated outside it", fakeAsync(() => {
+    it("clears the month the panel opens on when the row is dated outside it, and says the dates were widened", fakeAsync(() => {
       const transactions = TestBed.inject(TransactionService) as unknown as { getTransactionOnce: jasmine.Spy };
       const notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
       transactions.getTransactionOnce.and.resolveTo(yearsAgo);
@@ -3123,7 +3204,35 @@ describe('TransactionsComponent, a link to its saved searches (real template and
 
       expect(panel().filters).toEqual({});
       expect(windowMock.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
-      expect(notifications.info).toHaveBeenCalledTimes(1);
+      expect(notifications.info).toHaveBeenCalledOnceWith(
+        echoTranslation('transactions.datesWidenedToShow', { description: 'Lunch' })
+      );
+    }));
+
+    it('says the filters were cleared when the reader set a type beside the opening month', fakeAsync(() => {
+      const transactions = TestBed.inject(TransactionService) as unknown as { getTransactionOnce: jasmine.Spy };
+      const notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+      transactions.getTransactionOnce.and.resolveTo(yearsAgo);
+      windowMock.reset.and.callFake((filters: TransactionFilters = {}) => {
+        windowMock.visibleWindow.set(Object.keys(filters).length ? [] : [yearsAgo]);
+        return Promise.resolve();
+      });
+      open({});
+      tick();
+      panel().filters.type = 'expense';
+      panel().onFilterChange();
+      tick();
+      expect(Object.keys(panel().filters).sort()).withContext('this month and the type').toEqual(['endDate', 'startDate', 'type']);
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      fixture.detectChanges();
+      tick();
+
+      expect(panel().filters).toEqual({});
+      expect(notifications.info).toHaveBeenCalledOnceWith(
+        echoTranslation('transactions.filtersClearedToShow', { description: 'Lunch' })
+      );
     }));
 
     it('shows the cleared panel: the search box empty and no quick filter pressed', fakeAsync(() => {

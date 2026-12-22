@@ -302,6 +302,7 @@
     "added": "Added {{description}}",
     "saved": "Saved {{description}}",
     "filtersClearedToShow": "Filters cleared to show {{description}}",
+    "datesWidenedToShow": "Showing all dates to show {{description}}",
     "savedActionOpens": "{{action}} opens it.",
     "deleted": "Deleted {{description}}",
     "deletedWithUndoFor": "Deleted {{description}}. {{action}} is available for {{length}}.",

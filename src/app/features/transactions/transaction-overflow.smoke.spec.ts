@@ -83,8 +83,8 @@ describe('Transaction overflow (emulator smoke test)', () => {
     }
   }
 
-  /** Adds one expense dated now under a category of its own, and gives back its id. */
-  async function seedViewTarget(description: string): Promise<string> {
+  /** Adds one expense under a category of its own, dated now unless `date` is given, and gives back its id. */
+  async function seedViewTarget(description: string, date?: Timestamp): Promise<string> {
     const now = Timestamp.now();
     const categoryRef = await addDoc(collection(firestore, `users/${uid}/categories`), {
       userId: uid,
@@ -100,7 +100,7 @@ describe('Transaction overflow (emulator smoke test)', () => {
       userId: uid,
       type: 'expense',
       categoryId: categoryRef.id,
-      date: now,
+      date: date ?? now,
       createdAt: now,
       updatedAt: now,
       isRecurring: false,
@@ -487,6 +487,76 @@ describe('Transaction overflow (emulator smoke test)', () => {
         expect(url.startsWith('/transactions')).withContext(`still on the transactions page (${url})`).toBeTrue();
         expect(url).withContext('tx stripped from the address once consumed').not.toContain('tx=');
         expect(url).withContext('the address keeps what it held before View').toContain('showAll=true');
+      } finally {
+        opened.unsubscribe();
+        dialogs.closeAll();
+        await waitFor('the form closed', () => document.querySelector('app-transaction-form') === null, flush);
+        await new Promise(resolve => setTimeout(resolve, 500));
+        harness.fixture.destroy();
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+    },
+    SPEC_TIMEOUT
+  );
+
+  it(
+    "shows a row dated two months back when View moves to it under the month the page opens on: the row listed, one notice that says all dates are shown, not that filters were cleared, and one edit form",
+    async () => {
+      mockAuth.setMockUser(createMockUser(uid));
+      const today = new Date();
+      const id = await seedViewTarget(
+        'View target two months back',
+        Timestamp.fromDate(new Date(today.getFullYear(), today.getMonth() - 2, 15, 12))
+      );
+      const harness = await RouterTestingHarness.create();
+      const flush = (): void => {
+        harness.detectChanges();
+        TestBed.tick();
+      };
+      const dialogs = TestBed.inject(MatDialog);
+      const info = spyOn(TestBed.inject(NotificationService), 'info').and.callThrough();
+      const row = (): Element | null => document.body.querySelector(`[data-tx-id="${id}"]`);
+      const listed = (): number => document.body.querySelectorAll('[data-tx-id]').length;
+      const notices = (): string[] =>
+        Array.from(
+          document.querySelectorAll('.mat-mdc-snack-bar-container .mat-mdc-simple-snack-bar > .mat-mdc-snack-bar-label'),
+          label => label.textContent?.trim() ?? ''
+        );
+      let formsOpened = 0;
+      const opened = dialogs.afterOpened.subscribe(() => formsOpened++);
+
+      try {
+        await harness.navigateByUrl('/transactions');
+        await waitFor("this month's rows listed", () => listed() > 0, flush);
+        const settledOnTheMonth = Date.now() + 1000;
+        await waitFor('a second for a row of another month to be listed', () => Date.now() > settledOnTheMonth, flush);
+        expect(row()).withContext('the row two months back, under the month the page opens on').toBeNull();
+        expect(TestBed.inject(Router).url).withContext('the address, with no window asked of it').toBe('/transactions');
+        expect(formsOpened).withContext('forms opened before View').toBe(0);
+        expect(info).withContext('notices before View').not.toHaveBeenCalled();
+
+        await pressViewOnThePage(id);
+        await waitFor(
+          'the row listed with its edit form open',
+          () => row() !== null && document.querySelector('app-transaction-form') !== null,
+          flush
+        );
+        await TestBed.inject(CurrencyService).ensureRatesLoaded();
+        const settled = Date.now() + 1000;
+        await waitFor('a second for anything late: a second form, a second notice', () => Date.now() > settled, flush);
+
+        expect(row()).withContext('the row View named, in the list').not.toBeNull();
+        expect(info.calls.count()).withContext('info notices raised').toBe(1);
+        expect(info.calls.mostRecent().args[0]).withContext('the one notice, by its catalog key').toContain('transactions.datesWidenedToShow');
+        expect(info.calls.mostRecent().args[0]).withContext('the one notice, of filters nobody set').not.toContain('transactions.filtersClearedToShow');
+        expect(notices().length).withContext(`the notices in the page: ${JSON.stringify(notices())}`).toBe(1);
+        expect(notices()[0]).withContext('the notice in the page, by its catalog key').toContain('transactions.datesWidenedToShow');
+        expect(formsOpened).withContext('dialogs opened by View').toBe(1);
+        expect(document.querySelectorAll('app-transaction-form').length).withContext('edit forms in the page').toBe(1);
+        expect(dialogs.openDialogs.length).withContext('dialogs open').toBe(1);
+        const url = TestBed.inject(Router).url;
+        expect(url.startsWith('/transactions')).withContext(`still on the transactions page (${url})`).toBeTrue();
+        expect(url).withContext('tx stripped from the address once consumed').not.toContain('tx=');
       } finally {
         opened.unsubscribe();
         dialogs.closeAll();

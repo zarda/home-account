@@ -464,10 +464,20 @@ choice made from what the index last answered would open a setup, or ask
 for a household, behind the notice; the switcher is back once the read is
 heard. The address is kept: with nothing
 selected, `/household/<id>` is not replaced by `/household`, so *Retry*
-lands on the household asked for. A rules refusal, and an abort on a
-client that stands, are a sign-out under the listener and read as no
-household, as before
+lands on the household asked for
 ([ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md)).
+
+A rules refusal of the index is read by who it reaches. The rules give an
+owner the read of their own index always, an account being deleted
+included, so a refusal that reaches an account still signed in is a fault
+and not an answer: it is a failed read too, with the same sentence and
+*Retry*, and is not written to the console. The service asks the SDK's
+session (`AuthService.stillSignedInAs`), which a sign-out clears before
+the signals move, and asks it only for a refusal. A refusal once the
+account has gone, and an abort on a client that stands, are a sign-out
+under the listener and read as no household, as before; a sign-out does
+not show the notice
+([ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
 
 **Losing access.** A removal or a dissolve is reported only when the server
 confirms the account's own member document is gone, never from the cache,
@@ -1568,9 +1578,18 @@ the first sign.
 - **A household on show is replaced by the notice when the memberships
   read fails after it answered.** The household's own listeners are closed
   with it, where a list keeps its rows after such a failure and the shell
-  marks them old. The smoke case refuses the read by a stand-in before the
-  SDK; a failure the server itself sends was not driven
+  marks them old. The smoke case fails the read by a stand-in before the
+  SDK; an `unavailable` the server itself sends was not driven
   ([ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md)).
+  A refusal the rules send is, on another account's index
+  ([ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
+- **A refusal of the account's own member document still reads as no
+  household.** Only the memberships index asks whether the account is
+  still signed in. A member removed from a household is rightly refused
+  their member document, and telling that from a fault needs more than
+  the auth state. What Firestore reports when a token refresh fails while
+  the session stands is not known either
+  ([ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
 - **A refused action's notice still opens with *You're offline*.**
   `household.errors.offline` reads *You're offline. Household changes need
   a connection.* It is a notice raised by a press, not a line that stands

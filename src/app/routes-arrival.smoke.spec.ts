@@ -67,6 +67,7 @@ import { ANNOUNCEMENT_GAP_MS, AnnouncerService } from './core/services/announcer
 import { provideAppRouting } from './core/services/app-title.strategy';
 import { AuthService } from './core/services/auth.service';
 import { CurrencyService } from './core/services/currency.service';
+import { HouseholdService } from './core/services/household.service';
 import { InsightSnapshotService } from './core/services/insight-snapshot.service';
 import { PAGE_RELOAD } from './core/services/page-reload';
 import { NotificationService } from './core/services/notification.service';
@@ -395,6 +396,69 @@ describe('the route table: the guard on every move, titles, arrivals and section
       expect(harness!.routeNativeElement?.querySelector('app-budgets') ?? null)
         .withContext('the budgets page, drawn for a signed-out reader')
         .toBeNull();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    'never says the households could not be loaded across a sign-out on /household, through the real AuthService',
+    async () => {
+      const client = await bringOnline('household-sign-out');
+      const now = Timestamp.now();
+      await setDoc(doc(client.firestore, 'users', client.uid), {
+        email: '',
+        displayName: 'Sign-out Test',
+        createdAt: now,
+        lastLoginAt: now,
+        preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true }
+      });
+      configure(client, { realAuth: true });
+
+      const authService = TestBed.inject(AuthService);
+      await waitFor('the session to settle on the stored profile', () => !authService.isLoading() && authService.isAuthenticated());
+      const household = TestBed.inject(HouseholdService);
+      const page = await open('/household', 'app-household-setup');
+      expect(household.status()).withContext('the memberships, answered for an account in no household').toBe('none');
+
+      const asked = spyOn(authService, 'stillSignedInAs').and.callThrough();
+      const listener = household as unknown as { indexListenerFailed(error: unknown): void };
+      const ended = listener.indexListenerFailed.bind(household);
+      const failedAfterAnEnding: boolean[] = [];
+      spyOn(listener, 'indexListenerFailed').and.callFake((error: unknown) => {
+        ended(error);
+        failedAfterAnEnding.push(household.membershipsFailed());
+      });
+      let rowDrawn = false;
+      const drawn = new MutationObserver(() => {
+        rowDrawn ||= !!page.querySelector('.household-unavailable');
+      });
+      drawn.observe(page, { childList: true, subtree: true });
+
+      try {
+        await authService.signOut();
+        await waitFor('the session, ended', () => !authService.isAuthenticated() && !authService.isLoading());
+        await waitFor(
+          'the memberships of nobody, once the listeners have left the account',
+          () => household.status() === 'none' && !page.querySelector('app-loading-spinner')
+        );
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        harness!.detectChanges();
+        TestBed.tick();
+        drawn.takeRecords();
+        rowDrawn ||= !!page.querySelector('.household-unavailable');
+      } finally {
+        drawn.disconnect();
+      }
+
+      expect(failedAfterAnEnding.filter(failed => failed))
+        .withContext('memberships listeners whose ending across the sign-out read as a failed read')
+        .toEqual([]);
+      expect(asked.calls.all().filter(call => call.returnValue))
+        .withContext('answers that the account was still signed in, given once it had signed out')
+        .toEqual([]);
+      expect(household.membershipsFailed()).withContext('the memberships read, once things settle').toBeFalse();
+      expect(rowDrawn).withContext('the notice that the households could not be loaded, drawn at any moment').toBeFalse();
+      expect(page.querySelector('.household-unavailable')).withContext('the notice, once things settle').toBeNull();
     },
     CASE_TIMEOUT
   );

@@ -135,6 +135,8 @@ describe('HouseholdService', () => {
   let firestore: MockFirestoreService;
   let online: WritableSignal<boolean>;
   let user: WritableSignal<User | null>;
+  /** AuthService.stillSignedInAs: the SDK's session, which follows the signal until a case moves it apart. */
+  let stillSignedInAs: jasmine.Spy<(uid: string) => boolean>;
   let invite: jasmine.Spy;
   let consoleError: jasmine.Spy;
   let consoleWarn: jasmine.Spy;
@@ -223,6 +225,7 @@ describe('HouseholdService', () => {
   beforeEach(() => {
     online = signal(true);
     user = signal<User | null>(userFixture());
+    stillSignedInAs = jasmine.createSpy('stillSignedInAs').and.callFake((uid: string) => user()?.id === uid);
     invite = jasmine.createSpy('inviteToHousehold').and.resolveTo({ inviteId: `${HID}_sam`, mail: 'sent' });
     timeline = [];
     ledger = {
@@ -247,7 +250,7 @@ describe('HouseholdService', () => {
         { provide: FirestoreService, useClass: MockFirestoreService },
         {
           provide: AuthService,
-          useValue: { userId: computed(() => user()?.id ?? null), currentUser: user }
+          useValue: { userId: computed(() => user()?.id ?? null), currentUser: user, stillSignedInAs }
         },
         { provide: PwaService, useValue: { isOnline: online } },
         { provide: PAGE_RELOAD, useValue: null },
@@ -700,8 +703,9 @@ describe('HouseholdService', () => {
       expect(service.membershipsFailed()).toBeTrue();
     });
 
-    it('still reads as none, without a word, when the rules refuse the index listener', () => {
+    it('still reads as none, without a word, when the rules refuse the index listener of an account that has signed out', () => {
       goLive();
+      stillSignedInAs.and.returnValue(false);
       index$.error(firebaseError('permission-denied'));
 
       expect(service.status()).toBe('none');
@@ -710,7 +714,96 @@ describe('HouseholdService', () => {
       expect(own$.observed).toBeFalse();
       expect(household$.observed).toBeFalse();
       expect(service.lostAccess()).toBeFalse();
+      expect(stillSignedInAs).withContext("the SDK's session, asked for the account the listeners serve").toHaveBeenCalledOnceWith(ME);
       expectNoConsoleNoise();
+    });
+
+    it('reads as unavailable, without a word and never as none, when the rules refuse the index listener of an account still signed in', () => {
+      service.connect();
+      index$.error(firebaseError('permission-denied'));
+
+      expect(service.status()).toBe('unavailable');
+      expect(service.membershipsFailed()).toBeTrue();
+      expect(service.memberships()).toEqual([]);
+      expect(service.selectedHouseholdId()).toBeNull();
+      expect(listenedTo(`households/${HID}/members/${ME}`)).toBe(0);
+      expect(service.lostAccess()).toBeFalse();
+      expect(stillSignedInAs).withContext("the SDK's session, asked for the account the listeners serve").toHaveBeenCalledOnceWith(ME);
+      expectNoConsoleNoise();
+    });
+
+    it('keeps the answered memberships and closes the household it followed when the rules refuse the index listener of an account still signed in', () => {
+      goLive();
+      index$.error(firebaseError('permission-denied'));
+
+      expect(service.status()).toBe('unavailable');
+      expect(service.membershipsFailed()).toBeTrue();
+      expect(service.memberships().map(m => m.householdId)).toEqual([HID]);
+      expect(service.selectedHouseholdId()).toBe(HID);
+      expect(service.household()).toBeNull();
+      expect(service.members()).toEqual([]);
+      for (const subject of [own$, household$, members$]) {
+        expect(subject.observed).withContext("the followed household's listeners").toBeFalse();
+      }
+      expect(received$.observed).withContext('the invites read is its own').toBeTrue();
+      expect(service.lostAccess()).toBeFalse();
+      expectNoConsoleNoise();
+    });
+
+    it('never asks whether the account is still signed in over an index listener that failed or was aborted', () => {
+      goLive();
+      index$.error(firebaseError('unavailable'));
+      expect(stillSignedInAs).withContext('a failed read').not.toHaveBeenCalled();
+
+      index$ = new Subject();
+      own$ = new Subject();
+      household$ = new Subject();
+      members$ = new Subject();
+      service.disconnect();
+      goLive();
+      index$.error(firebaseError('aborted'));
+
+      expect(service.status()).toBe('none');
+      expect(stillSignedInAs).withContext('an abort on a client that stands').not.toHaveBeenCalled();
+    });
+
+    it('starts clean on a retry after an index read refused while signed in: the wait, then the household', () => {
+      goLive();
+      index$.error(firebaseError('permission-denied'));
+      expect(service.status()).toBe('unavailable');
+
+      index$ = new Subject();
+      own$ = new Subject();
+      household$ = new Subject();
+      members$ = new Subject();
+      service.disconnect();
+      expect(service.membershipsFailed()).toBeFalse();
+      expect(service.status()).toBe('idle');
+      service.connect();
+
+      expect(service.status()).toBe('loading');
+      expect(service.memberships()).toEqual([]);
+      index$.next([entry()]);
+      own$.next(confirmed(member()));
+      household$.next(householdDoc());
+      members$.next([member()]);
+      expect(service.status()).toBe('member');
+      expect(service.membershipsFailed()).toBeFalse();
+    });
+
+    it('starts clean for the next account after an index read refused while signed in', () => {
+      goLive();
+      index$.error(firebaseError('permission-denied'));
+      expect(service.status()).toBe('unavailable');
+
+      user.set(userFixture({ id: OTHER }));
+      TestBed.tick();
+
+      expect(service.membershipsFailed()).toBeFalse();
+      expect(service.status()).toBe('loading');
+      expect(service.memberships()).toEqual([]);
+      otherIndex$.next([]);
+      expect(service.status()).toBe('none');
     });
 
     it('still reads as none when the index listener is aborted on a client that stands, as a sign-out aborts it', () => {

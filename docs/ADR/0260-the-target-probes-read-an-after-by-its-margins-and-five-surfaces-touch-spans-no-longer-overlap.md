@@ -244,6 +244,12 @@ Not read in a browser: the review card's `.extra-remove`; the tag chips at
 - **Two rows on the dashboard read under 24px**, a date-range toggle and
   the recent rows' `.row-category` beside `.row-head.row-activate`, at 375
   and 1440. They are older than this change.
+  *Closed by
+  [0273](0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md):
+  a strip that scrolls stands 24px or more. That record read the two rows
+  again and found both to be recent rows' strips, 21px tall; the
+  date-range toggle was never under 24px. Its button stood 39px wide at
+  375, 1px under the 40px floor, and is held to 40px there too.*
 - **A candidate was seen and not read:** at 320 on `/transactions`, a
   quick-filter button, `button.quick-btn.custom-btn`, listed under the
   filter toggle at 40 by 30, as if the quick-filter row scrolled under

@@ -5,7 +5,9 @@ import { PALETTES, componentRules, inPalette, provideNoMotion, selectorsOf, toke
 import { withAppCascade } from './core/services/testing/app-cascade';
 import { AboutComponent } from './features/about/about.component';
 import { ImportHistoryComponent } from './features/ai/import/import-history/import-history.component';
+import { ImportWizardComponent } from './features/ai/import/import-wizard/import-wizard.component';
 import { TransactionPreviewTableComponent } from './features/ai/import/transaction-preview-table/transaction-preview-table.component';
+import { AppLockComponent } from './features/auth/app-lock/app-lock.component';
 import { LoginComponent } from './features/auth/login/login.component';
 import { BudgetOverviewComponent } from './features/budgets/budget-overview/budget-overview.component';
 import { BudgetProgressCardComponent } from './features/budgets/budget-progress-card/budget-progress-card.component';
@@ -161,6 +163,8 @@ const DRAWN_CARDS: readonly (readonly [Type<unknown>, string])[] = [
   [ReportsComponent, 'reports-tabs'],
   [TransactionListComponent, 'desktop-view'],
   [TransactionFiltersComponent, 'filters-container'],
+  [AppLockComponent, 'lock-card'],
+  [ImportWizardComponent, 'summary-card'],
 ];
 
 describe('one corner for every card', () => {

@@ -356,10 +356,15 @@ well, where the service used to write an empty index, read `none`, and
 let the page draw its set-up form, *Start a household*, to a member. The
 notice then says *Your households couldn't be loaded.*
 (`household.membershipsUnavailable`), with the same one button, and
-stands over a set-up the viewer had opened. A rules refusal and a
-sign-out's abort on a client that stands read `none` as before
+stands over a set-up the viewer had opened. A rules refusal that reaches
+an account still signed in reads `unavailable` as well: the rules never
+refuse an owner their own index, so it is a fault, and the service asks
+the SDK's session to tell it from a sign-out. A refusal once the account
+has gone and a sign-out's abort on a client that stands read `none` as
+before
 ([household.md](household.md#flows),
-[ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md)).
+[ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md),
+[ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
 
 The Spending Patterns tab keeps fuller sentences for a tab that failed on
 a gone client, `insights.clientGoneTitle` and `insights.clientGoneReopen`
@@ -657,7 +662,7 @@ read, and is then described by `settings.deleteAllHouseholdOnly`
 | `src/app/shared/layout/stale-line/stale-line.component.spec.ts`, `main-layout.component.spec.ts` (*the stale line*) | the line's words, button, busy cue, bound, silence offline, reload, focus and layout, and its place in the shell |
 | the four services' specs, *a listener that stops* | `lastStopFailed` read inside the subscriber's own `complete` |
 | `src/app/core/services/firestore.service.spec.ts`, *clientGone* | both signs of a shutdown, a read ended at once on a client known gone, and `getPage` and `countDocuments` refusing there without setting the flag |
-| `src/app/failed-reads.smoke.spec.ts` | on the emulators, eight cases: on a terminated client Budgets, Goals, the dashboard and `/transactions` show their failed state with *Reload page* and no *Retry*; a budgets listener failed after it answered keeps its rows under the shell's line and a *Refresh* brings a budget added since; Forecast and Monthly's comparison over a failed first read, then *Retry*; a read the rules refuse leaves the page on its empty state |
+| `src/app/failed-reads.smoke.spec.ts` | on the emulators, eleven cases: on a terminated client Budgets, Goals, the dashboard and `/transactions` show their failed state with *Reload page* and no *Retry*; a budgets listener failed after it answered keeps its rows under the shell's line and a *Refresh* brings a budget added since; Forecast and Monthly's comparison over a failed first read, then *Retry*; a read the rules refuse leaves the budgets page on its empty state; `/household`'s memberships read failed, on a client that shut down, and refused by the rules for an account the auth double says is signed in, each showing the notice |
 | `src/app/page-states.smoke.spec.ts` | on the emulators, a new account: none yet on `/transactions` before a row and after its delete is past Undo; `/data`'s actions and Reports' *Export* held at zero and offered above it; a budget saved with the network disabled waits, closes with its notice and is stored once the network returns; offline, the shell's line holds `shell.offline` on `/budgets` and `shell.offlineNoSave` on `/household` |
 | `src/app/shared/components/empty-state/empty-state-titles.spec.ts` | sentence-case titles in en, a title in ja and tc, a terminal mark on every sentence in three languages |
 | `src/app/shared/layout/offline-line/offline-line.component.spec.ts`, `main-layout.component.spec.ts`, `app.smoke.spec.ts` | the offline line, its words by route, its place in the shell, and both lines' empty regions on every route the walk opens |

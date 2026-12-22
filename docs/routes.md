@@ -213,9 +213,13 @@ scrolled since the navigation ended, by a `wheel` or a `touchmove` on the
 document. A scroll by a key in that one render is not heard, and is
 undone. A hand-off to the wizard already open at `/import/file` is a
 navigation too (`onSameUrlNavigation: 'reload'`), and the wizard puts the
-scroller at its top itself once the review step has opened
+scroller at its top itself once the review step has opened. The wizard
+takes a result only from a navigation whose trigger is `'imperative'`,
+as both doors' are: a Back, a Forward or a change of the hash that ends
+on the page carries its entry's state and hands nothing over
 ([ADR 0263](ADR/0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md),
-[ADR 0262](ADR/0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md)).
+[ADR 0262](ADR/0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md),
+[ADR 0272](ADR/0272-the-wizards-own-run-ends-a-hand-off-and-only-an-imperative-navigation-hands-one-over.md)).
 `header.component.spec.ts` holds it under *the scroll reset of a
 navigation that ended (#602)*, and `routes-arrival.smoke.spec.ts` on the
 emulators.
@@ -349,7 +353,15 @@ dashboard follows either while open and strips both.
   are what hide it, they are cleared through the filters panel, one notice
   names the row they were cleared for (`transactions.filtersClearedToShow`,
   *Filters cleared to show {description}*), and the row is landed on after
-  the reset the panel's emission causes, with no second clear. A row the
+  the reset the panel's emission causes, with no second clear. The notice
+  has a second sentence for a set that holds dates and nothing else, a
+  start, an end or both: `transactions.datesWidenedToShow`, *Showing all
+  dates to show {description}*. The panel opens on this month, which it
+  wrote and no reader chose, and nothing in the set says who wrote a date,
+  so the test is dates alone (`onlyDatesSet`), read before the clear, and
+  a range the reader picked with nothing beside it reads the same words
+  ([ADR 0271](ADR/0271-view-says-the-dates-were-widened-when-only-dates-were-set.md)).
+  A row the
   filters let through is missing for another reason, such as a day with
   more rows than the window holds: its date is jumped to, and nothing is
   cleared or said. Nor is anything while the refresh or the jump has failed,
@@ -357,8 +369,8 @@ dashboard follows either while open and strips both.
   the cleared filters waits for a set with no filter in it; any other set
   that reaches the page first means the filters have been changed since,
   and the id is let go, so no form opens later under filters the reader
-  chose. Neither that notice nor `import.linkedTransactionGone` is raised
-  while a delete waits on its Undo, since a notice in the Undo's place
+  chose. Neither of those notices nor `import.linkedTransactionGone` is
+  raised while a delete waits on its Undo, since a notice in the Undo's place
   makes the delete real.
 
   View reads where the router stands when it is pressed. On
@@ -434,6 +446,7 @@ history or reaches a reload
   Chinese, one case a language, each signing in on `/login`, *See all*
   pressed with motion on, and the six section links with Back.
   `transaction-overflow.smoke.spec.ts` makes View's move on `/transactions`
-  under a filter that hides the row, and goes Back once. `app.smoke.spec.ts` walks the routes and checks
+  under a filter that hides the row and under the month the page opens on,
+  and goes Back once. `app.smoke.spec.ts` walks the routes and checks
   `page_title` on each.
 - Journeys 148 to 151 in [e2e.md](e2e.md).

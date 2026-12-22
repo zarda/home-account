@@ -61,6 +61,21 @@ export function buildTransactionWhere(
   return whereConditions.length > 0 ? whereConditions : undefined;
 }
 
+/**
+ * Whether dates are all that `filters` sets: a start, an end or both, and no other key with anything
+ * in it. A key holding nothing (null, an empty search, an empty tag list) is not set, as the
+ * transactions page reads it when it asks whether any filter is set; a zero amount is set. The
+ * filters panel opens on this month, which it wrote and no reader chose, so a set of dates alone is
+ * what the page tells apart from a filter when it says what it dropped to reach a row. The window is
+ * not compared with today's month: a page left open over the 1st still holds last month's.
+ */
+export function onlyDatesSet(filters: TransactionFilters): boolean {
+  const set = Object.entries(filters)
+    .filter(([, value]) => value != null && value !== '' && !(Array.isArray(value) && value.length === 0))
+    .map(([key]) => key);
+  return set.length > 0 && set.every(key => key === 'startDate' || key === 'endDate');
+}
+
 type WhereClause = NonNullable<QueryOptions['where']>[number];
 
 /**

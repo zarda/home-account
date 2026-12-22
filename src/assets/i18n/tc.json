@@ -293,6 +293,7 @@
     "added": "已新增{{description}}。",
     "saved": "已儲存{{description}}。",
     "filtersClearedToShow": "已清除篩選條件，以顯示{{description}}。",
+    "datesWidenedToShow": "已取消日期範圍，以顯示{{description}}。",
     "savedActionOpens": "按「{{action}}」即可開啟。",
     "deleted": "已刪除{{description}}。",
     "deletedWithUndoFor": "已刪除{{description}}。{{length}}內仍可按「{{action}}」取消刪除。",

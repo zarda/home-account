@@ -4571,6 +4571,117 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   );
 
   it(
+    "a CSV the wizard reads itself after a camera hand-off confirms under the CSV's name and size, with the hand-off's row left out of the ledger and the record",
+    async () => {
+      stubReceiptSeams();
+      (TestBed.inject(CloudLLMProviderService) as jasmine.SpyObj<CloudLLMProviderService>)
+        .hasAnyCloudProvider.and.returnValue(false);
+
+      const handedOver: ImportResult = {
+        source: 'image',
+        fileType: 'receipt_image',
+        fileName: 'handed-scan.png',
+        fileSize: 3,
+        confidence: 0.9,
+        warnings: [],
+        duplicates: [],
+        sourceFiles: [new File([new Uint8Array([1, 2, 3])], 'handed-scan.png', { type: 'image/png' })],
+        transactions: [
+          {
+            id: 'import_1',
+            description: 'Smoke handed-over receipt',
+            amount: 12.5,
+            currency: 'USD',
+            date: new Date(),
+            type: 'expense',
+            suggestedCategoryId: 'other_expense',
+            categoryConfidence: 0.9,
+            isDuplicate: false,
+            selected: true,
+            imageMetadata: { imageIndex: 0, imageId: 'image_0', confidenceScore: 0.9, receiptId: 0 }
+          }
+        ],
+        multiImageMetadata: { totalImages: 1 }
+      };
+      const csv = new File(
+        [
+          'Date,Description,Amount,Type\n' +
+            '2026-10-30,Smoke after hand-off row one,4321,expense\n' +
+            '2026-10-31,Smoke after hand-off row two,8765,expense\n'
+        ],
+        'smoke-after-hand-off.csv',
+        { type: 'text/csv' }
+      );
+
+      const router = TestBed.inject(Router);
+      router.resetConfig([{ path: 'import/file', component: ImportWizardComponent }]);
+      const harness = await RouterTestingHarness.create();
+      const held = (): string[] =>
+        ((harness.routeDebugElement?.componentInstance as ImportWizardComponent | undefined)
+          ?.extractedTransactions() ?? []).map(row => row.description);
+      const settle = async (label: string, predicate: () => boolean): Promise<void> => {
+        const deadline = Date.now() + 10000;
+        while (!predicate()) {
+          if (Date.now() > deadline) {
+            throw new Error(`the wizard never reached: ${label}; it holds ${JSON.stringify(held())}`);
+          }
+          await new Promise(resolve => setTimeout(resolve, 50));
+          harness.detectChanges();
+        }
+        harness.detectChanges();
+      };
+      const before = new Set(
+        (await getDocs(collection(firestore, `users/${uid}/transactions`))).docs.map(d => d.id)
+      );
+
+      history.replaceState(
+        { importResult: handedOver, fromCamera: true, door: 'camera', multiImage: false },
+        ''
+      );
+      await harness.navigateByUrl('/import/file');
+      const wizard: ImportWizardComponent = harness.routeDebugElement?.componentInstance;
+      expect(wizard).toEqual(jasmine.any(ImportWizardComponent));
+      await settle("the hand-off's review", () => held().length === 1);
+      expect(held()).withContext('the review the hand-off opened on').toEqual(['Smoke handed-over receipt']);
+      expect(wizard.stepper.selectedIndex).toBe(2);
+      spyOn(router, 'navigate').and.resolveTo(true);
+
+      wizard.onFilesSelected([csv]);
+      await wizard.processFiles();
+      await settle("the CSV's two rows alone", () => held().length === 2);
+      expect(held().sort())
+        .withContext("the rows the wizard holds after its own run, the hand-off's gone")
+        .toEqual(['Smoke after hand-off row one', 'Smoke after hand-off row two']);
+      wizard.stepper.selectedIndex = 2;
+      await settle('the categories', () => TestBed.inject(CategoryService).categories().length > 0);
+
+      await wizard.confirmImport();
+
+      const after = await getDocs(collection(firestore, `users/${uid}/transactions`));
+      const landed = after.docs.filter(d => !before.has(d.id));
+      expect(landed.map(d => d.data()['description'] as string).sort())
+        .withContext('what reached the ledger')
+        .toEqual(['Smoke after hand-off row one', 'Smoke after hand-off row two']);
+      const record = await recordOf(landed.map(d => d.id));
+      expect(record).withContext('the import record of the rows that landed').toBeDefined();
+      expect(record?.fileName).withContext("the record's name, the CSV's and not the hand-off's").toBe('smoke-after-hand-off.csv');
+      expect(record?.fileSize).withContext("the record's size, the CSV's and not the hand-off's 3 bytes").toBe(csv.size);
+      expect(record?.successCount).toBe(2);
+      const records = await getDocs(collection(firestore, `users/${uid}/imports`));
+      expect(records.docs.filter(d => d.data()['fileName'] === 'handed-scan.png').length)
+        .withContext("records under the hand-off's name")
+        .toBe(0);
+
+      TestBed.inject(MatSnackBar).dismiss();
+      history.replaceState({}, '');
+      harness.fixture.destroy();
+      await new Promise(resolve => setTimeout(resolve, 300));
+      document.querySelector('.cdk-overlay-container')?.remove();
+    },
+    30000
+  );
+
+  it(
     "says a lost share and takes the worker's flags off the URL",
     async () => {
       stubReceiptSeams();

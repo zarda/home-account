@@ -226,6 +226,14 @@ tooltip afterwards. Neither journey was read a second time after the
 review's fixes: no commit after the first reading touched the production
 code they read.
 
+Read on 2026-12-23, out of view, on the tree at `88970142`: the member's
+*Remove …* title, as the gap below records; and, after the header had
+left and come back by a slide that ended, a real Tab onto *Toggle
+sidebar*, *Command Palette* and *Smart Search* opened each one's tooltip
+8px under its button. Not read: a tooltip opened by a hover, the pane's
+phone emulation being a touch device where Material binds no mouse; one
+opened after a cancelled return; and any of it with the pane in view.
+
 ## Known gaps
 
 - **A cancel caused by the header leaving layout mid-slide was not
@@ -242,4 +250,8 @@ code they read.
 - **The title's case reads one caller's sentence**, *Remove {{name}}?*, in
   English. The two *Delete {{name}}?* callers are held to handing the name
   on whole.
+  Read on 2026-12-23, out of view: *Remove Sam Lee?* in the app's own
+  dialog at 320px, on one line inside the pane, and on two at text size
+  1.3; the seed's name is short, so a long member's name there is still
+  the spec's.
 - **Not heard on a screen reader**: the button with no `aria-expanded`.

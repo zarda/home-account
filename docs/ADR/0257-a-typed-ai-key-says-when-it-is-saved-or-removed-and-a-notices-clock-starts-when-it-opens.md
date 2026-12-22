@@ -108,6 +108,18 @@ each `pointermove` on the document asks `:hover` again and lets the notice
 go once it no longer answers. The listener runs outside Angular, as the
 clock does.
 
+*Amended by
+[0270](0270-a-press-elsewhere-or-a-key-lets-go-a-notice-held-where-it-opened.md):
+the premise above and in the Context, that a pointer already over the
+place fires no `pointerenter`, does not hold. The browser sends the
+notice one by itself, with no `pointermove`, as layout puts the notice
+under the pointer or most of a second later. The service now knows
+whether the pointer has moved since the notice was raised: a
+`pointerenter` before any move takes this same hold and is followed the
+same way, and only one that follows a move ends the following. `:hover`
+is still asked once as the notice opens, for when no such event has
+come. A press elsewhere or a key also lets this hold go.*
+
 A notice with no length, the Undo, is asked nothing and held by nothing
 new.
 
@@ -204,6 +216,11 @@ finger's tap was not read.
   reader who works by keyboard with the pointer resting at the foot of the
   page sees each one stay until the mouse is moved or another notice takes
   its place.
+  *Closed by
+  [0270](0270-a-press-elsewhere-or-a-key-lets-go-a-notice-held-where-it-opened.md):
+  a key, or a press outside the notice, lets it go, and it leaves after
+  its whole length. A mouse parked there with nothing pressed still holds
+  it, by decision.*
 - **`:hover` and `(hover: hover)` are stubbed in the specs.** The spec
   answers both by hand; what a real pointer and a real touch screen report
   is read only in journey 191.

@@ -118,9 +118,11 @@ that sheet, scoped as the renderer scopes it. The card cases use
   it*. The template's half was added after the review (`5e851472`):
   without it an entry for a class no template writes passed, having no
   radius to declare.
-- Fourteen cases, one a class, of the form *draws app-settings's
+- Sixteen cases, one a class, of the form *draws app-settings's
   .user-card at --radius-card*: the stylesheet names the class and
-  declares `var(--radius-card)` for it and nothing else.
+  declares `var(--radius-card)` for it and nothing else. Fourteen came
+  with the decision; the lock card's and the import summary's were added
+  on 2026-12-23 (`a1c643a9`).
 - *keeps the sign-in card at its own 24px* and *keeps the import review's
   row panel, a box inside a dialog, at 12px*.
 
@@ -163,6 +165,13 @@ all four corners*.
 - **`.mobile-list` took the token in a later commit** (`b34db538`), with
   the stroked outline's fix. It drew `--radius-lg`, the same 16px, so
   nothing moved on the page.
+- **The lock card and the import summary's cards took the token two days
+  later** (`eca38897`). The lock page's `.lock-card` and the import
+  wizard's `.summary-card` are `div`s a page draws as a card, on the
+  page's own ground and inside no card or dialog, and the list above
+  missed them: each declared `--radius-lg`, the same 16px, so nothing
+  moved on the page. Both are cards as the others are, and stand in
+  `DRAWN_CARDS` with them (`a1c643a9`).
 - **The insight card's stat card moved from 16px to 12px.** The plan
   listed nested cards to be given an explicit 12px; the code does it with
   one `:host-context` rule in the stat card's own stylesheet, which covers
@@ -180,6 +189,17 @@ card read 12px, and the sign-in card 24px in the four palettes. Not read:
 375 and 1440px, dark on most pages, the household set-up card and the
 not-loaded note, the lock card and the import wizard's summary card.
 
+Read on 2026-12-23, out of view, on the tree at `88970142`: the same
+cards at 375 and at 1440px in light and at 1024px in dark, 16px each,
+`.mobile-list` with them at 375px and the stat card inside an insight
+card 12px; the sign-in card 24px at 375 and 1440px in light and in dark;
+the two household set-up cards, the lock card and the wizard's four
+summary cards 16px, and the review's row panel 12px. The lock card and
+the summary cards declared `--radius-lg` then, which is the token's
+value today, and not `--radius-card`; both take the token since
+`eca38897` (see the departures above). Not read: the not-loaded note,
+and any of it with the pane in view.
+
 ## Known gaps
 
 - **Reports' cards are as round as the card they stand in.** The chart,
@@ -189,6 +209,9 @@ not-loaded note, the lock card and the import wizard's summary card.
   Reports' stat cards draw 16px inside it.
 - **`.mobile-list` is in no list of the spec.** It declares the token; no
   case holds it there.
+  Read on 2026-12-23, out of view: 16px on its four corners on
+  `/transactions` at 375px, in journey 197's further reading. It is
+  still in no list of the spec.
 - **The spec's two lists are written by hand.** A new card's class has to
   be added to one of them to be held.
 - **`.select-bar.selecting` on Transactions draws `--radius-lg`.** It is a

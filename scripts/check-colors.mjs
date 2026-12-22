@@ -46,7 +46,14 @@
  *     src/theme/_tinted-edge.scss, which firms it under high contrast, and
  *     the mixin's hue is held to the same rule as a written operand, a
  *     declared var() or `currentColor`, since the mix it writes is outside
- *     what this scans.
+ *     what this scans. Two more doors to the same edge are held shut: a
+ *     Sass variable the file itself declares as a `color-mix()` fails where
+ *     a border or an outline uses it, and a `box-shadow` layer over a
+ *     `color-mix()` fails when it draws a ring, with no offset, a blur
+ *     written as zero and a spread that is written and is not zero. A shadow
+ *     that is offset or blurred passes, as does one whose offset or blur is
+ *     a `var()` or a `calc()`, and one with no spread or a spread written as
+ *     zero, which paints nothing.
  *   - **Bound colours (#461).** A binding to any colour property —
  *     `[style.color]`, `[style.background]`, `[style.border]`,
  *     `[style.borderTopColor]`, `[style.outline-color]`, `[style.fill]`,
@@ -944,6 +951,100 @@ function edgeMixHits(value, offset, found) {
   return hits;
 }
 
+/** A shadow drawn around or inside a box, prefixed or not. */
+const RING_PROPERTY = /^(?:-webkit-)?box-shadow$/i;
+
+/** A length that is zero as written, with any unit or none. */
+const ZERO_LENGTH = /^[+-]?(?:0+(?:\.0*)?|0*\.0+)[a-z%]*$/i;
+
+/** A value cut at its top-level whitespace, so a `calc(1px + 2px)` stays one word. */
+function topLevelWords(text) {
+  const words = [];
+  let depth = 0;
+  let from = 0;
+  for (let i = 0; i <= text.length; i += 1) {
+    const c = text[i];
+    if (c === '(') depth += 1;
+    else if (c === ')') depth -= 1;
+    else if (c === undefined || (depth === 0 && /\s/.test(c))) {
+      if (i > from) words.push(text.slice(from, i));
+      from = i + 1;
+    }
+  }
+  return words;
+}
+
+/**
+ * The `color-mix()` of each `box-shadow` layer that draws a ring: no offset
+ * on either axis, a blur written as zero and a spread that is written and
+ * is not zero, so all the layer paints is its spread, a line around the box
+ * or inside it. That is a tinted edge by another property, and it thins
+ * under high contrast as a tinted border does. A layer whose spread is not
+ * written, or is written as zero, paints nothing (the rest state of a pulse
+ * or a transition) and passes. A length written as a `var()` or a `calc()`
+ * cannot be read here, so a layer that has one where an offset or the blur
+ * stands passes, as does a shadow that is offset or blurred; one that has it
+ * where the spread stands is taken for a ring.
+ */
+function ringMixHits(value, offset, found) {
+  const hits = [];
+  let from = 0;
+  for (const layer of topLevelArguments(value)) {
+    const layerStart = from;
+    from += layer.length + 1;
+    const mix = /color-mix\(/i.exec(layer);
+    if (!mix) continue;
+    const end = closeParen(layer, mix.index + mix[0].length - 1);
+    const start = offset + layerStart + mix.index;
+    if (found.some((hit) => start >= hit.start && start < hit.end)) continue;
+    const lengths = topLevelWords(`${layer.slice(0, mix.index)} ${layer.slice(end)}`).filter(
+      (word) => !/^inset$/i.test(word) && !/^[!#]/.test(word)
+    );
+    const [x, y, blur, spread] = lengths;
+    if (x === undefined || y === undefined) continue;
+    if (!ZERO_LENGTH.test(x) || !ZERO_LENGTH.test(y)) continue;
+    if (blur !== undefined && !ZERO_LENGTH.test(blur)) continue;
+    if (spread === undefined || ZERO_LENGTH.test(spread)) continue;
+    hits.push({ start, end: offset + layerStart + end, token: normalise(layer.slice(mix.index, end)), rule: 'ring-mix' });
+  }
+  return hits;
+}
+
+/** A Sass variable's name as Sass compares it: a `_` and a `-` are one character. */
+const sassName = (name) => name.replace(/_/g, '-');
+
+/**
+ * The Sass variables a stylesheet declares with a `color-mix()` in their
+ * value, wherever in the file and at whatever depth.
+ */
+function mixVariables(list) {
+  const names = new Set();
+  for (const statement of list) {
+    if (statement.terminator === '{') continue;
+    const declaration = statement.text.match(/^\$([\w-]+)\s*:/);
+    if (declaration && /color-mix\(/i.test(statement.text.slice(declaration[0].length))) {
+      names.add(sassName(declaration[1]));
+    }
+  }
+  return names;
+}
+
+/**
+ * Each use, in a border's or an outline's value, of a variable the same file
+ * declares as a `color-mix()`: the mix reaches the edge all the same, one
+ * line removed. A variable of another module (`theme.$edge`) is not read.
+ */
+function edgeVariableHits(value, offset, variables) {
+  if (variables.size === 0) return [];
+  const hits = [];
+  for (const use of value.matchAll(/(?<![\w.-])\$([\w-]+)/g)) {
+    if (!variables.has(sassName(use[1]))) continue;
+    const start = offset + use.index;
+    hits.push({ start, end: start + use[0].length, token: use[0], rule: 'edge-mix' });
+  }
+  return hits;
+}
+
 /**
  * Each `color-mix()` an include hands to a key that names an edge's colour,
  * as `mat.button-overrides((outlined-outline-color: …))` does: Material
@@ -1044,8 +1145,10 @@ function stylesheetHits(source, { global, declared }) {
   const forcedBlocks = new Set();
   const byBlock = new Map();
   const hits = [];
+  const list = statements(masked);
+  const variables = mixVariables(list);
 
-  for (const statement of statements(masked)) {
+  for (const statement of list) {
     if (statement.terminator === '{') {
       if (forcedBlocks.has(statement.block) || /^@media[^{]*forced-colors/.test(statement.text)) {
         forcedBlocks.add(statement.opens);
@@ -1078,6 +1181,10 @@ function stylesheetHits(source, { global, declared }) {
       found.push(...valueHits(value, statement.start + colon + 1, { declared, named, forced }));
       if (EDGE_PROPERTY.test(property) || EDGE_TOKEN.test(property)) {
         found.push(...edgeMixHits(value, statement.start + colon + 1, found));
+        found.push(...edgeVariableHits(value, statement.start + colon + 1, variables));
+      }
+      if (RING_PROPERTY.test(property)) {
+        found.push(...ringMixHits(value, statement.start + colon + 1, found));
       }
       if (/^--(?:mat|mdc)-/.test(property)) {
         for (const hit of found) if (hit.rule === 'literal') hit.rule = 'material-token';
@@ -1638,6 +1745,8 @@ const ADVICE = {
   'color-mix': 'every color-mix() operand must be a declared var(), transparent or currentColor',
   'edge-mix':
     "a tinted border reads under 3:1 in high contrast — write it with the tinted-edge mixin (@use 'tinted-edge'), which firms it there",
+  'ring-mix':
+    "a tinted ring reads under 3:1 in high contrast, as a tinted border does — draw the edge as a border with the tinted-edge mixin (@use 'tinted-edge'), which firms it there",
   'tinted-edge-hue': 'the tinted-edge mixin mixes a declared var() with no fallback, or currentColor',
   binding:
     "a bound colour bypasses every stylesheet — draw a category colour through the chip, or end the binding in | categoryGlyph:'<surface>' or | readableOn",
@@ -1972,6 +2081,81 @@ function selfTest() {
     ['edge-mix', 'edge-mix']
   );
   check(
+    'a ring drawn by an inset box-shadow over a color-mix()',
+    kept('scss', '.a { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 30%, transparent); }').map((hit) => [hit.rule, hit.token]),
+    [['ring-mix', 'color-mix(in srgb, var(--color-primary) 30%, transparent)']]
+  );
+  check(
+    'a ring drawn by an outer box-shadow over a color-mix()',
+    rules('scss', '.a { box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 30%, transparent); }'),
+    ['ring-mix']
+  );
+  check(
+    'a ring whose inset trails its colour',
+    rules('scss', '.a { box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 30%, transparent) inset; }'),
+    ['ring-mix']
+  );
+  check(
+    'a ring whose colour leads, and one whose zeros carry units',
+    rules(
+      'scss',
+      '.a {\n  box-shadow: color-mix(in srgb, currentColor 30%, transparent) 0 0 0 1px;\n  -webkit-box-shadow: 0px 0rem 0.0px 2px color-mix(in srgb, var(--color-primary) 30%, transparent) !important;\n}'
+    ),
+    ['ring-mix', 'ring-mix']
+  );
+  check(
+    'a ring among the layers of a box-shadow is the one layer that fails',
+    kept(
+      'scss',
+      '.a { box-shadow: 0 4px 12px color-mix(in srgb, var(--color-primary) 20%, transparent), 0 0 0 1px color-mix(in srgb, var(--color-error) 40%, transparent), inset 0 1px 0 var(--border-primary); }'
+    ).map((hit) => [hit.rule, hit.token]),
+    [['ring-mix', 'color-mix(in srgb, var(--color-error) 40%, transparent)']]
+  );
+  check(
+    'a ring in a box-shadow written over several lines, at the line of its mix',
+    review(
+      'scss',
+      '.a {\n  box-shadow:\n    0 1px 3px color-mix(in srgb, var(--color-primary) 20%, transparent),\n    inset 0 0 0 1px\n      color-mix(in srgb, var(--color-primary) 40%, transparent);\n}',
+      { declared }
+    ).kept.map((hit) => [hit.line, hit.rule]),
+    [[5, 'ring-mix']]
+  );
+  check(
+    'a ring whose spread is a var(), its offsets and blur zero',
+    rules('scss', '.a { box-shadow: 0 0 0 var(--ring-width) color-mix(in srgb, var(--color-primary) 30%, transparent); }'),
+    ['ring-mix']
+  );
+  check(
+    'a ring drawn by a box-shadow in inline styles',
+    rules('ts', '@Component({ styles: `.a { box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 30%, transparent); }` })\nclass A {}'),
+    ['ring-mix']
+  );
+  check(
+    'a ring whose mix is already flagged is still one hit',
+    rules('scss', '.a { box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-warn) 30%, transparent); }'),
+    ['color-mix']
+  );
+  check(
+    "a border given a variable the file declares as a color-mix()",
+    kept(
+      'scss',
+      '$edge: color-mix(in srgb, var(--color-primary) 30%, transparent);\n.a { border: 1px solid $edge; }'
+    ).map((hit) => [hit.rule, hit.token]),
+    [['edge-mix', '$edge']]
+  );
+  check(
+    "a mix's variable in an outline, an edge's custom property and an interpolation, declared after its use and spelled with an underscore",
+    kept(
+      'scss',
+      '.a {\n  outline-color: $soft_edge;\n  --mat-button-outlined-outline-color: #{$soft-edge};\n  border-block-end: 2px solid $soft-edge;\n}\n$soft-edge: color-mix(in srgb, currentColor 40%, transparent) !default;'
+    ).map((hit) => [hit.line, hit.rule, hit.token]),
+    [
+      [2, 'edge-mix', '$soft_edge'],
+      [3, 'edge-mix', '$soft-edge'],
+      [4, 'edge-mix', '$soft-edge'],
+    ]
+  );
+  check(
     'a tinted-edge include over an undeclared token, which would paint currentColor',
     kept('scss', '.a { @include edge.tinted-edge(var(--color-warn), 30%); }').map((hit) => [hit.rule, hit.token]),
     [['tinted-edge-hue', 'var(--color-warn)']]
@@ -2110,6 +2294,64 @@ function selfTest() {
   check(
     'a color-mix() in a fill beside a tinted edge',
     scss('.a {\n  @include edge.tinted-edge(var(--color-error), 30%);\n  background: color-mix(in srgb, var(--color-error) 8%, var(--surface-card));\n}'),
+    []
+  );
+  check(
+    'a blurred box-shadow over a color-mix()',
+    scss('.a { box-shadow: 0 4px 12px color-mix(in srgb, var(--color-primary) 20%, transparent); }'),
+    []
+  );
+  check(
+    'a glow, which has a blur and no offset',
+    scss('.a { box-shadow: 0 0 8px color-mix(in srgb, var(--color-primary) 40%, transparent), inset 0 0 6px 1px color-mix(in srgb, var(--color-primary) 20%, transparent); }'),
+    []
+  );
+  check(
+    'a blur or an offset that only ends in a zero',
+    scss('.a { box-shadow: 0 0 1.0px color-mix(in srgb, var(--color-primary) 40%, transparent), 0 10px 0 color-mix(in srgb, var(--color-primary) 40%, transparent), 0 0 0.50px 1px color-mix(in srgb, var(--color-primary) 40%, transparent); }'),
+    []
+  );
+  check(
+    'a hard offset shadow over a color-mix()',
+    scss('.a { box-shadow: 2px 2px 0 color-mix(in srgb, var(--color-primary) 30%, transparent), inset 0 -1px 0 0 color-mix(in srgb, var(--color-primary) 30%, transparent); }'),
+    []
+  );
+  check(
+    'a shadow whose spread is not written, with or without its blur, which paints nothing',
+    scss(
+      '.a {\n  box-shadow: 0 0 color-mix(in srgb, var(--color-primary) 30%, transparent);\n  box-shadow: 0 0 0 color-mix(in srgb, var(--color-primary) 30%, transparent);\n  box-shadow: color-mix(in srgb, currentColor 30%, transparent) 0 0 0 inset;\n}'
+    ),
+    []
+  );
+  check(
+    'a shadow whose spread is written as zero, with a unit or without, which paints nothing',
+    scss(
+      '.a {\n  box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 30%, transparent);\n  -webkit-box-shadow: inset 0 0 0 0px color-mix(in srgb, var(--color-primary) 30%, transparent) !important;\n  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-primary) 20%, transparent), 0 0 0 0.0rem color-mix(in srgb, var(--color-primary) 40%, transparent);\n}'
+    ),
+    []
+  );
+  check(
+    'a box-shadow whose blur or offset is a var() or a calc(), which nothing here can read',
+    scss(
+      '.a {\n  box-shadow: 0 0 var(--blur) 1px color-mix(in srgb, var(--color-primary) 30%, transparent);\n  box-shadow: 0 0 calc(1px + 2px) 1px color-mix(in srgb, var(--color-primary) 30%, transparent);\n  box-shadow: var(--x) 0 0 1px color-mix(in srgb, var(--color-primary) 30%, transparent);\n}'
+    ),
+    []
+  );
+  check(
+    'a ring in a token, and no box-shadow at all',
+    scss('.a { box-shadow: 0 0 0 1px var(--border-primary); }\n.b { box-shadow: none; }'),
+    []
+  );
+  check(
+    'a drop-shadow filter over a color-mix()',
+    scss('.a { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--color-primary) 40%, transparent)); }'),
+    []
+  );
+  check(
+    "a mix's variable in a fill, and a border given a variable that holds no mix or one of another module",
+    scss(
+      '$edge: color-mix(in srgb, var(--color-primary) 30%, transparent);\n$line: var(--border-primary);\n.a {\n  background: $edge;\n  border: 1px solid $line;\n  outline: 1px solid theme.$edge;\n  border-color: $edge-strong;\n}'
+    ),
     []
   );
   check('a non-colour fallback', scss('html { font-size: calc(100% * var(--app-font-scale, 1)); }'), []);

@@ -1368,6 +1368,15 @@ for assistive technology.
   listener, which leaves a click on one of the row's own controls, or on the
   strip's scrollbar, to that control. Escape anywhere in the row closes the
   drawer.
+- **The strip is a Tab stop where it scrolls, and 24px tall there.** The
+  second line, `.row-category`, carries `tabindex="0"` and a group's name
+  only while it overflows. Its box was its one line, 21px at the default
+  text size, under the 24px WCAG 2.5.8 asks of a target; a strip that
+  carries a `tabindex` now has `min-block-size: 24px`, its chips at its
+  middle. A strip that shows all it holds is no control and keeps its
+  line, so only a row whose strip scrolls grows, by 3px at the default
+  text size and by nothing at Extra large
+  ([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md)).
 - **The menu comes first, and names its row** — *More actions for
   {description}* — because it no longer sits inside a named row. It precedes
   the row button in DOM order, which is Tab order: the list's reserve rules
@@ -2459,14 +2468,40 @@ leave first, and the wait used to come out of its length, so a save over an
 Undo notice showed View for less than its three seconds. A notice that is
 down or on its way out by the time it opens starts no clock, nor does a
 hold let go before the open. A pointer already resting where the notice
-opens holds it too: no `pointerenter` fires for a pointer that did not
-move, so `:hover` is asked once as the notice opens, and only on a device
-whose pointer can hover (`(hover: hover)`), since a tap leaves a phone's
-`:hover` where it landed and would pin the notice. A pointer that held it
+opens holds it too: a `pointerenter` may not have come for a pointer that
+did not move, so `:hover` is asked once as the notice opens, and only on a
+device whose pointer can hover (`(hover: hover)`), since a tap leaves a
+phone's `:hover` where it landed and would pin the notice. A pointer that held it
 so can leave with no `pointerleave`, so the notice follows the pointer's
 moves until it no longer answers `:hover`, lets go then, and stays its
 whole length after
 ([ADR 0257](ADR/0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md)).
+
+A move is not the only thing that lets such a notice go. A reader at the
+keyboard moves no pointer, and a touch or a pen can press elsewhere with
+no move first, so for as long as the pointer's moves are followed the
+document is also listened to, in the capture phase, for a `pointerdown`
+and a `keydown`. A press whose target is outside the notice lets it go,
+judged by the target and not by `:hover`; a press on the notice keeps
+it. A key lets it go unless it is a repeat of a key held down, as the
+Enter that saved the form may be, or Shift, Control, Alt or Meta alone.
+Focus is a hold of its own: a Tab onto the action lets the resting
+pointer's hold go and the focus takes the notice up at once. A hold the
+pointer took by coming over the notice is let go by neither, only by
+its leaving.
+
+A browser sends a notice that has come to lie under a resting pointer a
+`pointerenter` of its own, with no `pointermove`: as layout puts it
+there, or most of a second later. That is the notice arriving, not the
+pointer coming over it. So on a device whose pointer can hover, a notice
+with a length listens on the document, in the capture phase and outside
+Angular, for the pointer's first move since it was raised, and for
+nothing after it. A `pointerenter` before that move takes the same hold
+as `:hover` at the open and is let go the same ways, whether it comes
+before the notice has opened or after; one after it is the pointer
+coming over the notice. Once a key or a press elsewhere has let the
+notice go, nothing holds it again for a pointer that still has not moved
+([ADR 0270](ADR/0270-a-press-elsewhere-or-a-key-lets-go-a-notice-held-where-it-opened.md)).
 
 **View reaches its row through the filters.** Pressed on `/transactions`
 under filters that hide the saved row, View used to open the form over a
@@ -2474,10 +2509,14 @@ list that did not show the row. Now, when a filter is set and the filters
 are what keep the row out of the list, they are cleared, through the
 filters panel, and one notice says so and names the row: *Filters cleared
 to show {description}* (`transactions.filtersClearedToShow`, the name
-through `quotedTransactionName`). A row the filters let through, missing
+through `quotedTransactionName`). When dates are all that was set, the
+month the panel opens on among them, the notice says *Showing all dates to
+show {description}* instead (`transactions.datesWidenedToShow`): no reader
+chose that month, and *filters cleared* would name a filter they never
+set ([ADR 0271](ADR/0271-view-says-the-dates-were-widened-when-only-dates-were-set.md)). A row the filters let through, missing
 for another reason, is jumped to by its date, and nothing is cleared or
 said; nor is anything for a row already listed, with no filter set, or
-while the list's own read has failed. That notice is never raised while a
+while the list's own read has failed. Neither notice is raised while a
 delete waits on its Undo, since a notice in the Undo's place makes the
 delete real: the filters are still cleared and the row still opened, which
 the reader sees, and a transaction that is gone by then opens nothing and
@@ -3401,8 +3440,13 @@ border under its component's compiled stylesheet, and
 `login.component.spec.ts` the sign-in card's one edge
 ([testing.md](testing.md)). `npm run colors:check` fails a `color-mix()`
 written in a border or an outline outside the mixin, and holds the mixin's
-hue to a declared `var()` or `currentColor`; `contrast:check` cannot read
-a `color-mix()`, so the 3:1 is the painted cases'.
+hue to a declared `var()` or `currentColor`. It fails two other ways to
+the same edge as well: a Sass variable the file declares as a
+`color-mix()` and gives to a border or an outline, and a ring, a
+`box-shadow` layer over a `color-mix()` with no offset and no blur
+([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md)).
+`contrast:check` cannot read a `color-mix()`, so the 3:1 is the painted
+cases'.
 
 It is unrelated to forced-colors mode, which replaces author colours with
 system ones regardless of this setting.
@@ -3834,6 +3878,22 @@ stylesheet it is, so every rule below applies to it:
   mixin instead (*High contrast is not a second theme*). And a
   `tinted-edge` include whose hue is not a declared `var()` with no
   fallback or `currentColor`;
+- two more ways to a tinted edge
+  ([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md)).
+  A Sass variable the file itself declares with a `color-mix()` fails, as
+  `edge-mix`, where a `border*` or `outline*` declaration or an
+  edge-named custom property uses it, interpolated or not, declared before
+  or after; the same variable in a fill passes. And a `box-shadow` or
+  `-webkit-box-shadow` layer over a `color-mix()` fails, as `ring-mix`,
+  when its offsets and its blur are zero as written and its spread is
+  written and is not zero, `inset` or not, since all it paints is a line
+  round the box. A shadow that is offset or blurred passes, the bottom
+  bar's *Add* button's `0 4px 12px` for one; so does a layer whose offset
+  or blur is a `var()` or a `calc()`, which the gate cannot read; and so
+  does one with no spread or a spread written as zero, which paints
+  nothing. The tree holds no hit
+  of either, and `src/app` and `src/styles.scss` declare no Sass variable,
+  so the self-test's rows are the variable rule's only proof;
 - a colour bound in a template (`[style.color]`, `[style.background]`,
   `[style.background-image]`, `[style.filter]`, `[style]`, `[attr.fill]`,
   …), in any spelling Angular compiles to the same binding:
@@ -4255,6 +4315,7 @@ so 11 are left, four of them drag states.
   pressed on … adds an entry and merges nothing*. On the emulators,
   `routes-arrival.smoke.spec.ts` types and removes a key and
   `transaction-overflow.smoke.spec.ts` makes View's move under a filter
+  and under the opening month
   ([testing.md](testing.md#the-route-table-on-the-emulators)).
 - The tag grids: axe's `aria-required-children` is run on each grid with a
   tag in it, and with text typed and no tag, under *the Tags input, which
@@ -4439,6 +4500,25 @@ so 11 are left, four of them drag states.
   Home: it only moves, and whatever takes it on the way can cancel it*)
   (*A region that scrolls takes focus, a name and its keys*;
   [ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md)).
+- Two targets' sizes
+  ([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md)).
+  `transaction-row.component.spec.ts`, under *TransactionRowComponent's
+  category strip, which the keys reach where it scrolls (real template)*:
+  *stands a strip that scrolls 24px tall or more, its chips at its middle,
+  at text size 1* and at 1.3, and *leaves a strip that shows all it holds
+  its line's height, under 24px at text size 1, the floor being the Tab
+  stop's alone*. `period-selector.overflow.spec.ts`, *overflow guard: the
+  period selector's own buttons take a press 40px across, under the phone
+  rule*, with the stylesheet's own phone rules laid on a 343px row:
+  *stands every quick range's button 40px or more each way in a 343px
+  row, in en at text size 1* and its like in ja and tc and at 1.3, and
+  *stands a button whose word is one letter 40px wide, the border its
+  segment draws beside it not taken out of it*. On the emulators,
+  `app.smoke.spec.ts` holds both on a dashboard stood up at a phone's
+  column by hand: *stands every quick range's button 40px wide or more and a
+  recent row's scrolling strip 24px tall or more on the dashboard held to a
+  375px window's 343px column, its phone rules laid on and its words
+  English*.
 - A page's states: `load-failed.component.spec.ts` (the alert, the
   description, the labels); `failed-reads.spec.ts` (where focus lands
   after each *Retry*, on Reports' Analysis tab on its table's button, on
@@ -4987,6 +5067,19 @@ and opened at the window's corner
   Each now holds its span to its box or stands its controls apart, and the
   probes that read a chip remove's span read it by its margins too (ADR
   0260; journey 193 in [e2e.md](e2e.md)).
+- **A transaction row's first line is a 24px target.** The two dashboard
+  rows ADR 0260 left under 24px were both recent rows' scrolling strips,
+  21px tall, and stand 24px now; the date-range toggle it named was 39px
+  wide at 375, never under 24, and each quick range's own button is held
+  to 40px on a phone
+  ([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md)).
+  What is left is the row's own button, `button.row-head.row-activate`,
+  279 by 24 on the recent rows: at WCAG's 24 and under the app's 40px
+  floor. A press anywhere on the row opens it (*A transaction row is a
+  button beside its controls*), so the button's box is the keyboard's.
+  The strip's height where a platform draws a classic scrollbar inside it
+  was not measured. On the emulators one case holds both targets on a
+  dashboard stood up at a phone's column by hand (`app.smoke.spec.ts`).
 
 ### The Undo notice and its window
 
@@ -5014,6 +5107,9 @@ and opened at the window's corner
   lengthens it as *Time to undo a delete* lengthens Undo. The row is in the
   list either way (ADR 0222,
   [ADR 0257](ADR/0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md)).
+  A mouse parked where the notice opens holds it past that, until the
+  mouse moves, something outside the notice is pressed, or a key is
+  ([ADR 0270](ADR/0270-a-press-elsewhere-or-a-key-lets-go-a-notice-held-where-it-opened.md)).
 - **Undo is last in the Tab order**, and under a modal dialog neither a
   pointer nor Tab reaches it; the hold keeps the delete waiting there, and
   the chord stands down too. Safari's own Cmd+Z outside a field, which

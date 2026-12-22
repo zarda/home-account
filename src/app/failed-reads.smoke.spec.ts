@@ -785,6 +785,39 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
   );
 
   it(
+    "carries the rules' own permission-denied on a memberships index to the household page as the notice and a Retry, never the set-up form, for an account the auth double says is signed in",
+    async () => {
+      /**
+       * The rules never refuse an owner their own index, so the emulator can
+       * refuse only another account's, and the auth double names that account
+       * as the one signed in: what this holds is the refusal's road from the
+       * rules to the page. Whether the account is still signed in is asked of
+       * the real AuthService elsewhere, in `routes-arrival.smoke.spec.ts`;
+       * `household.service.spec.ts` asks it of a spy.
+       */
+      const stranger = `failed-reads-stranger-${Date.now()}`;
+      const { uid } = await bringOnline('household-refused', stranger);
+      expect(uid).withContext('the signed-in user, who is not the account the page reads').not.toBe(stranger);
+      expect(TestBed.inject(AuthService).stillSignedInAs(stranger))
+        .withContext('the auth double, of the account the page reads')
+        .toBeTrue();
+      const reads = TestBed.inject(FirestoreService);
+      const refused = await firstLoad(stranger, 'households');
+      expect(refused.stoppedWith)
+        .withContext("the code the rules end a read of another account's memberships index with")
+        .toBe('permission-denied');
+      expect(refused.answers).withContext('answers before the refusal').toBe(0);
+
+      const page = await open('/household', '.household-unavailable');
+
+      expectMembershipsUnavailable(page, 'common.retry');
+      expect(reads.clientGone()).withContext('clientGone, which a refusal says nothing of').toBeFalse();
+      expect(reload).withContext('reloads').not.toHaveBeenCalled();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
     'leaves the budgets page on its empty state, with no failed state, when the rules refuse its read',
     async () => {
       const stranger = `failed-reads-stranger-${Date.now()}`;

@@ -1129,6 +1129,34 @@ once part of the review may have been written, and whenever the held rows
 are ones the wizard read itself, which no reload restores
 ([ADR 0262](ADR/0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md)).
 
+**A run of the wizard's own ends a hand-off.** A reviewer who holds a
+handed-over scan can go back to the upload step, pick files and press
+*Process*. That press takes the handed-over review out of the history
+entry, as Import does, and then lets the hand-off go (`endHandOff`): no
+held result, no photo count, the door back to its first value, and the
+two flags that answer for the entry cleared. The rows the run reads are
+the wizard's own. They confirm under the first selected file's name, the
+selected files' size, the selected photos, the run's diagnostics and the
+door `wizard`; the processed-images card shows no count; and the stepper,
+bound `[linear]="!fromCamera"`, is linear again from the render after the
+press. The entry keeps `fromCamera`, `door` and `multiImage`, which the
+wizard ignores without a result beside them, so a reload after *Process*
+opens on no review, whether the run read rows, failed or was queued
+offline. A hand-off that arrives during the run waits and joins when it
+ends, under the door `wizard`, with the arrived result alone in the
+entry. Selecting files ends nothing: it empties the rows on the step, and
+until *Process* is pressed the hand-off is held and a reload brings its
+review back.
+
+**Only a navigation the app began hands a result over.** The wizard reads
+a navigation's state on `NavigationEnd` only when its trigger is
+`'imperative'`, which is what both doors' `router.navigate` makes. The
+router copies a popped entry's state into the navigation, so a Back or a
+Forward onto an `/import/file` entry that holds a hand-off, or a change
+of the hash, would otherwise hand over a review already taken; those are
+recorded as seen by their id and their state is not read
+([ADR 0272](ADR/0272-the-wizards-own-run-ends-a-hand-off-and-only-an-imperative-navigation-hands-one-over.md)).
+
 **A whole import that is refused says what was written.** The confirm splits
 on whether the import's history record had opened
 ([ADR 0178](ADR/0178-a-schedule-is-held-to-its-ranges-and-a-refusal-says-what-was-written.md)):

@@ -3,7 +3,8 @@ import {
   applyClientTransactionFilters,
   buildTransactionWhere,
   matchesTransactionWhere,
-  matchesWhereClauses
+  matchesWhereClauses,
+  onlyDatesSet
 } from './transaction-query.utils';
 import { createTransaction } from '../services/testing/test-data';
 import { Transaction, TransactionFilters } from '../../models';
@@ -232,6 +233,36 @@ describe('matchesTransactionWhere', () => {
         .toBeFalse();
     }
   });
+});
+
+describe('onlyDatesSet', () => {
+  const emptied = null as unknown as undefined;
+  const start = new Date(2026, 11, 1);
+  const end = new Date(2026, 11, 31);
+
+  for (const [label, filters, expected] of [
+    ['a start and an end', { startDate: start, endDate: end }, true],
+    ['a start alone', { startDate: start }, true],
+    ['an end alone', { endDate: end }, true],
+    ['nothing', {}, false],
+    ['a type alone', { type: 'expense' }, false],
+    ['dates and a type', { startDate: start, endDate: end, type: 'income' }, false],
+    ['dates and a category', { startDate: start, endDate: end, categoryId: 'c1' }, false],
+    ['dates and a search', { startDate: start, endDate: end, searchQuery: 'lunch' }, false],
+    ['dates and a tag', { startDate: start, endDate: end, tags: ['work'] }, false],
+    ['dates and an amount floor of zero', { startDate: start, endDate: end, minAmount: 0 }, false],
+    ['dates and a currency, a goal or a country', { startDate: start, currency: 'USD', goalId: 'g1', country: 'JP' }, false],
+    ['dates beside an empty search', { startDate: start, endDate: end, searchQuery: '' }, true],
+    ['dates beside an empty tag list', { startDate: start, endDate: end, tags: [] }, true],
+    ['dates beside amount boxes emptied to null', { startDate: start, endDate: end, minAmount: emptied, maxAmount: emptied }, true],
+    ['an end that is null beside a start', { startDate: start, endDate: emptied }, true],
+    ['dates that are null and nothing else', { startDate: emptied, endDate: emptied }, false],
+    ['an empty search and an empty tag list alone', { searchQuery: '', tags: [] }, false],
+  ] as [string, TransactionFilters, boolean][]) {
+    it(`is ${expected} for ${label}`, () => {
+      expect(onlyDatesSet(filters)).toBe(expected);
+    });
+  }
 });
 
 describe('applyClientTransactionFilters', () => {

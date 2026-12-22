@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { BehaviorSubject, Subject, of, EMPTY } from 'rxjs';
 import { ErrorHandler, NO_ERRORS_SCHEMA, WritableSignal, signal } from '@angular/core';
-import { ActivatedRoute, NavigationEnd, ParamMap, Router, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, Navigation, NavigationEnd, ParamMap, Router, convertToParamMap } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatStepper } from '@angular/material/stepper';
 import { FocusMonitor } from '@angular/cdk/a11y';
@@ -2447,12 +2447,23 @@ describe('ImportWizardComponent', () => {
       multiImage?: boolean;
     }
     let events$: Subject<unknown>;
-    let lastNavigation: WritableSignal<{ id: number; extras: { state?: unknown } } | null>;
+    let lastNavigation: WritableSignal<{ id: number; trigger: Navigation['trigger']; extras: { state?: unknown } } | null>;
     let currentNavigation: WritableSignal<{ id: number } | null>;
     let wizardFixture: ComponentFixture<ImportWizardComponent>;
     let wizard: ImportWizardComponent;
     let stepper: { selectedIndex: number };
     let navigationId: number;
+    /**
+     * The history entry, held in memory for this describe. Chrome drops a
+     * `replaceState` past the 200th in ten seconds without a word, and the
+     * cases here, each writing the entry two to four times, took the file
+     * past that: whichever cases ran last then built their wizard on another
+     * case's entry. The wizard reads `history.state` and writes through
+     * `history.replaceState`, so the two are stood in together, a write
+     * cloned as the browser clones one. The browser's own entry is the one
+     * read and written under 'a review handed over in history'.
+     */
+    let heldEntry: unknown;
 
     const pointRouter = (name: 'events' | 'currentNavigation' | 'lastSuccessfulNavigation', value: unknown): void => {
       (Object.getOwnPropertyDescriptor(mockRouter, name)!.get as jasmine.Spy).and.returnValue(value);
@@ -2491,9 +2502,13 @@ describe('ImportWizardComponent', () => {
       await settle();
     };
     /** A door's navigation to the page already shown ends, carrying `importResult` as the camera carries one. */
-    const handOver = (importResult: ImportResult, extras: HandOffExtras = {}): void => {
+    const handOver = (
+      importResult: ImportResult,
+      extras: HandOffExtras = {},
+      trigger: Navigation['trigger'] = 'imperative'
+    ): void => {
       navigationId += 1;
-      lastNavigation.set({ id: navigationId, extras: { state: stateOf(importResult, extras) } });
+      lastNavigation.set({ id: navigationId, trigger, extras: { state: stateOf(importResult, extras) } });
       events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
       wizardFixture.detectChanges();
     };
@@ -2525,6 +2540,11 @@ describe('ImportWizardComponent', () => {
       lastNavigation = signal(null);
       currentNavigation = signal(null);
       navigationId = 1;
+      heldEntry = {};
+      spyOn(history, 'replaceState').and.callFake((state: unknown) => {
+        heldEntry = structuredClone(state);
+      });
+      spyOnProperty(history, 'state', 'get').and.callFake(() => heldEntry);
       pointRouter('events', events$);
       pointRouter('lastSuccessfulNavigation', lastNavigation);
       pointRouter('currentNavigation', currentNavigation);
@@ -2700,7 +2720,7 @@ describe('ImportWizardComponent', () => {
         stepper.selectedIndex = at;
 
         navigationId += 1;
-        lastNavigation.set({ id: navigationId, extras: { state: stateOf(scan([receiptRow('a1', 'Sakura Mart')])) } });
+        lastNavigation.set({ id: navigationId, trigger: 'imperative', extras: { state: stateOf(scan([receiptRow('a1', 'Sakura Mart')])) } });
         events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
 
         expect(stepper.selectedIndex)
@@ -2727,7 +2747,7 @@ describe('ImportWizardComponent', () => {
     it('joins nothing for the navigation that built the wizard, whose review the history entry already gave it', async () => {
       const first = scan([receiptRow('h1', 'Harbour Supplies')]);
       currentNavigation.set({ id: 7 });
-      lastNavigation.set({ id: 7, extras: { state: stateOf(first) } });
+      lastNavigation.set({ id: 7, trigger: 'imperative', extras: { state: stateOf(first) } });
       history.replaceState(stateOf(first), '');
       wizardFixture = TestBed.createComponent(ImportWizardComponent);
       wizard = wizardFixture.componentInstance;
@@ -2745,15 +2765,64 @@ describe('ImportWizardComponent', () => {
       await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
 
       navigationId += 1;
-      lastNavigation.set({ id: navigationId, extras: {} });
+      lastNavigation.set({ id: navigationId, trigger: 'imperative', extras: {} });
       events$.next(new NavigationEnd(navigationId, '/import/file?source=share', '/import/file'));
       navigationId += 1;
-      lastNavigation.set({ id: navigationId, extras: { state: { importResult: scan([receiptRow('x', 'Not handed over')]) } } });
+      lastNavigation.set({ id: navigationId, trigger: 'imperative', extras: { state: { importResult: scan([receiptRow('x', 'Not handed over')]) } } });
       events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
       wizardFixture.detectChanges();
 
       expect(ids()).toEqual(['h1']);
       expect(notifications.info).not.toHaveBeenCalled();
+    });
+
+    for (const trigger of ['popstate', 'hashchange'] as const) {
+      it(`takes no result from a navigation the browser began (${trigger}) into the review it holds, then or after a confirm`, async () => {
+        await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+        const entry = keptForReload();
+
+        handOver(scan([receiptRow('a1', 'Sakura Mart')]), { door: 'form' }, trigger);
+
+        expect(ids()).toEqual(['h1']);
+        expect(joinedNotices().length).toBe(0);
+        expect(keptForReload()).withContext('the history entry, as it stood').toEqual(entry);
+
+        mockImportService.confirmImport.and.rejectWith(new Error(IMPORT_NOT_STARTED));
+        await wizard.confirmImport();
+        wizardFixture.detectChanges();
+
+        expect(ids()).withContext('after a confirm ended and took whatever waited').toEqual(['h1']);
+        expect(joinedNotices().length).toBe(0);
+      });
+
+      it(`queues no result from a navigation the browser began (${trigger}) while a run reads, and joins none once it ends`, async () => {
+        await open({}, 0);
+        const reading = deferred<ImportResult>();
+        mockImportService.importFromFile.and.returnValue(reading.promise);
+        wizard.onFilesSelected([new File(['a,b'], 'rows.csv', { type: 'text/csv' })]);
+        const run = wizard.processFiles();
+
+        handOver(scan([receiptRow('a1', 'Sakura Mart')]), {}, trigger);
+        reading.resolve({ ...mockImportResult, transactions: [{ ...mockTransactions[0] }] });
+        await run;
+        wizardFixture.detectChanges();
+
+        expect(ids()).withContext('the run rows alone').toEqual(['txn1']);
+        expect(wizard.fromCamera).toBeFalse();
+        expect(joinedNotices().length).toBe(0);
+        expect(keptForReload()).toBeUndefined();
+      });
+    }
+
+    it('takes the result of a navigation the app began (imperative), once', async () => {
+      await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+
+      handOver(scan([receiptRow('a1', 'Sakura Mart')]), {}, 'imperative');
+      events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
+      wizardFixture.detectChanges();
+
+      expect(ids()).toEqual(['h1', 'a1']);
+      expect(joinedNotices().length).toBe(1);
     });
 
     it('stops listening once the wizard is destroyed', async () => {
@@ -2763,7 +2832,7 @@ describe('ImportWizardComponent', () => {
       expect(events$.observed).withContext('still listening').toBeFalse();
 
       navigationId += 1;
-      lastNavigation.set({ id: navigationId, extras: { state: stateOf(scan([receiptRow('a1', 'Sakura Mart')])) } });
+      lastNavigation.set({ id: navigationId, trigger: 'imperative', extras: { state: stateOf(scan([receiptRow('a1', 'Sakura Mart')])) } });
       events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
 
       expect(ids()).toEqual(['h1']);
@@ -3081,6 +3150,151 @@ describe('ImportWizardComponent', () => {
       expect(wizard.isMultiImage).toBeTrue();
     });
 
+    describe('once the wizard reads files of its own after a hand-off', () => {
+      const csv = () => new File(['a,b'], 'rows.csv', { type: 'text/csv' });
+      const csvResult = (): ImportResult => ({ ...mockImportResult, transactions: [{ ...mockTransactions[0] }] });
+      const handed = (rest: Partial<ImportResult> = {}) => scan([receiptRow('h1', 'Harbour Supplies')], rest);
+
+      it("confirms them under their own name, size, photos, diagnostics and door, not the hand-off's", async () => {
+        await open(stateOf(
+          handed({ fileName: 'handed.png', fileSize: 999, diagnostics: { engine: 'native', provider: null, durationMs: 120 } }),
+          { door: 'form' }
+        ));
+        const own = new File(['abc'], 'own.png', { type: 'image/png' });
+        const ownDiagnostics = { engine: 'cloud' as const, provider: 'openai' as const, durationMs: 700 };
+        mockImportService.importFromMultipleImages.and.resolveTo({
+          ...mockImportResult, source: 'image', fileType: 'receipt_image',
+          transactions: [receiptRow('o1', 'Own row')],
+          diagnostics: ownDiagnostics,
+        });
+
+        wizard.onFilesSelected([own]);
+        await wizard.processFiles();
+        mockImportService.confirmImport.and.resolveTo(completed({ successCount: 1, transactionCount: 1 }));
+        await wizard.confirmImport();
+
+        expect(wizard.fromCamera).withContext('no hand-off is held any more').toBeFalse();
+        const args = mockImportService.confirmImport.calls.mostRecent().args;
+        expect(args[0].map(t => t.id)).toEqual(['o1']);
+        expect(args[1]).withContext('name').toBe('own.png');
+        expect(args[2]).withContext('size').toBe(own.size);
+        expect(args[5]?.map(f => f.name)).withContext('source photos').toEqual(['own.png']);
+        expect(args[6]).withContext('door and diagnostics').toEqual({ door: 'wizard', ...ownDiagnostics });
+      });
+
+      it("takes the handed-over review out of the history entry as the run starts, and leaves the entry's other keys", async () => {
+        await open(stateOf(handed(), { door: 'form' }));
+        expect(keptForReload()).withContext('precondition: the entry holds the review').toBeDefined();
+        const reading = deferred<ImportResult>();
+        mockImportService.importFromFile.and.returnValue(reading.promise);
+
+        wizard.onFilesSelected([csv()]);
+        const run = wizard.processFiles();
+
+        expect(keptForReload()).withContext('while the run reads').toBeUndefined();
+        expect(history.state).toEqual(jasmine.objectContaining({ fromCamera: true, door: 'form', multiImage: false }));
+
+        reading.resolve(csvResult());
+        await run;
+
+        expect(keptForReload()).withContext('after the run').toBeUndefined();
+      });
+
+      it("stops counting the hand-off's photos on the processed-images card", async () => {
+        await open(stateOf(
+          handed({ sourceFiles: [photo('a.png'), photo('b.png'), photo('c.png')], multiImageMetadata: { totalImages: 3 } }),
+          { multiImage: true }
+        ));
+        expect(wizard.hasMultiImageData()).withContext('precondition: the hand-off shows the card').toBeTrue();
+        expect(wizard.sourceImagesCount()).withContext("precondition: the hand-off's count").toBe(3);
+        mockImportService.importFromFile.and.resolveTo(csvResult());
+
+        wizard.onFilesSelected([csv()]);
+        await wizard.processFiles();
+
+        expect(wizard.hasMultiImageData()).withContext('the card').toBeFalse();
+        expect(wizard.sourceImagesCount()).toBe(0);
+        expect(wizard.multiImageMetadata()).toBeNull();
+        expect(wizard.isMultiImage).toBeFalse();
+      });
+
+      it('puts no handed-over review back in the history entry when the run fails', async () => {
+        await open(stateOf(handed()));
+        mockImportService.importFromFile.and.rejectWith(new Error('the reader failed'));
+
+        wizard.onFilesSelected([csv()]);
+        await wizard.processFiles();
+
+        expect(wizard.processingError()).withContext('precondition: the run failed').not.toBeNull();
+        expect(ids()).toEqual([]);
+        expect(keptForReload()).toBeUndefined();
+        expect(wizard.fromCamera).toBeFalse();
+      });
+
+      it('joins a hand-off that arrives during the run once it ends, and writes that one alone to the history entry', async () => {
+        await open(stateOf(handed()));
+        const reading = deferred<ImportResult>();
+        mockImportService.importFromFile.and.returnValue(reading.promise);
+        wizard.onFilesSelected([csv()]);
+        const run = wizard.processFiles();
+        const arrived = scan([receiptRow('a1', 'Sakura Mart')], { fileSize: 40 });
+
+        handOver(arrived, { door: 'form' });
+
+        expect(ids()).withContext('while the run reads').toEqual([]);
+        expect(joinedNotices().length).withContext('while the run reads').toBe(0);
+
+        reading.resolve(csvResult());
+        await run;
+        wizardFixture.detectChanges();
+
+        expect(ids()).withContext('the run rows, then the arrived ones').toEqual(['txn1', 'a1']);
+        expect(joinedNotices().length).toBe(1);
+        expect(wizard.fromCamera).toBeTrue();
+        const kept = keptForReload();
+        expect(kept?.transactions.map(t => t.id)).withContext('the arrived result alone').toEqual(['a1']);
+        expect(kept?.fileName).toBe('scan.png');
+        expect(kept?.fileSize).toBe(40);
+        expect(history.state).toEqual(jasmine.objectContaining({ fromCamera: true, door: 'form', multiImage: false }));
+      });
+
+      it('leaves nothing of the review the run took out of the entry to answer for: after a run that failed, a first hand-off and a scan that joins it are both kept for a reload', async () => {
+        await open(stateOf(handed()));
+        mockImportService.importFromFile.and.rejectWith(new Error('the reader failed'));
+        wizard.onFilesSelected([csv()]);
+        await wizard.processFiles();
+        expect(ids()).withContext('precondition: the failed run left no rows').toEqual([]);
+
+        handOver(scan([receiptRow('a1', 'Sakura Mart')]));
+        handOver(scan([receiptRow('b1', 'Third Stop')]));
+
+        expect(ids()).toEqual(['a1', 'b1']);
+        expect(joinedNotices().length).toBe(1);
+        expect(keptForReload()?.transactions.map(t => t.id)).withContext('both scans').toEqual(['a1', 'b1']);
+      });
+
+      it('leaves nothing of a partial import of the hand-off to answer for: after a run that failed, a first hand-off and a scan that joins it are both kept for a reload', async () => {
+        await open(stateOf(scan([receiptRow('import_1', 'Harbour Supplies'), receiptRow('import_2', 'Harbour Extras')])));
+        mockImportService.confirmImport.and.resolveTo(completed({
+          successCount: 1, errorCount: 1, status: 'partial',
+          errors: [{ message: 'refused', transactionId: 'import_2' }],
+        }));
+        await wizard.confirmImport();
+        wizardFixture.detectChanges();
+        expect(ids()).withContext('precondition: the failed row is re-offered').toEqual(['import_2']);
+        mockImportService.importFromFile.and.rejectWith(new Error('the reader failed'));
+        wizard.onFilesSelected([csv()]);
+        await wizard.processFiles();
+        expect(ids()).withContext('precondition: the failed run left no rows').toEqual([]);
+
+        handOver(scan([receiptRow('a1', 'Sakura Mart')]));
+        handOver(scan([receiptRow('b1', 'Third Stop')]));
+
+        expect(ids()).toEqual(['a1', 'b1']);
+        expect(keptForReload()?.transactions.map(t => t.id)).withContext('both scans').toEqual(['a1', 'b1']);
+      });
+    });
+
     describe("the shell's scroller, when a hand-off opens the review step", () => {
       let scroller: HTMLElement;
 
@@ -3114,7 +3328,7 @@ describe('ImportWizardComponent', () => {
         stepper.selectedIndex = 3;
 
         navigationId += 1;
-        lastNavigation.set({ id: navigationId, extras: { state: stateOf(scan([receiptRow('a1', 'Sakura Mart')])) } });
+        lastNavigation.set({ id: navigationId, trigger: 'imperative', extras: { state: stateOf(scan([receiptRow('a1', 'Sakura Mart')])) } });
         events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
 
         expect(scroller.scrollTop).withContext('with the step, not before it').toBe(300);
@@ -3140,7 +3354,7 @@ describe('ImportWizardComponent', () => {
         scroller.scrollTop = 300;
 
         navigationId += 1;
-        lastNavigation.set({ id: navigationId, extras: {} });
+        lastNavigation.set({ id: navigationId, trigger: 'imperative', extras: {} });
         events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
         wizardFixture.detectChanges();
 
@@ -4045,6 +4259,38 @@ describe('ImportWizardComponent', () => {
         expect(scroller.scrollTop).toBe(300);
       } finally {
         scroller.remove();
+      }
+    });
+
+    it('moves to the processing step on Process after a hand-off, and is a linear stepper again from that render', async () => {
+      history.replaceState({
+        importResult: { ...mockImportResult, source: 'image', fileType: 'receipt_image' },
+        fromCamera: true,
+      }, '');
+      try {
+        const handedFixture = TestBed.createComponent(ImportWizardComponent);
+        handedFixture.detectChanges();
+        await new Promise(resolve => setTimeout(resolve));
+        handedFixture.detectChanges();
+        const handed = handedFixture.componentInstance;
+        expect(handed.stepper.selectedIndex).withContext('precondition: the hand-off stands on the review step').toBe(2);
+        expect(handed.stepper.linear).withContext('precondition: a hand-off unlocks the steps').toBeFalse();
+        handed.stepper.selectedIndex = 0;
+        handed.onFilesSelected([new File(['a,b'], 'rows.csv', { type: 'text/csv' })]);
+        handedFixture.detectChanges();
+        const process = (handedFixture.nativeElement as HTMLElement)
+          .querySelector<HTMLButtonElement>('.upload-step .step-actions .action-button');
+        expect(process?.disabled).withContext('Process, enabled').toBeFalse();
+
+        process?.click();
+        handedFixture.detectChanges();
+
+        expect(handed.stepper.selectedIndex).withContext('the processing step').toBe(1);
+        expect(handed.stepper.linear).withContext('linear, as a wizard with no hand-off is').toBeTrue();
+        await handedFixture.whenStable();
+        handedFixture.destroy();
+      } finally {
+        history.replaceState({}, '');
       }
     });
 

@@ -93,7 +93,10 @@ describe('HouseholdService (emulator smoke test)', () => {
       LedgerShareService,
       FirestoreService,
       { provide: Firestore, useValue: account.firestore },
-      { provide: AuthService, useValue: { userId: () => account.uid, currentUser: account.current } },
+      {
+        provide: AuthService,
+        useValue: { userId: () => account.uid, currentUser: account.current, stillSignedInAs: (uid: string) => getAuth(account.app).currentUser?.uid === uid }
+      },
       { provide: PwaService, useValue: { isOnline: () => true } },
       { provide: TranslationService, useValue: createTranslationStub() },
       {
