@@ -354,6 +354,7 @@ describe('NotificationService: a notice with an action', () => {
       const button = actionButton(container);
 
       jasmine.clock().tick(2000);
+      document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
       container.dispatchEvent(new PointerEvent('pointerenter'));
       jasmine.clock().tick(60_000);
       expect(takenDown).withContext('hovered').not.toHaveBeenCalled();
@@ -524,6 +525,7 @@ describe('NotificationService: a notice with an action', () => {
       const container = opening();
       const button = actionButton(container);
 
+      document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
       container.dispatchEvent(new PointerEvent('pointerenter'));
       container.dispatchEvent(new PointerEvent('pointerleave'));
       button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
@@ -543,6 +545,7 @@ describe('NotificationService: a notice with an action', () => {
       const takenDown = watched(service.withAction('Added Coffee', 'View', { durationMs: LENGTH }));
       const container = opening();
 
+      document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
       container.dispatchEvent(new PointerEvent('pointerenter'));
       await shown();
       jasmine.clock().tick(60_000);
@@ -572,9 +575,17 @@ describe('NotificationService: a notice with an action', () => {
       expect(takenDown).not.toHaveBeenCalled();
     });
 
-    /** The document's listeners for the pointer's moves, as a spy on adding or removing them recorded them. */
+    /**
+     * The document's listeners that follow the pointer's moves while a notice
+     * is held where it opened, as a spy on adding or removing them recorded
+     * them. The listener for the pointer's first move since the notice was
+     * raised, heard in the capture phase, is not one of them.
+     */
     const moveListeners = (spy: jasmine.Spy): unknown[] =>
-      spy.calls.allArgs().filter(([type]) => type === 'pointermove').map(([, listener]) => listener);
+      spy.calls
+        .allArgs()
+        .filter(([type, , options]) => type === 'pointermove' && options !== true)
+        .map(([, listener]) => listener);
 
     it('opened under a resting pointer that goes with no pointerleave, is let go by its next move and stays its whole length after', async () => {
       hovering(true);
@@ -633,6 +644,7 @@ describe('NotificationService: a notice with an action', () => {
       container.dispatchEvent(new PointerEvent('pointerleave'));
 
       expect(moveListeners(removed)).withContext('the listeners taken off').toEqual(moveListeners(added));
+      document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
       container.dispatchEvent(new PointerEvent('pointerenter'));
       asked.and.returnValue(false);
       document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
@@ -703,13 +715,15 @@ describe('NotificationService: a notice with an action', () => {
     /**
      * The document's listeners that follow a hold taken as a notice opened and
      * let it go, as a spy on adding or removing them recorded them: the
-     * pointer's moves, and a press or a key heard in the capture phase.
+     * pointer's moves, and a press or a key heard in the capture phase. The
+     * listener for the pointer's first move since the notice was raised, heard
+     * in the capture phase too, is not one of them.
      */
     const releaseListeners = (spy: jasmine.Spy): unknown[][] =>
       spy.calls
         .allArgs()
-        .filter(
-          ([type, , options]) => type === 'pointermove' || ((type === 'pointerdown' || type === 'keydown') && options === true)
+        .filter(([type, , options]) =>
+          type === 'pointermove' ? options !== true : (type === 'pointerdown' || type === 'keydown') && options === true
         )
         .map(([type, listener]) => [type, listener]);
 
@@ -820,6 +834,7 @@ describe('NotificationService: a notice with an action', () => {
       const { takenDown, held, container } = await openedUnderRestingPointer();
       const control = controlElsewhere();
 
+      document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
       container.dispatchEvent(new PointerEvent('pointerenter'));
       expect(releaseListeners(removed)).withContext('the listeners taken off as the pointer came over it').toEqual(releaseListeners(added));
       control.dispatchEvent(press());
@@ -841,6 +856,7 @@ describe('NotificationService: a notice with an action', () => {
       await shown();
       const control = controlElsewhere();
 
+      document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
       opening().dispatchEvent(new PointerEvent('pointerenter'));
       control.dispatchEvent(press());
       control.dispatchEvent(key({ key: 'a' }));
@@ -942,20 +958,31 @@ describe('NotificationService: a notice with an action', () => {
       });
     }
 
-    for (const [where, can, under] of [
-      ['on a device with no hovering pointer', false, true],
-      ['opened clear of the pointer', true, false],
-    ] as const) {
-      it(`${where}, listens for no move, no press and no key`, async () => {
-        const added = spyOn(document, 'addEventListener').and.callThrough();
-        hovering(can);
-        service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
-        resting(opening(), under);
-        await shown();
+    it('on a device with no hovering pointer, listens for no move, no press and no key', async () => {
+      const added = spyOn(document, 'addEventListener').and.callThrough();
+      hovering(false);
+      service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
+      resting(opening(), true);
+      await shown();
 
-        expect(releaseListeners(added)).toEqual([]);
-      });
-    }
+      expect(releaseListeners(added)).toEqual([]);
+      expect(added.calls.allArgs().filter(([type]) => type === 'pointermove'))
+        .withContext('listeners for a move of any kind')
+        .toEqual([]);
+    });
+
+    it("opened clear of the pointer, listens for no press and no key, and for no move but the pointer's first", async () => {
+      const added = spyOn(document, 'addEventListener').and.callThrough();
+      hovering(true);
+      service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
+      resting(opening(), false);
+      await shown();
+
+      expect(releaseListeners(added)).toEqual([]);
+      expect(added.calls.allArgs().filter(([type]) => type === 'pointermove').map(([, , options]) => options))
+        .withContext("the one move listener, the first move's, in the capture phase")
+        .toEqual([true]);
+    });
 
     it('its action pressed before it has opened, starts no clock', async () => {
       const notice = service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
