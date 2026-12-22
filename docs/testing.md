@@ -1527,7 +1527,7 @@ Two specs stand on it:
   renders a `mat-card` of each appearance, a stat card on a page and one
   inside a card, and reads their corners under `withAppCascade`. Then, by
   `componentRules`, twenty-nine cases hold that a component's `mat-card`
-  class declares no radius, so the token is what it draws, and fourteen
+  class declares no radius, so the token is what it draws, and sixteen
   that a `div` card's class declares `var(--radius-card)` and nothing
   else. A `mat-card` case also requires that the component's compiled
   template writes the class, so an entry for a class that does not exist

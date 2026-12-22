@@ -21897,8 +21897,10 @@ wizard was run with `journey-206.csv` to *4 Import* and left there, with
 nothing confirmed: its four `.summary-card` read 16px, and on *3 Review*
 `.table-container` read 16px and a row's panel, `.transaction-card`, and
 the duplicate warning's panel 12px. The lock card and the summary cards
-declare `--radius-lg` and not `--radius-card`; the two are 16px today, so
-both read as the token does.
+declared `--radius-lg` and not `--radius-card` when they were read; the
+two are 16px today, so both read as the token does. Both take the token
+since `eca38897`, and `card-shape.spec.ts` holds them to it (`a1c643a9`);
+they have not been read again since.
 
 Not read: any of it with the pane in view, which #683 asks for and which
 is still owed; the two high-contrast palettes at these widths; dark at
