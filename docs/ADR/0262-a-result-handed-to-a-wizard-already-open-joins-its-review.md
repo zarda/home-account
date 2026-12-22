@@ -73,6 +73,12 @@ whose review the history entry already gave it, and then each id it has
 read, and a navigation seen twice joins nothing. A navigation that carries
 no review, or one not marked `fromCamera`, is left alone.
 
+*Amended by
+[0272](0272-the-wizards-own-run-ends-a-hand-off-and-only-an-imperative-navigation-hands-one-over.md):
+only a navigation whose trigger is `'imperative'`, the kind both doors
+make, is read. A Back, a Forward or a change of the hash is recorded as
+seen and hands nothing over.*
+
 ### What a join is
 
 `joinImportResults(held, arrived)` in
@@ -330,6 +336,19 @@ rule forbids.
   clear the hand-off's flag or its result. It was so for a camera review
   before this change; a review that began with the wizard's own files and
   then took a scan can now reach it too. Kept for filing.
+  *Closed by
+  [0272](0272-the-wizards-own-run-ends-a-hand-off-and-only-an-imperative-navigation-hands-one-over.md):
+  a run takes the handed-over review out of the history entry and ends
+  the hand-off before it reads, so its rows confirm under their own name,
+  size, photos, diagnostics and door.*
+- **The wizard read the state of any navigation that ended on its page.**
+  A Back or a Forward between two `/import/file` entries carries the
+  popped entry's state, and only the router's skip of a navigation to the
+  address already shown kept a taken review from being handed over again.
+  Not listed when this record was written; #680 lists it.
+  *Closed by
+  [0272](0272-the-wizards-own-run-ends-a-hand-off-and-only-an-imperative-navigation-hands-one-over.md):
+  only an imperative navigation is read.*
 - **The second scan's diagnostics, confidence and raw data are not
   recorded.** The import record holds the first's.
 - **No case holds the write-back after a review was taken out of the
