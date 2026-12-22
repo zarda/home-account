@@ -49,9 +49,11 @@
  *     what this scans. Two more doors to the same edge are held shut: a
  *     Sass variable the file itself declares as a `color-mix()` fails where
  *     a border or an outline uses it, and a `box-shadow` layer over a
- *     `color-mix()` fails when it draws a ring, with no offset and a blur
- *     that is absent or written as zero. A shadow that is offset or blurred
- *     passes, as does one whose offset or blur is a `var()` or a `calc()`.
+ *     `color-mix()` fails when it draws a ring, with no offset, a blur
+ *     written as zero and a spread that is written and is not zero. A shadow
+ *     that is offset or blurred passes, as does one whose offset or blur is
+ *     a `var()` or a `calc()`, and one with no spread or a spread written as
+ *     zero, which paints nothing.
  *   - **Bound colours (#461).** A binding to any colour property —
  *     `[style.color]`, `[style.background]`, `[style.border]`,
  *     `[style.borderTopColor]`, `[style.outline-color]`, `[style.fill]`,
@@ -974,12 +976,15 @@ function topLevelWords(text) {
 
 /**
  * The `color-mix()` of each `box-shadow` layer that draws a ring: no offset
- * on either axis and a blur that is not written or written as zero, so all
- * the layer paints is its spread, a line around the box or inside it. That is
- * a tinted edge by another property, and it thins under high contrast as a
- * tinted border does. A length written as a `var()` or a `calc()` cannot be
- * read here, so a layer that has one where an offset or the blur stands
- * passes, as does a shadow that is offset or blurred.
+ * on either axis, a blur written as zero and a spread that is written and
+ * is not zero, so all the layer paints is its spread, a line around the box
+ * or inside it. That is a tinted edge by another property, and it thins
+ * under high contrast as a tinted border does. A layer whose spread is not
+ * written, or is written as zero, paints nothing (the rest state of a pulse
+ * or a transition) and passes. A length written as a `var()` or a `calc()`
+ * cannot be read here, so a layer that has one where an offset or the blur
+ * stands passes, as does a shadow that is offset or blurred; one that has it
+ * where the spread stands is taken for a ring.
  */
 function ringMixHits(value, offset, found) {
   const hits = [];
@@ -995,10 +1000,11 @@ function ringMixHits(value, offset, found) {
     const lengths = topLevelWords(`${layer.slice(0, mix.index)} ${layer.slice(end)}`).filter(
       (word) => !/^inset$/i.test(word) && !/^[!#]/.test(word)
     );
-    const [x, y, blur] = lengths;
+    const [x, y, blur, spread] = lengths;
     if (x === undefined || y === undefined) continue;
     if (!ZERO_LENGTH.test(x) || !ZERO_LENGTH.test(y)) continue;
     if (blur !== undefined && !ZERO_LENGTH.test(blur)) continue;
+    if (spread === undefined || ZERO_LENGTH.test(spread)) continue;
     hits.push({ start, end: offset + layerStart + end, token: normalise(layer.slice(mix.index, end)), rule: 'ring-mix' });
   }
   return hits;
@@ -2090,12 +2096,12 @@ function selfTest() {
     ['ring-mix']
   );
   check(
-    'a ring whose colour leads, whose zeros carry units and whose blur is not written',
+    'a ring whose colour leads, and one whose zeros carry units',
     rules(
       'scss',
-      '.a {\n  box-shadow: color-mix(in srgb, currentColor 30%, transparent) 0 0 0 1px;\n  -webkit-box-shadow: 0px 0rem 0.0px 2px color-mix(in srgb, var(--color-primary) 30%, transparent) !important;\n  box-shadow: 0 0 color-mix(in srgb, var(--color-primary) 30%, transparent);\n}'
+      '.a {\n  box-shadow: color-mix(in srgb, currentColor 30%, transparent) 0 0 0 1px;\n  -webkit-box-shadow: 0px 0rem 0.0px 2px color-mix(in srgb, var(--color-primary) 30%, transparent) !important;\n}'
     ),
-    ['ring-mix', 'ring-mix', 'ring-mix']
+    ['ring-mix', 'ring-mix']
   );
   check(
     'a ring among the layers of a box-shadow is the one layer that fails',
@@ -2308,6 +2314,20 @@ function selfTest() {
   check(
     'a hard offset shadow over a color-mix()',
     scss('.a { box-shadow: 2px 2px 0 color-mix(in srgb, var(--color-primary) 30%, transparent), inset 0 -1px 0 0 color-mix(in srgb, var(--color-primary) 30%, transparent); }'),
+    []
+  );
+  check(
+    'a shadow whose spread is not written, with or without its blur, which paints nothing',
+    scss(
+      '.a {\n  box-shadow: 0 0 color-mix(in srgb, var(--color-primary) 30%, transparent);\n  box-shadow: 0 0 0 color-mix(in srgb, var(--color-primary) 30%, transparent);\n  box-shadow: color-mix(in srgb, currentColor 30%, transparent) 0 0 0 inset;\n}'
+    ),
+    []
+  );
+  check(
+    'a shadow whose spread is written as zero, with a unit or without, which paints nothing',
+    scss(
+      '.a {\n  box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 30%, transparent);\n  -webkit-box-shadow: inset 0 0 0 0px color-mix(in srgb, var(--color-primary) 30%, transparent) !important;\n  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-primary) 20%, transparent), 0 0 0 0.0rem color-mix(in srgb, var(--color-primary) 40%, transparent);\n}'
+    ),
     []
   );
   check(
