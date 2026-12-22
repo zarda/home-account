@@ -669,6 +669,294 @@ describe('NotificationService: a notice with an action', () => {
       expect(moveListeners(added)).toEqual([]);
     });
 
+    /** A notice with a length to stay, opened under a resting pointer that never moves off it. */
+    async function openedUnderRestingPointer(): Promise<{
+      notice: ActionNotice;
+      takenDown: jasmine.Spy;
+      held: jasmine.Spy;
+      container: HTMLElement;
+      asked: jasmine.Spy;
+    }> {
+      hovering(true);
+      const notice = service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
+      const takenDown = watched(notice);
+      const held = jasmine.createSpy('onHold');
+      notice.onHold(held);
+      const container = opening();
+      const asked = resting(container, true);
+      await shown();
+      return { notice, takenDown, held, container, asked };
+    }
+
+    /** A control of the page, outside the notice, taken off after the case. */
+    function controlElsewhere(): HTMLButtonElement {
+      const control = document.createElement('button');
+      control.type = 'button';
+      document.body.append(control);
+      pages.push(control);
+      return control;
+    }
+
+    const press = (): PointerEvent => new PointerEvent('pointerdown', { bubbles: true });
+    const key = (init: KeyboardEventInit): KeyboardEvent => new KeyboardEvent('keydown', { bubbles: true, ...init });
+
+    /**
+     * The document's listeners that follow a hold taken as a notice opened and
+     * let it go, as a spy on adding or removing them recorded them: the
+     * pointer's moves, and a press or a key heard in the capture phase.
+     */
+    const releaseListeners = (spy: jasmine.Spy): unknown[][] =>
+      spy.calls
+        .allArgs()
+        .filter(
+          ([type, , options]) => type === 'pointermove' || ((type === 'pointerdown' || type === 'keydown') && options === true)
+        )
+        .map(([type, listener]) => [type, listener]);
+
+    it('opened under a resting pointer, is let go by a press elsewhere and stays its whole length after', async () => {
+      const { takenDown, held, asked } = await openedUnderRestingPointer();
+      jasmine.clock().tick(60_000);
+      expect(takenDown).withContext('with the pointer resting on it').not.toHaveBeenCalled();
+
+      controlElsewhere().dispatchEvent(press());
+
+      expect(held.calls.allArgs()).withContext('let go by the press').toEqual([[true], [false]]);
+      expect(asked.calls.allArgs().filter(([selectors]) => selectors === ':hover').length)
+        .withContext('how often it asks whether the pointer rests on it: as it opens, and never for a press')
+        .toBe(1);
+      jasmine.clock().tick(LENGTH - 1);
+      expect(takenDown).withContext('let go, a moment short of its length').not.toHaveBeenCalled();
+      jasmine.clock().tick(1);
+      expect(takenDown).toHaveBeenCalledTimes(1);
+    });
+
+    it('opened under a resting pointer, is kept by a press on it', async () => {
+      const { takenDown, held, container } = await openedUnderRestingPointer();
+
+      actionButton(container).dispatchEvent(press());
+      container.dispatchEvent(press());
+      jasmine.clock().tick(60_000);
+
+      expect(held.calls.allArgs()).toEqual([[true]]);
+      expect(started()).withContext('clocks started while it is held').toBe(0);
+      expect(takenDown).not.toHaveBeenCalled();
+
+      controlElsewhere().dispatchEvent(press());
+      expect(held.calls.allArgs()).withContext('still listening, let go by the next press elsewhere').toEqual([[true], [false]]);
+    });
+
+    it('opened under a resting pointer, is let go by a key and stays its whole length after', async () => {
+      const { takenDown, held } = await openedUnderRestingPointer();
+      jasmine.clock().tick(60_000);
+
+      controlElsewhere().dispatchEvent(key({ key: 'a' }));
+
+      expect(held.calls.allArgs()).withContext('let go by the key').toEqual([[true], [false]]);
+      jasmine.clock().tick(LENGTH - 1);
+      expect(takenDown).withContext('let go, a moment short of its length').not.toHaveBeenCalled();
+      jasmine.clock().tick(1);
+      expect(takenDown).toHaveBeenCalledTimes(1);
+    });
+
+    it('opened under a resting pointer, is kept through the repeats of a key held down, as the Enter that saved the form is', async () => {
+      const { takenDown, held } = await openedUnderRestingPointer();
+      const control = controlElsewhere();
+
+      control.dispatchEvent(key({ key: 'Enter', repeat: true }));
+      control.dispatchEvent(key({ key: 'Enter', repeat: true }));
+      jasmine.clock().tick(60_000);
+
+      expect(held.calls.allArgs()).toEqual([[true]]);
+      expect(started()).withContext('clocks started while it is held').toBe(0);
+      expect(takenDown).not.toHaveBeenCalled();
+
+      control.dispatchEvent(key({ key: 'Enter' }));
+      expect(held.calls.allArgs()).withContext('still listening, let go by the next key pressed afresh').toEqual([[true], [false]]);
+    });
+
+    for (const modifier of ['Shift', 'Control', 'Alt', 'Meta']) {
+      it(`opened under a resting pointer, is kept through ${modifier} pressed alone`, async () => {
+        const { takenDown, held } = await openedUnderRestingPointer();
+        const control = controlElsewhere();
+
+        control.dispatchEvent(key({ key: modifier }));
+        jasmine.clock().tick(60_000);
+
+        expect(held.calls.allArgs()).toEqual([[true]]);
+        expect(started()).withContext('clocks started while it is held').toBe(0);
+        expect(takenDown).not.toHaveBeenCalled();
+
+        control.dispatchEvent(key({ key: 'a', shiftKey: true, ctrlKey: true, altKey: true, metaKey: true }));
+        expect(held.calls.allArgs()).withContext('let go by a key pressed with it').toEqual([[true], [false]]);
+      });
+    }
+
+    const swallowed: [string, () => Event][] = [
+      ['press', press],
+      ['key', () => key({ key: 'a' })],
+    ];
+    for (const [what, event] of swallowed) {
+      it(`opened under a resting pointer, is let go by a ${what} on a control that stops it from travelling on`, async () => {
+        const { takenDown, held } = await openedUnderRestingPointer();
+        const control = controlElsewhere();
+        const reached = jasmine.createSpy('the document, as the event bubbles');
+        const type = event().type;
+        control.addEventListener(type, stopped => stopped.stopPropagation());
+        document.addEventListener(type, reached);
+
+        control.dispatchEvent(event());
+        document.removeEventListener(type, reached);
+
+        expect(reached).withContext('the event, bubbling up to the document').not.toHaveBeenCalled();
+        expect(held.calls.allArgs()).toEqual([[true], [false]]);
+        jasmine.clock().tick(LENGTH);
+        expect(takenDown).toHaveBeenCalledTimes(1);
+      });
+    }
+
+    it('held by the pointer coming over it, is let go by no press elsewhere and no key', async () => {
+      const added = spyOn(document, 'addEventListener').and.callThrough();
+      const removed = spyOn(document, 'removeEventListener').and.callThrough();
+      const { takenDown, held, container } = await openedUnderRestingPointer();
+      const control = controlElsewhere();
+
+      container.dispatchEvent(new PointerEvent('pointerenter'));
+      expect(releaseListeners(removed)).withContext('the listeners taken off as the pointer came over it').toEqual(releaseListeners(added));
+      control.dispatchEvent(press());
+      control.dispatchEvent(key({ key: 'a' }));
+      jasmine.clock().tick(60_000);
+
+      expect(held.calls.allArgs()).toEqual([[true]]);
+      expect(started()).withContext('clocks started while it is held').toBe(0);
+      expect(takenDown).not.toHaveBeenCalled();
+    });
+
+    it('opened clear of the pointer and then held by the pointer coming over it, is let go by no press elsewhere and no key', async () => {
+      hovering(true);
+      const notice = service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
+      const takenDown = watched(notice);
+      const held = jasmine.createSpy('onHold');
+      notice.onHold(held);
+      resting(opening(), false);
+      await shown();
+      const control = controlElsewhere();
+
+      opening().dispatchEvent(new PointerEvent('pointerenter'));
+      control.dispatchEvent(press());
+      control.dispatchEvent(key({ key: 'a' }));
+      jasmine.clock().tick(60_000);
+
+      expect(held.calls.allArgs()).toEqual([[true]]);
+      expect(takenDown).not.toHaveBeenCalled();
+    });
+
+    it('opened under a resting pointer, let go by the Tab that moves focus onto its action, is held by the focus and stays its whole length once focus has left', async () => {
+      const { takenDown, held, container } = await openedUnderRestingPointer();
+      const control = controlElsewhere();
+      const button = actionButton(container);
+
+      control.dispatchEvent(key({ key: 'Tab' }));
+      button.dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: control }));
+      jasmine.clock().tick(60_000);
+
+      expect(held.calls.allArgs()).withContext('let go by the key, held again by the focus').toEqual([[true], [false], [true]]);
+      expect(takenDown).withContext('with focus on its action').not.toHaveBeenCalled();
+
+      button.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: control }));
+      jasmine.clock().tick(LENGTH - 1);
+      expect(takenDown).withContext('let go, a moment short of its length').not.toHaveBeenCalled();
+      jasmine.clock().tick(1);
+      expect(takenDown).toHaveBeenCalledTimes(1);
+    });
+
+    it('opened under a resting pointer with focus on its action, stays held by the focus through a key pressed there, and goes by its clock once focus has left', async () => {
+      const { takenDown, held, container } = await openedUnderRestingPointer();
+      const button = actionButton(container);
+      button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+      button.dispatchEvent(key({ key: 'ArrowDown' }));
+      jasmine.clock().tick(60_000);
+
+      expect(held.calls.allArgs()).withContext('never let go while focus is on it').toEqual([[true]]);
+      expect(started()).withContext('clocks started while it is held').toBe(0);
+      expect(takenDown).not.toHaveBeenCalled();
+
+      button.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body }));
+      expect(held.calls.allArgs()).withContext('the pointer resting on it holds it no longer').toEqual([[true], [false]]);
+      jasmine.clock().tick(LENGTH);
+      expect(takenDown).toHaveBeenCalledTimes(1);
+    });
+
+    it('opened under a resting pointer, listens for the move, the press and the key that let it go outside Angular', async () => {
+      const zone = TestBed.inject(NgZone);
+      const addedInAngular = new Map<unknown, boolean>();
+      const add = document.addEventListener.bind(document);
+      const added = spyOn(document, 'addEventListener').and.callFake(((
+        type: string,
+        listener: EventListener,
+        options?: boolean | AddEventListenerOptions
+      ) => {
+        addedInAngular.set(listener, NgZone.isInAngularZone());
+        add(type, listener, options);
+      }) as typeof document.addEventListener);
+      hovering(true);
+      const container = zone.run(() => {
+        service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
+        return opening();
+      });
+      resting(container, true);
+      await zone.run(() => shown());
+
+      expect(releaseListeners(added).map(([type, listener]) => [type, addedInAngular.get(listener)]))
+        .withContext('each listener, and whether it was added inside Angular')
+        .toEqual([
+          ['pointermove', false],
+          ['pointerdown', false],
+          ['keydown', false],
+        ]);
+    });
+
+    const lettingGo: [string, (notice: ActionNotice) => void][] = [
+      ['a press elsewhere has let it go', () => controlElsewhere().dispatchEvent(press())],
+      ['a key has let it go', () => controlElsewhere().dispatchEvent(key({ key: 'a' }))],
+      ['it is taken down', notice => notice.dismiss()],
+      ['a notice has opened in its place', () => service.info('Saved')],
+    ];
+    for (const [ending, end] of lettingGo) {
+      it(`opened under a resting pointer, stops listening for the move, the press and the key once ${ending}`, async () => {
+        const added = spyOn(document, 'addEventListener').and.callThrough();
+        const removed = spyOn(document, 'removeEventListener').and.callThrough();
+        const { notice, held } = await openedUnderRestingPointer();
+        expect(releaseListeners(added).map(([type]) => type))
+          .withContext('the listeners it added as it opened held')
+          .toEqual(['pointermove', 'pointerdown', 'keydown']);
+
+        end(notice);
+        await shown();
+
+        expect(releaseListeners(removed)).withContext('the listeners taken off').toEqual(releaseListeners(added));
+        const before = held.calls.count();
+        controlElsewhere().dispatchEvent(press());
+        controlElsewhere().dispatchEvent(key({ key: 'a' }));
+        expect(held.calls.count()).withContext('nothing heard after').toBe(before);
+      });
+    }
+
+    for (const [where, can, under] of [
+      ['on a device with no hovering pointer', false, true],
+      ['opened clear of the pointer', true, false],
+    ] as const) {
+      it(`${where}, listens for no move, no press and no key`, async () => {
+        const added = spyOn(document, 'addEventListener').and.callThrough();
+        hovering(can);
+        service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
+        resting(opening(), under);
+        await shown();
+
+        expect(releaseListeners(added)).toEqual([]);
+      });
+    }
+
     it('its action pressed before it has opened, starts no clock', async () => {
       const notice = service.withAction('Added Coffee', 'View', { durationMs: LENGTH });
       const takenDown = watched(notice);
