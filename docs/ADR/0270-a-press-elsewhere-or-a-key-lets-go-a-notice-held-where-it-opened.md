@@ -303,11 +303,42 @@ it. Clear of the pointer, a saved notice left 3,407ms after it arrived.
 Not read: a bare modifier by a real key, a finger's tap, the pane in
 view, and a second browser.
 
-That was the reading of the first cut. The service has since been
-changed as the Decision now says, and the reading by real input is to
-be made again on the changed tree; a later commit records what it
-finds. Until it does, the release by real input after the fix stands on
-the specs alone.
+That was the reading of the first cut. The service was then changed as
+the Decision now says, and the journey was read again late on
+2026-12-22, on the tree at `2f26f3e5`, with the pane reported out of
+view and nothing stopped.
+
+**By real input the release now passes.** The browser's trusted
+`pointerenter` still came, with no `pointermove`, in each of seven
+saves: 754ms to 955ms after the notice arrived, 558ms to 768ms after
+`afterOpened` where that was stamped. The notice was held, up 9.9
+seconds after it arrived. A `keydown` of Shift dispatched in the page
+left it up five seconds later; a real Down arrow let it go, gone 3,208ms
+and 3,095ms after the key in two saves, and 3,208ms after one pressed
+483ms after the `pointerenter`. No `pointerenter` followed a release. A
+touch-type `pointerdown` on the notice kept it five seconds and one on
+the body let it go, gone 3,089ms after. A real Tab landed on *View* and
+focus held the notice six seconds; a real Shift+Tab took focus away and
+it was gone 3,085ms later, `:hover` still true. A pointer moved once
+elsewhere and then onto the notice held it through a real Down arrow,
+six seconds, and it was gone 3,209ms after the pointer left. Clear of
+the pointer, a saved notice left 3,405ms after it arrived.
+
+**The gap below was read as written.** A pointer whose first move since
+the save carried it onto the notice was sent its `pointerenter` 1ms
+ahead of its `pointermove`; the notice was held, and a real Down arrow
+let it go, gone 3,125ms after, the pointer over it.
+
+**The pane's modifier keys carry no name.** Its real Shift, Control and
+Alt each arrive as a `keydown` whose `key` and `code` are empty, which
+the service does not take for a bare modifier: each let the notice go,
+gone 3,077ms and 3,211ms after. A keyboard's own Shift names itself;
+the bare modifier is read by the dispatched key and by the specs.
+
+Not read: a `pointerenter` that comes before the notice has opened,
+which two screenshots after a save did not bring about this time; a bare
+modifier by a real key; a finger's tap; the pane in view; and a second
+browser.
 
 ## Known gaps
 
@@ -318,8 +349,9 @@ the specs alone.
   on neither a press elsewhere nor a key let the notice go, and a reader
   at the keyboard was where 0257 left them. The specs sent no such
   event. Closed since: a `pointerenter` before the pointer has moved is
-  now the notice arriving, and the specs send it. What is still open is
-  the reading: the fix is not yet read by real input.
+  now the notice arriving, and the specs send it. Journey 204's second
+  reading passed by real input. Still unread there: the event coming
+  before the notice has opened.
 - **A pointer whose very first move carries it onto the notice is held
   as one at rest.** The browser sends the `pointerenter` of a move ahead
   of its `pointermove`, so `moved` is still unset when it arrives. The

@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 205.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 208.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -108,7 +108,9 @@ account's language switched through its own preference and put back to
 English; and, for journeys 203 to 205, one invite accepted and the
 household it led to left again, one row's description edited and put
 back, two transactions added and deleted, and the language switched and
-put back.
+put back; and, for journeys 206 to 208, two rows imported from a CSV
+through the wizard, and eight reviews handed to the wizard and never
+imported.
 None of them
 calls a function but journey 130, whose second half starts the functions
 emulator for the two receipt triggers it drives; and only 82, 89, 101, 103,
@@ -121,9 +123,9 @@ goal's names, 127 to remove a member by keys, 132 to walk it, 168 to
 read its switcher's width, 182 to read it on a client that shut down,
 185 to read its lines offline, 197 to read its cards' corners, 200 to read
 its glyphs at *Extra large*, 201 to rename a budget and cancel its delete,
-202 to read it with its memberships read failed, and 203 to read it with
+202 to read it with its memberships read failed, 203 to read it with
 that read refused, to join and leave a second household, and to sign out
-from it.
+from it, and 208 to read its targets at four widths.
 
 **The iPhone simulator: device journeys D1 to D6.** The same two back ends,
 driven from an iPhone 17 simulator on iOS 26.2 rather than a desktop
@@ -777,7 +779,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 205 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 208 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -836,12 +838,18 @@ Journey 203 accepts the seed's invite to *Trip fund* and leaves that
 household again through the page, so Alex ends in *Chen home* alone and
 the invite is spent until the seed is run again; it signs Alex out
 through the header's menu and in again. Journey 204 saves the seed's
-*Parking garage* eight times, its description two characters longer and
+*Parking garage* eight times in its first reading and ten in its
+second, its description two characters longer and
 back, and ends on the seed's words; a delete confirm it opened by
 mistake was left by *Cancel*. Journey 205 adds *Journey old lunch*
 and *Journey old dinner*, dated two months back, and deletes both; it
 switches Alex's language through the account's own preference and puts
-English back.
+English back. Journey 206 imports a CSV's two rows, *Journey 206 coffee*
+and *Journey 206 bus pass*, through the wizard, and leaves them and
+their record *journey-206.csv* in the emulator; the two-row review it
+hands over twice is never imported. Journey 207 hands six one-row
+reviews to the wizard and imports none. Journey 208 writes nothing: its
+text size is a variable set on the page and gone with the next load.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -1498,6 +1506,18 @@ to
 [ADR 0271](ADR/0271-view-says-the-dates-were-widened-when-only-dates-were-set.md):
 a memberships read refused while signed in (203), a notice held where it
 opened and what lets it go (204), and *View*'s two sentences (205).
+Journeys 206 to 208 run in the same kind of session, on both seeds, as
+Alex alone, and call no function. They read
+[ADR 0272](ADR/0272-the-wizards-own-run-ends-a-hand-off-and-only-an-imperative-navigation-hands-one-over.md)
+and
+[ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md):
+a run of the wizard's own after a hand-off (206), a Back and a Forward
+between two entries of the wizard (207), and the targets of the
+dashboard, `/transactions` and the household overview (208). Journey 206
+needs a two-row CSV beside the other [fixtures](#fixtures). Journey 204
+was read a second time, after the service was changed over what its
+first reading found.
+
 Journey 203 rests on the seed's invite to *Trip fund* for its step 8 and
 spends it, so a second run of that step follows a second run of the
 seed. Their reading of 2026-12-22 was taken with the pane out of view
@@ -2752,7 +2772,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 205 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 208 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -2874,7 +2894,7 @@ trigger on an empty mail host (check 2).
    emulator tokens. [The harness README](ui-audit/tools/README.md) lists
    what it seeds.
 
-   For journeys 125 to 132, 158 to 186 and 197 to 205, and for D3, the audit's seed
+   For journeys 125 to 132, 158 to 186 and 197 to 208, and for D3, the audit's seed
    follows, with the same file:
 
    ```bash
@@ -2890,7 +2910,7 @@ trigger on an empty mail host (check 2).
    `robin`. Its two feedback entries are what the feedback trigger runs on
    wherever the functions emulator runs (check 2).
 
-   For journeys 166 to 186 and 197 to 205 the audit's seed takes one flag after
+   For journeys 166 to 186 and 197 to 208 the audit's seed takes one flag after
    the file:
 
    ```bash
@@ -3679,6 +3699,12 @@ here. Both are gitignored.
 | 200 | Glyphs at Extra large (emulators; the text size set diagnostic-grade) | Every glyph 1.3 times its size in a button that stays its size, at 1024px and on eight pages at 320px; nothing more past the window's edge than with a 24px glyph; a row's menu and the form's type group whole at 320px; the goal contribution's *Add / Take back* with its glyphs at 1024px and at 320px, and without them at 320px and 1.3 | in-pane only |
 | 201 | A long name, and a cancelled slide (emulators) | A 63-letter budget name on the plan card and in its delete confirm's title, broken inside a 320px pane, at 1.3 too; the header's tooltips held while it is away and free 2.5 s after a slide that was interrupted | in-pane only |
 | 202 | A failed memberships read (emulators; diagnostic-grade) | One box with its sentence and *Retry* in place of the set-up form, and no switcher, in three languages at 320px; *Retry* failing and then succeeding with focus on the overview's heading; *Reload page* on a client marked gone | in-pane only |
+| 203 | A refused memberships read (emulators; diagnostic-grade) | One box with its sentence and *Retry* in place of *Start a household*, in three languages; *Retry* failing and then succeeding under `/household` and `/household/<id>`; two households; a real sign-out with no box | in-pane only |
+| 204 | A held notice let go (emulators) | A saved notice held under a resting pointer; let go by a key and by a press elsewhere, kept by a press on it and by focus; the browser's own `pointerenter` with no move; a pointer that comes over it | in-pane only |
+| 205 | *View*'s words (emulators) | *Showing all dates…* when only the opening month was set and *Filters cleared…* beside a type, in three languages; one step Back to the dashboard | in-pane only |
+| 206 | A run after a hand-off (emulators; the hand-off diagnostic-grade) | A CSV read after a handed-over scan confirmed under its own name; no photo count; the review gone from the entry at *Process*; a Back and a reload offering nothing | in-pane only |
+| 207 | A Back between two import entries (emulators; diagnostic-grade) | A review joined once by the hand-off; a Forward's `popstate` carrying it joined to nothing; a new wizard and a reload reading the entry once | in-pane only |
+| 208 | The dashboard's targets (emulators; the text size set diagnostic-grade) | P3 and P4 at four widths and two text sizes on three pages; the scrolling strips 24px, the quick ranges 40px; what is still under 40px and each pair P4 lists | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -22315,84 +22341,127 @@ page, and a sign-out through the header's menu are the journey's.
 **Emulators**, as Alex in English at 1024 by 768 on `/transactions`
 ([ADR 0270](ADR/0270-a-press-elsewhere-or-a-key-lets-go-a-notice-held-where-it-opened.md),
 [accessibility.md](accessibility.md), #678). It reads journey 191's step
-2 again and adds the release. The clock is a log laid in the page: a
-`MutationObserver` stamps the notice's arrival and its removal with
-`performance.now()`, and capture listeners on the document stamp each
-`keydown`, `pointerdown` and `pointermove`, and each `pointerenter`,
-`pointerleave`, `focusin` and `focusout` on the notice. The row edited
-is the seed's *Parking garage*: its description gains two characters and
-loses them again, save by save, by a real Enter in the form.
+2 again and adds the release. The clock is a log laid in the page, which
+stops nothing: a `MutationObserver` stamps the notice's arrival and its
+removal with `performance.now()`; capture listeners on the document
+stamp each `keydown`, `pointerdown` and `pointermove`; capture listeners
+on the window stamp each `pointerenter`, `pointerleave`, `pointerover`,
+`mouseover`, `focusin` and `focusout` aimed at the notice; and a
+subscriber added to the snack bar's own reference stamps `afterOpened`.
+The row edited is the seed's *Parking garage*: its description gains two
+characters and loses them again, save by save, by a real Enter in the
+form.
 
 1. **A pointer resting where it opens.** Rest the real pointer at 512 by
    736 and save an edit by a real Enter, the pointer not moved. **Pass:**
    the notice *Saved Parking garage* covers the point, matches `:hover`,
    and is still up well past its three seconds; the log holds no
-   `pointermove`.
-2. **A key.** With the notice held so, press a modifier alone, then a
-   real Down arrow, focus being on the row's menu button. **Pass:** the
-   notice is still up five seconds after the modifier, and leaves about
-   3.4 seconds after the arrow, the three seconds and the two
-   transitions, though the pointer has not moved.
+   `pointermove` since the save. The log may hold a trusted
+   `pointerenter` on the notice, sent by the browser with no move: it is
+   the notice arriving, and the steps below pass with it there.
+2. **A key.** With the notice held so, dispatch in the page a `keydown`
+   of Shift alone, diagnostic-grade, then press a real Down arrow, focus
+   being on the row's menu button. **Pass:** the notice is still up five
+   seconds after the Shift, and leaves about 3.2 seconds after the arrow,
+   the three seconds and the leaving transition, though the pointer has
+   not moved; no `pointerenter` after the key holds it again.
 3. **A press elsewhere, and a press on it.** Save again, and dispatch in
    the page a touch-type `pointerdown` on the notice's own label, then
    one on `document.body` at 100 by 100; diagnostic-grade, since the
    pane's own click moves the pointer first, and a move let the notice
    go before this change. **Pass:** the notice is still up five seconds
-   after the press on it, and leaves about 3.4 seconds after the press
+   after the press on it, and leaves about 3.2 seconds after the press
    elsewhere.
 4. **Focus.** Save again, put focus on the last control before the
    notice, and press a real Tab, then a real Shift+Tab. **Pass:** the
    Tab lands on *View* and the notice is still up six seconds later,
-   held by focus; after the Shift+Tab it leaves about 3.4 seconds later
+   held by focus; after the Shift+Tab it leaves about 3.2 seconds later
    though the pointer still rests on it.
-5. **The pointer moved away.** With a notice held as in step 1, move the
-   real pointer off it. **Pass:** it leaves about 3.4 seconds later.
+5. **The pointer coming over it.** Rest the real pointer clear of where
+   notices open, save, move the pointer once elsewhere on the page and
+   then onto the notice, and press a real Down arrow. **Pass:** the
+   notice is still up six seconds after the arrow; moved off, it leaves
+   about 3.2 seconds after its `pointerleave`.
+6. **A first move that lands on it.** As step 5, the pointer's first
+   move since the save carrying it straight onto the notice. **Pass, as
+   the record's gap has it:** the notice is held, and a real Down arrow
+   lets it go with the pointer over it.
 
-The run of 2026-12-22, on the tree at `5c16c018`, with the pane out of
-view, five frames answering in 400ms and `(hover: hover)` true, read
-step 1 and step 5 as written and **did not pass steps 2, 3 and 4 by real
-input**. In step 1 the notice stood from 374 to 650 across and 717 to
-755 down, matched `:hover`, and was up 14.7 seconds after it opened in
-one save and 51 seconds in the next, one real `pointermove` in the log,
-the one that put the pointer there. A real Down arrow 51 seconds in left it up six seconds later, and
-so did a touch-type `pointerdown` on the body after it; the real pointer
-moved off, and it left 3,210ms after its `pointerleave`.
+**The first reading, on 2026-12-22 and the tree at `5c16c018`, did not
+pass by real input.** The notice was held as step 1 says, up 14.7
+seconds after it opened in one save and 51 seconds in the next. A real
+Down arrow 51 seconds in left it up six seconds later, and so did a
+touch-type `pointerdown` on the body; it left 3,210ms after the pointer
+was moved off. The log gave the cause. The browser itself sends the
+notice a trusted `pointerenter`, with `pointerover`, `mouseover` and
+`mouseenter` and with no `pointermove`, once the notice lies under the
+resting pointer: 911ms and 913ms after the notice arrived in two saves,
+and 5ms after it arrived, before it had opened, in a save followed at
+once by two screenshots, which make the pane draw. The service's own
+`pointerenter` listener took that for the pointer coming over the
+notice, stopped following the document, and left a hold that no press
+elsewhere and no key lets go; a real Down arrow 13ms after the notice
+had opened let the resting hold go, and the `pointerenter` 697ms later
+held the notice again. Behind a capture listener on `window` that
+stopped that one event, diagnostic-grade, the release read as decided.
+The service was then changed (`a03113f6`, its cases in `9070057b`): a
+`pointerenter` that comes before the pointer has moved since the notice
+was raised is the notice arriving, takes the same hold as `:hover` at
+the open and is followed the same way, and a release is final for a
+pointer that still has not moved.
 
-The cause was read from the log. The browser itself sends the notice a
-trusted `pointerenter`, with `pointerover`, `mouseover` and `mouseenter`
-and with no `pointermove`, once the notice lies under the resting
-pointer: 911ms and 913ms after the notice arrived in two saves, about
-700ms after it had opened, and 5ms after it arrived, before it had
-opened, in a save followed at once by two screenshots, which make the
-pane draw. The service's own `pointerenter` listener then stops
-following the document and takes the hold as the pointer's coming over
-the notice, which by the record no press elsewhere and no key lets go. A
-real Down arrow 13ms after the notice had opened let the resting hold
-go, and the `pointerenter` 697ms later held the notice again: it was up
-six seconds after that key. So with a real mouse parked where notices
-open, this browser held every saved notice until the pointer moved, as
-before the change. The venue was checked as far as it allows: the events
-are trusted, the pointer's one move is in the log, and the delay
-followed the pane's frames, shorter where frames were forced, so a
-window in view should send the event sooner, not later. Whether a
-browser in view on a screen does the same is not read here.
+**The repeat, late on 2026-12-22 and on the tree at `2f26f3e5`, read the
+six steps as written, by real input and with nothing stopped.** The pane
+was reported out of view; seven frames answered in 400ms at the start, a
+probe `ResizeObserver` was told once, and `(hover: hover)` was true. The
+readings rest on the log's stamps and on `:hover`, not on paint; where
+they rest on when a frame came, they are the pane's.
 
-What the change does was read behind a stand-in, **diagnostic-grade**: a
-capture listener on `window` that stops a trusted `pointerenter` aimed
-at the notice, so the hold stays the one taken as the notice opened. One
-event was stopped in each of the three saves, 902ms and 921ms after the
-notice arrived in the first two. A `keydown` of Shift dispatched in the page left the notice up
-five seconds later, and a real Down arrow then let it go: gone 3,209ms
-after the key, no `pointermove` between. A touch-type `pointerdown` on
-the notice's label left it up five seconds later, and one on the body
-let it go: gone 3,118ms after. A real Tab from the last row's menu
-button landed on *View*, `:focus-visible`, and the notice was up six
-seconds later; a real Shift+Tab took focus back, and it was gone 3,111ms
-after its `focusout`, the pointer still on the point and `:hover` true
-to the end. With the pointer clear of where it opens, a saved notice
-left 3,407ms after it arrived. The removal is what the log stamps, so
-the figures after a release run from the event to the notice leaving the
-page.
+- **Step 1.** The notice stood from 340 to 684 across and 712 to 760
+  down, matched `:hover`, and was up 9.9 seconds after it arrived, the
+  one `pointermove` in the log the one that put the pointer there,
+  before the save. In seven saves the browser's trusted `pointerenter`
+  came 754ms to 955ms after the notice arrived, each with a
+  `pointerover` and a `mouseover` and with no `pointermove`. Where
+  `afterOpened` was stamped it came 187ms to 198ms after the arrival,
+  so the event came 558ms to 768ms after the notice had opened; the
+  enter animation's own `animationend` came 2.8 to 3.0 seconds after
+  the arrival, held back by the pane's frames. Two screenshots taken
+  straight after one save did not bring the event forward this time, so
+  a `pointerenter` before the open was not met.
+- **Step 2.** A `keydown` of Shift dispatched in the page 9.9 seconds in
+  left the notice up five seconds later. A real Down arrow then let it
+  go: gone 3,208ms after the key, no `pointermove` and no `pointerenter`
+  between. In another save, gone 3,095ms after the arrow. In a third the
+  arrow was pressed 483ms after the `pointerenter` and 1.38 seconds
+  after the arrival: gone 3,208ms after the key.
+- **A real modifier.** The pane's real Shift, Control and Alt each
+  arrive as a `keydown` whose `key` and `code` are empty, with no
+  modifier flag set. The service does not take a key with no name for a
+  bare modifier, so each let the notice go: gone 3,077ms after a
+  Control and 3,211ms after a Shift. A bare modifier by a real key is
+  still not read.
+- **Step 3.** A touch-type `pointerdown` on the notice's label left it
+  up five seconds later; one on the body let it go, gone 3,089ms after.
+- **Step 4.** A real Tab from the last row's menu button landed on
+  *View*, `:focus-visible`, and the notice was up six seconds later. A
+  real Shift+Tab took focus back, one `keydown` of Tab with its Shift
+  flag set: `:hover` was still true 2.5 seconds on, and the notice was
+  gone 3,085ms after its `focusout`.
+- **Step 5.** With the pointer resting at 300 by 300, a move to 400 by
+  400 came 859ms after the notice arrived and the move onto it a second
+  later, its `pointerenter` 1ms ahead of its `pointermove`. The notice
+  was up six seconds after that; a real Down arrow left it up six
+  seconds more; moved off, it was gone 3,209ms after its `pointerleave`.
+- **Step 6.** The first move since the save carried the pointer onto
+  the notice 822ms after it arrived, the `pointerenter` again 1ms ahead
+  of the `pointermove`. The notice was held six seconds; a real Down
+  arrow let it go, gone 3,125ms after the key, the pointer over it.
+- **Clear of the pointer**, a saved notice left 3,405ms after it
+  arrived.
+
+The removal is what the log stamps, so the figures after a release run
+from the event to the notice leaving the page.
 
 One trap of the venue: with the pointer resting over the place a row's
 menu opens, a Down arrow sent in the same breath as the Enter that
@@ -22400,21 +22469,25 @@ opened the menu landed on *Delete*, and the next Enter opened its
 confirm, which was left by *Cancel* with nothing deleted. From then on
 the menu's *Edit* was focused from the console before the Enter.
 
-Not read: a bare modifier by a real key, since the pane's Shift arrives
-as a `keydown` whose `key` is empty, which the service does not take for
-a modifier; a real finger's tap, which the pane cannot send; the release
-by real input with the pane in view; a second browser; and a screen
-reader. The row's description was put back.
+Not read: a bare modifier by a real key, as above; a `pointerenter`
+that comes before the notice has opened, after the change; a real
+finger's tap, which the pane cannot send; the release with the pane in
+view; a second browser; and a screen reader. The row's description was
+put back.
 
 **What stays in the specs, and why.** `notification.service.spec.ts`,
 *given a length to stay*, holds the press elsewhere and the press on the
 notice, the key, the repeats and the four bare modifiers, a control that
 stops the event, the hold the pointer took by coming over the notice,
-the two focus cases, and the three listeners added and removed together.
-Those cases stub `:hover` and send no boundary event of the browser's
-own, so a `pointerenter` that follows the opening by itself is not among
-them: a real pointer that does not move, under a real notice, is the
-journey's, and is where that event was met.
+the two focus cases, the listeners added and removed together, and the
+listener for the pointer's first move. Since the first reading those
+cases also send the browser's own `pointerenter` with no `pointermove`
+before it, before the notice has opened and after, before a release and
+after one. They send it alone, without the `pointerover`, `mouseover`
+and `mouseenter` a browser sends beside it, and they still stub `:hover`
+and `(hover: hover)`. When the browser sends that event, a real pointer
+that does not move under a real notice, and a real key after it, are
+the journey's.
 
 ### 205. *View*'s words
 
@@ -22492,6 +22565,326 @@ and `transaction-overflow.smoke.spec.ts` the routed `?tx=` and one step
 back over the router. A row added through the real form under the real
 panel's own month, the sentence the running page raises for it, and the
 browser's own Back and `history.length` are the journey's.
+
+### 206. A run after a hand-off
+
+**Emulators**, as Alex in English at 1024 by 768 on `/import/file`; the
+hand-off is **diagnostic-grade**
+([ADR 0272](ADR/0272-the-wizards-own-run-ends-a-hand-off-and-only-an-imperative-navigation-hands-one-over.md),
+[receipt-import.md](receipt-import.md), #680). A wizard that held a
+handed-over scan and then read files of its own confirmed them under the
+scan's name; now *Process* ends the hand-off. The emulators have no AI
+provider, so no scan ends there: the hand-off is made as journey 195
+makes it, with the app's own `Router` read off the header component,
+`navigate(['/import/file'])` with `onSameUrlNavigation: 'reload'` and a
+state of `fromCamera` true, `door` `'camera'`, `multiImage` true and a
+stored result of two rows, *Journey 206 handed-over one* and *two*, with
+two photos and the name *2 images (hand-off-one.png, ...)*. The run's
+file is a CSV of two rows, `journey-206.csv`, 99 bytes, kept beside the
+other [fixtures](#fixtures) outside the repo and set on the dropzone's
+own input:
+
+```
+date,description,amount
+2026-12-20,Journey 206 coffee,-4.50
+2026-12-21,Journey 206 bus pass,-40.00
+```
+
+1. **The hand-off.** From `/import/history`, hand the result over.
+   **Pass:** `/import/file` on *3 Review* with the two handed-over rows;
+   the processing step's card reads *Processed 2 images*; the entry's
+   state holds `importResult` under the hand-off's name.
+2. **A file chosen.** Put focus on the selected step's header, press a
+   real Home and a real Enter to reach *1 Upload*, and set the CSV on
+   the input. **Pass:** the file is listed; the step's rows are emptied
+   and the hand-off is still held, its review still in the entry, as the
+   record's gap says.
+3. ***Process*.** A real Enter on *Process with AI*, the entry's state
+   sampled every 50ms from before the press. **Pass:** *Found 2
+   transactions*; the rows are the CSV's two; the wizard holds no
+   hand-off (`fromCamera` false, no handed-over result, no photo count)
+   and no *Processed … images* card stands in the page; the stepper is
+   linear; the entry keeps `fromCamera`, `door` and `multiImage` and no
+   `importResult`, in every sample after the press.
+4. **Confirmed.** *Continue*, *Continue* and *Import 2 Transactions*,
+   each by a real Enter. **Pass:** the page leaves for
+   `/transactions?showAll=true` in the wizard's own history entry, so
+   `history.length` does not move; `/import/history` lists a first card
+   *journey-206.csv*, 2 transactions, *CSV*, 99 B, *Completed*, and no
+   card under the hand-off's name.
+5. **Back onto the entry.** Hand over again, choose the CSV and press
+   *Process* as in steps 1 to 3, then follow the sidebar's *Dashboard*
+   by a real Enter and go back in the browser. **Pass:** `/import/file`
+   on *1 Upload*, no rows, no file, no hand-off held, with no document
+   load.
+6. **A reload of the entry.** **Pass:** the same: *1 Upload*, nothing
+   held, the entry's three keys still there and no `importResult`.
+
+The run of 2026-12-23, on the tree at `2f26f3e5`, read the six steps as
+written, with the pane reported out of view: eleven frames answered in
+400ms at the start, and after each action the wizard and its stepper
+were rendered by hand ([In a hidden pane](#in-a-hidden-pane)), so what
+is read is the model, the DOM and the history entry, and nothing rests
+on paint. The hand-off is a stand-in in steps 1 and 5. Real keys: the
+Home and the Enter on the step header, the Enter on *Process with AI*,
+on both *Continue*s and on *Import 2 Transactions*, and the Enter on the
+sidebar's link; focus was placed by script on each. The file was set on
+the input, whose `change` the dropzone reads. In step 1 `history.length`
+went from 15 to 16. In step 3 forty-six samples were taken, the first
+50ms after the press, and none held `importResult`; the wizard read
+`fromCamera` false, its handed-over result `null`, `isMultiImage` false
+and the stepper `linear` true, and the entry's keys were `fromCamera`,
+`door`, `multiImage` and `navigationId`. In step 4 `history.length` read
+16 before and after the confirm, and one Back from the landing reached
+`/import/history`, not the wizard: the confirm's navigation takes the
+wizard's entry. The card read *journey-206.csv*, *12/23/2026 12:05 AM*,
+2 transactions, expense −$44.50, *CSV*, 99 B, above the seed's
+*IMG_2041.jpg* and *checking-2025-01-to-2025-12.csv*. In step 5 the Back
+landed under the same `performance.timeOrigin`; the run's own rows were
+gone with the wizard that held them, which is the page's, not this
+change's. In step 6 the load's type read `reload`.
+
+One trap of the venue: with the pane out of view the stepper's next
+step stays `visibility: hidden` until the stepper itself is rendered by
+hand, and a `focus()` on a button in it does nothing, so an Enter meant
+for *Import* went to the step header and wrote nothing. Render
+`mat-stepper`'s own component after each step and read
+`document.activeElement` before the key.
+
+The two rows the confirm wrote, *Journey 206 coffee* and *Journey 206
+bus pass*, and the record *journey-206.csv* stay in the emulator.
+
+Not read: a run whose files are photos, so the photos a confirm
+attaches, the run's diagnostics and its door in the record's provenance;
+a run that fails after a hand-off; a hand-off that arrives during the
+run; the form's door; a real scan, which needs a model's read; and a
+phone's width.
+
+**What stays in the specs, and why.** `import-wizard.component.spec.ts`,
+under *once the wizard reads files of its own after a hand-off*, holds
+the name, size, photos, diagnostics and door a confirm goes under, the
+review taken out of the entry as the run starts, the photo count, a
+failed run and a hand-off that arrives during one, and, under *the
+processing step as the user sees it*, the stepper linear again from the
+render after *Process*; `import-wizard.smoke.spec.ts` holds a CSV read
+after a camera hand-off confirming under its own name and size on the
+emulators. The spec's history is a stand-in and its router a double: the
+production router's entry, a real file input, the record as the history
+page lists it, and a Back and a reload of the entry are the journey's.
+
+### 207. A Back between two import entries
+
+**Emulators**, as Alex in English at 1024 by 768; **diagnostic-grade**
+([ADR 0272](ADR/0272-the-wizards-own-run-ends-a-hand-off-and-only-an-imperative-navigation-hands-one-over.md),
+[receipt-import.md](receipt-import.md), [routes.md](routes.md), #680).
+The wizard read a review from every navigation that ended on its page;
+now only from one the app began. Two entries of the page are made that
+differ by a query: the app's own `Router`, read off the header
+component, goes to `/import/file?x=1`, and then hands a one-row result
+over to `/import/file` twice, as journey 195 does, so the later entry
+holds the joined review. **The results carry no photo**, for the reason
+the run gives. The log is laid in the page and stops nothing: the
+notification service's calls, each navigation's id and trigger from the
+router's events, each `popstate` with the keys of its state, and each
+write to `history`. Back and Forward are the browser's own. Nothing is
+imported.
+
+1. **Two entries.** From a load of `/import/history`, go to
+   `/import/file?x=1`, hand over *Journey 207 first scan*, then
+   *Journey 207 second scan*. **Pass:** `history.length` grows by one
+   for the query's entry and by one for the first hand-off, and not for
+   the second; the step reads *Review 2 Transactions*; one notice,
+   *Added 1 row from the new scan to this review*; the entry holds
+   `importResult` with two rows; the three navigations are
+   `imperative`.
+2. **Back, the wizard kept.** **Pass:** `/import/file?x=1` under the
+   same wizard; the navigation's trigger is `popstate`; two rows, one
+   notice.
+3. **Forward onto the entry that holds the review.** **Pass:** the
+   `popstate` carries `importResult` with two rows, and the navigation's
+   trigger is `popstate`; the wizard is the same one and still holds two
+   rows; no second notice.
+4. **Another route between.** Follow the sidebar's *Dashboard* by a real
+   Enter, go back, back again and forward. **Pass:** the first Back
+   builds a new wizard on *3 Review* with the two rows, which is the
+   entry read as the page opens; the second Back and the Forward keep
+   that wizard at two rows; one notice in all.
+5. **A reload on the entry.** **Pass:** *3 Review* with the two rows,
+   once, and no notice.
+
+The run of 2026-12-23, on the tree at `2f26f3e5`, read the five steps as
+written, with the pane reported out of view and twenty-five frames
+answering in 400ms at the start; what is read is the model and the
+history, not paint. Every hand-off is a stand-in, and the query's entry
+is one no control of the app makes. Real input: the Enter on the
+sidebar's link, and the browser's Back and Forward. In step 1
+`history.length` read 19, then 20, then 21 and 21; the navigations were
+2, 3 and 4, each `imperative`; the entry was written by the router and
+then by the wizard's own `keepForReload`, with two rows. In step 2 the
+navigation was 5, `popstate`, onto an entry holding `navigationId`
+alone. In step 3 the `popstate` held `importResult`, `fromCamera`,
+`door`, `multiImage` and `navigationId`, two rows; the navigation was 6,
+`popstate`; the wizard was the one step 1 left, its rows *Journey 207
+first scan* and *second scan*, and the log held the one notice. The
+router copied that state into the navigation, so the wizard as it was
+before this change would have joined it. In step 4 the navigations were
+7, `imperative`, then 8, 9 and 10, each `popstate`; 8 built a new
+wizard, and 9 and 10 kept it at two rows. In step 5 the load's type read
+`reload`.
+
+**A state that holds a photo does not come back.** The run first made
+the hand-offs with a `File` in each result, as a door does. A Back and a
+Forward then read as a pass that proved nothing: the Forward's
+`popstate` carried a `null` state, the router wrote the entry back with
+`navigationId` alone, and the entry had lost its review. It was read
+twice, the second time on a third hand-off with one photo: the entry
+held three rows and the file's name before the Back, and the `popstate`
+on the way forward held nothing. So in this browser a traversal inside
+the document onto an entry whose state holds a `File` hands the router
+no state, a Back or a Forward could not have joined a real scan there
+either way, and the entry no longer offers the review to a later
+reload, though the wizard kept still shows it. A load of such an entry
+does bring the files back, as journey 195's step 4 read. Whether a
+browser in a window does the same was not read.
+
+Not read: a `hashchange`; a Back that lands while a run reads; a real
+scan's hand-off, whose state holds its photos; a second browser; and a
+phone's width.
+
+**What stays in the specs, and why.** `import-wizard.component.spec.ts`,
+under *a scan handed to the wizard already open*, holds the trigger: no
+result taken or queued from a navigation the browser began, `popstate`
+or `hashchange`, then or after a confirm or a run, and one taken once
+from a navigation the app began. Its router is a double that names the
+trigger, and the testing harness's location writes no history, so no
+case makes a true Back between two entries; no emulator case holds the
+trigger either. The production router, the browser's own `popstate` and
+the state it brings back are the journey's.
+
+### 208. The dashboard's targets
+
+**Emulators**, as Alex in English, at 320 by 700, 375 by 812, 1024 by
+768 and 1440 by 900, each at text size 1 and 1.3, on `/dashboard`,
+`/transactions` and `/household`
+([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md),
+[accessibility.md](accessibility.md), #680). A recent row's scrolling
+strip read 21px tall and a quick range's button 39px wide on a phone;
+the strip now stands 24px while it is a Tab stop, and the button 40px.
+Each page is loaded at its width, and the text size is
+`--app-font-scale` set on `<html>` by hand, **diagnostic-grade**, and
+not the account's preference, so nothing is saved. P3 (`p3-targets.js`)
+and P4 (`p4-overlap.js`) are run at each of the twenty-four, with the
+strips' and the toggles' boxes read beside them.
+
+1. **No target under 24px.** **Pass:** P3's summary reads `under24` 0
+   on every page a finger works, at every width and both sizes. On the
+   table of `/transactions`, at 1024 and 1440 and text size 1, P3 lists
+   the three sort headers' inner buttons at 20px tall: read the header
+   cell around each, which takes the press, and pass it at 40px.
+2. **The strips.** On the dashboard at 375 and 1440. **Pass:** each
+   strip that scrolls carries a `tabindex` and reads 24px tall or more;
+   one that shows all it holds carries none and keeps its line, 21px at
+   text size 1.
+3. **The quick ranges.** On the dashboard at 375 and 320. **Pass:** each
+   of the four toggles' own buttons is 40px wide or more, at both sizes.
+4. **What is still under 40px.** **Pass:** on the dashboard and on
+   `/transactions`' phone rows, the strips that scroll and
+   `button.row-head.row-activate`, 24px tall at text size 1, the row
+   itself taking the press; on the table, the rows' 32px menu and note
+   buttons and the sort headers; nothing on `/household`.
+5. **The pairs.** **Pass:** P4 lists none on the dashboard and on
+   `/household`, and none on the table; what it lists elsewhere is read
+   past by hand, each against the box that clips it or the bar over it.
+6. **A row's height.** **Pass:** at text size 1 a row whose strip
+   scrolls is 3px taller than its like whose strip does not; at 1.3 the
+   two are the same.
+
+The run of 2026-12-23, on the tree at `2f26f3e5`, read the six steps
+with the pane reported out of view, its frames answering. Each page was
+loaded by its address at each width, a screenshot let it come in, the
+variable was set, the page's root was rendered by hand and running
+animations were finished before each pair of probes. Nothing was pressed
+but one scripted click, named below.
+
+- **Step 1.** `under24` read 0 in twenty-two of the twenty-four. On
+  `/transactions` at 1024 and at 1440, at text size 1, it read 3:
+  `.mat-sort-header-container`, the `role="button"` inside each sort
+  header, 70 by 20, 266 by 20 and 96 by 20 at 1024 and 70, 682 and 96 by
+  20 at 1440. Each sits in a header cell 40px tall, 94, 290 and 120 wide
+  at 1024, with a pointer cursor, and a click dispatched on the amount's
+  cell itself, outside the inner button, turned its `aria-sort` from
+  `none` to `ascending` and re-ordered the rows. At 1.3 the three read
+  26px tall. The record did not expect them; they are older than this
+  change.
+- **Step 2.** On the dashboard at text size 1 the strips that scroll
+  read 279 by 24 at 375, two of them, and 312 by 24 at 1440, two; 224 by
+  24 at 320, three; 173 by 24 at 1024, three. Each carried a `tabindex`,
+  and none overflowed without one. The others read 21px tall at every
+  width. At 1.3 every strip read 27.3px. Before the fix the same strips
+  read 279 by 21 and 312 by 21.
+- **Step 3.** At 375 and at 320, text size 1: *Month* 85.1, *Last* 40.9,
+  *3M* 40 and *Year* 41.8 wide, each 41.5 tall; at 1.3, 96.8, 48.4, 40.6
+  and 49.6 by 42. Before the fix *3M* read 39 by 41.5. At 1024 and 1440
+  the four read 122.4, 91.9, 80.7 and 78.7 wide. `/household` read the
+  same figures at each width.
+- **Step 4.** On the dashboard P3 listed under 40px: at 320, three
+  strips and two row heads, 224 by 24; at 375, two strips and three row
+  heads, 279 by 24; at 1024, three strips, 173 by 24, and no row head,
+  the titles there wrapping; at 1440, two strips and three row heads,
+  312 by 24. At 1.3 the strips read 27px and the row heads 31. On
+  `/transactions`' phone rows: at 375, four strips, 235 by 24, and
+  twenty-one row heads, 279 by 24; at 320, four strips, 180 by 24, and
+  nine row heads, 224 by 24. On the table: nineteen row menus and one
+  note button at 32 by 32 at 1024, fourteen and one at 1440, and the
+  three sort headers. `/household` listed none at any width or size; no
+  strip scrolls there on the seed.
+- **Step 5.** P4 listed no pair on the dashboard and on `/household` at
+  any width and size but 320 at 1.3, and none on the table at either
+  size. It listed three kinds elsewhere.
+  - **A control scrolled past its scroller's edge.** At 320 and text
+    size 1.3, on the dashboard and on `/household`, *Year* under the
+    calendar button, 19 by 42: the toggle ran from 205.8 to 255.4 in a
+    `.period-toggle-scroller` that clips at 232, and the button's span
+    began at 236, so the overlap lay wholly past the clip. On
+    `/transactions`, *Custom* under the filters button, 35 by 30 at 375
+    and 40 by 30 at 320: *Custom* ran from 234.9 to 333.6 in a
+    `.quick-filters` that clips at 291 at 375 and at 236 at 320, and the
+    filters button began at 299 and at 244. At 320 and 1.3 *Month* was
+    listed with it. This is the candidate 0260 saw and did not read: the
+    probes cut a span to the box that clips it and not the control's own
+    box, so each of these is a false pair.
+  - **A row under the bottom bar**, five to seven pairs on
+    `/transactions` at each phone width and size: the false pairs 0260
+    names.
+  - **A phone row's first line under its own menu button**, one pair a
+    row, twenty-three on `/transactions` at 375 and at 320 at both
+    sizes. The row head read 64 to 343 across with 44px of padding at
+    its right; the menu button stands over that corner, 303 to 343, its
+    span 299 to 347. The point at the menu's centre answered the menu,
+    and a point 6px left of it the row head. The pair is real by the
+    probe's rule and by the row's design; the record does not name it.
+- **Step 6.** At text size 1 a one-line row read 86px with a strip that
+  scrolls and 83 with one that does not, at 320, 375 and 1440 on the
+  dashboard and on `/transactions`' phone rows; at 1024, where the
+  titles take two lines, 112 and 109. At 1.3 a one-line row read 101.9
+  with either, at 375 and 1440.
+
+Not read: the same against a build of `main`, which this run had no
+second server for, so "before the fix" is the record's own figures; the
+strip where the platform draws a classic scrollbar; a finger; Japanese
+and Traditional Chinese; the dark palette; a row with a scrolling strip
+on `/household`; and a press by real input on any target.
+
+**What stays in the specs, and why.**
+`transaction-row.component.spec.ts`, under *TransactionRowComponent's
+category strip, which the keys reach where it scrolls (real template)*,
+holds the strip's 24px at text size 1 and 1.3 and the still strip's own
+line; `period-selector.overflow.spec.ts` the toggles' 40px in three
+languages at both sizes, and a one-letter word; `app.smoke.spec.ts` both
+on the dashboard held to a 375px window's column, its phone rules laid
+on by hand. Karma's window does not narrow. Four real widths, three
+pages laid out by a browser, and what the two probes list on them are
+the journey's.
 
 ## Device journeys
 

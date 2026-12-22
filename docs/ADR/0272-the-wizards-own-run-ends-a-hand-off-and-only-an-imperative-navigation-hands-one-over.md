@@ -263,7 +263,47 @@ emulator case holds the trigger.
 
 ## What the browser runs found
 
-Journeys 206 and 207 of [e2e.md](../e2e.md) read this.
+Journeys 206 and 207 of [e2e.md](../e2e.md), read on 2026-12-23 at 1024
+by 768 on the tree at `2f26f3e5`, with the browser pane reported out of
+view. Each hand-off was made with the app's own router, as journey 195
+makes it; no model reads on the emulators.
+
+**A run after a hand-off (206).** A two-row scan with two photos was
+handed over, a two-row CSV chosen on the upload step and *Process*
+pressed by a real Enter. The wizard then held no hand-off, no photo
+count stood on the processing step, the stepper was linear, and the
+entry kept `fromCamera`, `door` and `multiImage` without `importResult`
+in each of forty-six samples from 50ms after the press. Confirmed by
+real Enters, the import history listed *journey-206.csv*, 2
+transactions, *CSV*, 99 B, and nothing under the scan's name. The
+confirm's navigation takes the wizard's own entry, so one Back from its
+landing passes the wizard by. After a second hand-off and run, a Back
+onto the entry from the dashboard and a reload of it each opened the
+upload step with nothing held. Selecting the file emptied the step's
+rows and left the hand-off in the wizard and in the entry until
+*Process*, as the gap below says.
+
+**A Back between two entries (207).** With `/import/file?x=1` and then
+`/import/file` in the history, the later entry holding a review joined
+from two hand-offs, a Back and a Forward were each a `popstate`
+navigation that kept the wizard. The Forward's `popstate` carried the
+entry's `importResult`, two rows, and the wizard joined nothing: two
+rows still, and the one notice of the join the app had made. From
+another route, a Back built a new wizard that read the entry once as it
+opened, and a Back and a Forward between the two entries again joined
+nothing. A reload of the entry opened the review once.
+
+**That reading needed results with no photo.** With a `File` in the
+entry's state, as a door hands it over, the Forward's `popstate` carried
+a `null` state in this browser, twice, and the router then wrote the
+entry back with `navigationId` alone. A Back or a Forward could not have
+joined a real scan there before the change either, and the entry no
+longer offers the review to a later reload. A load of such an entry
+does restore it, as journey 195 read.
+
+Not read: a `hashchange`, a run of photos and what a confirm attaches
+and records for it, a run that fails, a hand-off during a run, the
+form's door, a real scan, and a second browser.
 
 ## Known gaps
 
@@ -281,6 +321,10 @@ Journeys 206 and 207 of [e2e.md](../e2e.md) read this.
   own scan, which needs a model's read, was not made.
 - **A true Back between two entries is held by no case**, only by the
   trigger a double names. Journey 207 is its one reading.
+- **A history entry whose state holds a photo came back empty on a
+  Forward inside the document**, in the pane's browser. The wizard kept
+  shows the review still, and a later reload of that entry offers none.
+  Not read in a window, nor in another engine.
 - **No emulator case holds the trigger**, nor a run's photos, diagnostics
   or stepper; the one emulator case reads a CSV's name and size and what
   was written.

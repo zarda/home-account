@@ -269,7 +269,45 @@ read.
 
 ## What the browser runs found
 
-Journey 208 of [e2e.md](../e2e.md) reads this.
+Journey 208 of [e2e.md](../e2e.md), read on 2026-12-23 on the tree at
+`2f26f3e5`, with the browser pane reported out of view: P3 and P4 at
+320, 375, 1024 and 1440, at text size 1 and at 1.3 set by
+`--app-font-scale` on `<html>`, on the dashboard, `/transactions` and
+the household overview.
+
+**The two fixes read as decided.** On the dashboard a strip that scrolls
+read 279 by 24 at 375 and 312 by 24 at 1440, 224 by 24 at 320 and 173 by
+24 at 1024, each with its `tabindex`; one that shows all it holds read
+21px; at 1.3 every strip read 27.3px. The quick ranges' own buttons read
+85.1, 40.9, 40 and 41.8 wide at 375 and at 320, and 96.8, 48.4, 40.6 and
+49.6 at 1.3. A one-line row read 86px with a strip that scrolls and 83
+without, and 101.9 with either at 1.3.
+
+**Under 24px, P3 listed three targets, on the table.** On
+`/transactions` at 1024 and 1440 and text size 1, the `role="button"`
+inside each sort header read 20px tall. The header cell around it is
+40px tall and takes the press: a click on the cell outside the inner
+button sorted the column. Every other page, width and size read none.
+
+**Under 40px** it listed the strips that scroll, the phone rows'
+`button.row-head.row-activate` at 24px tall, the table's 32px row menus
+and note button, and those sort headers. The household overview listed
+none; no strip scrolls there on the seed.
+
+**P4 listed no pair on the dashboard, the household overview or the
+table, but for false ones.** A control scrolled past the edge of its own
+scroller is paired with the button beyond it: *Year* with the calendar
+button at 320 and 1.3, and on `/transactions` *Custom*, and at 320 and
+1.3 *Month*, with the filters button, 0260's candidate. In each the
+overlap lay wholly past the scroller's clip. Rows under the bottom bar
+are paired with its buttons. And each phone row on `/transactions` is
+listed once, its first line with its own menu button, which stands over
+that line's right corner by the row's design; a press there reached the
+menu.
+
+Not read: a build of `main` beside it, a classic scrollbar, a finger,
+Japanese and Traditional Chinese, and a scrolling strip on the household
+overview.
 
 ## Known gaps
 
@@ -284,8 +322,18 @@ Journey 208 of [e2e.md](../e2e.md) reads this.
 - **The strip's height was not measured where the platform draws a classic
   scrollbar.** There the bar takes room inside the strip's box, and what
   is left for the chips was not read.
-- **0260's other candidate stands unread**: at 320 on `/transactions`,
-  `button.quick-btn.custom-btn` listed under the filter toggle.
+- **0260's other candidate is a false pair.** At 320 and at 375 on
+  `/transactions`, `button.quick-btn.custom-btn` is listed under the
+  filter toggle because the probes do not cut a control's own box to the
+  scroller that clips it; journey 208 read the overlap wholly past the
+  clip. The probes still list it, and the like of it on the period
+  strip at 320 and text size 1.3.
+- **The table's sort headers read 20px tall to P3**, at 1024 and 1440
+  and text size 1: the button inside each. The 40px cell around it takes
+  the press. Older than this change, and not in the plan.
+- **P4 lists each phone row's first line with its menu button** on
+  `/transactions`, the button standing over the line's corner. Older
+  than this change; not read before.
 - **The probes still count what is scrolled under a fixed bar as one layer
   with it**, as 0260 says.
 - **CI's face was not run locally.** The cases' widths are this machine's
