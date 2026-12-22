@@ -436,7 +436,11 @@ own `imageMetadata`:
   ([ADR 0142](ADR/0142-a-queued-receipt-lands-whole-or-says-what-it-dropped.md)).
 - The wizard passes the **image subset** of its files — `imageIndex` indexes
   what the extraction ran over, not `selectedFiles`. The camera flow passes
-  the `sourceFiles` its capture result handed over via router state.
+  the `sourceFiles` its capture result handed over via router state, for
+  as long as the hand-off is held: once the wizard reads files of its own
+  the hand-off is over, and the photos, the name, the size, the
+  diagnostics and the door are the run's
+  ([ADR 0272](ADR/0272-the-wizards-own-run-ends-a-hand-off-and-only-an-imperative-navigation-hands-one-over.md)).
 
 **The order the photos are read in is the upload area's.** The upload area
 lists the photos together above every other file, each kind in the order it

@@ -394,6 +394,36 @@ first hand-off is seeded with `history.replaceState` before
 wizard as it was the case failed with *the review never held 2 rows: it
 holds 1*
 ([ADR 0262](ADR/0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md)).
+
+The end of a hand-off at the wizard's own run, and the trigger a hand-off
+must carry, are held by `import-wizard.component.spec.ts` alone, with no
+emulator case: under *a scan handed to the wizard already open*, the five
+cases of *once the wizard reads files of its own after a hand-off*, and
+for `popstate` and `hashchange` each *takes no result from a navigation
+the browser began (…) into the review it holds, then or after a confirm*
+and *queues no result from a navigation the browser began (…) while a run
+reads, and joins none once it ends*; and under *the processing step as
+the user sees it*, with the real template, *moves to the processing step
+on Process after a hand-off, and is a linear stepper again from that
+render*. Two readings there are guards that held before the change: that
+the selected step is 1 after the press, and *takes the result of a
+navigation the app began (imperative), once*. The router is a double
+whose navigation names its trigger, so a true Back between two entries of
+the page is read only in a browser, by journey 207 of [e2e.md](e2e.md)
+([ADR 0272](ADR/0272-the-wizards-own-run-ends-a-hand-off-and-only-an-imperative-navigation-hands-one-over.md)).
+
+**Chrome drops a `history.replaceState` past the 200th in ten seconds,
+without a word.** No error is thrown and `history.state` keeps the last
+write that landed. The wizard's spec had come to about 209 writes in some
+three seconds; five were dropped, and whichever cases read the history
+last failed on another case's entry. The describe *a scan handed to the
+wizard already open* therefore holds the entry in memory: its
+`beforeEach` spies `history.replaceState`, keeping a `structuredClone` of
+each write as the browser clones one, and answers `history.state` from
+it. The browser's own entry is still read and written under *a review
+handed over in history*. A new case in that file that writes the history
+outside the stood-in describe counts against the 200, and a failure that
+moves with the run's order is the sign of it.
 Two touch-span cases stand on the emulators too, the goal checklist's in
 `app.smoke.spec.ts` and each saved answer's pin and delete in
 `search-answer-history.component.smoke.spec.ts`

@@ -213,9 +213,13 @@ scrolled since the navigation ended, by a `wheel` or a `touchmove` on the
 document. A scroll by a key in that one render is not heard, and is
 undone. A hand-off to the wizard already open at `/import/file` is a
 navigation too (`onSameUrlNavigation: 'reload'`), and the wizard puts the
-scroller at its top itself once the review step has opened
+scroller at its top itself once the review step has opened. The wizard
+takes a result only from a navigation whose trigger is `'imperative'`,
+as both doors' are: a Back, a Forward or a change of the hash that ends
+on the page carries its entry's state and hands nothing over
 ([ADR 0263](ADR/0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md),
-[ADR 0262](ADR/0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md)).
+[ADR 0262](ADR/0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md),
+[ADR 0272](ADR/0272-the-wizards-own-run-ends-a-hand-off-and-only-an-imperative-navigation-hands-one-over.md)).
 `header.component.spec.ts` holds it under *the scroll reset of a
 navigation that ended (#602)*, and `routes-arrival.smoke.spec.ts` on the
 emulators.
