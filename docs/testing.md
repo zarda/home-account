@@ -734,6 +734,7 @@ exclusion the config holds*).
 | `FakeNotice`, `provideNoPendingDelete()` | `fake-notice.ts`, `no-pending-delete.ts` | A notice with an action as its caller sees one, driven by the spec: `press()` presses its action, `left()` is the dismissal Material reports once the notice has gone, which may come after the next notice has opened, and `hold()` is the pointer or focus holding it. `pending-delete.service.spec.ts` and `transactions.component.spec.ts` read it. And a `PendingDeleteService` with no delete waiting or running, for a component with a sign-out door whose spec is not about that door: the real one would bring the transaction write path, and Firestore, with it. The header's specs and the settings page's read it ([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md)). |
 | `quietConsole(method, prefixes)`, `consoleLines(spy, prefix)`, `unreadLines(spy)`, `expectEveryHeldLineRead(spy)` | `console-quiet.ts` | A spy on `console.warn` or `console.error` for a spec whose cases make the code under test warn on purpose. It holds back every line whose first argument starts with one of `prefixes`, expected or not, and hands any other line to the method the console had before the spy, so a line nobody expected still prints: a bare spy would hide it, and `callThrough` would print the expected lines into the run. `consoleLines` gives the held lines that start with one prefix, each as its arguments, and marks them read. A held line prints nothing, so a spec that holds lines calls `expectEveryHeldLineRead` in its `afterEach`, and a held line no case read fails the case that caused it. `console-quiet.spec.ts` holds both methods, and shows `expectEveryHeldLineRead` fail on a line left unread and pass once every line was read, with the global `expect` stood in for while it runs so that its expectation is read rather than made. The household ledger's and plans' specs and the export spec read it (*The noise floor*, below). |
 | `withAppCascade(fn)` | `app-cascade.ts` | The app's sheet order: the global sheet copied rule for rule to the head of `<head>`, its link disabled while `fn` runs and put back after, a throw included. A case about a global rule that meets a Material rule reads under it, since Karma links the global sheet last (*A global rule that ties a Material rule*, below). Synchronous: `inPalette` nests inside it, `underRule` does not. |
+| `componentCss(component)`, `componentRules(component)`, `mountUnderSheet(component, html)` | `component-sheet.ts` | A component's compiled stylesheets, read off its definition without rendering it: the text, with the renderer's two placeholders filled in; its style rules in order, media blocks walked into; and markup laid on the page under that sheet, scoped as the renderer scopes it, with a `remove()` that takes both off again. For reading what one rule declares or paints where rendering the component would need its whole set-up (*A component's stylesheet is read without rendering it*, below). Throws for a component that carries no stylesheet. |
 | `actionRowLook(root)`, `stackedLook(root)`, `expectSharedRow`, `expectStacked`, `expectNotStacked`, `readDialogActions(component, config, read, prepare?)`, `phoneStackRule()` | `dialog-actions.ts` | A dialog's action row ([layout.md](layout.md#the-action-row)). `actionRowLook` reads the one `mat-dialog-actions` under `root`: its padding, gap, top line, placement, and each button's kind (from Material's host classes), height, margin and start edge. `stackedLook` reads it under the 480px phone rule, laid inline when the rule's selector takes the row, so it can run inside `withAppCascade`. `expectSharedRow` holds 16px by 24px padding, an 8px gap, a 1px solid line in `--border-primary` and no margin on any button; `expectStacked` a column with 12px by 16px padding, each button on the start edge and the content's width, in DOM order; `expectNotStacked` a lone button left its own width. `readDialogActions` opens the dialog through a `MatDialog` of its own, so Material's dialog sheet is in the page, and reads it inside `withAppCascade`. |
 | `expectGlyphInIconSlot(host, button, name)` | `button-glyph.ts` | A primary button's glyph in Material's icon slot: Verdana pinned on `host`, the `mat-icon` a direct child of the button before its label, the margins Material sets on a filled button's glyph (8px after, -8px before), and its middle within 1px of the words', refusing an empty glyph box or words box. |
 | `paintedPixels(fill, size?)`, `colourChannels`, `pixelsOf`, `isNear`, `countNear` | `pattern-pixels.ts` | What a chart dataset's fill paints. A `CanvasPattern` keeps its tile to itself, so the fill is painted on a canvas and its pixels counted against a colour, to a tolerance that absorbs a part-clear colour's rounding (`chart-pattern.utils.spec.ts`, the Monthly Comparison hatch). |
@@ -1394,10 +1395,73 @@ query is laid inline instead (as `stackedLook` lays the dialog row's stack),
 which no sheet order moves, and its selector's weight is held by counting
 it. `high-contrast.spec.ts`, the tab strip's spec, the dialog rows' cases
 (through `readDialogActions`), the confirm dialog's, the period selector's,
-the AI summary's, the insight narrative's, `/ai`'s and the transaction
-form's read through it. The sign-in card's spec keeps a helper of its own,
-`inTheAppSheetOrder`, which moves Material's card sheet after the global one
-instead of copying the global sheet ahead of it.
+the AI summary's, the insight narrative's, `/ai`'s, the transaction
+form's and the sign-in card's read through it, and so do
+`card-shape.spec.ts` and `glyph-size.spec.ts`. The sign-in card's spec kept
+a helper of its own, `inTheAppSheetOrder`, until
+[ADR 0265](ADR/0265-a-tinted-border-firms-in-high-contrast-through-one-mixin-the-sign-in-card-shows-one-edge-and-a-stroked-buttons-outline-is-one-colour-enabled-or-disabled.md).
+
+A value a global rule only hands to Material, through a token, ties
+nothing. The card's corner is carried that way: `mat.card-overrides` sets
+Material's three container-shape tokens to `--radius-card`, and no rule on
+`.mat-mdc-card` is written
+([ADR 0264](ADR/0264-every-card-draws-one-corner-carried-by-one-token.md)).
+
+## A component's stylesheet is read without rendering it
+
+Some cases hold one rule in each of many components: that a card's class
+declares no radius, that a box's tinted border firms under high contrast.
+Rendering each component to reach the state that draws the box would need
+its whole set-up, once a component. `core/services/testing/component-sheet.ts`
+reads the stylesheet the compiler left on the component's definition
+instead:
+
+- **`componentCss(component)`** gives the compiled stylesheets as one text.
+  The compiler leaves two placeholders for the renderer: the component's id
+  in each scoping attribute, which takes a fixed scope here, and a
+  namespace before each custom property's name, which is empty here as it
+  is in the app.
+- **`componentRules(component)`** parses that text into a constructed
+  sheet and gives its style rules in order, media and container blocks
+  walked into. A case reads a rule's selector and its declared value, a
+  `var()` still a `var()`.
+- **`mountUnderSheet(component, html)`** lays markup on the page under the
+  sheet: a stand-in host carries the host attribute and every node of the
+  markup the content attribute, so each rule styles what it styles in the
+  app. The global sheet and the palette on `<html>` apply as they do to any
+  fixture. Nothing of the component runs, so a state it adds in code is
+  written into the markup as a class, and the case calls `remove()` in its
+  `afterEach`.
+
+Two specs stand on it:
+
+- **`src/app/card-shape.spec.ts`**, *one corner for every card*. A host
+  renders a `mat-card` of each appearance, a stat card on a page and one
+  inside a card, and reads their corners under `withAppCascade`. Then, by
+  `componentRules`, twenty-nine cases hold that a component's `mat-card`
+  class declares no radius, so the token is what it draws, and fourteen
+  that a `div` card's class declares `var(--radius-card)` and nothing
+  else. A `mat-card` case also requires that the component's compiled
+  template writes the class, so an entry for a class that does not exist
+  fails where it would have passed for declaring no radius; a `div` card's
+  case requires that the stylesheet names it. Each case is titled by the
+  component's element name, `app-settings`, which a bundler leaves alone
+  where it may rename the class. A new card's class goes into one of the
+  two lists, `MATERIAL_CARDS` or `DRAWN_CARDS`.
+- **`src/app/tinted-edge.spec.ts`**, *a tinted border*. Each box that takes
+  the `tinted-edge` mixin is laid by `mountUnderSheet` and read in the four
+  palettes once its own transition has settled: in the plain two the mix it
+  always was, and in the high-contrast two `--border-primary`, opaque, at
+  3:1 against the box's own painted fill, each stop of its gradient, a
+  card's fill and the page. The three hover borders are read from the
+  CSSOM (`hoverValue`) with the hovered fill. One case a stylesheet holds
+  that no border or outline mixes a colour outside the mixin and no rule
+  firms one by hand, and two count the twelve stylesheets and the
+  twenty-four declarations
+  ([ADR 0265](ADR/0265-a-tinted-border-firms-in-high-contrast-through-one-mixin-the-sign-in-card-shows-one-edge-and-a-stroked-buttons-outline-is-one-colour-enabled-or-disabled.md)).
+
+What it does not read: a class the component sets in code that the markup
+leaves out, and anything the template itself would draw.
 
 ## The call-site guard for dialog widths
 
@@ -1846,6 +1910,42 @@ exceed its `clientWidth` while nothing visible overflows; measure the label's
 drawn box instead. The phone-width describe in
 `household-members.component.spec.ts` does all three (#71).
 
+**A case whose result turns on a face's widths runs under three.** No lane
+pins a face: the runner's unit lane draws DejaVu Sans, a Mac draws what a
+case pins or its own, and a run with Arial in Verdana's place is made by
+hand. So where a narrower face changes the layout, and not only a width by
+a few pixels, the case loops over `['Verdana', 'Arial', "'DejaVu Sans'"]`,
+a wide face, a narrow one and the runner's, pins each in turn and puts the
+face in its title. On a machine without one of them that face's case
+reports itself pending, where it would otherwise measure the generic face
+under the missing one's name: DejaVu Sans is not installed on the Mac
+that ran the cases, and the runner draws the face itself. `faceInstalled`
+in `core/services/testing/toggle-row.ts` decides it by measuring a line on
+a canvas, set in the face ahead of a generic family and in that generic
+family alone, for `monospace` and for `serif`; `document.fonts.check`
+cannot say, since it answers true for any family no `@font-face` declares.
+Two cases do it
+([ADR 0268](ADR/0268-four-small-holds-and-what-two-width-cases-assumed.md)):
+
+- `transaction-filters.component.spec.ts`, *with a tag, keeps the input on
+  the chip line where the field has the room for both and under the chip
+  where it has not, on a 375 px phone and in the widest one-column grid, in
+  Verdana*. The filters' grid sets its tracks by the face's zero
+  (`56px + 10ch`), so the 312px grid of a 375px phone is one column in
+  Verdana and two of 152px in Arial, where the input rightly wraps under
+  the chip. The case measures the room, the infix less the chip grid and
+  the 8px gap, against the input's flex basis and expects the line the
+  room allows; it had assumed Verdana's one column.
+- `household-overview.component.spec.ts`, *keeps the heading, the period,
+  every member line, every caption and every row inside the section, a
+  fitted figure inside its cell, in Verdana*, and *a fitted figure within
+  a pixel of its cell* in Arial and in 'DejaVu Sans'. `FitTextDirective`
+  acts only when `scrollWidth > clientWidth + 1`, so Arial's `-USD 1200.00`
+  overhangs its 87.66px cell by 1.06px and is left alone; outside Verdana
+  the case allows a part that holds a fitted figure that pixel. Under
+  Verdana nothing reaches past its cell, and the case allows no margin
+  there.
+
 A dialog's title takes its face from `--mat-sys-headline-small-font`, so
 `dialog-header.component.spec.ts` pins the runner's face there as well, for
 its two row pins. They hold the shared header's row in a real dialog under
@@ -1924,6 +2024,14 @@ async function holdSlideHalfWay(): Promise<void> {
   `autoDetectChanges()` the fixture renders as the app does, the binding
   that lets the tooltips go is carried by the fixture's own change
   detection, and a missing return to the zone would show.
+- **A cancelled slide is cancelled for real.** The case holds the slide
+  back half-way, sets `transition: none` on the host, and expects the host
+  to have heard `transitioncancel` for `transform` and nothing else, the
+  header at rest and the tooltip open. For a return that interrupts the
+  slide away, the case counts the host's slides as the cancel of that
+  slide is heard: one, the slide back, already running, which is why the
+  header rests on a cancel only when it holds no slide
+  ([ADR 0268](ADR/0268-four-small-holds-and-what-two-width-cases-assumed.md)).
 - **Reduced motion still slides.** Under the app's `reduced-motion` class
   the host's transition is 0.01ms, read as `1e-05s`, and Chrome starts it
   and ends it with a `transitionend`: a case there waits for the end the

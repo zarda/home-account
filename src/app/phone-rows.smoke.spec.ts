@@ -14,7 +14,10 @@
  * household switcher against its column (#611), a detected payment's row on
  * Reports' Patterns tab, whose text opens its payments (#597), the bottom
  * bar's glyphs and a stat card's arrow at Extra large (#570), and Monthly
- * Details' scroll region under End and Home (#618).
+ * Details' scroll region under End and Home (#618). Two glyphs no rule
+ * sizes, the header's sidebar button's and a dashboard card's menu button's,
+ * are read beside them: 24px at the default text size and 31.2px at Extra
+ * large, each in a button whose box does not move.
  *
  * And what ADRs 0245, 0246, 0248 and 0249 changed, read on the real pages
  * over seeded rows: the dashboard's three totals and its content cards in
@@ -70,6 +73,7 @@ import { AuthService } from './core/services/auth.service';
 import { BudgetService } from './core/services/budget.service';
 import { CurrencyService } from './core/services/currency.service';
 import { HouseholdService } from './core/services/household.service';
+import { ThemeService } from './core/services/theme.service';
 import { TranslationService } from './core/services/translation.service';
 import { addDays } from './core/utils/transaction-date.utils';
 import {
@@ -85,11 +89,14 @@ import {
   closeEveryDialog,
   createMockUser,
   expectGlyphSquare,
+  expectIconHeld,
   expectLabelWhole,
   getDocumentAsOwner,
   glyphBox,
+  iconBox,
   keepTheThemeWhereFound,
   listDocumentIdsAsOwner,
+  overflowOf,
   paintedBackground,
   pinToggleFace,
   pressKey,
@@ -614,6 +621,49 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
   );
 
   it(
+    "draws a glyph no rule sizes, the header's sidebar button's and a dashboard card's menu button's, at 24px and at 31.2px once Extra large is set, in a button whose box stays the size it was and holds the glyph whole",
+    async () => {
+      await bringOnline('unsized');
+      await harness!.navigateByUrl('/dashboard');
+      const buttons: [string, string][] = [
+        ["the header's sidebar button", 'app-header button.menu-button'],
+        ["a dashboard card's menu button", 'app-dashboard app-dashboard-card-menu button.card-menu-trigger']
+      ];
+      const drawn = (selector: string): { button: HTMLElement; glyph: HTMLElement } => {
+        const button = document.querySelector<HTMLElement>(selector)!;
+        return { button, glyph: button.querySelector<HTMLElement>('mat-icon')! };
+      };
+      await waitFor("the header's sidebar button and a card's menu button over the seeded rows, each with its glyph", () =>
+        buttons.every(([, selector]) => !!document.querySelector(`${selector} mat-icon`)) &&
+        !document.querySelector('app-dashboard app-loading-spinner'));
+      settleAnimations(document);
+
+      expect(getComputedStyle(document.documentElement).fontSize).withContext('the root font-size, the default').toBe('16px');
+      const before = buttons.map(([name, selector]) => {
+        const { button, glyph } = drawn(selector);
+        expectGlyphSquare(glyph, 24, `${name}'s glyph, ${glyph.textContent?.trim()}, at the default text size`);
+        const box = iconBox(button);
+        expect(box.width).withContext(`${name}: drawn, its width, px`).toBeGreaterThanOrEqual(40);
+        expect(box.height).withContext(`${name}: drawn, its height, px`).toBeGreaterThanOrEqual(40);
+        const overflow = overflowOf(button);
+        expectIconHeld(button, glyph, `${name}, at the default text size`, overflow);
+        return { box, overflow };
+      });
+
+      atExtraLarge(harness!.fixture);
+      buttons.forEach(([name, selector], index) => {
+        const { button, glyph } = drawn(selector);
+        expectGlyphSquare(glyph, 31.2, `${name}'s glyph, ${glyph.textContent?.trim()}, at Extra large, one and a half of the 20.8px root`);
+        const box = iconBox(button);
+        expect(box.width).withContext(`${name}: its width at Extra large against its width before, px`).toBeCloseTo(before[index].box.width, 1);
+        expect(box.height).withContext(`${name}: its height at Extra large against its height before, px`).toBeCloseTo(before[index].box.height, 1);
+        expectIconHeld(button, glyph, `${name}, at Extra large`, before[index].overflow);
+      });
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
     "moves Monthly Details to its far edge on a dispatched End and back on a dispatched Home, each keydown coming back cancelled, on /reports?tab=monthly over three seeded months in a 280px page at a phone's breakpoint",
     async () => {
       const { firestore, uid } = await bringOnline('monthly', aPhonesWindow());
@@ -770,10 +820,120 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
     CASE_TIMEOUT
   );
 
+  /** What `--radius-card` computes to on this page, read off a probe that draws nothing else. */
+  function cardRadiusToken(): string {
+    const probe = document.createElement('div');
+    probe.style.borderRadius = 'var(--radius-card)';
+    document.body.appendChild(probe);
+    try {
+      return getComputedStyle(probe).borderTopLeftRadius;
+    } finally {
+      probe.remove();
+    }
+  }
+
+  /** Opens `url` and hands back the one element `selector` names once it is drawn with no spinner on the page. */
+  async function drawnOn(url: string, selector: string): Promise<HTMLElement> {
+    await harness!.navigateByUrl(url);
+    await waitFor(`${url}: ${selector}`, () => !!document.querySelector(selector) && !document.querySelector('app-loading-spinner'));
+    settleAnimations(document);
+    return document.querySelector<HTMLElement>(selector)!;
+  }
+
+  it(
+    "draws a budget card, a goal card, Reports' tab strip and chart card and /data's Danger Zone, a card each on a page of its own, with the one 16px corner of --radius-card on all four corners",
+    async () => {
+      const { firestore, uid } = await bringOnline('corners');
+      await TestBed.inject(BudgetService).createBudget({
+        categoryId: 'rows-spent',
+        name: 'Rows budget',
+        amount: 100,
+        currency: 'USD',
+        period: 'monthly'
+      });
+      await addDoc(collection(firestore, `users/${uid}/goals`), {
+        userId: uid,
+        kind: 'saving',
+        name: 'Rows goal',
+        targetAmount: 800,
+        contributedAmount: 120,
+        linkedAmount: 0,
+        currency: 'USD',
+        isActive: true,
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now()
+      });
+      const token = cardRadiusToken();
+      expect(token).withContext('--radius-card, as the page computes it').toBe('16px');
+
+      const corners = (card: HTMLElement): string[] => {
+        const style = getComputedStyle(card);
+        return [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius];
+      };
+      const cards: [string, string, string][] = [
+        ['/budgets', 'app-budget-progress-card mat-card.budget-card', "Budgets' card for the seeded budget"],
+        ['/budgets?tab=goals', 'app-goal-progress-card mat-card.goal-card', "Goals' card for the seeded goal"],
+        ['/reports?tab=analysis', 'app-reports .reports-tabs', "Reports' tab strip"],
+        ['/reports?tab=analysis', 'app-spending-analysis mat-card.chart-card', "Spending Analysis's chart card"],
+        ['/data', 'app-data-management .danger-zone', "/data's Danger Zone"]
+      ];
+      for (const [url, selector, name] of cards) {
+        const card = await drawnOn(url, selector);
+        expect(card.getBoundingClientRect().height).withContext(`${name}: drawn, its height`).toBeGreaterThan(0);
+        expect(corners(card)).withContext(`${name}: its four corners, against --radius-card`).toEqual([token, token, token, token]);
+      }
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "firms /data's Danger Zone's tinted edge, translucent as it ships, to an opaque 3:1 against its own fill and the page once high contrast is set as the settings page sets it, in light and in dark",
+    async () => {
+      await bringOnline('danger-edge');
+      const accessibility = TestBed.inject(AccessibilityService);
+      const theme = TestBed.inject(ThemeService);
+      const chosen = theme.theme();
+      const zone = await drawnOn('/data', 'app-data-management .danger-zone');
+      const edge = (): string => getComputedStyle(zone).borderTopColor;
+
+      try {
+        for (const [scheme, palette] of [['light', 'high contrast'], ['dark', 'dark high contrast']] as const) {
+          theme.setTheme(scheme);
+          accessibility.setHighContrast(false);
+          TestBed.tick();
+          await waitFor(`${scheme}, without high contrast`, () => !document.documentElement.classList.contains('high-contrast'));
+          settleAnimations(document);
+          expect(channels(edge()).alpha)
+            .withContext(`${scheme}: the edge's alpha before high contrast, the 30% tint it ships with`)
+            .toBeLessThan(1);
+
+          accessibility.setHighContrast(true);
+          TestBed.tick();
+          await waitFor(`${palette} on the page`, () => paletteShown() === palette);
+          settleAnimations(document);
+          const style = getComputedStyle(zone);
+          expect([style.borderTopStyle, style.borderTopWidth]).withContext(`${palette}: the edge, style and width`).toEqual(['solid', '1px']);
+          expect(new Set([style.borderTopColor, style.borderRightColor, style.borderBottomColor, style.borderLeftColor]).size)
+            .withContext(`${palette}: colours across the four sides`)
+            .toBe(1);
+          expectEdgeAtThreeToOne(edge(), zone, `${palette}: the Danger Zone's edge`);
+        }
+      } finally {
+        accessibility.setHighContrast(false);
+        theme.setTheme(chosen);
+        TestBed.tick();
+        harness!.detectChanges();
+      }
+      expect(document.documentElement.classList.contains('high-contrast')).withContext('high contrast, off again').toBeFalse();
+    },
+    CASE_TIMEOUT
+  );
+
   /**
    * Opens the chart table in `page` by its button, a real click, and fails
-   * the case unless the button says it is open and names the scroll region it
-   * opened, the table has its caption and a column head for each column, and
+   * the case unless the button's words say it is open, with no aria-expanded
+   * to say so a second time, and it names the scroll region it opened, the
+   * table has its caption and a column head for each column, and
    * it holds one row for each label the chart beside it was drawn with,
    * headed by that label, first to last. Closes it again by the same button.
    * Hands back the rows' cells, by row.
@@ -788,7 +948,7 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
 
     const button = root.querySelector<HTMLButtonElement>('app-chart-data-table button.chart-data-table-toggle')!;
     expect(button.textContent?.trim()).withContext(`${name}: the button, closed`).toBe('common.showAsTable');
-    expect(button.getAttribute('aria-expanded')).withContext(`${name}: aria-expanded, closed`).toBe('false');
+    expect(button.hasAttribute('aria-expanded')).withContext(`${name}: aria-expanded, closed, which the words already say`).toBeFalse();
     expect(root.querySelector('app-chart-data-table table')).withContext(`${name}: no table before the press`).toBeNull();
 
     button.click();
@@ -796,7 +956,7 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
     const region = root.querySelector<HTMLElement>('app-chart-data-table .chart-data-table-scroller')!;
     const table = region.querySelector<HTMLTableElement>('table')!;
     expect(button.textContent?.trim()).withContext(`${name}: the button, open`).toBe('common.hideTable');
-    expect(button.getAttribute('aria-expanded')).withContext(`${name}: aria-expanded, open`).toBe('true');
+    expect(button.hasAttribute('aria-expanded')).withContext(`${name}: aria-expanded, open, which the words already say`).toBeFalse();
     expect(button.getAttribute('aria-controls')).withContext(`${name}: aria-controls, the region it opened`).toBe(region.id);
     expect(table.caption?.textContent?.trim()).withContext(`${name}: the caption`).not.toBe('');
     const heads = Array.from(table.querySelectorAll('thead th'));
@@ -813,7 +973,8 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
 
     button.click();
     await waitFor(`${name}: the table, closed again`, () => !root.querySelector('app-chart-data-table table'));
-    expect(button.getAttribute('aria-expanded')).withContext(`${name}: aria-expanded, closed again`).toBe('false');
+    expect(button.textContent?.trim()).withContext(`${name}: the button, closed again`).toBe('common.showAsTable');
+    expect(button.hasAttribute('aria-expanded')).withContext(`${name}: aria-expanded, closed again`).toBeFalse();
     expect(button.getAttribute('aria-controls')).withContext(`${name}: aria-controls, closed again`).toBeNull();
     return cells;
   }

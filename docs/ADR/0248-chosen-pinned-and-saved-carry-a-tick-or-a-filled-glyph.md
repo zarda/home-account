@@ -712,6 +712,9 @@ unmarked row drew none.
   (`.select-bar.selecting`). A marked row scrolled under that bar could
   paint its mark over the bar for up to two seconds; 1, the row bar's,
   would not. No case reads it.
+  *Closed by
+  [0268](0268-four-small-holds-and-what-two-width-cases-assumed.md):
+  the bar takes `z-index: 3` and the mark keeps 2, held by a case.*
 - **No table-side clearance case and no right-to-left case for the mark.**
   On a phone a case holds the mark 3px or more from select mode's bar; in
   the table no case reads it against `td.col-select::before`, and no case

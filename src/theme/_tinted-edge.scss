@@ -1,0 +1,14 @@
+@mixin tinted-edge($hue, $share, $side: null, $width: 1px, $style: solid) {
+  $colour: var(--tinted-edge-firm, color-mix(in srgb, #{$hue} #{$share}, transparent));
+  $border: 'border';
+
+  @if $side {
+    $border: 'border-#{$side}';
+  }
+
+  @if $width == null {
+    #{$border}-color: $colour;
+  } @else {
+    #{$border}: $width $style $colour;
+  }
+}

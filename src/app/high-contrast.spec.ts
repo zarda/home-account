@@ -23,7 +23,8 @@ import { withAppCascade } from './core/services/testing/app-cascade';
  * High contrast moves Material's own roles as well as the app's tokens: an
  * elevated card's transparent `::after` edge, a progress bar's transparent
  * outline, every hairline drawn in `--mat-sys-outline-variant`, a disabled
- * button's words and a focused outlined field's outline. Every reading runs
+ * button's words, a stroked button's outline and a focused outlined field's
+ * outline. Every reading runs
  * under the app's sheet order, where a tie between styles.scss and a Material
  * rule goes to Material, in the four palettes, with the classes on <html> as
  * AccessibilityService and ThemeService set them.
@@ -58,6 +59,7 @@ import { withAppCascade } from './core/services/testing/app-cascade';
         <button mat-button class="text" disabled>Text</button>
         <button mat-flat-button class="filled" disabled>Filled</button>
         <button mat-stroked-button class="stroked" disabled>Stroked</button>
+        <button mat-stroked-button class="stroked-on">Stroked</button>
         <button mat-raised-button class="raised" disabled>Raised</button>
         <button mat-icon-button class="icon" disabled aria-label="Delete"><mat-icon>delete</mat-icon></button>
       </div>
@@ -87,6 +89,7 @@ import { withAppCascade } from './core/services/testing/app-cascade';
 class HighContrastHostComponent {}
 
 const MATERIAL_DISABLED = 'color-mix(in srgb, var(--mat-sys-on-surface) 38%, transparent)';
+const MATERIAL_DISABLED_OUTLINE = 'color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent)';
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 const HIGH_CONTRAST = PALETTES.filter(({ classes }) => classes.includes('high-contrast'));
 const PLAIN = PALETTES.filter(({ classes }) => !classes.includes('high-contrast'));
@@ -219,6 +222,55 @@ describe('high contrast, over Material', () => {
     });
   });
 
+  it("draws a disabled stroked button's outline as an enabled one's under high contrast, firm and no heavier, and in Material's outside it", () => {
+    withAppCascade(() => {
+      for (const { name, classes } of PALETTES) {
+        inPalette(classes, () => {
+          const outline = getComputedStyle(el('.stroked')).borderTopColor;
+          if (classes.includes('high-contrast')) {
+            const enabled = getComputedStyle(el('.stroked-on')).borderTopColor;
+            expect(outline).withContext(`${name}: the outline, an enabled button's`).toBe(enabled);
+            expect(outline).withContext(`${name}: the outline in --border-primary`).toBe(tokenValue('--border-primary', 'border-top-color'));
+            expectFirm(outline, "the disabled stroked button's outline", name);
+            for (const [surface, node] of [
+              ["the card's fill", el('.elevated')],
+              ['the page', page()],
+            ] as const) {
+              expect(ratio(channels(outline).rgb, paintedBackground(node)))
+                .withContext(`${name}: the disabled outline is no heavier than the enabled against ${surface}`)
+                .toBeLessThanOrEqual(ratio(channels(enabled).rgb, paintedBackground(node)));
+            }
+            expect(getComputedStyle(el('.stroked')).color)
+              .withContext(`${name}: the words tell a disabled button`)
+              .toBe(tokenValue('--text-disabled', 'color'));
+          } else {
+            expect(outline)
+              .withContext(`${name}: the outline, Material's own`)
+              .toBe(computedAs(MATERIAL_DISABLED_OUTLINE, 'border-top-color'));
+          }
+        });
+      }
+    });
+  });
+
+  it("draws an enabled stroked button's outline in the border's colour under high contrast, at 3:1 on a card and the page, and in Material's outside it", () => {
+    withAppCascade(() => {
+      for (const { name, classes } of PALETTES) {
+        inPalette(classes, () => {
+          const outline = getComputedStyle(el('.stroked-on')).borderTopColor;
+          if (classes.includes('high-contrast')) {
+            expect(outline).withContext(`${name}: the outline in --border-primary`).toBe(tokenValue('--border-primary', 'border-top-color'));
+            expectFirm(outline, "the enabled stroked button's outline", name);
+          } else {
+            expect(outline)
+              .withContext(`${name}: the outline, Material's own`)
+              .toBe(computedAs('var(--mat-sys-outline)', 'border-top-color'));
+          }
+        });
+      }
+    });
+  });
+
   it("draws a focused outlined field's outline 3px under high contrast and 2px outside it", () => {
     el('.field input').focus();
     fixture.detectChanges();
@@ -241,7 +293,7 @@ describe('high contrast, over Material', () => {
   it('moves no box between a palette and its high-contrast twin', () => {
     el('.field input').focus();
     fixture.detectChanges();
-    const controls = ['.elevated', '.outlined', '.own-border', '.card-bar', '.page-bar', '.text', '.filled', '.stroked', '.raised', '.icon', '.field'];
+    const controls = ['.elevated', '.outlined', '.own-border', '.card-bar', '.page-bar', '.text', '.filled', '.stroked', '.stroked-on', '.raised', '.icon', '.field'];
     const boxes = () =>
       controls.map(selector => {
         const { x, y, width, height } = el(selector).getBoundingClientRect();

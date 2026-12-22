@@ -766,6 +766,18 @@ describe('HouseholdPlansComponent', () => {
       expect(writes.updateGoal.calls.mostRecent().args).toEqual(['g1', { targetDate: null }]);
     });
 
+    it('hand the confirm a long budget name whole in its title, one word of sixty letters, for the dialog to break', async () => {
+      const longName = 'Wolfeschlegelstein'.repeat(4).slice(0, 60);
+      plans.budgets.set([budgetFigures({ name: longName })]);
+      render();
+
+      button('.plan-delete', card(longName)).click();
+      const asked = await answerConfirm(false);
+
+      expect(asked.title).toBe(`household.plans.deleteBudgetTitle:${JSON.stringify({ name: longName })}`);
+      expect(writes.deleteBudget).not.toHaveBeenCalled();
+    });
+
     it('delete a budget only once confirmed, counted and said, then focus the section heading', async () => {
       const host = element();
       document.body.appendChild(host);

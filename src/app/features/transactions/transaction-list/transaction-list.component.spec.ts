@@ -2911,6 +2911,71 @@ describe('TransactionListComponent the row a save lands on, marked still where m
           expect(px(markOf(row, desktop).left)).withContext('the mark clear of the bar').toBeGreaterThanOrEqual(3);
         }
       });
+
+      it('lies under the sticky select bar when its row is scrolled beneath it: one stacking context, the bar above', async () => {
+        await render(desktop, [OWN_HOUSEHOLD]);
+        const pane = document.createElement('div');
+        pane.style.cssText = 'block-size: 240px; overflow-y: auto;';
+        document.body.appendChild(pane);
+        pane.appendChild(host);
+        fixture.componentRef.setInput('transactions', [
+          ...txns,
+          ...Array.from({ length: 12 }, (_, at) => createTransaction({ id: `more-${at}`, amount: 1, description: `Row ${at}` })),
+        ]);
+        fixture.detectChanges();
+        try {
+          host.querySelector<HTMLButtonElement>('button.select-toggle')!.click();
+          fixture.detectChanges();
+          const row = landOn('a')!;
+          const bar = host.querySelector<HTMLElement>('.select-bar.selecting')!;
+          const owner = carrier(row, desktop);
+          const mark = markOf(row, desktop);
+
+          expect(getComputedStyle(bar).position).withContext('the bar sticks').toBe('sticky');
+          expect(Number(getComputedStyle(bar).zIndex))
+            .withContext('the bar, above the mark')
+            .toBeGreaterThan(Number(mark.zIndex));
+
+          expect(bar.parentElement).withContext('the bar is a child of the list').toBe(host);
+          expect(host.contains(owner)).withContext('the mark lies in the same list').toBeTrue();
+          for (let each: HTMLElement | null = owner; each && each !== host; each = each.parentElement) {
+            const style = getComputedStyle(each);
+            const name = each.tagName.toLowerCase() + (each.className ? `.${String(each.className).split(' ')[0]}` : '');
+            const makesAContext =
+              style.zIndex !== 'auto' ||
+              style.position === 'fixed' ||
+              style.position === 'sticky' ||
+              style.opacity !== '1' ||
+              style.transform !== 'none' ||
+              style.filter !== 'none' ||
+              style.perspective !== 'none' ||
+              style.clipPath !== 'none' ||
+              style.isolation !== 'auto' ||
+              style.mixBlendMode !== 'normal' ||
+              style.willChange !== 'auto' ||
+              style.containerType !== 'normal' ||
+              /layout|paint|strict|content/.test(style.contain) ||
+              style.getPropertyValue('backdrop-filter') !== 'none' ||
+              !/^none/.test(style.getPropertyValue('mask-image'));
+            expect(makesAContext).withContext(`${name} between the mark and the list stacks nothing of its own`).toBeFalse();
+          }
+
+          const markTop = (): number => owner.getBoundingClientRect().top + px(mark.top);
+          pane.scrollTop += markTop() - bar.getBoundingClientRect().top - 8;
+          const over = bar.getBoundingClientRect();
+          const at = owner.getBoundingClientRect();
+          const left = at.left + px(mark.left);
+          expect(pane.scrollTop).withContext('the pane scrolled').toBeGreaterThan(0);
+          expect(over.top).withContext('the bar stayed at the top of the pane').toBeCloseTo(pane.getBoundingClientRect().top, 0);
+          expect(markTop()).withContext('the mark, below the top of the bar').toBeGreaterThanOrEqual(over.top);
+          expect(markTop() + px(mark.height)).withContext('the mark, above the foot of the bar').toBeLessThanOrEqual(over.bottom);
+          expect(left).withContext('the mark, after the start of the bar').toBeGreaterThanOrEqual(over.left);
+          expect(left + px(mark.width)).withContext('the mark, before the end of the bar').toBeLessThanOrEqual(over.right);
+        } finally {
+          document.body.appendChild(host);
+          pane.remove();
+        }
+      });
     });
   }
 

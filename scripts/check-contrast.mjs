@@ -59,7 +59,7 @@
  *     `.dark-theme { color-scheme: dark; }` near the top and the real token
  *     block 200 lines later — taking the first match finds the wrong one and
  *     silently scores the dark modes with the light palette.
- *   - `var()` indirection is resolved. `--radius-card: var(--radius-md)` is
+ *   - `var()` indirection is resolved. `--radius-card: var(--radius-lg)` is
  *     the shape already in the file, and a colour token will be written that
  *     way sooner or later.
  *

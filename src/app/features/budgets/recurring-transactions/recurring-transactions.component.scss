@@ -37,8 +37,9 @@
 }
 
 .recurring-card {
-  @apply rounded-lg shadow-sm;
+  @apply shadow-sm;
   border: 1px solid var(--border-primary);
+  border-radius: var(--radius-card);
   background: var(--surface-card);
   padding: 16px;
   transition: all 0.2s;

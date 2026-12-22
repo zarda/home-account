@@ -149,6 +149,8 @@ describe('HouseholdComponent', () => {
   let client: { gone: Signal<boolean>; canReload: boolean; reload: jasmine.Spy };
   let clientGoes: () => void;
   let status: ReturnType<typeof signal<HouseholdStatus>>;
+  /** The memberships read is what failed: the service then reads `unavailable` whatever else it heard. */
+  let membershipsFailed: ReturnType<typeof signal<boolean>>;
   let household: ReturnType<typeof signal<Household | null>>;
   let lostHouseholds: ReturnType<typeof signal<ReadonlySet<string>>>;
   let online: ReturnType<typeof signal<boolean>>;
@@ -166,6 +168,7 @@ describe('HouseholdComponent', () => {
   let analytics: jasmine.SpyObj<Pick<AnalyticsService, 'trackHouseholdAction'>>;
   let service: {
     status: typeof status;
+    membershipsFailed: typeof membershipsFailed;
     household: typeof household;
     members: typeof members;
     memberships: typeof memberships;
@@ -242,6 +245,7 @@ describe('HouseholdComponent', () => {
 
   beforeEach(async () => {
     status = signal<HouseholdStatus>('idle');
+    membershipsFailed = signal(false);
     household = signal<Household | null>(null);
     lostHouseholds = signal<ReadonlySet<string>>(new Set());
     online = signal(true);
@@ -263,6 +267,7 @@ describe('HouseholdComponent', () => {
     analytics = jasmine.createSpyObj('AnalyticsService', ['trackHouseholdAction']);
     service = {
       status,
+      membershipsFailed,
       household,
       members,
       memberships,
@@ -685,6 +690,198 @@ describe('HouseholdComponent', () => {
       }
     });
 
+    describe('with the memberships read failed', () => {
+      const said = () => element().querySelector<HTMLElement>('.household-unavailable [role="alert"]');
+      const button = () => element().querySelector<HTMLButtonElement>('.household-unavailable button');
+      const wordsOf = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim();
+
+      /** What the service reads once its index listener ended on a failed read. */
+      function failMemberships(): void {
+        membershipsFailed.set(true);
+        status.set('unavailable');
+      }
+
+      /** What the service's disconnect does to a failed read: every listener closed, nothing known. */
+      function retryStartsClean(): void {
+        service.disconnect.and.callFake(() => {
+          membershipsFailed.set(false);
+          memberships.set([]);
+          selected.set(null);
+          household.set(null);
+          status.set('idle');
+        });
+      }
+
+      function inLocale(locale: SupportedLocale): void {
+        const translation = TestBed.inject(TranslationService) as unknown as TranslationStub;
+        translation.t = catalogTranslator(locale, { strict: true });
+        translation.currentLocale.set(locale);
+        translation.translationsVersion.update(version => version + 1);
+      }
+
+      it('says the households could not be loaded, with a retry, and never offers the setup', () => {
+        failMemberships();
+        render();
+
+        expect(wordsOf(said())).toBe('household.membershipsUnavailable');
+        expect(wordsOf(button())).toBe('common.retry');
+        expect(element().querySelector('app-household-setup')).toBeNull();
+        expect(element().querySelector('mat-spinner')).toBeNull();
+      });
+
+      it('keeps the sentence for one household when that household is what failed', () => {
+        memberships.set([membership(HOUSEHOLD)]);
+        selected.set(HOUSEHOLD.id);
+        status.set('unavailable');
+        render();
+
+        expect(wordsOf(said())).toBe('household.unavailable');
+      });
+
+      it('shows the notice, not the setup, over a setup the viewer had opened beside a household', () => {
+        showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+        choose('household.switcher.setup');
+        expect(element().querySelector('app-household-setup')).not.toBeNull();
+
+        failMemberships();
+        render();
+
+        expect(element().querySelector('app-household-setup')).toBeNull();
+        expect(wordsOf(said())).toBe('household.membershipsUnavailable');
+      });
+
+      it('leaves a setup the viewer had opened open through a retried read that fails unheard and a second retry that answers', async () => {
+        showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+        choose('household.switcher.setup');
+        await settleRoute();
+        retryStartsClean();
+
+        failMemberships();
+        household.set(null);
+        await settleRoute();
+        button()?.click();
+        await settleRoute();
+        failMemberships();
+        await settleRoute();
+        expect(selected()).withContext('nothing is selected under the second failure').toBeNull();
+        expect(wordsOf(said())).toBe('household.membershipsUnavailable');
+
+        button()?.click();
+        await settleRoute();
+        memberships.set([membership(HOUSEHOLD), membership(FLAT)]);
+        selected.set(HOUSEHOLD.id);
+        arrive(HOUSEHOLD);
+        await settleRoute();
+
+        expect(element().querySelector('app-household-setup')).withContext('the setup the viewer opened').not.toBeNull();
+        expect(element().querySelector('.member-view')).toBeNull();
+      });
+
+      it('offers no switcher while the read stands failed after it answered, so neither another household nor the setup is chosen from memberships nobody can vouch for, and offers it again once the read is heard', () => {
+        showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+        expect(switcher()).withContext('before the read fails').not.toBeNull();
+
+        failMemberships();
+        household.set(null);
+        render();
+
+        expect(wordsOf(said())).toBe('household.membershipsUnavailable');
+        expect(switcher()).withContext('while the read stands failed').toBeNull();
+
+        membershipsFailed.set(false);
+        arrive(HOUSEHOLD);
+        render();
+
+        expect(switcher()).withContext('once the read is heard again').not.toBeNull();
+      });
+
+      for (const [locale, sentence, retry, reload, reopen] of [
+        ['en', "Your households couldn't be loaded.", 'Retry', 'Reload page', 'Close the app and open it again.'],
+        ['ja', '世帯の一覧を読み込めませんでした。', '再試行', 'ページを再読み込み', 'アプリを閉じて、もう一度開いてください。'],
+        ['tc', '無法載入家庭清單。', '重試', '重新載入頁面', '請關閉應用程式後再重新開啟。'],
+      ] as const) {
+        it(`says so in the catalog's words, with Retry and then Reload page: ${locale}`, () => {
+          inLocale(locale);
+          failMemberships();
+          render();
+
+          expect(wordsOf(said())).toBe(sentence);
+          expect(wordsOf(button())).toBe(retry);
+
+          clientGoes();
+
+          expect(wordsOf(said())).toBe(sentence);
+          expect(wordsOf(button())).toBe(reload);
+        });
+
+        it(`goes on to say to open the app again on a device, in the catalog's words: ${locale}`, () => {
+          client.canReload = false;
+          inLocale(locale);
+          failMemberships();
+          render();
+          clientGoes();
+
+          expect(button()).toBeNull();
+          expect(wordsOf(said())).toBe(`${sentence} ${reopen}`);
+        });
+      }
+
+      it('reconnects on Retry, and lands focus on the household that comes in', async () => {
+        retryStartsClean();
+        failMemberships();
+        render();
+        const retry = button() as HTMLButtonElement;
+        retry.focus();
+        service.connect.calls.reset();
+
+        retry.click();
+        await settleFocus();
+
+        expect(service.disconnect).toHaveBeenCalledTimes(1);
+        expect(service.connect).toHaveBeenCalledTimes(1);
+        expect(service.disconnect).toHaveBeenCalledBefore(service.connect);
+        expect(status()).toBe('loading');
+
+        showMember(HOUSEHOLD);
+        await settleFocus();
+
+        expect(document.activeElement).toBe(overviewTitle());
+      });
+
+      it('lands focus on the retry that came back when the memberships read fails again', async () => {
+        retryStartsClean();
+        failMemberships();
+        render();
+        button()?.click();
+        await settleFocus();
+        expect(button()).withContext('the notice went with the retry').toBeNull();
+
+        failMemberships();
+        await settleFocus();
+
+        expect(wordsOf(said())).toBe('household.membershipsUnavailable');
+        expect(button()?.classList).toContain('load-failed-landing');
+        expect(document.activeElement).toBe(button());
+      });
+
+      it('reads Reload page on a client that shut down, which reloads and reconnects nothing', () => {
+        failMemberships();
+        render();
+        clientGoes();
+        service.connect.calls.reset();
+
+        expect(wordsOf(said())).toBe('household.membershipsUnavailable');
+        expect(wordsOf(button())).toBe('common.reloadPage');
+
+        button()!.click();
+
+        expect(client.reload).toHaveBeenCalledTimes(1);
+        expect(service.disconnect).not.toHaveBeenCalled();
+        expect(service.connect).not.toHaveBeenCalled();
+        expect(element().querySelector('app-household-setup')).toBeNull();
+      });
+    });
+
     it('says the household could not be loaded, and a retry reconnects', () => {
       status.set('unavailable');
       render();
@@ -1075,6 +1272,69 @@ describe('HouseholdComponent', () => {
       expect(router.url).toBe('/household/h-new');
     });
 
+    describe('with the memberships read failed before it answered', () => {
+      beforeEach(async () => {
+        await router.navigateByUrl('/household/h2');
+        membershipsFailed.set(true);
+        status.set('unavailable');
+        await settleRoute();
+        service.disconnect.and.callFake(() => {
+          membershipsFailed.set(false);
+          status.set('idle');
+        });
+      });
+
+      it('keeps the address: an index never heard says nothing against the household asked for', () => {
+        expect(element().querySelector('.household-unavailable')).not.toBeNull();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(router.url).toBe('/household/h2');
+      });
+
+      it('lands a retry on the household the address asked for', async () => {
+        element().querySelector<HTMLButtonElement>('button.household-retry')?.click();
+        await settleRoute();
+        expect(status()).toBe('loading');
+        expect(router.url).toBe('/household/h2');
+
+        memberships.set([membership(HOUSEHOLD), membership(FLAT)]);
+        selected.set(HOUSEHOLD.id);
+        arrive(HOUSEHOLD);
+        await settleRoute();
+
+        expect(service.select).toHaveBeenCalledWith('h2');
+        expect(navigate).not.toHaveBeenCalled();
+        expect(router.url).toBe('/household/h2');
+      });
+
+      it('falls back to /household only once a retried index answers without that household', async () => {
+        element().querySelector<HTMLButtonElement>('button.household-retry')?.click();
+        await settleRoute();
+
+        status.set('none');
+        await settleRoute();
+
+        expect(navigate).toHaveBeenCalledWith(['/household'], jasmine.objectContaining({ replaceUrl: true }));
+        expect(router.url).toBe('/household');
+      });
+    });
+
+    it('leaves the address alone when the memberships read fails after it answered: the selection still stands, as it did before a failed read was told from an empty index', async () => {
+      showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+      await router.navigateByUrl('/household/h2');
+      await settleRoute();
+      arrive(FLAT);
+      await settleRoute();
+      navigate.calls.reset();
+
+      membershipsFailed.set(true);
+      status.set('unavailable');
+      household.set(null);
+      await settleRoute();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(router.url).toBe('/household/h2');
+    });
+
     describe('through a retry', () => {
       beforeEach(async () => {
         showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
@@ -1107,6 +1367,16 @@ describe('HouseholdComponent', () => {
         expect(navigate).not.toHaveBeenCalled();
         expect(router.url).toBe('/household/h1');
         expect(element().querySelector('.member-view')).not.toBeNull();
+      });
+
+      it('keeps the address when the retried memberships read fails before it answers: nothing selected under a failed read is no move', async () => {
+        membershipsFailed.set(true);
+        status.set('unavailable');
+        await settleRoute();
+
+        expect(element().querySelector('.household-unavailable')).not.toBeNull();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(router.url).toBe('/household/h1');
       });
 
       it('falls back to /household, in place, when the index heard again lists no membership', async () => {
@@ -1763,6 +2033,37 @@ describe('HouseholdComponent', () => {
       render();
 
       expect(service.tidyEndedMemberships).toHaveBeenCalledTimes(1);
+    });
+
+    it("is not looked for on a failed memberships read, which does not spend the visit's tidy: it runs once a retried read answers", () => {
+      membershipsFailed.set(true);
+      status.set('unavailable');
+      render();
+      render();
+
+      expect(service.tidyEndedMemberships).not.toHaveBeenCalled();
+
+      membershipsFailed.set(false);
+      status.set('loading');
+      render();
+      expect(service.tidyEndedMemberships).not.toHaveBeenCalled();
+
+      showMember(HOUSEHOLD);
+
+      expect(service.tidyEndedMemberships).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not looked for when the memberships read fails after a household was shown offline, nor for a loss seen before it', () => {
+      online.set(false);
+      showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+      lostHouseholds.set(new Set([FLAT.id]));
+      render();
+      membershipsFailed.set(true);
+      status.set('unavailable');
+      online.set(true);
+      render();
+
+      expect(service.tidyEndedMemberships).not.toHaveBeenCalled();
     });
 
     it("waits for the connection before an offline member view spends the visit's tidy", () => {

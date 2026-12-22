@@ -1,7 +1,13 @@
+@use 'toggle-row' as tr;
+
 .contribute-dialog {
   .goal-name {
     margin: 0 0 12px;
     font-weight: 500;
+  }
+
+  .direction-row {
+    container: goal-direction / inline-size;
   }
 
   .direction-toggle {
@@ -10,5 +16,11 @@
     mat-button-toggle {
       flex: 1;
     }
+  }
+}
+
+@container goal-direction (max-width: 15rem) {
+  .contribute-dialog .direction-toggle {
+    @include tr.narrow;
   }
 }

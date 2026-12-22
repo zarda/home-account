@@ -1,3 +1,5 @@
+@use 'tinted-edge' as edge;
+
 .hidden-input {
   display: none;
 }
@@ -175,7 +177,7 @@
   font-size: var(--text-sm);
   cursor: pointer;
   background-color: var(--surface-suggestion);
-  border: 1px solid color-mix(in srgb, var(--color-primary) 40%, transparent);
+  @include edge.tinted-edge(var(--color-primary), 40%);
   transition: all 0.2s ease;
 
   &:hover {
@@ -252,6 +254,7 @@
   justify-content: center;
   align-items: center;
   margin-bottom: 24px;
+  container: type-row / inline-size;
 }
 
 .type-toggle {
@@ -272,6 +275,26 @@
 
 .type-button span {
   font-weight: 500;
+}
+
+@container type-row (max-width: 15rem) {
+  .type-toggle {
+    ::ng-deep .mat-button-toggle-checkbox-wrapper {
+      display: none;
+    }
+
+    ::ng-deep .mat-button-toggle-checked.mat-button-toggle-appearance-standard .mat-button-toggle-button {
+      padding-inline-start: 0;
+    }
+
+    ::ng-deep .mat-button-toggle-label-content {
+      padding-inline: 8px;
+    }
+
+    .mat-button-toggle-checked span {
+      font-weight: 600;
+    }
+  }
 }
 
 ::ng-deep .type-toggle .mat-button-toggle-checked.expense {

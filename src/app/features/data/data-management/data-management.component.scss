@@ -1,3 +1,5 @@
+@use 'tinted-edge' as edge;
+
 .data-management {
   display: flex;
   flex-direction: column;
@@ -82,7 +84,7 @@
   }
 
   &:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
+    @include edge.tinted-edge(var(--color-primary), 40%, $width: null);
     background-color: color-mix(in srgb, var(--color-primary) 10%, var(--surface-background));
   }
 }
@@ -93,9 +95,9 @@
     color-mix(in srgb, var(--color-accent) 10%, var(--surface-background)),
     color-mix(in srgb, var(--color-ai) 10%, var(--surface-background))
   );
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   padding: 20px;
-  border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
+  @include edge.tinted-edge(var(--color-accent), 30%);
 
   .section-icon.ai-icon {
     color: var(--color-ai);
@@ -159,7 +161,7 @@
   }
 
   &:hover {
-    border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
+    @include edge.tinted-edge(var(--color-primary), 40%, $width: null);
     background: color-mix(in srgb, var(--color-primary) 10%, var(--surface-subtle));
 
     mat-icon {
@@ -272,8 +274,8 @@
 }
 
 .danger-zone {
-  border: 1px solid color-mix(in srgb, var(--color-error) 30%, transparent);
-  border-radius: var(--radius-md);
+  @include edge.tinted-edge(var(--color-error), 30%);
+  border-radius: var(--radius-card);
   padding: 16px;
   background: color-mix(in srgb, var(--color-error) 8%, var(--surface-card));
 }

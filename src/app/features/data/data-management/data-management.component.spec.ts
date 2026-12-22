@@ -2054,7 +2054,9 @@ describe('DataManagementComponent, through its own template', () => {
       const fill = hoverValue(exportButton, '.export-btn', 'background-color');
       const edge = hoverValue(exportButton, '.export-btn', 'border-color');
       expect(fill).withContext('the hover fill').toBe('color-mix(in srgb, var(--color-primary) 10%, var(--surface-background))');
-      expect(edge).withContext('the hover edge').toBe('color-mix(in srgb, var(--color-primary) 40%, transparent)');
+      expect(edge)
+        .withContext('the hover edge')
+        .toBe('var(--tinted-edge-firm, color-mix(in srgb, var(--color-primary) 40%, transparent))');
 
       for (const theme of THEMES) {
         withTheme(theme, () => {
@@ -2074,7 +2076,9 @@ describe('DataManagementComponent, through its own template', () => {
       const edge = hoverValue(zone, '.import-dropzone', 'border-color');
       const hoveredGlyph = hoverValue(glyph, '.import-dropzone', 'color');
       expect(fill).withContext('the hover fill').toBe('color-mix(in srgb, var(--color-primary) 10%, var(--surface-subtle))');
-      expect(edge).withContext('the hover edge').toBe('color-mix(in srgb, var(--color-primary) 40%, transparent)');
+      expect(edge)
+        .withContext('the hover edge')
+        .toBe('var(--tinted-edge-firm, color-mix(in srgb, var(--color-primary) 40%, transparent))');
       expect(hoveredGlyph).withContext('the hovered glyph').toBe('var(--color-primary)');
 
       for (const theme of THEMES) {

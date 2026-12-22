@@ -388,6 +388,39 @@ text sizes 1 and 1.3; the welcome's spec, one filled button a step; and the
 transaction form's spec, its row the budget form's and the goal form's,
 above 480px, under the phone rule and while it saves.
 
+### A confirm breaks a long word, in its title too
+
+The confirm dialog's title and its message both take
+`overflow-wrap: anywhere` (`.confirm-title, .confirm-message` in
+`confirm-dialog.component.scss`). A title that quotes a name, *Remove
+{{name}}?* or *Delete {{name}}?*, breaks one long unbroken word at the
+pane's edge, where it used to run past a phone's pane and make the dialog
+scroll sideways. `confirm-dialog.component.spec.ts` holds it in a 288px
+and a 320px pane with one name of sixty letters
+([ADR 0268](ADR/0268-four-small-holds-and-what-two-width-cases-assumed.md)).
+
+## A card's corner
+
+Every card draws one corner, `--radius-card`, which is `--radius-lg`,
+16px. A `mat-card` takes it from Material's three container-shape tokens,
+set once by `mat.card-overrides` in the `html` block of `src/styles.scss`,
+so a card's class declares no radius. A `div` a page draws as a card
+declares `border-radius: var(--radius-card)`
+([ADR 0264](ADR/0264-every-card-draws-one-corner-carried-by-one-token.md)).
+
+What is not a card keeps its own corner: the sign-in card, 24px; a panel
+inside a card or a dialog, 12px, the import review's row for one; the
+expansion panels of Settings and the category breakdown, 12px, rows of a
+list; and a card nested in a card, 12px, which is the stat card inside an
+insight card. Reports' cards stand inside the page's tab container, itself
+a card, and all draw 16px.
+
+**Enforced by** `src/app/card-shape.spec.ts`, which reads a `mat-card` of
+each appearance under the app's sheet order and each component's card
+through its compiled stylesheet
+([testing.md](testing.md#a-components-stylesheet-is-read-without-rendering-it)).
+A new card's class is added to one of that spec's two lists.
+
 ## The three totals
 
 `app-financial-summary` (the dashboard and the household overview) is a
@@ -450,14 +483,33 @@ its `::ng-deep` rules carry the component's scope, which is what lets them
 beat Material's own stylesheet, and a global rule loses that cascade. It
 works wherever the row is narrow, a dialog on a wide window included.
 
-It is on four groups: Reports' *Expense* / *Income* pair (`breakdown-type`),
-the Forecast horizon (`forecast-horizon`), the goal form's kind
-(`goal-kind`) and the category manager's pair (`category-type`). The theme
+It is on five groups. Four take it in a row of 420px or less: Reports'
+*Expense* / *Income* pair (`breakdown-type`), the Forecast horizon
+(`forecast-horizon`), the goal form's kind (`goal-kind`) and the category
+manager's pair (`category-type`). The fifth, the goal contribution's *Add /
+Take back* (`goal-direction`), takes it under
+`@container goal-direction (max-width: 15rem)`: its dialog is the compact
+size, whose row is never wider than 352px, so a 420px bound would hold at
+every width and the group would never show its glyphs. The full group
+needs 236.5px at text size 1 and 282.5px at Extra large in English (194.5px
+and 229.5px in Japanese and Traditional Chinese), and `15rem` is 240px and
+312px there, so the narrow group stands on a 320px or a 375px phone at
+Extra large, rows of 249.6px and 304.6px, while every row at text size 1
+and the 400px dialog at Extra large keep the glyphs and the tick. The
+theme
 and text-size toggles in Settings keep a copy of their own: their segments
 are `flex: 1`, equal, where the mixin's size by their words, and the text
-size pads on the block axis only. The transaction form's, the recurring
-form's and the contribute dialog's groups have no narrow rule; nothing was
-read failing there.
+size pads on the block axis only. The transaction form's type toggle has a
+rule of its own, under `@container type-row (max-width: 15rem)`: it drops
+the tick and the room Material keeps for it, pads its words 8px a side and
+sets the checked word at weight 600, and keeps both glyphs, since the doubt
+flag stands in the box of the glyph it replaces. `15rem` is 312px at Extra
+large, so of the phones the app is held at only a 320px phone at that text
+size, whose row is 288px, is under it; there the group needed 303px of
+286px once its glyphs grew
+([ADR 0266](ADR/0266-an-unsized-glyph-takes-its-size-from-the-root.md)).
+The recurring form's group has no narrow rule; nothing was read failing
+there.
 
 **To adopt it:** name the row a container, include `tr.narrow` under
 `@container <name> (max-width: 420px)` on the group, and add a describe that
@@ -465,10 +517,16 @@ calls `expectGroupHeldToRow` (`core/services/testing/toggle-row.ts`) at the
 row's width in a 320px window, in en, ja and tc, at text sizes 1 and 1.3
 ([testing.md](testing.md#one-helper-per-job)).
 
-**Enforced by** a describe in each of the four components' specs, which
-lays the row out at its 320px width (248, 216, 272 and 256px; the kind's
-row at 249.6px at text size 1.3) in the pinned face and, with each segment checked in turn, holds the group inside
-its row, every segment's words whole, and the checked label at weight 600;
+**Enforced by** a describe in each of the first four components' specs,
+which lays the row out at its 320px width (248, 216, 272 and 256px; the
+kind's row at 249.6px at text size 1.3) in the pinned face and, with each
+segment checked in turn, holds the group inside its row, every segment's
+words whole, and the checked label at weight 600; by
+`goal-contribute-dialog.component.spec.ts`, which lays the contribution's
+row at six widths, the 400px dialog's, a 375px phone's and a 320px
+phone's at text sizes 1 and 1.3, in en, ja and tc, and holds the full
+group, glyphs at one and a half of the root and the tick, in the four
+rows wider than `15rem` and the narrow one in the two under it;
 and by `focus-indicator.forced-colors.spec.ts`, *a toggle group in a narrow
 row, in forced colours*, which holds the band Material draws on a checked
 segment once the tick is gone (`npm run test:forced-colors`, local only).

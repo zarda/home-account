@@ -607,6 +607,44 @@ describe("ConfirmDialogComponent, opened through MatDialog under the app's optio
     );
   }
 
+  for (const width of PHONE_PANE_WIDTHS) {
+    it(
+      `breaks one long name in the title, so the words end inside the pane on more than one line and nothing scrolls sideways, in a ${width} by ${PHONE_PANE_HEIGHT} pane`,
+      async () => {
+        configure('en');
+        const t = catalogTranslator('en', { strict: true });
+        const name = 'Wolfeschlegelstein'.repeat(4).slice(0, 60);
+        const { pane, container, host, title } = await open(
+          { title: t('household.members.removeTitle', { name }), message: 'Are you sure?', confirmColor: 'warn' },
+          { width, scale: 1 }
+        );
+        const room = pane.getBoundingClientRect();
+
+        expect(name.length).withContext('one name of sixty letters, with no place to break').toBe(60);
+        expect(title.textContent).withContext('the title holds the whole name').toContain(name);
+        expect(room.width).withContext("the pane's width").toBeCloseTo(width, 0);
+        expect(wordsOf(title).right).withContext("the title's words, inside the pane's right edge").toBeLessThanOrEqual(room.right + 0.5);
+        expect(wordsOf(title).left).withContext("the title's words, inside the pane's left edge").toBeGreaterThanOrEqual(room.left - 0.5);
+        expect(title.getBoundingClientRect().right).withContext("the title's own box, inside the pane").toBeLessThanOrEqual(room.right + 0.5);
+        for (const [what, box] of [
+          ['the pane', pane],
+          ['the dialog container', container],
+          ['the dialog surface', container.querySelector<HTMLElement>('.mat-mdc-dialog-surface')!],
+          ['the confirm', host],
+          ['the title', title],
+        ] as const) {
+          expect(box.scrollWidth)
+            .withContext(`${what}: ${box.scrollWidth} wide inside, ${box.clientWidth} shown`)
+            .toBeLessThanOrEqual(box.clientWidth + 1);
+        }
+        expect(wordsOf(title).height)
+          .withContext('the title, its name broken over lines of its own: more than "Remove" and one line of name')
+          .toBeGreaterThan(2.5 * parseFloat(getComputedStyle(title).lineHeight));
+      },
+      15000
+    );
+  }
+
   it('gives a short message no region in the default pane: no tab stop, no role, no name, and one tab stop fewer than a confirm whose message scrolls (pin)', async () => {
     configure('en');
 

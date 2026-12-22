@@ -1,3 +1,5 @@
+@use 'tinted-edge' as edge;
+
 .form-content {
   display: flex;
   flex-direction: column;
@@ -40,7 +42,7 @@
   color: var(--text-muted);
 
   &:hover {
-    border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
+    @include edge.tinted-edge(var(--color-primary), 40%, $width: null);
     background-color: var(--surface-icon-selected);
   }
 

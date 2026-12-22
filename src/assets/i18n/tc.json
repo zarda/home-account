@@ -1984,6 +1984,7 @@
     "cardDescription": "建立或加入家庭，查看成員分享的交易",
     "loading": "正在載入家庭…",
     "unavailable": "無法載入家庭。",
+    "membershipsUnavailable": "無法載入家庭清單。",
     "offline": "變更家庭需要網路連線。",
     "lostAccess": "你已不在該家庭中。擁有者已將你移除，或已解散家庭。",
     "notLoadedTitle": "尚未在此裝置上載入",

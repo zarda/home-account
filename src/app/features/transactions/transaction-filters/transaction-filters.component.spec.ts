@@ -31,6 +31,7 @@ import {
   expectIndicatorInEveryPalette,
   expectOneRule,
   expectPainted,
+  faceInstalled,
   hoverValue,
   inPalette,
   keepThePageWhereFound,
@@ -2728,9 +2729,8 @@ describe('TransactionFiltersComponent', () => {
     }));
   });
 
-  function pinFieldFace(): void {
+  function pinFieldFace(face = "Verdana, 'DejaVu Sans', sans-serif"): void {
     const host = fixture.nativeElement as HTMLElement;
-    const face = "Verdana, 'DejaVu Sans', sans-serif";
     host.style.fontFamily = face;
     for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
       host.style.setProperty(token, face);
@@ -3526,13 +3526,13 @@ describe('TransactionFiltersComponent', () => {
     const chips = () => Array.from(tagsField().querySelectorAll<HTMLElement>('mat-chip-row'));
 
     /** Opens the panel in a language with these tags filtered by, the face pinned. */
-    function render(tags: string[], l: SupportedLocale = 'en'): void {
+    function render(tags: string[], l: SupportedLocale = 'en', face?: string): void {
       mockGoalService.activeGoals.set([goal('g1')]);
       mockTranslationService.t.and.callFake(catalogTranslator(l));
       locale.set(l);
       TestBed.inject(TranslationService).translationsVersion.update(version => version + 1);
       host().style.display = 'block';
-      pinFieldFace();
+      pinFieldFace(face);
       if (tags.length > 0) component.filters.tags = tags;
       component.expanded.set(true);
       fixture.detectChanges();
@@ -3660,8 +3660,21 @@ describe('TransactionFiltersComponent', () => {
      */
     const NARROW_TRACK_GRIDS_PX = [688, 944] as const;
 
-    /** A 375 px phone's one-column grid, wide enough for a chip and the input on one line. */
+    /**
+     * The grid a 375 px phone leaves. A track's floor is 56 px and ten of the
+     * face's zeros, so the face decides how many columns stand in it: Verdana's
+     * zero sets one column, with room for a chip and the input on one line,
+     * and Arial's narrower zero sets two, each too narrow for both.
+     */
     const PHONE_GRID_PX = 312;
+
+    /**
+     * The faces a width-sensitive case runs itself under, since no lane pins
+     * one: a wide face, a narrow one and the Linux runner's. On a machine
+     * without one of them that face's case is pending, not run in the generic
+     * face under its name.
+     */
+    const FACES = ['Verdana', 'Arial', "'DejaVu Sans'"] as const;
 
     const INPUT_LINE_PX = 24;
     const FIELD_PADDING_PX = 16;
@@ -3712,21 +3725,59 @@ describe('TransactionFiltersComponent', () => {
       }));
     }
 
-    it('with a tag, keeps the input on the chip line where the field has the room, on a 375 px phone', fakeAsync(() => {
-      render(['travel']);
-      layOutGrid(PHONE_GRID_PX);
-      const tags = tagsField();
-      const chip = chips()[0].getBoundingClientRect();
-      const infix = tags.querySelector<HTMLElement>('.mat-mdc-form-field-infix')!.getBoundingClientRect();
-      const box = tagsInput().getBoundingClientRect();
+    for (const face of FACES) {
+      it(`with a tag, keeps the input on the chip line where the field has the room for both and under the chip where it has not, on a 375 px phone and in the widest one-column grid, in ${face}`, fakeAsync(() => {
+        if (!faceInstalled(face)) pending(`${face} is not installed on this machine`);
+        render(['travel'], 'en', `${face}, sans-serif`);
+        const tags = tagsField();
+        const widestOneColumnPx = layOutNarrowestTwoColumnGrid() - 1;
 
-      expect(tags.querySelector<HTMLElement>('.mdc-notched-outline')!.getBoundingClientRect().height)
-        .withContext('the Tags outline, px: one chip line')
-        .toBeCloseTo(chipLinePx() + FIELD_PADDING_PX, 0);
-      expect(box.top).withContext("the input's top, px, against the chip's bottom").toBeLessThan(chip.bottom);
-      expect(box.left).withContext("the input's start, px, 8 px after the chip").toBeCloseTo(chip.right + 8, 0);
-      expect(box.right).withContext("the input's end, px, at the field's").toBeCloseTo(infix.right, 0);
-    }));
+        for (const width of [PHONE_GRID_PX, widestOneColumnPx]) {
+          const grid = layOutGrid(width);
+          const infixNode = tags.querySelector<HTMLElement>('.mat-mdc-form-field-infix')!;
+          const infix = infixNode.getBoundingClientRect();
+          const chip = chips()[0].getBoundingClientRect();
+          const box = tagsInput().getBoundingClientRect();
+          const outline = tags.querySelector<HTMLElement>('.mdc-notched-outline')!.getBoundingClientRect().height;
+          const gap = parseFloat(getComputedStyle(infixNode).columnGap);
+          const basis = parseFloat(getComputedStyle(tagsInput()).flexBasis);
+          const room = infix.width - tags.querySelector<HTMLElement>('.mat-mdc-chip-grid')!.getBoundingClientRect().width - gap;
+          expect(gap).withContext(`in a ${width} px grid: the gap between the chips and the input, px`).toBe(8);
+          expect(basis).withContext(`in a ${width} px grid: the width the input asks for before it takes a line, px`).toBeGreaterThan(0);
+
+          if (width === widestOneColumnPx) {
+            expect(gridColumns(grid)).withContext(`columns in a ${width} px grid`).toBe(1);
+            expect(room)
+              .withContext(`in a ${width} px grid: the room after the chip, px, against the ${basis} px the input asks for`)
+              .toBeGreaterThanOrEqual(basis);
+          }
+
+          if (room >= basis) {
+            expect(outline)
+              .withContext(`in a ${width} px grid, ${room} px after the chip: the Tags outline, px: one chip line`)
+              .toBeCloseTo(chipLinePx() + FIELD_PADDING_PX, 0);
+            expect(box.top)
+              .withContext(`in a ${width} px grid: the input's top, px, against the chip's bottom`)
+              .toBeLessThan(chip.bottom);
+            expect(box.left)
+              .withContext(`in a ${width} px grid: the input's start, px, 8 px after the chip`)
+              .toBeCloseTo(chip.right + gap, 0);
+            expect(box.right).withContext(`in a ${width} px grid: the input's end, px, at the field's`).toBeCloseTo(infix.right, 0);
+          } else {
+            expect(outline)
+              .withContext(`in a ${width} px grid, ${room} px after the chip: the Tags outline, px: a chip line and an input line`)
+              .toBeCloseTo(chipLinePx() + INPUT_LINE_PX + FIELD_PADDING_PX, 0);
+            expect(box.top)
+              .withContext(`in a ${width} px grid: the input's top, px, under the chip`)
+              .toBeGreaterThanOrEqual(chip.bottom);
+            expect(box.left).withContext(`in a ${width} px grid: the input's start, px, at the field's`).toBeCloseTo(infix.left, 0);
+            expect(box.right)
+              .withContext(`in a ${width} px grid: the input's end, px, against the field's`)
+              .toBeLessThanOrEqual(infix.right + 0.5);
+          }
+        }
+      }));
+    }
 
     it('with no tag, starts the input where the field starts, as wide as the field', fakeAsync(() => {
       render([]);

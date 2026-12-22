@@ -33,8 +33,11 @@ The canvas is an image named by the tab's own words: `role="img"` and
 `aria-label` from `reports.forecast` (*Cash-flow Forecast*), since its card
 has no heading and none was added. Under it stands the shared
 `app-chart-data-table`: a text button, *Show as table*, closed at first,
-that opens the chart's points as a real table and turns to *Hide table*
-([ADR 0249](ADR/0249-a-chart-has-a-name-a-table-of-its-points-and-a-second-cue-for-each-series.md); [accessibility.md](accessibility.md#a-chart-reads-as-text)).
+that opens the chart's points as a real table and turns to *Hide table*.
+The words alone say whether it is open; the button carries no
+`aria-expanded`
+([ADR 0268](ADR/0268-four-small-holds-and-what-two-width-cases-assumed.md);
+[ADR 0249](ADR/0249-a-chart-has-a-name-a-table-of-its-points-and-a-second-cue-for-each-series.md); [accessibility.md](accessibility.md#a-chart-reads-as-text)).
 
 - **The caption** is the canvas's name, *Cash-flow Forecast*.
 - **The columns** are *Date* (`common.date`), *Actuals to date* and

@@ -82,10 +82,11 @@
  *     (`--mat-icon-button-icon-size`) and the rest a box alone, so the name
  *     does not say which. Nor its system tokens, whose names end in a bare
  *     `size` (`--mat-sys-body-large-size`).
- *   - A glyph no rule sizes. It keeps the icon font's 24px base
- *     (`%material-icon-base`, the first row of KEPT) at any text size,
- *     Material's icon buttons among them. That is #570's known gap, wider
- *     than this gate.
+ *   - A glyph Material sizes in px in its own stylesheets: a chip's remove
+ *     at 18px, a stepper's step glyph at 16px, an expansion panel's
+ *     indicator and a sort header's arrow. A glyph no rule sizes takes the
+ *     icon font's base (`%material-icon-base`), which is in rem and which
+ *     this gate holds there.
  *   - A size set from TypeScript: `element.style.fontSize`, which
  *     FitTextDirective writes in px from the size it measures; a host
  *     binding; `[ngStyle]`, or a `[style.font-size]` bound to anything but
@@ -111,21 +112,12 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', '.angular', 'coverage']);
 
 /**
  * The px sizes that stay, by file and by rule, each with its reason: the
- * icon font's base, and the six large glyphs #570 lists, each a standalone
- * illustration above its words and not a glyph beside them, whose fixed size
- * costs a reader little. A rule is keyed as ruleOf() gives it. Counts may
+ * six large glyphs #570 lists, each a standalone illustration above its
+ * words and not a glyph beside them, whose fixed size costs a reader little. A rule is keyed as ruleOf() gives it. Counts may
  * only go down: a px size under any other rule fails, and a row whose rule
  * holds fewer, or none, fails until this table is edited to match.
  */
 const KEPT = {
-  'src/theme/_fonts.scss': {
-    '%material-icon-base': {
-      hits: 1,
-      reason:
-        "the icon font's 24px base, which every glyph no rule sizes keeps at any text size, Material's icon " +
-        'buttons among them. Moving it to rem resizes all of them at once, a change of its own (#570)',
-    },
-  },
   'src/app/features/auth/app-lock/app-lock.component.scss': {
     '.lock-icon': { hits: 1, reason: "the lock screen's 48px padlock, an illustration above its title" },
   },
@@ -1392,6 +1384,14 @@ function selfTest() {
   check('an allowed row missing a reason', allowedRowValid({ hits: 1 }), false);
   check('an allowed row with an empty reason', allowedRowValid({ hits: 1, reason: '' }), false);
   check('every row that stays carries a reason', rowsOf(KEPT).every(allowedRowValid), true);
+  check(
+    "the icon font's base in px fails against the recorded rows",
+    findings(
+      { 'src/theme/_fonts.scss': [{ line: 87, text: 'font-size: 24px', rule: '%material-icon-base' }] },
+      ALLOWED
+    ).filter((finding) => finding.startsWith('px ')),
+    ['px src/theme/_fonts.scss:87 font-size: 24px in %material-icon-base']
+  );
   check('every row due to move carries a reason', rowsOf(DUE_TO_MOVE).every(allowedRowValid), true);
   check('no rule stands in both groups', sharedRules(KEPT, DUE_TO_MOVE), []);
   check(

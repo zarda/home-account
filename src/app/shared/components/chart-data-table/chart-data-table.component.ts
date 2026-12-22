@@ -18,10 +18,11 @@ let made = 0;
  * (#565): the text alternative of a chart that has no other.
  *
  * Closed at first, with no table in the tree. *Show as table* opens it and
- * becomes *Hide table*; the button carries `aria-expanded`, and
- * `aria-controls` only while the table it controls exists, so it never
- * points at nothing. Opening leaves focus on the button, and so does
- * closing.
+ * becomes *Hide table*. The words alone say the state: the button carries
+ * no `aria-expanded`, which beside changing words is read as "Hide table,
+ * expanded", the state said twice. It carries `aria-controls` only while
+ * the table it controls exists, so it never points at nothing. Opening
+ * leaves focus on the button, and so does closing.
  *
  * The caller passes plain data: the `caption` (the chart's own name), the
  * `columns` (the first heads the row headers' column), and the `rows`, each

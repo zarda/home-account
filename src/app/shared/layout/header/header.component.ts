@@ -165,8 +165,25 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
    * ends here too.
    */
   private slideEnded = (event: TransitionEvent): void => {
-    if (event.target !== this.host.nativeElement || event.propertyName !== 'transform') return;
+    if (!this.ownSlide(event)) return;
     if (this.comingBack()) {
+      this.ngZone.run(() => this.rest());
+    }
+  };
+
+  /**
+   * A transition that was cancelled somewhere in the header, heard as `slideEnded` is. A slide back that
+   * is cancelled without ending, its transition taken off the host or the host taken out of layout, sends
+   * no `transitionend`, and the header would stay held until it next left and came back. It rests only
+   * when the header is coming back and holds no slide: when a return interrupts the slide that takes the
+   * header away, that slide is cancelled as the slide back starts, the header already asked for, and
+   * resting there would let the tooltips go at the start of the slide. The browser sends the cancel in
+   * the frame after the style change that replaced the one slide with the other, so the slide back is
+   * already among the host's animations when this runs, and `sliding` resolves any pending style itself.
+   */
+  private slideCancelled = (event: TransitionEvent): void => {
+    if (!this.ownSlide(event)) return;
+    if (this.comingBack() && !this.sliding()) {
       this.ngZone.run(() => this.rest());
     }
   };
@@ -184,7 +201,10 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
         }
       },
     });
-    this.ngZone.runOutsideAngular(() => this.host.nativeElement.addEventListener('transitionend', this.slideEnded));
+    this.ngZone.runOutsideAngular(() => {
+      this.host.nativeElement.addEventListener('transitionend', this.slideEnded);
+      this.host.nativeElement.addEventListener('transitioncancel', this.slideCancelled);
+    });
   }
 
   ngOnInit(): void {
@@ -327,6 +347,11 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
     return this.isVisible() && !this.atRest() && !this.host.nativeElement.classList.contains(SCROLLED_AWAY);
   }
 
+  /** Whether a transition event is of the host's own slide: the host's, and for its transform. */
+  private ownSlide(event: TransitionEvent): boolean {
+    return event.target === this.host.nativeElement && event.propertyName === 'transform';
+  }
+
   /**
    * Whether the host still holds a transition on its transform, its slide. Read after the render that
    * brought the header back: a header whose transition is off, or that a render never moved, slides
@@ -364,6 +389,7 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
     this.stopHearingReader();
     cancelAnimationFrame(this.rafId);
     this.host.nativeElement.removeEventListener('transitionend', this.slideEnded);
+    this.host.nativeElement.removeEventListener('transitioncancel', this.slideCancelled);
     if (this.scrollContainer && this.scrollHandler) {
       this.scrollContainer.removeEventListener('scroll', this.scrollHandler);
     }

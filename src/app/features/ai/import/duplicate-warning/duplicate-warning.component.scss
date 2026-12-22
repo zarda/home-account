@@ -1,3 +1,5 @@
+@use 'tinted-edge' as edge;
+
 .duplicate-warning {
   margin: 12px 0;
 }
@@ -5,7 +7,7 @@
 .warning-panel {
   border-radius: var(--radius-md) !important;
   box-shadow: none !important;
-  border: 1px solid color-mix(in srgb, var(--color-warning) 25%, transparent);
+  @include edge.tinted-edge(var(--color-warning), 25%);
   background: color-mix(in srgb, var(--color-warning) 5%, var(--surface-card));
 }
 

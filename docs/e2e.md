@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 196.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 202.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -101,18 +101,24 @@ made-up API keys saved and removed, one transaction added and edited
 through the real form, and three review rows read and never imported;
 and, for journeys 193 to 196, five tags typed into a form closed unsaved,
 three photos listed and never processed, and two one-row reviews handed
-to the wizard and never imported.
+to the wizard and never imported; and, for journeys 197 to 202, one
+household budget renamed through its own edit dialog, a delete opened and
+cancelled, a goal's contribution dialog opened and left by Escape, and the
+account's language switched through its own preference and put back to
+English.
 None of them
 calls a function but journey 130, whose second half starts the functions
 emulator for the two receipt triggers it drives; and only 82, 89, 101, 103,
-121, 124, 125, 127, 132, 168, 182 and 185 open a household page: 82, 101 and 121 to read a
+121, 124, 125, 127, 132, 168, 182, 185, 197, 200, 201 and 202 open a household page: 82, 101 and 121 to read a
 dialog they cancel, 89 to read
 the copy of a posting journey 90 shared, 103 to read how a member with no
 name is listed, where the page's own load rewrites that member's document,
 124 to read the page's headings, 125 to read its members', invites' and
 goal's names, 127 to remove a member by keys, 132 to walk it, 168 to
-read its switcher's width, 182 to read it on a client that shut down, and
-185 to read its lines offline.
+read its switcher's width, 182 to read it on a client that shut down,
+185 to read its lines offline, 197 to read its cards' corners, 200 to read
+its glyphs at *Extra large*, 201 to rename a budget and cancel its delete,
+and 202 to read it with its memberships read failed.
 
 **The iPhone simulator: device journeys D1 to D6.** The same two back ends,
 driven from an iPhone 17 simulator on iOS 26.2 rather than a desktop
@@ -307,7 +313,12 @@ the failed and stale reads of journeys 181 to 186 it is the served catalog
 once more:
 `(await fetch('/assets/i18n/en.json').then(r => r.json())).shell.stale`
 reads *Some of what's shown may be out of date.* on this branch and is
-`undefined` on `a18c4d3f`. For
+`undefined` on `a18c4d3f`. For the one corner, the tinted edges, the mark
+under the bar, the table's button, the glyphs, the long name, the cancelled
+slide and the failed memberships read of journeys 197 to 202 it is the
+served catalog once more:
+`(await fetch('/assets/i18n/en.json').then(r => r.json())).household.membershipsUnavailable`
+is defined on this branch and `undefined` on `b3fdcbb4`. For
 another branch it is whatever that branch added. A
 stale `.angular/cache`, or a server started before the checkout switched,
 shows yesterday's app with today's confidence.
@@ -761,7 +772,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 196 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 202 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -809,6 +820,13 @@ Journeys 193 to 196 write nothing to the account: journey 193 types five
 tags into *Add Transaction* and closes it unsaved, journey 194 lists three
 photos it never processes and sets the text size in the running page
 alone, and journey 195's two reviews are never imported.
+Journeys 197 to 202 rename the household budget *Food* through its own
+edit dialog, to one word of 63 letters, and switch Alex's language
+through the account's own preference, put back to English; the budget's
+delete is opened and left by *Cancel*, and a goal's contribution dialog
+by Escape with nothing saved. The renamed budget is not put back: it
+goes with the emulators' data when they are stopped. The palettes
+and the text size are set on `<html>` in the running page alone.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -1437,6 +1455,25 @@ drawer (196). Journey 193 needs a goal with a checklist, saved answers
 and a budget alert on the dashboard, which the seeds give Alex; none
 rests on another's writes. What they leave to a finger and to the iOS
 app is device journeys D5's and D6's.
+
+Journeys 197 to 202 run in an emulator session of their own, on both
+seeds, the audit's with `--detected-recurring`, as Alex alone, and call no
+function. They read the parts of
+[ADR 0264](ADR/0264-every-card-draws-one-corner-carried-by-one-token.md)
+to
+[ADR 0268](ADR/0268-four-small-holds-and-what-two-width-cases-assumed.md):
+the cards' one corner (197), high contrast's tinted edges (198), the saved
+row's mark under the select bar and the chart table's button (199), glyphs
+at *Extra large* (200), a long name in a confirm's title and the header's
+tooltips after a cancelled slide (201), and a failed memberships read
+(202). Journey 201 renames a household budget and the others rest on no
+write of it. Their first reading, and the second that 200 and 202 had
+after the review's fixes, were taken with the pane out of view
+([In a hidden pane](#in-a-hidden-pane)), the palettes set by the classes
+on `<html>` and *Extra large* by `--app-font-scale` on `<html>`, so they
+are diagnostic-grade for both. Journeys 197, 198, 199 and 201 were not
+read a second time: no commit after the first reading touched their
+production code.
 
 A run of journeys 93 to 96 alone first re-runs the steps of 87, 88 and 90
 they rest on, as regressions, in this order: journey 87's steps 4 and 5,
@@ -2687,7 +2724,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 196 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 202 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -2809,7 +2846,7 @@ trigger on an empty mail host (check 2).
    emulator tokens. [The harness README](ui-audit/tools/README.md) lists
    what it seeds.
 
-   For journeys 125 to 132 and 158 to 186, and for D3, the audit's seed
+   For journeys 125 to 132, 158 to 186 and 197 to 202, and for D3, the audit's seed
    follows, with the same file:
 
    ```bash
@@ -2825,7 +2862,8 @@ trigger on an empty mail host (check 2).
    `robin`. Its two feedback entries are what the feedback trigger runs on
    wherever the functions emulator runs (check 2).
 
-   For journeys 166 to 186 the audit's seed takes one flag after the file:
+   For journeys 166 to 186 and 197 to 202 the audit's seed takes one flag after
+   the file:
 
    ```bash
    node docs/ui-audit/tools/seed-audit.mjs <scratch>/sessions.json --detected-recurring
@@ -3607,6 +3645,12 @@ here. Both are gitignored.
 | 194 | The upload row's menu (emulators) | One 40px menu button a photo, every move by real keys and by a real click through Material's own menu, focus back on the moved row's button, and at 320px and text size 1.3 with no hovering pointer | in-pane only |
 | 195 | A second scan joins (emulators; diagnostic-grade) | Two hand-offs through the production router as the camera makes them: both rows on the review with one notice, the step at its top, one history entry, a load restoring both | in-pane only |
 | 196 | A new page's top, and the drawer (emulators) | `/import/file` at its top from a dashboard scrolled to its end; the phone drawer opening on the current page's link, and on its `nav` with no item marked where no link is current | in-pane only |
+| 197 | One corner (emulators) | Every visible card on ten routes at 16px, the stat card inside an insight card at 12px, the import history card's `::after` edge round the same corner, and the sign-in card at its own 24px in the four palettes | in-pane only |
+| 198 | High contrast's tinted edges (emulators; the palettes set diagnostic-grade) | The sign-in card's one edge in the four palettes; `/data`'s danger zone and smart-import section, the failed import's errors box and `/ai`'s disabled stroked buttons firm under high contrast and tinted outside it | in-pane only |
+| 199 | The mark under the bar, and the table's button (emulators; the mark set diagnostic-grade) | *Show as table* and *Hide table* by a real Enter and a real Space with no `aria-expanded`, as the pane's accessibility tree lists them, and Spending Analysis's button the same by a scripted click; a marked row scrolled under the sticky select bar, the bar answering at the mark's centre | in-pane only |
+| 200 | Glyphs at Extra large (emulators; the text size set diagnostic-grade) | Every glyph 1.3 times its size in a button that stays its size, at 1024px and on eight pages at 320px; nothing more past the window's edge than with a 24px glyph; a row's menu and the form's type group whole at 320px; the goal contribution's *Add / Take back* with its glyphs at 1024px and at 320px, and without them at 320px and 1.3 | in-pane only |
+| 201 | A long name, and a cancelled slide (emulators) | A 63-letter budget name on the plan card and in its delete confirm's title, broken inside a 320px pane, at 1.3 too; the header's tooltips held while it is away and free 2.5 s after a slide that was interrupted | in-pane only |
+| 202 | A failed memberships read (emulators; diagnostic-grade) | One box with its sentence and *Retry* in place of the set-up form, and no switcher, in three languages at 320px; *Retry* failing and then succeeding with focus on the overview's heading; *Reload page* on a client marked gone | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -19493,7 +19537,9 @@ diagnostic-grade, and where it read them they agree with the first, but
 for the one key press it corrects. So #617's criterion on real keys and
 #618's, the page staying put under a real End and a real Home, rest on
 journeys 173 and 174 as read out of view, twice, and on no reading taken
-in view.
+in view. On 2026-12-21 the reading in view that #671 asks for, of
+journeys 173 and 174, was attempted and not made: the window that holds
+the pane was not on screen, so it is still owed.
 
 - **In view, once, on the final tree.** Journey 172 at 320px and under
   reduced motion, at 60 frames a second, and journey 169's *Pattern
@@ -20117,7 +20163,10 @@ again all the same and moved its scroller as in the first reading, 0 to
 23.5 and 0 to 21.5, so it does not wait on a frame. No screenshot was
 taken again: the first reading holds them, the welcome, the nested stat
 card in light and dark, the pins, the ringed tick in the phone list and
-the table, and Monthly Comparison in light and dark high contrast.
+the table, and Monthly Comparison in light and dark high contrast. On
+2026-12-21 the reading in view that #673 asks for, of journeys 175 to
+180, was attempted and not made: the window that holds the pane was not
+on screen, so it is still owed.
 
 **The second reading, on the evening of 2026-12-14,** was of the code
 tree at `c34843e2`, after the fixes to the donate card and the nested
@@ -21705,6 +21754,421 @@ holds the top of `/import/file` from a scrolled dashboard, with the
 heading's focus given `preventScroll`, and the drawer's focus on both
 pages. A real scroller, a real menu button and Material's focus trap in
 one page are the journey's.
+
+### 197. One corner
+
+**Emulators**, as Alex in English, at 1024px wide, in light
+([ADR 0264](ADR/0264-every-card-draws-one-corner-carried-by-one-token.md),
+[layout.md](layout.md), [dashboard.md](dashboard.md), #673). The app drew
+its cards at 8, 12 and 16px; every card now takes the one 16px of
+`--radius-card`. Each reading is a card's computed
+`border-top-left-radius`. Nothing is saved.
+
+1. **Every card on its page.** Open each route in turn and read every
+   visible card. **Pass:** 16px on each: `/dashboard`'s stat cards and
+   content cards; `/transactions`' `.filters-container` and
+   `.desktop-view`; `/budgets`' `.budget-summary` and
+   `mat-card.budget-card`, the Goals tab's goal cards, reached and not,
+   and the Recurring tab's `.recurring-card`; `/household`'s stat cards,
+   `.overview-card`, `.plan-card` and `.members`; `/ai`'s status card,
+   provider cards and outlined cards; `/data`'s `.smart-import-section`
+   and `.danger-zone`; `/settings`' `.user-card` and
+   `.settings-link-card`; and all seven cards of `/about`, info,
+   copyright, privacy, welcome, feedback, donate and tech.
+2. **Reports, a card that holds cards.** On `/reports`, the Trends,
+   Forecast and Patterns tabs. **Pass:** `.reports-tabs` is 16px; inside
+   it Trends' stat cards, chart card and categories card, Forecast's card,
+   and Patterns' insight cards and recurring card are 16px; the stat card
+   inside an insight card is 12px.
+3. **A card with an edge of its own.** On `/import/history`. **Pass:**
+   `mat-card.history-item` is 16px, and its `::after` edge's radius is
+   16px too.
+4. **The sign-in card, signed out.** On `/login`, in light, light high
+   contrast, dark and dark high contrast. **Pass:** 24px in each.
+
+The run of 2026-12-21, made once, on the tree at `329752ce`, read the four
+steps as written, with the pane out of view for the whole of it: the
+window was not on screen and the page drew 1 frame in 400 ms at the start
+([In a hidden pane](#in-a-hidden-pane)), so each figure is a computed
+style asked for after the page's views were flushed. Not read: 375 and
+1440px, the radius being a token that no rule varies by width, with
+`phone-rows.smoke.spec.ts` reading five surfaces at a phone width; dark
+for each page, only `/login`, `/data`, `/import/history` and `/ai` having
+been read in dark, for journey 198; the household set-up card and the
+not-loaded note; the lock card; and the import wizard's summary card.
+
+**What stays in the specs, and why.** `card-shape.spec.ts`, under *one
+corner for every card*, holds `--radius-card` at the 16px of `--radius-lg`
+in every palette, a `mat-card` with no rule of its own at the token under
+the app's sheet order, a high-contrast card's edge round the same corner,
+the stat card at the token on a page and at `--radius-md` inside another
+card, each named card left to the token by its stylesheet, the sign-in
+card's own 24px and the import review's row panel's 12px;
+`recent-transactions.component.spec.ts` and
+`upcoming-bills.component.spec.ts` hold their corners at the token; and
+`phone-rows.smoke.spec.ts` a budget card, a goal card, Reports' tab strip
+and chart card and `/data`'s Danger Zone at 16px on all four corners on
+the emulators. A spec reads the cards it names, so every card a route
+draws in the built app, read route by route, is the journey's.
+
+### 198. High contrast's tinted edges
+
+**Emulators**, as Alex in English; **diagnostic-grade**
+([ADR 0265](ADR/0265-a-tinted-border-firms-in-high-contrast-through-one-mixin-the-sign-in-card-shows-one-edge-and-a-stroked-buttons-outline-is-one-colour-enabled-or-disabled.md),
+[accessibility.md](accessibility.md), #673). The four palettes are set by
+the classes on `<html>`, `dark-theme` and `high-contrast`, not by the
+account's settings. A border drawn as a translucent tint now takes the
+opaque border colour under high contrast, the sign-in card shows one
+edge, and a stroked button's outline is one colour, enabled or disabled.
+A ratio is the border's against the nearest opaque fill behind the box.
+Nothing is saved.
+
+1. **The sign-in card, signed out.** On `/login`, the card's own border
+   and its `::after` edge in each palette. **Pass:** one edge in each: in
+   light the border `rgba(255,255,255,0.3)` and the `::after` transparent;
+   in light high contrast `rgb(107,114,128)`, 1px, the `::after`
+   transparent, 4.83:1 on white; in dark `rgba(255,255,255,0.1)`; in dark
+   high contrast `rgb(143,143,143)`, the `::after` transparent.
+2. **`/data`'s two boxes.** **Pass:** outside high contrast the danger
+   zone and the smart-import section keep their translucent tints, 0.3
+   alpha, the danger zone's the error colour at 30%. In light high
+   contrast the danger zone's border is `rgb(107,114,128)`, 4.32:1
+   against its own fill, and in dark high contrast `rgb(143,143,143)`,
+   6.49:1; the smart-import section reads 4.43:1 and 5.79:1 against the
+   page behind its gradient.
+3. **The failed import's errors box.** On `/import/history`. **Pass:** in
+   light high contrast `rgb(107,114,128)`, 4.32:1 on its own fill and
+   4.83:1 on the card; in dark high contrast `rgb(143,143,143)`, 6.49:1
+   and 5.15:1. The history card's own 1px edge takes the same colour and
+   its `::after` is transparent, one edge.
+4. **A disabled stroked button.** On `/ai`, the two disabled *Forget all*
+   buttons. **Pass:** in light high contrast the outline is
+   `rgb(107,114,128)`, 4.6:1 on the card, and the label
+   `rgb(75,85,99)`; in dark high contrast `rgb(143,143,143)`, 5.73:1, and
+   `rgb(209,213,219)`. Outside high contrast the outline is 12% and the
+   label 38% of the on-surface colour, Material's own.
+
+The run of 2026-12-21, made once, on the tree at `329752ce`, read the four
+steps as written, with the pane out of view for the whole of it
+([In a hidden pane](#in-a-hidden-pane)): every figure is a colour read
+in the browser, and a ratio worked against the nearest opaque fill behind
+the box. The sign-in card's fill is 90% of the surface, so its border's ratio against
+the fill as painted over the gradient was not computed in the browser.
+No enabled stroked button stood on `/ai` to set beside the disabled two,
+so the two outlines being one colour rests on `high-contrast.spec.ts`.
+Not read: the import review's selected and duplicate rows, no scan having
+been made; and the boxes of the other nine stylesheets that carry a
+tinted border.
+
+**What stays in the specs, and why.** `tinted-edge.spec.ts`, under *a
+tinted border*, holds the twelve stylesheets and their twenty-four
+declarations to the mixin, each box at the tint it was outside high
+contrast and at the firm border, 3:1 against its own fill, inside it, the
+hovered boxes too; `login.component.spec.ts`, under *its edge (real
+template)*, the card's one edge; `high-contrast.spec.ts` a disabled
+stroked outline as an enabled one's, and the enabled one at 3:1 on a card
+and the page; `npm run colors:check` that no border mixes a colour by
+hand; and `phone-rows.smoke.spec.ts` the Danger Zone's edge firmed in
+light and in dark on the emulators, high contrast set as the settings
+page sets it. A spec builds each box alone, so the boxes on their own
+pages, over the fills the built app gives them, are the journey's.
+
+### 199. The mark under the bar, and the table's button
+
+**Emulators**, as Alex in English, at 1024px wide
+([ADR 0268](ADR/0268-four-small-holds-and-what-two-width-cases-assumed.md),
+[accessibility.md](accessibility.md), [forecast.md](forecast.md), #673).
+The chart table's button read *Hide table, expanded*, its words and its
+`aria-expanded` both turning; the words alone turn now. A saved row's
+mark stood above the sticky select bar when its row scrolled under it;
+the bar is above it now. Nothing is saved.
+
+1. **The button, closed.** On `/reports?tab=forecast`. **Pass:** it reads
+   *Show as table* and has no `aria-expanded` and no `aria-controls`.
+2. **Opened by a real Enter.** Focus the button and press Enter.
+   **Pass:** it reads *Hide table*, still with no `aria-expanded`; its
+   `aria-controls` names a `role="region"` holding the table, 52 rows on
+   the seed; focus stays on the button; the pane's accessibility tree
+   lists `button "Hide table"`.
+3. **Closed by a real Space.** **Pass:** *Show as table*, no
+   `aria-controls`, the region gone; the tree lists
+   `button "Show as table"`.
+4. **The mark under the bar.** On `/transactions`, in the table view,
+   press *Select*, and scroll a marked row until its top is under the
+   bar. **Pass:** `.select-bar.selecting` is sticky with `z-index: 3`;
+   the mark, the `td:first-child::after` of a `tr.row-highlight`, has
+   `z-index: 2`, the tick with an empty alternative text, 14 by 14px;
+   before the scroll the tick is drawn at the row's start; with the row
+   under the bar the point at the mark's centre answers the bar, and a
+   capture shows the bar's fill with no tick on it.
+5. **Spending Analysis's button.** On Reports' first tab, with focus on
+   the button. **Pass:** closed, it reads *Show as table* with no
+   `aria-expanded` and no `aria-controls`; open, *Hide table*, still no
+   `aria-expanded`, its `aria-controls` naming a region that exists, 31
+   rows on the seed, and focus still on the button; closed again, as at
+   first.
+
+The first reading of 2026-12-21, on the tree at `329752ce`, with the pane
+out of view for the whole of it ([In a hidden pane](#in-a-hidden-pane)),
+read steps 1 to 3 as written, by real keys. Step 4 is
+**diagnostic-grade**: the mark lasts two seconds after a save, so no save
+was made and the `row-highlight` class was put on the fourth row by
+script. That row was scrolled until its top stood 30px above the bar's
+bottom edge, the row's top at 138, the mark from 140 to 154 and the bar
+from 64 to 168; the point at the mark's centre answered the bar, and a
+capture showed the bar's white fill with no tick on it. Step 5 was added
+after that first pass, in the same venue on the same day with the pane
+still out of view, and was read by a scripted click with focus on the
+button, not by a real key. Not read: the phone list's mark under the bar,
+and a real save.
+
+The journey was not read a second time after the review's fixes: no
+commit after the first reading touched the production code it reads,
+`5e851472` and `6ee3c261` being specs and the colour gate.
+
+**What stays in the specs, and why.** `chart-data-table.component.spec.ts`
+holds the button closed at first, controlling nothing with no table, and
+its state said once in each language, the words turning with no
+`aria-expanded` beside them, closed or open; `forecast.component.spec.ts`
+the same on the Forecast tab; `phone-rows.smoke.spec.ts` the two tables'
+buttons on the emulators; and `transaction-list.component.spec.ts`, as
+*lies under the sticky select bar when its row is scrolled beneath it:
+one stacking context, the bar above*, the mark and the bar. A spec's key
+is synthetic and it reads no accessibility tree, so a real Enter and a
+real Space, the button as the browser's own tree lists it, and the bar
+painted over the mark are the journey's.
+
+### 200. Glyphs at Extra large
+
+**Emulators**, as Alex in English, at 1024px wide and at 320 by 700 under
+the mobile preset; **diagnostic-grade**
+([ADR 0266](ADR/0266-an-unsized-glyph-takes-its-size-from-the-root.md),
+[accessibility.md](accessibility.md), [layout.md](layout.md), #671).
+*Extra large* is set by the inline `--app-font-scale: 1.3` on `<html>`,
+not by the account's settings. A glyph that no rule sizes stayed 24px at
+every text size; it is one and a half of the root now, 31.2px at *Extra
+large*, in a button that keeps its box. Nothing is saved.
+
+1. **Every glyph grows, at 1024px.** On `/ai`, `/dashboard` and
+   `/transactions`, read each glyph's font size at scale 1 and at 1.3.
+   **Pass:** 24px for an unsized glyph and 18, 20 and 14px for the sized
+   ones at 1; 31.2, 23.4, 26 and 18.2px at 1.3, every one 1.3 times. An
+   icon button is 40 by 40, and a table row's 32 by 32, at both scales.
+   No glyph stands outside its button. An `/ai` card's avatar holds a
+   31.2px glyph in its 40px box.
+2. **Eight pages at 320 by 700, at 1.3.** `/dashboard`, `/transactions`,
+   `/budgets`, its Goals tab, `/reports?tab=forecast`, `/household`,
+   `/settings` and `/data`. **Pass:** an unsized glyph is 31.2px; no
+   glyph's box differs from its font size; none stands outside its
+   button; `.main-container` does not scroll sideways, 312 of 312.
+3. **Nothing new past the window's edge.** On each of those pages count
+   the elements past the window's edge, then force the icon classes back
+   to 24px in the page and count again. **Pass:** the same count and the
+   same elements both ways.
+4. **A row's menu.** On `/transactions`, open a row's menu. **Pass:**
+   four items, *View note*, *Share with…*, *Edit* and *Delete*, each
+   glyph 31.2 by 31.2 in its box, each item 48px tall, nothing scrolling
+   inside an item, the panel inside the window.
+5. **The form's type group.** Open *Add Transaction*. **Pass:** the group
+   is as wide as the row that holds it, *Expense* and *Income* each 48px
+   tall with a 31.2px trend glyph, and the dialog does not scroll
+   sideways.
+6. **The goal contribution's *Add / Take back*.** Open *Record a
+   contribution* on a goal, *Emergency fund* on the seed, at 1024px and
+   scale 1, at 320 by 700 and scale 1, and at 320 by 700 and 1.3; leave
+   each by Escape. **Pass:** the group shows its two glyphs except in a
+   row under `15rem`: both are displayed at 1024px and at 320px at scale
+   1, and neither at 320px and 1.3. In each the group is as wide as the
+   row that holds it, and at 320px and 1.3 the dialog's surface is 320 of
+   320.
+
+The first reading of 2026-12-21, on the tree at `329752ce`, read the five
+steps as written, with the pane out of view for the whole of it
+([In a hidden pane](#in-a-hidden-pane)), each box read after a flush of
+the page. Step 3 counted 10 elements on the dashboard, 45 on
+`/transactions`, 2 on Budgets, 4 on Reports and 0 on the other three, the
+same with the branch's glyphs and with a 24px glyph forced: the recent
+rows' chips, the swipe rows' period parts and Material's off-screen tab
+bodies, as before this work. Budgets' six icon buttons read 52 by 52 at
+1.3, by a rule of their own in rem that is older than this work. In step
+4 the items were 166px wide and the panel stood from 122 to 288 of 320.
+In step 5 the group was 278px inside 278px, *Expense* 139px and *Income*
+140px. Not read: Japanese and Traditional Chinese; 375px; and a form
+field's suffix. The
+comparison of step 3 was with a 24px glyph forced in the page, not with a
+build of `main`. Seen and left: at 1024px and 1.3 the dashboard's middle
+stat figure stood wider than its neighbours, which is the figure's
+fitting not running where no frame is drawn, the venue's and not the
+app's.
+
+Step 6 was read twice. Added after the first pass, on the same tree and
+in the same venue, the contribution dialog at 320 by 700 and 1.3 showed
+the group 256px inside 256px with its two glyphs not displayed, *Add*
+104px and *Take back* 151px, each 40px tall, and the dialog's surface and
+content 320 of 320. On that tree the group's narrow layout applied at
+every width, which the review found; `4d01ed38` set it to a row under
+`15rem`. The second reading, on the tree at `6ee3c261` in the same venue
+with the pane out of view, read step 6 as it is written above: at 1024px
+and scale 1 both glyphs displayed and the group 350 of 350px; at 320 by
+700 and scale 1 both displayed, 270 of 270; at 320 by 700 and 1.3 neither
+displayed, *Add* 104px and *Take back* 151px, the group 256 of 256 and
+the surface 320 of 320. Each was left by Escape with nothing saved. The
+second reading covered step 6 alone.
+
+**What stays in the specs, and why.** `glyph-size.spec.ts`, under *a
+glyph no rule sizes*, holds it at one and a half of the root, 24px, 27.6px
+at *Large* and 31.2px at *Extra large*, in an icon button that stays 40px
+and one a holder sets to 48px, as a date picker's svg, in a menu item and
+as a form field's suffix; `transaction-form.component.spec.ts` holds the
+type group to the row a 320px phone leaves it, in each language at each
+size, and `goal-contribute-dialog.component.spec.ts` the contribution's
+group to six rows, a 400px dialog's, a 375px phone's and a 320px phone's
+at text sizes 1 and 1.3, in each language, full where the row is wider
+than `15rem` and narrow under it; and
+`phone-rows.smoke.spec.ts` an unsized glyph at 24px and at 31.2px in a button whose box stays the
+size it was, on the emulators. A spec builds one control in a host, so
+whole pages at a phone's width with every glyph grown at once, and what
+that pushes past the window's edge, are the journey's.
+
+### 201. A long name, and a cancelled slide
+
+**Emulators**, as Alex in English, at 320 by 700 under the mobile preset
+([ADR 0268](ADR/0268-four-small-holds-and-what-two-width-cases-assumed.md),
+[layout.md](layout.md), [accessibility.md](accessibility.md), #671). A
+confirm's title did not break one long name; it breaks anywhere now. The
+header's tooltips, held while the header slides away, stayed held when
+the slide back was cancelled without ending; a cancelled slide frees
+them now. The rename is the journey's one write, into the emulators;
+nothing is deleted.
+
+1. **A long name on the plan card.** On `/household`, rename the
+   household budget *Food* through its own edit dialog to one word of 63
+   letters,
+   `Supercalifragilisticexpialidociousgroceriesandhouseholdsupplies`.
+   **Pass:** the page does not scroll sideways and nothing passes the
+   window's edge.
+2. **The confirm's title.** Press *Delete …* on that budget. **Pass:**
+   the title reads *Delete
+   Supercalifragilisticexpialidociousgroceriesandhouseholdsupplies?*,
+   carries `confirm-title` with `overflow-wrap: anywhere`, stands on more
+   than one line with its words inside the pane, and the dialog's surface
+   is 320 of 320. Leave by *Cancel*.
+3. **The same at text size 1.3.** **Pass:** the words inside the pane,
+   the surface 320 of 320.
+4. **The header after an interrupted slide.** On `/transactions`, move
+   the scroller down until the header has left, back up, down again
+   while it is still returning, and up once more; read the host's
+   `scrolled-away` class and whether its tooltips are held after each
+   move. **Pass:** away, the class is on and the tooltips are held;
+   returned, the class is off and they are free; and after the
+   interrupted return, once no slide is running, they are free.
+
+The run of 2026-12-21, on the tree at `329752ce`, read the four
+steps as written, with the pane out of view
+([In a hidden pane](#in-a-hidden-pane)). In step 2 the title took 5
+lines, its words from 50 to 270 inside a pane from 0 to 320; in step 3,
+from 56 to 264. Step 4 moved the scroller by script and read each step
+1.3 s after it: at 900 the host had `scrolled-away` and the tooltips were
+held; back at 700 the class was off and they were free; at 1100, while
+the header had just returned, away and held; at 600 the class was off,
+one slide running and the tooltips still held; and 2.5 s later no slide
+ran and they were free. Over the run the host dispatched one
+`transitioncancel` and three `transitionend`, and the page drew 26 frames
+in 400 ms there. Not read: the member's *Remove …* title, a member's name
+not being one Alex's page can set; and a hover or a keyboard focus
+opening a tooltip afterwards. The renamed budget was not put back: at
+teardown the emulators were stopped, and their data, the rename with it,
+went with them. The journey was not read a second time after the
+review's fixes: no commit after the first reading touched the production
+code it reads, `5e851472` and `6ee3c261` being specs and the colour gate.
+
+**What stays in the specs, and why.** `confirm-dialog.component.spec.ts`
+holds one long name broken in the title, the words ending inside the
+pane on more than one line with nothing scrolling sideways, at each phone
+pane; `household-plans.component.spec.ts` and
+`household-members.component.spec.ts` that the confirm is handed the
+long name whole, one word of sixty letters; and
+`header.component.spec.ts` the tooltip opening after a slide back that
+is cancelled without ending, staying shut for a cancel that is not the
+header's own slide or that is heard while it leaves again, and the
+listener dropped on destroy. A spec cancels the slide by taking the
+transition off the host, so the browser's own `transitioncancel` from a
+real scroll, and the title in the app's own dialog over the real page,
+are the journey's.
+
+### 202. A failed memberships read
+
+**Emulators**, as Alex, a member of *Chen home*, on `/household` at 320
+by 700 under the mobile preset; **diagnostic-grade**
+([ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md),
+[household.md](household.md), [page-states.md](page-states.md), #675).
+A member whose memberships read failed was offered *Start a household*;
+the page now says the read failed. The read is failed by a stand-in in
+the page: `FirestoreService.subscribeToCollection` is wrapped so that the
+path `users/<uid>/households` errors as it opens with
+`{ code: 'unavailable' }`, and the household service's `disconnect()` and
+`connect()` are called. The language is switched through the account's
+own preference and put back.
+
+1. **The read fails.** **Pass:** the page shows one box,
+   `.household-unavailable`, 288 of 288px: an icon, the alert *Your
+   households couldn't be loaded.* and a *Retry* button, the only button
+   in the page; no set-up form, no member view, no spinner and no
+   switcher; the address stays `/household`; the service's status is
+   `unavailable` and `membershipsFailed` is true.
+2. **In Japanese and Traditional Chinese.** **Pass:**
+   「世帯の一覧を読み込めませんでした。」 with 「再試行」, and
+   「無法載入家庭清單。」 with 「重試」; the box 288 of 288 in each, and in
+   English again.
+3. ***Retry* while the read still fails.** A real click. **Pass:** the
+   box stays with the same sentence, focus is on the *Retry* button, and
+   there is no set-up form.
+4. ***Retry* with the read let through.** A real click. **Pass:** the
+   member view, the status `member`, the box gone, focus on the
+   overview's heading, `h2.overview-title`, and the address `/household`.
+5. **A client that shut down.** Call `ClientGoneService.mark()` with the
+   read failing again. **Pass:** the same sentence, and the button reads
+   *Reload page*; pressed, the page reloads, a new
+   `performance.timeOrigin`, into the member view with the status
+   `member`.
+
+The first reading of 2026-12-21, on the tree at `329752ce`, read the five
+steps as written, but for the switcher and the only button of step 1,
+with the pane out of view for the whole of it
+([In a hidden pane](#in-a-hidden-pane)). The failed read and the client
+that shut down are both stand-ins: the site's storage was not cleared,
+`ClientGoneService.mark()` standing for it. The clicks of steps 3 and 4
+were real ones, and the language was switched live. Not read: a client really shut down by
+clearing the site's storage; `/household/<id>` kept through a retry; a
+failure after an answer with two households; and the native app's words.
+
+The second reading, on the tree at `6ee3c261` in the same venue with the
+pane out of view, followed `3f82b43e`, which takes the switcher away
+under a failed read. With the stand-in again, an observable that errors
+`unavailable` for `users/<uid>/households`, then `disconnect()` and
+`connect()`, it read steps 1 and 4: the status `unavailable`, the box
+with *Your households couldn't be loaded.*, *Retry* the only button in
+the page, no set-up form, no member view and no switcher; and, on *Retry*
+with the read let through, the status `member`, the member view, focus on
+`h2.overview-title` and the address `/household`. Alex has one household,
+so no switcher stood there before the fix either: its absence with two
+households is held by the spec only. Steps 2, 3 and 5 were not read a
+second time.
+
+**What stays in the specs, and why.** `household.service.spec.ts` holds
+the index listener's failure as `unavailable` and never as none, before
+an answer and after one, on a client that shut down, a refusal by the
+rules and a sign-out's abort still reading as none, and a clean start on
+a retry and for the next account; `household.component.spec.ts`, under
+*with the memberships read failed*, the sentence with its retry and no
+set-up, the words in three languages with *Retry* and then *Reload page*,
+focus after a retry that succeeds and one that fails again, no switcher
+while the read stands failed after it answered, and the address kept; and
+`failed-reads.smoke.spec.ts` the notice with a *Retry*
+and the household after it, and *Reload page* on a client that shut
+down, on the emulators. A spec fails a listener it made, so the page in
+the running app with the header and the shell around it, real clicks on
+*Retry*, and a reload that lands in the member view are the journey's.
 
 ## Device journeys
 

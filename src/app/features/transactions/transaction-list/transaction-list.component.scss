@@ -16,7 +16,7 @@
 .select-bar.selecting {
   position: sticky;
   inset-block-start: 0;
-  z-index: 2;
+  z-index: 3;
   padding: 8px 12px;
   background: var(--surface-card);
   border-radius: var(--radius-lg);
@@ -207,7 +207,7 @@ tr.row-highlight > td:first-child::after {
 
 .mobile-list {
   background: var(--surface-card);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
   overflow: hidden;
   box-shadow: var(--shadow-sm);
 }
@@ -220,7 +220,7 @@ tr.row-highlight > td:first-child::after {
 
 .desktop-view {
   background: var(--surface-card);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
 }

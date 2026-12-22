@@ -173,6 +173,12 @@ export class HouseholdComponent implements OnInit {
   readonly setupChoice = SETUP_CHOICE;
   readonly status = this.householdService.status;
   readonly lostAccess = this.householdService.lostAccess;
+  /**
+   * The read of the account's memberships is what failed (#675): the
+   * notice says so in words of its own, since "your household" would be
+   * wrong to an account that has none.
+   */
+  readonly membershipsFailed = this.householdService.membershipsFailed;
   readonly isOnline = inject(PwaService).isOnline;
 
   /** The viewer chose, in the switcher, to start or join another household. */
@@ -196,8 +202,17 @@ export class HouseholdComponent implements OnInit {
       }));
   });
 
+  /**
+   * A failed memberships read shows its notice over everything, a setup the
+   * viewer opened included: the setup judges the limit by memberships
+   * nobody can vouch for then. For the same reason the template offers no
+   * switcher while it stands: the index keeps what it last answered, and a
+   * choice made from it would open a setup, or ask for a household, behind
+   * the notice.
+   */
   readonly view = computed<HouseholdView>(() => {
     const status = this.status();
+    if (this.membershipsFailed()) return 'unavailable';
     if (status === 'none' || (this.setupOpen() && this.choices().length > 0)) return 'setup';
     if (status === 'member' || status === 'unavailable' || status === 'notLoaded') return status;
     return 'loading';
@@ -267,7 +282,8 @@ export class HouseholdComponent implements OnInit {
       const lost = this.householdService.lostHouseholds();
       const online = this.isOnline();
       const selected = this.householdService.selectedHouseholdId();
-      untracked(() => this.tidyMemberships(status, lost, online, selected));
+      const failed = this.membershipsFailed();
+      untracked(() => this.tidyMemberships(status, lost, online && !failed, selected));
     });
 
     effect(() => {
@@ -275,14 +291,16 @@ export class HouseholdComponent implements OnInit {
       const choices = this.choices();
       const selected = this.householdService.selectedHouseholdId();
       const status = this.status();
-      untracked(() => this.followAddress(address, choices, selected, status));
+      const unheard = selected === null && this.membershipsFailed();
+      untracked(() => this.followAddress(address, choices, selected, unheard ? 'loading' : status));
     });
 
     effect(() => {
       const selected = this.householdService.selectedHouseholdId();
       const lost = this.householdService.lostHouseholds();
       const status = this.status();
-      untracked(() => this.followSelection(selected, lost, status));
+      const unheard = selected === null && this.membershipsFailed();
+      untracked(() => this.followSelection(selected, lost, unheard ? 'loading' : status));
     });
 
     effect(() => {
@@ -355,7 +373,9 @@ export class HouseholdComponent implements OnInit {
    * judged only once the account's index has answered, which it has once
    * there is a selection, or a status past loading, and replaced in place by
    * the selection the service makes without it: nothing is shown under an
-   * address naming a household the account cannot see.
+   * address naming a household the account cannot see. A memberships read
+   * that failed with nothing selected is handed in as `loading`, the index
+   * unheard: the address stays, so a retry lands on the household asked for.
    */
   private followAddress(
     address: string | null,
@@ -390,8 +410,9 @@ export class HouseholdComponent implements OnInit {
    * household follows it, in place; /household already shows the selection.
    *
    * Nothing is selected while the index is unheard, as it is through a
-   * retry, which closes every listener: that is no move, and the address
-   * waits for the index's answer.
+   * retry, which closes every listener, and under a failed memberships
+   * read, handed in as `loading`: that is no move, and the address waits
+   * for the index's answer.
    */
   private followSelection(selected: string | null, lost: ReadonlySet<string>, status: HouseholdStatus): void {
     if (selected === null && (status === 'idle' || status === 'loading')) return;
@@ -498,7 +519,10 @@ export class HouseholdComponent implements OnInit {
    * leaves the set and is lost again is tidied again.
    *
    * Offline, a tidy would only be refused, so it waits for the connection,
-   * and an offline member view does not spend the visit's.
+   * and an offline member view does not spend the visit's. A failed
+   * memberships read is handed in as offline is (#675): the index did not
+   * answer, so nothing is asked and the visit's tidy waits for a read that
+   * does.
    */
   private tidyMemberships(
     status: HouseholdStatus,

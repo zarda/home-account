@@ -67,7 +67,7 @@ describe('OfflineLineComponent', () => {
 
   afterEach(() => {
     document.documentElement.style.removeProperty('--app-font-scale');
-    host().remove();
+    if (fixture) host().remove();
     frame?.remove();
     frame = undefined;
   });

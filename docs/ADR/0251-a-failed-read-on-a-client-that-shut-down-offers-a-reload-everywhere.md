@@ -246,6 +246,10 @@ that mends nothing.
   The error path does not ask whether the index had answered, so by the
   code a failure after an answer ends the same way; no browser run read
   that.
+  *Closed by
+  [0267](0267-a-failed-memberships-read-is-unavailable-not-none.md):
+  a failed memberships read reads `unavailable`, with no status of its
+  own, and the page says so with a *Retry* or a *Reload page*.*
 - **The list's and the totals' rows drop focus if the client goes under a
   focused *Retry*.** The button under focus is removed and its
   replacement is another element, so focus falls to the document. The

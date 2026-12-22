@@ -98,10 +98,10 @@ describe('ChartDataTableComponent', () => {
     fixture = null;
   });
 
-  it('is closed at first: the button is not expanded, controls nothing and there is no table', () => {
+  it('is closed at first: the button controls nothing and there is no table', () => {
     create();
 
-    expect(button().getAttribute('aria-expanded')).toBe('false');
+    expect(button().hasAttribute('aria-expanded')).withContext('the words alone say it is closed').toBeFalse();
     expect(button().hasAttribute('aria-controls')).withContext('no aria-controls while there is nothing to control').toBeFalse();
     expect(table()).toBeNull();
   });
@@ -122,7 +122,7 @@ describe('ChartDataTableComponent', () => {
         press(button());
         render();
 
-        expect(button().getAttribute('aria-expanded')).toBe('true');
+        expect(button().hasAttribute('aria-expanded')).withContext('the words alone say it is open').toBeFalse();
         expect(button().textContent?.trim()).toBe(t('common.hideTable'));
         expect(table()).withContext('the table is in the tree').not.toBeNull();
         const controlled = button().getAttribute('aria-controls');
@@ -133,13 +133,39 @@ describe('ChartDataTableComponent', () => {
         press(button());
         render();
 
-        expect(button().getAttribute('aria-expanded')).toBe('false');
+        expect(button().hasAttribute('aria-expanded')).withContext('the words alone say it is closed again').toBeFalse();
         expect(button().textContent?.trim()).toBe(t('common.showAsTable'));
         expect(table()).toBeNull();
         expect(button().hasAttribute('aria-controls')).toBeFalse();
         expect(document.activeElement).withContext('closing keeps focus on the button').toBe(button());
       });
     }
+  }
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    const t = catalogTranslator(locale, { strict: true });
+
+    it(`says its state once in ${locale}: the words turn, no aria-expanded stands beside them, closed or open`, () => {
+      create({ locale });
+      const said = (): string[] => [
+        button().textContent?.trim() ?? '',
+        ...button().getAttributeNames().filter(name => name === 'aria-expanded' || name === 'aria-pressed'),
+      ];
+
+      expect(said()).withContext('closed').toEqual([t('common.showAsTable')]);
+      expect(accessibleName(button())).withContext('closed, the name a reader hears').toBe(t('common.showAsTable'));
+
+      button().click();
+      render();
+      expect(said()).withContext('open').toEqual([t('common.hideTable')]);
+      expect(accessibleName(button())).withContext('open, the name a reader hears').toBe(t('common.hideTable'));
+      expect(button().getAttribute('aria-controls')).withContext('open, the region it names').toBe(scroller().id);
+
+      button().click();
+      render();
+      expect(said()).withContext('closed again').toEqual([t('common.showAsTable')]);
+      expect(t('common.showAsTable')).withContext('the two states read apart').not.toBe(t('common.hideTable'));
+    });
   }
 
   it('opens a real table: the caption, a scope="col" header per column, a scope="row" header per row and an empty cell for a missing value', () => {

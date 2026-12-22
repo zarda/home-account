@@ -347,18 +347,19 @@ totals' rows draw *Retry* and *Reload page* as two buttons, one or the
 other, and focus resting on *Retry* falls to the document when the client
 goes under it.
 
-**`/household` does not always reach its notice.** The notice belongs to
-`HouseholdService`'s status `unavailable`: the memberships answered and
-the household's own read then failed. When the memberships read itself
-fails, the service sets its index to an empty list, the status is `none`,
-and the page draws its set-up form, *Start a household*, with no failed
-state and no *Reload page*. A page entered after the shutdown ends there,
-and so does one on a healthy client whose `users/<uid>/households` read
-alone fails. It is the one surface where a reader on a gone client is
-still offered an action that cannot succeed; the status needs a word for
-a failed memberships read, which is left for a follow-up issue
-([household.md](household.md#known-gaps),
-[ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md)).
+**`/household` reaches its notice when the memberships read fails too.**
+The notice belongs to `HouseholdService`'s status `unavailable`, which
+stood only for a household whose own read failed after the memberships
+had answered. A failed read of `users/<uid>/households`, or any ending of
+that listener on a client that shut down, now reads `unavailable` as
+well, where the service used to write an empty index, read `none`, and
+let the page draw its set-up form, *Start a household*, to a member. The
+notice then says *Your households couldn't be loaded.*
+(`household.membershipsUnavailable`), with the same one button, and
+stands over a set-up the viewer had opened. A rules refusal and a
+sign-out's abort on a client that stands read `none` as before
+([household.md](household.md#flows),
+[ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md)).
 
 The Spending Patterns tab keeps fuller sentences for a tab that failed on
 a gone client, `insights.clientGoneTitle` and `insights.clientGoneReopen`
@@ -394,7 +395,8 @@ Not guarded on a gone client: every write, and every one-shot read but
 | `/import/history` | `import.historyLoadFailed` | *Couldn't load import history* | `error` | in place of the empty state |
 | `/search-history` | `aiSearch.historyLoadFailed` | *Couldn't load saved answers* | `complete` | while the shared list is empty |
 | The transaction list | `transactions.loadMoreError`, button named `transactions.retryList` | *Couldn't load transactions* | its own, `windowSource.loadError()` | its own row, not the component |
-| `/household` | `household.unavailable` | *Your household couldn't be loaded.* | its own | its own row, not the component; only once the memberships have answered ([above](#a-client-that-shut-down)) |
+| `/household` | `household.unavailable` | *Your household couldn't be loaded.* | its own | its own row, not the component; once the memberships have answered and the household's own read failed |
+| `/household`, the memberships read | `household.membershipsUnavailable` | *Your households couldn't be loaded.* | its own, `HouseholdService.membershipsFailed` | the same row, in place of the set-up form and of a household already shown ([above](#a-client-that-shut-down)) |
 
 On every row that offers *Retry*, it reads *Reload page* once the client
 has shut down ([above](#a-client-that-shut-down)). The dashboard's

@@ -17,6 +17,8 @@ import {
 import { HOUSEHOLD_INVITE_CALLABLE } from './household-invite-callable';
 import { DocumentWithMetadata, FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
+import { ClientGoneService } from './client-gone.service';
+import { PAGE_RELOAD } from './page-reload';
 import { PwaService } from './pwa.service';
 import { TranslationService } from './translation.service';
 import { MockFirestoreService } from './testing/mock-firestore.service';
@@ -248,6 +250,7 @@ describe('HouseholdService', () => {
           useValue: { userId: computed(() => user()?.id ?? null), currentUser: user }
         },
         { provide: PwaService, useValue: { isOnline: online } },
+        { provide: PAGE_RELOAD, useValue: null },
         { provide: TranslationService, useValue: createTranslationStub() },
         { provide: HOUSEHOLD_INVITE_CALLABLE, useValue: invite },
         { provide: LedgerShareService, useValue: ledger }
@@ -632,17 +635,132 @@ describe('HouseholdService', () => {
       expect(service.status()).toBe('member');
     });
 
-    it('reads as none, quietly, when the index listener fails', () => {
+    it('reads as unavailable, with one warning and never as none, when the index listener fails before it answered', () => {
+      service.connect();
+      const failure = firebaseError('unavailable');
+      index$.error(failure);
+
+      expect(service.status()).toBe('unavailable');
+      expect(service.membershipsFailed()).toBeTrue();
+      expect(service.memberships()).toEqual([]);
+      expect(service.selectedHouseholdId()).toBeNull();
+      expect(service.household()).toBeNull();
+      expect(listenedTo(`households/${HID}/members/${ME}`)).toBe(0);
+      expect(service.lostAccess()).toBeFalse();
+      expect(serviceWarnings()).toEqual([[jasmine.stringMatching(/^\[HouseholdService\]/), failure]]);
+    });
+
+    it('keeps the answered memberships, closes the household it followed and reads as unavailable when the index listener fails after an answer', () => {
       goLive();
       const failure = firebaseError('internal');
       index$.error(failure);
 
+      expect(service.status()).toBe('unavailable');
+      expect(service.membershipsFailed()).toBeTrue();
+      expect(service.memberships().map(m => m.householdId)).toEqual([HID]);
+      expect(service.selectedHouseholdId()).toBe(HID);
+      expect(service.household()).toBeNull();
+      expect(service.members()).toEqual([]);
+      for (const subject of [own$, household$, members$]) {
+        expect(subject.observed).withContext("the followed household's listeners").toBeFalse();
+      }
+      expect(received$.observed).withContext('the invites read is its own').toBeTrue();
+      expect(service.lostAccess()).toBeFalse();
+      expect(serviceWarnings()).toEqual([[jasmine.stringMatching(/^\[HouseholdService\]/), failure]]);
+    });
+
+    it('opens no household listener for a selection made while the index read stands failed', () => {
+      service.connect();
+      index$.next(twoEntries());
+      index$.error(firebaseError('unavailable'));
+      const opened = listenedTo(`households/${HID2}/members/${ME}`);
+
+      service.select(HID2);
+
+      expect(listenedTo(`households/${HID2}/members/${ME}`)).toBe(opened);
+      expect(service.status()).toBe('unavailable');
+    });
+
+    it('reads an index listener aborted on a client that shut down as unavailable, where the abort alone would pass for a sign-out', () => {
+      goLive();
+      TestBed.inject(ClientGoneService).mark();
+      index$.error(firebaseError('aborted'));
+
+      expect(service.status()).toBe('unavailable');
+      expect(service.membershipsFailed()).toBeTrue();
+      expect(service.memberships().map(m => m.householdId)).toEqual([HID]);
+    });
+
+    it('reads an index listener refused as it opens on a client that shut down as unavailable', () => {
+      TestBed.inject(ClientGoneService).mark();
+      service.connect();
+      index$.error(firebaseError('failed-precondition'));
+
+      expect(service.status()).toBe('unavailable');
+      expect(service.membershipsFailed()).toBeTrue();
+    });
+
+    it('still reads as none, without a word, when the rules refuse the index listener', () => {
+      goLive();
+      index$.error(firebaseError('permission-denied'));
+
       expect(service.status()).toBe('none');
+      expect(service.membershipsFailed()).toBeFalse();
       expect(service.memberships()).toEqual([]);
       expect(own$.observed).toBeFalse();
       expect(household$.observed).toBeFalse();
       expect(service.lostAccess()).toBeFalse();
-      expect(serviceWarnings()).toEqual([[jasmine.stringMatching(/^\[HouseholdService\]/), failure]]);
+      expectNoConsoleNoise();
+    });
+
+    it('still reads as none when the index listener is aborted on a client that stands, as a sign-out aborts it', () => {
+      goLive();
+      index$.error(firebaseError('aborted'));
+
+      expect(service.status()).toBe('none');
+      expect(service.membershipsFailed()).toBeFalse();
+      expect(service.memberships()).toEqual([]);
+      expect(own$.observed).toBeFalse();
+      expect(service.lostAccess()).toBeFalse();
+    });
+
+    it('starts clean on a retry after a failed index read: the wait, then the household', () => {
+      goLive();
+      index$.error(firebaseError('unavailable'));
+      expect(service.status()).toBe('unavailable');
+
+      index$ = new Subject();
+      own$ = new Subject();
+      household$ = new Subject();
+      members$ = new Subject();
+      service.disconnect();
+      expect(service.membershipsFailed()).toBeFalse();
+      expect(service.status()).toBe('idle');
+      service.connect();
+
+      expect(service.status()).toBe('loading');
+      expect(service.memberships()).toEqual([]);
+      index$.next([entry()]);
+      own$.next(confirmed(member()));
+      household$.next(householdDoc());
+      members$.next([member()]);
+      expect(service.status()).toBe('member');
+      expect(service.membershipsFailed()).toBeFalse();
+    });
+
+    it('starts clean for the next account after a failed index read', () => {
+      goLive();
+      index$.error(firebaseError('unavailable'));
+      expect(service.status()).toBe('unavailable');
+
+      user.set(userFixture({ id: OTHER }));
+      TestBed.tick();
+
+      expect(service.membershipsFailed()).toBeFalse();
+      expect(service.status()).toBe('loading');
+      expect(service.memberships()).toEqual([]);
+      otherIndex$.next([]);
+      expect(service.status()).toBe('none');
     });
 
     it('boots silently with an index entry whose membership is gone, and reports no lost access', () => {

@@ -450,6 +450,25 @@ yet. Connect to see it.* (the status `notLoaded`), never the setup, which
 would say the account is in no such household; the member view follows
 once the connection brings it.
 
+**A memberships read that fails.** When the read of the account's index,
+`users/<uid>/households`, fails, or its listener ends in any way on a
+client that shut down, the page says *Your households couldn't be loaded.*
+(`household.membershipsUnavailable`) with *Retry*, or *Reload page* on a
+gone client, and on a device the sentence that says to open the app
+again. It never offers the setup then, a setup the viewer had opened from
+the switcher included: the setup judges the limit by memberships nobody
+can vouch for. The service keeps what the index last answered, closes the
+shown household's listeners, and opens none until a retry opens them all
+afresh. The page draws no switcher while the read stands failed, since a
+choice made from what the index last answered would open a setup, or ask
+for a household, behind the notice; the switcher is back once the read is
+heard. The address is kept: with nothing
+selected, `/household/<id>` is not replaced by `/household`, so *Retry*
+lands on the household asked for. A rules refusal, and an abort on a
+client that stands, are a sign-out under the listener and read as no
+household, as before
+([ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md)).
+
 **Losing access.** A removal or a dissolve is reported only when the server
 confirms the account's own member document is gone, never from the cache,
 and only for the household shown. The page then says so — *You're no longer
@@ -473,7 +492,9 @@ shows when it reconnects. No listener hears the end of a household not
 shown, so each visit of the page asks for one tidy of the whole index
 (`tidyEndedMemberships`), once the index has answered (the member view, no
 membership, or the notice that the household could not be loaded) and the
-page is online; an offline visit asks once the connection is back. Each
+page is online; an offline visit asks once the connection is back, and a
+visit whose memberships read failed asks nothing, and spends no tidy,
+until a retried read answers. Each
 entry is judged by the server, and one whose membership is over is ended
 as a leave would end it. Beyond that one, the page tidies again after a loss
 it sees, and when it finds no membership to show for a household it has
@@ -1027,7 +1048,8 @@ rules' own comments count them:
   selected household `status` (`idle` before a connection, `loading`,
   `notLoaded` offline when this device has never cached the household or
   the account's member document in it, `none`, `member`, or `unavailable`
-  when the household could not be read),
+  when the household could not be read, or while the read of the index
+  itself stands failed, which `membershipsFailed` tells apart),
   `household`, `ownMember`, `members` (the owner first, then by joining
   order), `isOwner`, `receivedInvites`, `sentInvites`, and per household
   `lostHouseholds` and `lostAccess`. Its writes are `create`, `accept`,
@@ -1543,20 +1565,12 @@ the first sign.
   for rows that stopped updating covers the reads the personal pages hold;
   the household's reads have their own states and are not among them
   ([ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
-- **A member whose memberships read failed is shown the set-up form.**
-  `HouseholdService.open` answers an error on the index read,
-  `users/<uid>/households`, by setting the index to an empty list, so
-  `status` is `none` and the page draws *Start a household* over *Create
-  household*, with no failed notice. It happens on a client that shut
-  down, where a page entered after the shutdown gets no *Reload page*,
-  and on a healthy client when that one read fails. The notice, with its
-  *Retry* or *Reload page*, belongs to `unavailable`, reached only when
-  the index answered and the household's own read then failed. The status
-  has no word for a memberships read that failed, and needs one; the gap
-  is older than
-  [ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md),
-  which records it, and is left for a follow-up issue
-  ([e2e.md](e2e.md), journey 182's step 4).
+- **A household on show is replaced by the notice when the memberships
+  read fails after it answered.** The household's own listeners are closed
+  with it, where a list keeps its rows after such a failure and the shell
+  marks them old. The smoke case refuses the read by a stand-in before the
+  SDK; a failure the server itself sends was not driven
+  ([ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md)).
 - **A refused action's notice still opens with *You're offline*.**
   `household.errors.offline` reads *You're offline. Household changes need
   a connection.* It is a notice raised by a press, not a line that stands

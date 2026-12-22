@@ -1302,6 +1302,9 @@ type-to-confirm; WebKit and Firefox; and a device.
   word should run past the title as the URL ran past the message. The
   title stands outside `mat-dialog-content`, so it would make no region.
   This is read from the code, not measured.
+  *Closed by
+  [0268](0268-four-small-holds-and-what-two-width-cases-assumed.md):
+  the title takes the message's `overflow-wrap: anywhere`.*
 - **`overflow-wrap: anywhere` lowers the paragraph's min-content
   width.** Nothing sizes a confirm by its content today, the panes
   taking their width from `--dialog-width-*`, so nothing moved.

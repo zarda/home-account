@@ -15,6 +15,7 @@ import {
   PALETTES,
   accessibleDescription,
   accessibleName,
+  atExtraLarge,
   catalogTranslator,
   channels,
   expectIndicatorInEveryPalette,
@@ -233,6 +234,22 @@ describe('PeriodSelectorComponent', () => {
 
         expect(host().querySelector('.period-chip')).withContext('the chip, gone').toBeNull();
         expect(document.activeElement).withContext('focus, on the calendar button still').toBe(calendar);
+      });
+    });
+
+    it("grows the clear's box with the text: 1.5rem, 31.2px a side at Extra large, round a glyph the scale already sizes", () => {
+      component.onMonthSelected(new Date(2026, 9, 15), fakePicker);
+      fixture.detectChanges();
+      atExtraLarge(fixture);
+
+      const clear = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.period-chip .clear-btn')!;
+      withAppCascade(() => {
+        const box = clear.getBoundingClientRect();
+        expect(box.width).withContext("the clear's box's width").toBeCloseTo(31.2, 1);
+        expect(box.height).withContext("the clear's box's height").toBeCloseTo(31.2, 1);
+        const glyph = clear.querySelector('mat-icon')!.getBoundingClientRect();
+        expect(glyph.width).withContext("the glyph's width, 1rem").toBeCloseTo(20.8, 1);
+        expect(glyph.width).withContext('the glyph inside its box').toBeLessThanOrEqual(box.width);
       });
     });
 
