@@ -77,6 +77,7 @@ import {
   MockAuthService,
   accessibleName,
   auditInView,
+  catalogTranslator,
   closeEveryDialog,
   createMockUser,
   echoTranslation,
@@ -87,9 +88,11 @@ import {
   keepTheThemeWhereFound,
   PALETTES,
   pressKey,
+  rulesUnder,
   runAxe,
   styleRules,
   tokenValue,
+  underRule,
   unexpectedViolations,
   withScheme,
   withTheme,
@@ -787,6 +790,114 @@ describe('App routes (emulator smoke test)', () => {
       restoreTheme();
     }
   }, 20000);
+
+  it(
+    "stands every quick range's button 40px wide or more and a recent row's scrolling strip 24px tall or more on the dashboard held to a 375px window's 343px column, its phone rules laid on and its words English",
+    async () => {
+      /**
+       * Karma's window is 756px and does not narrow, and no catalog is served,
+       * so a phone's dashboard is stood up by hand: the page held to the 343px
+       * column a 375px window leaves it, the selector's phone rules laid on its
+       * own nodes, its short labels shown, and the words English, a key being
+       * longer than any label. What a 375px window itself draws is the browser
+       * journey's to read.
+       */
+      const PHONE = 'max-width: 599.98px';
+      const PHONE_COLUMN_PX = 343;
+      const MIN_TOGGLE_PX = 40;
+      const MIN_TARGET_PX = 24;
+      const ROW = 'Smoke row with a strip that scrolls';
+
+      mockAuth.setMockUser(createMockUser(uid));
+      const now = Timestamp.now();
+      const rowRef = await addDoc(collection(firestore, `users/${uid}/transactions`), {
+        userId: uid,
+        type: 'expense',
+        categoryId: groceriesId,
+        date: now,
+        createdAt: now,
+        updatedAt: now,
+        isRecurring: false,
+        amount: 12,
+        currency: 'USD',
+        amountInBaseCurrency: 12,
+        exchangeRate: 1,
+        description: ROW,
+        location: { name: 'Ferry Building Marketplace, One Ferry Building, San Francisco' },
+        tags: ['weekly-grocery-run', 'organic-produce', 'household-supplies', 'travel', 'reimbursable']
+      });
+      spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator('en'));
+
+      try {
+        await harness.navigateByUrl('/dashboard');
+        await waitForDom(
+          'the dashboard with the seeded row in its recent list',
+          () =>
+            !!harness.routeNativeElement?.querySelector('app-recent-transactions app-transaction-row')
+            && pageText().includes(ROW)
+            && !harness.routeNativeElement?.querySelector('app-loading-spinner')
+        );
+        const dashboard = harness.routeNativeElement?.querySelector<HTMLElement>('app-dashboard');
+        if (!dashboard) throw new Error('No app-dashboard on /dashboard');
+        dashboard.style.display = 'block';
+        dashboard.style.width = `${PHONE_COLUMN_PX}px`;
+        harness.detectChanges();
+        expect(dashboard.getBoundingClientRect().width).withContext("the dashboard's column, px").toBe(PHONE_COLUMN_PX);
+
+        const selector = dashboard.querySelector<HTMLElement>('app-period-selector');
+        if (!selector) throw new Error('No period selector on the dashboard');
+        selector.querySelectorAll<HTMLElement>('.desktop-label').forEach(label => (label.style.display = 'none'));
+        selector.querySelectorAll<HTMLElement>('.mobile-label').forEach(label => (label.style.display = 'inline'));
+        const rules = rulesUnder(PHONE, text => text.includes('.period-toggle'));
+        expect(rules.length).withContext("the phone rules for the selector's strip").toBeGreaterThan(0);
+        const underThePhoneRules = (index: number, fn: () => void): unknown =>
+          index === rules.length
+            ? fn()
+            : underRule(
+                rules[index],
+                Array.from(selector.querySelectorAll<HTMLElement>(rules[index].selectorText)),
+                `the phone rule ${rules[index].selectorText}`,
+                () => underThePhoneRules(index + 1, fn)
+              );
+        await underThePhoneRules(0, () => {
+          const buttons = Array.from(
+            selector.querySelectorAll<HTMLElement>('mat-button-toggle button.mat-button-toggle-button')
+          );
+          expect(buttons.map(button => button.querySelector('.mobile-label')?.textContent?.trim()))
+            .withContext("the quick ranges, by the English catalog's short words")
+            .toEqual(['Month', 'Last', '3M', 'Year']);
+          const bordered = Array.from(selector.querySelectorAll<HTMLElement>('mat-button-toggle')).filter(
+            segment => parseFloat(getComputedStyle(segment).borderInlineStartWidth) > 0
+          );
+          expect(bordered.length).withContext('the segments that draw a border beside their button').toBeGreaterThan(0);
+          for (const button of buttons) {
+            expect(button.getBoundingClientRect().width)
+              .withContext(`"${button.querySelector('.mobile-label')?.textContent?.trim()}": its button's width, px`)
+              .toBeGreaterThanOrEqual(MIN_TOGGLE_PX);
+          }
+        });
+
+        const seededRow = (): HTMLElement | undefined =>
+          Array.from(dashboard.querySelectorAll<HTMLElement>('app-recent-transactions app-transaction-row')).find(
+            row => row.textContent?.includes(ROW)
+          );
+        await waitForDom("the seeded row's strip, a Tab stop once it scrolls", () => !!seededRow()?.querySelector('.row-category[tabindex]'));
+        const strip = seededRow()!.querySelector<HTMLElement>('.row-category[tabindex]')!;
+        expect(strip.getAttribute('tabindex')).withContext("the strip's tabindex").toBe('0');
+        expect(strip.scrollWidth).withContext("the strip's content, px, past its width").toBeGreaterThan(strip.clientWidth);
+        expect(strip.getBoundingClientRect().height)
+          .withContext("the scrolling strip's height, px")
+          .toBeGreaterThanOrEqual(MIN_TARGET_PX);
+      } finally {
+        await deleteDoc(rowRef);
+        await TestBed.inject(CurrencyService).ensureRatesLoaded();
+        await new Promise(resolve => setTimeout(resolve, 500));
+        harness.fixture.destroy();
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+    },
+    60000
+  );
 
   it(
     'renders every main page with its landmark and seeded data',
