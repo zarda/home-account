@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 202.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 205.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -105,11 +105,14 @@ to the wizard and never imported; and, for journeys 197 to 202, one
 household budget renamed through its own edit dialog, a delete opened and
 cancelled, a goal's contribution dialog opened and left by Escape, and the
 account's language switched through its own preference and put back to
-English.
+English; and, for journeys 203 to 205, one invite accepted and the
+household it led to left again, one row's description edited and put
+back, two transactions added and deleted, and the language switched and
+put back.
 None of them
 calls a function but journey 130, whose second half starts the functions
 emulator for the two receipt triggers it drives; and only 82, 89, 101, 103,
-121, 124, 125, 127, 132, 168, 182, 185, 197, 200, 201 and 202 open a household page: 82, 101 and 121 to read a
+121, 124, 125, 127, 132, 168, 182, 185, 197, 200, 201, 202 and 203 open a household page: 82, 101 and 121 to read a
 dialog they cancel, 89 to read
 the copy of a posting journey 90 shared, 103 to read how a member with no
 name is listed, where the page's own load rewrites that member's document,
@@ -118,7 +121,9 @@ goal's names, 127 to remove a member by keys, 132 to walk it, 168 to
 read its switcher's width, 182 to read it on a client that shut down,
 185 to read its lines offline, 197 to read its cards' corners, 200 to read
 its glyphs at *Extra large*, 201 to rename a budget and cancel its delete,
-and 202 to read it with its memberships read failed.
+202 to read it with its memberships read failed, and 203 to read it with
+that read refused, to join and leave a second household, and to sign out
+from it.
 
 **The iPhone simulator: device journeys D1 to D6.** The same two back ends,
 driven from an iPhone 17 simulator on iOS 26.2 rather than a desktop
@@ -772,7 +777,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 202 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 205 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -827,6 +832,16 @@ delete is opened and left by *Cancel*, and a goal's contribution dialog
 by Escape with nothing saved. The renamed budget is not put back: it
 goes with the emulators' data when they are stopped. The palettes
 and the text size are set on `<html>` in the running page alone.
+Journey 203 accepts the seed's invite to *Trip fund* and leaves that
+household again through the page, so Alex ends in *Chen home* alone and
+the invite is spent until the seed is run again; it signs Alex out
+through the header's menu and in again. Journey 204 saves the seed's
+*Parking garage* eight times, its description two characters longer and
+back, and ends on the seed's words; a delete confirm it opened by
+mistake was left by *Cancel*. Journey 205 adds *Journey old lunch*
+and *Journey old dinner*, dated two months back, and deletes both; it
+switches Alex's language through the account's own preference and puts
+English back.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -1474,6 +1489,19 @@ on `<html>` and *Extra large* by `--app-font-scale` on `<html>`, so they
 are diagnostic-grade for both. Journeys 197, 198, 199 and 201 were not
 read a second time: no commit after the first reading touched their
 production code.
+
+Journeys 203 to 205 run in the same kind of session, on both seeds, the
+audit's with `--detected-recurring`, as Alex alone, and call no function.
+They read
+[ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)
+to
+[ADR 0271](ADR/0271-view-says-the-dates-were-widened-when-only-dates-were-set.md):
+a memberships read refused while signed in (203), a notice held where it
+opened and what lets it go (204), and *View*'s two sentences (205).
+Journey 203 rests on the seed's invite to *Trip fund* for its step 8 and
+spends it, so a second run of that step follows a second run of the
+seed. Their reading of 2026-12-22 was taken with the pane out of view
+([In a hidden pane](#in-a-hidden-pane)).
 
 A run of journeys 93 to 96 alone first re-runs the steps of 87, 88 and 90
 they rest on, as regressions, in this order: journey 87's steps 4 and 5,
@@ -2724,7 +2752,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 202 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 205 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -2846,7 +2874,7 @@ trigger on an empty mail host (check 2).
    emulator tokens. [The harness README](ui-audit/tools/README.md) lists
    what it seeds.
 
-   For journeys 125 to 132, 158 to 186 and 197 to 202, and for D3, the audit's seed
+   For journeys 125 to 132, 158 to 186 and 197 to 205, and for D3, the audit's seed
    follows, with the same file:
 
    ```bash
@@ -2862,7 +2890,7 @@ trigger on an empty mail host (check 2).
    `robin`. Its two feedback entries are what the feedback trigger runs on
    wherever the functions emulator runs (check 2).
 
-   For journeys 166 to 186 and 197 to 202 the audit's seed takes one flag after
+   For journeys 166 to 186 and 197 to 205 the audit's seed takes one flag after
    the file:
 
    ```bash
@@ -21457,6 +21485,13 @@ first line is the clock.
 The run of 2026-12-19 read the three steps as written. Not read: a
 finger's tap, which the pane cannot send; the simulator has it.
 
+2026-12-22: since
+[ADR 0270](ADR/0270-a-press-elsewhere-or-a-key-lets-go-a-notice-held-where-it-opened.md)
+a press outside the notice or a key is meant to let go the hold of steps
+2 and 3 as well as a move.
+[Journey 204](#204-a-held-notice-let-go) reads that release, and what a
+resting pointer did to it in the pane.
+
 **What stays in the specs, and why.** `notification.service.spec.ts`
 holds the clock from `afterOpened`, a notice dismissed or replaced before
 it opened, one already on its way out, a device with no hovering pointer
@@ -22169,6 +22204,294 @@ and the household after it, and *Reload page* on a client that shut
 down, on the emulators. A spec fails a listener it made, so the page in
 the running app with the header and the shell around it, real clicks on
 *Retry*, and a reload that lands in the member view are the journey's.
+
+### 203. A refused memberships read
+
+**Emulators**, as Alex, the owner of *Chen home*, in English at 1024 by
+768 on `/household`; the refusal is **diagnostic-grade**
+([ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md),
+[household.md](household.md), [page-states.md](page-states.md), #683). A
+memberships read the rules refused while the account was signed in
+offered *Start a household*; the page now says the read failed. The rules
+never refuse an owner their own index, so the refusal is a stand-in in
+the page, made two ways. **Through the read:**
+`FirestoreService.subscribeToCollection` is wrapped, as in journey 202,
+so that the path `users/<uid>/households` errors as it opens with
+`{ code: 'permission-denied', name: 'FirebaseError', message: 'Missing or insufficient permissions.' }`,
+and the household service's `disconnect()` and `connect()` are called.
+**On the listener:** the service's own `indexListenerFailed` is called
+with the same error while its listeners stand, so the index keeps what it
+last answered. Either way Alex stays signed in, and
+`AuthService.stillSignedInAs` answers true for the account. The language
+is switched through the account's own preference and put back.
+
+1. **Before.** **Pass:** the member view of *Chen home*, the status
+   `member`, and no `.household-unavailable`.
+2. **Refused through the read.** **Pass:** the page shows one box,
+   `.household-unavailable`: the alert *Your households couldn't be
+   loaded.* and a *Retry* button, the only button in the page; no set-up
+   form and no *Start a household*, no member view, no spinner and no
+   switcher; the address stays `/household`; the status is `unavailable`
+   and `membershipsFailed` is true; nothing is written to the console.
+3. **In Japanese and Traditional Chinese.** **Pass:**
+   「世帯の一覧を読み込めませんでした。」 with 「再試行」, and
+   「無法載入家庭清單。」 with 「重試」; no set-up form in either, and
+   English again.
+4. ***Retry* while the read is still refused.** A real Tab from the
+   page's heading, then a real Enter. **Pass:** the Tab lands on
+   *Retry*; after the Enter the box stays with the same sentence, focus
+   is on *Retry*, and there is no set-up form.
+5. ***Retry* with the read let through.** A real Enter. **Pass:** the
+   member view, the status `member`, the box gone, focus on the
+   overview's heading, `h2#household-overview-title`, and the address
+   `/household`.
+6. **On `/household/chen-home`, refused on the listener.** Load the
+   address, put focus on the member view's *Rename*, and end the listener
+   with the refusal. **Pass:** the same box with *Retry* alone; the
+   address is still `/household/chen-home`. Focus *Retry* and press a
+   real Enter. **Pass:** the member view under the same address,
+   `history.length` unchanged.
+7. **A set-up the viewer opened.** Choose *Start or join another
+   household* in the switcher by keys, then refuse on the listener.
+   **Pass:** the box, and no set-up form behind it; *Retry* brings the
+   set-up back, focus on its first heading.
+8. **Two households.** Accept the seed's invite to *Trip fund* through
+   the set-up's *Accept* and the confirm's *Join*, so the switcher holds
+   two; refuse on the listener. **Pass:** the box and *Retry* alone, no
+   switcher, the index still holding both households, the address
+   `/household/trip-fund`; *Retry* returns *Trip fund* with its switcher.
+   Then leave *Trip fund* through the page's own *Leave household*.
+9. **A real sign-out.** On `/household`, set a `MutationObserver` on the
+   body that counts, in `sessionStorage`, each batch in which
+   `.household-unavailable` or the set-up form is in the page, and log
+   each call of the service's `indexListenerFailed` and each answer of
+   `stillSignedInAs`. Sign out through the header's user menu, by keys.
+   **Pass:** the page leaves for `/login`; no batch held the box; no
+   listener ending was heard as a failed read. Sign Alex in again.
+
+The run of 2026-12-22, on the tree at `5c16c018`, read the nine steps as
+written, with the pane out of view for the whole of it
+([In a hidden pane](#in-a-hidden-pane)): thirteen frames answered in
+400ms at the start and a probe `ResizeObserver` was told once, so what
+the DOM, focus and keys gave stands as read and nothing here rests on
+paint. The refusal is a stand-in in every step. Real keys: the Tab and
+both Enters of steps 4 and 5, the Enter on *Retry* in steps 6 to 8, the
+switcher's keys, *Accept*, *Join* and *Leave*, and the user menu's keys;
+focus was placed by script on *Retry* in steps 6 to 8, on *Accept* and
+on the user menu's button. The box measured 720 of 720px by 64 in each
+language. In step 2 focus was on the page's heading before the refusal
+and stayed there; in step 6 it was inside the member view, fell to the
+body when that view left, and was still there a frame later: the landing
+on *Retry* belongs to an action that swapped the view, and a failure
+that arrives on its own has none. In step 9 the observer saw seven
+batches, none with the box and none with the set-up form; no listener
+ending was heard and the session was never asked, which is what
+[ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)
+says of a sign-out: the account effect closes the listeners first. Step 8
+spent the seed's invite: Alex joined *Trip fund* and left it, and is in
+one household again, with no invite waiting until the seed is run again.
+Not read: a refusal the emulator's rules make, since they make none for
+an owner; a refusal that reaches the listener after a sign-out, which
+the unit case alone holds; *Reload page* under a refusal on a client
+that shut down; 320px, which journey 202 read for the same box; and the
+native app.
+
+**What stays in the specs, and why.** `household.service.spec.ts` holds
+the refusal on an account still signed in as `unavailable` and never as
+none, the memberships kept and the followed household closed, the
+session never asked over a failed or aborted listener, a clean start on
+a retry and for the next account, and the refusal after a sign-out still
+reading as none; `routes-arrival.smoke.spec.ts` the real sign-out on
+`/household` with the real `AuthService`; and
+`household.component.spec.ts`, under *with the memberships read failed*,
+the sentence, its button, the focus after a retry and no switcher. A
+spec refuses a listener it made over an auth double: the page in the
+running app with a signed-in session the SDK vouches for, a real Enter
+on *Retry* under `/household/<id>`, two households joined through the
+page, and a sign-out through the header's menu are the journey's.
+
+### 204. A held notice let go
+
+**Emulators**, as Alex in English at 1024 by 768 on `/transactions`
+([ADR 0270](ADR/0270-a-press-elsewhere-or-a-key-lets-go-a-notice-held-where-it-opened.md),
+[accessibility.md](accessibility.md), #678). It reads journey 191's step
+2 again and adds the release. The clock is a log laid in the page: a
+`MutationObserver` stamps the notice's arrival and its removal with
+`performance.now()`, and capture listeners on the document stamp each
+`keydown`, `pointerdown` and `pointermove`, and each `pointerenter`,
+`pointerleave`, `focusin` and `focusout` on the notice. The row edited
+is the seed's *Parking garage*: its description gains two characters and
+loses them again, save by save, by a real Enter in the form.
+
+1. **A pointer resting where it opens.** Rest the real pointer at 512 by
+   736 and save an edit by a real Enter, the pointer not moved. **Pass:**
+   the notice *Saved Parking garage* covers the point, matches `:hover`,
+   and is still up well past its three seconds; the log holds no
+   `pointermove`.
+2. **A key.** With the notice held so, press a modifier alone, then a
+   real Down arrow, focus being on the row's menu button. **Pass:** the
+   notice is still up five seconds after the modifier, and leaves about
+   3.4 seconds after the arrow, the three seconds and the two
+   transitions, though the pointer has not moved.
+3. **A press elsewhere, and a press on it.** Save again, and dispatch in
+   the page a touch-type `pointerdown` on the notice's own label, then
+   one on `document.body` at 100 by 100; diagnostic-grade, since the
+   pane's own click moves the pointer first, and a move let the notice
+   go before this change. **Pass:** the notice is still up five seconds
+   after the press on it, and leaves about 3.4 seconds after the press
+   elsewhere.
+4. **Focus.** Save again, put focus on the last control before the
+   notice, and press a real Tab, then a real Shift+Tab. **Pass:** the
+   Tab lands on *View* and the notice is still up six seconds later,
+   held by focus; after the Shift+Tab it leaves about 3.4 seconds later
+   though the pointer still rests on it.
+5. **The pointer moved away.** With a notice held as in step 1, move the
+   real pointer off it. **Pass:** it leaves about 3.4 seconds later.
+
+The run of 2026-12-22, on the tree at `5c16c018`, with the pane out of
+view, five frames answering in 400ms and `(hover: hover)` true, read
+step 1 and step 5 as written and **did not pass steps 2, 3 and 4 by real
+input**. In step 1 the notice stood from 374 to 650 across and 717 to
+755 down, matched `:hover`, and was up 14.7 seconds after it opened in
+one save and 51 seconds in the next, one real `pointermove` in the log,
+the one that put the pointer there. A real Down arrow 51 seconds in left it up six seconds later, and
+so did a touch-type `pointerdown` on the body after it; the real pointer
+moved off, and it left 3,210ms after its `pointerleave`.
+
+The cause was read from the log. The browser itself sends the notice a
+trusted `pointerenter`, with `pointerover`, `mouseover` and `mouseenter`
+and with no `pointermove`, once the notice lies under the resting
+pointer: 911ms and 913ms after the notice arrived in two saves, about
+700ms after it had opened, and 5ms after it arrived, before it had
+opened, in a save followed at once by two screenshots, which make the
+pane draw. The service's own `pointerenter` listener then stops
+following the document and takes the hold as the pointer's coming over
+the notice, which by the record no press elsewhere and no key lets go. A
+real Down arrow 13ms after the notice had opened let the resting hold
+go, and the `pointerenter` 697ms later held the notice again: it was up
+six seconds after that key. So with a real mouse parked where notices
+open, this browser held every saved notice until the pointer moved, as
+before the change. The venue was checked as far as it allows: the events
+are trusted, the pointer's one move is in the log, and the delay
+followed the pane's frames, shorter where frames were forced, so a
+window in view should send the event sooner, not later. Whether a
+browser in view on a screen does the same is not read here.
+
+What the change does was read behind a stand-in, **diagnostic-grade**: a
+capture listener on `window` that stops a trusted `pointerenter` aimed
+at the notice, so the hold stays the one taken as the notice opened. One
+event was stopped in each of the three saves, 902ms and 921ms after the
+notice arrived in the first two. A `keydown` of Shift dispatched in the page left the notice up
+five seconds later, and a real Down arrow then let it go: gone 3,209ms
+after the key, no `pointermove` between. A touch-type `pointerdown` on
+the notice's label left it up five seconds later, and one on the body
+let it go: gone 3,118ms after. A real Tab from the last row's menu
+button landed on *View*, `:focus-visible`, and the notice was up six
+seconds later; a real Shift+Tab took focus back, and it was gone 3,111ms
+after its `focusout`, the pointer still on the point and `:hover` true
+to the end. With the pointer clear of where it opens, a saved notice
+left 3,407ms after it arrived. The removal is what the log stamps, so
+the figures after a release run from the event to the notice leaving the
+page.
+
+One trap of the venue: with the pointer resting over the place a row's
+menu opens, a Down arrow sent in the same breath as the Enter that
+opened the menu landed on *Delete*, and the next Enter opened its
+confirm, which was left by *Cancel* with nothing deleted. From then on
+the menu's *Edit* was focused from the console before the Enter.
+
+Not read: a bare modifier by a real key, since the pane's Shift arrives
+as a `keydown` whose `key` is empty, which the service does not take for
+a modifier; a real finger's tap, which the pane cannot send; the release
+by real input with the pane in view; a second browser; and a screen
+reader. The row's description was put back.
+
+**What stays in the specs, and why.** `notification.service.spec.ts`,
+*given a length to stay*, holds the press elsewhere and the press on the
+notice, the key, the repeats and the four bare modifiers, a control that
+stops the event, the hold the pointer took by coming over the notice,
+the two focus cases, and the three listeners added and removed together.
+Those cases stub `:hover` and send no boundary event of the browser's
+own, so a `pointerenter` that follows the opening by itself is not among
+them: a real pointer that does not move, under a real notice, is the
+journey's, and is where that event was met.
+
+### 205. *View*'s words
+
+**Emulators**, as Alex in English at 1024 by 768, on `/transactions`
+reached from `/dashboard` by the sidebar's link, so the filters panel
+opens on *This month*
+([ADR 0271](ADR/0271-view-says-the-dates-were-widened-when-only-dates-were-set.md),
+[routes.md](routes.md), #678). The notices are read where they are
+raised, the service's `success`, `info`, `error` and `withAction`
+wrapped once ([In a hidden pane](#in-a-hidden-pane)), and
+`history.length` is read before and after each press. The journey adds
+two rows dated two months back and deletes them at its end.
+
+1. **Only the opening month set.** *Add Transaction* by keys: 12.34,
+   *Groceries*, the date two months back, *Journey old lunch*, saved by
+   a real Enter. Focus the notice's *View* and press a real Enter.
+   **Pass:** the filters are empty and the panel shows no date range; a
+   notice reads *Showing all dates to show Journey old lunch*; the row
+   is listed and in view; *Edit Transaction* is open once, on that row;
+   the address is `/transactions` and `history.length` has not moved.
+2. **Back.** Cancel the form and go back in the browser. **Pass:** one
+   step back lands on `/dashboard`, with no document load.
+3. **A type beside the month.** Follow the link again, open the filters
+   panel and choose *Income* in *Type* by keys, so two filters are set.
+   Add *Journey old dinner*, 23.45, *Groceries*, an expense dated two
+   months back, and press *View* as in step 1. **Pass:** a notice reads
+   *Filters cleared to show Journey old dinner*; the filters are empty,
+   *Type* reads *All*; the row is listed and in view; one form;
+   `history.length` has not moved. Cancel and go back. **Pass:**
+   `/dashboard`.
+4. **In Japanese.** Follow the link, switch the language through the
+   account's own preference, and, diagnostic-grade, open *Journey old
+   lunch*, which the month hides, by the page's own `openEditDialog`.
+   Change the amount's last digit, save by a real Enter and press a real
+   Enter on 「表示」. **Pass:** the notice is the catalog's
+   `transactions.datesWidenedToShow`:
+   「Journey old lunchを表示するため、日付の絞り込みを解除しました。」
+   The filters are empty and the row is listed.
+5. **In Traditional Chinese.** Cancel, choose 「本月」 by a real Enter so
+   the month is set again, switch the language, and repeat step 4,
+   putting the amount back. **Pass:** the notice reads
+   「已取消日期範圍，以顯示「Journey old lunch」。」
+   The filters are empty and the row is listed. English again.
+
+The run of 2026-12-22, on the tree at `5c16c018`, read the five steps as
+written, with the pane out of view: the notices are read from the calls
+that raised them and the rest from the DOM and the page's own filters,
+after a screenshot had let the list and the form come in. Real keys:
+every Enter that saved, every Enter on *View*, the add form's fields,
+the *Type* list and 「本月」; focus was placed by script on *View*, on
+the form's fields and on the buttons pressed. In step 1 the first read
+after the press found the filters already empty and the notice raised,
+the list still the month's seventeen and no form; two seconds and a
+frame later the count read 150, the row stood from 392 to 440 down a
+768px window, and the form was open on it. In step 3 the filters button
+read *Filters, 2 active* before the press and *Filters* after, and the
+row stood at the same place once a frame had run. `history.length` read
+12 from the arrival on `/transactions` to the end of each step, and each
+Back landed on `/dashboard` under the same `performance.timeOrigin`. The
+Japanese and the Traditional Chinese sentence each matched the catalog's
+own, read with a stand-in name in the same evaluation; the English one
+carries the name without quotation marks, as *Saved* does. The two rows
+were deleted through their own menus and confirms, each left to its Undo
+window, and a load after it listed 149 rows under all dates and neither
+of them. Not read: a start date or an end date alone; a page left open
+over the 1st; the Undo that waits; Forward after a Back; and a screen
+reader.
+
+**What stays in the specs, and why.** `transaction-query.utils.spec.ts`
+holds `onlyDatesSet` over its seventeen cases;
+`transactions.component.spec.ts` the two sentences by what was set, last
+month's window, an untitled row, the silence over a waiting Undo, the
+catalogs' words in three languages and the real panel's opening month;
+and `transaction-overflow.smoke.spec.ts` the routed `?tx=` and one step
+back over the router. A row added through the real form under the real
+panel's own month, the sentence the running page raises for it, and the
+browser's own Back and `history.length` are the journey's.
 
 ## Device journeys
 

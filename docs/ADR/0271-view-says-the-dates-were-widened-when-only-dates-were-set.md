@@ -150,7 +150,34 @@ the row still opened.
 
 ## What the browser runs found
 
-Journey 205 of [e2e.md](../e2e.md) reads this.
+Journey 205 of [e2e.md](../e2e.md), read on 2026-12-22 at 1024 by 768
+on the tree at `5c16c018`, with the browser pane out of view; the
+notices were read from the calls that raised them.
+
+On `/transactions` opened from the dashboard, the panel on *This month*
+and nothing else set, a row added through the real form and dated two
+months back, *Journey old lunch*, was saved by a real Enter and *View*
+pressed by a real Enter: the page said *Showing all dates to show
+Journey old lunch*, the filters were empty, the panel showed no date
+range, the row was listed and in view and *Edit Transaction* was open on
+it once. With *Income* chosen in *Type* beside the month, the same door
+for *Journey old dinner* said *Filters cleared to show Journey old
+dinner*, and *Type* read *All* after.
+
+In Japanese and Traditional Chinese, the row opened by the page's own
+`openEditDialog`, diagnostic-grade, since the month hides it:
+「Journey old lunchを表示するため、日付の絞り込みを解除しました。」
+and
+「已取消日期範圍，以顯示「Journey old lunch」。」
+each the catalog's own sentence.
+
+`history.length` did not move across either *View*, and one Back after
+each landed on `/dashboard` with no document load, the reading
+[0258](0258-view-reaches-its-row-through-the-filters-in-one-history-entry-and-one-form.md)'s
+journey 190 left unread.
+
+Not read: a start or an end date alone, a page left open over the 1st,
+a waiting Undo, and a screen reader.
 
 ## Known gaps
 

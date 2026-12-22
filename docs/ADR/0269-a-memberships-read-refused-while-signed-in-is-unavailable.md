@@ -185,7 +185,38 @@ read failed* cases already hold.
 
 ## What the browser runs found
 
-Journey 203 of [e2e.md](../e2e.md) reads this.
+Journey 203 of [e2e.md](../e2e.md), read on 2026-12-22 at 1024 by 768
+on the tree at `5c16c018`, with the browser pane out of view;
+diagnostic-grade, the refusal a stand-in in the page, made through the
+read and on the listener, with Alex signed in and `stillSignedInAs`
+answering true. The page showed one box with *Your households couldn't
+be loaded.* and *Retry*, the only button, 720 of 720px, in English,
+Japanese and Traditional Chinese; no set-up form, no switcher, and
+nothing in the console. A real Enter on *Retry* kept the box and focus on
+the button while the read was still refused, and showed the member view
+with focus on the overview's heading once it was let through.
+
+It also made three readings
+[0267](0267-a-failed-memberships-read-is-unavailable-not-none.md) lists
+as not made. `/household/chen-home` was kept through the refusal and
+through *Retry*, `history.length` unchanged. A set-up the viewer had
+opened from the switcher gave way to the box and came back on *Retry*.
+And with two households, Alex having accepted the seed's invite to *Trip
+fund*, the box stood with no switcher, the index still holding both, the
+address `/household/trip-fund`, and *Retry* returned that household.
+
+A real sign-out through the header's menu, from `/household`: the page
+left for `/login`, an observer on the body saw seven batches and the box
+in none, no listener ending was heard and the session was never asked,
+as *Why a sign-out cannot show the row* says of the ordinary course.
+
+One thing met on the way: a refusal that takes the member view from
+under a focused control leaves focus on the body. The landing on *Retry*
+is an action's; a failure that arrives on its own has none.
+
+Not read: a refusal made by the emulator's rules, a refusal that reaches
+the listener after a sign-out, *Reload page* under a refusal, and the
+native app.
 
 ## Known gaps
 

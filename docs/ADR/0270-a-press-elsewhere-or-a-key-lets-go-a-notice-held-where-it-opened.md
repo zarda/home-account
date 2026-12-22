@@ -172,10 +172,51 @@ they were.
 
 ## What the browser runs found
 
-Journey 204 of [e2e.md](../e2e.md) reads this.
+Journey 204 of [e2e.md](../e2e.md), read on 2026-12-22 at 1024 by 768
+on the tree at `5c16c018`, with the browser pane out of view.
+
+**By real input the release did not pass.** With the real pointer
+resting at 512 by 736 and a save by a real Enter, the notice matched
+`:hover` and stayed, as 0257 decided. A real Down arrow 51 seconds in
+left it up six seconds later, and so did a touch-type `pointerdown`
+dispatched on the body; it left 3,210ms after the pointer was moved off.
+
+The log laid in the page shows why. The browser sends the notice a
+trusted `pointerenter`, with no `pointermove`, once the notice lies
+under the resting pointer: 911ms and 913ms after the notice arrived in
+two saves, and 5ms after, before the notice had opened, where
+screenshots made the pane draw. The service's own `pointerenter`
+listener stops the following and takes the hold as the pointer's coming
+over the notice, which by this record nothing but a `pointerleave` lets
+go. A real key 13ms after the notice had opened let the resting hold go,
+and the `pointerenter` 697ms later held the notice again. The premise
+0257 gave for asking `:hover`, that no `pointerenter` fires for a
+pointer that did not move, did not hold in this browser: the event comes
+late, not never. Whether a browser in view on a screen sends it is not
+read; the delay followed the pane's frames, shorter where frames were
+forced.
+
+**Behind a stand-in the release reads as decided**, diagnostic-grade: a
+capture listener on `window` stopped that one trusted `pointerenter`, so
+the hold stayed the one taken at opening. A `keydown` of Shift left the
+notice up five seconds later; a real Down arrow let it go, gone 3,209ms
+after. A touch-type `pointerdown` on the notice kept it five seconds,
+and one on the body let it go, gone 3,118ms after. A real Tab landed on
+*View* and focus held the notice six seconds; a real Shift+Tab took
+focus away and it was gone 3,111ms later, the pointer still resting on
+it. Clear of the pointer, a saved notice left 3,407ms after it arrived.
+
+Not read: a bare modifier by a real key, a finger's tap, the pane in
+view, and a second browser.
 
 ## Known gaps
 
+- **A `pointerenter` the browser sends by itself ends the release.**
+  Journey 204 met a trusted `pointerenter` on a notice that opened under
+  a resting pointer, with no move. The service takes it for the pointer
+  coming over the notice, so from then on neither a press elsewhere nor
+  a key lets the notice go, and a reader at the keyboard is where 0257
+  left them. The specs send no such event. Not fixed here.
 - **A mouse parked where notices open still holds each timed notice until
   something is pressed or it moves.** That is by decision: 0257's hold
   stands, and a reader who only watches sees the notice stay.
