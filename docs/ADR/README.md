@@ -271,8 +271,9 @@ reverse — why a thing is the way it is, not how to use it.
 | [0264](0264-every-card-draws-one-corner-carried-by-one-token.md) | Every card draws one corner, carried by one token | Accepted; closes two gaps of 0245; keeps 0246's high-contrast edge | 2026-12-21 |
 | [0265](0265-a-tinted-border-firms-in-high-contrast-through-one-mixin-the-sign-in-card-shows-one-edge-and-a-stroked-buttons-outline-is-one-colour-enabled-or-disabled.md) | A tinted border firms in high contrast through one mixin, the sign-in card shows one edge, and a stroked button's outline is one colour enabled or disabled | Accepted; closes a gap of 0246 and one of 0245; amends 0246; applies 0245 and 0264 | 2026-12-21 |
 | [0266](0266-an-unsized-glyph-takes-its-size-from-the-root.md) | An unsized glyph takes its size from the root | Accepted; closes two gaps of 0241; applies 0213's narrow rule; keeps 0185's flag box | 2026-12-21 |
-| [0267](0267-a-failed-memberships-read-is-unavailable-not-none.md) | A failed memberships read is unavailable, not none | Accepted; closes a gap of 0251; keeps 0204's pass-over of a refusal and an abort, 0251's reload and 0214's focus after Retry | 2026-12-21 |
+| [0267](0267-a-failed-memberships-read-is-unavailable-not-none.md) | A failed memberships read is unavailable, not none | Accepted; closes a gap of 0251; keeps 0204's pass-over of a refusal and an abort, 0251's reload and 0214's focus after Retry; signed-in-refusal gap closed by 0269, which amends its pass-over of a refusal | 2026-12-21 |
 | [0268](0268-four-small-holds-and-what-two-width-cases-assumed.md) | Four small holds, and what two width cases assumed | Accepted; closes a gap of 0248, one of 0244 and one of 0243; amends 0249: the table's button carries no `aria-expanded`; amends 0224's phone case | 2026-12-21 |
+| [0269](0269-a-memberships-read-refused-while-signed-in-is-unavailable.md) | A memberships read refused while signed in is unavailable | Accepted; closes a gap of 0267 and amends it: a refusal is passed over only once the account has gone; keeps 0267's status, sentence and Retry, and 0204's quiet for a refusal | 2026-12-22 |
 
 ## What belongs here
 

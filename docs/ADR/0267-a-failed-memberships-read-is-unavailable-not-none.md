@@ -52,6 +52,10 @@ index had answered, so a failure after an answer ended the same way.
   sign-out, so the client's own state is asked.
 - **A rules refusal** on a client that stands reads `none` and warns
   nothing, as before.
+  *Amended by
+  [0269](0269-a-memberships-read-refused-while-signed-in-is-unavailable.md):
+  a refusal that reaches an account still signed in is a failed read and
+  reads `unavailable`; one that follows a sign-out reads `none`.*
 - **An abort on a client that stands**, the shape of a sign-out, warns
   once and reads `none`, as before.
 
@@ -265,6 +269,11 @@ two households, and the native app's words.
 - **A rules refusal of the index on an account still signed in reads as
   no household**, and the page draws its set-up. That is by decision, 0204's
   pass-over of a refusal kept; it is listed for a follow-up.
+  *Closed by
+  [0269](0269-a-memberships-read-refused-while-signed-in-is-unavailable.md):
+  the index's error path asks the SDK's session for a refusal, and one
+  that reaches an account still signed in reads `unavailable`, with
+  *Retry*.*
 - **The smoke case refuses the read by a stand-in**, before the SDK. A
   failure the server itself sends was not driven.
 - **Not driven on a device.** The device's sentence, *Close the app and

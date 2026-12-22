@@ -1,0 +1,206 @@
+# 269. A memberships read refused while signed in is unavailable
+
+**Status:** Accepted, implemented · **Date:** 2026-12-22 · **Issues:** #683
+
+Reference documentation lives in [../household.md](../household.md),
+[../page-states.md](../page-states.md), [../auth.md](../auth.md),
+[../testing.md](../testing.md) and [../e2e.md](../e2e.md).
+
+When the rules refused the read of an account's memberships,
+`users/<uid>/households`, while that account was still signed in,
+`/household` showed its set-up form, *Start a household*, to someone who
+may well be in one. Now such a refusal is a failed read: the page says
+*Your households couldn't be loaded.* with *Retry*, as it does for any
+other failed memberships read. A refusal that follows a sign-out reads as
+no household, as before. The finding is a row of tracker #622, from its
+follow-up bundle #683.
+
+Closes a gap of
+[0267](0267-a-failed-memberships-read-is-unavailable-not-none.md): a rules
+refusal of the index on an account still signed in reading as no
+household.
+
+Amends 0267 on a refusal: that record kept
+[0204](0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md)'s
+pass-over of a refusal whole for the index listener. The refusal is still
+not warned about, and is passed over only once the account has gone. It
+keeps 0267's status, its sentence, its *Retry* and everything the page
+does under them.
+
+## Context
+
+0267 told a failed memberships read from a sign-out by the error's code
+and the client's state: any code but a refusal or an abort, or any ending
+on a client that shut down, was a failed read; a refusal on a client that
+stands was the account signing out under the listener, and wrote an empty
+index. The status then read `none` and the page drew its set-up form.
+0267 listed the other refusal, the one that reaches an account that has
+not signed out, as a known gap: the error alone does not say which of the
+two it is.
+
+`firestore.rules` gives the index one read rule, `allow read: if
+isOwner(userId)`, with no other condition, an account being deleted
+included. An owner is therefore never refused their own index by the
+rules as they stand. A refusal that reaches a signed-in account is a
+fault in the rules or behind them, and says nothing about whether the
+account is in a household.
+
+## Decision
+
+### A refusal asks the session, and only a refusal does
+
+`indexListenerFailed` in `household.service.ts` takes the `indexFailed`
+path when `readFailed(error) || client.gone()`, as before, or when a new
+private test, `refusedWhileSignedIn(error)`, holds:
+
+`isRefused(error) && this.uid !== null && this.auth.stillSignedInAs(this.uid)`
+
+The order matters: the session is asked only for a refusal. A failed read
+and an abort are decided without it.
+
+| The index listener ends with | The account | Reads |
+|---|---|---|
+| a refusal | still signed in | `unavailable`, by `indexFailed` |
+| a refusal | gone | `none`, as before |
+| an abort, on a client that stands | either | `none`, as before |
+| any other code, or any ending on a client that shut down | either | `unavailable`, as 0267 decided |
+
+### The session is the SDK's, not the signals'
+
+`AuthService.stillSignedInAs(uid)` reads the SDK's own `currentUser`.
+`firebaseSignOut` clears it before its promise resolves, and the service's
+signals are written later, from the auth-state listener. A test on the
+signals would answer *signed in* in exactly the window a sign-out's
+refusal can arrive in. `PendingDeleteService` asks the same question for
+the same reason before it sends a waiting delete
+([../auth.md](../auth.md#a-delete-waiting-across-an-account-change)); the
+household service is its second reader outside `AuthService`.
+
+### Why a sign-out cannot show the row
+
+Two things stand between a sign-out and the notice. The SDK's user is
+cleared before any refusal the sign-out causes can reach the listener, so
+`stillSignedInAs` answers false for it. And the service's account effect
+closes the listeners when the account changes, so in the ordinary course
+the index listener hears no ending at all.
+
+### No new status, no new string, no new warning
+
+The refusal takes the path 0267 built: `indexFailed` set, the followed
+household's listeners closed, the index left as it last answered, the
+status `unavailable`, `membershipsFailed` true, and on the page
+`household.membershipsUnavailable` with *Retry*, or *Reload page* on a
+client that shut down. *Retry* repeats the read; `closeListeners` clears
+the signal, so a retry and an account change both start clean.
+
+`quietly()` is unchanged. A refusal is still not written to the console,
+signed in or not.
+
+### Where it is held
+
+`household.service.spec.ts`, under *listeners*, with the double's
+`stillSignedInAs` a spy:
+
+- *reads as unavailable, without a word and never as none, when the rules
+  refuse the index listener of an account still signed in*.
+- *keeps the answered memberships and closes the household it followed
+  when the rules refuse the index listener of an account still signed in*.
+- *never asks whether the account is still signed in over an index
+  listener that failed or was aborted*.
+- *starts clean on a retry after an index read refused while signed in:
+  the wait, then the household*.
+- *starts clean for the next account after an index read refused while
+  signed in*.
+- *still reads as none, without a word, when the rules refuse the index
+  listener of an account that has signed out*, which was *still reads as
+  none, without a word, when the rules refuse the index listener*. It now
+  answers the session's question with *no*, and reads that the question
+  was asked once, for the account the listeners serve.
+
+On the emulators, `routes-arrival.smoke.spec.ts`, with the real
+`AuthService` and a real sign-out: *never says the households could not
+be loaded across a sign-out on /household, through the real AuthService*.
+It opens `/household` for a signed-in account in no household, signs out,
+and reads that no listener ending read as a failed read, that
+`stillSignedInAs` never answered *yes* once the account had gone, and
+that the notice's row was not drawn at any moment, a `MutationObserver`
+watching the page throughout.
+
+What that case can and cannot show: in the runs made, the index listener
+heard no ending across the sign-out, the account effect having closed the
+listeners first. The case would therefore not fail if the session's
+question were taken out of the service. It holds that a real sign-out on
+the page does not draw the row. The branch that reads a refusal after a
+sign-out as `none` is held by the unit case alone.
+
+The literal `AuthService` doubles of the specs that run the real
+`HouseholdService` gained `stillSignedInAs`, answered from the SDK's
+session of the spec's own client: `household.service.smoke.spec.ts`,
+`household-ledger.service.smoke.spec.ts`,
+`household-plans.service.smoke.spec.ts` and
+`account-deletion.smoke.spec.ts`. `MockAuthService` already answered it.
+
+`household.component.spec.ts` gained nothing. It fakes the service's
+signals, and to the page this state is the one its *with the memberships
+read failed* cases already hold.
+
+## What was rejected
+
+- **A sixth status** for a refusal while signed in. `unavailable` and
+  `membershipsFailed` already draw the right row with the right button,
+  as 0267 found for the failed read.
+- **Reading the auth signals.** They lag a sign-out, and would call the
+  departing account signed in at the moment its refusal arrives.
+- **Treating every refusal as a failed read.** A sign-out whose refusal
+  did reach the listener would then show *Your households couldn't be
+  loaded.* on the way out.
+- **Warning about the refusal.** 0204's quiet for a refusal stands; the
+  page's notice is what says it.
+
+## Consequences
+
+- A member whose memberships read is refused while they are signed in is
+  told the households could not be loaded and can retry. Nobody is
+  offered a set-up form over memberships that were never heard.
+- An account in no household reads the same notice for such a refusal,
+  and its set-up form once a read answers.
+- A household already shown is taken off the page by such a refusal, as
+  by any failed memberships read (0267).
+- A sign-out is as quiet as it was, and reads as no household.
+- `HouseholdService` now calls `AuthService.stillSignedInAs`. A spec that
+  runs the real service over a literal auth double must answer it.
+
+## Departures from the issue and the plan
+
+- **No page case was added.** The plan asked for one in
+  `household.component.spec.ts`. The page reads the service's signals,
+  which that spec fakes, and the state is the existing failed one.
+- **Five service cases, not a split of one.** The plan split the refused
+  case in two. The signed-out half is the old case re-pinned; the
+  signed-in half is five cases, the session's question never being asked
+  for other endings among them.
+- **The smoke case asserts more than the row.** Beside the row it reads
+  every listener ending and every answer the session gave, since the row
+  alone would pass for any reason.
+
+## What the browser runs found
+
+Journey 203 of [e2e.md](../e2e.md) reads this.
+
+## Known gaps
+
+- **The own-member listener's refusal still reads as no household.** A
+  member removed from a household is rightly refused there, and telling
+  that refusal from a fault needs more than the auth state. It is left as
+  it was, by decision.
+- **What Firestore reports when a token refresh fails while the session
+  stands is not known.** If it ends the listener with a refusal, the page
+  now says the read failed; if with another code, it already did. Neither
+  was driven.
+- **The emulator cannot refuse an owner their own index.** The rules
+  never do, so the smoke lane can refuse only another uid's path. No
+  emulator case drives a refusal on a signed-in account's own index; the
+  unit cases refuse it by a double.
+- **The sign-out smoke case does not prove the session's question**, as
+  said above: the listeners are closed before any ending is heard.
+- **Not driven on a device.**
