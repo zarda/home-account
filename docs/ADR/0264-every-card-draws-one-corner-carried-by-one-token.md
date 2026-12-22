@@ -180,6 +180,16 @@ card read 12px, and the sign-in card 24px in the four palettes. Not read:
 375 and 1440px, dark on most pages, the household set-up card and the
 not-loaded note, the lock card and the import wizard's summary card.
 
+Read on 2026-12-23, out of view, on the tree at `88970142`: the same
+cards at 375 and at 1440px in light and at 1024px in dark, 16px each,
+`.mobile-list` with them at 375px and the stat card inside an insight
+card 12px; the sign-in card 24px at 375 and 1440px in light and in dark;
+the two household set-up cards, the lock card and the wizard's four
+summary cards 16px, and the review's row panel 12px. The lock card and
+the summary cards declare `--radius-lg`, which is the token's value
+today, and not `--radius-card`. Not read: the not-loaded note, and any
+of it with the pane in view.
+
 ## Known gaps
 
 - **Reports' cards are as round as the card they stand in.** The chart,
@@ -189,6 +199,9 @@ not-loaded note, the lock card and the import wizard's summary card.
   Reports' stat cards draw 16px inside it.
 - **`.mobile-list` is in no list of the spec.** It declares the token; no
   case holds it there.
+  Read on 2026-12-23, out of view: 16px on its four corners on
+  `/transactions` at 375px, in journey 197's further reading. It is
+  still in no list of the spec.
 - **The spec's two lists are written by hand.** A new card's class has to
   be added to one of them to be held.
 - **`.select-bar.selecting` on Transactions draws `--radius-lg`.** It is a

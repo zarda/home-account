@@ -258,6 +258,14 @@ Not read: a client shut down by clearing the site's storage,
 `/household/<id>` kept through a retry, a failure after an answer with
 two households, and the native app's words.
 
+Journey 203 has since read `/household/<id>` kept through a retry and a
+failure with two households. Read on 2026-12-23, out of view, on the
+tree at `88970142`: a client that really shut down, the origin's
+Firestore database deleted from under the open page with no stand-in.
+The page showed the same sentence with *Reload page* alone, no set-up
+form and no switcher, and the reload landed in the member view. Not
+read: the native app's words, and any of it with the pane in view.
+
 ## Known gaps
 
 - **A household on show is replaced by the notice** when the index

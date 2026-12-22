@@ -242,6 +242,16 @@ over the gradient, an enabled stroked button beside the disabled two, the
 import review's selected and duplicate rows, and the other nine
 stylesheets' boxes.
 
+Read on 2026-12-23, out of view, on the tree at `88970142`, with high
+contrast and dark set through the services: the review's selected row
+and duplicate row, as the gap below records; and an enabled stroked
+button beside a disabled one, *Forget all* twice on `/ai` and *Sign
+Out* and *Set a PIN* beside *Reset to default* on `/settings`, every
+outline `rgb(107,114,128)` in light high contrast, 4.6:1 on the card and
+4.83:1 on white, and `rgb(143,143,143)` in dark, 5.73:1 and 5.15:1. Not
+read: the sign-in card over its gradient, the other nine stylesheets'
+boxes, and any of it with the pane in view.
+
 ## Known gaps
 
 - **The hue is lost under high contrast.** A box that was told from its
@@ -250,6 +260,12 @@ stylesheets' boxes.
   edge colour there.** Each keeps another cue: a selected row its checked
   checkbox and its own fill, a duplicate row its *Duplicate* badge and its
   own fill.
+  Read on 2026-12-23, out of view: the two edges are 1:1 against each
+  other in both high-contrast palettes, and the two fills 1.05:1 in
+  light and 1.03:1 in dark, so the fill tells little. The checked box
+  reads 5.95:1 on its row in light and 8.37:1 in dark beside an empty
+  box outlined at 8.95:1 and 11.43:1, and the word *Duplicate* 4.68:1
+  and 4.75:1 on its badge: the checkbox and the word carry it.
 - **The sign-in card's border is faint against the gradient behind it.**
   It reads 1.32 to 2.36:1 against the light gradient's three stops and
   3.39 to 4.94:1 against the dark one's. The 3:1 is against the card's
