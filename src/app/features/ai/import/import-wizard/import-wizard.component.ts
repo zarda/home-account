@@ -333,8 +333,8 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /**
    * What a handed-over result says of its photos, set only from the router
-   * state: the wizard's own runs never set it. A joined hand-off counts the
-   * photos of both.
+   * state: a run of the wizard's own files gives it no count and clears the
+   * one a hand-off left. A joined hand-off counts the photos of both.
    */
   multiImageMetadata = signal<MultiImageMetadata | null>(null);
 
@@ -709,14 +709,32 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    * notice. The navigation already put it in the history entry.
    */
   private startOverWith(handOff: HandOff): void {
-    this.recordReached = false;
-    this.reviewConsumed = false;
+    this.endHandOff();
     this.overruled.clear();
     this.recheckStamp.clear();
     this.processingError.set(null);
     this.holdHandOff(handOff);
     this.showHeldRows();
     this.openReviewStep();
+  }
+
+  /**
+   * Whatever hand-off the wizard held is over: no result, no door but the
+   * field's own first one, no photo count, and nothing of it left to answer
+   * for in the history entry or the record. A run of the wizard's own files
+   * ends one this way (#680), after `consumeHandedOverReview` has taken its
+   * review out of the entry, so the rows read next are named, sized and
+   * recorded as files this wizard read; a first hand-off begins from the
+   * same state before it holds its own.
+   */
+  private endHandOff(): void {
+    this.fromCamera = false;
+    this.cameraImportResult = null;
+    this.isMultiImage = false;
+    this.multiImageMetadata.set(null);
+    this.resultDoor = 'camera';
+    this.recordReached = false;
+    this.reviewConsumed = false;
   }
 
   /**
@@ -912,9 +930,16 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    * the error card, and it is raised before the files that need no reader are
    * read: they stay selected and the stored photos do not, so a second Process
    * reads exactly them and stores nothing twice.
+   *
+   * A run ends any hand-off the wizard held (#680): the handed-over review
+   * leaves the history entry first, while the wizard still knows it holds
+   * one, and then the hand-off itself is let go, so a run that fails has no
+   * review to reload into, its rows having been emptied here already.
    */
   async processFiles(): Promise<void> {
     if (this.processingBusy() || this.shareDraining()) return;
+    this.consumeHandedOverReview();
+    this.endHandOff();
     this.runInFlight.set(true);
     this.processingError.set(null);
     this.queuedOfflineCount.set(0);
