@@ -792,8 +792,8 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
        * refuse only another account's, and the auth double names that account
        * as the one signed in: what this holds is the refusal's road from the
        * rules to the page. Whether the account is still signed in is asked of
-       * the real AuthService elsewhere (`household.service.spec.ts` and
-       * `routes-arrival.smoke.spec.ts`).
+       * the real AuthService elsewhere, in `routes-arrival.smoke.spec.ts`;
+       * `household.service.spec.ts` asks it of a spy.
        */
       const stranger = `failed-reads-stranger-${Date.now()}`;
       const { uid } = await bringOnline('household-refused', stranger);
