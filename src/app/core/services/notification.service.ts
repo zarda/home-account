@@ -31,6 +31,12 @@ const ACTION_NOTICE_HEIGHT = '--action-notice-height';
  */
 const NOTICE_CLEARANCE_PX = 8;
 
+/**
+ * The keys that, pressed alone, say nothing of where the reader has gone: one
+ * of them going down does not let go a notice held where it opened.
+ */
+const BARE_MODIFIERS: readonly string[] = ['Shift', 'Control', 'Alt', 'Meta'];
+
 export type NotificationTone = 'success' | 'error' | 'info';
 
 /** How long each tone's snackbar stays up when a caller names no duration. */
@@ -65,8 +71,9 @@ export interface ActionNoticeOptions {
    * length. The clock stands still while the notice is held, by the pointer
    * over it or focus inside it, and starts over, for the whole length, once
    * it is let go; a pointer already resting where the notice opens holds it
-   * too, on a device whose pointer can hover, until it has moved off. Left
-   * out, the notice stays until its caller takes it down.
+   * too, on a device whose pointer can hover, until it has moved off, or the
+   * reader has pressed elsewhere or pressed a key. Left out, the notice stays
+   * until its caller takes it down.
    */
   durationMs?: number;
 }
@@ -171,7 +178,23 @@ export class NotificationService {
    * made the notice its target; so until the notice's first `pointerenter` or
    * `pointerleave`, or its end, each `pointermove` on the document, heard
    * outside Angular, asks `:hover` again and lets the notice go once it no
-   * longer answers. A service destroyed before the open starts no clock.
+   * longer answers. A touch or a pen can press elsewhere with no move, and a
+   * reader at the keyboard moves no pointer at all, so for as long as those
+   * moves are followed the document is also listened to, outside Angular and
+   * in the capture phase, which a control that stops an event from travelling
+   * on cannot keep it from, for a `pointerdown` and a `keydown`. A press whose
+   * target is outside the notice lets it go, told by the target and not by
+   * `:hover`, which a touch may not have moved yet; a press on the notice
+   * keeps it. A key lets it go wherever it is pressed, unless it is a repeat
+   * of a key held down, as the Enter that saved the form may still be, or
+   * Shift, Control, Alt or Meta going down alone. Focus is a hold of its own:
+   * a Tab that moves focus onto the action lets the resting pointer's hold go
+   * and the focus takes the notice up at once, and a key pressed with focus
+   * on the action leaves it held by that focus, to go by its clock once focus
+   * has left. A hold the pointer took by coming over the notice is let go by
+   * neither: all three listeners come off together, at the notice's first
+   * `pointerenter` or `pointerleave`, when one of them lets it go, and at its
+   * end. A service destroyed before the open starts no clock.
    *
    * It is announced once, politely, through the
    * queue, as `options.announcement` when the caller gives one (which names
@@ -219,16 +242,30 @@ export class NotificationService {
     };
     const doc = this.document;
     let following = false;
-    const follow = (): void => {
-      if (element.matches(':hover')) return;
+    const release = (): void => {
       unfollow();
       hovered = false;
       update();
     };
+    const follow = (): void => {
+      if (!element.matches(':hover')) release();
+    };
+    const onPressWhileResting = (event: Event): void => {
+      if (!element.contains(event.target as Node | null)) release();
+    };
+    const onKeyWhileResting = (event: Event): void => {
+      const { repeat, key } = event as KeyboardEvent;
+      if (!repeat && !BARE_MODIFIERS.includes(key)) release();
+    };
+    const releasing: [string, (event: Event) => void][] = [
+      ['pointerdown', onPressWhileResting],
+      ['keydown', onKeyWhileResting],
+    ];
     const unfollow = (): void => {
       if (!following) return;
       following = false;
       doc.removeEventListener('pointermove', follow);
+      for (const [type, listener] of releasing) doc.removeEventListener(type, listener, true);
     };
     const listeners: [string, (event: Event) => void][] = [
       ['pointerenter', () => { unfollow(); hovered = true; update(); }],
@@ -322,7 +359,10 @@ export class NotificationService {
       if (!hovered && doc.defaultView?.matchMedia('(hover: hover)').matches && element.matches(':hover')) {
         hovered = true;
         following = true;
-        this.zone.runOutsideAngular(() => doc.addEventListener('pointermove', follow));
+        this.zone.runOutsideAngular(() => {
+          doc.addEventListener('pointermove', follow);
+          for (const [type, listener] of releasing) doc.addEventListener(type, listener, true);
+        });
         update();
       }
       wait();
