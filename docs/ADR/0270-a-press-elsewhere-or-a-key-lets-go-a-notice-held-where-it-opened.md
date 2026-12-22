@@ -1,0 +1,189 @@
+# 270. A press elsewhere or a key lets go a notice held where it opened
+
+**Status:** Accepted, implemented · **Date:** 2026-12-22 · **Issues:** #678
+
+Reference documentation lives in
+[../accessibility.md](../accessibility.md), [../testing.md](../testing.md)
+and [../e2e.md](../e2e.md).
+
+A saved transaction's notice that opened under a pointer already resting
+there was held until that pointer moved. A reader at the keyboard moves
+no pointer, and a touch or a pen that presses elsewhere moves none first,
+so the notice stayed for as long as the mouse lay still. Now a press
+outside the notice, or a key, lets it go, and it leaves after its whole
+length. The findings are rows of tracker #622, from its follow-up bundle
+#678.
+
+Closes a gap of
+[0257](0257-a-typed-ai-key-says-when-it-is-saved-or-removed-and-a-notices-clock-starts-when-it-opens.md):
+a reader who works by keyboard, the mouse parked where notices open,
+seeing each *View* notice stay until the mouse was moved.
+
+Keeps 0257's decision that a pointer resting where a notice opens holds
+it, its clock from the open, and
+[0222](0222-a-save-or-a-delete-that-lands-says-so-and-one-that-fails-says-that.md)'s
+hold that gives the whole length again on release.
+
+## Context
+
+0257 holds a notice given a length to stay when it opens under a pointer
+that was already there: no `pointerenter` fires for a pointer that did
+not move, so `NotificationService.withAction` asks `:hover` once as the
+notice opens, on a device whose pointer can hover. A pointer that held
+the notice so can leave with no `pointerleave`, so the service follows
+each `pointermove` on the document and lets the notice go once it no
+longer answers `:hover`.
+
+That left the move as the only release. Two readers send none:
+
+- **A reader at the keyboard.** The mouse lies where it was left, often
+  at the foot of the page where notices open. Each save's notice stayed
+  until the mouse was touched or another notice took its place. 0257
+  listed it.
+- **A touch or a pen on a device that also hovers**, a touch laptop say.
+  A tap where the notice then opens can leave `:hover` on it, and a later
+  tap elsewhere may send no `pointermove` first. The review of PR #677
+  found it, and #678 lists it.
+
+A mouse's own click elsewhere was never the problem: the mouse moves
+before it presses, and the move already let the notice go.
+
+## Decision
+
+### While the hold at opening is followed, the document also hears a press and a key
+
+When the notice opens under a resting pointer and the service begins to
+follow `pointermove`, it also adds a `pointerdown` and a `keydown`
+listener to the document, outside Angular's zone with the move listener,
+and in the capture phase. A control that stops an event from travelling
+on cannot keep a capture-phase listener on the document from hearing it.
+
+- **A `pointerdown` whose target is outside the notice lets it go.** The
+  test is `element.contains(event.target)`, not `:hover`: a touch may not
+  have moved `:hover` by the time it presses.
+- **A press on the notice keeps it.**
+- **A `keydown` lets it go**, wherever it is pressed, unless
+  `event.repeat` is set or the key is one of `BARE_MODIFIERS`: Shift,
+  Control, Alt or Meta going down alone. A repeat is a key still held
+  from before, as the Enter that saved the form may be. A bare modifier
+  says nothing of where the reader has gone.
+
+Letting go is what the move's release already did: the three listeners
+come off, the hold ends, and the clock starts for the notice's whole
+length.
+
+### The three listeners live and die together
+
+`unfollow()` removes all three. It runs at the notice's first
+`pointerenter` or `pointerleave`, when any one of the three lets the
+notice go, and at the notice's end, dismissed or replaced. A notice that
+opens clear of the pointer, or on a device with no hovering pointer,
+adds none of them.
+
+### A hold the pointer took by coming over the notice is untouched
+
+Once the pointer has entered the notice the following has stopped, and
+neither a press elsewhere nor a key lets the notice go. Only its
+`pointerleave` does, as before.
+
+### Focus is a hold of its own
+
+A Tab that moves focus onto the notice's action is a key: its `keydown`
+lets the resting pointer's hold go, and the `focusin` that follows holds
+the notice again at once. A key pressed with focus inside the notice is
+not treated apart: it lets the resting pointer's hold go like any other,
+and the focus hold keeps the notice up. Once focus leaves, the resting
+pointer no longer holds it, and it goes by its clock.
+
+### Nothing else has a length
+
+Only the saved transaction's notice passes `durationMs`
+(`transaction-form.component.ts`). The Undo notice passes none, is asked
+nothing and hears none of this.
+
+### Where it is held
+
+`notification.service.spec.ts`, *given a length to stay*, over the real
+`MatSnackBar`, twenty-one cases:
+
+- **The press.** *opened under a resting pointer, is let go by a press
+  elsewhere and stays its whole length after*; *opened under a resting
+  pointer, is kept by a press on it*.
+- **The key.** *opened under a resting pointer, is let go by a key and
+  stays its whole length after*; *… is kept through the repeats of a key
+  held down, as the Enter that saved the form is*; and *… is kept through
+  Shift pressed alone*, with Control, Alt and Meta likewise.
+- **A control that stops the event.** *opened under a resting pointer, is
+  let go by a press on a control that stops it from travelling on*, and
+  by a key there.
+- **The other hold.** *held by the pointer coming over it, is let go by
+  no press elsewhere and no key*; *opened clear of the pointer and then
+  held by the pointer coming over it, is let go by no press elsewhere and
+  no key*.
+- **Focus.** *opened under a resting pointer, let go by the Tab that
+  moves focus onto its action, is held by the focus and stays its whole
+  length once focus has left*; *opened under a resting pointer with focus
+  on its action, stays held by the focus through a key pressed there, and
+  goes by its clock once focus has left*.
+- **The listeners.** *opened under a resting pointer, listens for the
+  move, the press and the key that let it go outside Angular*; *… stops
+  listening for the move, the press and the key once a press elsewhere
+  has let it go*, once a key has, once it is taken down and once a notice
+  has opened in its place; and *on a device with no hovering pointer,
+  listens for no move, no press and no key*, with *opened clear of the
+  pointer* likewise.
+
+0257's cases for the move's release and for `:hover` asked once stand as
+they were.
+
+## What was rejected
+
+- **Taking the hold at opening away.** 0257 decided it, and a notice that
+  leaves from under a mouse resting on it is the fault that record fixed.
+- **Asking `:hover` at the press.** A touch may not have moved it yet,
+  and the notice would be kept by a tap that landed elsewhere.
+- **Bubble-phase listeners.** A control that calls `stopPropagation`
+  would keep the release from the document.
+- **Releasing on every `keydown`.** The Enter that saved the form can
+  still be repeating as the notice opens, and a Shift on its way to
+  Shift+Tab is not yet a move anywhere.
+- **Keeping the hold for a key pressed inside the notice.** Focus already
+  holds it there; a second rule would say the same thing.
+
+## Consequences
+
+- A reader at the keyboard sees a saved notice leave three seconds after
+  their next key, wherever the mouse lies.
+- On a device that hovers and takes touch, a tap outside the notice lets
+  it go.
+- A press on the notice, or focus in it, keeps it, as a hover does.
+- While a notice is held where it opened, the document carries three
+  listeners in place of one; all are added outside Angular and none
+  outlives the notice.
+
+## Departures from the issue and the plan
+
+- **Focus was not in the plan.** The plan let any key release. Read
+  against a Tab onto the action, that is still so, and the `focusin`
+  takes the notice up; the two focus cases hold what was found.
+- **Two cases for the other hold.** The plan named one; a notice that
+  opened clear of the pointer and was entered later is held apart from
+  one entered while it was followed.
+
+## What the browser runs found
+
+Journey 204 of [e2e.md](../e2e.md) reads this.
+
+## Known gaps
+
+- **A mouse parked where notices open still holds each timed notice until
+  something is pressed or it moves.** That is by decision: 0257's hold
+  stands, and a reader who only watches sees the notice stay.
+- ***View* still stays three seconds.** 0222's gap stands: nothing
+  lengthens it.
+- **Not heard on a screen reader.**
+- **A finger's tap is not sent by the browser pane.** Its clicks arrive
+  as a mouse's, which moves first. The journey dispatches a touch-type
+  `pointerdown` in the page; a real tap is a device's to read.
+- **`:hover` and `(hover: hover)` are still stubbed in the specs**, as in
+  0257.

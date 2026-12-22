@@ -204,6 +204,11 @@ finger's tap was not read.
   reader who works by keyboard with the pointer resting at the foot of the
   page sees each one stay until the mouse is moved or another notice takes
   its place.
+  *Closed by
+  [0270](0270-a-press-elsewhere-or-a-key-lets-go-a-notice-held-where-it-opened.md):
+  a key, or a press outside the notice, lets it go, and it leaves after
+  its whole length. A mouse parked there with nothing pressed still holds
+  it, by decision.*
 - **`:hover` and `(hover: hover)` are stubbed in the specs.** The spec
   answers both by hand; what a real pointer and a real touch screen report
   is read only in journey 191.
