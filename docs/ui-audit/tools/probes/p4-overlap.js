@@ -2,12 +2,13 @@
  * P4, overlapping touch spans. P3's pressable area for every shown control
  * (box, Material's touch-target span and an `::after` that reaches past it,
  * each cut to the ancestors whose overflow clips it, and a form field's
- * wrapper for its text field, text area or select), then every pair of
+ * wrapper for its text field, text area or select, and a transaction row
+ * for its `.row-activate` button), then every pair of
  * controls whose areas meet, neither inside the other nor one the other's
  * label. A pair in two layers (an overlay pane over the page, or two panes)
  * is skipped, since the upper one takes every press there by design, and so
  * is a pair inside one form field (a field's own suffix button and its text
- * field). Each pair left is a fail, read with the overlap's size and the
+ * field), and a row's button with another control of its own row. Each pair left is a fail, read with the overlap's size and the
  * control `elementFromPoint` gives at the overlap's centre: the one a press
  * there reaches, the other being the one it misses, and with each control's
  * edges figure: how many of the four points 1px inside its area's edges, of
@@ -109,6 +110,7 @@
   const fieldWrapper = (el) => (el.matches(FIELD_CONTROLS)
     ? el.closest('.mat-mdc-form-field')?.querySelector('.mat-mdc-text-field-wrapper') ?? null
     : null);
+  const rowOf = (el) => (el.matches('.row-activate') ? el.closest('.transaction-row') : null);
   const layer = (n) => n.closest('.cdk-overlay-pane') ?? document.body;
   const field = (n) => n.closest('.mat-mdc-form-field');
   const labelled = (a, b) => [...(a.labels ?? [])].some((label) => label.contains(b))
@@ -136,11 +138,12 @@
     if (!el.checkVisibility({ visibilityProperty: true })) continue;
     const r = el.getBoundingClientRect();
     if (r.width <= 1 || r.height <= 1) continue;
-    const wrapper = fieldWrapper(el);
+    const row = fieldWrapper(el) ? null : rowOf(el);
+    const wrapper = fieldWrapper(el) ?? row;
     const area = join(join(join(box(r), touchSpans(el)), afterBox(el, r)), wrapper ? box(wrapper.getBoundingClientRect()) : null);
     const edge = edges(el, area, wrapper);
     if (edge.reached < edge.asked) shortEdges++;
-    targets.push({ el, area, edges: `${edge.reached}/${edge.asked}`, layer: layer(el), field: field(el) });
+    targets.push({ el, area, edges: `${edge.reached}/${edge.asked}`, layer: layer(el), field: field(el), row });
   }
 
   let pairs = 0;
@@ -150,6 +153,7 @@
       const b = targets[j];
       if (a.el.contains(b.el) || b.el.contains(a.el) || labelled(a.el, b.el)) continue;
       if (a.layer !== b.layer || (a.field && a.field === b.field)) continue;
+      if (a.row?.contains(b.el) || b.row?.contains(a.el)) continue;
       const overlap = {
         left: Math.max(a.area.left, b.area.left), top: Math.max(a.area.top, b.area.top),
         right: Math.min(a.area.right, b.area.right), bottom: Math.min(a.area.bottom, b.area.bottom),

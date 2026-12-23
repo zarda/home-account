@@ -338,6 +338,10 @@ what the paragraph above lists.
   [0151](0151-the-frozen-accessibility-findings-are-fixed-and-the-freezes-stay-empty.md)),
   so the pointer's target is the row and the button's box is the
   keyboard's.
+  *Closed by
+  [0276](0276-a-transaction-row-is-the-pointers-target-and-p3-reads-its-button-by-the-row.md),
+  by decision: the button is not grown, cases tap the 40px square round
+  it, and P3 and P4 read the button through its row.*
 - **The strip's height was not measured where the platform draws a classic
   scrollbar.** There the bar takes room inside the strip's box, and what
   is left for the chips was not read.

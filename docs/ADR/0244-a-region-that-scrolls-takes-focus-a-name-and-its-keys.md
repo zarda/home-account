@@ -1282,7 +1282,11 @@ The rest of that list stands.
     table 40px. That criterion too rests on readings taken out of view;
     Read in view on 2026-12-23: the page at 914 before and after End and
     Home at 320px and at 859 at 375px, and Right moving the table 40px.
-    ArrowUp and ArrowDown moved the page by 40px;
+    ArrowUp and ArrowDown moved the page by 40px.
+    *Corrected by
+    [0277](0277-the-vertical-arrows-on-a-region-that-scrolls-sideways-stay-the-browsers.md):
+    the earlier readings had Up and Down moving nothing; they move the
+    page, the vertical arrows being the browser's by decision;*
   - `:focus-visible` after a real key, and the outline as painted: the
     first read on both regions, the second seen in one shot, of the
     first dialog;

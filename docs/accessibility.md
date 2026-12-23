@@ -1368,6 +1368,18 @@ for assistive technology.
   listener, which leaves a click on one of the row's own controls, or on the
   strip's scrollbar, to that control. Escape anywhere in the row closes the
   drawer.
+- **The row is the pointer's target, and the button the keyboard's.** The
+  button is its one line, 24px tall at the default text size, which is
+  under the app's 40px floor for a target. It is not grown: a
+  `min-block-size` of 40px would add 16px to every row in every list, and
+  an `::after` spanning the 40px would reach over the maps link and the
+  strip's scroller, controls of their own. The 40px square round the
+  button lies inside the row, its top edge on the row's own, and a tap
+  anywhere in it opens the row, but for a point on the menu or the maps
+  link, which is that control's; a row that only shows opens nothing. The
+  audit's target probes read the button through its row accordingly
+  ([ADR 0276](ADR/0276-a-transaction-row-is-the-pointers-target-and-p3-reads-its-button-by-the-row.md),
+  [the harness's README](ui-audit/tools/README.md)).
 - **The strip is a Tab stop where it scrolls, and 24px tall there.** The
   second line, `.row-category`, carries `tabindex="0"` and a group's name
   only while it overflows. Its box was its one line, 21px at the default
@@ -2209,6 +2221,15 @@ containers
   End stay the browser's; a key from a control inside the host is that
   control's; Ctrl, Meta, Alt or Shift held makes the press another command;
   and the arrows, the page keys and Space are never taken.
+- **The vertical arrows on such a host move the page.** A host that
+  scrolls sideways only has nothing for ArrowUp or ArrowDown to scroll,
+  so the browser gives them to the page, as from any focused element:
+  on the Monthly Details table at 320px a real ArrowUp moves the shell's
+  scroller by 40px and ArrowDown brings it back. That is left to the
+  browser by decision. Taking the two would leave a keyboard reader on
+  the region unable to move the page a line
+  ([ADR 0277](ADR/0277-the-vertical-arrows-on-a-region-that-scrolls-sideways-stay-the-browsers.md),
+  [journey 174](e2e.md#174-monthly-details-keys)).
 
 **A confirm dialog's message is the first use.** `ConfirmDialogComponent`,
 which 28 calls open, holds its message in `mat-dialog-content`, with the
@@ -4519,6 +4540,27 @@ so 11 are left, four of them drag states.
   recent row's scrolling strip 24px tall or more on the dashboard held to a
   375px window's 343px column, its phone rules laid on and its words
   English*.
+- A row's tap square
+  ([ADR 0276](ADR/0276-a-transaction-row-is-the-pointers-target-and-p3-reads-its-button-by-the-row.md)).
+  `transaction-row.component.spec.ts`, under *TransactionRowComponent's
+  tap square*, five cases that click what the browser paints on top at a
+  point, four of them at each of the nine points of the 40px square round
+  the button, the top three 1px inside it, and one at the maps link's
+  centre: *opens the row once from a tap at
+  each of the nine points of the 40px square round its button*; *does so
+  on a row whose strip scrolls, the points that fall on the strip
+  included*; *does so beside a projected menu, and leaves a tap on the
+  menu to the menu*; *leaves a tap on the maps link to the link*; and
+  *opens nothing from any of the nine points on a row that only shows*.
+  `audit-probes.spec.ts`, under *on a transaction row, whose host takes
+  the press its button's 24px line does not*, holds the two probes to
+  it, four cases. On the emulators, `app.smoke.spec.ts`: *opens a recent
+  row from a tap at each corner of the 40px square round its 24px button,
+  on the dashboard held to a 375px window's 343px column*. The vertical
+  arrows on a sideways region gained no case: *takes no other key: the
+  arrows, the page keys and Space stay the browser's*, in
+  `scroll-region.directive.spec.ts`, already holds them
+  ([ADR 0277](ADR/0277-the-vertical-arrows-on-a-region-that-scrolls-sideways-stay-the-browsers.md)).
 - A page's states: `load-failed.component.spec.ts` (the alert, the
   description, the labels); `failed-reads.spec.ts` (where focus lands
   after each *Retry*, on Reports' Analysis tab on its table's button, on
@@ -5077,6 +5119,10 @@ and opened at the window's corner
   279 by 24 on the recent rows: at WCAG's 24 and under the app's 40px
   floor. A press anywhere on the row opens it (*A transaction row is a
   button beside its controls*), so the button's box is the keyboard's.
+  That is now the decision, held by cases that tap the 40px square round
+  the button, and the probes read the button through its row
+  ([ADR 0276](ADR/0276-a-transaction-row-is-the-pointers-target-and-p3-reads-its-button-by-the-row.md)).
+  A keyboard's target is still the 24px line.
   The strip's height where a platform draws a classic scrollbar inside it
   was not measured. On the emulators one case holds both targets on a
   dashboard stood up at a phone's column by hand (`app.smoke.spec.ts`).

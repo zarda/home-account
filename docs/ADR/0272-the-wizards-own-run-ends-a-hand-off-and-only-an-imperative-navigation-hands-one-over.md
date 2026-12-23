@@ -94,6 +94,11 @@ entry's other keys. `endHandOff` then sets:
 | `resultDoor` | `'camera'`, the field's first value |
 | `recordReached`, `reviewConsumed` | `false` |
 
+*Amended by
+[0274](0274-an-import-that-never-started-gives-the-entry-back-what-it-held-and-scans-over-the-wizards-own-rows-are-kept-together.md):
+`reviewConsumed` is removed, and `endHandOff` empties `keptForReload`,
+what a reload may offer, in its place.*
+
 `'wizard'` is not written to `resultDoor` here. That value stays
 `joinHandOff`'s alone, since `keepForReload` reads it to know the held
 rows are ones the wizard read itself. A confirm with no hand-off held
@@ -337,6 +342,16 @@ moving by one was not read. Not read: what the paragraph above lists.
   leave only the later scan in the entry. A hand-off that waits leaves
   only the arrived result in the entry until the join runs. The form's
   own scan, which needs a model's read, was not made.
+  *The two-scans line is closed, and the waiting line accepted, by
+  [0274](0274-an-import-that-never-started-gives-the-entry-back-what-it-held-and-scans-over-the-wizards-own-rows-are-kept-together.md).*
+- **A confirm that never started, after the wizard read its own files and
+  a scan joined them, put the whole joined review back into the entry**,
+  the wizard's rows included, where the join had kept the scan alone. Not
+  listed when this record was written; #685 lists it.
+  *Closed by
+  [0274](0274-an-import-that-never-started-gives-the-entry-back-what-it-held-and-scans-over-the-wizards-own-rows-are-kept-together.md):
+  the wizard holds what a reload may offer, and a write that never
+  started puts that value back, the scan alone.*
 - **A true Back between two entries is held by no case**, only by the
   trigger a double names. Journey 207 is its one reading.
 - **A history entry whose state holds a photo came back empty on a

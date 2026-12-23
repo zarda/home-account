@@ -170,6 +170,51 @@ class ChipHost {
   readonly width = signal(360);
 }
 
+/**
+ * A transaction row's shape, by its classes alone: a row whose host takes
+ * a press anywhere on it, its first line a button 24px tall, a strip below
+ * that is a Tab stop, and a menu in its corner.
+ */
+@Component({
+  template: `
+    <div class="probe-stage">
+      <div class="transaction-row" id="probe-row">
+        <button class="plain" id="probe-row-menu" type="button" aria-label="More actions"></button>
+        <button class="plain row-activate" id="probe-row-button" type="button" aria-label="Weekly shop"></button>
+        <span id="probe-row-strip" role="group" aria-label="Details" tabindex="0"></span>
+      </div>
+    </div>
+  `,
+  styles: `${FIXTURE_STYLES}
+    #probe-row {
+      position: relative;
+      flex: none;
+      box-sizing: border-box;
+      width: 300px;
+      height: 80px;
+      padding: 8px;
+    }
+    #probe-row-button {
+      width: 284px;
+      height: 24px;
+    }
+    #probe-row-strip {
+      display: block;
+      width: 200px;
+      height: 24px;
+      margin-top: 2px;
+    }
+    .probe-stage #probe-row-menu {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 40px;
+      height: 40px;
+    }
+  `,
+})
+class RowHost {}
+
 describe('the audit probes P3 and P4 over an ::after', () => {
   describe('on plain buttons', () => {
     let fixture: ComponentFixture<PlainHost>;
@@ -271,6 +316,52 @@ describe('the audit probes P3 and P4 over an ::after', () => {
       expect(reading['first']).withContext('P4’s area for the remove button against P3’s').toBe(area);
       expect(sides(reading['first']).width).toBeGreaterThanOrEqual(40);
       expect(sides(reading['first']).height).toBeGreaterThanOrEqual(40);
+    });
+  });
+
+  describe("on a transaction row, whose host takes the press its button's 24px line does not", () => {
+    let fixture: ComponentFixture<RowHost>;
+
+    beforeEach(() => {
+      fixture = TestBed.createComponent(RowHost);
+      fixture.detectChanges();
+    });
+
+    it("P3 reads the row's button by its row, and so under no floor, with a note that says so", () => {
+      const row = rowFor(run(p3Source), '#probe-row-button');
+      const reading = readingOf(row);
+      expect(reading['box']).withContext("the button's own box").toBe('284×24');
+      expect(reading['area']).withContext('the area a press can land in is the row').toBe('300×80');
+      expect(reading['under']).withContext('no floor is missed').toBeNull();
+      expect(reading['note']).toBe('box under the floor; its row takes the press');
+      expect(reading['takenBy']).withContext("the row's own strip and menu are counted apart, as a field's suffix is").toEqual([]);
+      expect(row?.verdict).toBe('info');
+    });
+
+    it("P3 still reads the row's strip on its own, under the 40px floor", () => {
+      const row = rowFor(run(p3Source), '#probe-row-strip');
+      expect(readingOf(row)['under']).toBe(40);
+      expect(row?.verdict).toBe('fail');
+    });
+
+    it("P4 pairs the row's button with nothing inside its own row", () => {
+      const pairs = run(p4Source).filter(row => row.selector.includes('#probe-row-button'));
+      expect(pairs.map(row => row.selector)).toEqual([]);
+    });
+
+    it('P4 still pairs it with a control from outside standing over the row, by the area P3 read', () => {
+      const box = document.getElementById('probe-row')!.getBoundingClientRect();
+      const over = document.createElement('button');
+      over.id = 'probe-row-over';
+      over.type = 'button';
+      over.setAttribute('aria-label', 'Over');
+      over.style.cssText = `position: fixed; left: ${box.left + 20}px; top: ${box.bottom - 12}px; `
+        + 'width: 40px; height: 40px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0;';
+      document.querySelector('.probe-stage')?.append(over);
+
+      const row = rowFor(run(p4Source), '#probe-row-button | #probe-row-over');
+      expect(row).withContext("the pair a control over the row's foot makes with the row").toBeDefined();
+      expect(readingOf(row)['first']).toBe(readingOf(rowFor(run(p3Source), '#probe-row-button'))['area']);
     });
   });
 

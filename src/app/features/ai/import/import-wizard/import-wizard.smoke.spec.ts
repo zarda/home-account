@@ -32,6 +32,7 @@ import {
   getDoc,
   getDocs,
   setDoc,
+  terminate,
   Timestamp,
   Firestore
 } from '@angular/fire/firestore';
@@ -4677,6 +4678,153 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       harness.fixture.destroy();
       await new Promise(resolve => setTimeout(resolve, 300));
       document.querySelector('.cdk-overlay-container')?.remove();
+    },
+    30000
+  );
+
+  it(
+    "an import a shut client never starts, after a scan joined the rows of a CSV, gives the entry back the scan alone, and a wizard built on that entry offers no CSV row",
+    async () => {
+      const lone = initializeApp(
+        {
+          apiKey: 'fake-api-key',
+          projectId: 'demo-home-account',
+          storageBucket: 'demo-home-account.appspot.com'
+        },
+        `wizard-shut-${Date.now()}`
+      );
+      try {
+        const loneAuth = getAuth(lone);
+        connectAuthEmulator(loneAuth, 'http://127.0.0.1:9099', { disableWarnings: true });
+        const loneFirestore = getFirestore(lone);
+        connectFirestoreEmulator(loneFirestore, '127.0.0.1', 8080);
+        const loneStorage = getStorage(lone);
+        connectStorageEmulator(loneStorage, '127.0.0.1', 9199);
+        const loneUid = (await signInAnonymously(loneAuth)).user.uid;
+        mockAuth.setMockUser(createMockUser(loneUid));
+        TestBed.overrideProvider(Firestore, { useValue: loneFirestore });
+        TestBed.overrideProvider(Auth, { useValue: loneAuth });
+        TestBed.overrideProvider(Storage, { useValue: loneStorage });
+
+        stubReceiptSeams();
+        (TestBed.inject(CloudLLMProviderService) as jasmine.SpyObj<CloudLLMProviderService>)
+          .hasAnyCloudProvider.and.returnValue(false);
+        history.replaceState({}, '');
+
+        const scan: ImportResult = {
+          source: 'image',
+          fileType: 'receipt_image',
+          fileName: 'joined-scan.png',
+          fileSize: 3,
+          confidence: 0.9,
+          warnings: [],
+          duplicates: [],
+          sourceFiles: [new File([new Uint8Array([1, 2, 3])], 'joined-scan.png', { type: 'image/png' })],
+          transactions: [
+            {
+              id: 'import_1',
+              description: 'Smoke joined receipt',
+              amount: 12.5,
+              currency: 'USD',
+              date: new Date(),
+              type: 'expense',
+              suggestedCategoryId: 'other_expense',
+              categoryConfidence: 0.9,
+              isDuplicate: false,
+              selected: true,
+              imageMetadata: { imageIndex: 0, imageId: 'image_0', confidenceScore: 0.9, receiptId: 0 }
+            }
+          ],
+          multiImageMetadata: { totalImages: 1 }
+        };
+        const csv = new File(
+          [
+            'Date,Description,Amount,Type\n' +
+              '2026-10-30,Smoke never started row one,4322,expense\n' +
+              '2026-10-31,Smoke never started row two,8766,expense\n'
+          ],
+          'smoke-never-started.csv',
+          { type: 'text/csv' }
+        );
+
+        const router = TestBed.inject(Router);
+        router.resetConfig([{ path: 'import/file', component: ImportWizardComponent }]);
+        const harness = await RouterTestingHarness.create();
+        const held = (): string[] =>
+          ((harness.routeDebugElement?.componentInstance as ImportWizardComponent | undefined)
+            ?.extractedTransactions() ?? []).map(row => row.description);
+        const settle = async (label: string, predicate: () => boolean): Promise<void> => {
+          const deadline = Date.now() + 10000;
+          while (!predicate()) {
+            if (Date.now() > deadline) {
+              throw new Error(`the wizard never reached: ${label}; it holds ${JSON.stringify(held())}`);
+            }
+            await new Promise(resolve => setTimeout(resolve, 50));
+            harness.detectChanges();
+          }
+          harness.detectChanges();
+        };
+        const entry = (): { importResult?: ImportResult; door?: string; multiImage?: boolean } =>
+          history.state as { importResult?: ImportResult; door?: string; multiImage?: boolean };
+
+        await harness.navigateByUrl('/import/file');
+        const wizard: ImportWizardComponent = harness.routeDebugElement?.componentInstance;
+        expect(wizard).toEqual(jasmine.any(ImportWizardComponent));
+        wizard.onFilesSelected([csv]);
+        await wizard.processFiles();
+        await settle("the CSV's two rows", () => held().length === 2);
+        wizard.stepper.selectedIndex = 2;
+        harness.detectChanges();
+
+        expect(
+          await router.navigate(['/import/file'], {
+            onSameUrlNavigation: 'reload',
+            state: { importResult: scan, fromCamera: true, door: 'form', multiImage: false }
+          })
+        )
+          .withContext('the navigation to the page already shown runs')
+          .toBeTrue();
+        await settle('the scan beside the CSV', () => held().length === 3);
+
+        const confirm = spyOn(TestBed.inject(AIImportService), 'confirmImport').and.callThrough();
+        await terminate(loneFirestore);
+        await wizard.confirmImport();
+        harness.detectChanges();
+
+        const rejection = await (confirm.calls.mostRecent().returnValue as Promise<unknown>)
+          .then(() => undefined, (error: Error) => error);
+        expect(rejection?.message)
+          .withContext("the real service's answer from a client that takes no call")
+          .toBe(IMPORT_NOT_STARTED);
+        expect(wizard.isImporting()).toBeFalse();
+        expect(held().sort())
+          .withContext('the review is whole, for a second try')
+          .toEqual(['Smoke joined receipt', 'Smoke never started row one', 'Smoke never started row two']);
+        expect(entry().importResult?.transactions.map(row => row.description))
+          .withContext('what a reload may offer: the scan, and no row of the CSV')
+          .toEqual(['Smoke joined receipt']);
+        expect(entry().importResult?.fileName).toBe('joined-scan.png');
+        expect(entry().importResult?.sourceFiles?.map(file => file.name)).toEqual(['joined-scan.png']);
+        expect([entry().door, entry().multiImage]).toEqual(['form', false]);
+
+        TestBed.inject(MatSnackBar).dismiss();
+        harness.fixture.destroy();
+        const reloaded = TestBed.createComponent(ImportWizardComponent);
+        reloaded.detectChanges();
+        await until(reloaded, () => reloaded.componentInstance.extractedTransactions().length > 0);
+        expect(reloaded.componentInstance.extractedTransactions().map(row => row.description))
+          .withContext('a wizard built on that entry')
+          .toEqual(['Smoke joined receipt']);
+
+        TestBed.inject(MatSnackBar).dismiss();
+        history.replaceState({}, '');
+        reloaded.destroy();
+        await new Promise(resolve => setTimeout(resolve, 300));
+        document.querySelector('.cdk-overlay-container')?.remove();
+      } finally {
+        history.replaceState({}, '');
+        await deleteApp(lone).catch(() => undefined);
+      }
     },
     30000
   );

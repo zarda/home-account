@@ -173,10 +173,18 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   private recordReached = false;
   /**
-   * The handed-over review is out of the history entry (`consumeHandedOverReview`)
-   * and has not gone back (`restoreHandedOverReview`).
+   * What a reload of this entry may offer: the handed-over results none of
+   * whose rows can have been written, with the door and the photo count the
+   * entry carries beside them. A first hand-off as it arrived; then whatever
+   * `keepForReload` last decided; nothing once a round reached the record or
+   * the hand-off is over. The entry is written from this and never read back
+   * for it: a door's navigation to the page already shown replaces the
+   * entry's state, so an earlier scan is gone from it before the next joins,
+   * and a browser may refuse any write. A write that never started puts this
+   * back (`restoreHandedOverReview`), which is not always the review on the
+   * step: over rows the wizard read itself it is the scans alone.
    */
-  private reviewConsumed = false;
+  private keptForReload: HandOff | null = null;
   /**
    * The navigation whose hand-off this wizard has already taken, by its id:
    * the one that built the wizard, whose review `ngOnInit` reads from the
@@ -639,6 +647,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     this.resultDoor = handOff.door ?? 'camera';
     this.isMultiImage = handOff.multiImage ?? false;
     this.cameraImportResult = result;
+    this.keptForReload = handOff;
     this.processedBatches = [{
       source: result.source,
       fileType: result.fileType,
@@ -744,7 +753,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     this.multiImageMetadata.set(null);
     this.resultDoor = 'camera';
     this.recordReached = false;
-    this.reviewConsumed = false;
+    this.keptForReload = null;
   }
 
   /**
@@ -828,29 +837,91 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /**
-   * What a reload of this entry restores after a join: both scans, as the
-   * review stood when the second joined. Once part of the review may have
-   * been written (a round reached the record, or the review is out of the
-   * entry for a write), only the arrived result goes in, as its door handed
-   * it over, so nothing already imported is offered again. The arrived
-   * result goes in alone as well when the held side is one the wizard read
-   * itself (`resultDoor` is `'wizard'` only then, `joinHandOff` being the one
-   * place that sets it): a reload restores an entry as one batch of receipt
-   * rows, which rows read from a CSV are not, and a wizard's own rows are
-   * never restored by a reload anyway. A browser that refuses the write
-   * leaves the entry as the navigation left it.
+   * What a reload of this entry restores after a join.
+   *
+   * A review that came through a door, no round of it having reached the
+   * record: both scans, as the review stood when the second joined.
+   *
+   * Otherwise the entry cannot hold the whole review. The held side is one
+   * the wizard read itself (`resultDoor` is `'wizard'` only then,
+   * `joinHandOff` being the one place that sets it), and a reload restores an
+   * entry as one batch of receipt rows, which rows read from a CSV are not;
+   * or a round reached the record, and the review still holds rows that may
+   * have landed. Then the entry holds the arrived results alone, as their
+   * doors handed them over and joined in the order they came, under the
+   * first one's door: the one already kept with this one, or this one when
+   * none is kept. So two scans over a CSV are both restored, and nothing
+   * already imported is offered again.
+   *
+   * A browser that refuses the write leaves the entry as the navigation left
+   * it; what was to be written is still held, for a later putting back.
    */
   private keepForReload(handOff: HandOff): void {
-    const arrivedAlone = this.recordReached || this.reviewConsumed || this.resultDoor === 'wizard';
+    const wholeReview = !this.recordReached && this.resultDoor !== 'wizard';
+    const earlier = this.keptForReload;
+    if (wholeReview) {
+      this.keptForReload = { importResult: this.cameraImportResult!, door: this.resultDoor, multiImage: this.isMultiImage };
+    } else if (!earlier) {
+      this.keptForReload = {
+        importResult: handOff.importResult,
+        door: handOff.door ?? 'camera',
+        multiImage: handOff.multiImage ?? false,
+      };
+    } else {
+      const importResult = this.arrivalsJoined(earlier.importResult, handOff.importResult);
+      this.keptForReload = {
+        importResult,
+        door: earlier.door ?? 'camera',
+        multiImage: (importResult.multiImageMetadata?.totalImages ?? 0) > 1,
+      };
+    }
+    this.writeKeptForReload();
+  }
+
+  /**
+   * Two results as their doors handed them over, as one a reload can open:
+   * joined as a review joins them, either side's warnings allowed to be
+   * missing, and then given the pass for a row that repeats another of the
+   * batch, which the review on the step gets from its own re-check, so one
+   * receipt scanned twice is not offered ticked twice.
+   */
+  private arrivalsJoined(earlier: ImportResult, arrived: ImportResult): ImportResult {
+    const joined = joinImportResults(
+      { ...earlier, warnings: earlier.warnings ?? [] },
+      { ...arrived, warnings: arrived.warnings ?? [] }
+    );
+    const repeats = this.duplicateService.findWithinBatchDuplicates(joined.transactions, joined.duplicates);
+    if (repeats.length === 0) return joined;
+    const flagged = new Set(repeats.map(check => check.transactionId));
+    return {
+      ...joined,
+      duplicates: [...joined.duplicates, ...repeats],
+      transactions: joined.transactions.map(row =>
+        flagged.has(row.id) ? { ...row, isDuplicate: true, duplicateOf: undefined, selected: false } : row
+      ),
+    };
+  }
+
+  /**
+   * Writes what a reload may offer into the current entry, beside the
+   * entry's other keys, and says whether the browser took it. The door and
+   * the photo count go in only where they are known: a first hand-off's
+   * entry keeps the keys its door gave it.
+   */
+  private writeKeptForReload(): boolean {
+    const kept = this.keptForReload;
+    if (!kept) return false;
     try {
       history.replaceState({
         ...(history.state ?? {}),
-        importResult: arrivedAlone ? handOff.importResult : this.cameraImportResult,
+        importResult: kept.importResult,
         fromCamera: true,
-        door: arrivedAlone ? handOff.door ?? 'camera' : this.resultDoor,
-        multiImage: arrivedAlone ? handOff.multiImage ?? false : this.isMultiImage,
+        ...(kept.door !== undefined ? { door: kept.door } : {}),
+        ...(kept.multiImage !== undefined ? { multiImage: kept.multiImage } : {}),
       }, '');
+      return true;
     } catch {
+      return false;
     }
   }
 
@@ -1401,7 +1472,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
         this.sourceImageFiles(),
         provenance
       );
-      this.recordReached = true;
+      this.reachRecord();
 
       if (this.processedBatches.some(b => b.fileType === 'receipt_image')) {
         try {
@@ -1465,7 +1536,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       this.leaveForTransactions();
     } catch (error) {
       const notStarted = error instanceof Error && error.message === IMPORT_NOT_STARTED;
-      if (!notStarted) this.recordReached = true;
+      if (!notStarted) this.reachRecord();
       if (error instanceof Error && error.message === IMPORT_READBACK_FAILED) {
         this.notifications.info(this.t('import.importSavedHistoryUnavailable'));
         this.leaveForTransactions();
@@ -1520,7 +1591,6 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   private consumeHandedOverReview(): void {
     if (!this.fromCamera) return;
-    this.reviewConsumed = true;
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- _consumed only names the review the rest leaves out
     const { importResult: _consumed, ...rest } = (history.state ?? {}) as Record<string, unknown>;
     try {
@@ -1530,23 +1600,32 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /**
-   * Put a handed-over review back into the wizard's history entry after a
-   * write that never started, when no earlier round of this wizard reached
-   * the record: nothing was written, so a reload may offer the review again,
-   * as it did before Import was pressed. Once a round has reached the record,
-   * as a partial import does, the handoff still holds rows that may have
-   * landed, so a later refusal puts nothing back. Every other ending leaves
-   * it consumed. A wizard torn down during the write puts nothing back, since
-   * the current entry is then another page's; and a browser that refuses the
-   * write leaves the entry as it is, the way the consume does.
+   * A round reached the history record, so rows of the review may have
+   * landed: nothing held for a reload may be offered again, and from here a
+   * scan that joins is kept apart from the review (`keepForReload`).
+   */
+  private reachRecord(): void {
+    this.recordReached = true;
+    this.keptForReload = null;
+  }
+
+  /**
+   * After a write that never started, put back into the wizard's history
+   * entry what a reload may offer (`keptForReload`): nothing was written, so
+   * a reload may offer it again, as it did before Import was pressed. That
+   * is the handed-over review, or, over rows the wizard read itself, the
+   * scans that joined them and not the review on the step (#685). Once a
+   * round has reached the record nothing is held, so a later refusal puts
+   * nothing back, unless a scan has joined since, which then goes back
+   * alone. Every other ending leaves the entry consumed. A wizard torn down
+   * during the write puts nothing back, since the current entry is then
+   * another page's; and a browser that refuses the write leaves the entry as
+   * it is, the way the consume does, with the value still held for the next
+   * putting back.
    */
   private restoreHandedOverReview(): void {
-    if (!this.fromCamera || !this.cameraImportResult || this.destroyRef.destroyed || this.recordReached) return;
-    try {
-      history.replaceState({ ...(history.state ?? {}), importResult: this.cameraImportResult }, '');
-      this.reviewConsumed = false;
-    } catch {
-    }
+    if (!this.fromCamera || this.destroyRef.destroyed) return;
+    this.writeKeptForReload();
   }
 
   /**

@@ -441,6 +441,14 @@ own `imageMetadata`:
   the hand-off is over, and the photos, the name, the size, the
   diagnostics and the door are the run's
   ([ADR 0272](ADR/0272-the-wizards-own-run-ends-a-hand-off-and-only-an-imperative-navigation-hands-one-over.md)).
+  What a confirm passes is the review in memory, whatever the history
+  entry holds. After a scan joins rows the wizard read itself the entry
+  holds that scan alone, after two or more such scans the scans together,
+  and after an import that never started the same again; a reload
+  restores scans as handed over and never the wizard's own rows. The
+  review on the step is untouched by any of it, so a second *Import*
+  after one that never started passes every row, with the scans' photos
+  ([ADR 0274](ADR/0274-an-import-that-never-started-gives-the-entry-back-what-it-held-and-scans-over-the-wizards-own-rows-are-kept-together.md)).
 
 **The order the photos are read in is the upload area's.** The upload area
 lists the photos together above every other file, each kind in the order it

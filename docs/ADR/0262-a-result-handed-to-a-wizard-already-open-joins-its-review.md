@@ -364,6 +364,20 @@ rule forbids.
   only the later scan in the history entry.** Each join writes its arrived
   result alone there, so a reload offers the last scan and neither the
   wizard's own rows nor the scan before.
+  *Closed by
+  [0274](0274-an-import-that-never-started-gives-the-entry-back-what-it-held-and-scans-over-the-wizards-own-rows-are-kept-together.md):
+  the wizard holds what a reload may offer and joins each arrived scan to
+  it, so the entry holds the scans together, under the first one's door,
+  and a reload offers them all. The wizard's own rows are still not
+  restored.*
+- **A hand-off that waits leaves only the arrived result in the entry
+  until the join runs.** Not listed when this record was written; #680
+  lists it.
+  *Accepted by
+  [0274](0274-an-import-that-never-started-gives-the-entry-back-what-it-held-and-scans-over-the-wizards-own-rows-are-kept-together.md),
+  wait by wait: during a run, a confirm or a share's drain the entry had
+  nothing else to lose; while a first review settles it holds the arrival
+  alone for one task.*
 - **The form's unsaved-change check is unchanged.**
 - **A joined scan cannot be taken out again as one**, only row by row.
 - **Journey 195 is diagnostic-grade**, and the form's door was read by

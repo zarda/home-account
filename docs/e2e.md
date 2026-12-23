@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 208.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 212.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -110,11 +110,14 @@ household it led to left again, one row's description edited and put
 back, two transactions added and deleted, and the language switched and
 put back; and, for journeys 206 to 208, two rows imported from a CSV
 through the wizard, and eight reviews handed to the wizard and never
-imported.
+imported; and, for journeys 209 to 212, two CSVs read by the wizard and
+four reviews handed to it, none imported, the origin's Firestore
+database deleted in the browser, the language switched and put back, and
+one row's description edited and put back.
 None of them
 calls a function but journey 130, whose second half starts the functions
 emulator for the two receipt triggers it drives; and only 82, 89, 101, 103,
-121, 124, 125, 127, 132, 168, 182, 185, 197, 200, 201, 202 and 203 open a household page: 82, 101 and 121 to read a
+121, 124, 125, 127, 132, 168, 182, 185, 197, 200, 201, 202, 203, 208, 211 and 212 open a household page: 82, 101 and 121 to read a
 dialog they cancel, 89 to read
 the copy of a posting journey 90 shared, 103 to read how a member with no
 name is listed, where the page's own load rewrites that member's document,
@@ -125,7 +128,9 @@ read its switcher's width, 182 to read it on a client that shut down,
 its glyphs at *Extra large*, 201 to rename a budget and cancel its delete,
 202 to read it with its memberships read failed, 203 to read it with
 that read refused, to join and leave a second household, and to sign out
-from it, and 208 to read its targets at four widths.
+from it, 208 to read its targets at four widths, 211 to read the line
+under its title with its memberships read failed, and 212 to read its
+rows, which carry no button.
 
 **The iPhone simulator: device journeys D1 to D6.** The same two back ends,
 driven from an iPhone 17 simulator on iOS 26.2 rather than a desktop
@@ -779,7 +784,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 208 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 212 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -850,6 +855,14 @@ their record *journey-206.csv* in the emulator; the two-row review it
 hands over twice is never imported. Journey 207 hands six one-row
 reviews to the wizard and imports none. Journey 208 writes nothing: its
 text size is a variable set on the page and gone with the next load.
+Journeys 209 and 210 each read a two-row CSV in the wizard and hand it
+one review and three, and import nothing. Journey 211 deletes the
+origin's Firestore database in the browser, and switches Alex's language
+through the account's own preference and puts English back. Journey 212
+writes nothing: its one *Edit Transaction* is cancelled. The focus hunt
+read in their session saves the seed's *Airport transfer*, its
+description one character longer and back; the row was saved eleven
+times in all and ends on the seed's words.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -1517,6 +1530,59 @@ dashboard, `/transactions` and the household overview (208). Journey 206
 needs a two-row CSV beside the other [fixtures](#fixtures). Journey 204
 was read a second time, after the service was changed over what its
 first reading found.
+
+Journeys 209 to 212 run in the same kind of session, on both seeds, as
+Alex alone, and call no function. They read
+[ADR 0274](ADR/0274-an-import-that-never-started-gives-the-entry-back-what-it-held-and-scans-over-the-wizards-own-rows-are-kept-together.md)
+to
+[ADR 0276](ADR/0276-a-transaction-row-is-the-pointers-target-and-p3-reads-its-button-by-the-row.md):
+the history entry after an import that never started (209), scans kept
+together over a CSV (210), the unavailable household's subtitle (211),
+and the square round a row's button (212). Journeys 209 and 210 each
+need a two-row CSV, given in the journey. Their reading of 2026-12-23,
+on the tree at `abb450a5`, was taken with the window reported off screen
+for the whole of it, though the pane was shown
+([In a hidden pane](#in-a-hidden-pane)); the reading in view is owed.
+
+That session also read three things again. **Journey 174's step 3** was
+pressed again by real keys, and its paragraph is under that journey
+([ADR 0277](ADR/0277-the-vertical-arrows-on-a-region-that-scrolls-sideways-stay-the-browsers.md)).
+The other steps the reading in view of the same day found stale, 173's
+step 4, 176's steps 3 and 5, 178's steps 1, 2 and 4, and those of 198
+and 199, were re-worded from that reading and not read again: this
+branch touches none of their surfaces.
+
+**The saves that dropped focus.** The reading in view had focus fall to
+`body` in 2 of 7 saves at 596px, the form opened by a click on a phone
+row; #685 lists it as not reproduced on demand. At 596 by 800 on
+`/transactions?showAll=true`, the form was opened by a real click on the
+phone row *Airport transfer*, the description changed by one character
+and *Save Changes* pressed by a real click, nine times. Focus stood on
+the row's `button.row-head.row-activate` after each save, and never on
+`body`. Twenty saves were planned and nine made, and the pane was out of
+view, 0 to 1 frames at each reading, where the two falls had been seen
+in view. So it is not reproduced, and the line stays open in #685.
+
+**A build of `main` beside the branch.** A build of `origin/main` at
+`2590b20d` was served on the same port under the same session, at 1024
+by 768 in light, and a signature taken of fourteen routes on each build:
+`/dashboard`, `/transactions`, `/budgets`, `/budgets?tab=goals`,
+`/reports`, `/reports?tab=monthly`, `/household`, `/data`, `/settings`,
+`/ai`, `/about`, `/search-history`, `/import/file` and
+`/import/history`. The signature is every button, link, card, stat card,
+toggle, tab and progress bar in the page, by its tag, classes, size,
+border width and radius, and a button's words, with the page's height,
+title and subtitle: 399 items, none differing. The comparisons #685
+lists as unread, journey 175's step 8, journey 180's step 3 and journey
+200, were each posed against the `main` of its own branch, which merged
+long ago; they cannot be made again as posed, and this is the one that
+can.
+
+No defect that needed a change to the app was met in the browser. Two
+probe readings were written down for a follow-up: P3 reading a row under
+the fixed bottom bar as covered by the bar's controls, and P3 reading a
+control partly scrolled out of a strip by its whole box
+([journey 212](#212-the-rows-tap-square)).
 
 Journey 203 rests on the seed's invite to *Trip fund* for its step 8 and
 spends it, so a second run of that step follows a second run of the
@@ -2772,7 +2838,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 208 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 212 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -2894,7 +2960,7 @@ trigger on an empty mail host (check 2).
    emulator tokens. [The harness README](ui-audit/tools/README.md) lists
    what it seeds.
 
-   For journeys 125 to 132, 158 to 186 and 197 to 208, and for D3, the audit's seed
+   For journeys 125 to 132, 158 to 186 and 197 to 212, and for D3, the audit's seed
    follows, with the same file:
 
    ```bash
@@ -2910,7 +2976,7 @@ trigger on an empty mail host (check 2).
    `robin`. Its two feedback entries are what the feedback trigger runs on
    wherever the functions emulator runs (check 2).
 
-   For journeys 166 to 186 and 197 to 208 the audit's seed takes one flag after
+   For journeys 166 to 186 and 197 to 212 the audit's seed takes one flag after
    the file:
 
    ```bash
@@ -3110,6 +3176,14 @@ when a frame comes, a hide run from a frame callback or a delay timed in the
 page, stays diagnostic-grade, since those frames are the pane's throttled
 ones and not a screen's. A record says which of the two each reading is:
 *layout-grade* is no grade here.
+
+**A good probe after a screenshot does not show the window in view.** On
+2026-12-23, in the run of journeys 209 to 212, the frame probe, the
+`requestAnimationFrame` ticks counted in 400 ms, read 24 or 25 for a
+while after each screenshot, and 0 to 2 after a navigation or an action,
+while the window was reported off screen throughout. So a probe
+taken after a shot says nothing of the venue; take it again after the
+action a reading rests on.
 
 The last line is for an open dialog. A dialog is a view tree of its own,
 attached to the application beside the page's, so the page's flush never
@@ -3705,6 +3779,10 @@ here. Both are gitignored.
 | 206 | A run after a hand-off (emulators; the hand-off diagnostic-grade) | A CSV read after a handed-over scan confirmed under its own name; no photo count; the review gone from the entry at *Process*; a Back and a reload offering nothing | in-pane only |
 | 207 | A Back between two import entries (emulators; diagnostic-grade) | A review joined once by the hand-off; a Forward's `popstate` carrying it joined to nothing; a new wizard and a reload reading the entry once | in-pane only |
 | 208 | The dashboard's targets (emulators; the text size set diagnostic-grade) | P3 and P4 at four widths and two text sizes on three pages; the scrolling strips 24px, the quick ranges 40px; what is still under 40px and each pair P4 lists | in-pane only |
+| 209 | A reload after an import that never started (emulators; diagnostic-grade) | A CSV read, a scan joined, an *Import* made to reject as never started: the notice, the review still whole, the entry given back the scan alone; a reload opening on the scan's row and no CSV row; a Back offering nothing | in-pane only |
+| 210 | Two scans over a CSV (emulators; the hand-offs diagnostic-grade) | Three scans joined in turn over a CSV's rows, the entry holding them together under the first one's door; a reload opening on the scans' rows as one review, with no notice | in-pane only |
+| 211 | The unavailable household's subtitle (emulators; the refusal diagnostic-grade) | The general line under the title after a real client shutdown and under a refusal, in three languages; *Reload page* and *Retry* bringing the member's line back | in-pane only |
+| 212 | The row's tap square (emulators; the text size and the handler diagnostic-grade) | The four corners of the 40px square round a row's button opening that row, on the dashboard at three widths and on `/transactions` at two, at two text sizes each; P3 listing no row button under a floor; real clicks on one row | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -20095,10 +20173,13 @@ reading read steps 1 to 4 again and agrees with the first, but for step
    Page Down and the arrows at the end move nothing. Tab onto *Cancel* and
    Enter: no dialog and no progress bar, focus back on *Delete Account*,
    the page still `/data` and still signed in.
-4. **At 375 by 667.** Both dialogs again, each cancelled. **Pass:** both
-   fit, 280 of 280px in a pane of 375 by 580 and 340 of 340px in one of 375
-   by 592; neither content carries a `tabindex`, a role or a name; axe's
-   rule is clean, with no node to judge; and first focus lands as at
+4. **At 375 by 667.** Both dialogs again, each cancelled. **Pass:**
+   *Export a backup first?* fits, 280 of 280px in a pane of 375 by 572;
+   its content carries no `tabindex`, role or name, and axe's rule is
+   clean, with no node to judge. *Delete this account?* scrolls there,
+   340px in 308px in a pane of 375 by 600.3, its two buttons stacked below
+   480px since `e9bcadb4`; so it carries the three attributes, its name
+   its title, and axe's rule is clean, 1 pass. First focus lands as at
    320px.
 5. **The other dialogs at 320 by 640.** axe's rule over the whole document
    with each open. **Pass:** *Delete Transaction* for the long-URL row
@@ -20160,6 +20241,9 @@ readings counted 8. Not read in view: the second button and the round of
 the focus trap, Page Up, and the region's keys at 375px now that the
 second dialog scrolls there.
 
+Step 4 was re-worded on 2026-12-23 from that reading; the earlier wording
+is in the file's history.
+
 **What stays in the specs, and why.** `scroll-region.directive.spec.ts`
 holds the directive, a tab stop, a role and a name only while its host
 overflows; `confirm-dialog.component.spec.ts` a scrolling message as a
@@ -20189,12 +20273,17 @@ first; steps 4 and 5 stand on their one reading.
    it is 216px wide and scrolls 284px sideways and 0 downward.
 2. **A real Tab from the Monthly tab's label.** **Pass:** focus is on the
    region, which matches `:focus-visible`, and the page scrolls it into
-   view, `.main-container` from 0 to 923.
+   view, `.main-container` from 0 to its end (914 on the tree of
+   2026-12-23).
 3. **Its keys.** **Pass:** End puts `scrollLeft` at 284, its most, with
-   *Balance* in view and `.main-container` still at 923; Home puts it at 0,
-   the page still at 923; Right three times reads 120, and Left then 80;
-   Up and Down move nothing, the page being at its own end and the region
-   not scrolling downward.
+   *Balance* in view and `.main-container` still at 914; Home puts it at 0,
+   the page still at 914; both keydowns are prevented. Right three times
+   reads 120, and Left then 80, neither prevented. The region does not
+   scroll downward, so the browser gives a vertical arrow to the page, as
+   from any focused element: a real ArrowUp moves `.main-container` by
+   40px, 914 to 874, and ArrowDown brings it back, the region's
+   `scrollLeft` unchanged; neither keydown is prevented
+   ([ADR 0277](ADR/0277-the-vertical-arrows-on-a-region-that-scrolls-sideways-stay-the-browsers.md)).
 4. **At 375 by 667.** **Pass:** the same container, 271px wide, scrolls
    229px; a real Tab focuses it, `:focus-visible`, the page scrolling it
    into view, 0 to 868; End reads 229 and Home 0, with `.main-container`
@@ -20236,6 +20325,20 @@ container kept its three attributes while it held focus and dropped all
 three once a real Shift+Tab took focus to the tab's label; narrowed to
 320px again it took them back, 216px of 500. Not read: a screen reader,
 WebKit and Firefox.
+
+Steps 2 and 3 were re-worded on 2026-12-23 from that reading; the earlier
+wording is in the file's history.
+
+Step 3 was read again on 2026-12-23, on the tree at `abb450a5`, at 320 by
+640 on `/reports?tab=monthly` by real keys. It was not in view: the app
+reported the window off screen, and each key was read 0.7 s after the
+press, the frames slow. The region carried `tabindex="0"` and
+`role="region"`, 216px wide, with `.main-container` at 914 of 914. End:
+prevented, `scrollLeft` 284, the page at 914. ArrowUp: not prevented, the
+page from 914 to 874, seen by the next reading. ArrowDown: not prevented,
+the page back at 914. Home: prevented, `scrollLeft` 0, the page at 914.
+It agrees with the reading in view
+([ADR 0277](ADR/0277-the-vertical-arrows-on-a-region-that-scrolls-sideways-stay-the-browsers.md)).
 
 **What stays in the specs, and why.** `monthly-comparison.component.spec.ts`
 holds Home and End to the table's ends, each prevented, and a table that
@@ -20531,11 +20634,12 @@ the confirm of step 6 stand on their one reading.
 2. **At 320 by 640 and 1024 by 768.** **Pass:** the same one look in each
    of the four palettes, the edge only in the two high-contrast ones; the
    stat rows 280 by 145 at 320px and 226.7 by 145 at 1024px.
-3. **Reports.** **Pass:** at 375 by 667 in light, Spending Analysis's 3
-   stat cards 16px beside its 2 other cards at 12px, Monthly Comparison's
-   4 at 16px beside 2 at 12px, and Insights' 5 cards, 2 of them stat
-   cards, all 16px; the same at 1024 by 768, where Insights holds two
-   nested stat cards, one in each insight card.
+3. **Reports.** **Pass:** at 375 by 667 in light every card is 16px
+   (PR #682, `bfe07408`): Spending Analysis's 3 stat cards and the 2
+   cards beside them, Monthly Comparison's 4 stat cards and the 2 beside
+   them, and Insights' cards. The one other radius is the nested stat
+   card's, 12px inside its 16px insight card. Reports' five tabs read the
+   same at 1024 by 768.
 4. **The nested stat card, by screenshot, at 1024 by 768.** **Read:** in
    light it reads apart, a soft shadow round *per month USD $2,263.98*;
    in dark it read flat, `rgb(26, 27, 34)` on the same fill, its black
@@ -20552,15 +20656,13 @@ the confirm of step 6 stand on their one reading.
    dark (1.99 on `#121319`, 1.84 on `#1a1b22`), `#6b7280` in light high
    contrast (4.6 and 4.36) and `#8f8f8f` in dark high contrast (5.73 and
    5.31). The dashboard's three totals stay raised.
-5. **The radii, every route at 375 by 667 in light.** **Read:** the
-   dashboard's 3 stat cards and 4 cards 16px; the household's 3 stat
-   cards 16px; Spending Analysis's 3 stat cards 16px, its chart card and
-   categories card 12px; Reports' second tab one card 16px, its recurring
-   and country breakdowns 12px; Monthly Comparison's 4 stat cards 16px,
-   its chart and table cards 12px; Insights all 16px; the forecast card
-   12px; Budgets' 6 cards 8px; Goals' 3, About's 7, `/ai`'s 10 and import
-   history's 2 at 12px. The app's cards carry three radii, 8, 12 and 16px,
-   for a follow-up issue; the dashboard is one look, as the issue asks.
+5. **The radii, every route at 375 by 667 in light.** **Read:** every
+   card on the eighteen routes is 16px (PR #682, `bfe07408`): the
+   dashboard's 3 stat cards and 4 cards; the household's 3 stat cards;
+   Reports' stat cards and the cards beside them alike, the forecast card
+   among them; and Budgets' 6, Goals' 3, About's 7, `/ai`'s 10 and import
+   history's 2 with them. The one other radius is the nested stat card's,
+   12px inside its 16px insight card.
 6. **The built app's border, and the Forecast row, at 320 by 640.**
    **Pass:** `mat-card.forecast-card` reads `border-top-width` 0px, its
    classes `mat-mdc-card mdc-card forecast-card` with no
@@ -20600,6 +20702,9 @@ At 1024 by 768, each confirm opened by a real click and left by a real
 Escape: *Delete Transaction* (400px) 59.1px from the row's start and 59.1
 from its end, sign out (480px, from Settings) 92.6 and 92.6, and delete
 all (480px) 89 and 89.
+
+Steps 3 and 5 were re-worded on 2026-12-23 from that reading; the earlier
+wording is in the file's history.
 
 **What stays in the specs, and why.** `stat-card.component.spec.ts` holds
 a stat card's radius, fill, border and shadow to a bare `mat-card`'s under
@@ -20835,8 +20940,11 @@ horizon's change and the screenshots stand on their one reading.
    *Monthly Income vs Expenses* and described by *Monthly Details*;
    Forecast's carries the `aria-label` *Cash-flow Forecast*, 216 by
    320px; the dashboard's donut is *Spending by Category*, 224 by 224px.
-   *Show as table* is 40px tall, `aria-expanded="false"` on arrival, on
-   Spending Analysis and Forecast. No page is wider than 320px. At 1024
+   *Show as table* is 40px tall on Spending Analysis and Forecast. It
+   carries no `aria-expanded`, closed or open (`1da52bc7` took the
+   attribute away): the words, *Show as table* and *Hide table*, say the
+   state, with `aria-controls` naming the region once it is open. No page
+   is wider than 320px. At 1024
    by 768 the audit's names probe (`p5-names.js`) reads 0 failures on the
    Spending Analysis, Monthly Comparison and Forecast tabs and on the
    dashboard.
@@ -20849,9 +20957,13 @@ horizon's change and the screenshots stand on their one reading.
    `tabindex="0"`, named by the heading, 312px tall of 1245 and 208px
    wide of 286, scrolling inside itself, the page not wide. Forecast's:
    the caption *Cash-flow Forecast*; *Date*, *Actuals to date* and
-   *Projected change*; 44 rows, *Dec 1, 2026* to *Jan 13, 2027*, the
-   first $4,584.01 and empty, the last empty and $4,549.01; the region
-   312 of 1739px tall and 208 of 342px wide.
+   *Projected change*; one row a day from the first of the month of the
+   reading to the last day of the forecast's horizon, which runs from the
+   day of the reading (53 rows, *Dec 1, 2026* to *Jan 22, 2027*, on
+   2026-12-23; 44, to *Jan 13, 2027*, in the first readings), the first
+   $4,584.01 and empty, the last empty and $4,549.01; the region 312px
+   tall of its rows' height (2081px at 53 rows, 1739 at 44) and 208 of
+   342px wide.
 3. **In Japanese and Traditional Chinese.** **Pass:** in Japanese
    *表を隠す*, the caption *収入と支出の推移*, *日付*, *収入* and *総支出*,
    the rows from *12月1日*; Forecast's *キャッシュフロー予測*, *日付*,
@@ -20862,14 +20974,17 @@ horizon's change and the screenshots stand on their one reading.
    and *月份* in Traditional Chinese. **Fixed on this branch:** it read
    *本月*, *this month*, since the header used `transactions.month`; it
    now uses `common.month`.
-4. **Real keys on Forecast, at 1024 by 768.** **Pass:** Tab from the *90
-   days* toggle puts focus on *Show as table*, `:focus-visible`,
-   `aria-expanded="false"`; Enter: *Hide table*, expanded `true`, 44
-   rows; Tab: focus on `div.chart-data-table-scroller`, `role="region"`
-   and `tabindex="0"`, `:focus-visible`, and the page brings it into
-   view, `.main-container` from 137.5 to 357.5; ArrowDown three times:
-   `scrollTop` 120, the page still at 357.5; End: 1419 of 1419, the page
-   still at 357.5.
+4. **Real keys on Forecast, at 1024 by 768.** The horizon's three toggles
+   are one tab stop, so the Tab is pressed from the chosen *30 days*.
+   **Pass:** Tab puts focus on *Show as table*, `:focus-visible`, with no
+   `aria-expanded`; Enter: the button reads *Hide table*, still with no
+   `aria-expanded`, its `aria-controls` naming the region, and the table
+   shows step 2's rows (53 on 2026-12-23); Tab: focus on
+   `div.chart-data-table-scroller`, `role="region"` and `tabindex="0"`,
+   `:focus-visible`, and the page brings it into view, `.main-container`
+   from 29.5 to 465.5; ArrowDown three times: `scrollTop` 120, the page
+   still at 465.5; End: its end, 1761 of 1761 at 53 rows, the page still
+   at 465.5.
 5. **Rows against tooltips, at 1024 by 768.** **Pass:** Spending
    Analysis on *This Month*, by day: 31 rows, and the rows for Dec 1, Dec
    16 and Dec 31 are the chart's tooltips for those points (*Income* and
@@ -20966,6 +21081,9 @@ and sparsely hatched, the two bars filled and hatched, dark high contrast
 drawing their edges in `#86efac` and `#fca5a5`; last year's bars too small
 to see, as before. Not read: amounts in yen, and the canvases' sizes in
 Japanese and Traditional Chinese.
+
+Steps 1, 2 and 4 were re-worded on 2026-12-23 from that reading; the
+earlier wording is in the file's history.
 
 **What stays in the specs, and why.** `chart-data-table.component.spec.ts`
 holds the disclosure, the caption, the heads' scopes and the named region,
@@ -22361,14 +22479,16 @@ Nothing is saved.
 2. **`/data`'s two boxes.** **Pass:** outside high contrast the danger
    zone and the smart-import section keep their translucent tints, 0.3
    alpha, the danger zone's the error colour at 30%. In light high
-   contrast the danger zone's border is `rgb(107,114,128)`, 4.32:1
-   against its own fill, and in dark high contrast `rgb(143,143,143)`,
-   6.49:1; the smart-import section reads 4.43:1 and 5.79:1 against the
-   page behind its gradient.
+   contrast the danger zone's border is `rgb(107,114,128)`, 4.36:1 over
+   the composited fill, its own fill as painted, `#fef0f0`, and in dark
+   high contrast `rgb(143,143,143)`, 4.6:1 over the composited fill,
+   `#2f2525`; the smart-import section reads 4.43:1 and 5.79:1 against
+   the page behind its gradient.
 3. **The failed import's errors box.** On `/import/history`. **Pass:** in
-   light high contrast `rgb(107,114,128)`, 4.32:1 on its own fill and
-   4.83:1 on the card; in dark high contrast `rgb(143,143,143)`, 6.49:1
-   and 5.15:1. The history card's own 1px edge takes the same colour and
+   light high contrast `rgb(107,114,128)`, 4.36:1 over the composited
+   fill, its own, and 4.83:1 on the card; in dark high contrast
+   `rgb(143,143,143)`, 4.6:1 over the composited fill and 5.15:1 on the
+   card. The history card's own 1px edge takes the same colour and
    its `::after` is transparent, one edge.
 4. **A disabled stroked button.** On `/ai`, the two disabled *Forget all*
    buttons. **Pass:** in light high contrast the outline is
@@ -22501,6 +22621,9 @@ and the record *journey-206.csv* into the emulators, and they stay there.
 Not read: the sign-in card's border against its fill as painted over the
 gradient; and the boxes of the other nine stylesheets.
 
+Steps 2 and 3 were re-worded on 2026-12-23 from that reading; the earlier
+wording is in the file's history.
+
 **What stays in the specs, and why.** `tinted-edge.spec.ts`, under *a
 tinted border*, holds the twelve stylesheets and their twenty-four
 declarations to the mixin, each box at the tint it was outside high
@@ -22528,9 +22651,11 @@ the bar is above it now. Nothing is saved.
    *Show as table* and has no `aria-expanded` and no `aria-controls`.
 2. **Opened by a real Enter.** Focus the button and press Enter.
    **Pass:** it reads *Hide table*, still with no `aria-expanded`; its
-   `aria-controls` names a `role="region"` holding the table, 52 rows on
-   the seed; focus stays on the button; the pane's accessibility tree
-   lists `button "Hide table"`.
+   `aria-controls` names a `role="region"` holding the table, one row a
+   day as journey 178's step 2 counts them, so the count moves with the
+   calendar (53 rows on 2026-12-23, 52 on the first reading); focus stays
+   on the button; the pane's accessibility tree lists
+   `button "Hide table"`.
 3. **Closed by a real Space.** **Pass:** *Show as table*, no
    `aria-controls`, the region gone; the tree lists
    `button "Show as table"`.
@@ -22590,6 +22715,9 @@ tick at the row's start. With the row's top at 137.9, the mark from 139.9 to
 153.9 and the bar from 64 to 168, the point at the mark's centre answered
 `.select-bar.selecting`, and a capture showed the bar's white fill with no
 tick on it. Not read: the phone list's mark under the bar, and a real save.
+
+Step 2 was re-worded on 2026-12-23 from that reading; the earlier wording
+is in the file's history.
 
 **What stays in the specs, and why.** `chart-data-table.component.spec.ts`
 holds the button closed at first, controlling nothing with no table, and
@@ -24044,6 +24172,326 @@ on the dashboard held to a 375px window's column, its phone rules laid
 on by hand. Karma's window does not narrow. Four real widths, three
 pages laid out by a browser, and what the two probes list on them are
 the journey's.
+
+### 209. A reload after an import that never started
+
+**Emulators**, as Alex in English at 1024 by 768 on `/import/file`; the
+hand-off and the failure are **diagnostic-grade**
+([ADR 0274](ADR/0274-an-import-that-never-started-gives-the-entry-back-what-it-held-and-scans-over-the-wizards-own-rows-are-kept-together.md),
+[receipt-import.md](receipt-import.md), #685). A wizard that read a CSV
+and then took a scan kept the scan alone in its history entry, and an
+*Import* that never started put the whole joined review there instead,
+the CSV's rows with it; now it puts the scan back. The emulators have no
+AI provider, so no scan ends there: the hand-off is made as journey 195
+makes it, with the app's own `Router`, read off the wizard,
+`navigate(['/import/file'])` with `onSameUrlNavigation: 'reload'` and a
+state of `fromCamera` true, `door` `'form'`, `multiImage` false and a
+stored result of one row, *Journey 209 scanned receipt*, 12.50, with one
+photo, `journey-209-scan.png`, 3 bytes. The failure is a stand-in too:
+the wizard's import service's `confirmImport` is replaced in the page by
+one that rejects with `Error('IMPORT_NOT_STARTED')`. The run's file is a
+CSV of two rows, `journey-209.csv`, 99 bytes, set on the dropzone's own
+input:
+
+```
+date,description,amount
+2026-12-20,Journey 209 coffee,-4.50
+2026-12-21,Journey 209 bus pass,-40.00
+```
+
+Nothing is imported.
+
+1. **The wizard reads the CSV.** Set the file on the input and click
+   *Process with AI*. **Pass:** *Found 2 transactions*, both rows
+   ticked; the entry's state holds `navigationId` alone.
+2. **A scan joins.** Hand the result over. **Pass:** the same wizard, on
+   *3 Review* with three rows; one notice, *Added 1 row from the new scan
+   to this review*; the entry holds `importResult`, and it is the scan
+   alone: its one row, its file's name and size, one file, `door`
+   `'form'` and `multiImage` false.
+3. **An *Import* that never starts.** Lay the stand-in, then click
+   *Continue 3* and *Import 3 Transactions*. **Pass:** the stand-in is
+   called once, with all three rows under the name `journey-209.csv` and
+   the scan's photo; the notice reads *The import could not start, so
+   nothing was saved. Check your connection and try again.*; the wizard
+   stays on *4 Import* with its three rows and is not importing; the
+   entry holds the scan alone again, one row, `door` `'form'`,
+   `multiImage` false, and no CSV row.
+4. **A reload.** **Pass:** *3 Review*, *Review 1 Transaction*, the one
+   row *Journey 209 scanned receipt* marked *Receipt 0 (photo 1)*, and no
+   *Journey 209 coffee* anywhere in the wizard; the entry is unchanged.
+5. **Back onto the entry.** Click the sidebar's *Dashboard*, then go back
+   in the browser. **Pass:** `/import/file` offers no review the entry
+   does not hold; in this browser the entry comes back holding
+   `navigationId` alone, and the wizard opens on *1 Upload* with no rows.
+
+The run of 2026-12-23, on the tree at `abb450a5`, read the five steps as
+written, served from the branch's worktree on port 4300. It was not read
+in view: the window was reported off screen for the whole
+run though the pane was shown, and the frame probe read 24 or 25 in
+400 ms for a while after each screenshot and 0 to 2 after a navigation,
+a hand-off or a click ([In a hidden pane](#in-a-hidden-pane)). So what
+is read is the model, the DOM and the history entry, with real clicks
+that landed, and nothing rests on paint or on timing. The hand-off is a
+stand-in in step 2 and the failure one in step 3. Real clicks: *Process
+with AI*, *Continue 3*, *Import 3 Transactions* and the sidebar's
+*Dashboard*. The file was set on the input, whose `change` the dropzone
+reads. In step 2 the entry's `importResult` read `fileName`
+*journey-209-scan.png*, `fileSize` 3 and one file. In step 3 the entry
+had been written back: `importResult` was now its last key. In step 4
+the reload was `location.reload()` from the page, a navigation of type
+`reload` into a new document. In step 5 the Back landed in the same
+document, on `/import/file` at *1 Upload* with no rows, and the entry
+held `navigationId` alone: the state that held a `File` came back empty
+on the traversal, the trap journey 207 records, so nothing was offered,
+the old review included.
+
+Not read: a second *Import* letting the write through; a real refusal by
+the service, which the emulator case holds on a shut client; a real
+scan, which needs a model's read; a phone's width; and the journey in
+view, which is owed.
+
+**What stays in the specs, and why.** `import-wizard.component.spec.ts`,
+under *an import that never started, over rows the wizard read itself
+and a scan that joined them*, holds the entry given back the scan alone
+under its door, the whole review kept on the step with a second *Import*
+writing every row and the scan's photo, and a reload of that entry
+opening on the scan's rows only; and, beside it, a first hand-off put
+back on the second *Import* that never starts when the browser refused
+the first putting back. `import-wizard.smoke.spec.ts` holds, on the
+emulators, an import that a shut client never starts giving the entry
+back the scan alone, and a wizard built on that entry offering no CSV
+row. The spec's history is a stand-in and its router a double, and the
+emulator case does not show the router replacing the entry: the
+production router's entry, a real file input, the notice as the page
+raises it and a reload of the document are the journey's.
+
+### 210. Two scans over a CSV
+
+**Emulators**, as Alex in English at 1024 by 768 on `/import/file`; the
+hand-offs are **diagnostic-grade**
+([ADR 0274](ADR/0274-an-import-that-never-started-gives-the-entry-back-what-it-held-and-scans-over-the-wizards-own-rows-are-kept-together.md),
+[receipt-import.md](receipt-import.md), #680). Two scans joined in turn
+over rows the wizard read itself left only the later scan in the history
+entry; now the entry holds them together, under the first one's door.
+Each hand-off is made as journey 209 makes it, a one-row result with one
+photo: *Journey 210 first scan*, 12.50, `journey-210-a.png`, `door`
+`'camera'`; *Journey 210 second scan*, 8.25, `journey-210-b.png`, `door`
+`'form'`; and *Journey 210 third scan*, 6.00, `journey-210-c.png`, `door`
+`'camera'`. The run's file is a CSV of two rows, `journey-210.csv`, 97
+bytes:
+
+```
+date,description,amount
+2026-12-20,Journey 210 tea,-3.75
+2026-12-21,Journey 210 tram pass,-31.00
+```
+
+Nothing is imported.
+
+1. **The wizard reads the CSV.** Choose the file and click *Process
+   with AI*. **Pass:** *Found 2 transactions*.
+2. **A first scan.** Hand the first result over. **Pass:** three rows;
+   the notice *Added 1 row from the new scan to this review*; the entry
+   holds that scan alone, `door` `'camera'`, `multiImage` false.
+3. **A second, and a third.** Hand each over in turn. **Pass:** four
+   rows and then five, the same wizard throughout, and the notice again;
+   after the second the entry holds both scans and no CSV row,
+   named by the photo count, two files, `door` `'camera'`, the first
+   one's, and `multiImage` true; after the third, all three, three
+   files, the same door.
+4. **A reload.** **Pass:** *3 Review*, *Review 3 Transactions*, the
+   three scans' rows, all ticked, each marked by its receipt and photo;
+   no *Journey 210 tea*; no notice standing and the live region empty;
+   the entry unchanged.
+
+The run of 2026-12-23, on the tree at `abb450a5`, read the four steps as
+written, in the session of journey 209 and with its venue: the window
+reported off screen, so not read in view, and what is read is the model,
+the DOM and the history entry. Every hand-off is a stand-in. The one
+real click was on *Process with AI*. In step 3, after the second
+hand-off the entry's `importResult` read `fileName` *2 images
+(journey-210-a.png, ...)*, `fileSize` 6, two files and `totalImages` 2;
+after the third, *3 images (journey-210-a.png, ...)*, `fileSize` 9 and
+three files. The live region read the notice. In step 4 the
+load's type read `reload`, and the rows were marked *Receipt 0 (photo
+1)*, *Receipt 1 (photo 2)* and on.
+
+Not read: the same receipt scanned twice, whose flag the spec holds; two
+scans after a partial import, the spec's too; a real scan; a phone's
+width; and the journey in view, which is owed.
+
+**What stays in the specs, and why.** `import-wizard.component.spec.ts`,
+under *scans that arrive where the history entry may not hold the whole
+review*, holds two scans kept together over a CSV under the first one's
+door and a third with them, a reload of that entry opening on the
+scans' rows as one review with no notice, two scans kept together after
+a partial import with no row of the round that reached the record, a
+scan handed over with no warnings, a receipt scanned twice flagged and
+unticked in what is kept, the value starting over once the wizard reads
+files of its own again, and both scans put back after an *Import* that
+never started. Its harness writes the entry as the router does, in
+memory. The production router replacing the entry at each hand-off, and
+a reload of the document, are the journey's.
+
+### 211. The unavailable household's subtitle
+
+**Emulators**, as Alex, the owner of *Chen home*, at 1024 by 768 on
+`/household`; the refusal is **diagnostic-grade**, the shutdown real
+([ADR 0275](ADR/0275-the-household-page-has-one-subtitle-when-its-memberships-failed-to-load.md),
+[household.md](household.md), [page-states.md](page-states.md), #685).
+With its memberships read failed the page kept the member's line under
+its title after a client shutdown, with no household named and the
+switcher hidden, and showed the general line under a refusal; now both
+show the general line. For the shutdown the origin's Firestore
+IndexedDB database, `firestore/[DEFAULT]/demo-home-account/main`, is
+deleted from the open page. The refusal is journey 203's stand-in on
+the listener: the household service's own `indexListenerFailed` called
+with
+`{ code: 'permission-denied', name: 'FirebaseError', message: 'Missing or insufficient permissions.' }`.
+The language is switched through the account's own preference
+(`authService.updateUserPreferences`) and put back.
+
+1. **Before.** **Pass:** the member view, the service's status `member`,
+   the line *The transactions its members share, and its own budgets and
+   goals*, and the *Viewing household* switcher.
+2. **A real shutdown.** Delete the database. **Pass:** within a few
+   seconds `.household-unavailable` with *Your households couldn't be
+   loaded.* and *Reload page*, the only button; no member view, no
+   set-up form and no switcher; the status `unavailable` and
+   `membershipsFailed` true; and the line under the title reads *Share
+   the transactions you choose with the people you live with*.
+3. ***Reload page*.** A real click. **Pass:** a new document, the member
+   view, the status `member`, the member's line and the switcher.
+4. **Refused on the listener, in three languages.** Call the stand-in.
+   **Pass:** the box with *Retry* alone, and the general line. In
+   Japanese 「選んだ取引を一緒に暮らす人と共有」 beside
+   「世帯の一覧を読み込めませんでした。」 and 「再試行」; in Traditional Chinese
+   「與同住的人分享你選擇的交易」 beside 「無法載入家庭清單。」 and 「重試」.
+5. ***Retry*.** In English again, a real click. **Pass:** the member
+   view, the status `member`, the member's line back, and focus on
+   `h2#household-overview-title`.
+
+The run of 2026-12-23, on the tree at `abb450a5`, read the five steps as
+written, with the venue of journey 209: the window reported off screen,
+so not read in view, and what is read is the model and the DOM. Real
+clicks: *Reload page* and *Retry*. In step 2 the delete request answered
+`blocked` and then deleted, and the box stood within 3 s. Before this
+change the line kept the member's wording at step 2. The refusal of step
+4 is a stand-in; the shutdown of step 2 is not.
+
+Not read: Japanese and Traditional Chinese on the real shutdown; a
+household's own read failing with the switcher shown, which the spec
+holds; a phone's width; and the journey in view, which is owed.
+
+**What stays in the specs, and why.** `household.component.spec.ts`,
+under *the line under the title while the page is unavailable*, holds
+the general line once the memberships read failed after it answered and
+when it failed before any answer, the member's line where one
+household's own read failed and the switcher still names it, and the
+member's line again once the memberships are heard.
+`failed-reads.smoke.spec.ts` holds the line on the emulators in each
+memberships case, and in *keeps the line under the title naming no
+household's members when the client shuts down under a page that had
+drawn the household*. The specs read keys, no catalog being served: the
+three languages' words, a real shutdown in a browser's own storage and
+the page's reload are the journey's.
+
+### 212. The row's tap square
+
+**Emulators**, as Alex in English, at 1024 by 768, 375 by 812 and 320 by
+700, each at text size 1 and 1.3, on `/dashboard`,
+`/transactions?showAll=true` and `/household`, over the audit seed's rows
+([ADR 0276](ADR/0276-a-transaction-row-is-the-pointers-target-and-p3-reads-its-button-by-the-row.md),
+[accessibility.md](accessibility.md), #685). A row's button is its first
+line, 24px tall, under the house's 40px floor; the row's host answers a
+press anywhere on the row, so the row is the pointer's target, and P3
+now reads the button through its row. The text size is
+`--app-font-scale` set on `<html>` by hand, **diagnostic-grade**, and
+not the account's preference. On each page and width P3
+(`p3-targets.js`) is run, and on up to three rows from the second down
+the four corners of the 40px square centred on `.row-activate` are
+pressed, the top two 1px inside the row's top edge: `elementFromPoint`
+at the corner, then a click dispatched on what is there, with the page's
+own handler (`onTransactionClick` on the recent list, `onRowActivate` on
+the list) replaced by one that logs the row, **diagnostic-grade**.
+
+1. **The corners.** On the dashboard and on `/transactions?showAll=true`
+   at each phone width and both sizes, and on the dashboard at 1024.
+   **Pass:** every corner opens its own row.
+2. **P3.** **Pass:** no `.row-activate` is listed under a floor. One
+   whose own box is under 40px is listed as information, with the note
+   *box under the floor; its row takes the press* and the row as its
+   area, and the summary counts it in `heldByRow`.
+3. **Real clicks.** On `/transactions?showAll=true` at 320 by 700, click
+   the four corners of one row's square, the last with the page's own
+   handler. **Pass:** each opens that row and not the one above; the
+   last opens *Edit Transaction* on it. Cancel.
+4. **The row's other controls.** A click at the centre of a row's *More
+   actions* button. **Pass:** the menu opens, and no row.
+5. **Where there is no button.** **Pass:** `/transactions` at 1024 is
+   the table and holds no `app-transaction-row`; the household
+   overview's rows are static and carry no button at any width, so P3
+   lists none.
+
+The run of 2026-12-23, on the tree at `abb450a5`, read the five steps
+with the venue of journey 209: the window reported off screen, so not
+read in view. What is read is the DOM, `elementFromPoint` and the
+branch's probe, with the real clicks of step 3; nothing rests on paint.
+
+- **Step 1.** Twelve of twelve corners opened their own row in each of
+  the ten readings.
+  - `/dashboard` at 1024: five rows with a button, the buttons 173 by
+    146 and 173 by 50 at text size 1, the seed's long descriptions
+    wrapping, and 173 by 252 and 173 by 64 at 1.3.
+  - `/dashboard` at 375 by 812: buttons 279 by 120 and 279 by 24; the
+    top corners landed on `div.transaction-row` and the bottom ones on a
+    tag chip, the tags, an icon or the location chip. At 1.3, 279 by 218
+    and 279 by 31.
+  - `/dashboard` at 320 by 700: buttons 224 by 168, 224 by 50 and 224 by
+    24; at 1.3, 224 by 312, 224 by 64 and 224 by 31.
+  - `/transactions?showAll=true` at 375 by 812 and at 320 by 700: 50
+    rows each.
+- **Step 2.** On the dashboard at 1024 no button was under 40px and P3
+  listed no row button. At 375 it listed three, none under a floor, each
+  with the note and the row as its area, 335 by 83, verdict `info`,
+  `heldByRow` 3; at 1.3, `heldByRow` 2. At 320 it listed two, none under
+  a floor, `heldByRow` 2. On `/transactions?showAll=true` at 375,
+  `heldByRow` read 48 at text size 1 and 26 at 1.3, with no row button
+  under a floor; at 320, 14 and 0, every button having wrapped to 64px
+  or more at 1.3. Two row buttons read as covered, each by the bottom
+  bar's controls, its row standing under the fixed bar at that scroll:
+  one on the dashboard at 320 and 1.3, one on `/transactions` at 375 and
+  text size 1.
+- **Step 3.** The fourth row, *Airport transfer*, −$68.40, `ovf-004`,
+  its button 224 by 24 at 64, 338, the row above it `ovf-003`. The top
+  left, top right and bottom left corners, with the logging stand-in,
+  each opened `ovf-004`. The bottom right corner, with the page's own
+  handler, opened *Edit Transaction* with the description *Airport
+  transfer* and the amount 68.4; it was cancelled.
+- **Step 4.** The click was a dispatched one. The seed has no maps link
+  on these pages.
+- **Step 5.** `/household` at 1024, 375 and 320: four rows, none with a
+  button. At 320 and text size 1.3 P3 read the period selector's *Year*
+  toggle, 50 by 42, as covered by the calendar button: the toggles are
+  240px in a scroller 216px wide that clips them, and P3 reads the
+  toggle's whole box. A probe reading, not paint.
+
+Not read: 1440; a finger; a maps link, which the spec holds; and the
+journey in view, which is owed.
+
+**What stays in the specs, and why.**
+`transaction-row.component.spec.ts`, under *TransactionRowComponent's
+tap square*, holds the row opening once from each of the nine points of
+the square, on a row whose strip scrolls and beside a projected menu, a
+tap on the menu and on the maps link left to each, and a row that only
+shows opening nothing; `audit-probes.spec.ts` holds P3 reading the
+button by its row and the strip on its own, and P4 pairing the button
+with nothing of its own row and still with a control from outside;
+`app.smoke.spec.ts` a recent row opened from each corner on the
+dashboard held to a 375px window's column. Karma's window does not
+narrow. Real widths, the seed's rows as three pages lay them out, and
+what the probe lists on them are the journey's.
 
 ## Device journeys
 

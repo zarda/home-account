@@ -900,6 +900,89 @@ describe('App routes (emulator smoke test)', () => {
   );
 
   it(
+    "opens a recent row from a tap at each corner of the 40px square round its 24px button, on the dashboard held to a 375px window's 343px column",
+    async () => {
+      const PHONE_COLUMN_PX = 343;
+      const TAP_SQUARE_PX = 40;
+      const ROW = 'Smoke row a tap opens';
+
+      mockAuth.setMockUser(createMockUser(uid));
+      const now = Timestamp.now();
+      const rowRef = await addDoc(collection(firestore, `users/${uid}/transactions`), {
+        userId: uid,
+        type: 'expense',
+        categoryId: groceriesId,
+        date: now,
+        createdAt: now,
+        updatedAt: now,
+        isRecurring: false,
+        amount: 12,
+        currency: 'USD',
+        amountInBaseCurrency: 12,
+        exchangeRate: 1,
+        description: ROW,
+        location: { name: 'Ferry Building Marketplace, One Ferry Building, San Francisco' },
+        tags: ['weekly-grocery-run', 'organic-produce', 'household-supplies', 'travel', 'reimbursable']
+      });
+
+      try {
+        await harness.navigateByUrl('/dashboard');
+        await waitForDom(
+          'the dashboard with the seeded row in its recent list',
+          () =>
+            !!harness.routeNativeElement?.querySelector('app-recent-transactions app-transaction-row')
+            && pageText().includes(ROW)
+            && !harness.routeNativeElement?.querySelector('app-loading-spinner')
+        );
+        const dashboard = harness.routeNativeElement?.querySelector<HTMLElement>('app-dashboard');
+        if (!dashboard) throw new Error('No app-dashboard on /dashboard');
+        dashboard.style.display = 'block';
+        dashboard.style.width = `${PHONE_COLUMN_PX}px`;
+        harness.detectChanges();
+
+        const seededRow = (): HTMLElement | undefined =>
+          Array.from(dashboard.querySelectorAll<HTMLElement>('app-recent-transactions app-transaction-row')).find(
+            row => row.textContent?.includes(ROW)
+          );
+        await waitForDom("the seeded row's button", () => !!seededRow()?.querySelector('.row-activate'));
+        const activator = seededRow()!.querySelector<HTMLElement>('.row-activate')!;
+        activator.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+        const box = activator.getBoundingClientRect();
+        expect(box.height).withContext("the row button's own box, px, under the square").toBeLessThan(TAP_SQUARE_PX);
+        const centreX = box.left + box.width / 2;
+        const centreY = box.top + box.height / 2;
+        const half = TAP_SQUARE_PX / 2;
+        const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+        const corners: readonly (readonly [string, number, number])[] = [
+          ['top left, 1px inside the row', centreX - half, centreY - half + 1],
+          ['top right, 1px inside the row', centreX + half, centreY - half + 1],
+          ['bottom left', centreX - half, centreY + half],
+          ['bottom right', centreX + half, centreY + half],
+        ];
+        for (const [where, x, y] of corners) {
+          const before = navigate.calls.count();
+          const hit = document.elementFromPoint(x, y);
+          expect(!!hit && seededRow()!.contains(hit))
+            .withContext(`the square's corner, ${where}, lies on the seeded row`)
+            .toBeTrue();
+          hit?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+          expect(navigate.calls.count() - before).withContext(`one opening from a tap at the corner, ${where}`).toBe(1);
+          expect(navigate.calls.mostRecent().args[0])
+            .withContext("where a recent row's tap goes: its day on the transactions page")
+            .toEqual(['/transactions']);
+        }
+      } finally {
+        await deleteDoc(rowRef);
+        await TestBed.inject(CurrencyService).ensureRatesLoaded();
+        await new Promise(resolve => setTimeout(resolve, 500));
+        harness.fixture.destroy();
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+    },
+    60000
+  );
+
+  it(
     'renders every main page with its landmark and seeded data',
     async () => {
       /**
