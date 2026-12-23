@@ -2501,13 +2501,23 @@ describe('ImportWizardComponent', () => {
       wizard.stepper = stepper as unknown as MatStepper;
       await settle();
     };
-    /** A door's navigation to the page already shown ends, carrying `importResult` as the camera carries one. */
+    /**
+     * A door's navigation to the page already shown ends, carrying
+     * `importResult` as the camera carries one. A navigation the app began to
+     * the URL already shown replaces the entry's state with its own, the
+     * router's id beside it, before it ends; so the entry here holds the
+     * arrived result alone by the time the wizard hears of it, and whatever
+     * the entry held before is gone from it.
+     */
     const handOver = (
       importResult: ImportResult,
       extras: HandOffExtras = {},
       trigger: Navigation['trigger'] = 'imperative'
     ): void => {
       navigationId += 1;
+      if (trigger === 'imperative') {
+        heldEntry = structuredClone({ ...stateOf(importResult, extras), navigationId });
+      }
       lastNavigation.set({ id: navigationId, trigger, extras: { state: stateOf(importResult, extras) } });
       events$.next(new NavigationEnd(navigationId, '/import/file', '/import/file'));
       wizardFixture.detectChanges();
@@ -2696,7 +2706,7 @@ describe('ImportWizardComponent', () => {
       expect(kept?.fileSize).toBe(140);
       expect(kept?.multiImageMetadata).toEqual({ totalImages: 2 });
       expect(history.state).toEqual(jasmine.objectContaining({
-        navigationId: 4, fromCamera: true, door: 'camera', multiImage: true,
+        navigationId, fromCamera: true, door: 'camera', multiImage: true,
       }));
     });
 
@@ -3118,7 +3128,7 @@ describe('ImportWizardComponent', () => {
       expect(kept?.fileSize).toBe(40);
       expect(kept?.sourceFiles?.map(f => f.name)).toEqual(['a1.png']);
       expect(history.state).toEqual(jasmine.objectContaining({
-        navigationId: 4, fromCamera: true, door: 'form', multiImage: false,
+        navigationId, fromCamera: true, door: 'form', multiImage: false,
       }));
 
       handOver(scan([receiptRow('b1', 'Third Stop')]));
