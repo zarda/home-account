@@ -309,6 +309,25 @@ Not read: a build of `main` beside it, a classic scrollbar, a finger,
 Japanese and Traditional Chinese, and a scrolling strip on the household
 overview.
 
+Read in view on 2026-12-23, over tree `c328c1ba`, the page drawing 24 or
+25 frames in 400 ms and no animation running at each of twenty-four
+readings, the same widths, sizes and pages with no change detection
+forced; the emulators held more rows, so the counts differ. The strips
+read as above: 224, 279, 173.3 and 312 by 24 where one scrolls, each with
+its `tabindex`, 21px where it does not and 27.3px at 1.3. The quick ranges
+read 85.1, 40.9, 40 and 41.8 wide at 320 and 375, and 96.8, 48.4, 40.6 and
+49.6 at 1.3. Under 24px P3 listed the three sort headers' inner buttons at
+1024 and 1440 at size 1, 20px tall in 40px cells, and a real click on the
+*Amount* cell outside its button sorted the column. P4 listed the same
+pairs: *Year* under the calendar button at 320 and 1.3, *Custom*, and at
+320 and 1.3 *Month*, under the filters button past the scroller's clip,
+rows under the bottom bar, and each phone row's first line with its menu
+button; none on the table. A one-line row read 86px and 83 on
+`/transactions` at 320 and 375, a two-line row 112 and 109 at 1024, and
+101.9 with either at 375 and 1.3. Not read: the 86 and 83 on the dashboard
+at 1440, where the one row whose strip scrolled ran to three lines, and
+what the paragraph above lists.
+
 ## Known gaps
 
 - **The row's first line is 24px tall.** `button.row-head.row-activate`
@@ -331,6 +350,8 @@ overview.
 - **The table's sort headers read 20px tall to P3**, at 1024 and 1440
   and text size 1: the button inside each. The 40px cell around it takes
   the press. Older than this change, and not in the plan.
+  Read in view on 2026-12-23: the same three at both widths, 26px tall at
+  1.3, and a real click on the cell outside its button sorted the column.
 - **P4 lists each phone row's first line with its menu button** on
   `/transactions`, the button standing over the line's corner. Older
   than this change; not read before.

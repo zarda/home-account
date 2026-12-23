@@ -23255,6 +23255,47 @@ the unit case alone holds; *Reload page* under a refusal on a client
 that shut down; 320px, which journey 202 read for the same box; and the
 native app.
 
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** At 1024 by 768
+the page drew 25 frames in 400 ms, `"visible"`, at the start and after step
+5, 24 after step 8 and 25 before the sign-out. The nine steps with the
+stand-ins the journey names, the language switched through the account's own
+preference. Step 1: the member view, the status `member`, no box. Step 2:
+one box, 720px by 64, with *Your households couldn't be loaded.* and
+*Retry*, the only button in the page; no set-up form, no *Start a
+household*, no member view, no spinner and no switcher; `/household`, the
+status `unavailable`, `membershipsFailed` true, `stillSignedInAs` true
+before and after, nothing at error level in the console; a capture shows the
+box under the page's heading. Step 3: 「世帯の一覧を読み込めませんでした。」 with 「再試行」 and
+「無法載入家庭清單。」 with 「重試」, the box 720 by 64 in each, no set-up form, and
+English again. Step 4, focus put on the heading by script, a real Tab and a
+real Enter: the Tab landed on *Retry*, `:focus-visible`; after the Enter the
+box and the sentence stayed, focus on *Retry*, no set-up form. Step 5, a
+real Enter with the read let through: the member view, `member`, the box
+gone, focus on `h2#household-overview-title`, `/household`. Step 6, focus
+put on *Rename* by script: the box with *Retry* alone within 50 ms, focus
+fallen to the body, the address kept; a real click on *Retry*, where the
+step asks for an Enter: the member view under `/household/chen-home` in the
+same history entry, read by the entry's key since `history.length` stood at
+the browser's cap of 50, and focus on the overview's heading. Step 7, the
+switcher opened by a real click and *Start or join another household* chosen
+by a real End and Enter: the box, and no set-up form in the page; a real
+click on *Retry* brought the set-up back, focus on
+`h2#household-invites-title`. Step 8, real clicks on *Accept* and *Join*:
+`/household/trip-fund` and two households in the index; refused on the
+listener, the box and *Retry* alone, no switcher, the index still holding
+both, the address kept; a real click on *Retry* returned *Trip fund* with
+its switcher; real clicks on *Leave household* and *Leave*: *You left Trip
+fund.*, `/household/chen-home`, one household, no invite waiting. Step 9,
+last in the run, focus put on the user menu's button by script, then a real
+Enter, Down and Enter: the page left for `/login`; the observer counted ten
+batches, seven of them before the last Enter, none with the box and none
+with the set-up form; `indexListenerFailed` was not called and
+`stillSignedInAs` not asked. Alex was signed in again. In step 2 focus was
+on the body before the refusal and stayed there. Not read: the Enter on
+*Retry* in steps 6 to 8, which the reading of 2026-12-22 made; a refusal the
+emulator's rules make; a refusal that reaches the listener after a sign-out;
+*Reload page* under a refusal; 320px; and the native app.
+
 **What stays in the specs, and why.** `household.service.spec.ts` holds
 the refusal on an account still signed in as `unavailable` and never as
 none, the memberships kept and the followed household closed, the
@@ -23408,6 +23449,59 @@ finger's tap, which the pane cannot send; the release with the pane in
 view; a second browser; and a screen reader. The row's description was
 put back.
 
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** Read twice by a
+real mouse and real keys, nothing dispatched and nothing stopped: in the
+window's own 596 by 716, the phone's layout, and at 1024 by 768; 25 frames
+in 400 ms, `"visible"`, at the start of each and 24 at the end, `(hover:
+hover)` true. The row was *Parking garage*, each save a real Enter in its
+form, the form opened by a real click on the row at 596 and by real clicks
+on the row's menu and *Edit* at 1024; the description field was focused by
+script.
+
+At 596 the notice lay at 8 to 588 by 596 to 644. Clear of the pointer it
+left 3,265ms after it arrived. Step 1, the pointer resting at 297 by 619: a
+trusted `pointerenter`, with `pointerover` and `mouseover` and no
+`pointermove`, 8ms after the notice arrived; `:hover` true, and the notice
+up 6.8 seconds after. Step 2: a real Shift arrived as `key` `"Shift"`,
+`code` `"ShiftLeft"`, and left the notice up 5.5 seconds later, as did a
+real Control (`"ControlLeft"`) and a real Alt (`"AltLeft"`); a real Down
+arrow let it go, gone 3,090ms after the key. Step 3: a real click on the
+notice's words kept it 5.5 seconds; a real click on the header bar let it
+go, gone 3,088ms after the press, a `pointerleave` 1ms ahead of the
+`pointerdown`. Step 4: a real Tab from the bottom bar's *Reports* landed on
+*View*, `:focus-visible`, and focus held the notice six seconds; a real
+Shift+Tab took focus away and it was gone 3,093ms after, `:hover` still true
+2.5 seconds on. Step 5: the pointer moved elsewhere 825ms after the notice
+arrived and onto it at 1,839ms; a real Down arrow a second later left it up
+6.5 seconds on, and it was gone 3,085ms after the pointer left. Step 6: a
+first move onto the notice 603ms after it arrived, the `pointerenter` 1ms
+ahead of the `pointermove`; held six seconds, and a real Down arrow let it
+go, gone 3,115ms after, the pointer over it.
+
+At 1024 the notice lay at 340 to 684 by 712 to 760, the pointer resting at
+512 by 736: the `pointerenter` 3ms after the notice arrived and the notice
+up 6.8 seconds after; a real Shift, named as above, left it up 5.5 seconds
+and a real Down arrow let it go, gone 3,082ms after; a real click on its
+words kept it 5.5 seconds and one on the header bar let it go, gone 3,078ms
+after, the `pointerleave` 3ms ahead of the press; a real Tab from *More
+actions for Monthly rent* landed on *View* and held it six seconds, and it
+was gone 3,110ms after a real Shift+Tab, `:hover` still true; moved
+elsewhere at 601ms and onto the notice at 1,616ms it was held through a real
+Down arrow 6.5 seconds, gone 3,081ms after the pointer left; and a first
+move onto it 847ms after it arrived held it six seconds, gone 3,077ms after
+a real Down arrow.
+
+Against the readings out of view: in the seven saves made under a resting
+pointer the `pointerenter` came 3 to 8ms after the notice arrived, where
+those readings met 754 to 955ms, and so before the notice had opened, its
+entering animation ending 164 to 190ms after it arrived. That is the case
+those readings left unread, and it passes. The real modifier keys carry
+their names in view, so the bare modifier is read by a real key: it holds. A
+mouse cannot press elsewhere without leaving the notice first, so a real
+click does not tell the press from the `pointerleave` ahead of it; the press
+alone stays the dispatched touch's. Not read: Meta, a finger's tap, a second
+browser, and a screen reader.
+
 **What stays in the specs, and why.** `notification.service.spec.ts`,
 *given a length to stay*, holds the press elsewhere and the press on the
 notice, the key, the repeats and the four bare modifiers, a control that
@@ -23488,6 +23582,38 @@ window, and a load after it listed 149 rows under all dates and neither
 of them. Not read: a start date or an end date alone; a page left open
 over the 1st; the Undo that waits; Forward after a Back; and a screen
 reader.
+
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** At 1024 by 768
+the page drew 24 frames in 400 ms, `"visible"`, at the start and at the end
+and 25 between. The notices were read on the screen, and each *View* was
+pressed by a real click where the reading of 2026-12-22 pressed Enter.
+`history.length` stood at the browser's cap of 50, so the entry was read by
+its key and index. *Journey old lunch*, 12.34 and dated 10/23/2026, was
+added through the real form by real clicks and keys and saved by a real
+Enter; the notice read *Added Journey old lunch* with *View*. A real click
+on *View*: *Showing all dates to show Journey old lunch* stood in the page
+63ms after the press, the list went from 21 rows to 50 by 150ms and the form
+opened at 286ms; the filters were empty, the button read *Filters* where it
+had read *Filters, 1 active*, the panel showed no date range, the row lay at
+392 to 440 and one *Edit Transaction* was open on it; the same history
+entry, `/transactions`. The form does not close on Escape, and the first
+Back was pressed with it open: `/dashboard`, one entry back, the same
+document, the form gone. With *Income* chosen in *Type* by a real click,
+Down and Enter, *Filters, 2 active* and two rows, the same door for *Journey
+old dinner*, 23.45: *Filters cleared to show Journey old dinner* by 150ms,
+50 rows at 214ms, the form at 311ms, the filters empty, *Type* reading
+*All*, the same entry; a real click on *Cancel* and one Back: `/dashboard`,
+one entry back, no document load. In Japanese, the language set through the
+account's preference and the row opened by the page's own `openEditDialog`,
+the amount changed by real keys and saved by a real Enter: 「Journey old
+lunchを保存しました。」 with 「表示」, and a real click gave 「Journey old
+lunchを表示するため、日付の絞り込みを解除しました。」, the filters empty, the row listed and the
+form on it. In Traditional Chinese, the month set again by a real click on
+its button: 已儲存「Journey old lunch」。 with 「查看」, and a real click gave
+「已取消日期範圍，以顯示「Journey old lunch」。」, the filters empty and the row listed.
+English again; both rows were deleted through their menus and each Undo left
+to run out. Not read: a start or an end date alone, a page left open over
+the 1st, a waiting Undo, and a screen reader.
 
 **What stays in the specs, and why.** `transaction-query.utils.spec.ts`
 holds `onlyDatesSet` over its seventeen cases;
@@ -23593,6 +23719,41 @@ a run that fails after a hand-off; a hand-off that arrives during the
 run; the form's door; a real scan, which needs a model's read; and a
 phone's width.
 
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** At 1024 by 768
+the page drew 25 frames in 400 ms, `"visible"`, at the start and 24 before
+step 5 and at the end. The hand-offs were made with the app's own router, as
+the journey says; *Process*, *Continue* and the confirm were real clicks
+where the reading out of view pressed Enter, and the file was set on the
+dropzone's own input. *journey-206.csv* was already imported on these
+emulators, so steps 2 to 4 used a copy with other rows, *journey-206b.csv*,
+99 B: *Journey 206b tea*, 3.75, and *Journey 206b tram pass*, 31.00.
+`history.length` stood at the browser's cap of 50, so entries were read by
+key. Step 1: `/import/file` on *3 Review* with the two handed-over rows,
+*Processed 2 images* in the page, the stepper not linear, and the entry
+holding `importResult`, `fromCamera`, `door` and `multiImage`. Step 2, a
+real Home and Enter on the stepper's header, focus put there by script: *1
+Upload*, the file listed as *journey-206b.csv*, 99 B, *CSV*; no rows on the
+step, and the hand-off still in the wizard and in the entry. Step 3, a real
+click on *Process with AI*: *Found 2 transactions*, the two rows selected
+and neither a duplicate; the wizard held no hand-off and no photo count, the
+stepper was linear, and the entry kept `fromCamera`, `door` and `multiImage`
+without `importResult` in each of 62 samples, the first 63ms after the
+press. Step 4, real clicks on *Continue* twice and *Import 2 Transactions*:
+`/transactions?showAll=true` in the wizard's own entry and *Successfully
+imported 2 transactions*; the import history, reached through the router,
+listed *journey-206b.csv* first, 2 transactions, *Completed*, *CSV*, 99 B,
+and nothing under the scan's name. Step 5, a second hand-off,
+*journey-206.csv* chosen and run by a real click, its rows read as
+duplicates and not confirmed; a real click on the sidebar's *Dashboard* and
+one Back: the same entry and the same document, a new wizard on *1 Upload*
+with no rows, no file and nothing held. Step 6: a load of the entry's
+address, which kept the entry and its state, and a `location.reload()` from
+the page, a navigation of type `reload`, each opened *1 Upload* with nothing
+held and no `importResult` in the entry. Not read: a reload by the browser's
+own key, which this window does not pass to the page; a run of photos, a run
+that fails, a hand-off during a run, the form's door, a real scan, and a
+second browser.
+
 **What stays in the specs, and why.** `import-wizard.component.spec.ts`,
 under *once the wizard reads files of its own after a hand-off*, holds
 the name, size, photos, diagnostics and door a confirm goes under, the
@@ -23683,6 +23844,33 @@ browser in a window does the same was not read.
 Not read: a `hashchange`; a Back that lands while a run reads; a real
 scan's hand-off, whose state holds its photos; a second browser; and a
 phone's width.
+
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** At 1024 by 768
+the page drew 25 frames in 400 ms, `"visible"`, at the start, after step 3
+and after the reload, and 24 after step 4. The hand-offs were made with the
+app's own router and their results carried no photo; Back and Forward were
+the history's own, called from the page, and the sidebar's link a real
+click. `history.length` stood at the browser's cap of 50, so its growing by
+one was not read; the entries were told apart by key. Step 1:
+`/import/file?x=1` took one entry and the first hand-off a new one; the
+second hand-off stayed in it, *Review 2 Transactions*, one notice, *Added 1
+row from the new scan to this review*, on the screen and in the live region,
+and the entry's `importResult` holding two rows, written by the wizard after
+the router's own write of one. Step 2, Back: `/import/file?x=1`, a
+`popstate` navigation whose state held `navigationId` alone; the same
+wizard, two rows, the one notice. Step 3, Forward: the `popstate` carried
+the entry's `importResult` with two rows; the same wizard, two rows, and no
+second notice. Step 4, a real click on *Dashboard* and a Back: a new wizard
+on *3 Review* with two rows; a Back and a Forward between the two entries
+kept that wizard at two rows, one notice in all. Step 5, a
+`location.reload()` from the page, a navigation of type `reload`: *3
+Review*, *Review 2 Transactions*, the two rows once, no notice standing and
+the live regions empty five seconds after the load. A third hand-off with a
+`File` in its state gave *Review 3 Transactions*; after a Back, the
+Forward's `popstate` carried `null` and the router wrote the entry back with
+`navigationId` alone, the wizard still showing three rows: as out of view.
+Nothing was imported. Not read: `history.length` moving by one, a reload by
+the browser's own key, a `hashchange`, a real scan, and a second browser.
 
 **What stays in the specs, and why.** `import-wizard.component.spec.ts`,
 under *a scan handed to the wizard already open*, holds the trigger: no
@@ -23807,6 +23995,44 @@ second server for, so "before the fix" is the record's own figures; the
 strip where the platform draws a classic scrollbar; a finger; Japanese
 and Traditional Chinese; the dark palette; a row with a scrolling strip
 on `/household`; and a press by real input on any target.
+
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** P3 and P4 at 320
+by 700, 375 by 812, 1024 by 768 and 1440 by 900, at text size 1 and at 1.3
+set by `--app-font-scale` on `<html>`, on the dashboard, `/transactions` and
+the household overview, each page loaded at its width and left to settle
+with no change detection forced and no animation finished by hand: 24 or 25
+frames in 400 ms, `"visible"`, and no animation running at each of the
+twenty-four readings. The two wider sizes were drawn scaled down to the
+window. The emulators held more rows than at the reading out of view, so the
+counts differ. Step 1: nothing under 24px in twenty-two readings; three on
+`/transactions` at 1024 and at 1440 at size 1, the button inside each sort
+header, 66, 270 and 96 by 20 at 1024 and 66, 686 and 96 by 20 at 1440, in
+cells 40px tall; 26px tall at 1.3. A real click on the *Amount* cell outside
+its inner button turned `aria-sort` from `none` to `ascending` and put the
+rows in order. Step 2, the dashboard at size 1: a strip that scrolls read
+224 by 24 at 320, 279 by 24 at 375, 173.3 by 24 at 1024 and 312 by 24 at
+1440, each with its `tabindex`, and one that shows all it holds 21px; at 1.3
+every strip read 27.3px. Step 3: the quick ranges read 85.1, 40.9, 40 and
+41.8 wide by 41.5 at 320 and at 375, and 96.8, 48.4, 40.6 and 49.6 by 42 at
+1.3; 122.4, 91.9, 80.7 and 78.7 at the two wider sizes, and 142.9, 112.2,
+97.7 and 95.1 at 1.3; the household overview's the same. Step 4, under 40px:
+the strips that scroll, the phone rows' first lines at 24px, 31px at 1.3,
+the table's 32px row menus and note buttons, and the sort headers; none on
+the household overview. Step 5, P4: no pair on the dashboard, the household
+overview or the table but *Year* under the calendar button at 320 and 1.3,
+19 by 42, on the dashboard and the overview; on `/transactions` at 320 and
+375, *Custom* under the filters button, its box running from 234.9 to 333.6
+where the scroller clips at 236 and at 291 and the button stands at 244 and
+at 299, with *Month* beside it at 320 and 1.3; rows under the bottom bar
+with its buttons; and each phone row's first line with its own menu button.
+Step 6: a one-line row read 86px with a strip that scrolls and 83 without on
+`/transactions` at 320 and at 375; a two-line row 112 and 109 on the
+dashboard at 1024; at 1.3, 101.9 with either at 375 and 135.1 with either
+at 320. Not read: the 86 and 83 on the dashboard at 1440, where the one row
+whose strip scrolled ran to three lines; a real press on a quick range or a
+row's first line at a phone's width; a build of `main` beside it; a classic
+scrollbar; a finger; Japanese and Traditional Chinese; the dark palette; and
+a scrolling strip on the household overview.
 
 **What stays in the specs, and why.**
 `transaction-row.component.spec.ts`, under *TransactionRowComponent's

@@ -227,6 +227,20 @@ Not read: a refusal made by the emulator's rules, a refusal that reaches
 the listener after a sign-out, *Reload page* under a refusal, and the
 native app.
 
+Read in view on 2026-12-23, over tree `c328c1ba`, the page drawing 24 or
+25 frames in 400 ms at 1024 by 768: the nine steps again with the same
+stand-ins, *Retry* pressed by a real Tab and Enter in the first refusal
+and by a real click under `/household/chen-home`, over the opened set-up
+and with two households. The box read 720px by 64 in the three languages,
+the language set through the account's preference; each address was kept,
+the first in the same history entry; the set-up came back with focus on
+its first heading; *Trip fund* came back with its switcher, and was left
+again. The real sign-out, by keys and last in the run: `/login`, ten
+batches seen and the box in none, no listener ending heard and the session
+never asked. Focus fell to the body again where the refusal took the
+member view from under *Rename*. Not read: what the paragraph above lists,
+and 320px.
+
 ## Known gaps
 
 - **The own-member listener's refusal still reads as no household.** A

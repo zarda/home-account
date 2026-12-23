@@ -305,6 +305,24 @@ Not read: a `hashchange`, a run of photos and what a confirm attaches
 and records for it, a run that fails, a hand-off during a run, the
 form's door, a real scan, and a second browser.
 
+Read in view on 2026-12-23, over tree `c328c1ba`, the page drawing 24 or
+25 frames in 400 ms at 1024 by 768, *Process* and the confirm pressed by
+real clicks. 206, with a copy of the file under another name and other
+rows, *journey-206b.csv*, the first being imported already: after the run
+the wizard held no hand-off and no photo count, the stepper was linear,
+and the entry held no `importResult` in each of 62 samples from 63ms after
+the press; the history listed *journey-206b.csv*, 2 transactions, *CSV*,
+99 B, and nothing under the scan's name; a Back onto the entry, a load of
+its address and a reload each opened the upload step with nothing held.
+207: the Back and the Forward were `popstate` navigations that kept the
+wizard at two rows with the one notice, the Forward's carrying the entry's
+two rows; from another route a Back built a new wizard that read the entry
+once; a reload opened the review once with no notice. With a `File` in the
+entry's state the Forward's `popstate` again carried `null` and the router
+wrote the entry back with `navigationId` alone. `history.length` stood at
+the browser's cap of 50, so entries were read by key and the count's
+moving by one was not read. Not read: what the paragraph above lists.
+
 ## Known gaps
 
 - **Selecting files after a hand-off empties the review's rows and ends
@@ -325,6 +343,8 @@ form's door, a real scan, and a second browser.
   Forward inside the document**, in the pane's browser. The wizard kept
   shows the review still, and a later reload of that entry offers none.
   Not read in a window, nor in another engine.
+  Read in view on 2026-12-23: the same, the Forward's `popstate` carrying
+  `null` and the wizard still showing its rows.
 - **No emulator case holds the trigger**, nor a run's photos, diagnostics
   or stepper; the one emulator case reads a CSV's name and size and what
   was written.

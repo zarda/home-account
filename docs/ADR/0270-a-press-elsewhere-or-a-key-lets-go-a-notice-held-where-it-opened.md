@@ -340,6 +340,29 @@ which two screenshots after a save did not bring about this time; a bare
 modifier by a real key; a finger's tap; the pane in view; and a second
 browser.
 
+Read in view on 2026-12-23, over tree `c328c1ba`, the page drawing 24 or
+25 frames in 400 ms, by a real mouse and real keys with nothing dispatched
+and nothing stopped, at 1024 by 768 and in a window 596 wide, the phone's
+layout. The browser's `pointerenter` for a notice that opened under a
+resting pointer came 3 to 8ms after the notice arrived in each of seven
+saves, before the notice had opened, its entering animation ending 164 to
+190ms after: the case left unread above, and the notice was held and let
+go as decided. The real Shift, Control and Alt arrived named, `"Shift"`
+and `"ShiftLeft"` and the like, and each left the notice up 5.5 seconds
+later; a real Down arrow let it go, gone 3,082 and 3,090ms after. A real
+click on the notice's words kept it 5.5 seconds; a real click on the
+header bar let it go, gone 3,078 and 3,088ms after the press, the
+pointer's `pointerleave` 1 to 3ms ahead of the `pointerdown`, so a mouse
+does not tell the press from the leaving. A real Tab landed on *View* and
+focus held the notice six seconds; it was gone 3,093 and 3,110ms after a
+real Shift+Tab, `:hover` still true. Moved elsewhere and then onto the
+notice, the pointer held it through a real Down arrow, gone 3,081 and
+3,085ms after it left; a first move onto the notice, its `pointerenter`
+1ms ahead of the `pointermove` or in the same millisecond, held it until a
+real Down arrow, gone 3,077 and 3,115ms after. Clear of the pointer a
+saved notice left 3,265ms after it arrived. Not read: Meta, a finger's
+tap, a second browser and a screen reader.
+
 ## Known gaps
 
 - **A `pointerenter` the browser sends by itself ended the release, in
@@ -352,6 +375,9 @@ browser.
   now the notice arriving, and the specs send it. Journey 204's second
   reading passed by real input. Still unread there: the event coming
   before the notice has opened.
+  Read in view on 2026-12-23: the event came 3 to 8ms after the notice
+  arrived, before it had opened, in each of seven saves, and the release
+  passed by a real mouse and real keys.
 - **A pointer whose very first move carries it onto the notice is held
   as one at rest.** The browser sends the `pointerenter` of a move ahead
   of its `pointermove`, so `moved` is still unset when it arrives. The

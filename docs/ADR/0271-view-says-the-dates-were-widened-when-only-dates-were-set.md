@@ -184,6 +184,19 @@ journey 190 left unread.
 Not read: a start or an end date alone, a page left open over the 1st,
 a waiting Undo, and a screen reader.
 
+Read in view on 2026-12-23, over tree `c328c1ba`, the page drawing 24 or
+25 frames in 400 ms at 1024 by 768, the notices read on the screen and
+each *View* pressed by a real click: *Showing all dates to show Journey
+old lunch* stood 63ms after the press, the list went from 21 rows to 50
+and the form opened on the row at 286ms, the filters empty and the panel
+with no date range; with *Income* chosen beside the month, *Filters
+cleared to show Journey old dinner* and *Type* reading *All*. The Japanese
+and Traditional Chinese sentences read as above, the language set through
+the account's preference. Each *View* stayed in its history entry, read by
+the entry's key since `history.length` stood at the browser's cap of 50,
+and one Back after each landed on `/dashboard` with no document load. Not
+read: what the paragraph above lists.
+
 ## Known gaps
 
 - **The other edges of *View* that 0258 lists stand**: a transaction gone
