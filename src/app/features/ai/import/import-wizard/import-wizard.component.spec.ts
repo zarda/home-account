@@ -3135,9 +3135,9 @@ describe('ImportWizardComponent', () => {
 
       expect(ids()).toEqual(['txn1', 'a1', 'b1']);
       expect(keptForReload()?.transactions.map(t => t.id))
-        .withContext('a later scan over the same review goes in alone as well')
-        .toEqual(['b1']);
-      expect(history.state).toEqual(jasmine.objectContaining({ door: 'camera', multiImage: false }));
+        .withContext('a later scan over the same review joins the one kept, and still no CSV row')
+        .toEqual(['a1', 'b1']);
+      expect(history.state).toEqual(jasmine.objectContaining({ door: 'form', multiImage: true }));
     });
 
     it("shows the warnings of both results, and counts both results' photos", async () => {
