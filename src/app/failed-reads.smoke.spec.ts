@@ -727,6 +727,9 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       .toBeNull();
     expect(page.querySelector('app-loading-spinner')).withContext('a spinner beside the notice').toBeNull();
     expect(page.querySelector('.member-view')).withContext('a household drawn from a read that failed').toBeNull();
+    expect(page.querySelector('app-household .page-subtitle')?.textContent?.trim())
+      .withContext("the line under the title, which names no household's members while none could be loaded")
+      .toBe('household.subtitle');
     return button;
   }
 
@@ -780,6 +783,31 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
         .toBeGreaterThan(0);
       expect(reads.clientGone()).withContext('clientGone once a listener was refused as it opened').toBeTrue();
       expectReloadAlone(page, button, '/household');
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "keeps the line under the title naming no household's members when the client shuts down under a page that had drawn the household",
+    async () => {
+      const { firestore } = await bringOnline('household-open');
+      await TestBed.inject(HouseholdService).create(HOUSEHOLD);
+      const reads = TestBed.inject(FirestoreService);
+      quietConsole('warn', ['[HouseholdService]']);
+
+      const page = await open('/household', '.member-view');
+      expect(page.querySelector('app-household .page-subtitle')?.textContent?.trim())
+        .withContext('the line under the title while the household is drawn')
+        .toBe('household.memberSubtitle');
+
+      await terminate(firestore);
+      await waitFor('the notice once the shutdown ended the memberships listener', () => {
+        harness?.detectChanges();
+        return !!page.querySelector('.household-unavailable');
+      });
+
+      expectMembershipsUnavailable(page, 'common.reloadPage');
+      expect(reads.clientGone()).withContext('clientGone once an open listener ended').toBeTrue();
     },
     CASE_TIMEOUT
   );
