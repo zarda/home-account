@@ -3140,6 +3140,204 @@ describe('ImportWizardComponent', () => {
       expect(history.state).toEqual(jasmine.objectContaining({ door: 'form', multiImage: true }));
     });
 
+    describe('an import that never started, over rows the wizard read itself and a scan that joined them', () => {
+      const readCsvThenJoin = async (): Promise<void> => {
+        await open({ navigationId: 4 }, 1);
+        mockImportService.importFromFile.and.resolveTo({
+          ...mockImportResult, transactions: [{ ...mockTransactions[0] }],
+        });
+        wizard.selectedFiles.set([new File(['a,b'], 'rows.csv', { type: 'text/csv' })]);
+        await wizard.processFiles();
+        handOver(scan([receiptRow('a1', 'Sakura Mart')], { fileSize: 40 }), { door: 'form' });
+      };
+      const neverStarts = async (): Promise<void> => {
+        mockImportService.confirmImport.and.rejectWith(new Error(IMPORT_NOT_STARTED));
+        await wizard.confirmImport();
+        wizardFixture.detectChanges();
+      };
+
+      it('gives the history entry back the scan alone, under the door that handed it over', async () => {
+        await readCsvThenJoin();
+
+        await neverStarts();
+
+        const kept = keptForReload();
+        expect(kept?.transactions.map(t => t.id)).withContext('no CSV row goes back as a receipt row').toEqual(['a1']);
+        expect(kept?.fileName).toBe('scan.png');
+        expect(kept?.fileSize).toBe(40);
+        expect(kept?.sourceFiles?.map(f => f.name)).toEqual(['a1.png']);
+        expect(history.state).toEqual(jasmine.objectContaining({ fromCamera: true, door: 'form', multiImage: false }));
+      });
+
+      it('keeps the whole review on the step, and a second Import writes every row with the scan\'s photo', async () => {
+        await readCsvThenJoin();
+        await neverStarts();
+
+        expect(ids()).toEqual(['txn1', 'a1']);
+
+        mockImportService.confirmImport.and.resolveTo(completed());
+        await wizard.confirmImport();
+
+        const args = mockImportService.confirmImport.calls.mostRecent().args;
+        expect(args[0].map(t => t.id)).toEqual(['txn1', 'a1']);
+        expect(args[5]?.map(f => f.name)).toEqual(['a1.png']);
+      });
+
+      it('a reload of that entry opens on the scan\'s rows only', async () => {
+        await readCsvThenJoin();
+        await neverStarts();
+        const entry = history.state as object;
+        wizardFixture.destroy();
+        notifications.info.calls.reset();
+
+        await open(entry);
+
+        expect(ids()).toEqual(['a1']);
+        expect(wizard.sourceImagesCount()).toBe(1);
+        expect(notifications.info).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('scans that arrive where the history entry may not hold the whole review', () => {
+      const readCsv = async (): Promise<void> => {
+        await open({ navigationId: 4 }, 1);
+        mockImportService.importFromFile.and.resolveTo({
+          ...mockImportResult, transactions: [{ ...mockTransactions[0] }],
+        });
+        wizard.selectedFiles.set([new File(['a,b'], 'rows.csv', { type: 'text/csv' })]);
+        await wizard.processFiles();
+      };
+      const keptIds = () => keptForReload()?.transactions.map(t => t.id);
+
+      it('keeps two scans joined in turn over a CSV together, under the first one\'s door, and a third with them', async () => {
+        await readCsv();
+        handOver(scan([receiptRow('a1', 'Sakura Mart')], { fileSize: 40 }), { door: 'form' });
+
+        handOver(scan([receiptRow('b1', 'Third Stop')], { fileSize: 60 }));
+
+        expect(ids()).toEqual(['txn1', 'a1', 'b1']);
+        const kept = keptForReload();
+        expect(kept?.transactions.map(t => t.id)).withContext('both scans, and no CSV row').toEqual(['a1', 'b1']);
+        expect(kept?.transactions.map(t => t.imageMetadata?.imageIndex)).toEqual([0, 1]);
+        expect(kept?.sourceFiles?.map(f => f.name)).toEqual(['a1.png', 'b1.png']);
+        expect(kept?.fileName).toBe('2 images (a1.png, ...)');
+        expect(kept?.fileSize).toBe(100);
+        expect(history.state).toEqual(jasmine.objectContaining({ fromCamera: true, door: 'form', multiImage: true }));
+
+        handOver(scan([receiptRow('c1', 'Fourth Stop')]));
+
+        expect(keptIds()).toEqual(['a1', 'b1', 'c1']);
+        expect(history.state).toEqual(jasmine.objectContaining({ door: 'form', multiImage: true }));
+      });
+
+      it('a reload of that entry opens on the scans\' rows, as one review and with no notice', async () => {
+        await readCsv();
+        handOver(scan([receiptRow('a1', 'Sakura Mart')]), { door: 'form' });
+        handOver(scan([receiptRow('b1', 'Third Stop')]));
+        const entry = history.state as object;
+        wizardFixture.destroy();
+        notifications.info.calls.reset();
+
+        await open(entry);
+
+        expect(ids()).toEqual(['a1', 'b1']);
+        expect(wizard.sourceImagesCount()).toBe(2);
+        expect(notifications.info).not.toHaveBeenCalled();
+      });
+
+      it('keeps two scans joined in turn after a partial import together, and no row of the round that reached the record', async () => {
+        await open(stateOf(scan([receiptRow('import_1', 'Harbour Supplies'), receiptRow('import_2', 'Harbour Extras')])));
+        mockImportService.confirmImport.and.resolveTo(completed({
+          successCount: 1, errorCount: 1, status: 'partial',
+          errors: [{ message: 'refused', transactionId: 'import_2' }],
+        }));
+        await wizard.confirmImport();
+        wizardFixture.detectChanges();
+
+        handOver(scan([receiptRow('x1', 'Sakura Mart')]), { door: 'form' });
+        handOver(scan([receiptRow('y1', 'Third Stop')]));
+
+        expect(wizard.extractedTransactions().map(t => t.description)).toEqual(['Harbour Extras', 'Sakura Mart', 'Third Stop']);
+        expect(keptForReload()?.transactions.map(t => t.description)).toEqual(['Sakura Mart', 'Third Stop']);
+        expect(history.state).toEqual(jasmine.objectContaining({ fromCamera: true, door: 'form', multiImage: true }));
+      });
+
+      it('joins a scan handed over with no warnings to the one kept, without a throw', async () => {
+        await readCsv();
+        const bare = (id: string): ImportResult => {
+          const result = scan([receiptRow(id, id)]);
+          delete (result as Partial<ImportResult>).warnings;
+          return result;
+        };
+
+        handOver(bare('a1'));
+        handOver(bare('b1'));
+
+        expect(keptIds()).toEqual(['a1', 'b1']);
+      });
+
+      it('flags and unticks, in what it keeps, a receipt scanned twice over a CSV', async () => {
+        await readCsv();
+        handOver(scan([receiptRow('a1', 'Sakura Mart')]));
+        mockDuplicateService.findWithinBatchDuplicates.and.callFake(rows =>
+          rows.some(row => row.id === 'b1') && rows.every(row => row.id !== 'txn1') ? [twin('b1', 'a1')] : []
+        );
+
+        handOver(scan([receiptRow('b1', 'Sakura Mart')]));
+
+        const kept = keptForReload();
+        expect(kept?.transactions.map(t => [t.id, t.isDuplicate, t.selected])).toEqual([
+          ['a1', false, true],
+          ['b1', true, false],
+        ]);
+        expect(kept?.duplicates).toContain(jasmine.objectContaining({ transactionId: 'b1', matchType: 'within_batch' }));
+      });
+
+      it('starts over once the wizard reads files of its own again: the next scan goes in alone', async () => {
+        await readCsv();
+        handOver(scan([receiptRow('a1', 'Sakura Mart')]));
+        wizard.selectedFiles.set([new File(['a,b'], 'more.csv', { type: 'text/csv' })]);
+        await wizard.processFiles();
+
+        handOver(scan([receiptRow('b1', 'Third Stop')]));
+
+        expect(keptIds()).toEqual(['b1']);
+        expect(history.state).toEqual(jasmine.objectContaining({ door: 'camera', multiImage: false }));
+      });
+
+      it('puts both scans back after an Import that never started', async () => {
+        await readCsv();
+        handOver(scan([receiptRow('a1', 'Sakura Mart')]), { door: 'form' });
+        handOver(scan([receiptRow('b1', 'Third Stop')]));
+        mockImportService.confirmImport.and.rejectWith(new Error(IMPORT_NOT_STARTED));
+
+        await wizard.confirmImport();
+
+        expect(keptIds()).toEqual(['a1', 'b1']);
+        expect(history.state).toEqual(jasmine.objectContaining({ door: 'form', multiImage: true }));
+      });
+    });
+
+    it('puts a first hand-off back on the second Import that never starts, when the browser refused the first putting back', async () => {
+      await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')])));
+      const writes = history.replaceState as jasmine.Spy;
+      const writeEntry = (state: unknown): void => {
+        heldEntry = structuredClone(state);
+      };
+      mockImportService.confirmImport.and.callFake(() => {
+        writes.and.throwError(new DOMException('too many calls', 'SecurityError'));
+        return Promise.reject(new Error(IMPORT_NOT_STARTED));
+      });
+      await wizard.confirmImport();
+      writes.and.callFake(writeEntry);
+      expect(keptForReload()).withContext('the first putting back was refused').toBeUndefined();
+
+      mockImportService.confirmImport.and.rejectWith(new Error(IMPORT_NOT_STARTED));
+      await wizard.confirmImport();
+
+      expect(keptForReload()?.transactions.map(t => t.id)).toEqual(['h1']);
+    });
+
     it("shows the warnings of both results, and counts both results' photos", async () => {
       await open(stateOf(scan([receiptRow('h1', 'Harbour Supplies')], {
         warnings: [{ type: 'pages_truncated', read: 3, total: 9 }],
