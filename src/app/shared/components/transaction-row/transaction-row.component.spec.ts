@@ -1291,3 +1291,193 @@ describe("TransactionRowComponent's category strip, which the keys reach where i
       .toBeCloseTo(parseFloat(getComputedStyle(strip()).lineHeight), 1);
   });
 });
+
+/**
+ * A row as a list stamps it, in a gutter so every point of the square round
+ * its button lies on the page, with a menu projected on demand.
+ */
+@Component({
+  standalone: true,
+  imports: [TransactionRowComponent],
+  template: `
+    <div style="padding: 32px; inline-size: 480px; box-sizing: border-box">
+      <app-transaction-row
+        [transaction]="transaction()"
+        [categories]="categories"
+        [interactive]="interactive()"
+        (activate)="activated.push($event)"
+      >
+        @if (menu()) {
+          <button class="menu-probe" type="button" style="inline-size: 40px; block-size: 40px">⋮</button>
+        }
+      </app-transaction-row>
+    </div>
+  `,
+})
+class TapSquareProbeComponent {
+  transaction = signal(createTransaction({ id: 'tx-tap', categoryId: 'food', description: 'Weekly shop' }));
+  interactive = signal(true);
+  menu = signal(false);
+  categories = new Map<string, Category>([
+    ['food', createCategory({ id: 'food', name: 'Groceries', icon: 'shopping_cart', color: '#ff5722' })],
+  ]);
+  activated: Transaction[] = [];
+}
+
+/**
+ * The row's button is its first line, 24px tall, and the row's host answers
+ * a press the button did not take. So the target a pointer has is the row,
+ * and these cases hold it to that across the 40px square the house asks of
+ * a target, centred on the button: the browser is asked what is painted on
+ * top at each point, and that is what is clicked.
+ *
+ * The square's top edge is the row's own top edge, 8px of padding and half
+ * of the 24px line, so the three points along it are taken 1px inside.
+ */
+const SQUARE_PX = 40;
+
+describe("TransactionRowComponent's tap square", () => {
+  let fixture: ComponentFixture<TapSquareProbeComponent>;
+  let probe: TapSquareProbeComponent;
+  let host: HTMLElement;
+  let scrolledTo: number;
+
+  const row = (): HTMLElement => host.querySelector('app-transaction-row')!;
+  const button = (): HTMLElement => host.querySelector('.row-activate')!;
+
+  /** The nine points of the square round the button's centre, the top three 1px inside it. */
+  function squareOf(target: HTMLElement): readonly (readonly [string, number, number])[] {
+    target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    const box = target.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const half = SQUARE_PX / 2;
+    const top = y - half + 1;
+    return [
+      ['at its centre', x, y],
+      ['at the left edge', x - half, y],
+      ['at the right edge', x + half, y],
+      ['at the top edge', x, top],
+      ['at the bottom edge', x, y + half],
+      ['at the top left corner', x - half, top],
+      ['at the top right corner', x + half, top],
+      ['at the bottom left corner', x - half, y + half],
+      ['at the bottom right corner', x + half, y + half],
+    ];
+  }
+
+  /** Clicks what the browser paints on top at a point, and says what that was. */
+  function tapAt(x: number, y: number): Element | null {
+    const hit = document.elementFromPoint(x, y);
+    hit?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+    return hit;
+  }
+
+  function tapCentreOf(target: HTMLElement): Element | null {
+    target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    const box = target.getBoundingClientRect();
+    return tapAt(box.left + box.width / 2, box.top + box.height / 2);
+  }
+
+  function render(): void {
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+  }
+
+  beforeEach(async () => {
+    const currency = jasmine.createSpyObj('CurrencyService', ['formatCurrency', 'amountInBase']);
+    currency.formatCurrency.and.callFake((amount: number, code: string) => `${code} ${amount.toFixed(2)}`);
+    currency.amountInBase.and.callFake((t: { amount: number }) => t.amount);
+
+    await TestBed.configureTestingModule({
+      imports: [TapSquareProbeComponent],
+      providers: [
+        { provide: CurrencyService, useValue: currency },
+        {
+          provide: AuthService,
+          useValue: { currentUser: signal(createUser({ preferences: { baseCurrency: 'USD' } as User['preferences'] })) },
+        },
+        { provide: TranslationService, useValue: { t: (key: string) => key } },
+      ],
+    }).compileComponents();
+
+    scrolledTo = document.documentElement.scrollTop;
+    fixture = TestBed.createComponent(TapSquareProbeComponent);
+    probe = fixture.componentInstance;
+    host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    host.addEventListener('click', event => event.preventDefault());
+  });
+
+  afterEach(() => {
+    host.remove();
+    document.documentElement.scrollTop = scrolledTo;
+  });
+
+  function expectEveryPointOpensTheRow(): void {
+    for (const [where, x, y] of squareOf(button())) {
+      const before = probe.activated.length;
+      const hit = tapAt(x, y);
+      expect(!!hit && row().contains(hit)).withContext(`the point ${where} lies on the row`).toBeTrue();
+      expect(probe.activated.length - before).withContext(`one opening from a tap ${where}`).toBe(1);
+    }
+  }
+
+  it('opens the row once from a tap at each of the nine points of the 40px square round its button', () => {
+    render();
+
+    expect(button().getBoundingClientRect().height)
+      .withContext("the button's own box, px, which is under the square")
+      .toBeLessThan(SQUARE_PX);
+    expectEveryPointOpensTheRow();
+  });
+
+  it('does so on a row whose strip scrolls, the points that fall on the strip included', () => {
+    probe.transaction.set(createTransaction({
+      id: 'tx-tap', categoryId: 'food', description: 'Weekly shop',
+      location: { name: 'Ferry Building Marketplace, One Ferry Building, San Francisco' },
+      tags: ['weekly-grocery-run', 'organic-produce', 'household-supplies', 'travel', 'reimbursable'],
+    }));
+    render();
+
+    expect(host.querySelector('.row-category')!.getAttribute('tabindex')).withContext('the strip is a Tab stop').toBe('0');
+    expectEveryPointOpensTheRow();
+  });
+
+  it('does so beside a projected menu, and leaves a tap on the menu to the menu', () => {
+    probe.menu.set(true);
+    render();
+
+    expectEveryPointOpensTheRow();
+
+    const before = probe.activated.length;
+    const menu = host.querySelector<HTMLElement>('.menu-probe')!;
+    const hit = tapCentreOf(menu);
+    expect(hit).withContext('what a tap on the menu lands on').toBe(menu);
+    expect(probe.activated.length).withContext('the menu opens no row').toBe(before);
+  });
+
+  it('leaves a tap on the maps link to the link', () => {
+    probe.transaction.set(createTransaction({
+      id: 'tx-tap', categoryId: 'food', description: 'Weekly shop',
+      location: { name: 'Aoyama Market', lat: 35.66, lng: 139.71 },
+    }));
+    render();
+
+    const link = host.querySelector<HTMLElement>('a.location-link')!;
+    const hit = tapCentreOf(link);
+
+    expect(!!hit && link.contains(hit)).withContext('what a tap on the link lands on is the link').toBeTrue();
+    expect(probe.activated.length).withContext('the link opens no row').toBe(0);
+  });
+
+  it('opens nothing from any of the nine points on a row that only shows', () => {
+    probe.interactive.set(false);
+    render();
+
+    for (const [, x, y] of squareOf(host.querySelector<HTMLElement>('.row-head')!)) tapAt(x, y);
+
+    expect(probe.activated.length).toBe(0);
+  });
+});
