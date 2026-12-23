@@ -1335,6 +1335,59 @@ describe('HouseholdComponent', () => {
       expect(router.url).toBe('/household/h2');
     });
 
+    describe('the line under the title while the page is unavailable', () => {
+      it('is the general one once the memberships read failed after it answered, no household being named above it', async () => {
+        showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+
+        membershipsFailed.set(true);
+        status.set('unavailable');
+        household.set(null);
+        await settleRoute();
+
+        expect(element().querySelector('.household-unavailable')).not.toBeNull();
+        expect(switcher()).withContext('no switcher names a household').toBeNull();
+        expect(header()?.textContent).toContain('household.subtitle');
+        expect(header()?.textContent).not.toContain('household.memberSubtitle');
+      });
+
+      it('is the general one when the memberships read failed before any answer (pin)', async () => {
+        membershipsFailed.set(true);
+        status.set('unavailable');
+        await settleRoute();
+
+        expect(element().querySelector('.household-unavailable')).not.toBeNull();
+        expect(header()?.textContent).toContain('household.subtitle');
+        expect(header()?.textContent).not.toContain('household.memberSubtitle');
+      });
+
+      it("stays the member's when one household's own read failed and the switcher still names it (pin)", async () => {
+        showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+
+        status.set('unavailable');
+        household.set(null);
+        await settleRoute();
+
+        expect(element().querySelector('.household-unavailable')).not.toBeNull();
+        expect(switcher()).not.toBeNull();
+        expect(header()?.textContent).toContain('household.memberSubtitle');
+      });
+
+      it("is the member's again once the memberships are heard", async () => {
+        showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+        membershipsFailed.set(true);
+        status.set('unavailable');
+        household.set(null);
+        await settleRoute();
+
+        membershipsFailed.set(false);
+        showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+        await settleRoute();
+
+        expect(element().querySelector('.member-view')).not.toBeNull();
+        expect(header()?.textContent).toContain('household.memberSubtitle');
+      });
+    });
+
     describe('through a retry', () => {
       beforeEach(async () => {
         showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
