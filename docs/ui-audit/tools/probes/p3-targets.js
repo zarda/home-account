@@ -5,7 +5,12 @@
  * it (its insets and its margins: a negative margin grows it, a positive one
  * shrinks it), and, for a text field, a text area or a select inside a form field, the
  * field's `.mat-mdc-text-field-wrapper`, whose press Material hands to the
- * control, all joined into the area a press can land in. A span and an
+ * control, all joined into the area a press can land in. A transaction row's
+ * button (`.row-activate`) is read the same way through its
+ * `.transaction-row`, whose host opens the row for a press anywhere on it:
+ * the row is its area, the row's other controls are counted apart as in the
+ * row, and a button whose own box is under the floor reads as information
+ * with the note that its row takes the press. A span and an
  * `::after` are first cut to every ancestor whose overflow clips them, since
  * a press outside that clip never reaches them. A control whose joined area
  * is under 40px on a side fails the house floor, and under 24px WCAG 2.5.8's
@@ -114,6 +119,7 @@
   const fieldWrapper = (el) => (el.matches(FIELD_CONTROLS)
     ? el.closest('.mat-mdc-form-field')?.querySelector('.mat-mdc-text-field-wrapper') ?? null
     : null);
+  const rowOf = (el) => (el.matches('.row-activate') ? el.closest('.transaction-row') : null);
   const layer = (n) => n.closest('.cdk-overlay-pane, .cdk-overlay-backdrop') ?? document.body;
   const reaches = (el, hit, wrapper) => {
     if (!hit) return false;
@@ -130,6 +136,7 @@
   let under24 = 0;
   let covered = 0;
   let heldBySpan = 0;
+  let heldByRow = 0;
   let underOverlay = 0;
   let inlineLinks = 0;
   for (const el of document.querySelectorAll(CONTROLS)) {
@@ -140,9 +147,12 @@
     targets++;
     const span = touchSpans(el);
     const after = afterBox(el, r);
-    const wrapper = fieldWrapper(el);
-    const field = wrapper ? box(wrapper.getBoundingClientRect()) : null;
-    const area = join(join(join(box(r), span), after), field);
+    const fieldOf = fieldWrapper(el);
+    const row = fieldOf ? null : rowOf(el);
+    const wrapper = fieldOf ?? row;
+    const field = fieldOf ? box(fieldOf.getBoundingClientRect()) : null;
+    const rowBox = row ? box(row.getBoundingClientRect()) : null;
+    const area = join(join(join(join(box(r), span), after), field), rowBox);
     const w = area.right - area.left;
     const h = area.bottom - area.top;
     const cx = (area.left + area.right) / 2;
@@ -152,6 +162,7 @@
     let unseen = 0;
     let overlaid = 0;
     let inField = 0;
+    let inRow = 0;
     const others = [];
     for (const [x, y] of points) {
       if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) { unseen++; continue; }
@@ -160,29 +171,34 @@
       if (hit && layer(hit) !== layer(el)) { overlaid++; continue; }
       const control = hit?.closest(CONTROLS);
       if (!control || control === el) continue;
-      if (wrapper?.contains(control)) { inField++; continue; }
+      if (fieldOf?.contains(control)) { inField++; continue; }
+      if (row?.contains(control)) { inRow++; continue; }
       others.push(sel(control));
     }
     if (overlaid) underOverlay++;
     const small = Math.min(w, h);
     const floor = small < 24 ? 24 : small < 40 ? 40 : null;
     const held = !floor && !wrapper && Math.min(r.width, r.height) < 40;
-    if (!floor && !others.length && !held) continue;
+    const byRow = !floor && !!row && Math.min(r.width, r.height) < 40;
+    if (!floor && !others.length && !held && !byRow) continue;
     const exempt = inline(el) && !others.length;
     if (floor === 24 && !exempt) under24++;
     if (floor && !exempt) under40++;
     if (floor && exempt) inlineLinks++;
     if (others.length) covered++;
     if (held) heldBySpan++;
+    if (byRow) heldByRow++;
     add(sel(el), {
       name: (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40),
-      box: size(box(r)), span: size(span), after: size(after), field: size(field), area: size(area),
-      under: floor, ...(held ? { note: 'box under the floor; its span or ::after holds the area' } : {}),
-      hits: `${hits}/${points.length - unseen}`, unseen, underOverlay: overlaid, inField, takenBy: [...new Set(others)],
+      box: size(box(r)), span: size(span), after: size(after), field: size(field), row: size(rowBox), area: size(area),
+      under: floor,
+      ...(held ? { note: 'box under the floor; its span or ::after holds the area' } : {}),
+      ...(byRow ? { note: 'box under the floor; its row takes the press' } : {}),
+      hits: `${hits}/${points.length - unseen}`, unseen, underOverlay: overlaid, inField, inRow, takenBy: [...new Set(others)],
       disabled: el.matches(':disabled, [aria-disabled="true"]'),
     }, (floor || others.length) && !exempt ? 'fail' : 'info');
   }
 
-  add('(summary)', { targets, under40, under24, covered, heldBySpan, inlineLinks, underOverlay, width: window.innerWidth }, under40 || covered ? 'fail' : 'pass');
+  add('(summary)', { targets, under40, under24, covered, heldBySpan, heldByRow, inlineLinks, underOverlay, width: window.innerWidth }, under40 || covered ? 'fail' : 'pass');
   return rows;
 })()
