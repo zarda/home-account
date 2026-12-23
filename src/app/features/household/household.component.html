@@ -1,7 +1,7 @@
 <div class="page-container">
   <app-page-header
     titleKey="household.title"
-    [subtitleKey]="view() === 'setup' || choices().length === 0 ? 'household.subtitle' : 'household.memberSubtitle'"
+    [subtitleKey]="view() === 'setup' || choices().length === 0 || membershipsFailed() ? 'household.subtitle' : 'household.memberSubtitle'"
   >
     @if (choices().length > 0 && !membershipsFailed()) {
       <mat-form-field header-subtitle appearance="outline" subscriptSizing="dynamic" class="household-switcher">
