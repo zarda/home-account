@@ -462,7 +462,14 @@ shown household's listeners, and opens none until a retry opens them all
 afresh. The page draws no switcher while the read stands failed, since a
 choice made from what the index last answered would open a setup, or ask
 for a household, behind the notice; the switcher is back once the read is
-heard. The address is kept: with nothing
+heard. The line under the page's title is the general one for that long,
+*Share the transactions you choose with the people you live with*
+(`household.subtitle`), whether the read failed before any answer or
+after one: the member's line speaks of a household's members, and none
+is named while the switcher is away. A household's own read that fails
+keeps the member's line, the switcher still naming it
+([ADR 0275](ADR/0275-the-household-page-has-one-subtitle-when-its-memberships-failed-to-load.md)).
+The address is kept: with nothing
 selected, `/household/<id>` is not replaced by `/household`, so *Retry*
 lands on the household asked for
 ([ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md)).

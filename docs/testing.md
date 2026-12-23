@@ -425,6 +425,32 @@ record*.
 The trigger has no emulator case
 ([ADR 0272](ADR/0272-the-wizards-own-run-ends-a-hand-off-and-only-an-imperative-navigation-hands-one-over.md)).
 
+What the history entry is given back, and scans kept together, are held
+in the same describe of `import-wizard.component.spec.ts`. *an import
+that never started, over rows the wizard read itself and a scan that
+joined them* has three cases: *gives the history entry back the scan
+alone, under the door that handed it over*, *keeps the whole review on
+the step, and a second Import writes every row with the scan's photo*
+and *a reload of that entry opens on the scan's rows only*. *scans that
+arrive where the history entry may not hold the whole review* has seven,
+*keeps two scans joined in turn over a CSV together, under the first
+one's door, and a third with them*, *keeps two scans joined in turn
+after a partial import together, and no row of the round that reached
+the record* and *flags and unticks, in what it keeps, a receipt scanned
+twice over a CSV* among them. Beside the two stands *puts a first
+hand-off back on the second Import that never starts, when the browser
+refused the first putting back*. The spec's `handOver` now writes the
+in-memory entry as the router does for a navigation to the address
+already shown, replacing its state: without that no case can tell a
+value the wizard holds in memory from one it reads back from the entry.
+On the emulators `import-wizard.smoke.spec.ts` adds *an import a shut
+client never starts, after a scan joined the rows of a CSV, gives the
+entry back the scan alone, and a wizard built on that entry offers no CSV
+row*. It has a Firebase app of its own whose Firestore it terminates, so
+the real service answers `IMPORT_NOT_STARTED`; it does not show the
+router replacing the entry
+([ADR 0274](ADR/0274-an-import-that-never-started-gives-the-entry-back-what-it-held-and-scans-over-the-wizards-own-rows-are-kept-together.md)).
+
 **Chrome drops a `history.replaceState` past the 200th in ten seconds,
 without a word.** No error is thrown and `history.state` keeps the last
 write that landed. A count made while the cases were written read 209
@@ -450,6 +476,15 @@ phone rules laid on and its words English*, beside the
 unit cases of `transaction-row.component.spec.ts` and
 `period-selector.overflow.spec.ts`
 ([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md)).
+A row's tap square stands there as well: *opens a recent row from a tap
+at each corner of the 40px square round its 24px button, on the dashboard
+held to a 375px window's 343px column*, beside the five unit cases of
+*TransactionRowComponent's tap square* in
+`transaction-row.component.spec.ts` and the four of *on a transaction
+row, whose host takes the press its button's 24px line does not* in
+`audit-probes.spec.ts`, which hold P3 and P4 to reading a row's button by
+its row
+([ADR 0276](ADR/0276-a-transaction-row-is-the-pointers-target-and-p3-reads-its-button-by-the-row.md)).
 
 The other cases use `MockAuthService` with onboarding complete, and the
 ones on the real service store a profile with onboarding complete, so the
@@ -1244,7 +1279,7 @@ client, and leaves the flag down over a `failed-precondition` of its own.
 FirestoreService, on a client that shut down*, the totals reaching
 *unavailable* at once.
 
-**On the emulators.** `failed-reads.smoke.spec.ts` has eleven cases, each
+**On the emulators.** `failed-reads.smoke.spec.ts` has twelve cases, each
 on a client of its own that `afterEach` deletes, and each with a
 `PAGE_RELOAD` spy:
 
@@ -1269,10 +1304,18 @@ on a client of its own that `afterEach` deletes, and each with a
   could not be loaded when its first read fails, beside the months it
   has, and compares after a Retry* each press *Retry* to a success over
   seeded rows.
-- **Two on `/household`'s memberships read**
+- **Three on `/household`'s memberships read**
   ([ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md)):
-  a failed read with *Retry*, and a client that shut down with *Reload
-  page*.
+  a failed read with *Retry*, a client that shut down with *Reload
+  page*, and *keeps the line under the title naming no household's
+  members when the client shuts down under a page that had drawn the
+  household*, the one road on which the memberships are kept while their
+  read has failed. The helper the memberships cases share,
+  `expectMembershipsUnavailable`, holds the line under the title to
+  `household.subtitle` in each. `household.component.spec.ts` holds the
+  same in *the line under the title while the page is unavailable*, four
+  cases, two of them pins
+  ([ADR 0275](ADR/0275-the-household-page-has-one-subtitle-when-its-memberships-failed-to-load.md)).
 - **Two refusals:** the budgets page left on its empty state, with no
   failed state, when the rules refuse its read; and *carries the rules' own
   permission-denied on a memberships index to the household page as the

@@ -1096,6 +1096,19 @@ a reload offer rows already written. The header's back arrow is disabled while
 the write runs. A wizard closed while the write ran raises its notice,
 navigates nowhere and puts nothing back.
 
+What goes back after a write that never started is not always the review
+on the step. The wizard holds, in memory, what a reload may offer
+(`keptForReload`): the handed-over results none of whose rows can have
+been written. For a review that came through a door that is the review,
+whole. Over rows the wizard read itself it is the scans that joined them,
+and never those rows: after a CSV, a scan and an *Import* that never
+started, the entry holds the scan alone, as it did before the press, and
+a reload opens on the scan's rows with no CSV row among them. Once a
+round has reached the record nothing is held, so nothing goes back,
+unless a scan has joined since, which goes back alone. A putting back the
+browser refused is tried again by the next *Import* that never starts
+([ADR 0274](ADR/0274-an-import-that-never-started-gives-the-entry-back-what-it-held-and-scans-over-the-wizards-own-rows-are-kept-together.md)).
+
 **A result handed to a wizard already open joins its review.** A scan made
 from **+** → **Scan Receipt**, or from the form, while the wizard is open
 used to close its dialog and show nothing: the router skips a navigation
@@ -1124,17 +1137,30 @@ step, while a run is reading files, while a confirm is writing, or while a
 share is still being drained waits, and is taken when that ends; a confirm
 that ends with one waiting stays in the wizard. After a join over a
 handed-over review the entry holds the joined result, so a reload opens on
-both scans. It holds the arrived result alone, under the arriving door,
-once part of the review may have been written, and whenever the held rows
-are ones the wizard read itself, which no reload restores
-([ADR 0262](ADR/0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md)).
+both scans. Once part of the review may have been written, and whenever
+the held rows are ones the wizard read itself, which no reload restores,
+the entry holds the arrived results alone: a first scan under the door
+that handed it over, and each later one joined to those already kept, in
+the order they came, under the first one's door, with `multiImage` true
+once they count two images. A row that repeats another of the kept batch
+is flagged a duplicate and unticked there. So two or more scans over a
+CSV, or after a partial import, are all restored by a reload, as one
+review and with no notice; they are restored as their doors handed them
+over, not as edited on the step, and the wizard's own rows never are.
+While a hand-off waits the entry holds the arrived result alone, the
+router having written it; only the wait for a first review still on its
+way to the step can lose anything by it, the first review, for the one
+task until the join writes both
+([ADR 0262](ADR/0262-a-result-handed-to-a-wizard-already-open-joins-its-review.md),
+[ADR 0274](ADR/0274-an-import-that-never-started-gives-the-entry-back-what-it-held-and-scans-over-the-wizards-own-rows-are-kept-together.md)).
 
 **A run of the wizard's own ends a hand-off.** A reviewer who holds a
 handed-over scan can go back to the upload step, pick files and press
 *Process*. That press takes the handed-over review out of the history
 entry, as Import does, and then lets the hand-off go (`endHandOff`): no
-held result, no photo count, the door back to its first value, and the
-two flags that answer for the entry cleared. The rows the run reads are
+held result, no photo count, the door back to its first value, and what
+answers for the entry cleared: the flag that a round reached the record,
+and the value kept for a reload. The rows the run reads are
 the wizard's own. They confirm under the first selected file's name, the
 selected files' size, the selected photos, the run's diagnostics and the
 door `wizard`; the processed-images card shows no count; and the stepper,
