@@ -98,14 +98,14 @@ against the template before the fix and failed, reading
 
 - The unavailable household page reads the same under its title however
   the memberships read failed.
-- The file holds twelve emulator cases, three of them on `/household`'s
-  memberships read.
+- The file holds twelve emulator cases, four of them on `/household`'s
+  memberships read, the rules' refusal among them.
 
 ## What the browser runs found
 
 Journey 211 of [e2e.md](../e2e.md), read on 2026-12-23 at 1024 by 768 on
 the tree at `abb450a5`, on the emulators as Alex, owner of *Chen home*.
-The app reported the session's window off screen for the whole run, so it
+The window was reported off screen for the whole run, so it
 was not read in view: what is read is the model and the DOM, with real
 clicks that landed.
 

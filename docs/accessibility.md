@@ -4543,9 +4543,10 @@ so 11 are left, four of them drag states.
 - A row's tap square
   ([ADR 0276](ADR/0276-a-transaction-row-is-the-pointers-target-and-p3-reads-its-button-by-the-row.md)).
   `transaction-row.component.spec.ts`, under *TransactionRowComponent's
-  tap square*, five cases that ask the browser what is painted on top at
-  each of the nine points of the 40px square round the button, the top
-  three 1px inside it, and click that: *opens the row once from a tap at
+  tap square*, five cases that click what the browser paints on top at a
+  point, four of them at each of the nine points of the 40px square round
+  the button, the top three 1px inside it, and one at the maps link's
+  centre: *opens the row once from a tap at
   each of the nine points of the 40px square round its button*; *does so
   on a row whose strip scrolls, the points that fall on the strip
   included*; *does so beside a projected menu, and leaves a tap on the

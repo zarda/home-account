@@ -279,7 +279,7 @@ failed: the entry held three rows under the CSV's name.
 
 Journeys 209 and 210 of [e2e.md](../e2e.md), read on 2026-12-23 at 1024
 by 768 on the tree at `abb450a5`, on the emulators as the seeded account.
-The app reported the session's window off screen for the whole run, so
+The window was reported off screen for the whole run, so
 neither was read in view: what is read is the model, the DOM and the
 history entry, with real clicks that landed. Each hand-off was made with
 the app's own router, as journey 195 makes it; no model reads on the
@@ -331,7 +331,8 @@ either journey in view.
   a joined scan's rows are lost to a reload, as a single scan's already
   were.
 - **The emulator case does not show the router replacing the entry.** Its
-  hand-off is the harness's.
+  hand-off is a real `router.navigate`, but the test bed's location never
+  writes the real history.
 - **Both journeys are diagnostic-grade**: the hand-offs are made by the
   router from the page, and in 209 the failure is a stand-in. Neither was
   read in view.

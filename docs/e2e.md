@@ -3181,7 +3181,7 @@ ones and not a screen's. A record says which of the two each reading is:
 2026-12-23, in the run of journeys 209 to 212, the frame probe, the
 `requestAnimationFrame` ticks counted in 400 ms, read 24 or 25 for a
 while after each screenshot, and 0 to 2 after a navigation or an action,
-while the app reported the window off screen throughout. So a probe
+while the window was reported off screen throughout. So a probe
 taken after a shot says nothing of the venue; take it again after the
 action a reading rests on.
 
@@ -3782,7 +3782,7 @@ here. Both are gitignored.
 | 209 | A reload after an import that never started (emulators; diagnostic-grade) | A CSV read, a scan joined, an *Import* made to reject as never started: the notice, the review still whole, the entry given back the scan alone; a reload opening on the scan's row and no CSV row; a Back offering nothing | in-pane only |
 | 210 | Two scans over a CSV (emulators; the hand-offs diagnostic-grade) | Three scans joined in turn over a CSV's rows, the entry holding them together under the first one's door; a reload opening on the scans' rows as one review, with no notice | in-pane only |
 | 211 | The unavailable household's subtitle (emulators; the refusal diagnostic-grade) | The general line under the title after a real client shutdown and under a refusal, in three languages; *Reload page* and *Retry* bringing the member's line back | in-pane only |
-| 212 | The row's tap square (emulators; the text size and the handler diagnostic-grade) | The four corners of the 40px square round a row's button opening that row, on two pages at three widths and two text sizes; P3 listing no row button under a floor; real clicks on one row | in-pane only |
+| 212 | The row's tap square (emulators; the text size and the handler diagnostic-grade) | The four corners of the 40px square round a row's button opening that row, on the dashboard at three widths and on `/transactions` at two, at two text sizes each; P3 listing no row button under a floor; real clicks on one row | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -24227,7 +24227,7 @@ Nothing is imported.
 
 The run of 2026-12-23, on the tree at `abb450a5`, read the five steps as
 written, served from the branch's worktree on port 4300. It was not read
-in view: the app reported the session's window off screen for the whole
+in view: the window was reported off screen for the whole
 run though the pane was shown, and the frame probe read 24 or 25 in
 400 ms for a while after each screenshot and 0 to 2 after a navigation,
 a hand-off or a click ([In a hidden pane](#in-a-hidden-pane)). So what

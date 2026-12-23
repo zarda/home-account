@@ -84,7 +84,7 @@ under a real key is journey 174's to read.
 
 Journey 174's step 3 of [e2e.md](../e2e.md), read again on 2026-12-23 on
 the tree at `abb450a5`, at 320 by 640 on `/reports?tab=monthly`, on the
-emulators, by real keys. The app reported the session's window off
+emulators, by real keys. The window was reported off
 screen, so it was not read in view; each key was read 0.7 s after the
 press, the frames slow. The region carried `tabindex="0"` and
 `role="region"`, 216px wide, and `.main-container` stood at 914 of 914.

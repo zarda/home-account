@@ -99,6 +99,7 @@ what is painted on top at a point (`elementFromPoint`) and dispatches a
 click on it. The points are the nine of the 40px square round the
 button's centre: the centre, the four edges and the four corners, the top
 three taken 1px inside the square, since its top edge is the row's own.
+The maps-link case taps the link's centre alone.
 
 - *opens the row once from a tap at each of the nine points of the 40px
   square round its button*;
@@ -144,7 +145,7 @@ column*.
 
 Journey 212 of [e2e.md](../e2e.md), read on 2026-12-23 on the tree at
 `abb450a5`, on the emulators as the seeded account, over the audit seed's
-rows. The app reported the session's window off screen for the whole run,
+rows. The window was reported off screen for the whole run,
 so it was not read in view: what is read is the DOM, `elementFromPoint`
 and the probe, with a few real clicks that landed. The text size is
 `--app-font-scale` set on `<html>`, 1 and 1.3.
