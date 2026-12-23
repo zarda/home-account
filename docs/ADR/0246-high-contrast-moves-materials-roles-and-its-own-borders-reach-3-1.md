@@ -625,6 +625,19 @@ dark, at the same 712 by 160px. Against `main`, in light and dark, nothing
 moved but what the wave meant to move. Tinted borders drawn by
 `color-mix` stay under 3:1 (*Known gaps*).
 
+Read in view on 2026-12-23, over tree `c328c1ba`, the page drawing 24 or
+25 frames in 400 ms ([journey
+175](../e2e.md#175-high-contrasts-lines-and-edges)): 58 of 58 cards edged
+and 17 of 17 tracks outlined in each palette at both widths, the least
+4.36:1 in light and 5.15 in dark; one line under the tab strip, light high
+contrast's at 1024px read this time; the four dialogs' rows at 4.6 and
+5.73; the focused field's outline 3px under high contrast and 2px without,
+by a real click. The tinted borders the earlier readings found under 3:1
+now reach it on this tree: the donate card, `/data`'s danger zone and
+smart-import section, import history's errors and `/ai`'s disabled
+outlines read 4.36:1 or more. The comparison with `main` was not read, the
+tree being `main`.
+
 ## Known gaps
 
 - **Tinted borders drawn by `color-mix` stay under 3:1 in high

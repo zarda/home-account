@@ -689,6 +689,17 @@ motion*, carried the ringed tick, 14 by 14px, its ring at 16.12:1 or
 more and its glyph at 17.74:1, for about two seconds; a real hover over an
 unmarked row drew none.
 
+Read in view on 2026-12-23, over tree `c328c1ba`, the page drawing 25
+frames in 400 ms ([journey 177](../e2e.md#177-pinned-chosen-and-saved)),
+every press a real click: the pins' two faces on `/search-history` and in
+Smart Search, told apart in shots; the month chips' tick; the period strip
+fitting at 375 and 1024px in the three languages and, at 320px and *Extra
+large*, moving on its own to keep each chosen segment in view (0, 23.5 and
+1 in English; 1 and 21.5 in Japanese and Traditional Chinese). The
+saved-row mark was seen 209 to 325 ms after the submit and stood 2004 to
+2013 ms, in both lists, with motion on and reduced, its ring at 16.12:1
+and its glyph at 17.74:1.
+
 ## Known gaps
 
 - **Where an engine does not take generated content's alternative text**

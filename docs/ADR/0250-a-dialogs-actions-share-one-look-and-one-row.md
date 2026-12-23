@@ -731,6 +731,14 @@ both widths. The receipt viewer and the receipt limit's dialog were not
 reached: the seed holds no receipt photo, and the limit needs the quota
 spent; their specs and the smoke case stand for them.
 
+Read in view on 2026-12-23, over tree `c328c1ba`, the page drawing 25
+frames in 400 ms ([journey 179](../e2e.md#179-a-dialogs-actions)): the
+welcome on Alex's first boot and replayed at 320px, by real clicks, and 28
+dialogs at each width in English and in Japanese, each opened from its own
+door by a script's click. Every row, kind, height, glyph, stack and width
+read as above; the confirms' centred pair 59.1, 92.6 and 89px in English.
+The typed confirm of delete all was not entered.
+
 ## Known gaps
 
 - **The stack's weight is counted, not cascaded.** `stackedLook` lays

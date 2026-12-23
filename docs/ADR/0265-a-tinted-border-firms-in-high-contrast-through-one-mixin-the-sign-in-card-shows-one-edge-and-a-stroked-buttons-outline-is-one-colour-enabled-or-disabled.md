@@ -252,6 +252,16 @@ outline `rgb(107,114,128)` in light high contrast, 4.6:1 on the card and
 read: the sign-in card over its gradient, the other nine stylesheets'
 boxes, and any of it with the pane in view.
 
+Read in view on 2026-12-23, over tree `c328c1ba`, the page drawing 24 or
+25 frames in 400 ms: the four steps of journey 198, the review's two rows
+and the five stroked buttons, every colour and every ratio as the reading
+out of view gave them, with captures of the review in both high-contrast
+palettes. One figure differs from the journey's steps and not from that
+reading: a border's ratio against its own tinted fill is 4.36:1 in light
+high contrast and 4.6:1 in dark once the fill is laid over what stands
+behind it, where the steps give 4.32:1 and 6.49:1. Not read: the sign-in
+card over its gradient, and the other nine stylesheets' boxes.
+
 ## Known gaps
 
 - **The hue is lost under high contrast.** A box that was told from its
@@ -266,6 +276,9 @@ boxes, and any of it with the pane in view.
   reads 5.95:1 on its row in light and 8.37:1 in dark beside an empty
   box outlined at 8.95:1 and 11.43:1, and the word *Duplicate* 4.68:1
   and 4.75:1 on its badge: the checkbox and the word carry it.
+  Read in view on 2026-12-23: the same figures, and in captures of both
+  palettes the two rows read apart by the filled box against the empty
+  one and by the badge, the fills by a faint cast only.
 - **The sign-in card's border is faint against the gradient behind it.**
   It reads 1.32 to 2.36:1 against the light gradient's three stops and
   3.39 to 4.94:1 against the dark one's. The 3:1 is against the card's

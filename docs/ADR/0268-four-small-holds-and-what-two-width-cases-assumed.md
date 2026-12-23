@@ -234,6 +234,21 @@ sidebar*, *Command Palette* and *Smart Search* opened each one's tooltip
 phone emulation being a touch device where Material binds no mouse; one
 opened after a cancelled return; and any of it with the pane in view.
 
+Read in view on 2026-12-23, over tree `c328c1ba`, the page drawing 24 or
+25 frames in 400 ms: journey 199's five steps, the two tables' buttons by
+real keys and the mark under the bar with the class put on by script; and
+journey 201's four, the long name typed by real keys and put back, the
+member's title, the browser's own `transitioncancel` from an interrupted
+return, and the three tooltips opened by real Shift+Tabs after a real
+wheel scroll had taken the header away and brought it back. A tooltip by
+a real hover was read as well: the pane's own window, with no width set,
+is 596px wide here, a desktop browser with a mouse, and the header slides
+under 600px; after a slide away and back, and after a return that was
+cancelled and the slide that followed it, a pointer resting on *Command
+Palette* opened its tooltip 8px under the button. Not read: a tooltip
+opened by keyboard focus after a cancelled return, and a cancel by the
+header leaving layout.
+
 ## Known gaps
 
 - **A cancel caused by the header leaving layout mid-slide was not
@@ -254,4 +269,7 @@ opened after a cancelled return; and any of it with the pane in view.
   dialog at 320px, on one line inside the pane, and on two at text size
   1.3; the seed's name is short, so a long member's name there is still
   the spec's.
+  Read in view on 2026-12-23: the same title by a real click, one line
+  from 65 to 255 and two at text size 1.3, left by a real click on
+  *Cancel*.
 - **Not heard on a screen reader**: the button with no `aria-expanded`.

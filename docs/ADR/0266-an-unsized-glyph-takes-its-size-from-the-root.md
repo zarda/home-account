@@ -244,6 +244,20 @@ had not found at the default size. The dashboard's stat figures stood
 inside their cells once fitted. Not read: a build of `main` for the
 comparison, a form field's suffix, and any of it with the pane in view.
 
+Read in view on 2026-12-23, over tree `c328c1ba`, the page drawing 24 or
+25 frames in 400 ms: the six steps of journey 200 in English, a row's
+menu and the type group in Japanese and Traditional Chinese with them,
+and the five pages at 320, 375 and 1024px in the two languages at the
+three sizes, the glyphs, the buttons' boxes and the two probes as the
+reading out of view gave them. The dashboard's stat figures were timed on
+arrival at *Extra large*, sampled after every frame for 1.5 s: over
+eighteen arrivals through the router and eight by a load, in three
+languages at three widths, no frame showed the shell or the document
+wider than its box, and one sample of one arrival showed a figure
+holding 4px more than its box, for 6 ms. The unfitted figures the reading out of view met
+were the hidden pane's. Not read: a build of `main` for the comparison,
+and a form field's suffix.
+
 ## Known gaps
 
 - **Menu items and field suffixes are 7.2px wider at *Extra large*,** and
@@ -261,3 +275,5 @@ comparison, a form field's suffix, and any of it with the pane in view.
   glyphs in a row of 344.8px at 1024px and of 319.8px at 375px, and
   narrow with neither in a row of 264.8px at 320px, the group as wide as
   its row in each. No case holds it at *Large*.
+  Read in view on 2026-12-23: the same three rows at *Large*, 344.8 in
+  345, 319.8 in 320 and 264.8 in 265, by a real Enter and a real Escape.
