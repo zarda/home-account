@@ -1407,7 +1407,7 @@ describe("TransactionRowComponent's tap square", () => {
     probe = fixture.componentInstance;
     host = fixture.nativeElement as HTMLElement;
     document.body.appendChild(host);
-    host.addEventListener('click', event => event.preventDefault());
+    host.addEventListener('click', event => event.preventDefault(), true);
   });
 
   afterEach(() => {
