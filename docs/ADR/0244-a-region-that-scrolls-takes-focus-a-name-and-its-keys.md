@@ -1034,6 +1034,12 @@ and `scrollWidth - clientWidth` reads 595. The figure in the app, 300 at
   resize has to keep its pane in view. Journeys 173 and 174 were read
   with the pane out of view, and neither read a region after a resize:
   that reading is still to be made, in view.
+  Read in view on 2026-12-23, over tree `c328c1ba`: with focus on Monthly
+  Details' region at 320px the window was widened to 1024 by 768 without a
+  load. The table then fits, and the region kept its three attributes
+  while it held focus and dropped them once a real Shift+Tab took focus
+  off it; narrowed to 320px again it took them back. The page drew 25
+  frames in 400 ms each time.
 - **The initial bundle grew by about 2.19 kB.** The build's warning that
   the initial bundle is over its 2.442 MB budget
   ([../performance.md](../performance.md#the-budget)) read 86.77 kB over
@@ -1139,6 +1145,21 @@ shot from such a pane. So #617's criterion on real keys and #618's, the
 page staying put under a real End and a real Home, are met by readings
 taken out of view, twice, and by none taken in view.
 
+Read in view on 2026-12-23, over tree `c328c1ba`, the page drawing 25
+frames in 400 ms: both criteria are met by real keys read within a second
+of the press. In the deletion's dialogs the region took focus by a real
+Shift+Tab, ArrowDown moved the message 40px, End took it to its end (108
+of 108 at 320px on this tree, the 40 read in the instant after the key
+being the scroll still running) and Home to 0. On the Monthly tab End and
+Home moved the table to 284 and to 0 with the page still at 914 at 320px,
+and at 859 at 375px. Two things read differently. A real ArrowUp and
+ArrowDown on the table's region move the page behind it by 40px, the
+region having nothing to scroll downward; the earlier readings had them
+moving nothing. And at 375 by 667 *Delete this account?* now scrolls,
+340px in 308px, and so is a region there: the confirms' buttons stack
+below 480px since `e9bcadb4`. The figures are in the two journeys' own
+paragraphs.
+
 **The deletion's two dialogs at 320 by 640.** *Delete Account*, by a
 real Enter, opens *Export a backup first?*: the pane 320 by 576, the
 message scrolling, 360px in 244px; `mat-dialog-content` with
@@ -1229,6 +1250,9 @@ resize; the second button and the round of the focus trap; a screen
 reader; the deletion's dialogs in ja or tc, or at *Extra large*; the
 type-to-confirm; WebKit and Firefox; and a device.
 
+Read in view on 2026-12-23: both journeys, and a region after a resize.
+The rest of that list stands.
+
 ## Known gaps
 
 - **No spec presses a real key, and the browser's real keys were read
@@ -1247,12 +1271,18 @@ type-to-confirm; WebKit and Firefox; and a device.
     read, ArrowDown by 40px, End to the end at 116 and Home to 0, with
     Page Down and the arrows moving nothing at the end. Page Up was not
     read. The criterion rests on those readings, taken out of view;
+    Read in view on 2026-12-23: ArrowDown by 40px, End to the end at 108
+    of 108 and 156 of 156, Home to 0, and Page Down and the arrows moving
+    nothing at the end. Page Up was not read;
   - on `/reports`' Monthly tab, `.main-container` staying where it is
     under a real End and a real Home, which is #618's criterion (the
     cases read `defaultPrevented`), and ArrowRight still moving the
     table by the browser's own step: read, the page at 923 before and
     after each key at 320px and at 868 at 375px, and Right moving the
     table 40px. That criterion too rests on readings taken out of view;
+    Read in view on 2026-12-23: the page at 914 before and after End and
+    Home at 320px and at 859 at 375px, and Right moving the table 40px.
+    ArrowUp and ArrowDown moved the page by 40px;
   - `:focus-visible` after a real key, and the outline as painted: the
     first read on both regions, the second seen in one shot, of the
     first dialog;
@@ -1335,3 +1365,6 @@ type-to-confirm; WebKit and Firefox; and a device.
   keys, in real windows of 320 and 375px, twice. Neither reading was
   taken with the pane in view, as this record had asked: a reading of
   the two regions in view is still to be made.
+  Read in view on 2026-12-23, over tree `c328c1ba`: both regions, with
+  real keys, the page drawing 25 frames in 400 ms (*What the browser runs
+  found*).

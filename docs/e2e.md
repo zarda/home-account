@@ -20115,6 +20115,51 @@ reading read steps 1 to 4 again and agrees with the first, but for step
 Not run under axe's rule: the budget form, the goal form and *Add
 Category*.
 
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** The window was
+on screen: the page drew 25 frames in 400 ms with
+`document.visibilityState` `"visible"` at 320 by 640, at 375 by 667 and
+again at the end of step 5. Every key was a real one, read within a second
+of the press, and each dialog's door and way out was a real key or a real
+click. Step 1 met its pass, by a real Enter on *Delete Account*: the pane
+320 by 576, the three attributes, the name the title, the title and both
+buttons inside, first focus on *Continue without backup*, axe's rule 0
+violations and 1 pass. The message scrolls 360px in 252px, where the
+earlier readings had 244px: the action rows were restyled after them
+(`e9bcadb4`). Step 2: a real Shift+Tab put focus on the region,
+`:focus-visible`, its ring a 2px solid `rgb(63, 81, 181)` outline, seen
+drawn round the message in a shot. ArrowDown took it from 0 to 40. End,
+read in the same instant, stood at 40, and half a second later at 108 of
+108, its end, so the 40 of the first reading was a scroll still running.
+`.main-container` stood at 3859 throughout. Step 3: *Continue without
+backup* by a real Tab and Enter. The pane 320 by 576; the message 440px in
+284px (324 before `e9bcadb4`, the confirm's two buttons now stacked on a
+phone), under the three attributes, its name its own title; *Cancel* and
+*Continue* inside; first focus on *Cancel*; axe's rule clean, 1 pass.
+Shift+Tab onto the region; End from 0 to 156, its end; Page Down,
+ArrowDown and ArrowRight there moved nothing; Home to 0; each a trusted
+keydown that nothing prevented. Tab onto *Cancel* and Enter: no dialog, no
+progress bar, focus back on *Delete Account*, the page `/data` and signed
+in. **Step 4 does not meet its pass as written on this tree**, and the
+dialog is not at fault. At 375 by 667 *Export a backup first?* fits, 280
+of 280px in a pane of 375 by 572, with no `tabindex`, role or name, and
+axe's rule has no node to judge. *Delete this account?* now scrolls there,
+340px in 308px in a pane of 375 by 600.3, so it carries the three
+attributes, its name its title, and axe's rule is clean with 1 pass: its
+two buttons stack below 480px since `e9bcadb4`, which takes the room the
+message had. First focus lands as at 320px. A real Escape closed the first
+dialog, focus back on *Delete Account*: in view the key reaches the
+overlay, which [Panes and viewports](#panes-and-viewports) records a
+hidden pane's does not. Step 5 at 320 by 640: *Delete Transaction* for the
+long-URL row, its pane 320 by 392, its content 100 of 100px tall and 272
+of 272px wide with no `tabindex`, role or name, 0 violations; *Edit
+Transaction* 1242px in 390px, 0 violations and 1 pass; *Add Transaction*
+1238px in 390px, clean; Smart Search, which fits, 422 of 422px, clean; the
+Command Palette 1073px in 503px, clean with 1 pass; and `/transactions`
+with its filters panel open, 0 violations and 7 passes, where the earlier
+readings counted 8. Not read in view: the second button and the round of
+the focus trap, Page Up, and the region's keys at 375px now that the
+second dialog scrolls there.
+
 **What stays in the specs, and why.** `scroll-region.directive.spec.ts`
 holds the directive, a tab stop, a role and a name only while its host
 overflows; `confirm-dialog.component.spec.ts` a scrolling message as a
@@ -20159,6 +20204,38 @@ first; steps 4 and 5 stand on their one reading.
    Tab and then End: focus on the region, `:focus-visible`, `scrollLeft`
    284 of 284, `.main-container` at 1021.5; Home: 0, the page still at
    1021.5.
+
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** The page drew
+25 frames in 400 ms, `"visible"`, at each window and before step 5. Every
+key was a real one, read within a second of the press. Step 1: the
+container carries `tabindex="0"`, `role="region"` and
+`aria-labelledby="monthly-details-title"`, *Monthly Details*, over one
+row; 216px wide, it scrolls 284px sideways and 0 downward. Step 2: a real
+Tab from the Monthly tab's label put focus on the region,
+`:focus-visible`, a 2px solid `rgb(63, 81, 181)` outline seen round the
+table in a shot, `.main-container` from 0 to 914, its end (923 in the
+earlier readings; the page is 9px shorter on this tree). Step 3: End, 284
+of 284 with *Balance* in view, the page at 914, the keydown prevented;
+Home, 0, the page at 914, prevented; Right three times 120 and Left then
+80, neither prevented. **Up and Down differ from the earlier readings.** A
+real ArrowUp moved the page from 914 to 874 and ArrowDown brought it back
+to 914, the region's `scrollLeft` 80 throughout: the region does not
+scroll downward, so the browser hands the vertical arrows to the page
+behind, as it does for any focused element. Pressed one after the other
+with the frames slow, the pair read as no move. #618's criterion, the page
+standing still under a real End and a real Home, is met in view. Step 4 at
+375 by 667: the container 271px wide, scrolling 229px; Tab focuses it,
+`:focus-visible`, the page from 0 to 859; End 229 and Home 0, the page at
+859 both times. Step 5, in Japanese at *Extra large*, 320 by 640, the root
+20.8px: the name *月別詳細*, scrolling 284px; Tab and then End: focus on the
+region, `:focus-visible`, 284 of 284, the page at 1043; Home: 0, the page
+still at 1043. **A region after a resize**, which no earlier reading made:
+with the window at 320px and focus on the region, the window was widened
+to 1024 by 768 without a load. The table then fits, 616 of 616px; the
+container kept its three attributes while it held focus and dropped all
+three once a real Shift+Tab took focus to the tab's label; narrowed to
+320px again it took them back, 216px of 500. Not read: a screen reader,
+WebKit and Firefox.
 
 **What stays in the specs, and why.** `monthly-comparison.component.spec.ts`
 holds Home and End to the table's ends, each prevented, and a table that
@@ -20366,6 +20443,57 @@ on their one reading.
    they are 16px beside 12px, for the follow-up issue (journey 176's step
    5).
 
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** The page drew
+25 frames in 400 ms, `"visible"`, at 1024 by 768, at 375 by 667 after its
+load and with step 6's last dialog open, and 24 once between the two
+sweeps. High contrast and the theme were set through the app's services;
+the routes were walked by the header's router and each tab by a script's
+`click()`; the dialogs' doors, the click into the field and the ways out
+were real. What is read is a computed style in a pane drawing its frames,
+by this reading's own probe: a card's edge is whichever of its own border
+and its `::after` has a colour, against its fill and its parent's; an edge
+is any border with a colour, counted once an element, against both sides.
+Steps 1 and 2 at 1024 by 768: the four border tokens as the header above
+gives them. Light high contrast: 58 of 58 cards edged, none with two
+edges, the least 4.36 inside and 4.36 outside; 17 of 17 tracks outlined,
+the least 4.36 against the page; the dashboard's 7 cards 4.36 and 4.43,
+its 6 tracks 4.63 against the page and 3.75 against the track. Dark high
+contrast: 58 of 58, the least 5.15 and 5.15; 17 of 17, the least 4.8 (2.88
+against the track's fill); the dashboard 5.31 and 5.79, `/ai`'s 10 cards
+5.73 and 5.79, the household's tracks 5.15. No edge under 3:1 on any of
+the eighteen routes in either palette, of 324 counted in each (this
+probe's count, not the earlier one's 729). Step 3: at 1024 by 768
+`/reports` and `/budgets` draw one line, 1px on `div.mat-mdc-tab-list`,
+`rgb(107, 114, 128)` at 4.83 and 4.43 in light high contrast and `rgb(143,
+143, 143)` at 5.15 on `/reports` in dark; the label container's bottom
+border 0 and the header 61px. That is light high contrast's strip at
+1024px, and Reports' ratios tab by tab, which the earlier readings had
+left unread. At 375 by 667 the same one line, and Material's 0, in both
+palettes. Step 4 at 375 by 667, loaded at the size: 58 of 58 and 17 of 17
+in each palette, the least 4.36, 4.36 and 4.36 in light high contrast and
+5.15, 5.15 and 4.8 in dark, no edge under 3:1. Step
+5, on a tree that holds PR #682: nothing falls short. `/about`'s donate
+card shows one edge, its own, 1px `#6b7280` at 4.43 inside and outside and
+`#8f8f8f` at 5.79 in dark, 335 by 320px in both; `/data`'s danger zone 1px
+`#6b7280` at 4.36 inside and 4.43 outside, `#8f8f8f` at 4.6 and 5.79; its
+smart-import section 4.43 and 4.43, 5.79 and 5.79; `/import/history`'s
+`div.errors` 4.36 and 4.83, 4.6 and 5.15; `/ai`'s two disabled *Forget
+all* buttons' outline `rgb(107, 114, 128)` at 4.6 and `rgb(143, 143, 143)`
+at 5.73. Step 6 at 375 by 667, each dialog opened by its own door and the
+palette changed under it: the budget form and the transaction form to add,
+Export, and *Delete Transaction*. Each row 12px 16px, gap 8px, a column,
+its line 1px at 4.6 in light high contrast and 5.73 in dark; *Cancel*
+stroked above the filled primary, both 40px tall and 343px wide (295 in
+the confirm); a resting outlined field's outline 1px at 4.27 and 5.87; no
+edge under 3:1 in the pane; a disabled submit's words the
+`--text-disabled` token, `#4b5563` and `#d1d5db`. Step 7 at 1024 by 768,
+the budget form's name by a real click, the page holding the system's
+focus: the outline 3px `rgb(186, 195, 255)` at 10.89:1 in dark high
+contrast and 2px in dark, 2px `rgb(67, 85, 185)` at 6.17:1 in light and
+3px in light high contrast, the field 76px tall in all four; shots show
+the thick outline in both high-contrast palettes. Step 8 was not read:
+this tree is `main`, and no second tree was served.
+
 **What stays in the specs, and why.** `high-contrast.spec.ts` holds each
 elevated card's edge, an own-border card's one edge, the tracks and the
 disabled words at 3:1 or more in the four palettes, and finds the tab
@@ -20441,6 +20569,37 @@ the confirm of step 6 stand on their one reading.
    wide, at x 0. At 1024 by 768 the confirms keep their centred pair:
    *Delete Transaction* 59.1px from the start and 59 from the end, sign
    out 92.6 and 92.6, and delete all, typed, 89 and 89.
+
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** The page drew
+25 frames in 400 ms, `"visible"`, at each of the three windows and before
+step 6's confirms. Step 1 at 375 by 667: 7 cards, 3 of them stat cards, in
+one look in each palette: a 16px radius, `#f4f2fc` in light and `#1a1b22`
+in dark, a 0px border, a shadow and no edge, and the same with the edge on
+in the two high-contrast palettes; the stat cards 335 by 145, 335 by 91
+and 335 by 145. Step 2: the same one look in the four palettes at 320 by
+640, the stat cards 280 by 145, and at 1024 by 768, 226.7 by 145. **Steps
+3 and 5 read differently on this tree, as PR #682 (`bfe07408`) means them
+to.** Every card on the eighteen routes at 375 by 667 in light is 16px:
+Reports' stat cards and the cards beside them alike, and Budgets' 6,
+Goals' 3, About's 7, `/ai`'s 10 and import history's 2 with them. The one
+other radius is the nested stat card's, 12px inside its 16px insight card.
+Reports' five tabs read the same at 1024 by 768. Step 4 at 1024 by 768:
+Insights' 3 cards 16px and raised, its two nested stat cards outlined in
+the four palettes, each 93px tall, a 12px radius, Material's shadow layers
+of zero size and the `::after` with no border; the border 1px `#c5c5d4` in
+light (1.62 on its own `#fbf8ff`, 1.54 on the parent's `#f4f2fc`),
+`#454652` in dark (1.99 on `#121319`, 1.84 on `#1a1b22`), `#6b7280` in
+light high contrast (4.6 and 4.36) and `#8f8f8f` in dark high contrast
+(5.73 and 5.31). In shots taken in light and in dark the card round *per
+month USD $2,263.98* reads apart in both, by its line. Step 6 at 320 by
+640: `mat-card.forecast-card` reads `border-top-width` 0px, its classes
+`mat-mdc-card mdc-card forecast-card`, Material's shadow, and a 16px
+radius where it had 12; `.forecast-header` is 216px in a 248px card;
+*Delete Transaction* stacks, its two buttons 240px wide on one start edge.
+At 1024 by 768, each confirm opened by a real click and left by a real
+Escape: *Delete Transaction* (400px) 59.1px from the row's start and 59.1
+from its end, sign out (480px, from Settings) 92.6 and 92.6, and delete
+all (480px) 89 and 89.
 
 **What stays in the specs, and why.** `stat-card.component.spec.ts` holds
 a stat card's radius, fill, border and shadow to a bare `mat-card`'s under
@@ -20568,6 +20727,70 @@ their one reading.
 Not read: the mark in select mode, a marked row under the sticky select
 bar, and either list in right to left.
 
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** The page drew
+25 frames in 400 ms, `"visible"`, at each window and before the last step
+read, step 5. Every press of a pin, a chip and a period, and every add and
+edit, was a real click or real typing; the language, the text size, the
+palette and *Reduce motion* were set through the app's services. Step 1 at
+375 by 667, both fonts loaded: the seed's one pinned pin from `Material
+Icons`, pressed, its button 40 by 40px and its glyph 24 by 24, `rgb(63,
+81, 181)`; the two others from `Material Icons Outlined`, `rgb(55, 65,
+81)`. A press on the second filled it, pressed, its name and box as they
+were; in the shots the filled pin and the outlined one are told apart
+without colour. It was unpinned again. Step 2 at 1024 by 768: the same
+three faces in Smart Search, and a press fills the second; in dark high
+contrast `rgb(121, 134, 203)` filled and `rgb(243, 244, 246)` outlined, a
+shot showing two filled pins and one outlined. Put back. Step 3 at 375 by
+667, the dashboard visited first and the panel *Pattern history, 8 months
+saved* opened by its header: 8 chips, none chosen, each 40px tall and 83.9
+to 92.3px wide. *Nov 2026* chosen: a `check` `mat-icon`,
+`aria-hidden="true"`, 16px, first in the chip, the chip 111.2px wide with
+no `aria-label`, the tick seen in a shot. *Oct 2026* chosen: the tick
+moves, 108.9px, and *Nov 2026* is 91.2px again. At 1.3 each chip is 45.2px
+tall and the tick 20.8px; the row wraps, 253 of 253px and 205px tall, the
+page 375 of 375. Step 4 at 375 by 667: in English at 1 the scroller 213 of
+213px, the chosen segment 85.1px and the others 41.9, 41 and 42.8; with
+the year chosen 72.8, and the month back to 55.1; at 1.3, 240 of 240, the
+chosen segment 30px wider. In Japanese at 1, 215 of 215 (205 with 年
+chosen), 今月 74.2px, 先月 45.2, 3ヶ月 52.9 and 年 41 (61.1 chosen); at 1.3, 243
+of 243 (237). Traditional Chinese as Japanese. The scroller reads 1px
+wider than in the earlier readings (213, 215 and 243 for 212, 214 and 242)
+and its narrowest segment 41px for 40. No scroller overflows in any of the
+six, and the page is neither scrolled sideways nor wide. Step 5 at 320 by
+640: at 1, 213, 215 and 215, none scrolling. In English at 1.3 the
+scroller shows 216 of 240px: on arrival the chosen month in view at 0 and
+the year cut; the year chosen: the scroller at 23.5, the year in view and
+the month out; the last month chosen: 23.5, in view; the month again: 1,
+in view. In Japanese at 1.3, 216 of 243px (237 with 年 chosen): on arrival
+今月 in view, the scroller at 1; 年: 21.5, in view; 先月: 21.5, in view.
+Traditional Chinese the same. The page 320 of 320 throughout. The scroller
+moved on its own after each real choice, with no flush. Step 6 at 1024 by
+768: 379 and 453px in English, 252 and 288 in Japanese, 258 and 296 in
+Traditional Chinese, each fitting; *This Month* chosen 122.4px, the tick
+on the chosen segment only. Step 7 at 375 by 667, motion on, a real add of
+*Journey 177 phone add*: the mark seen 209 ms after the submit and gone at
+2222 ms, 2013 ms in all; `app-transaction-row::after`, `"✓︎"` with an
+empty alternative, 14 by 14px, its font 10px, a 1px solid ring at 16.12:1
+against the row and the glyph at 17.74:1 on its disc, 4px in and 2px down,
+absolute at `z-index` 2, the row 83px tall, its flash running. A shot
+taken while it showed: the ringed tick at the row's top-start corner,
+beside the category chip's corner, the fork and knife whole. Step 8,
+under *Reduce motion*, a real edit to *Journey 177 phone edit*: seen at
+240 ms, for 2004 ms, the same box, ring and glyph; an unmarked row's
+`::after` is `none`. Step 9 at 1024 by 768, a real add of *Journey 177
+table add* with motion on: seen at 325 ms, for 2008 ms, on `tr >
+td:first-child::after`, the same content, box, ring (16.12:1) and glyph
+(17.74:1), 4px in and 2px down, the row 48px tall; a shot taken while it
+showed: the ringed tick at the first cell's top-start corner, above
+*Today*, covering no letter. A real edit under *Reduce motion*, to
+*Journey 177 table edit*: seen at 268 ms, for 2009 ms. Under *Reduce
+motion* the ring read 16.12:1 in both lists where the earlier readings had
+16.87: the row carries its highlight fill, `#f3f4f6`, while the mark
+shows. A real pointer hover over an unmarked row: `:hover`, its fill
+`rgb(243, 244, 246)` from `rgb(251, 248, 255)`, its first cell's `::after`
+`none`. Not read: the mark in select mode, a marked row under the sticky
+select bar, and either list in right to left.
+
 **What stays in the specs, and why.** `search-answer-history.component.spec.ts`
 and `ai-search-dialog.component.spec.ts` hold a pin's face, its pressed
 state and its box in the four palettes; `snapshot-timeline.component.spec.ts`
@@ -20676,6 +20899,74 @@ than this wave, for a follow-up issue: a tooltip prints *4,584.01* where
 the table prints *$4,584.01*; and `/reports`, reached again by the router
 from another of its tabs, keeps that tab, so the walk clicked the tab.
 
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** The page drew
+25 frames in 400 ms, `"visible"`, at 320 by 640, at 1024 by 768 and after
+step 4's last key. Each table was opened by a real click or a real Enter
+on its button; step 4's keys were real; the languages and the palette were
+set through the app's services and the tabs chosen by a script's
+`click()`. Step 1 at 320 by 640: each canvas `role="img"`; Spending
+Analysis's 216 by 300px, named by its heading, *Income vs Expenses Trend*;
+Monthly Comparison's *Monthly Income vs Expenses*, described by *Monthly
+Details*; Forecast's *Cash-flow Forecast*, 216 by 320px; the dashboard's
+donut *Spending by Category*, 224 by 224px; no page wider than 320px.
+*Show as table* is 40px tall on Spending Analysis and Forecast. **It
+carries no `aria-expanded` on this tree, closed or open**: `1da52bc7` took
+the attribute away after this journey's readings, and the words alone,
+*Show as table* and *Hide table*, say the state, with `aria-controls`
+naming the region once it is open. At 1024 by 768 the names probe reads no
+failure on the three tabs and the dashboard, and the four names read in
+Japanese and in Traditional Chinese as the header above gives them. Step
+2: Spending Analysis's button *Hide table*; the caption, the three column
+heads each `scope="col"`, 31 rows from *Dec 1* to *Dec 31*, each led by a
+`scope="row"` header, the first $6,800.00 and $2,215.99, the last
+$6,777,218.50 and $850,492.39; the region `role="region"`, `tabindex="0"`,
+named by the heading, 312px tall of 1245 and 208px wide of 286, the page
+320 of 320 and the main column 312 of 312. Forecast's: *Date*, *Actuals to
+date* and *Projected change*; **53 rows, *Dec 1, 2026* to *Jan 22,
+2027***, the horizon counted from the day of the reading, where the
+earlier ones had 44 to Jan 13; the first $4,584.01 and empty, the last
+empty and $4,549.01; the region 312 of 2081px tall and 208 of 342px wide.
+Step 3: in Japanese *表を隠す*, *収入と支出の推移*, *日付*, *収入* and *総支出*, the rows
+from *12月1日*, the region 208px of 289; Forecast's *キャッシュフロー予測*, *日付*,
+*これまでの実績* and *予測される増減*, *2026年12月1日* to *2027年1月22日*, 208px of 371. In
+Traditional Chinese *隱藏表格*, *收入與支出趨勢*, *日期*, *收入* and *總支出*, the amounts
+in US$, 208px of 323; Forecast's *現金流預測*, *日期*, *至今實績* and *預測變化*, 208px
+of 353. Monthly Details' month column *Month*, *月* and *月份*. Step 4 at
+1024 by 768: the horizon's three toggles are one tab stop, so the Tab was
+pressed from the chosen *30 days*, focused by a real click: focus on *Show
+as table*, `:focus-visible`; Enter: *Hide table*, 53 rows; Tab: focus on
+`div.chart-data-table-scroller`, `role="region"` and `tabindex="0"`,
+`:focus-visible`, a 2px solid `rgb(63, 81, 181)` outline,
+`.main-container` from 29.5 to 465.5; ArrowDown three times: `scrollTop`
+120, the page still at 465.5; End: 1761 of 1761, the page still at 465.5,
+the ring and the last rows seen in a shot. Step 5: Forecast at 30 days,
+the rows for Dec 1, Dec 23 and Jan 13 against the chart's tooltip for each
+point, asked of the chart by a script: $4,584.01; $5,926,726.11 and $0.00;
+$4,549.01; the tooltip's figures the rows', without the currency sign as
+before. At 60 days, chosen by a real click: 83 rows, the table staying
+open, its last row Feb 21, 2027, $9,098.02, and a real pointer over the
+chart's last point drew the tooltip *Feb 21, 2027*, *Projected change:
+9,098.02*, seen in a shot; a point with no value is left out of the
+tooltip as its cell is left empty. Spending Analysis on *This Month*: 31
+rows, and Dec 1, Dec 16 ($6,800.00 and $2,542.73) and Dec 31 are the
+tooltips. On *This Year*, chosen by a real click, the open table closed
+with the change of period and was opened again: the first column *Month*
+(*月份* in Traditional Chinese), 12 rows, a *Savings Rate* column; January,
+July ($6,800.00, $2,473.13 and 63.6%) and December ($6,777,218.50,
+$850,492.39 and 87.5%) are the tooltips. The period was put back. Step 6:
+*Income* solid with round points and *Total Expenses* dashed `[2, 3]` with
+square points, the radius 0 by day and 3 by month, *Savings Rate* dashed
+`[6, 4]`, each legend swatch following its dash; Forecast's *Actuals to
+date* solid and *Projected change* dashed `[6, 4]`. Monthly Comparison:
+*Income* `rgba(34, 197, 94, 0.8)` with a 1px edge, *Total Expenses* a
+pattern with a 1px edge, *Income (last year)* transparent with a 2px edge,
+*Expenses (last year)* a pattern with a 2px edge. Shots in light and in
+dark high contrast: the legend's swatches filled, densely hatched, hollow
+and sparsely hatched, the two bars filled and hatched, dark high contrast
+drawing their edges in `#86efac` and `#fca5a5`; last year's bars too small
+to see, as before. Not read: amounts in yen, and the canvases' sizes in
+Japanese and Traditional Chinese.
+
 **What stays in the specs, and why.** `chart-data-table.component.spec.ts`
 holds the disclosure, the caption, the heads' scopes and the named region,
 at 200 rows too; `forecast.component.spec.ts` and
@@ -20778,6 +21069,60 @@ table at 1024px has no receipt button), and the receipt limit's dialog,
 which needs the quota spent and a photo chosen; their specs and the smoke
 case hold their rows.
 
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** The page drew
+25 frames in 400 ms, `"visible"`, at Alex's first boot, at 1024 by 768
+before and after the dialogs, and at 320 by 640 before the welcome and
+after the last dialog. The welcome's buttons were pressed by real clicks
+at both widths. Every other dialog was opened from its own door by a
+script's `click()` on the door and closed by one on its *Cancel* or
+*Close*; Japanese was set through the app's service while each stood open.
+Step 1 was read first, out of this journey's order, since the welcome
+opens once, on the first boot: the pane 520px; the row 16px 24px, gap 8px,
+its line 1px, a row, the end gap 0, the step indicator and a spacer in it.
+Step 1 *Skip* text 64px and *Next* filled 76.6; step 2 *Back* and *Skip*
+text 64, *Next* filled; step 3 *Add a transaction* filled 172.2px and
+*Scan a receipt* stroked 153 in the body, *Back* text and *Done* stroked
+81.8 in the row; one filled button on each step, every button 40px tall
+with no margin. In Japanese step 3 *取引を追加* filled 136.5px, *レシートを撮影*
+stroked 166.7, *戻る* text 64 and *完了* stroked 78.2; step 2 *スキップ* 79.1 and
+*次へ* 76.2. Skipped by a real click. Step 2 at 320 by 640, replayed from
+`/about` by a real click: the pane 320px at the window's start edge; the
+row a row, 16px 24px, gap 8px, its line 1px, the indicator and the spacer
+in it; the same kinds and widths, step 1 in English and steps
+2 and 3 in both languages;
+closed by a real click on *Done*, focus back on *Replay welcome*. Step 3
+at 1024 by 768, 28 doors, none missed: every row 16px 24px, gap 8px, its
+line 1px, a row at the end with the end gap 0, every button 40px tall with
+no margin, no label cut. The transaction form to add (500px): *Cancel*
+stroked 90.1px and *Add Transaction* filled 162.5, its `add` glyph 18px,
+0.25px from its words' middle, 8px from them and 16px from the button's
+start; to edit, *Save Changes* 149.8, its `save` glyph the same; in
+Japanese *キャンセル* 119.9 and *取引を追加* or *変更を保存* 136.5. The budget form
+(480px): *Create Budget* 133.9 and *Save Changes* 131.8. The goal form to
+add and edit (520px), the contribution, share, the currency code and the
+category form to add and edit (400px), Export (500px, its `download` glyph
+18px, 0.25, 8 and 16px), feedback (480px, its `send` glyph the same), the
+recurring form to add, edit and from a pattern (500px) and the household's
+budget and goal forms to add and edit and its contribution (520px):
+*Cancel* stroked and the filled primary at the end, in both languages.
+Step 4: *Delete Transaction* (400px) 59.1px from the row's start and 59.1
+from its end; sign out (480px) 92.6 and 92.6, 77.7 in Japanese; delete all
+(480px), its first confirm, 89 and 89, 74.1 in Japanese. Its typed confirm
+was not entered. Step 5: the camera's *Cancel* stroked, 90.1px and 119.9
+in Japanese; the receipt images' (560px), the note's (480px) and Smart
+Search's (520px) *Close* text, 64px and 66.3. Step 6 at 320 by 640, 28
+doors, the note's reached this time through its row's menu: every row of
+two buttons 12px 16px, gap 8px, its line 1px, a column, one start edge and
+one width, each button 40px tall, *Cancel* stroked above the filled
+primary; 288px wide in the forms, share, Export and feedback, 240px in the
+currency code and the three confirms; the `add`, `save`, `download` and
+`send` glyphs 18px, 0.25px from their words' middle and 8px from them;
+nothing cut in Japanese. A confirm's primary, and both buttons of the
+transaction delete, stayed English after the switch, as before. Step 7:
+the lone button's row stays a row, 16px 24px: the camera's *Cancel* 90.1px
+and 119.9, the three *Close* 64 and 66.3. Not opened, as before: the
+receipt viewer and the receipt limit's dialog.
+
 **What stays in the specs, and why.** `dialog-actions.spec.ts` holds the
 helper that opens a real dialog and reads its row and its stack; each
 dialog's spec, `transaction-form.component.spec.ts`,
@@ -20829,6 +21174,27 @@ tally, is the one row more. Step 3 stands on its one reading.
 Not opened: the note, whose door is a row's menu; the receipt viewer,
 with no receipt on the seed; and the receipt limit, which clicks cannot
 reach.
+
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** The page drew
+25 frames in 400 ms, `"visible"`, at 320 by 640 after its load, and 24
+after the routes and after the welcome, the root 20.8px. The language and
+the text size were set through the app's services; the routes were walked
+by the header's router, each tab and each dialog's door by a script's
+`click()`. Step 1: 16 routes clean under both probes in each of the three
+languages, and the same two flagged in all three. `/transactions`: P1
+names the row overflow menu 12 times, the row's amount column 12 times and
+the amount 12 times; P2 the rows' off-screen swipe actions clipped
+sideways 19 times, the seed's 17 rows and the two this run added. Reports'
+*By category*: P1 names a stat card's value clipped downward 12 times
+inside the collapsed panels. Step 2: 28 dialogs, the note's among them,
+each opened in English and read in the three languages. Nothing inside any
+dialog is flagged. 21 are clean; the 7 opened from `/transactions`, the
+transaction form to add and edit, share, the currency code, the delete
+confirm, the note and the camera, carry only the list's own tallies from
+the page behind. The welcome's three steps, replayed from `/about`, are
+clean in the three languages. Step 3 was not read: the tree served is
+`main`, so there was no second side to set it against. Not opened, as
+before: the receipt viewer and the receipt limit's dialog.
 
 **What stays in the specs, and why.** The `*.overflow.spec.ts` files,
 `reports.overflow.spec.ts`, `budgets.overflow.spec.ts` and

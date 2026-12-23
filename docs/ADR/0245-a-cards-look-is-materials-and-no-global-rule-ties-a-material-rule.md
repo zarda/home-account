@@ -531,6 +531,15 @@ the four `mat-card`s that carried `elevation-card` read border 0 on
 cards beside them on `main`, now stand at 16px beside them (*Known
 gaps*).
 
+Read in view on 2026-12-23, over tree `c328c1ba`, the page drawing 25
+frames in 400 ms ([journey 176](../e2e.md#176-the-cards-one-look)): the
+dashboard's cards take the same one look at the three widths in the four
+palettes. Every card on the eighteen routes now reads a 16px radius, and
+the nested stat card 12px inside its 16px parent, as [ADR
+0264](0264-every-card-draws-one-corner-carried-by-one-token.md) has it;
+its border read 1.62:1 and 1.54 in light and 1.99 and 1.84 in dark, 4.6
+and 4.36, 5.73 and 5.31 under high contrast.
+
 ## Known gaps
 
 - **The app's cards carry three radii.** 8px on Budgets; 12px on About,

@@ -628,6 +628,16 @@ read *本月*, *this month*, in Traditional Chinese, since its header took
 `transactions.month`; it now takes `common.month`, *月份* (`7c60ac59`),
 and the second reading read *月份*.
 
+Read in view on 2026-12-23, over tree `c328c1ba`, the page drawing 25
+frames in 400 ms ([journey 178](../e2e.md#178-charts-read-as-text)): the
+four names in the three languages; the two tables opened by a real click
+or a real Enter, Forecast's 53 rows on that day; real Tab, ArrowDown and
+End on Forecast's region, the page standing still under the arrows and
+End; the rows the tooltips' figures, one tooltip drawn by a real pointer;
+and the series' dashes, points, fills and edges, seen in light and in dark
+high contrast. The button carries no `aria-expanded` on this tree
+(`1da52bc7`).
+
 ## Known gaps
 
 - **By day, Spending Analysis's lines differ by dash alone.** The chart
