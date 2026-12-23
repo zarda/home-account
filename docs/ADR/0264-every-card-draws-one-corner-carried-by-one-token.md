@@ -200,6 +200,16 @@ value today, and not `--radius-card`; both take the token since
 `eca38897` (see the departures above). Not read: the not-loaded note,
 and any of it with the pane in view.
 
+Read in view on 2026-12-23, over tree `c328c1ba`, the page drawing 24 or
+25 frames in 400 ms: the same cards at 375 and at 1440px in light and at
+1024px in dark, 16px each, `.mobile-list` with them at 375px and the stat
+card inside an insight card 12px; the sign-in card 24px in the four
+palettes at 1024px; the two household set-up cards 16px; the lock card
+16px on its four corners, 360px wide at 1024px and 327px at 375px, its
+stylesheet declaring `--radius-card`; and the wizard's summary cards,
+three of them, 16px under a rule that names `--radius-card`. Not read:
+the not-loaded note, and the two high-contrast palettes at these widths.
+
 ## Known gaps
 
 - **Reports' cards are as round as the card they stand in.** The chart,
@@ -212,6 +222,7 @@ and any of it with the pane in view.
   Read on 2026-12-23, out of view: 16px on its four corners on
   `/transactions` at 375px, in journey 197's further reading. It is
   still in no list of the spec.
+  Read in view on 2026-12-23: 16px on its four corners at 375px again.
 - **The spec's two lists are written by hand.** A new card's class has to
   be added to one of them to be held.
 - **`.select-bar.selecting` on Transactions draws `--radius-lg`.** It is a

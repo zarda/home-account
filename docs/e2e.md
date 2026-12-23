@@ -22273,6 +22273,59 @@ is still owed; the two high-contrast palettes at these widths; dark at
 375 and 1440px on the signed-in pages; the not-loaded note; and the lock
 card and the summary cards at a phone's width.
 
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** The page drew 24
+or 25 frames in 400 ms, `"visible"`, at each window, on `/lock`, on the
+wizard's last step and before step 4. Steps 1 to 3 were read at 375 by 812
+and at 1440 by 900 in light, after a load at each, and at 1024 by 768 in
+dark, the theme set through the theme service and each page reached through
+the app's own router, with nothing flushed by hand. In all three every card
+step 1 names read 16px on its four corners, with `--radius-card` at 16px:
+the dashboard's three stat cards and four content cards,
+`.filters-container`, `.budget-summary` and six budget cards, three goal
+cards, five recurring cards, `/household`'s three stat cards, two overview
+cards, two plan cards and `.members`, `/ai`'s status card, four provider
+cards and five more, `/data`'s two boxes, `.user-card` and three link cards,
+the seven of `/about` and two history cards with their `::after` edge at
+16px. `/transactions` drew `.mobile-list` at 375px and `.desktop-view` at
+the two wider widths, 16px each. Reports on its five tabs: `.reports-tabs`
+16px, and inside it the stat cards, the chart, categories and table cards,
+the three breakdown cards, the forecast card, two insight cards and the
+recurring card 16px, with the two stat cards inside an insight card 12px.
+Step 4, signed out at 1024 by 768 with the palettes set by the classes: the
+sign-in card 24px on its four corners in light, light high contrast, dark
+and dark high contrast, 400px wide.
+
+The three cards the first run left, at 1024 by 768. As Robin, whose first
+boot opened the welcome dialog, left by a real click on *Skip*, `/household`
+drew two `section.setup-card`, *Invites for you* and *Start a household*,
+16px each and 720px wide, in dark. The lock card: as Alex a PIN was typed
+into *New PIN* and *Confirm PIN* by real keys and saved by a real click on
+*Save PIN*, and *Require a PIN* was switched on by a real click; a load of
+`/dashboard` landed on `/lock`, where `.lock-card` read 16px on its four
+corners, 360 by 439, in light, and 327 by 457 at 375 by 812 with the page
+375 of 375. Its stylesheet declares `border-radius: var(--radius-card)`, as
+`eca38897` left it. The PIN typed on the card and a real click on *Unlock*
+opened the page that had been asked for; the switch was put off and *Remove
+PIN* pressed, both by real clicks, and the page said *PIN removed*. The
+import wizard read `journey-206.csv`, the file set on the dropzone's input
+by script and *Process with AI* and the two *Continue*s pressed by real
+clicks: on *3 Review* `.table-container` read 16px and the two rows'
+`.transaction-card` 12px, and on *4 Import* the three `.summary-card`, *2
+Transactions*, *$0.00 Income* and *-$44.50 Expense*, read 16px on their four
+corners, 213.3 by 101 each, under the rule `.summary-card { border-radius:
+var(--radius-card) }`. Three stood there and not the four of the reading
+above. Nothing had been confirmed when the cards were read; the confirm that
+followed is [journey 198](#198-high-contrasts-tinted-edges)'s.
+
+Two real Enters did not do what a click then did: one in *Confirm PIN* left
+the form open with *Save PIN* enabled, and one of the two on the lock card's
+field left the card locked. Each came straight after typed characters, so
+whether the key was the page's to take is not settled by this reading.
+
+Not read: the two high-contrast palettes and dark at 375 and 1440px on the
+signed-in pages; the sign-in card at 375 and 1440px; the not-loaded note;
+and the summary cards at a phone's width.
+
 **What stays in the specs, and why.** `card-shape.spec.ts`, under *one
 corner for every card*, holds `--radius-card` at the 16px of `--radius-lg`
 in every palette, a `mat-card` with no rule of its own at the token under
@@ -22384,6 +22437,70 @@ Not read: any of it with the pane in view, which #683 asks for and which
 is still owed; the sign-in card's border against its fill as painted
 over the gradient; and the boxes of the other nine stylesheets.
 
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** At 1024 by 768
+the page drew 24 or 25 frames in 400 ms, `"visible"`, on `/login`, on the
+review and before the last page. Nothing was flushed by hand, and every
+colour is a computed one worked into a painted one as [Reading a painted
+colour](#reading-a-painted-colour) gives, with captures of the review taken
+beside them. Step 1, signed out, the palettes set by the classes: the card's
+border `rgba(255,255,255,0.3)` in light, `rgb(107,114,128)` in light high
+contrast, `rgba(255,255,255,0.1)` in dark and `rgb(143,143,143)` in dark
+high contrast, 1px, and its `::after` transparent in each, one edge. Steps 2
+to 4 as Alex, the palettes set through the theme and accessibility services
+and put back. Step 2: outside high contrast the danger zone's border is the
+error colour at 0.3 alpha and the smart-import section's a 0.3 tint; in
+light high contrast both are `rgb(107,114,128)`, the danger zone's 4.36:1 on
+its fill as painted, `#fef0f0`, and both 4.43:1 on the page; in dark high
+contrast `rgb(143,143,143)`, 4.6:1 on `#2f2525` and 5.79:1 on the page. Step
+3: the errors box reads 4.36:1 on its own fill and 4.83:1 on the card in
+light high contrast, 4.6:1 and 5.15:1 in dark; the history card's own 1px
+edge takes the same colour, 4.83:1 and 5.15:1 on its fill, and its `::after`
+is transparent. **The two ratios against a box's own fill differ from the
+step's 4.32:1 and 6.49:1:** here the tinted fill is laid over what stands
+behind it before the ratio is worked, which gives 4.36:1 and 4.6:1. Both
+clear 3:1 either way. Step 4, with an enabled stroked button beside a
+disabled one: on `/ai` one *Forget all* is enabled and one disabled, and on
+`/settings` *Sign Out* and *Set a PIN* are enabled beside *Reset to default*
+disabled. In light high contrast all five outlines are 1px of
+`rgb(107,114,128)`, 4.6:1 on `/ai`'s card and 4.83:1 on white, the labels
+`#4355b9` enabled and `#4b5563` disabled; in dark high contrast all five are
+`rgb(143,143,143)`, 5.73:1 and 5.15:1, the labels `#bac3ff` and `#d1d5db`.
+Outside high contrast an enabled outline is `rgb(117,118,132)` in light and
+`rgb(143,144,158)` in dark, and a disabled one 12% of the on-surface colour,
+1.28:1 and 1.33:1 on `/ai`'s card.
+
+The import review's two rows. Alex's seed held no match, so
+`journey-206.csv` was imported once and confirmed, *Process with AI*, the
+two *Continue*s and *Import 2 Transactions* by real clicks, and the same
+file was read a second time: both rows came back marked *Duplicate*, and a
+real click on the first row's *Not a duplicate* left one row selected and
+one a duplicate. In light high contrast each row's edge is 1px of
+`rgb(107,114,128)`, 4.83:1 on the list's white, 4.44:1 on the selected row's
+`#f3f5fb` and 4.64:1 on the duplicate's `#fefaf0`; the two edges are 1:1
+against each other and the two fills 1.05:1, 1.09:1 and 1.04:1 against the
+list. The selected row's checkbox is filled `#4355b9`, 5.95:1 on the row,
+the duplicate's an empty box outlined `#454652`, 8.95:1, and *Duplicate* is
+`#b45309`, 4.68:1 on a badge 1.03:1 against the row. The warning panel, *1
+potential duplicate detected*, has the same edge, 4.68:1 on its fill and
+4.43:1 on the page, its glyph 4.86:1. In dark high contrast the edge is
+`rgb(143,143,143)`, 5.15:1 on the list, 4.41:1 on the selected `#292a33` and
+4.56:1 on the duplicate's `#2b281d`; the fills are 1.03:1 against each
+other, 1.17:1 and 1.13:1 against the list; the checked box is `#bac3ff`,
+8.37:1, the empty one's outline `#e2e1f1`, 11.43:1; *Duplicate* is
+`#fcd34d`, 4.75:1 on a badge 2.15:1 against the row; and the panel's edge
+reads 4.63:1 on its fill and 5.79:1 on the page, its glyph 10.38:1. Every
+figure is the one the reading out of view gave. In the captures of both
+palettes the rows read apart by the filled box against the empty one and by
+the badge, and the two fills by a faint cast only. Outside high contrast,
+for the comparison, the two edges are tints, `#cfd3ed` and `#faecc1` as
+painted, 1.26:1 apart. The second review was left with nothing confirmed.
+
+The confirm wrote two rows, *Journey 206 coffee* and *Journey 206 bus pass*,
+and the record *journey-206.csv* into the emulators, and they stay there.
+
+Not read: the sign-in card's border against its fill as painted over the
+gradient; and the boxes of the other nine stylesheets.
+
 **What stays in the specs, and why.** `tinted-edge.spec.ts`, under *a
 tinted border*, holds the twelve stylesheets and their twenty-four
 declarations to the mixin, each box at the tint it was outside high
@@ -22449,6 +22566,30 @@ and a real save.
 The journey was not read a second time after the review's fixes: no
 commit after the first reading touched the production code it reads,
 `5e851472` and `6ee3c261` being specs and the colour gate.
+
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** At 1024 by 768
+the page drew 24 or 25 frames in 400 ms, `"visible"`, on Reports and before
+step 4. Steps 1 to 3 on the Cash-flow Forecast tab, focus placed on the
+button by script and the keys real: closed, *Show as table* with no
+`aria-expanded` and no `aria-controls`; after a real Enter, *Hide table*,
+still no `aria-expanded`, `aria-controls` naming
+`chart-data-table-region-1`, a `role="region"` holding the table, 53 rows on
+this day's seed where the step reads 52, focus on the button with the
+browser's focus indicator, and the pane's tree listing `button "Hide
+table"`; after a real Space, *Show as table*, no `aria-controls`, the region
+gone and the tree listing `button "Show as table"`. Step 5, on Spending
+Analysis, was read by real keys this time: closed as step 1; after a real
+Enter *Hide table*, no `aria-expanded`, `aria-controls` naming
+`chart-data-table-region-0`, a region of 31 rows, focus on the button; after
+a second real Enter, as at first. Step 4 is **diagnostic-grade** as before,
+the `row-highlight` class put on the fourth row by script: *Select* was
+pressed by a real click, `.select-bar.selecting` read `position: sticky`
+with `z-index: 3`, and the mark `z-index: 2`, 14 by 14px, its content the
+tick with an empty alternative text. A capture before the scroll showed the
+tick at the row's start. With the row's top at 137.9, the mark from 139.9 to
+153.9 and the bar from 64 to 168, the point at the mark's centre answered
+`.select-bar.selecting`, and a capture showed the bar's white fill with no
+tick on it. Not read: the phone list's mark under the bar, and a real save.
 
 **What stays in the specs, and why.** `chart-data-table.component.spec.ts`
 holds the button closed at first, controlling nothing with no table, and
@@ -22605,6 +22746,108 @@ server standing beside this one, so the probes at scale 1 are the only
 baseline; a row's menu, the form's type group and a form field's suffix
 in the two languages; and 1440px.
 
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** The page drew 24
+or 25 frames in 400 ms, `"visible"`, at each window, in each language's
+sweep and before step 6. Nothing was flushed by hand. As the steps say,
+*Large* and *Extra large* were set inline on `<html>`, and the language
+through the translation service in the page, but for the arrivals by a load
+below, where both were Alex's own preferences.
+
+Step 1 at 1024 by 768 in English, on `/ai`, `/dashboard` and
+`/transactions`: 24px for an unsized glyph and 14, 18, 20 and 30px for the
+sized ones at scale 1; 31.2, 18.2, 23.4, 26 and 39px at 1.3, each 1.3 times;
+the icon buttons 40 by 40 and a table row's 32 by 32 at both; no glyph
+outside its button; an `/ai` avatar's glyph 24px and then 31.2px in its 40px
+box. Six glyphs on `/ai` stand in a box that is not their font size, at
+scale 1 as at 1.3. Step 2 at 320 by 700 and 1.3, on the eight pages: an
+unsized glyph 31.2px, 5 to 122 of them a page; no glyph's box other than its
+font size; none outside its button; `.main-container` 312 of 312 on each.
+Budgets' six icon buttons read 52 by 52, by the rule in rem the first
+reading names. Step 3: the elements past the window's edge counted 6 on the
+dashboard, 168 on `/transactions`, 19 on Budgets and 0 on the other five,
+the same count and the same elements with the unsized glyphs forced to 24px;
+the count takes every element inside a row that passes the edge, so it is
+larger than the first reading's and comparable only with itself. Step 4, the
+menu opened by a real click on *More actions for Hardware store* and left by
+a real Escape: four items, each glyph 31.2 by 31.2, each item 48px tall with
+nothing scrolling inside it, 166px wide with the panel from 122 to 288 of
+320; in Japanese 191px and from 97, in Traditional Chinese 140px and from
+148. Step 5, the form opened by real clicks on *Add* and *Add manually*: the
+group 280 of 280px, *Expense* 138.5 and *Income* 139.5px, each 48px tall
+with a 31.2px glyph, the surface 320 of 320, and the same boxes in Japanese
+and in Traditional Chinese. The form does not close on Escape and was left
+by its own button, with nothing typed.
+
+Step 6, each dialog opened by a real Enter on *Contribute to Emergency fund*
+and left by a real Escape, with nothing saved. At 1024px and scale 1 both
+glyphs are displayed and the group is 352 of 352px; at 320 by 700 and scale
+1 both, 272 of 272; at 320 by 700 and 1.3 neither, *Add* 104.4 and *Take
+back* 151.2px, the group 257.6 in a row of 258 and the surface 320 of 320.
+At *Large*, where `15rem` is 276px: at 1024px both glyphs at 27.6px, the
+group 344.8 in a row of 345, *Add* 170.9 and *Take back* 171.9px; at 375 by
+812 both, 319.8 in 320, the surface 375 of 375; at 320 by 700 neither, *Add*
+110.7 and *Take back* 152.1px with their words inside them, 264.8 in 265 and
+the surface 320 of 320. The rows at scale 1 are 2px wider than the readings
+out of view gave, 352 and 272 for 350 and 270.
+
+Japanese and Traditional Chinese: `/dashboard`, `/transactions`, `/budgets`,
+`/reports` and `/settings` at 320 by 700, 375 by 812 and 1024 by 768, after
+a load at each width, at scale 1, at *Large* and at *Extra large*, ninety
+page readings, with `p1-overflow.js` and `p2-clipped.js` run on each. In
+every one an unsized glyph read 24, 27.6 and 31.2px and the sized ones 14,
+16, 18, 20, 22 and 30px, then 16.1, 18.4, 20.7, 23, 25.3 and 34.5px, then
+18.2, 20.8, 23.4, 26, 28.6 and 39px; no glyph's box differed from its font
+size and none stood outside its button; the icon buttons kept 40 by 40 and a
+table row's 32 by 32, but for Budgets' six at 40, 46 and 52px.
+`.main-container` read 312 of 312, 367 of 367 and 760 of 760. The overflow
+probe found nothing on four of the pages and, on `/transactions` at the two
+phone widths, 36 at each scale and none at 1024px; the clipped-text probe 21
+there at each scale and nothing elsewhere. Neither found anything at *Large*
+or *Extra large* that it had not found at scale 1.
+
+**The dashboard's three stat figures on arrival, timed.** At *Extra large*,
+in English, Japanese and Traditional Chinese, at 320 by 700, 375 by 812 and
+1024 by 768, the page was sampled once after every frame it drew, in a task
+posted from the frame's callback, for 1.5 s from the navigation: each
+figure's `scrollWidth` against its `clientWidth` and its box against its
+cell, and `.main-container`'s and the document's `scrollWidth` against their
+widths. Two arrivals through the app's router were timed in each language at
+each width, eighteen in all, 85 to 88 frames with the figures in each, the
+first 49 to 103 ms after the navigation. In none of them did any frame show
+`.main-container` or the document wider than its box: 312 of 312, 367 of 367
+and 760 of 760 from the first frame to the last, the scroller's `scrollLeft`
+0 throughout. In seventeen the figures stood fitted from the first frame
+that held them. In one, Japanese at 320px, a single sample 68 ms after the
+navigation read the third figure holding 200 in 196px at 31.2px, and the
+next, 6 ms later, 196 in 196 at 29.96px; the shell read 312 of 312 in both.
+Settled, at 320px the three stood 84 to 280 in cells of 84 to 280, at 31.2,
+31.2 and 29.96px in English and in Japanese, the first holding 197 in 196px,
+inside the fit's margin of 1px, and 25.72, 28.4 and 25.39px in Traditional
+Chinese; at 375px 84 to 335 in 84 to 335 at 31.2px in the three languages;
+at 1024px 143 of 143px each, at 22.19, 24.98 and 21.86px in English and in
+Japanese and 18.77, 20.72 and 18.53px in Traditional Chinese.
+
+The arrival by a load was timed too, with *Extra large* and the language
+chosen in Settings by real clicks, so that a load brings both: the dashboard
+was loaded in a frame as wide and as tall as the window and sampled the same
+way from the frame's first document. In Traditional Chinese three loads at
+320px, two at 375px and two at 1024px, and one in Japanese at 320px: 127 to
+149 frames each, the figures first standing 589 to 966 ms after the load
+began and for 91 to 94 frames after, and no frame in any of them with the
+shell or the document wider than its box, or with a figure wider than its
+cell. A load of the tab itself in Traditional Chinese at 320px answered 895
+ms after its start with the three figures 196 of 196px at 25.72, 28.4 and
+25.39px and the shell 312 of 312. **So the unfitted figures and the shell at
+320 of 312 that the reading out of view met for up to 750 ms are not what a
+reader in view sees: with frames drawn, the fit runs before the frame that
+first shows the figures, and no sideways scroll was seen at any of the three
+widths in any of the three languages.** The language and the text size were
+put back in Settings by real clicks, English and *Default*.
+
+Not read: the comparison against a build of `main`; a form field's suffix;
+1440px; and the timed arrival by a load in English, and in Japanese at 375
+and 1024px.
+
 **What stays in the specs, and why.** `glyph-size.spec.ts`, under *a
 glyph no rule sizes*, holds it at one and a half of the root, 24px, 27.6px
 at *Large* and 31.2px at *Extra large*, in an icon button that stays 40px
@@ -22712,6 +22955,67 @@ is still owed; a tooltip opened by a hover; a tooltip opened by focus
 after a return that was cancelled, this one having ended; and a member's
 long name.
 
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** At 320 by 700
+under the mobile preset the page drew 24 or 25 frames in 400 ms,
+`"visible"`, on `/household` and before step 4. Step 1: *Food* was renamed
+through its own edit dialog, the 63 letters typed by real keys and *Save*
+pressed by a real click; the name stood on three lines in the plan card,
+from 32 to 196, `.main-container` 312 of 312, the document 320 and nothing
+past the window's edge. Step 2, the confirm opened by a real click on
+*Delete …*: the title reads *Delete
+Supercalifragilisticexpialidociousgroceriesandhouseholdsupplies?*, carries
+`confirm-title` with `overflow-wrap: anywhere`, stands on 5 lines with its
+words from 50 to 270 in a pane from 0 to 320, holding 272 of 272px, and the
+surface is 320 of 320; a capture shows the five lines inside the dialog.
+Step 3, with 1.3 set inline while it was open: 31.2px on 6 lines, the words
+from 56 to 264, 258 of 258px, the surface 320 of 320. Left by a real click
+on *Cancel*.
+
+The member's title. A real click on *Remove Sam Lee* opened the confirm:
+*Remove Sam Lee?*, `confirm-title`, `overflow-wrap: anywhere`, one line, its
+words from 65 to 255 in a title box from 24 to 296, 272 of 272px, the
+surface 320 of 320; at 1.3, two lines, from 70 to 250, 258 of 258px. A real
+click on *Cancel* closed it, focus went back to *Remove Sam Lee*, and Sam
+Lee is still a member. The budget was then renamed back to *Food* through
+the same dialog, by real keys and a real click.
+
+Step 4 on `/transactions`, the scroller moved by script as the step says: at
+900 the host had `scrolled-away`, stood 64px above the window and held its
+tooltips; back at 700 the class was off and they were free; at 1100 away and
+held; then 900, where 120 ms later the host stood 44px above the window on
+its way back with the tooltips still held, 1100 again before it had arrived,
+away and held, and 600, where 60 ms later one slide ran with the tooltips
+held and a second later none ran, the host stood at 0 and they were free.
+The host dispatched one `transitioncancel`, the browser's own, as the return
+was interrupted, and five `transitionend`.
+
+A tooltip after the header has left and come back, by the keyboard. A real
+wheel scroll took the header away, the class on and the tooltips held, and a
+real wheel scroll up brought it back by a slide that ended; real Shift+Tabs
+from the page then put focus on *User menu*, which has no tooltip, on *Smart
+Search*, whose tooltip opened from 199 to 289 across and 60 to 84 down under
+a button that ends at 52, on *Command Palette*, from 148 to 260, and on
+*Toggle sidebar*, from 8 to 104, one at a time, each with the browser's
+focus indicator; a capture shows *Smart Search* drawn under its button.
+
+**A tooltip by a real hover, which the reading out of view could not make.**
+The header slides under 600px, and the pane emulates a touch phone at every
+width it is set to under 768px; but with no width set the pane's own window
+here is 596 by 716, a desktop browser with a mouse and no touch points, and
+the header slides there. At that width a real wheel scroll took the header
+away and a second brought it back by a slide that ended, and a real pointer
+resting on *Command Palette* opened its tooltip from 424 to 536 across and
+60 to 84 down, on *Smart Search* from 475 to 565, and on *Toggle sidebar*
+from 8 to 104; a capture shows *Command Palette* drawn under its button.
+After a return interrupted by script, one `transitioncancel` among the
+host's events, and the slide that followed it ended, the pointer resting on
+*Command Palette* opened its tooltip again. So the hover is readable where
+the pane's own width is under 600px, and only there.
+
+Not read: a tooltip opened by keyboard focus after a return that was
+cancelled, the keyboard's readings following slides that ended; a cancel by
+the header leaving layout; and a member's long name.
+
 **What stays in the specs, and why.** `confirm-dialog.component.spec.ts`
 holds one long name broken in the title, the words ending inside the
 pane on more than one line with nothing scrolling sideways, at each phone
@@ -22808,6 +23112,42 @@ would sign the account out. Not read: any of it with the pane in view,
 which #683 asks for and which is still owed; the sentence in Japanese
 and Traditional Chinese on a client that really shut down; and the
 native app's words.
+
+**A reading in view on 2026-12-23, over tree `c328c1ba`.** At 320 by 700
+under the mobile preset the page drew 24 or 25 frames in 400 ms,
+`"visible"`, at the start, before step 5 and after the client had shut down.
+Steps 1 to 4 with the stand-in the journey names. Step 1: one box,
+`.household-unavailable`, 288 of 288px, with its icon, the alert *Your
+households couldn't be loaded.* and *Retry*, the only button in the page; no
+set-up form, no member view, no spinner and no switcher; the address
+`/household`, the status `unavailable` and `membershipsFailed` true; a
+capture shows the box under the page's heading. Step 2, the language
+switched through the translation service in the page and not through the
+preference: 「世帯の一覧を読み込めませんでした。」 with 「再試行」 and 「無法載入家庭清單。」 with 「重試」, the
+box 288 of 288 in each and in English again. Step 3, a real click on *Retry*
+with the read still failing: the box and the sentence stay, focus is on
+*Retry*, no set-up form. Step 4, a real click with the read let through: the
+member view, the status `member`, the box gone, focus on
+`h2.overview-title`, the address `/household`.
+
+Step 5 with a client that really shut down, after a load that took the
+stand-in away and with no call to `ClientGoneService.mark()`: the origin's
+Firestore database in IndexedDB was deleted from the page while it was open,
+the request answering *blocked* after 24 ms and done after 28. The page
+showed `.household-unavailable` 52 ms after the request, 288 of 288px, with
+the same sentence and *Reload page*, the only button in the page: no set-up
+form, no spinner, no switcher, the address still `/household`, the status
+`unavailable`, `membershipsFailed` true and the client marked gone, in the
+same document. On that client the sentence read 「世帯の一覧を読み込めませんでした。」 with
+「ページを再読み込み」 and 「無法載入家庭清單。」 with 「重新載入頁面」, the language switched through the
+translation service, the box 288 of 288 in each. A real click on *Reload
+page* loaded the page anew, a new `performance.timeOrigin` and a navigation
+of type `reload`, into the member view with the status `member`, Alex still
+signed in and the database there again. One database was deleted and not the
+whole of the site's storage.
+
+Not read: the language switched through the account's own preference, which
+step 2 names; and the native app's words.
 
 **What stays in the specs, and why.** `household.service.spec.ts` holds
 the index listener's failure as `unavailable` and never as none, before

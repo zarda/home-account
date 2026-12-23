@@ -266,6 +266,14 @@ The page showed the same sentence with *Reload page* alone, no set-up
 form and no switcher, and the reload landed in the member view. Not
 read: the native app's words, and any of it with the pane in view.
 
+Read in view on 2026-12-23, over tree `c328c1ba`, the page drawing 24 or
+25 frames in 400 ms: the five steps of journey 202, the first four with
+the stand-in and real clicks on *Retry*, the fifth with the origin's
+Firestore database deleted from under the open page. The box stood 52 ms
+after the request, with *Reload page* alone, in Japanese and Traditional
+Chinese too, and a real click on *Reload page* landed in the member view
+by a navigation of type `reload`. Not read: the native app's words.
+
 ## Known gaps
 
 - **A household on show is replaced by the notice** when the index
