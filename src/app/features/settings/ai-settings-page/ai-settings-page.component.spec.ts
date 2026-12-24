@@ -21,6 +21,7 @@ import {
   catalogTranslator,
   channels,
   computedAs,
+  echoKey,
   headingOutline,
   holdsShownWords,
   provideNoMotion,
@@ -1742,6 +1743,32 @@ describe('AiSettingsPageComponent', () => {
 
       expect(note.getAttribute('role')).toBe('status');
       expect(note.querySelector('span')?.textContent?.trim()).toBe('aiPage.offlineWarning');
+    });
+
+    it('follows it with the wait for Sync Now while Auto-sync is off', () => {
+      spyOn(TestBed.inject(TranslationService), 't').and.callFake(echoKey);
+      strategyServiceMock.preferences.and.returnValue({ autoSync: false });
+
+      const note = renderOffline().querySelector('.offline-warning span');
+
+      expect(note?.textContent?.trim()).toBe('aiPage.offlineWarning. import.waitsForSyncNow');
+    });
+
+    it('drops the wait for Sync Now as the switch is turned on, and takes it back as it is turned off', () => {
+      spyOn(TestBed.inject(TranslationService), 't').and.callFake(echoKey);
+      strategyServiceMock.preferences.and.returnValue({ autoSync: false });
+      pwaServiceMock.isOnline.and.returnValue(false);
+      const offline = TestBed.createComponent(AiSettingsPageComponent);
+      offline.detectChanges();
+      const shown = () => (offline.nativeElement as HTMLElement).querySelector('.offline-warning span')?.textContent?.trim();
+
+      offline.componentInstance.onAutoSyncChange(true);
+      offline.detectChanges();
+      expect(shown()).toBe('aiPage.offlineWarning');
+
+      offline.componentInstance.onAutoSyncChange(false);
+      offline.detectChanges();
+      expect(shown()).toBe('aiPage.offlineWarning. import.waitsForSyncNow');
     });
 
     it('shows neither while online', () => {

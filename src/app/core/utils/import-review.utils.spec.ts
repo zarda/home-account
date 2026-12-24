@@ -10,11 +10,13 @@ import {
   imageSources,
   importFailureFamily,
   importFailureKey,
+  aiFailureLine,
   joinSentences,
   mergeImportRows,
   mergeableRow,
   needsDateAnswer,
   parseAmountInput,
+  queuedReceiptLine,
   readerFlaggedType,
   reviewNoticesFrom,
   rowCarriesReviewerWork,
@@ -558,6 +560,44 @@ describe('import-review.utils', () => {
         .toBe('日付は 2026年1月15日 です — このままにしますか？このレシートの日付は今日ではありません。');
       expect(joinSentences(catalogTranslator('tc'), '要改用 KRW 嗎？ ', '從收據上讀到的'))
         .toBe('要改用 KRW 嗎？從收據上讀到的');
+    });
+  });
+
+  describe('queuedReceiptLine', () => {
+    it('leaves the line as it is while Auto-sync is on', () => {
+      const line = '2 images queued for processing when online';
+      expect(queuedReceiptLine(catalogTranslator('en'), line, true)).toBe(line);
+    });
+
+    it("follows the line with the wait for Sync Now while Auto-sync is off, in each language's own stop", () => {
+      const lines = {
+        en: '2 images queued for processing when online. Auto-sync is off: press Sync Now in Settings → AI Processing to process what is queued.',
+        ja: '2枚の画像がオンライン時の処理待ちです。自動同期がオフのため、設定 → AI処理 の「今すぐ同期」を押すまで処理されません。',
+        tc: '已將2張圖片加入佇列，待上線後處理。自動同步已關閉，需在「設定 → AI 處理」按「立即同步」才會處理。',
+      } as const;
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        const t = catalogTranslator(locale, { strict: true });
+        expect(queuedReceiptLine(t, t('import.queuedForLater', { count: 2 }), false)).withContext(locale).toBe(lines[locale]);
+      }
+    });
+
+    it('quotes the button and names the page it stands on by the words the catalogs show there', () => {
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        const t = catalogTranslator(locale, { strict: true });
+        const sentence = t('import.waitsForSyncNow');
+        expect(sentence).withContext(`${locale}: the button`).toContain(t('aiPage.syncNow'));
+        expect(sentence).withContext(`${locale}: the page`).toContain(`${t('settings.title')} → ${t('aiPage.title')}`);
+      }
+    });
+  });
+
+  describe('aiFailureLine', () => {
+    it('follows only a failure that left photos in the queue, and only while Auto-sync is off', () => {
+      for (const key of ['import.errorQueuedOffline', 'import.errorQueueWritePartial']) {
+        expect(aiFailureLine(echoTranslation, key, true)).withContext(`${key}, on`).toBe(key);
+        expect(aiFailureLine(echoTranslation, key, false)).withContext(`${key}, off`).toBe(`${key}. import.waitsForSyncNow`);
+      }
+      expect(aiFailureLine(echoTranslation, 'import.errorQueueWrite', false)).toBe('import.errorQueueWrite');
     });
   });
 

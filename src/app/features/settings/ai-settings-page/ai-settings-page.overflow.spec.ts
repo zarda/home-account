@@ -614,3 +614,45 @@ describe("overflow guard: the AI settings Recommended chip beside the provider's
     });
   }
 });
+
+describe("overflow guard: the AI settings offline line, with Auto-sync off, at 320 px", () => {
+  const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+  /** A 320 px screen less the main container's 8 px scrollbar and the layout's 16 px gutter a side. */
+  const PAGE_WIDTH_PX = 320 - 8 - 2 * 16;
+  let host: HTMLElement;
+
+  afterEach(() => {
+    document.documentElement.style.removeProperty('--app-font-scale');
+    host?.remove();
+  });
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`wraps its two sentences inside the box and keeps its icon whole at the largest text size, in ${locale}`, async () => {
+      document.documentElement.style.setProperty('--app-font-scale', '1.3');
+      await TestBed.configureTestingModule({
+        imports: [PageProbeComponent, RouterTestingModule, HttpClientTestingModule],
+        providers: [...pageProviders(), { provide: TranslationService, useValue: catalogTranslationStub(locale) }],
+        schemas: [NO_ERRORS_SCHEMA],
+      }).compileComponents();
+      (TestBed.inject(PwaService) as jasmine.SpyObj<PwaService>).isOnline.and.returnValue(false);
+      (TestBed.inject(AIStrategyService) as jasmine.SpyObj<AIStrategyService>).preferences.and.returnValue({ autoSync: false });
+      const fixture = TestBed.createComponent(PageProbeComponent);
+      fixture.componentInstance.width = PAGE_WIDTH_PX;
+      host = fixture.nativeElement as HTMLElement;
+      host.style.fontFamily = FACE;
+      document.body.appendChild(host);
+      fixture.detectChanges();
+
+      const box = host.querySelector('.offline-warning') as HTMLElement;
+      const words = box.querySelector('span') as HTMLElement;
+      const icon = box.querySelector('mat-icon') as HTMLElement;
+      expect(words.textContent).toContain(catalogTranslator(locale, { strict: true })('import.waitsForSyncNow'));
+      expect(textLines(words)).withContext('lines').toBeGreaterThan(1);
+      expect(box.scrollWidth).withContext('the box, px').toBeLessThanOrEqual(box.clientWidth);
+      expect(box.getBoundingClientRect().width).withContext('the box in the page, px').toBeLessThanOrEqual(PAGE_WIDTH_PX);
+      expect(icon.getBoundingClientRect().width)
+        .withContext("the icon's width against its height, px")
+        .toBeCloseTo(icon.getBoundingClientRect().height, 0);
+    });
+  }
+});

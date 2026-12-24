@@ -19,12 +19,13 @@ import {
 } from '../../../core/utils/ai-error.utils';
 import { ImportResult } from '../../../models';
 import { ProcessingResult } from '../../../core/services/ai-strategy.service';
-import { NotificationService } from '../../../core/services/notification.service';
+import { NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
 import { DuplicateDetectionService } from '../../../core/services/duplicate-detection.service';
 import {
   accessibleName,
   catalogTranslator,
   channels,
+  echoKey,
   expectPainted,
   expectTapsWithin,
   inPalette,
@@ -312,6 +313,22 @@ describe('CameraCaptureComponent', () => {
       expect(notifications.success).toHaveBeenCalledWith('import.queuedForLater');
     });
 
+    it('says the queued images wait for Sync Now while Auto-sync is off, and stays up for its second sentence', async () => {
+      translationService.t.and.callFake(echoKey);
+      strategyService.preferences.and.returnValue({ autoSync: false });
+      pwaService.isOnline.and.returnValue(false);
+      const component = build().componentInstance;
+      withImages(component, 2);
+
+      await component.processImage();
+
+      expect(notifications.success).toHaveBeenCalledTimes(1);
+      const [message, options] = notifications.success.calls.mostRecent().args;
+      expect(message).toBe('import.queuedForLater. import.waitsForSyncNow');
+      expect(options?.durationMs).toBeGreaterThan(NOTIFICATION_DURATION_MS.success);
+      expect(dialogRef.close).toHaveBeenCalledWith(jasmine.objectContaining({ queued: true }));
+    });
+
     it('shows an error when no AI provider is available', async () => {
       strategyService.canUseCloud.and.returnValue(false);
       strategyService.canUseNative.and.returnValue(false);
@@ -505,6 +522,16 @@ describe('CameraCaptureComponent', () => {
         });
       }
 
+      for (const [code, key] of sentinels) {
+        const waits = code === AI_QUEUED_OFFLINE || code === AI_QUEUE_WRITE_PARTIAL;
+        it(`${waits ? 'follows' : 'does not follow'} ${code} with the wait for Sync Now while Auto-sync is off`, async () => {
+          translationService.t.and.callFake(echoKey);
+          strategyService.preferences.and.returnValue({ autoSync: false });
+
+          expect(await failWith(new Error(code))).toBe(waits ? `${key}. import.waitsForSyncNow` : key);
+        });
+      }
+
       it('says a rejected key as import.errorInvalidKey rather than the provider\'s wording', async () => {
         expect(await failWith(new Error('401 Unauthorized'))).toBe('import.errorInvalidKey');
       });
@@ -622,6 +649,18 @@ describe('CameraCaptureComponent processing overlay', () => {
     expect(fixture.nativeElement.querySelector('.processing-overlay')).withContext('overlay present').toBeTruthy();
     expect(statusParagraph()).toBeNull();
   });
+
+  for (const autoSync of [true, false]) {
+    it(`says what offline means for a photo, ${autoSync ? 'and no more, while Auto-sync is on' : 'and that it waits for Sync Now, while Auto-sync is off'}`, () => {
+      (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(echoKey);
+      (TestBed.inject(AIStrategyService) as jasmine.SpyObj<AIStrategyService>).preferences.and.returnValue({ autoSync });
+      (TestBed.inject(PwaService) as jasmine.SpyObj<PwaService>).isOnline.and.returnValue(false);
+      fixture.detectChanges();
+
+      const line = (fixture.nativeElement as HTMLElement).querySelector('.mode-indicator.offline span');
+      expect(line?.textContent?.trim()).toBe(autoSync ? 'import.offlineMode' : 'import.offlineMode. import.waitsForSyncNow');
+    });
+  }
 
   it('binds the thumbnail alt to the shared receipt-image key', () => {
     fixture.detectChanges();
@@ -765,6 +804,40 @@ describe('CameraCaptureComponent processing overlay', () => {
       });
     }
   });
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`wraps the offline line's two sentences inside its box, in a 320px phone's 256px content box at the largest text size, in ${locale}`, () => {
+      const t = catalogTranslator(locale, { strict: true });
+      (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(catalogTranslator(locale));
+      (TestBed.inject(AIStrategyService) as jasmine.SpyObj<AIStrategyService>).preferences.and.returnValue({ autoSync: false });
+      (TestBed.inject(PwaService) as jasmine.SpyObj<PwaService>).isOnline.and.returnValue(false);
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = '256px';
+      host.style.fontFamily = "Verdana, 'DejaVu Sans', sans-serif";
+      document.documentElement.style.setProperty('--app-font-scale', '1.3');
+      try {
+        fixture.detectChanges();
+        (host.querySelector('mat-dialog-content') as HTMLElement).style.display = 'block';
+
+        const box = host.querySelector('.mode-indicator.offline') as HTMLElement;
+        const words = box.querySelector('span') as HTMLElement;
+        const icon = (box.querySelector('mat-icon') as HTMLElement).getBoundingClientRect();
+        expect(words.textContent).toContain(t('import.waitsForSyncNow'));
+        expect(textLines(words)).withContext('lines').toBeGreaterThan(1);
+        const edges = box.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(words);
+        const line = range.getBoundingClientRect();
+        expect(edges.width).withContext('the box in the content box, px').toBeLessThanOrEqual(256);
+        expect(line.left).withContext("the text's start inside the box, px").toBeGreaterThanOrEqual(edges.left);
+        expect(line.right).withContext("the text's end inside the box, px").toBeLessThanOrEqual(edges.right);
+        expect(icon.width).withContext("the icon's width against its height, px").toBeCloseTo(icon.height, 0);
+      } finally {
+        document.documentElement.style.removeProperty('--app-font-scale');
+      }
+    });
+  }
 
   describe('in a 500px dialog', () => {
     const contentBox = 452;

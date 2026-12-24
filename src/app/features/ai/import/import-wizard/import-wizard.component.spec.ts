@@ -4837,6 +4837,104 @@ describe('ImportWizardComponent', () => {
       expect(card!.textContent).toContain('bad csv');
     }));
 
+    describe('what is said of photos queued for later, by the Auto-sync switch', () => {
+      const WAIT = 'import.waitsForSyncNow';
+      /** A 320 px screen less the main container's 8 px scrollbar and the layout's 16 px gutter a side. */
+      const PAGE_WIDTH_PX = 320 - 8 - 2 * 16;
+      const image = () => new File([''], 'r.png', { type: 'image/png' });
+      const ledger = () => new File([''], 'ledger.csv', { type: 'text/csv' });
+
+      function run(...files: File[]): void {
+        const real = realFixture.componentInstance;
+        real.onFilesSelected(files);
+        realFixture.detectChanges();
+        real.processFiles();
+        real.stepper.next();
+        tick();
+        realFixture.detectChanges();
+      }
+
+      const text = (selector: string) =>
+        (realFixture.nativeElement as HTMLElement).querySelector(selector)?.textContent?.trim();
+
+      /** Each card that says photos are queued: how a run comes to it, and where its line stands. */
+      const cards: [string, string, () => void][] = [
+        ['the card of a run that only queued', '.error-card.error-network .error-message', () => run(image())],
+        ['the card that offers the rows of another file', '.success-card .multi-image-info span', () => run(image(), ledger())],
+        ["another file's error card", '.error-card .multi-image-info span', () => {
+          mockImportService.importFromFile.and.rejectWith(new Error('bad csv'));
+          run(image(), ledger());
+        }],
+      ];
+      for (const [card, line, reach] of cards) {
+        it(`follows it with the wait for Sync Now only while the switch is off, on ${card}`, fakeAsync(() => {
+          mockImportService.importFromMultipleImages.and.rejectWith(new Error(AI_QUEUED_OFFLINE));
+          reach();
+          expect(text(line)).withContext('on').toBe('import.queuedForLater');
+
+          autoSync.set(false);
+          realFixture.detectChanges();
+          expect(text(line)).withContext('off').toBe(`import.queuedForLater. ${WAIT}`);
+        }));
+      }
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        for (const [card, line, reach] of cards) {
+          it(`wraps the two sentences inside ${card} on a 320px phone at the largest text size, in ${locale}`, fakeAsync(() => {
+            autoSync.set(false);
+            mockTranslationService.t.and.callFake(catalogTranslator(locale));
+            mockImportService.importFromMultipleImages.and.rejectWith(new Error(AI_QUEUED_OFFLINE));
+            const host = realFixture.nativeElement as HTMLElement;
+            host.style.display = 'block';
+            host.style.width = `${PAGE_WIDTH_PX}px`;
+            host.style.fontFamily = "Verdana, 'DejaVu Sans', sans-serif";
+            document.documentElement.style.setProperty('--app-font-scale', '1.3');
+            try {
+              reach();
+
+              const words = host.querySelector(line) as HTMLElement;
+              const box = words.closest('.multi-image-info, .error-card') as HTMLElement;
+              expect(words.textContent).toContain(catalogTranslator(locale, { strict: true })(WAIT));
+              expect(textLines(words)).withContext('lines').toBeGreaterThan(1);
+              const edges = box.getBoundingClientRect();
+              const range = document.createRange();
+              range.selectNodeContents(words);
+              const text = range.getBoundingClientRect();
+              expect(edges.width).withContext('the box in the page, px').toBeLessThanOrEqual(PAGE_WIDTH_PX);
+              expect(text.left).withContext("the text's start inside the box, px").toBeGreaterThanOrEqual(edges.left);
+              expect(text.right).withContext("the text's end inside the box, px").toBeLessThanOrEqual(edges.right);
+            } finally {
+              document.documentElement.style.removeProperty('--app-font-scale');
+            }
+          }));
+        }
+      }
+
+      for (const key of ['import.errorQueuedOffline', 'import.errorQueueWritePartial']) {
+        it(`follows ${key} with the wait for Sync Now only while the switch is off`, fakeAsync(() => {
+          mockImportService.parseAIError.and.returnValue({ message: 'x', messageKey: key, type: 'unknown', retryable: false });
+          mockImportService.importFromMultipleImages.and.rejectWith(new Error(AI_QUEUE_WRITE_PARTIAL));
+          run(image());
+          expect(text('.error-card .error-message')).withContext('on').toBe(key);
+
+          autoSync.set(false);
+          realFixture.detectChanges();
+          expect(text('.error-card .error-message')).withContext('off').toBe(`${key}. ${WAIT}`);
+        }));
+      }
+
+      it('leaves a failure that queued nothing as it is while the switch is off', fakeAsync(() => {
+        autoSync.set(false);
+        mockImportService.parseAIError.and.returnValue({
+          message: 'x', messageKey: 'import.errorQueueWrite', type: 'unknown', retryable: false,
+        });
+        mockImportService.importFromMultipleImages.and.rejectWith(new Error(AI_QUEUE_WRITE_FAILED));
+        run(image());
+
+        expect(text('.error-card .error-message')).toBe('import.errorQueueWrite');
+      }));
+    });
+
     describe('while the photos are still being queued for later', () => {
       const stepBody = () =>
         (realFixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.processing-step');
