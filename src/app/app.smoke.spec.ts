@@ -2008,10 +2008,12 @@ describe('a dialog at work, a card before its first answer and a phone\'s row of
       await harness!.navigateByUrl('/dashboard');
       const card = (): HTMLElement | null => document.querySelector<HTMLElement>('app-dashboard app-upcoming-bills');
       const recap = (): HTMLElement | null => document.querySelector<HTMLElement>('app-weekly-recap .recap-card');
-      await waitFor(
-        'the recap and the recent row, read while the rules are not',
-        () => !!card() && !!recap() && !!document.querySelector('app-recent-transactions app-transaction-row')
-      );
+      await waitFor('the recap and the recent row, read while the rules are not', () => {
+        if (card()?.textContent?.includes(en('dashboard.noUpcomingBills'))) {
+          throw new Error("Upcoming Bills showed the empty state's words before the rules had answered");
+        }
+        return !!card() && !!recap() && !!document.querySelector('app-recent-transactions app-transaction-row');
+      });
 
       expect(opened).withContext('the read of the rules, opened once and held').toHaveBeenCalledTimes(1);
       const spinner = card()!.querySelector('[role="progressbar"]');
@@ -2020,7 +2022,6 @@ describe('a dialog at work, a card before its first answer and a phone\'s row of
       expect(card()!.querySelector('app-loading-spinner .spinner-message')?.textContent?.trim())
         .withContext('the words under the spinner')
         .toBe(en('dashboard.loadingUpcomingBills'));
-      expect(card()!.textContent).withContext("the card, not the empty state's words").not.toContain(en('dashboard.noUpcomingBills'));
       expect(card()!.querySelector('.bill-row')).withContext('a row before the answer').toBeNull();
       expect(recap()!.querySelector('.recap-bills')).withContext("the recap's bills line before the answer").toBeNull();
 

@@ -1069,36 +1069,38 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
 
       history.replaceState({ importResult: result, fromCamera: true, door: 'camera', multiImage: true }, '');
       const fixture = TestBed.createComponent(ImportWizardComponent);
-      fixture.detectChanges();
-      const host = fixture.nativeElement as HTMLElement;
-      await until(fixture, () => host.querySelectorAll('.transaction-card').length === 1);
-      const sentence = host.querySelector('.transaction-card .confidence-dot')?.getAttribute('aria-label');
-      expect(sentence).withContext("the card's sentence").toBe(en('import.categoryFromModel'));
-      expect(sentence).withContext("the card's sentence, quoting no figure").not.toMatch(/[0-9%]/);
+      try {
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        await until(fixture, () => host.querySelectorAll('.transaction-card').length === 1);
+        const sentence = host.querySelector('.transaction-card .confidence-dot')?.getAttribute('aria-label');
+        expect(sentence).withContext("the card's sentence").toBe(en('import.categoryFromModel'));
+        expect(sentence).withContext("the card's sentence, quoting no figure").not.toMatch(/[0-9%]/);
 
-      const component = fixture.componentInstance;
-      await until(fixture, () => component.rechecksInFlight() === 0);
-      await component.confirmImport();
+        const component = fixture.componentInstance;
+        await until(fixture, () => component.rechecksInFlight() === 0);
+        await component.confirmImport();
 
-      const landed = (await getDocs(collection(firestore, `users/${uid}/transactions`))).docs.filter(
-        d => d.data()['description'] === description
-      );
-      expect(landed.length).withContext('the rows stored').toBe(1);
-      const stored = await getDocumentAsOwner(`users/${uid}/transactions/${landed[0].id}`);
-      expect(stored?.['categoryId']).withContext('the category on the server').toEqual(stringField('food'));
-      const record = (await getDocs(collection(firestore, `users/${uid}/imports`))).docs.find(d =>
-        (d.data() as ImportHistory).transactionIds?.includes(landed[0].id)
-      );
-      expect(record).withContext("the import's record").toBeDefined();
-      const recorded = await getDocumentAsOwner(`users/${uid}/imports/${record!.id}`);
-      expect(recorded?.['successCount']?.['integerValue']).withContext('the rows the record counts').toBe('1');
-      for (const [where, written] of [['the row', stored], ['the record', recorded]] as const) {
-        expect(Object.keys(written ?? {}).filter(key => key === 'categorySource' || key === 'categoryConfidence'))
-          .withContext(`${where} on the server: the review step's marks, never written`)
-          .toEqual([]);
+        const landed = (await getDocs(collection(firestore, `users/${uid}/transactions`))).docs.filter(
+          d => d.data()['description'] === description
+        );
+        expect(landed.length).withContext('the rows stored').toBe(1);
+        const stored = await getDocumentAsOwner(`users/${uid}/transactions/${landed[0].id}`);
+        expect(stored?.['categoryId']).withContext('the category on the server').toEqual(stringField('food'));
+        const record = (await getDocs(collection(firestore, `users/${uid}/imports`))).docs.find(d =>
+          (d.data() as ImportHistory).transactionIds?.includes(landed[0].id)
+        );
+        expect(record).withContext("the import's record").toBeDefined();
+        const recorded = await getDocumentAsOwner(`users/${uid}/imports/${record!.id}`);
+        expect(recorded?.['successCount']?.['integerValue']).withContext('the rows the record counts').toBe('1');
+        for (const [where, written] of [['the row', stored], ['the record', recorded]] as const) {
+          expect(Object.keys(written ?? {}).filter(key => key === 'categorySource' || key === 'categoryConfidence'))
+            .withContext(`${where} on the server: the review step's marks, never written`)
+            .toEqual([]);
+        }
+      } finally {
+        await leaveReview(fixture);
       }
-
-      await leaveReview(fixture);
     },
     30000
   );

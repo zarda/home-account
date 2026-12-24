@@ -656,9 +656,9 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     await waitFor(() => queue.hasPendingItems());
 
     window.dispatchEvent(new Event('online'));
-    await new Promise((r) => setTimeout(r, 750));
+    expect(queue.isSyncing()).withContext('a sync, which the event would have started as it was heard').toBeFalse();
     expect(await storedStatus(id))
-      .withContext('the receipt in the queue\'s own store, once the event has had time to drain it')
+      .withContext('the receipt in the queue\'s own store, after the event')
       .toBe('pending');
     expect(ai.processReceipt).withContext('the reading of the photo, not asked for').not.toHaveBeenCalled();
 
