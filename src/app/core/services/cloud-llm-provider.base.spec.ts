@@ -352,6 +352,17 @@ describe('CloudLLMProviderBase', () => {
       });
     });
 
+    it('reads a confidence off the 0 to 1 scale as no number', async () => {
+      provider.response = answer([
+        { index: 0, categoryId: 'food_groceries', confidence: 72 },
+        { index: 1, categoryId: 'transport', confidence: 1.7 },
+      ]);
+
+      const result = await provider.categorizeTransactions([row(0), row(1)]);
+
+      expect(result.map(r => [r.confidence, r.categorySource])).toEqual([[0.8, 'model'], [0.8, 'model']]);
+    });
+
     it("a failed chunk's income row falls back to other_income", async () => {
       spyOn(console, 'error');
       provider.failWith = new Error('categorization exploded');

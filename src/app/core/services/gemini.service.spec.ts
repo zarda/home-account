@@ -694,6 +694,20 @@ describe('GeminiService', () => {
       expect(result[1].confidence).toBe(0.8);
     });
 
+    it('reads a confidence off the 0 to 1 scale as no number', async () => {
+      textModel.generateContent.and.resolveTo(makeResult(JSON.stringify([
+        { index: 0, categoryId: 'food_groceries', confidence: 72 },
+        { index: 1, categoryId: 'food_restaurants', confidence: 1.7 },
+      ])));
+
+      const result = await service.categorizeTransactions([
+        { description: 'Milk', amount: 3, date: new Date() },
+        { description: 'Dinner', amount: 40, date: new Date() },
+      ]);
+
+      expect(result.map(r => [r.confidence, r.categorySource])).toEqual([[0.8, 'model'], [0.8, 'model']]);
+    });
+
     it('coerces a category ID missing from the catalog to other_expense', async () => {
       textModel.generateContent.and.resolveTo(makeResult(JSON.stringify([
         { index: 0, categoryId: 'dining_out', confidence: 0.9 },
