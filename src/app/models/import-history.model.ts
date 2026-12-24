@@ -204,9 +204,10 @@ export function gradeNeedsVerification(grade: number | undefined): boolean {
  * - `file`: a CSV's Category cell, matched exactly against the catalogue.
  * - `reader`: named by a cloud reader while it read the receipt or statement.
  * - `device`: named on the device; its grade measures the text, not the category.
- * - `reported`: a categorizer's answer that carried its own number.
- * - `model`: a categorizer's answer that carried none; its grade is the
- *   default `applyCategorizations` gives it, not a figure the categorizer said.
+ * - `reported`: a categorizer's answer that carried its own number, from 0 to 1.
+ * - `model`: a categorizer's answer that carried none, or one off that scale;
+ *   its grade is the default `applyCategorizations` gives it, not a figure the
+ *   categorizer said.
  *
  * Absent on a floor or a fallback: nothing named the category the row shows.
  */

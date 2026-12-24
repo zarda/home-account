@@ -59,9 +59,9 @@ describe('categorization.utils', () => {
     ]);
 
   describe('normalizeConfidence', () => {
-    it('clamps values into [0, 1]', () => {
-      expect(normalizeConfidence(1.7, 0.5)).toBe(1);
-      expect(normalizeConfidence(-0.2, 0.5)).toBe(0);
+    it('keeps a value from 0 to 1 and falls back for one outside it', () => {
+      expect(normalizeConfidence(1.7, 0.5)).toBe(0.5);
+      expect(normalizeConfidence(-0.2, 0.5)).toBe(0.5);
       expect(normalizeConfidence(0.42, 0.5)).toBe(0.42);
     });
 
@@ -227,8 +227,8 @@ describe('categorization.utils', () => {
           .withContext('a zero is a number the categorizer gave')
           .toEqual([0, 'reported']);
         expect([edges[1].confidence, edges[1].categorySource])
-          .withContext('a figure off the 0 to 1 scale is clamped, and still counts as the answer\'s own')
-          .toEqual([1, 'reported']);
+          .withContext('a figure off the 0 to 1 scale is no number, so the answer carried none of its own')
+          .toEqual([0.8, 'model']);
       });
 
       it('marks a placed answer with no number of its own as the model\'s', () => {
