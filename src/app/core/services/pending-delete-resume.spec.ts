@@ -503,6 +503,30 @@ describe('PendingDeleteResume', () => {
     expect(readKeptDeletes(UID)).toEqual([{ id: groceries.id, slots: [0, 2], type: 'expense', categoryId: 'food' }]);
   });
 
+  it('marks a record landed once its row is found gone and its slots are swept, so a row standing again after a failed recalculation is not deleted', async () => {
+    spyOn(console, 'warn');
+    keepDelete(UID, groceries);
+    getDocument.and.resolveTo(null);
+    recalculate.and.rejectWith(new Error('unavailable'));
+
+    await resume.finishKeptDeletes(UID);
+
+    expect(readKeptDeletes(UID)).withContext('the budget still owed, the delete made').toEqual([
+      { id: groceries.id, slots: [0, 2], type: 'expense', categoryId: 'food', landed: true }
+    ]);
+    expect(deleteReceiptSlots).toHaveBeenCalledOnceWith(UID, groceries.id, [0, 2]);
+
+    getDocument.and.resolveTo(groceries);
+    recalculate.calls.reset();
+    recalculate.and.resolveTo();
+    await resume.finishKeptDeletes(UID);
+
+    expect(deleteTransaction).withContext('the row standing again, as a restored backup leaves it').not.toHaveBeenCalled();
+    expect(deleteReceiptSlots).withContext('swept once, never again').toHaveBeenCalledTimes(1);
+    expect(recalculate).toHaveBeenCalledOnceWith('food');
+    expect(kept()).toEqual([]);
+  });
+
   describe('beside a delete its page still waits on', () => {
     beforeEach(() => jasmine.clock().install());
     afterEach(() => jasmine.clock().uninstall());
@@ -556,6 +580,28 @@ describe('PendingDeleteResume', () => {
       await resume.finishKeptDeletes(UID);
 
       expect(deleteTransaction).toHaveBeenCalledOnceWith(groceries.id);
+      expect(pendingDeletes.holds(groceries.id)).withContext('its Undo still up').toBeTrue();
+      expect(readKeptDeletes(UID)).withContext('the page\'s own record, as the page kept it').toEqual([
+        { id: groceries.id, slots: [0], type: 'expense', categoryId: 'drinks' }
+      ]);
+
+      (withAction.calls.mostRecent().returnValue as FakeNotice).press();
+      await settle();
+      expect(kept()).withContext('taken back').toEqual([]);
+    });
+
+    it('leaves unmarked the record of a row its page confirmed again while the slots of the row found gone were swept', async () => {
+      spyOn(console, 'warn');
+      keepDelete(UID, groceries);
+      getDocument.and.resolveTo(null);
+      deleteReceiptSlots.and.callFake(async () => {
+        pendingDeletes.defer({ ...groceries, categoryId: 'drinks', receiptUrls: ['https://receipts/0'] });
+      });
+      recalculate.and.rejectWith(new Error('unavailable'));
+
+      await resume.finishKeptDeletes(UID);
+
+      expect(recalculate).toHaveBeenCalledOnceWith('food');
       expect(pendingDeletes.holds(groceries.id)).withContext('its Undo still up').toBeTrue();
       expect(readKeptDeletes(UID)).withContext('the page\'s own record, as the page kept it').toEqual([
         { id: groceries.id, slots: [0], type: 'expense', categoryId: 'drinks' }
