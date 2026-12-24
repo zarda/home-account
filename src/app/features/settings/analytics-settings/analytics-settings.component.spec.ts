@@ -175,6 +175,26 @@ describe('AnalyticsSettingsComponent', () => {
       expect(notifications.error).toHaveBeenCalledWith('common.error');
       expect(switchEl().getAttribute('aria-checked')).toBe('false');
     });
+
+    it('puts the switch back on when the opt-out cannot be saved', async () => {
+      currentUser.set(userWith({ enableUsageAnalytics: true }, 'premium'));
+      mockAuthService.updateUserPreferences.and.callFake(() => Promise.reject(new Error('offline')));
+
+      await press();
+
+      expect(mockAuthService.updateUserPreferences).toHaveBeenCalledOnceWith({
+        enableUsageAnalytics: false,
+      });
+      expect(switchEl().getAttribute('aria-checked')).toBe('true');
+      expect(notifications.error).toHaveBeenCalledOnceWith('common.error');
+    });
+
+    it('leaves the switch where the press put it when the save succeeds', async () => {
+      await press();
+
+      expect(switchEl().getAttribute('aria-checked')).toBe('true');
+      expect(notifications.error).not.toHaveBeenCalled();
+    });
   });
 
   describe("the switch's name (real template)", () => {
