@@ -27,13 +27,14 @@
  * does not keep the record.
  *
  * A record marked landed is never a delete to make: its commit went through
- * and its budget recalculation failed. Its row is not read, and one of its id
+ * and its budget recalculation is still owed. Its row is not read, and one of its id
  * that stands again, as a restored backup leaves it, is kept: the cached
  * receipt count is dropped, an expense's budgets are recalculated and the
- * record goes. No receipt slot is swept: the delete swept its own before its
- * budget step, and a row restored under the same id can hold a new image at a
- * kept slot number. A delete made here whose own recalculation fails
- * (DeleteLandedError) marks its record so.
+ * record goes. No receipt slot is swept: they were swept before the record was
+ * marked, and a row restored under the same id can hold a new image at a kept
+ * slot number. A delete made here whose own recalculation fails
+ * (DeleteLandedError) marks its record so, and so does a row found gone, once
+ * its slots are swept and before its budgets are recalculated.
  *
  * It is finished silently, since the reader confirmed the delete: nothing is
  * shown or announced. Only the account signed in is finished, and only on
@@ -122,10 +123,13 @@ export class PendingDeleteResume {
    * only while its account is still the one signed in, so steps a sign-out
    * cut short run again at its next start.
    *
-   * A delete that lands and leaves its budget owed marks its record before
-   * the failure is passed on, whoever is signed in by then, so the next start
-   * recalculates, and deletes and sweeps nothing; a page's own newer record is
-   * left as it is.
+   * Once the delete is known to have landed, a record left behind is marked
+   * so, whoever is signed in by then, and the next start recalculates, and
+   * deletes and sweeps nothing. A delete made here that leaves its budget owed
+   * marks its record before the failure is passed on; a row found gone marks
+   * it once the kept slots are swept, before the budget step, which can fail;
+   * and a record that came marked is finished as it stands. A page's own newer
+   * record is left as it is.
    */
   private async finishOne(uid: string, id: string): Promise<void> {
     const kept = readKeptDeletes(uid).find(record => record.id === id);
@@ -143,6 +147,7 @@ export class PendingDeleteResume {
       }
     } else {
       if (!kept.landed) await this.storage.deleteReceiptSlots(uid, id, [...kept.slots]);
+      if (!kept.landed && !this.pendingDeletes.holds(id)) markKeptDeleteLanded(uid, id);
       this.quota.invalidateCount();
       if (kept.type === 'expense') await this.budgets.recalculateBudgetsForCategory(kept.categoryId);
     }
