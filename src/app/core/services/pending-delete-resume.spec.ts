@@ -508,6 +508,10 @@ describe('PendingDeleteResume', () => {
     keepDelete(UID, groceries);
     getDocument.and.resolveTo(null);
     recalculate.and.rejectWith(new Error('unavailable'));
+    const markedAtSweep: (boolean | undefined)[] = [];
+    deleteReceiptSlots.and.callFake(async () => {
+      markedAtSweep.push(readKeptDeletes(UID)[0].landed);
+    });
 
     await resume.finishKeptDeletes(UID);
 
@@ -515,6 +519,7 @@ describe('PendingDeleteResume', () => {
       { id: groceries.id, slots: [0, 2], type: 'expense', categoryId: 'food', landed: true }
     ]);
     expect(deleteReceiptSlots).toHaveBeenCalledOnceWith(UID, groceries.id, [0, 2]);
+    expect(markedAtSweep).withContext('not marked while its slots are swept').toEqual([undefined]);
 
     getDocument.and.resolveTo(groceries);
     recalculate.calls.reset();
