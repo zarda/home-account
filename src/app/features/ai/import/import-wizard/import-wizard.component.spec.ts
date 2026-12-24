@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { BehaviorSubject, Subject, of, EMPTY } from 'rxjs';
-import { ErrorHandler, NO_ERRORS_SCHEMA, WritableSignal, signal } from '@angular/core';
+import { ErrorHandler, NO_ERRORS_SCHEMA, WritableSignal, computed, signal } from '@angular/core';
 import { ActivatedRoute, Navigation, NavigationEnd, ParamMap, Router, convertToParamMap } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatStepper } from '@angular/material/stepper';
@@ -16,6 +16,7 @@ import { withEveryCardShown } from '../transaction-preview-table/transaction-pre
 import { AIImportService, AI_QUEUED_OFFLINE, IMPORT_NOT_STARTED, IMPORT_READBACK_FAILED } from '../../../../core/services/ai-import.service';
 import { DuplicateDetectionService } from '../../../../core/services/duplicate-detection.service';
 import { CategoryService } from '../../../../core/services/category.service';
+import { AIStrategyService } from '../../../../core/services/ai-strategy.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { AnnouncerService } from '../../../../core/services/announcer.service';
 import { Category, CategorizedImportTransaction, DuplicateCheck, ImportHistory, ImportResult, ProcessingStep } from '../../../../models';
@@ -85,6 +86,9 @@ describe('ImportWizardComponent', () => {
    */
   let mockImportService: jasmine.SpyObj<AIImportService>;
   let notifications: jasmine.SpyObj<NotificationService>;
+  /** The Auto-sync switch, as the strategy service's preferences carry it. */
+  let autoSync: WritableSignal<boolean>;
+  let strategy: Pick<AIStrategyService, 'preferences'>;
   let mockCategoryService: jasmine.SpyObj<CategoryService>;
   let mockTranslationService: jasmine.SpyObj<TranslationService>;
   let mockSnackBar: jasmine.SpyObj<MatSnackBar>;
@@ -175,6 +179,8 @@ describe('ImportWizardComponent', () => {
   const photo = (name: string) => new File(['x'], name, { type: 'image/png' });
 
   beforeEach(async () => {
+    autoSync = signal(true);
+    strategy = { preferences: computed(() => ({ autoSync: autoSync() })) };
     mockImportService = jasmine.createSpyObj('AIImportService', ['importFromFile', 'importFromMultipleImages', 'importFromStatementImages', 'confirmImport', 'parseAIError', 'tagVocabulary', 'baseCurrency'], {
       isProcessing: signal(false),
       processingStep: signal(null),
@@ -249,6 +255,7 @@ describe('ImportWizardComponent', () => {
       providers: [
         { provide: NotificationService, useValue: notifications },
         { provide: AIImportService, useValue: mockImportService },
+        { provide: AIStrategyService, useValue: strategy },
         { provide: CategoryService, useValue: mockCategoryService },
         { provide: TranslationService, useValue: mockTranslationService },
         { provide: MatSnackBar, useValue: mockSnackBar },
@@ -4378,6 +4385,7 @@ describe('ImportWizardComponent', () => {
         providers: [
           { provide: NotificationService, useValue: notifications },
           { provide: AIImportService, useValue: mockImportService },
+          { provide: AIStrategyService, useValue: strategy },
           { provide: CategoryService, useValue: mockCategoryService },
           { provide: TranslationService, useValue: createTranslationStub({ t: mockTranslationService.t }) },
           { provide: MatSnackBar, useValue: mockSnackBar },

@@ -60,6 +60,17 @@ export const AI_QUEUE_WRITE_FAILED = 'AI_QUEUE_WRITE_FAILED';
 export const AI_QUEUE_WRITE_PARTIAL = 'AI_QUEUE_WRITE_PARTIAL';
 
 /**
+ * The sentences for the two codes that leave photos in the queue, each of
+ * which promises they are processed once the device is back online. That
+ * holds only while Auto-sync is on, so a screen shows one through
+ * `aiFailureLine`.
+ */
+export const QUEUED_RECEIPT_KEYS: ReadonlySet<string> = new Set([
+  'import.errorQueuedOffline',
+  'import.errorQueueWritePartial',
+]);
+
+/**
  * Thrown when no cloud provider can be reached for a request that needs one.
  *
  * A code rather than a sentence, following the receipt-to-note errors: the

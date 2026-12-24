@@ -372,7 +372,7 @@
       @if (!isOnline()) {
         <div class="offline-warning" role="status">
           <mat-icon>wifi_off</mat-icon>
-          <span>{{ 'aiPage.offlineWarning' | translate }}</span>
+          <span>{{ offlineWarning() }}</span>
         </div>
       }
     </section>

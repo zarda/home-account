@@ -12,6 +12,7 @@ import { MatChipListboxChange, MatChipsModule } from '@angular/material/chips';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { AIImportService, AI_QUEUED_OFFLINE, IMPORT_NOT_STARTED, IMPORT_READBACK_FAILED } from '../../../../core/services/ai-import.service';
+import { AIStrategyService } from '../../../../core/services/ai-strategy.service';
 import { DuplicateDetectionService } from '../../../../core/services/duplicate-detection.service';
 import { CategoryService } from '../../../../core/services/category.service';
 import { TranslationService } from '../../../../core/services/translation.service';
@@ -37,6 +38,7 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
 import { FitTextDirective } from '../../../../shared/directives/fit-text.directive';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import {
+  NOTICE_MS_PER_EXTRA_SENTENCE,
   NOTIFICATION_DURATION_MS,
   NotificationService,
   NotificationTone,
@@ -56,22 +58,16 @@ import { signedFigure } from '../../../../core/utils/money-display.utils';
 import { errorCode } from '../../../../core/utils/firebase-error.utils';
 import {
   ReviewNotices,
+  aiFailureLine,
   importFailureKey,
   joinSentences,
   needsDateAnswer,
+  queuedReceiptLine,
   reviewNoticesFrom,
   rowIsUnfilled,
   sumByCurrency,
   wholeImportFailureKey,
 } from '../../../../core/utils/import-review.utils';
-
-/**
- * How much longer a confirm round's notice stays up for each sentence past
- * its first. The round's outcome, the rows it set aside and the photos that
- * did not attach share one snackbar, and a tone's own duration is sized for
- * one sentence.
- */
-const ROUND_NOTICE_MS_PER_EXTRA_SENTENCE = 2000;
 
 /**
  * Where a sentence ends: at a full-width stop wherever it stands, since
@@ -124,6 +120,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   private notifications = inject(NotificationService);
   private announcer = inject(AnnouncerService);
   private importService = inject(AIImportService);
+  private strategyService = inject(AIStrategyService);
   private duplicateService = inject(DuplicateDetectionService);
   private receiptAttempts = inject(ReceiptAttemptService);
   private analytics = inject(AnalyticsService);
@@ -305,12 +302,21 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   /**
    * How many photos had nowhere to go and were stored instead. Not an
    * error: they are on the device and the queue processor imports them when
-   * the connection returns, so the step says so rather than offering a retry
-   * that would only queue them again. A count rather than a flag because the
-   * doors that reach it are the multi-image doors, and a user told "the
-   * image was queued" after dropping four would re-shoot the other three.
+   * the connection returns, or at Sync Now while Auto-sync is off, so the
+   * step says so rather than offering a retry that would only queue them
+   * again. A count rather than a flag because the doors that reach it are the
+   * multi-image doors, and a user told "the image was queued" after dropping
+   * four would re-shoot the other three.
    */
   queuedOfflineCount = signal(0);
+  /** What each card says of those photos. */
+  queuedForLaterText = computed(() =>
+    queuedReceiptLine(
+      (k, p) => this.t(k, p),
+      this.t('import.queuedForLater', { count: this.queuedOfflineCount() }),
+      this.strategyService.preferences().autoSync,
+    )
+  );
   /**
    * Raised when processFiles starts a run, and lowered on the first line of
    * its `finally`, before the review notices are set.
@@ -1651,7 +1657,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /**
    * A confirm round's one notice: its parts joined, up for the tone's own
-   * duration and `ROUND_NOTICE_MS_PER_EXTRA_SENTENCE` more for each sentence
+   * duration and `NOTICE_MS_PER_EXTRA_SENTENCE` more for each sentence
    * past the first, so the last is still on screen to be read. The sentences
    * are counted in the joined text rather than taken one a part, since a
    * part can carry two (`import.importPhotosFailed` does, in en and ja). An
@@ -1660,7 +1666,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   private raiseRoundNotice(tone: NotificationTone, parts: readonly string[]): void {
     const message = parts.reduce((lead, next) => joinSentences((k, p) => this.t(k, p), lead, next), '');
     const durationMs =
-      NOTIFICATION_DURATION_MS[tone] + Math.max(0, countSentences(message) - 1) * ROUND_NOTICE_MS_PER_EXTRA_SENTENCE;
+      NOTIFICATION_DURATION_MS[tone] + Math.max(0, countSentences(message) - 1) * NOTICE_MS_PER_EXTRA_SENTENCE;
     this.notifications[tone](message, { durationMs });
   }
 
@@ -1739,7 +1745,8 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   getErrorMessage(): string {
     const key = this.processingErrorKey();
-    return key ? this.t(key) : (this.processingError() ?? '');
+    if (!key) return this.processingError() ?? '';
+    return aiFailureLine((k, p) => this.t(k, p), key, this.strategyService.preferences().autoSync);
   }
 
   getErrorTitle(): string {

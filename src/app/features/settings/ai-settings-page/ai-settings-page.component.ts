@@ -38,6 +38,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { CategoryMemoryService } from '../../../core/services/category-memory.service';
 import { TagMemoryService } from '../../../core/services/tag-memory.service';
 import { PageArrivalService } from '../../../core/services/page-arrival.service';
+import { queuedReceiptLine } from '../../../core/utils/import-review.utils';
 import { sectionFromParam } from '../../../core/utils/tab-query-param.utils';
 import { landOnSection } from '../../../shared/utils/land-on-section';
 
@@ -707,6 +708,13 @@ export class AiSettingsPageComponent implements OnInit {
       this.notifications.error(message);
     }
   }
+
+  /** The line under the provider cards while offline, with the wait for Sync Now after it while Auto-sync is off. */
+  protected offlineWarning = computed(() => queuedReceiptLine(
+    (key, params) => this.translationService.t(key, params),
+    this.translationService.t('aiPage.offlineWarning'),
+    this.autoSync(),
+  ));
 
   /**
    * Whether Sync Now has something to do: receipts wait, the device is online,

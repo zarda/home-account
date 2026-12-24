@@ -1427,6 +1427,7 @@
     "configureAI": "設定でAPIキーを設定してください",
     "iosInstallHint": "最適なカメラ体験のために、このアプリをホーム画面に追加してください",
     "savingForLater": "後で処理するために保存中…",
+    "waitsForSyncNow": "自動同期がオフのため、設定 → AI処理 の「今すぐ同期」を押すまで処理されません。",
     "queuedForLater": "{{count}}枚の画像がオンライン時の処理待ちです",
     "notes": "メモ",
     "notesLabel": "{{description}}のメモ",

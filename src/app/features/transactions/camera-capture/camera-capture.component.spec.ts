@@ -98,8 +98,9 @@ describe('CameraCaptureComponent', () => {
         ...(tx.receiptCountry ? { receiptCountry: tx.receiptCountry } : {}),
       })));
     strategyService = jasmine.createSpyObj('AIStrategyService', [
-      'canUseNative', 'canUseCloud', 'processReceipt', 'processMultipleImages', 'platform',
+      'canUseNative', 'canUseCloud', 'processReceipt', 'processMultipleImages', 'platform', 'preferences',
     ]);
+    strategyService.preferences.and.returnValue({ autoSync: true });
     strategyService.canUseNative.and.returnValue(false);
     strategyService.canUseCloud.and.returnValue(true);
     strategyService.platform.and.returnValue('web');
@@ -566,8 +567,9 @@ describe('CameraCaptureComponent processing overlay', () => {
     translationService.t.and.callFake((key: string) => key);
 
     const strategyService = jasmine.createSpyObj('AIStrategyService', [
-      'canUseNative', 'canUseCloud', 'processReceipt', 'processMultipleImages', 'platform', 'receiptProvider',
+      'canUseNative', 'canUseCloud', 'processReceipt', 'processMultipleImages', 'platform', 'receiptProvider', 'preferences',
     ]);
+    strategyService.preferences.and.returnValue({ autoSync: true });
     strategyService.canUseNative.and.returnValue(false);
     strategyService.canUseCloud.and.returnValue(false);
     strategyService.receiptProvider.and.returnValue('openai');

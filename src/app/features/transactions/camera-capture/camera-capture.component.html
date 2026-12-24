@@ -19,7 +19,7 @@
       </mat-icon>
       <span>
         @if (!isOnline()) {
-          {{ 'import.offlineMode' | translate }}
+          {{ offlineModeText() }}
         } @else if (willUseNativeAI()) {
           {{ 'import.nativeOCR' | translate }}
         } @else if (willUseCloudAI()) {

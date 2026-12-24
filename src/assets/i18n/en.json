@@ -1559,6 +1559,7 @@
     "configureAI": "Configure API key in Settings",
     "iosInstallHint": "For the best camera experience, add this app to your Home Screen",
     "savingForLater": "Saving for later processing…",
+    "waitsForSyncNow": "Auto-sync is off: press Sync Now in Settings → AI Processing to process what is queued.",
     "queuedForLater": {
       "one": "{{count}} image queued for processing when online",
       "other": "{{count}} images queued for processing when online"

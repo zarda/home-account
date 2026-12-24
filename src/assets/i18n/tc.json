@@ -1427,6 +1427,7 @@
     "configureAI": "請在設定中配置 API 金鑰",
     "iosInstallHint": "如需最佳相機體驗，請將此應用程式加入主畫面",
     "savingForLater": "正在儲存以稍後處理…",
+    "waitsForSyncNow": "自動同步已關閉，需在「設定 → AI 處理」按「立即同步」才會處理。",
     "queuedForLater": "已將{{count}}張圖片加入佇列，待上線後處理",
     "notes": "備註",
     "notesLabel": "{{description}}的備註",
