@@ -2,7 +2,7 @@ import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { Router } from '@angular/router';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
-import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
+import { getAuth, connectAuthEmulator, signInAnonymously, signInWithCustomToken, Auth } from '@angular/fire/auth';
 import {
   getFirestore,
   connectFirestoreEmulator,
@@ -10,6 +10,7 @@ import {
   getDoc,
   setDoc,
   deleteDoc,
+  terminate,
   Firestore,
   Timestamp,
 } from '@angular/fire/firestore';
@@ -18,11 +19,14 @@ import { AnalyticsEventName } from '../config/analytics-events';
 import { AnalyticsParams, AnalyticsTransport } from './analytics-transport';
 import { ScreenView } from './analytics-screen-view';
 import { AuthService } from './auth.service';
+import { NotificationService } from './notification.service';
 import { PAGE_RELOAD } from './page-reload';
 import { SecurityLogService } from './security-log.service';
 import { ThemeService } from './theme.service';
 import { TranslationService } from './translation.service';
+import { AnalyticsSettingsComponent } from '../../features/settings/analytics-settings/analytics-settings.component';
 import { User, UserPreferences, usageAnalyticsEnabled } from '../../models';
+import { createTranslationStub, emulatorCustomToken, getDocumentAsOwner, provideNoMotion } from './testing';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
@@ -278,4 +282,90 @@ describe('Analytics opt-in (emulator smoke test)', () => {
       },
     ]);
   }));
+
+  describe('the usage-analytics switch over a client that has shut down', () => {
+    let ownApp: FirebaseApp | undefined;
+
+    afterEach(async () => {
+      TestBed.resetTestingModule();
+      const closing = ownApp;
+      ownApp = undefined;
+      if (closing) await deleteApp(closing).catch(() => undefined);
+      await new Promise(resolve => setTimeout(resolve));
+    });
+
+    it('goes back to the stored choice when its save fails, and says so once', async () => {
+      const profile = doc(firestore, `users/${uid}`);
+      await setDoc(
+        profile,
+        { subscription: { tier: 'premium' }, preferences: { enableUsageAnalytics: true } },
+        { merge: true }
+      );
+
+      const client = initializeApp(
+        { apiKey: 'demo-key', projectId: 'demo-home-account', appId: 'demo-app' },
+        `analytics-smoke-switch-${Date.now()}`
+      );
+      ownApp = client;
+      const ownAuth = getAuth(client);
+      connectAuthEmulator(ownAuth, AUTH_URL, { disableWarnings: true });
+      const ownFirestore = getFirestore(client);
+      connectFirestoreEmulator(ownFirestore, FIRESTORE_HOST, FIRESTORE_PORT);
+      await signInWithCustomToken(ownAuth, emulatorCustomToken(uid));
+
+      const notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['error']);
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [AnalyticsSettingsComponent],
+        providers: [
+          provideNoMotion(),
+          { provide: Auth, useValue: ownAuth },
+          { provide: Firestore, useValue: ownFirestore },
+          {
+            provide: TranslationService,
+            useValue: { ...createTranslationStub(), syncFromDatabase: () => undefined },
+          },
+          { provide: NotificationService, useValue: notifications },
+          { provide: ThemeService, useValue: { init: () => undefined } },
+          { provide: SecurityLogService, useValue: { record: () => Promise.resolve() } },
+          { provide: PAGE_RELOAD, useValue: () => undefined },
+          { provide: Router, useValue: {} },
+        ],
+      });
+      const account = TestBed.inject(AuthService);
+      const settled = async (label: string, holds: () => boolean): Promise<void> => {
+        const deadline = Date.now() + 10000;
+        while (!holds()) {
+          if (Date.now() > deadline) throw new Error(`Timed out waiting for: ${label}`);
+          await new Promise(resolve => setTimeout(resolve, 25));
+        }
+      };
+      await settled("the account's profile, loaded from the emulator", () => !account.isLoading());
+      expect(account.profileDegraded()).withContext('a profile made up because its read failed').toBeFalse();
+
+      const fixture = TestBed.createComponent(AnalyticsSettingsComponent);
+      fixture.detectChanges();
+      const control = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[role="switch"]')!;
+      expect(control.disabled).withContext("the switch, which a premium account's tier enables").toBeFalse();
+      expect(control.getAttribute('aria-checked')).withContext('the switch, at the stored choice').toBe('true');
+
+      await terminate(ownFirestore);
+      control.click();
+      fixture.detectChanges();
+      expect(control.getAttribute('aria-checked')).withContext('the switch, moved by the press').toBe('false');
+
+      await settled('the notice of the failed save', () => notifications.error.calls.any());
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(control.getAttribute('aria-checked')).withContext('the switch, back at the stored choice').toBe('true');
+      expect(notifications.error.calls.allArgs()).withContext('the error notices').toEqual([['common.error']]);
+      const stored = await getDocumentAsOwner(`users/${uid}`);
+      expect(stored?.['preferences'])
+        .withContext("the choice on the server, which the failed save left as it was")
+        .toEqual(jasmine.objectContaining({
+          mapValue: { fields: jasmine.objectContaining({ enableUsageAnalytics: { booleanValue: true } }) },
+        }));
+    }, 30000);
+  });
 });

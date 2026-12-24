@@ -26,9 +26,16 @@
  * deletes it in afterEach (docs/testing.md, *Six connections to the
  * emulator*); no module is torn down after it, and afterEach destroys the
  * routed page by hand.
+ *
+ * A third describe reads three states the walkthrough passes over, each case
+ * on a client of its own in the same way: the transaction form's dialog
+ * while its save is out, swept by axe in both schemes; the dashboard's
+ * Upcoming Bills and weekly recap before the recurring rules have answered;
+ * and the end of the quick filters' row on a phone.
  */
 import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MediaMatcher } from '@angular/cdk/layout';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { By } from '@angular/platform-browser';
@@ -54,6 +61,7 @@ import {
   Timestamp
 } from '@angular/fire/firestore';
 import { getStorage, connectStorageEmulator, Storage } from '@angular/fire/storage';
+import { BehaviorSubject, Subject, switchMap, take } from 'rxjs';
 import { routes } from './app.routes';
 import { addDays, startOfMonth } from './core/utils/transaction-date.utils';
 import { currentScreenView } from './core/services/analytics-screen-view';
@@ -63,8 +71,11 @@ import { CurrencyService } from './core/services/currency.service';
 import { HouseholdService } from './core/services/household.service';
 import { HouseholdPlansService } from './core/services/household-plans.service';
 import { LedgerShareService } from './core/services/ledger-share.service';
+import { RecurringService } from './core/services/recurring.service';
 import { ThemeService } from './core/services/theme.service';
+import { TransactionService } from './core/services/transaction.service';
 import { TranslationService } from './core/services/translation.service';
+import { recapWindow } from './core/utils/weekly-recap.utils';
 import {
   getDocumentAsOwner,
   setDocumentAsOwner,
@@ -73,7 +84,9 @@ import {
 } from './core/services/testing/emulator-admin';
 import {
   AUDIT_SCHEMES,
+  BUSY_CONTROL_TIMEOUT_MS,
   CATALOGS,
+  FakeMediaMatcher,
   MockAuthService,
   accessibleName,
   auditInView,
@@ -81,12 +94,15 @@ import {
   closeEveryDialog,
   createMockUser,
   echoTranslation,
+  expectBusyControl,
+  expectNoNestedInteractive,
   expectPageHeadingsInOrder,
   expectPainted,
   headingOutline,
   inPalette,
   keepTheThemeWhereFound,
   PALETTES,
+  pinToggleFace,
   pressKey,
   rulesUnder,
   runAxe,
@@ -1776,5 +1792,274 @@ describe('the welcome, opened on arrival (emulator smoke test)', () => {
         .toHaveBeenCalledWith({ onboardingCompleted: true });
     },
     60000
+  );
+});
+
+describe('a dialog at work, a card before its first answer and a phone\'s row of filters (emulator smoke test)', () => {
+  keepTheThemeWhereFound();
+
+  const RATES_CACHE_KEY = 'home-account.exchangeRates';
+  const CASE_TIMEOUT = 60000;
+  let caseApp: FirebaseApp | undefined;
+  let harness: RouterTestingHarness | undefined;
+
+  async function waitFor(label: string, predicate: () => boolean, timeoutMs = 15000): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      harness?.detectChanges();
+      if (predicate()) return;
+      if (Date.now() > deadline) {
+        throw new Error(`Timed out waiting for: ${label}`);
+      }
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+  }
+
+  /**
+   * Brings the case's client online over an account with one expense in the
+   * week the recap speaks about, its welcome finished and its recap on, and
+   * sets the TestBed up over it in a window `windowWidth` px wide, for the
+   * breakpoints the pages ask the CDK for.
+   */
+  async function bringOnline(name: string, windowWidth = window.innerWidth): Promise<void> {
+    const client = initializeApp(
+      { apiKey: 'fake-api-key', projectId: 'demo-home-account', storageBucket: 'demo-home-account.appspot.com' },
+      `app-states-${name}-${Date.now()}`
+    );
+    caseApp = client;
+    const clientAuth = getAuth(client);
+    connectAuthEmulator(clientAuth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    const clientFirestore = getFirestore(client);
+    connectFirestoreEmulator(clientFirestore, '127.0.0.1', 8080);
+    const clientStorage = getStorage(client);
+    connectStorageEmulator(clientStorage, '127.0.0.1', 9199);
+    const clientUid = (await signInAnonymously(clientAuth)).user.uid;
+
+    const lastWeek = Timestamp.fromDate(addDays(recapWindow(new Date()).start, 2));
+    await addDoc(collection(clientFirestore, `users/${clientUid}/transactions`), {
+      userId: clientUid,
+      type: 'expense',
+      categoryId: 'food',
+      amount: 18,
+      currency: 'USD',
+      amountInBaseCurrency: 18,
+      exchangeRate: 1,
+      description: 'Smoke row of last week',
+      date: lastWeek,
+      createdAt: lastWeek,
+      updatedAt: lastWeek,
+      isRecurring: false
+    });
+
+    const signedIn = new MockAuthService();
+    signedIn.setMockUser(createMockUser(clientUid, {
+      preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true, enableWeeklyRecap: true }
+    }));
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideNoMotion(),
+        provideHttpClient(),
+        provideAppDatepicker(),
+        provideAppCharts(),
+        provideAppDialogs(),
+        { provide: Firestore, useValue: clientFirestore },
+        { provide: Auth, useValue: clientAuth },
+        { provide: Storage, useValue: clientStorage },
+        { provide: AuthService, useValue: signedIn },
+        { provide: MediaMatcher, useValue: new FakeMediaMatcher(new BehaviorSubject<number>(windowWidth)) }
+      ],
+      teardown: { destroyAfterEach: false }
+    });
+    harness = await RouterTestingHarness.create();
+  }
+
+  /** Renders the English catalog's words from here on, as a reader sees them, and hands back the lookup. */
+  function inEnglishWords(): ReturnType<typeof catalogTranslator> {
+    const en = catalogTranslator('en');
+    spyOn(TestBed.inject(TranslationService), 't').and.callFake(en);
+    return en;
+  }
+
+  beforeAll(() => {
+    localStorage.setItem(
+      RATES_CACHE_KEY,
+      JSON.stringify({ rates: { USD: 1, EUR: 0.9, JPY: 150 }, lastUpdatedMs: Date.now() })
+    );
+  });
+
+  afterAll(() => {
+    localStorage.removeItem(RATES_CACHE_KEY);
+  });
+
+  afterEach(async () => {
+    const client = caseApp;
+    const page = harness;
+    caseApp = undefined;
+    harness = undefined;
+    try {
+      if (page) {
+        if (TestBed.inject(MatDialog).openDialogs.length > 0) await closeEveryDialog();
+        await TestBed.inject(CurrencyService).ensureRatesLoaded();
+        page.fixture.destroy();
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+    } finally {
+      if (client) await deleteApp(client).catch(() => undefined);
+      await new Promise(resolve => setTimeout(resolve));
+    }
+  }, 20000);
+
+  it(
+    'keeps the transaction form clean under axe in both schemes while its save is out, its submit button busy with a spinner that takes no focus',
+    async () => {
+      await bringOnline('busy-form');
+      const en = inEnglishWords();
+      const transactions = TestBed.inject(TransactionService);
+      const save = transactions.addTransaction.bind(transactions);
+      let release!: () => void;
+      const held = new Promise<void>(resolve => (release = resolve));
+      const write = spyOn(transactions, 'addTransaction').and.callFake(async (...args) => {
+        await held;
+        return save(...args);
+      });
+
+      const form = (): HTMLElement | null => document.querySelector<HTMLElement>('mat-dialog-container app-transaction-form');
+      const submit = (): HTMLButtonElement | null => form()?.querySelector<HTMLButtonElement>('button.submit-button') ?? null;
+      const type = (field: string, text: string): void => {
+        const input = form()?.querySelector<HTMLInputElement>(`input[formcontrolname="${field}"]`);
+        if (!input) throw new Error(`No ${field} input in the transaction form`);
+        input.value = text;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('blur'));
+      };
+
+      try {
+        await harness!.navigateByUrl('/transactions?showAll=true');
+        await waitFor('the seeded row', () => !!document.querySelector('app-transaction-list [data-tx-id]'));
+        document.querySelector<HTMLElement>('app-transactions .add-fab')!.click();
+        await waitFor('the add menu', () => !!document.querySelector('.mat-mdc-menu-panel button.mat-mdc-menu-item'));
+        document.querySelector<HTMLElement>('.mat-mdc-menu-panel button.mat-mdc-menu-item')!.click();
+        await waitFor('the add form', () => !!submit());
+        type('amount', '6.4');
+        type('description', 'Smoke row saved late');
+        form()!.querySelector<HTMLElement>('mat-select[formcontrolname="categoryId"] .mat-mdc-select-trigger')!.click();
+        await waitFor('the category options', () => !!document.querySelector('.mat-mdc-select-panel mat-option'));
+        document.querySelector<HTMLElement>('.mat-mdc-select-panel mat-option')!.click();
+        await waitFor(
+          'the form valid, its category panel gone',
+          () => submit()?.disabled === false && !document.querySelector('.mat-mdc-select-panel')
+        );
+        expect(submit()!.getAttribute('aria-busy')).withContext('the submit button at rest').not.toBe('true');
+
+        submit()!.click();
+        await waitFor('the submit button, busy', () => submit()?.getAttribute('aria-busy') === 'true');
+        expect(write).withContext('the write, held').toHaveBeenCalledTimes(1);
+
+        await expectBusyControl(submit(), en('common.saving'), "the form's submit button");
+        const dialog = document.querySelector<HTMLElement>('mat-dialog-container')!;
+        for (const scheme of AUDIT_SCHEMES) {
+          await withScheme(TestBed.inject(ThemeService), scheme, async () => {
+            harness!.detectChanges();
+            expect(unexpectedViolations(await runAxe(dialog), '/transactions (the add form, saving)'))
+              .withContext(`axe-core (wcag2a, wcag2aa) violations on the form while it saves, in the ${scheme} scheme`)
+              .toEqual([]);
+            await expectNoNestedInteractive(submit()!, `the form's submit button in the ${scheme} scheme`);
+          });
+        }
+        expect(submit()?.getAttribute('aria-busy')).withContext('the submit button, busy to the end of the sweep').toBe('true');
+
+        release();
+        await waitFor('the dialog, closed by the save', () => !document.querySelector('mat-dialog-container'));
+        await waitFor('the saved row, listed', () =>
+          !!document.querySelector('app-transaction-list')?.textContent?.includes('Smoke row saved late')
+        );
+      } finally {
+        release();
+        TestBed.inject(ThemeService).setTheme('system');
+        TestBed.inject(NgZone).run(() => TestBed.tick());
+      }
+    },
+    CASE_TIMEOUT + BUSY_CONTROL_TIMEOUT_MS
+  );
+
+  it(
+    "shows the named spinner on Upcoming Bills and no bills line in the weekly recap until the recurring rules answer, then the rule's row and the line",
+    async () => {
+      await bringOnline('bills-first-read');
+      const en = inEnglishWords();
+      const recurring = TestBed.inject(RecurringService);
+      await recurring.createRecurring({
+        name: 'Smoke rent',
+        type: 'expense',
+        amount: 30,
+        currency: 'USD',
+        categoryId: 'food',
+        description: 'Smoke rent',
+        frequency: { type: 'weekly', interval: 1 },
+        startDate: addDays(new Date(), 3)
+      });
+      const answer = new Subject<void>();
+      const read = recurring.getUpcomingSchedule.bind(recurring);
+      const opened = spyOn(recurring, 'getUpcomingSchedule').and.callFake(days =>
+        answer.pipe(take(1), switchMap(() => read(days)))
+      );
+
+      await harness!.navigateByUrl('/dashboard');
+      const card = (): HTMLElement | null => document.querySelector<HTMLElement>('app-dashboard app-upcoming-bills');
+      const recap = (): HTMLElement | null => document.querySelector<HTMLElement>('app-weekly-recap .recap-card');
+      await waitFor(
+        'the recap and the recent row, read while the rules are not',
+        () => !!card() && !!recap() && !!document.querySelector('app-recent-transactions app-transaction-row')
+      );
+
+      expect(opened).withContext('the read of the rules, opened once and held').toHaveBeenCalledTimes(1);
+      const spinner = card()!.querySelector('[role="progressbar"]');
+      expect(spinner).withContext("the card's spinner").not.toBeNull();
+      expect(spinner ? accessibleName(spinner) : null).withContext("the spinner's name").toBe(en('dashboard.loadingUpcomingBills'));
+      expect(card()!.querySelector('app-loading-spinner .spinner-message')?.textContent?.trim())
+        .withContext('the words under the spinner')
+        .toBe(en('dashboard.loadingUpcomingBills'));
+      expect(card()!.textContent).withContext("the card, not the empty state's words").not.toContain(en('dashboard.noUpcomingBills'));
+      expect(card()!.querySelector('.bill-row')).withContext('a row before the answer').toBeNull();
+      expect(recap()!.querySelector('.recap-bills')).withContext("the recap's bills line before the answer").toBeNull();
+
+      answer.next();
+      await waitFor("the rule's row", () => !!card()?.querySelector('.bill-row'));
+      expect(card()!.querySelector('.bill-row .bill-name')?.textContent?.trim()).withContext('the first row').toBe('Smoke rent');
+      expect(card()!.querySelector('[role="progressbar"]')).withContext('the spinner, once answered').toBeNull();
+      expect(recap()?.querySelector('.recap-bills')).withContext("the recap's bills line, once answered").toBeTruthy();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "ends the scroll of the transactions page's quick filters at Custom, in the 343px column a 375px window leaves",
+    async () => {
+      const PHONE_COLUMN_PX = 343;
+      await bringOnline('quick-filters', 375);
+      const en = inEnglishWords();
+      await harness!.navigateByUrl('/transactions?showAll=true');
+      await waitFor('the seeded row', () => !!document.querySelector('app-transaction-list [data-tx-id]'));
+      const page = document.querySelector<HTMLElement>('app-transactions')!;
+      page.style.display = 'block';
+      page.style.width = `${PHONE_COLUMN_PX}px`;
+      pinToggleFace(page);
+      harness!.detectChanges();
+      expect(page.getBoundingClientRect().width).withContext("the page's column, px").toBe(PHONE_COLUMN_PX);
+
+      const row = page.querySelector<HTMLElement>('.quick-filters')!;
+      const custom = row.querySelector<HTMLElement>('.custom-btn')!;
+      expect(accessibleName(custom)).withContext('the last quick filter').toBe(en('transactions.custom'));
+      expect(row.scrollWidth).withContext('the row, wider than its column leaves it').toBeGreaterThan(row.clientWidth);
+
+      row.scrollLeft = row.scrollWidth;
+
+      expect(row.scrollLeft).withContext('the row, scrolled to its end').toBeGreaterThan(0);
+      const insideEnd = row.getBoundingClientRect().left + row.clientLeft + row.clientWidth;
+      const past = insideEnd - custom.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingInlineEnd);
+      expect(Math.abs(past)).withContext("the row's inside past Custom and the row's own end padding, px").toBeLessThanOrEqual(1);
+    },
+    CASE_TIMEOUT
   );
 });
