@@ -138,7 +138,7 @@
         (change)="onFileSelected($event)"
         hidden
       />
-      <div class="import-dropzone" role="button" tabindex="0" (click)="fileInput.click()" (keydown.enter)="fileInput.click()" (keydown.space)="$event.preventDefault(); fileInput.click()">
+      <div class="import-dropzone" role="button" tabindex="0" [attr.aria-busy]="isImporting()" (click)="fileInput.click()" (keydown.enter)="fileInput.click()" (keydown.space)="$event.preventDefault(); fileInput.click()">
         @if (isImporting()) {
           <app-loading-spinner [message]="'settings.processingFile' | translate" />
         } @else {

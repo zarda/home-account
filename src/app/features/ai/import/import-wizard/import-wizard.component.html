@@ -464,10 +464,11 @@
             color="primary"
             class="action-button import-button"
             [disabled]="isImporting() || rechecksInFlight() > 0 || selectedCount() === 0 || unansweredDates() > 0 || unfilledRows() > 0"
+            [attr.aria-busy]="isImporting()"
             (click)="confirmImport()"
           >
             @if (isImporting()) {
-              <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>
+              <mat-spinner diameter="20" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
             } @else {
               <mat-icon>file_download</mat-icon>
             }

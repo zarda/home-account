@@ -30,9 +30,9 @@
     <button mat-stroked-button type="button" class="plan-dialog-cancel" (click)="cancel()" [disabled]="saving()" disabledInteractive>
       {{ 'common.cancel' | translate }}
     </button>
-    <button mat-flat-button type="submit" class="plan-dialog-save" [disabled]="saving()" disabledInteractive>
+    <button mat-flat-button type="submit" class="plan-dialog-save" [disabled]="saving()" [attr.aria-busy]="saving()" disabledInteractive>
       @if (saving()) {
-        <mat-spinner diameter="20" class="plan-dialog-spinner" aria-hidden="true" />
+        <mat-spinner diameter="20" class="plan-dialog-spinner" [attr.tabindex]="null" aria-hidden="true" />
       }
       {{ 'household.planForm.addContribution' | translate }}
     </button>

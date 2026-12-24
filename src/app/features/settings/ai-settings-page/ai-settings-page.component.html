@@ -206,7 +206,7 @@
                     (click)="testGeminiApiKey()"
                     type="button">
               @if (isTestingGemini()) {
-                <mat-spinner diameter="18" aria-hidden="true"></mat-spinner>
+                <mat-spinner diameter="18" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
               } @else {
                 {{ 'settings.testApiKey' | translate }}
               }
@@ -283,7 +283,7 @@
                     (click)="testOpenaiApiKey()"
                     type="button">
               @if (isTestingOpenai()) {
-                <mat-spinner diameter="18" aria-hidden="true"></mat-spinner>
+                <mat-spinner diameter="18" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
               } @else {
                 {{ 'settings.testApiKey' | translate }}
               }
@@ -360,7 +360,7 @@
                     (click)="testClaudeApiKey()"
                     type="button">
               @if (isTestingClaude()) {
-                <mat-spinner diameter="18" aria-hidden="true"></mat-spinner>
+                <mat-spinner diameter="18" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
               } @else {
                 {{ 'settings.testApiKey' | translate }}
               }

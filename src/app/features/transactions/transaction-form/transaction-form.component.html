@@ -89,6 +89,7 @@
                   type="button"
                   class="receipt-preview"
                   (click)="openReceipt(stored)"
+                  [attr.aria-busy]="busyStoredSlot() === stored.slot"
                   [matTooltip]="'transactions.viewReceipt' | translate"
                 >
                   <img
@@ -428,11 +429,12 @@
             type="button"
             (click)="useMyLocation()"
             [disabled]="isLocating()"
+            [attr.aria-busy]="isLocating()"
             [matTooltip]="(isLocating() ? 'transactions.locating' : 'transactions.useMyLocation') | translate"
             [attr.aria-label]="'transactions.useMyLocation' | translate"
           >
             @if (isLocating()) {
-              <mat-spinner diameter="18" aria-hidden="true"></mat-spinner>
+              <mat-spinner diameter="18" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
             } @else {
               <mat-icon>my_location</mat-icon>
             }
@@ -482,7 +484,7 @@
           <mat-icon>{{ data.mode === 'add' ? 'add' : 'save' }}</mat-icon>
         }
         @if (isSubmitting()) {
-          <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>
+          <mat-spinner diameter="20" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
           @if (pending.waiting()) {
             {{ pending.buttonLabel('') }}
           }
