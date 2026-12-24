@@ -3673,6 +3673,24 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     expect(flag.getAttribute('aria-label')).toBe(component.verifyFieldTooltip('amount'));
   });
 
+  it("leaves the amount's and the date's verify flags heard, each named by its own sentence", () => {
+    render();
+
+    component.scanFieldConfidence.set({ amount: 0.2, date: 0.2 });
+    fixture.detectChanges();
+
+    for (const name of ['amount', 'date'] as const) {
+      const flag = field(name).closest('mat-form-field')!.querySelector('.verify-flag');
+      expect(flag).withContext(`the ${name}'s flag shows`).not.toBeNull();
+      expect(flag!.getAttribute('aria-hidden')).withContext(`the ${name}'s flag is not hidden`).toBe('false');
+      expect(flag!.getAttribute('role')).withContext(`the ${name}'s flag is an image`).toBe('img');
+      expect(component.verifyFieldTooltip(name)).withContext(`the ${name}'s sentence`).toContain('import.verify');
+      expect(flag!.getAttribute('aria-label'))
+        .withContext(`the ${name}'s flag is named by its sentence`)
+        .toBe(component.verifyFieldTooltip(name));
+    }
+  });
+
   it('leaves the flag off a reading the scan was confident about', () => {
     render();
 

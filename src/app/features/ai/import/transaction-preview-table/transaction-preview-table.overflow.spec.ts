@@ -677,6 +677,45 @@ describe('overflow guard: the import review card', () => {
     expectDisjoint(both, (i, j) => `r1's location chip with a name and a country: hit areas ${i} and ${j} are disjoint`);
   });
 
+  it('gives the unset place and country buttons a 40px tap span both ways at 320px and text size 1.3', () => {
+    const unset = () => [
+      ['the place button of a chip with a country and no place', el('[data-row-id="r2"] .country-chip .place-name')],
+      ['the country button of a chip with a place and no country', el('[data-row-id="r1"] .extra-country')],
+    ] as const;
+    const glyphSize = () =>
+      unset().map(([, button]) => parseFloat(getComputedStyle(button.querySelector('mat-icon')!).fontSize));
+    const unscaled = glyphSize();
+    const toHundredth = (px: number) => Math.round(px * 100) / 100;
+    try {
+      document.documentElement.style.setProperty('--app-font-scale', '1.3');
+      clip.style.width = '320px';
+      fixture.detectChanges();
+      TestBed.inject(FitTextRegistry).flush();
+
+      expect(clip.getBoundingClientRect().width).withContext('the host\'s width').toBe(320);
+      glyphSize().forEach((size, i) =>
+        expect(size / unscaled[i]).withContext(`${unset()[i][0]}: its glyph at text size 1.3`).toBeCloseTo(1.3, 2));
+
+      for (const [shape, button] of unset()) {
+        const hit = getComputedStyle(button, '::after');
+        expect(hit.content).withContext(`${shape}: the span is generated`).not.toBe('none');
+        expect(hit.position).withContext(`${shape}: the span is placed by its insets`).toBe('absolute');
+        expect(getComputedStyle(button).position)
+          .withContext(`${shape}: the span is placed against the button`)
+          .not.toBe('static');
+        const box = button.getBoundingClientRect();
+        expect(toHundredth(box.width - parseFloat(hit.left) - parseFloat(hit.right)))
+          .withContext(`${shape}: span width, past the four decimals a computed inset is printed to`)
+          .toBeGreaterThanOrEqual(40);
+        expect(toHundredth(box.height - parseFloat(hit.top) - parseFloat(hit.bottom)))
+          .withContext(`${shape}: span height, past the four decimals a computed inset is printed to`)
+          .toBeGreaterThanOrEqual(40);
+      }
+    } finally {
+      document.documentElement.style.removeProperty('--app-font-scale');
+    }
+  });
+
   it('carries the add trigger on every row, and its editor, inside the table\'s width', () => {
     const adds = Array.from(host.querySelectorAll<HTMLElement>('.extra-add'));
     expect(adds.length).withContext('three per row: add tag, split and remove').toBe(6);
