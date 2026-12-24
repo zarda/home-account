@@ -62,8 +62,10 @@ export const AI_QUEUE_WRITE_PARTIAL = 'AI_QUEUE_WRITE_PARTIAL';
 /**
  * The sentences for the two codes that leave photos in the queue, each of
  * which promises they are processed once the device is back online. That
- * holds only while Auto-sync is on, so a screen shows one through
- * `aiFailureLine`.
+ * holds only while Auto-sync is on, so a screen that reports the failure as
+ * it happens shows one through `aiFailureLine`. Import History shows
+ * `import.errorQueueWritePartial` without it, since its line is a dated record
+ * of a capture gone by.
  */
 export const QUEUED_RECEIPT_KEYS: ReadonlySet<string> = new Set([
   'import.errorQueuedOffline',
