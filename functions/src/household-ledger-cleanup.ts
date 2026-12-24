@@ -39,23 +39,29 @@ export const HOUSEHOLD_GENERATION_FIELD = 'createdAt';
  */
 export const CLEANUP_BATCH_SIZE = 500;
 
-/** The gRPC status codes the set below names, as an error's `code` carries them. */
+/** gRPC `CANCELLED`, as an error's `code` carries it: it names no failure of its own (TRANSIENT_CODES). */
 export const GRPC_CANCELLED = 1;
+/** gRPC `UNKNOWN`, which names no failure of its own either. */
 export const GRPC_UNKNOWN = 2;
+/** gRPC `DEADLINE_EXCEEDED`: a deadline ran out. */
 export const GRPC_DEADLINE_EXCEEDED = 4;
+/** gRPC `RESOURCE_EXHAUSTED`: an overloaded backend. */
 export const GRPC_RESOURCE_EXHAUSTED = 8;
+/** gRPC `ABORTED`: a contended commit. */
 export const GRPC_ABORTED = 10;
+/** gRPC `INTERNAL`: the server's own failure. */
 export const GRPC_INTERNAL = 13;
+/** gRPC `UNAVAILABLE`: an unreachable backend. */
 export const GRPC_UNAVAILABLE = 14;
 
 /**
- * The gRPC statuses a later delivery can outlast: an overloaded or
- * unreachable backend, a deadline, a contended commit, the server's own
- * failure. Any other status (a refusal, a missing index, a bad argument)
- * answers a retry the same way for the whole retry window, so it is logged
- * and the event let go. `CANCELLED` and `UNKNOWN` name none of those
- * failures; the Admin SDK's Firestore client runs a transaction again on
- * either, as it does on the other five.
+ * The gRPC statuses a later delivery can outlast. Five of them name a failure
+ * that passes: an overloaded or unreachable backend, a deadline, a contended
+ * commit, the server's own failure. `CANCELLED` and `UNKNOWN` name none of
+ * those five, and are here because the Admin SDK's Firestore client runs a
+ * transaction again on either, as it does on the five. Any status outside the
+ * set (a refusal, a missing index, a bad argument) answers a retry the same
+ * way for the whole retry window, so it is logged and the event let go.
  */
 export const TRANSIENT_CODES: ReadonlySet<number> = new Set([
   GRPC_CANCELLED,
