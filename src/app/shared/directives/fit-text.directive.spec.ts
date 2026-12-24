@@ -24,6 +24,8 @@ import { FitTextRegistry } from './fit-text.registry';
     <div class="tight-box"><span class="tight" appFitText>-¥123,456,789</span></div>
 
     <div class="hopeless-box"><span class="hopeless" appFitText>-¥987,654,321,000</span></div>
+
+    <div class="rooted-box"><span class="rooted" appFitText>$850,353.36</span></div>
   `,
   styles: [
     `
@@ -48,6 +50,16 @@ import { FitTextRegistry } from './fit-text.registry';
       .hopeless {
         white-space: nowrap;
         font-size: 16px;
+      }
+      .rooted-box {
+        display: flex;
+        flex-direction: column;
+        width: 600px;
+        font-family: Verdana, 'DejaVu Sans', sans-serif;
+      }
+      .rooted {
+        white-space: nowrap;
+        font-size: 1.5rem;
       }
     `,
   ],
@@ -160,5 +172,70 @@ describe('appFitText', () => {
     await settle();
 
     expect(spy).toHaveBeenCalled();
+  });
+
+  describe('under a root font size that changes', () => {
+    const root = document.documentElement;
+    let foundStyle: string | null;
+
+    /**
+     * Cuts the column to the figure's own width at the default root size and
+     * a little over, so in any font the figure fits there and does not at
+     * 1.3. The wait lets the first resize callbacks pass: what re-measures
+     * after it is the root's doing.
+     */
+    async function cutColumnToFigure(): Promise<void> {
+      const range = document.createRange();
+      range.selectNodeContents(el('.rooted'));
+      const natural = range.getBoundingClientRect().width;
+      el('.rooted-box').style.width = `${Math.ceil(natural * 1.05)}px`;
+      await settle();
+    }
+
+    beforeEach(async () => {
+      foundStyle = root.getAttribute('style');
+      root.style.removeProperty('--app-font-scale');
+      await cutColumnToFigure();
+    });
+
+    afterEach(() => {
+      if (foundStyle === null) root.removeAttribute('style');
+      else root.setAttribute('style', foundStyle);
+    });
+
+    it('fits a value again when the root font size grows under it', async () => {
+      const value = el('.rooted');
+      const before = fontPx('.rooted');
+      expect(value.style.fontSize).withContext('it fits at the default root size').toBe('');
+
+      root.style.setProperty('--app-font-scale', '1.3');
+      expect(fontPx('.rooted'))
+        .withContext('the root rule reaches the value')
+        .toBeCloseTo(before * 1.3, 1);
+      await settle();
+
+      expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth + 1);
+      expect(value.style.fontSize).not.toBe('');
+    });
+
+    it('gives a shrunk value its room back when the root font size goes back', async () => {
+      root.style.setProperty('--app-font-scale', '1.3');
+      await settle();
+      expect(el('.rooted').style.fontSize).withContext('it was shrunk at 1.3').not.toBe('');
+
+      root.style.removeProperty('--app-font-scale');
+      await settle();
+
+      expect(el('.rooted').style.fontSize).toBe('');
+    });
+
+    it('does not re-measure on a root style write that leaves the font size alone', async () => {
+      const spy = spyOn(registry, 'flush').and.callThrough();
+
+      root.style.setProperty('--keyboard-inset', '10px');
+      await settle();
+
+      expect(spy).not.toHaveBeenCalled();
+    });
   });
 });
