@@ -16,10 +16,12 @@ import {
   expectContrastScored,
   expectEachContrastScored,
   expectHeadingsInOrder,
+  expectNoNestedInteractive,
   expectPageHeadingsInOrder,
   headingOutline,
   headingsOutOfOrder,
   holdsShownWords,
+  nestedInteractiveFindings,
   pageHeadingsOutOfOrder,
   runAxe,
   shownRuns,
@@ -332,6 +334,18 @@ class LevelOverriddenOpeningFixtureComponent {}
 })
 class HeadinglessFixtureComponent {}
 
+/** Two buttons that wait, one on a spinner that can take focus as Material's does, one on a spinner that cannot, and words that are no control. */
+@Component({
+  selector: 'app-axe-busy-buttons-fixture',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <button type="button" class="focusable"><span role="progressbar" tabindex="-1" aria-hidden="true"></span>Save</button>
+    <button type="button" class="plain"><span role="progressbar" aria-hidden="true"></span>Save</button>
+    <p class="words">Total</p>
+  `,
+})
+class BusyButtonsFixtureComponent {}
+
 describe('the axe harness', () => {
   function rulesOf(results: AxeResults): string[] {
     return summarizeViolations(results).map(line => line.split(' ')[0]);
@@ -409,6 +423,49 @@ describe('the axe harness', () => {
       [host.querySelector('.first') as HTMLElement, 'the first'],
       [host.querySelector('.undrawn') as HTMLElement, 'the undrawn words'],
     ])).toEqual(['the undrawn words: no pass of its own']);
+  });
+
+  describe('the nested-interactive run', () => {
+    const FOCUSABLE = ['nested-interactive (1): .focusable'];
+    let host: HTMLElement;
+    const part = (selector: string) => host.querySelector(selector) as HTMLElement;
+
+    beforeEach(() => {
+      TestBed.configureTestingModule({ imports: [BusyButtonsFixtureComponent] });
+      const fixture = TestBed.createComponent(BusyButtonsFixtureComponent);
+      fixture.detectChanges();
+      host = fixture.nativeElement as HTMLElement;
+    });
+
+    it('reports a button whose progressbar can take focus, hidden from a screen reader or not', async () => {
+      expect(await nestedInteractiveFindings(part('.focusable'))).withContext('under aria-hidden').toEqual(FOCUSABLE);
+
+      part('.focusable [role="progressbar"]').removeAttribute('aria-hidden');
+      expect(await nestedInteractiveFindings(part('.focusable'))).withContext('read by a screen reader').toEqual(FOCUSABLE);
+    });
+
+    it('passes a button whose progressbar holds no tabindex', async () => {
+      await expectNoNestedInteractive(part('.plain'), 'the button');
+    });
+
+    it('runs nested-interactive alone', async () => {
+      const run = spyOn(axe, 'run').and.callThrough();
+
+      await nestedInteractiveFindings(part('.plain'));
+
+      expect(run).toHaveBeenCalledTimes(1);
+      const results = await (run.calls.mostRecent().returnValue as unknown as Promise<AxeResults>);
+      expect([...results.passes, ...results.violations, ...results.incomplete, ...results.inapplicable].map(r => r.id))
+        .toEqual(['nested-interactive']);
+    });
+
+    it('refuses an element the rule never judged, though a control inside it passed', async () => {
+      const unjudged = /^nested-interactive: axe never judged the element itself/;
+
+      await expectAsync(nestedInteractiveFindings(part('.words'))).withContext('no control at all').toBeRejectedWithError(unjudged);
+      part('.focusable').remove();
+      await expectAsync(nestedInteractiveFindings(host)).withContext('a control under the element').toBeRejectedWithError(unjudged);
+    });
   });
 
   describe('an unnamed switch', () => {
@@ -700,6 +757,7 @@ describe('the axe harness', () => {
       const passes: readonly (readonly [string, string, () => Promise<unknown>])[] = [
         ['the shared pass', 'aria-allowed-attr', () => runAxe(host)],
         ['the contrast sweep', 'color-contrast', () => contrastUnscored([[host, 'the page']])],
+        ['the nested-interactive run', 'nested-interactive', () => nestedInteractiveFindings(host)],
         ['the heading run', 'heading-order', () => headingsOutOfOrder(host)],
         ['the page heading run', 'heading-order', () => pageHeadingsOutOfOrder(host)],
       ];
