@@ -27,14 +27,14 @@
  * does not keep the record.
  *
  * A record marked landed is never a delete to make: its commit went through
- * and its budget recalculation is still owed. Its row is not read, and one of its id
- * that stands again, as a restored backup leaves it, is kept: the cached
- * receipt count is dropped, an expense's budgets are recalculated and the
- * record goes. No receipt slot is swept: they were swept before the record was
- * marked, and a row restored under the same id can hold a new image at a kept
- * slot number. A delete made here whose own recalculation fails
- * (DeleteLandedError) marks its record so, and so does a row found gone, once
- * its slots are swept and before its budgets are recalculated.
+ * and its budget recalculation is still owed. Its row is not read, and one of
+ * its id that stands again, as a restored backup leaves it, is kept: the
+ * cached receipt count is dropped, an expense's budgets are recalculated and
+ * the record goes. No receipt slot is swept: they were swept before the
+ * record was marked, and a row restored under the same id can hold a new
+ * image at a kept slot number. A delete made here whose own recalculation
+ * fails (DeleteLandedError) marks its record so, and so does a row found
+ * gone, once its slots are swept and before its budgets are recalculated.
  *
  * It is finished silently, since the reader confirmed the delete: nothing is
  * shown or announced. Only the account signed in is finished, and only on

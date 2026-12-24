@@ -1100,13 +1100,13 @@
  * swapped its words for a spinner while it waited failed it, and only while
  * it waited, when no axe pass was looking. The rule: a `<mat-spinner>` or
  * `<mat-progress-spinner>` inside a `<button>`, an `<a>` or an element with a
- * literal `role="button"`, at any depth, carries `[attr.tabindex]="null"`,
- * or the same binding spelled `bind-attr.tabindex="null"`, which takes
- * Material's attribute off (readControlSpinners, scanFocusableSpinners). The tags are walked as the twelfth rule walks them,
- * over the masked template with a stack of open elements: a control-flow
- * block is read through, so a button inside an `@if` and a spinner inside a
- * button's `@if` are both read, and inline templates are read as `.html`
- * files are.
+ * literal `role="button"`, at any depth, carries `[attr.tabindex]="null"`, or
+ * the same binding spelled `bind-attr.tabindex="null"`, which takes
+ * Material's attribute off (readControlSpinners, scanFocusableSpinners). The
+ * tags are walked as the twelfth rule walks them, over the masked template
+ * with a stack of open elements: a control-flow block is read through, so a
+ * button inside an `@if` and a spinner inside a button's `@if` are both read,
+ * and inline templates are read as `.html` files are.
  *
  *   - **Only that binding passes.** A literal `tabindex`, whatever its
  *     value, still leaves the attribute on, and `[tabindex]` sets the DOM

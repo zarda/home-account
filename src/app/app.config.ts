@@ -399,7 +399,8 @@ export function pendingDeleteResumeHooks(injector: Injector = inject(Injector)):
 }
 
 /**
- * Arms the finish of the deletes this device kept and never saw settle
+ * Arms the finish of the deletes this device kept and never saw settle, and
+ * of the budget recalculation one that landed still owes
  * (PendingDeleteResume.finishKeptDeletes): each time the signed-in account
  * changes to one, a sign-out and a sign-in again in the same tab included,
  * and each time the device comes back online with one signed in. Online
