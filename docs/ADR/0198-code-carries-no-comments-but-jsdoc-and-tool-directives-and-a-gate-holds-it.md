@@ -759,9 +759,16 @@ another record's, and no reading turned on a comment the strip took.
   back. The case *should report a failed save and keep showing the stored
   value* reads `enabled()` alone, never the switch's state, and passes. The
   reminder and weekly-recap settings revert theirs; the same would close it.
+  *Closed by
+  [0279](0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md):
+  the switch goes back to the stored choice, and the case reads the switch.*
 - **The Auto-sync switch does nothing.**
   `AiSettingsPageComponent.autoSync` is stored with the AI preferences, but
   nothing else reads it: `OfflineQueueService`'s online handler syncs the
   queue whenever the device comes back online with items waiting, whatever
   the switch says. Reading the preference there, or removing the switch,
   would close it.
+  *Closed by
+  [0279](0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md):
+  the queue reads the preference as the connection comes back, and with it
+  off the receipts wait for Sync Now.*
