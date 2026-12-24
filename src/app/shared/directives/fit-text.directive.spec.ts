@@ -1,8 +1,8 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component } from '@angular/core';
 
 import { FitTextDirective } from './fit-text.directive';
-import { FitTextRegistry } from './fit-text.registry';
+import { FitTextRegistry, FitTextTarget } from './fit-text.registry';
 
 /**
  * The directive's whole job is geometric, so these measure real layout rather
@@ -72,11 +72,12 @@ describe('appFitText', () => {
    * detached element has no layout box, so every measurement would read zero.
    */
   let host: HTMLElement;
+  let fixture: ComponentFixture<FitTextProbeComponent>;
   let registry: FitTextRegistry;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({ imports: [FitTextProbeComponent] }).compileComponents();
-    const fixture = TestBed.createComponent(FitTextProbeComponent);
+    fixture = TestBed.createComponent(FitTextProbeComponent);
     host = fixture.nativeElement as HTMLElement;
     document.body.appendChild(host);
     fixture.detectChanges();
@@ -230,12 +231,44 @@ describe('appFitText', () => {
     });
 
     it('does not re-measure on a root style write that leaves the font size alone', async () => {
-      const spy = spyOn(registry, 'flush').and.callThrough();
+      const spy = spyOn(registry, 'markDirty').and.callThrough();
 
       root.style.setProperty('--keyboard-inset', '10px');
       await settle();
 
       expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('lets go of a value whose host left its parent before it was destroyed', async () => {
+      el('.rooted').remove();
+      fixture.destroy();
+      const spy = spyOn(registry, 'markDirty').and.callThrough();
+
+      root.style.setProperty('--app-font-scale', '1.3');
+      await settle();
+
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('measures nothing more once its registry is destroyed: no pass is left waiting, and a root font size that changes asks for none', async () => {
+      const target = jasmine.createSpyObj<FitTextTarget>(
+        'target',
+        { clearOverride: undefined, overflowRatio: 1, apply: undefined },
+        { host: document.body.appendChild(document.createElement('span')) }
+      );
+      try {
+        registry.register(target);
+        const markDirty = spyOn(registry, 'markDirty').and.callThrough();
+
+        TestBed.resetTestingModule();
+        root.style.setProperty('--app-font-scale', '1.3');
+        await settle();
+
+        expect(target.overflowRatio).withContext('the pass its registration asked for').not.toHaveBeenCalled();
+        expect(markDirty).withContext('the root font size, changed').not.toHaveBeenCalled();
+      } finally {
+        target.host.remove();
+      }
     });
   });
 });
