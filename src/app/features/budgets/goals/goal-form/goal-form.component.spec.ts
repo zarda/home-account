@@ -29,6 +29,7 @@ import {
   expectStacked,
   readDialogActions,
   stackedLook,
+  textLines,
 } from '../../../../core/services/testing';
 
 const savedGoalFixture: Goal = {
@@ -737,6 +738,51 @@ describe('GoalFormComponent, through its own template', () => {
       it(`keeps the name, the amount and the delete button on one line in a desktop's ${DESKTOP_DIALOG_PX} px dialog, in ${locale} (pin)`, async () => {
         await renderAt(DESKTOP_DIALOG_PX, locale);
         expectOneLine(locale, `${locale} at ${DESKTOP_DIALOG_PX} px`);
+      });
+    }
+  });
+
+  describe("its purchase list's header, as the dialog gives it at a phone and at a desktop", () => {
+    afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
+
+    async function headerAt(widthPx: number, locale: 'en' | 'ja' | 'tc'): Promise<{ row: DOMRect; title: DOMRect; add: DOMRect }> {
+      document.documentElement.style.setProperty('--app-font-scale', '1.3');
+      await render({ mode: 'add' }, catalogTranslationStub(locale));
+      const host = el();
+      host.style.display = 'block';
+      host.style.width = `${widthPx}px`;
+      host.querySelector<HTMLElement>('mat-dialog-content')?.style.setProperty('display', 'block');
+      pinToggleFace(host);
+      fixture.detectChanges();
+      settleAnimations(document);
+      const box = (selector: string) => host.querySelector(selector)!.getBoundingClientRect();
+      return { row: box('.items-header'), title: box('.items-title'), add: box('.items-header button') };
+    }
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      for (const width of [280, 312, 320]) {
+        it(`keeps the heading and Add item 8px apart or on two lines, inside the row, in a ${width}px dialog at text size 1.3, in ${locale}`, async () => {
+          const { row, title, add } = await headerAt(width, locale);
+
+          const apart = add.left - title.right >= 7.5 || add.top - title.bottom >= 7.5;
+          expect(apart)
+            .withContext(`8px apart or on two lines: ${add.left - title.right}px along the row, ${add.top - title.bottom}px down it`)
+            .toBeTrue();
+          expect(textLines(el().querySelector('.items-title')!)).withContext("the heading's lines").toBe(1);
+          expect(textLines(el().querySelector('.items-header .mdc-button__label')!)).withContext("Add item's lines").toBe(1);
+          for (const [name, part] of [['the heading', title], ['Add item', add]] as const) {
+            expect(part.left).withContext(`${name} starts in the row`).toBeGreaterThanOrEqual(row.left - 0.5);
+            expect(part.right).withContext(`${name} ends in the row`).toBeLessThanOrEqual(row.right + 0.5);
+          }
+        });
+      }
+
+      it(`keeps the heading and Add item at the two ends of one line in a desktop's 520px dialog, in ${locale} (pin)`, async () => {
+        const { row, title, add } = await headerAt(520, locale);
+
+        expect(add.top).withContext('Add item starts above the heading\'s end').toBeLessThan(title.bottom);
+        expect(title.left).withContext('the heading starts the row').toBeCloseTo(row.left, 0);
+        expect(add.right).withContext('Add item ends the row').toBeCloseTo(row.right, 0);
       });
     }
   });
