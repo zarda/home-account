@@ -70,14 +70,15 @@ const CATEGORY_NAME_KEY_PREFIX = 'categoryNames.';
  * A model-reported confidence on the 0 to 1 scale, or the given fallback when
  * the answer carried none. Accepts numeric strings. A figure below 0 or above 1
  * is on some other scale, so it is no number here: clamping a 72 to 1 would
- * quote the model as 100% sure of an answer it graded lower.
+ * quote the model as 100% sure of an answer it graded lower. A negative zero is
+ * given as 0, since it would be shown as -0%.
  */
 export function normalizeConfidence(value: unknown, fallback: number): number {
   const num =
     typeof value === 'number' ? value :
     typeof value === 'string' && value.trim() !== '' ? Number(value) :
     NaN;
-  return num >= 0 && num <= 1 ? num : fallback;
+  return num >= 0 && num <= 1 ? Math.abs(num) : fallback;
 }
 
 /**
