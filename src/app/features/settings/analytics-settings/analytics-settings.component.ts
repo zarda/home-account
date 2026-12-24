@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -38,17 +38,29 @@ export class AnalyticsSettingsComponent {
   /** Premium only. Drives the disabled state and which explanation is shown. */
   readonly canDisable = computed(() => canDisableUsageAnalytics(this.authService.currentUser()));
 
-  async onEnabledChange(enabled: boolean): Promise<void> {
+  async onEnabledChange(event: MatSlideToggleChange): Promise<void> {
     if (!this.canDisable()) {
       return;
     }
 
     try {
       await this.authService.updateUserPreferences({
-        enableUsageAnalytics: enabled,
+        enableUsageAnalytics: event.checked,
       });
     } catch {
       this.notifications.error(this.translation.t('common.error'));
+      this.revert(event);
     }
+  }
+
+  /**
+   * Put the switch back where the account says it is.
+   *
+   * The `[checked]` binding cannot do this on its own: the click moved the
+   * control without moving the bound expression, so nothing rewrites the
+   * switch unless this does.
+   */
+  private revert(event: MatSlideToggleChange): void {
+    event.source.checked = this.enabled();
   }
 }

@@ -1,5 +1,6 @@
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSlideToggle, MatSlideToggleChange } from '@angular/material/slide-toggle';
 
 import { AnalyticsSettingsComponent } from './analytics-settings.component';
 import { AuthService } from '../../../core/services/auth.service';
@@ -37,6 +38,16 @@ describe('AnalyticsSettingsComponent', () => {
       preferences,
       ...(tier ? { subscription: { tier } } : {}),
     }) as User;
+
+  const switchEl = (): HTMLButtonElement =>
+    (fixture.nativeElement as HTMLElement).querySelector('button[role="switch"]') as HTMLButtonElement;
+
+  async function press(): Promise<void> {
+    fixture.detectChanges();
+    switchEl().click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
 
   beforeEach(async () => {
     currentUser = signal<User | null>(userWith({ baseCurrency: 'USD' }));
@@ -98,7 +109,9 @@ describe('AnalyticsSettingsComponent', () => {
     });
 
     it('should refuse to write a preference it is not entitled to change', async () => {
-      await component.onEnabledChange(false);
+      await component.onEnabledChange(
+        new MatSlideToggleChange({ checked: false } as MatSlideToggle, false)
+      );
 
       expect(mockAuthService.updateUserPreferences).not.toHaveBeenCalled();
       expect(component.enabled()).toBeTrue();
@@ -125,7 +138,7 @@ describe('AnalyticsSettingsComponent', () => {
     });
 
     it('should save the opt-in without touching other preferences', async () => {
-      await component.onEnabledChange(true);
+      await press();
 
       expect(mockAuthService.updateUserPreferences).toHaveBeenCalledWith({
         enableUsageAnalytics: true,
@@ -135,7 +148,7 @@ describe('AnalyticsSettingsComponent', () => {
     it('should save the opt-out', async () => {
       currentUser.set(userWith({ baseCurrency: 'USD', enableUsageAnalytics: true }, 'premium'));
 
-      await component.onEnabledChange(false);
+      await press();
 
       expect(mockAuthService.updateUserPreferences).toHaveBeenCalledWith({
         enableUsageAnalytics: false,
@@ -149,7 +162,7 @@ describe('AnalyticsSettingsComponent', () => {
         );
       });
 
-      await component.onEnabledChange(true);
+      await press();
 
       expect(component.enabled()).toBeTrue();
     });
@@ -157,10 +170,10 @@ describe('AnalyticsSettingsComponent', () => {
     it('should report a failed save and keep showing the stored value', async () => {
       mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('offline')));
 
-      await component.onEnabledChange(true);
+      await press();
 
       expect(notifications.error).toHaveBeenCalledWith('common.error');
-      expect(component.enabled()).toBeFalse();
+      expect(switchEl().getAttribute('aria-checked')).toBe('false');
     });
   });
 
