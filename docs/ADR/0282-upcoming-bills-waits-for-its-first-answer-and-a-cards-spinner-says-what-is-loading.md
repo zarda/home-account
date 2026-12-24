@@ -189,6 +189,12 @@ Not read: a first bills read that fails, Budget Progress's words in
 Japanese and Traditional Chinese and at 320, which cases hold, and the
 spinner turning.
 
+A second reading the same day, on the tree at `6c8a5fd9`, held the
+bills read again at 1024: *Loading upcoming bills…* on the spinner and
+under it, never *Nothing scheduled*, no bills line in the recap; the
+list on release; and the spinner again after the card was hidden and
+shown under a held read. Not in view either.
+
 ## Known gaps
 
 - **After *Retry*, focus falls to the body while the read is out.** The

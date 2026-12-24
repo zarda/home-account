@@ -161,6 +161,11 @@ A four-row CSV was read, and the one answer graded its rows four ways:
 In Japanese and Chinese the same three rows carried no percent and the same
 one read 72%. Nothing was imported.
 
+A second reading the same day, on the tree at `6c8a5fd9`, queued the
+same four answers and read the same: three rows at 0.8 marked `model`,
+the bazaar at 0.72 marked `reported`, the same sentences in the three
+languages and no *100%* in the wizard. Not in view either.
+
 ## Known gaps
 
 - **A low grade on another scale loses its doubt.** A model that means 5 of

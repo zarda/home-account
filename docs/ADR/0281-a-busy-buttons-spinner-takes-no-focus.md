@@ -73,6 +73,17 @@ household dialogs, *Export* and the dropzone. All bind it to their busy
 signal now. What each is called while it waits, and which of
 them are disabled while they do, is as it was.
 
+### A button that stays enabled draws its spinner in its label's colour
+
+Three of the buttons are not disabled while they wait, so that focus
+stays on them: the transaction form's submit, the budget form's and the
+feedback dialog's *Send*. They are filled primary buttons, and Material's
+arc is the primary colour, so the arc could not be seen on them. Each
+component's stylesheet gives its arc `currentColor`, the shape *Export*'s
+spinner already had, so it follows the label in light and in dark. The
+buttons that are disabled while they wait keep Material's arc, which
+stands on the disabled fill.
+
 ### No busy-button component
 
 One component for all of them was considered. A spinner's styles must be
@@ -134,6 +145,8 @@ One case for each control, in its own spec:
 | the household contribution dialog | *says Add is busy while it saves, its spinner taking no focus* |
 | *Export* | *says it is busy while it exports, its spinner taking no focus* |
 | the `/data` dropzone | *says the dropzone is busy while it reads a file, its spinner taking no focus* |
+| the transaction form's submit, its arc | *draws the submit's spinner so it stands out of the button's fill, in both schemes* |
+| the budget form's submit and the feedback dialog's *Send*, their arcs | *draws its spinner so it stands out of the button's fill, in both schemes*, in each spec |
 
 - `loading-spinner.component.spec.ts`: *takes no focus, so a control it
   stands in holds no second one, its name and its drawn words kept*. The
@@ -158,7 +171,8 @@ after it.
 
 ## Consequences
 
-- Nothing changes in how a busy button looks.
+- Nothing changes in how a busy button looks, but for the three whose
+  spinner could not be seen: their arc is now drawn in the label's colour.
 - All sixteen controls, the fifteen buttons and the dropzone, say they are
   busy while they work.
 - A new spinner inside a control fails CI until it gives up the attribute.
@@ -196,6 +210,19 @@ Released, the sign-in button read *Sign in with Google* and
 Not read there: *Import*, the camera's button, the household budget and
 contribution dialogs and the receipt preview, which the cases hold; the
 spinner turning; and a screen reader.
+
+A second reading the same day, on the tree at `6c8a5fd9`, read the
+transaction form, the budget form and the feedback dialog at 1024 in
+light: `aria-busy="true"`, no `tabindex` on a spinner, the names as in the
+table. It also compared each arc with the button under it, and found the
+three buttons that stay enabled drawing theirs in the fill's own colour,
+`rgb(67, 85, 185)` on `rgb(67, 85, 185)`, on `main` as well: no arc to
+see, and a blank pill on the transaction form, whose submit draws no
+words until its write is slow. With *fix(ui): a busy button that stays
+enabled draws its spinner in its label's colour*, read on the tree at
+`040dd013`, the three arcs are `rgb(255, 255, 255)` on that fill in
+light, 6.48 to 1, and `rgb(8, 33, 138)` on `rgb(186, 195, 255)` in dark,
+7.74 to 1. Not in view either, so the arc turning is not read.
 
 ## Known gaps
 

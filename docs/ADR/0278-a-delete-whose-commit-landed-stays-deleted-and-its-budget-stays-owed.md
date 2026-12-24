@@ -220,6 +220,12 @@ error, its record kept without the mark, and the server still held the row
 20 s later. The next load finished it. That is 0203's kept delete, still
 on its way, and not a failed one.
 
+A second reading the same day, on the tree at `6c8a5fd9` with the
+emulators seeded again, deleted *Expansion pack* with the recalculation
+refused once and read the same: the record marked `landed`, the row gone
+with no notice, and after a load no record and the budget's *spent* at
+32.50, from 60.49. Not in view either.
+
 ## Known gaps
 
 - **Until the next start or reconnect the budget still counts the row.**

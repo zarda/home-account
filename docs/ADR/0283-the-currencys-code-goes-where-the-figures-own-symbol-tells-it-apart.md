@@ -241,6 +241,15 @@ rest of the table above, which is `Intl`'s answer and not a page's; the
 currency chosen in the select by hand; and the change of text size on the
 insight cards.
 
+A second reading the same day, on the tree at `6c8a5fd9`, read USD at
+1024: the code beside *$6,777,218.50* in English and Japanese and
+*US$6,777,218.50* bare in Traditional Chinese, on the summary cards and
+the insight cards. The text size was written 1, 1.3 and 1 under the open
+dashboard and the three figures were fitted each time, each 143 of 143;
+and *Extra large* chosen in Settings by a real click at 375 left the
+header's title and the bottom navigation's words inside their boxes. Not
+in view either.
+
 ## Known gaps
 
 - **The table is one browser's.** Safari and Firefox carry their own

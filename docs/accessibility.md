@@ -765,6 +765,16 @@ and axe's `nested-interactive` over the control
 ([testing.md](testing.md#what-the-shared-axe-pass-runs),
 [ADR 0281](ADR/0281-a-busy-buttons-spinner-takes-no-focus.md)).
 
+**A spinner in a button that stays enabled is drawn in the label's
+colour.** Material draws the arc in the primary colour, which is the fill
+of a filled primary button. A button disabled while it waits shows the
+arc on its disabled fill; one that stays enabled, so that focus does not
+leave it, would show nothing. The transaction form's submit, the budget
+form's and the feedback dialog's *Send* give their arc `currentColor` in
+their own stylesheets, as *Export*'s does, and each one's spec reads the
+arc against the button's fill at 3 to 1 or more in light and in dark. No
+axe rule reads it: a spinner is a graphical object, not text.
+
 **Check:**
 
 ```bash

@@ -210,6 +210,12 @@ the choice stored, no notice.
 Not read: the wizard's and the camera's lines with the switch off, which
 the cases hold, and a real loss of connection.
 
+A second reading the same day, on the tree at `6c8a5fd9`: with the
+switch off, `online` dispatched nothing and the queued receipt stayed
+`pending`; *Sync Now* took it; the switch turned on with a receipt in the
+queue drained at once. The usage switch went back to `false` under a
+refused save and kept `true` under one that landed. Not in view either.
+
 ## Known gaps
 
 The first three go to a follow-up issue.

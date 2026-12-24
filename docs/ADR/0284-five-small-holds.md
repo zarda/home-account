@@ -283,6 +283,15 @@ Not read: whether a screen reader speaks both sentences 257 ms apart; a
 household change the server does not answer; the goal card at text size 1;
 and a finger.
 
+A second reading the same day, on the tree at `6c8a5fd9`, read the two
+rows of date choices at 375, each ending at its last control with its
+picker hosts out of the flow, and the goal card: at 320 and text size
+1.3 the date on one line under the name and below the buttons, in
+Traditional Chinese and in English, and at 1024 and text size 1 the date
+straight under a one-line name, with no empty band between the header
+and the progress row. Not in view either. The household sentence, *View*
+under a waiting *Undo* and the goal form's header were not read again.
+
 ## Known gaps
 
 - **Two sentences 257 ms apart were not heard.** The region holds each long

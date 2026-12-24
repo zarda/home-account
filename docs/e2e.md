@@ -24630,6 +24630,17 @@ That is the kept delete of
 [ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md),
 so step 5 rejects the commit itself.
 
+A second reading the same day, on the tree at `6c8a5fd9` with the
+emulators started and seeded again, read steps 1 to 4 and found them as
+the first had. *Expansion pack* was deleted by real clicks with the
+recalculation refused once: at the confirm the record carried no mark;
+13 s later it read `"landed":true`, the row was gone from the table and
+from the server, a 404, no notice stood, and focus was on *More actions
+for Hardware store*; after a load the record was gone and the budget
+read *$32.50 / $50.00*, from 60.49. The frame probe read 1, 26 once,
+then 1 and 0, so this reading was not in view either. Step 5 was not
+read again.
+
 Not read: the debt settled when the connection comes back and not by a
 load; a row restored under a landed delete's id; a goal's row; a phone's
 width; and the journey in view, which is owed and would add the notice as
@@ -24711,6 +24722,14 @@ synced successfully* was shown in steps 4 and 5 though every entry then
 failed to be read, and the card counts a failed entry among those
 pending.
 
+A second reading the same day, on the tree at `6c8a5fd9`, read steps 2
+to 5 with one PNG. Queued, the card counted 1; the switch clicked off,
+`online` dispatched nothing and the receipt stayed `pending` with no
+notice; *Sync Now* handed it out, and it ended `failed`, no provider
+being connected; the switch clicked on with that receipt still in the
+queue handed it out again at once; *Clear Queue* left 0. Not in view.
+Step 6's three languages were not read again.
+
 Not read: a real loss of connection and its return; a receipt a provider
 reads; the wizard's and the camera's own lines with the switch off; a
 phone's width; and the journey in view, which is owed and would add the
@@ -24770,6 +24789,13 @@ stand-ins; both presses are real clicks. Found, not fixed: the notice of
 a failed save is the bare word *Error*, and so is what the live region
 says.
 
+A second reading the same day, on the tree at `6c8a5fd9`, read steps 2
+to 5. With the tier written and the save refused once, a real click left
+the switch at `aria-checked="false"` under the notice *Error*, nothing
+stored and focus still on it; the next click was sent, the switch read
+`true` and so did the profile; the tier and the choice were then removed.
+Not in view.
+
 Not read: an opt-out that is refused, the switch going back on; a save
 refused by the server itself; a phone's width; Japanese and Traditional
 Chinese; and the journey in view, which is owed and would add the thumb's
@@ -24828,6 +24854,14 @@ the file came by a dispatched drop. Real clicks: *Process with AI* and
 *Continue*. The dots' computed colours read `rgb(21, 128, 61)` for the
 high ones and `rgb(180, 83, 9)` for the bazaar's, and the screenshot
 showed the first two cards' dots green.
+
+A second reading the same day, on the tree at `6c8a5fd9`, read the five
+steps again and found each as written: one request, the categorizer's;
+the deli, the tram and the arcade at 0.8 and `model`, the bazaar at 0.72
+and `reported`; three `high-confidence` dots and one `medium-confidence`,
+with the same sentences in the three languages; no *100%* anywhere in
+the wizard; the vendor read `[]` and no import record. The frame probe
+read 1 before the language reads and 25 after them: not in view.
 
 Not read: a real model's answer; the row stored by an import, which the
 emulator case holds; a figure below 0; a phone's width; and the journey
@@ -24912,6 +24946,32 @@ dialog's opening scale of 0.8, which no frame ran to finish, and one of
 `/ai` in light at 375 found the page still at 1024, its values the same
 as the others.
 
+A second reading the same day, on the tree at `6c8a5fd9`, read steps 2
+and 3 at 1024 in light for three dialogs, the transaction form, the
+budget form and the feedback dialog: `aria-busy="true"`, no `tabindex`
+on any spinner, each spinner inside its button, and the names *Saving…*,
+*Use my location* and *Sending…*. Not in view.
+
+**Found and fixed: a spinner drawn in its button's own fill.** That
+second reading compared each arc with the button under it, which the
+first had not. Three of the buttons stay enabled while they wait, so
+that focus does not leave them: the transaction form's submit, the
+budget form's and the feedback dialog's *Send*. Each is a filled primary
+button, and Material draws a spinner's arc in the primary colour, so the
+arc read `rgb(67, 85, 185)` on a fill of `rgb(67, 85, 185)`, a contrast
+of 1, and the zoomed screenshot of the transaction form, whose submit
+draws no words until its write is slow, showed a blank pill beside
+*Cancel*. The templates are the same on `main`, so the defect is older
+than this branch. The other busy buttons are disabled while they wait, and draw
+the arc on the disabled fill, or are not filled. *fix(ui): a busy button
+that stays enabled draws its spinner in its label's colour* gives the
+three arcs `currentColor`, as *Export*'s had. Read on the tree at
+`040dd013`, each of the three dialogs with its busy signal set by hand:
+`rgb(255, 255, 255)` on `rgb(67, 85, 185)` in light, 6.48 to 1, and
+`rgb(8, 33, 138)` on `rgb(186, 195, 255)` in dark, 7.74 to 1; the
+screenshots showed a white arc in the pill. The frame probe read 0, so
+the arc turning was not read.
+
 Not read: a write really out; the wizard's *Import*, the camera's process
 button, the household's other two plan dialogs and the form's receipt
 preview, which the specs hold; a build from before the change beside this
@@ -24982,6 +25042,15 @@ from 16 to 296 across and the words from 81 to 231 in English, 59 to 253
 at 1.3, 49 to 263 in Japanese and 85 to 227 in Traditional Chinese.
 Found, not fixed: after *Retry* on Budget Progress focus falls to the
 body while the read is out, as journey 181 reads it.
+
+A second reading the same day, on the tree at `6c8a5fd9`, read steps 1
+to 3 at 1024. The read held, the card read *Loading upcoming bills…* on
+the spinner and under it, never *Nothing scheduled*, and the recap stood
+with no bills line; released, the list; with the recap off and the card
+hidden and shown under a held read, one new read and the spinner again.
+The card was hidden through its menu's own layout service from the page
+this time, not by a click. The frame probe read 0, then 26 after the
+last step: not in view.
 
 Not read: a first bills read that fails; Budget Progress's words in
 Japanese and Traditional Chinese and at 320; Japanese and Traditional
@@ -25076,6 +25145,19 @@ offline signal of step 1 is a stand-in and its press a dispatched click.
   under *Purchase list*; in Traditional Chinese the two were on one line,
   28.8px apart. The three stored goals were as before.
 
+A second reading the same day, on the tree at `6c8a5fd9`, read steps 3
+and 4. At 375 the quick filters' row was 263 wide and scrolled to 306,
+*Custom*'s end 0.1 from the row's, and the period selector's calendar
+button ended its row, every picker host `display: none`. At 320 and text
+size 1.3 a goal's date stood on one line under its name and below the
+card's buttons: the date's row, icon and words, from 75 to 204 for
+「2027年12月1日」 and from 75 to 175 for *Dec 1, 2027*, in a card from 16 to
+296. At 1024 and text size 1, where each name takes one line, the date
+stood straight under the name, the header 2px taller than the buttons
+and the progress row 12px under it in a card with a date and in one
+without: a one-line name leaves no empty band. Not in view. Steps 1, 2
+and 5 and the calendars' opening were not read again.
+
 Not read: whether a screen reader speaks both sentences of step 2, the
 second following in 257 ms; a household change the server does not
 answer; the selector's calendars at 320; the goal card at text size 1; a
@@ -25164,6 +25246,22 @@ at 1.3, with the page left open, at 22.19, 24.985 and 21.86px, each inside its
 143px column and each the size a fresh arrival had given; back at 1, at the
 first three again, the middle one with no size written on it. The frame probe
 read 26. That reading was not in view either.
+
+A second reading the same day, on the tree at `6c8a5fd9`, read step 1
+and the insight cards for USD at 1024 and text size 1, the currency not
+changed: *USD* beside *$6,777,218.50* in English and Japanese and
+*US$6,777,218.50* bare in Traditional Chinese, the service's own answer
+`true`, `true` and `false`, and the insight cards the same way. Step 6
+was read again at 1024, the preference written 1, 1.3 and 1 with the
+dashboard open: 22.27, 24 and 21.84px, then 22.19, 24.985 and 21.86px,
+then the first three, each figure 143 of 143. And once by the control
+itself: at 375, *Extra large* chosen in Settings by a real click moved
+the root to 20.8px, and the header's title and the four words of the
+bottom navigation, each of them fitted text, stood at 26 and 15.6px
+with none wider than its box and the page not scrolling sideways. None
+of them needed shrinking there, so that click shows nothing overflowing
+and not a refit. The frame probe read 25 after step 6 and 0 elsewhere:
+not in view.
 
 Not read: the household overview's totals, which follow the same rule;
 the other currencies, HKD, SGD, EUR, GBP and KRW among them; the currency
