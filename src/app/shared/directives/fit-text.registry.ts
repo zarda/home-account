@@ -1,4 +1,4 @@
-import { Injectable, NgZone, inject } from '@angular/core';
+import { Injectable, NgZone, OnDestroy, inject } from '@angular/core';
 
 /**
  * A host the registry can measure and rescale. Implemented by
@@ -28,16 +28,19 @@ export interface FitTextTarget {
  * a fraction of a hundred watching individual spans.
  *
  * Three things wake a re-measure: a parent's width that moves, a value's text
- * that changes, which the directive watches, and the root font size, which
- * the account's text size sets and which can change under an open page. That
- * last one resizes the text and leaves a column sized in px as wide as it
- * was, so neither of the others sees it.
+ * that changes, which the directive watches, and a root font size moved by
+ * `<html>`'s inline style, which is how the account's text size changes under
+ * an open page. That last one resizes the text and leaves a column sized in px
+ * as wide as it was, so neither of the others sees it. A change of the
+ * browser's own default font size writes no style there and is not seen.
  */
 @Injectable({ providedIn: 'root' })
-export class FitTextRegistry {
+export class FitTextRegistry implements OnDestroy {
   private readonly zone = inject(NgZone);
 
   private readonly byParent = new Map<Element, Set<FitTextTarget>>();
+  /** The parent each target was registered under, which its host may have left since. */
+  private readonly parents = new Map<FitTextTarget, Element>();
   private readonly dirty = new Set<FitTextTarget>();
   private readonly lastWidth = new Map<Element, number>();
 
@@ -58,14 +61,16 @@ export class FitTextRegistry {
         this.observer().observe(parent);
       }
       siblings.add(target);
+      this.parents.set(target, parent);
     }
     this.markDirty(target);
   }
 
   unregister(target: FitTextTarget): void {
     this.dirty.delete(target);
-    const parent = target.host.parentElement;
+    const parent = this.parents.get(target);
     if (!parent) return;
+    this.parents.delete(target);
     const siblings = this.byParent.get(parent);
     if (!siblings) return;
     siblings.delete(target);
@@ -74,6 +79,21 @@ export class FitTextRegistry {
       this.lastWidth.delete(parent);
       this.resize?.unobserve(parent);
     }
+  }
+
+  /**
+   * Stops watching the page. The root element outlives every registry, so an
+   * observer left on it would be woken by each later style write there.
+   */
+  ngOnDestroy(): void {
+    this.resize?.disconnect();
+    this.rootStyle?.disconnect();
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+    this.byParent.clear();
+    this.parents.clear();
+    this.dirty.clear();
+    this.lastWidth.clear();
   }
 
   /**
