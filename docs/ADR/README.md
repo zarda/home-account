@@ -14,7 +14,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0007](0007-transactional-receipt-edits.md) | Receipt slot edits commit through Firestore transactions; storage deletes stay first | Accepted; closes a gap of 0006; failed-sweep gap narrowed by 0204 | 2026-07-30 |
 | [0008](0008-universal-receipt-language-support.md) | The app never narrows what the model can read | Accepted; diagnostic-channel gap closed by 0065 | 2026-07-31 |
 | [0009](0009-shared-state-publishing-and-lifecycle.md) | One publisher for shared account state; owners reset it, holders release it | Accepted; amended by 0163; monthly-totals gap closed by 0170 | 2026-08-02 |
-| [0010](0010-nothing-truncates.md) | Nothing truncates: text reflows, values scale | Accepted; amended by 0012 | 2026-08-03 |
+| [0010](0010-nothing-truncates.md) | Nothing truncates: text reflows, values scale | Accepted; amended by 0012; `appFitText`'s wake amended by 0283 | 2026-08-03 |
 | [0011](0011-the-csv-file-is-a-contract.md) | The CSV file is a contract, and every cell in it is untrusted | Accepted; amended by 0059; period-and-recurrence gap closed by 0059, Category gap by 0150 | 2026-08-03 |
 | [0012](0012-a-strip-scrolls-rather-than-growing-the-row.md) | A strip of chips scrolls rather than growing the row | Accepted; row anatomy revised by 0017 | 2026-08-03 |
 | [0013](0013-the-printed-total-is-the-amount-not-the-item-sum.md) | The printed total is the amount, not the sum of the items | Accepted; parser date-grade gap closed by 0074; on-device grade gap narrowed by 0147; amended by 0186 and 0188 | 2026-08-05 |
@@ -287,6 +287,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0280](0280-a-confidence-off-the-scale-is-no-number.md) | A confidence off the scale is no number | Accepted; closes two gaps of 0206; applies 0206's source for an answer with no number and 0045's rule that a grade names its source | 2026-12-25 |
 | [0281](0281-a-busy-buttons-spinner-takes-no-focus.md) | A busy button's spinner takes no focus | Accepted; closes a gap of 0205; applies 0252's fix and 0145; adds a thirteenth rule to the gate 0200 left with twelve; keeps 0151's `aria-busy` and its names for a busy button | 2026-12-25 |
 | [0282](0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md) | Upcoming Bills waits for its first answer, and a card's spinner says what is loading | Accepted; closes two gaps of 0253; amends 0253: the card's spinner and the recap's missing bills line stand for a first read as for a *Retry*; keeps 0253's *failed* and *not read*; follows 0216's named loading lines | 2026-12-25 |
+| [0283](0283-the-currencys-code-goes-where-the-figures-own-symbol-tells-it-apart.md) | The currency's code goes where the figure's own symbol tells it apart | Accepted; amends 0010: a root font size that changes under an open page wakes `appFitText` as a parent's width does; keeps `formatCurrency` as it was | 2026-12-25 |
 
 ## What belongs here
 

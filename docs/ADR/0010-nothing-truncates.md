@@ -134,6 +134,11 @@ which is still a resize. Height never decides whether something fits, so a
 height-only change is not a reason to re-measure. Both are asserted, along with
 the arrangement settling in the shape it actually runs in, where the parent is
 sized by its content.
+*Amended by
+[0283](0283-the-currencys-code-goes-where-the-figures-own-symbol-tells-it-apart.md):
+a root font size that changes after the first pass is a reason to measure
+again too, since it resizes the text and leaves a column sized in px as it
+was.*
 
 **Consumers read `var(--safe-left)` and never `env()`.** This is the clearest
 case in the change of a decision made *for* testability. `env()` cannot be
