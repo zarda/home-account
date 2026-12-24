@@ -168,6 +168,10 @@
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
   padding-block-end: 12px;
+
+  mat-datepicker {
+    @include pa.host;
+  }
 }
 
 .picker-anchor {

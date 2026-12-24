@@ -206,10 +206,10 @@ describe('overflow guard: the period selector', () => {
  * The scroller widths, and the hosts that give them, the strip is held to
  * with its short labels shown: the shell's content in a 320px window is
  * 320 - 8 (the page's scrollbar) - 32 = 280px, or 288px where a phone's
- * scrollbar overlays the page, and the calendar button's column takes 64px
- * of it, so the scroller is 280 - 64 = 216px or 288 - 64 = 224px.
+ * scrollbar overlays the page, and the calendar button and the gap before it
+ * take 48px of it, so the scroller is 280 - 48 = 232px or 288 - 48 = 240px.
  */
-const SCROLLERS_AND_HOSTS = [[216, 280], [224, 288]] as const;
+const SCROLLERS_AND_HOSTS = [[232, 280], [240, 288]] as const;
 
 describe('overflow guard: the period selector under the phone rule', () => {
   const PHONE = 'max-width: 599.98px';

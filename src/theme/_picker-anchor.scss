@@ -13,3 +13,7 @@
   border: 0;
   visibility: hidden;
 }
+
+@mixin host {
+  display: none;
+}

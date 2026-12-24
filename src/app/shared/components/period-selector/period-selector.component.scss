@@ -60,6 +60,10 @@
   .picker-origin {
     @include pa.origin;
   }
+
+  mat-datepicker {
+    @include pa.host;
+  }
 }
 
 .period-chip {
