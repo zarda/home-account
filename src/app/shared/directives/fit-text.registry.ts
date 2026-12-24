@@ -26,6 +26,12 @@ export interface FitTextTarget {
  * element is the wrong order of magnitude for a transaction list, where fifty
  * rows carry two amounts each; one observer watching the shared parents costs
  * a fraction of a hundred watching individual spans.
+ *
+ * Three things wake a re-measure: a parent's width that moves, a value's text
+ * that changes, which the directive watches, and the root font size, which
+ * the account's text size sets and which can change under an open page. That
+ * last one resizes the text and leaves a column sized in px as wide as it
+ * was, so neither of the others sees it.
  */
 @Injectable({ providedIn: 'root' })
 export class FitTextRegistry {
@@ -36,9 +42,13 @@ export class FitTextRegistry {
   private readonly lastWidth = new Map<Element, number>();
 
   private resize?: ResizeObserver;
+  private rootStyle?: MutationObserver;
+  /** The root's computed font size when it was last read. */
+  private rootFontSize = '';
   private frame = 0;
 
   register(target: FitTextTarget): void {
+    this.watchRootFontSize();
     const parent = target.host.parentElement;
     if (parent) {
       let siblings = this.byParent.get(parent);
@@ -127,5 +137,28 @@ export class FitTextRegistry {
       });
     }
     return this.resize!;
+  }
+
+  /**
+   * Watches `<html>`'s inline style from the first registration on, and marks
+   * every target when the root's computed font size has moved. Other code
+   * writes custom properties there on every viewport event, so a write that
+   * leaves the font size alone marks nothing.
+   */
+  private watchRootFontSize(): void {
+    if (this.rootStyle) return;
+    const root = document.documentElement;
+    this.rootFontSize = getComputedStyle(root).fontSize;
+    this.zone.runOutsideAngular(() => {
+      this.rootStyle = new MutationObserver(() => {
+        const size = getComputedStyle(root).fontSize;
+        if (size === this.rootFontSize) return;
+        this.rootFontSize = size;
+        for (const targets of this.byParent.values()) {
+          for (const target of targets) this.markDirty(target);
+        }
+      });
+      this.rootStyle.observe(root, { attributes: true, attributeFilter: ['style'] });
+    });
   }
 }
