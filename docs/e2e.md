@@ -425,9 +425,10 @@ the last staged nothing where a run meant to stage a race.
   DOM until closed through its trigger, an artefact of the pane and not a
   finding.
 - **A hidden pane delivers no ResizeObserver callbacks either.** `appFitText`
-  re-measures a label when the box around it changes, through an observer the
-  browser runs with its frames — and a pane the host is not showing runs
-  none, so after a style or width change the label sits overflowing its box
+  re-measures a label when the box around it, its text or the root font size
+  changes; the first through an observer the browser runs with its frames, and
+  every pass in an animation frame — and a pane the host is not showing runs
+  neither, so after a style or width change the label sits overflowing its box
   with no font-size written, which reads exactly like the directive failing.
   Flush the registry by script, the way the overflow probe does —
   `const d = ng.getDirectives(label).find(x => x.overflowRatio);
@@ -6517,8 +6518,10 @@ at most. Kept for history; not run.*
    limit was reached*: `held`, the recipient cap. Every send in this venue
    fails, but each is charged before it is sent. Before declining, tell the
    app it is offline (`window.dispatchEvent(new Event('offline'))`, as in
-   journey 66): *Accept* is refused with *You're offline. Household changes
-   need a connection.* before any dialog opens; then
+   journey 66): *Accept* is refused with *Household changes need a
+   connection.* before any dialog opens (the sentence opened with *You're
+   offline.* until *fix(household): a refused household change no longer says
+   the reader is offline*); then
    `window.dispatchEvent(new Event('online'))`. **Pass:** after the decline
    the invite is gone for both, and `$FS/householdInvites` answers `{}`. With
    Decline pressed from the keyboard, focus is on the *Invites for you*
@@ -6558,12 +6561,14 @@ recorded as such.
 
 **Pass — offline.** The page shows *You're offline. What's shown may be out
 of date, and household changes need a connection.* *Create household* is
-refused with *You're offline. Household changes need a connection.*, and
-nothing is written. `window.dispatchEvent(new Event('online'))` clears the
-note, and the refusal with it: *Create household* named `E2E online` shows
-no offline message, *Your household is ready.* follows and the member view
-renders. Dissolve it through the typed confirmation, back to the setup —
-both writes to the emulators only.
+refused with *You're offline. Household changes need a connection.* (since
+*fix(household): a refused household change no longer says the reader is
+offline*, without its first sentence), and nothing is written.
+`window.dispatchEvent(new Event('online'))` clears the note, and the refusal
+with it: *Create household* named `E2E online` shows no offline message,
+*Your household is ready.* follows and the member view renders. Dissolve it
+through the typed confirmation, back to the setup — both writes to the
+emulators only.
 
 **Pass — the rest of the app.** Count the `error`-level console entries, then
 visit Dashboard, Transactions, Budgets, Reports and Household through the
@@ -10315,6 +10320,9 @@ and recorded as such.
    setting stored the whole blob, every model id and the stamp, so from
    then on the stored ids outrank any default a later build moves
    ([How a default reaches a request](ai-models.md#how-a-default-reaches-a-request)).
+   Off, the switch keeps a queued receipt where it is when the connection
+   comes back, and pressed on again with receipts waiting it drains them at
+   once ([journey 214](#214-auto-sync-off)); none waits here.
    Press the switch again, remove the blob,
    `localStorage.removeItem('homeaccount_ai_preferences')`, and read it back
    `null`.
@@ -18077,7 +18085,9 @@ It read three things it did not fix: in Traditional Chinese at 1.3 a goal
 card's date wraps between 月 and 日, a wrap and not a cut; in the goal form
 at 1.3 *Purchase list* stands against *Add item* with no gap and nothing
 cut; and at 390px in English at 1.3 the bar's *Transactions* link is about
-6px wider than the other three, as it was before. A probe that pressed
+6px wider than the other three, as it was before. The first two are mended
+since *fix(goals): a goal's date holds one line, and the purchase list's
+header keeps a gap* ([journey 219](#219-five-small-holds)). A probe that pressed
 every button on `/data` pressed its two export buttons, on the seeds' data;
 nothing was saved. No request to a vendor was seen: at the end the tab held
 no `https` request, and the last page's 229 went to the app and to the
@@ -20122,7 +20132,10 @@ picker open. Read with the pane in view.
 
 At 320px the row's children after *Custom*'s span are the three
 `mat-datepicker` hosts, each 0px wide, and the menu: the 12px of empty
-scroll in the row's 318px, which ADR 0242's *Known gaps* records. Three
+scroll in the row's 318px, which ADR 0242's *Known gaps* records. Since
+*fix(transactions): a row of date choices no longer scrolls past its last
+one* the hosts take no room, and the row scrolls 306px and ends at *Custom*
+([journey 219](#219-five-small-holds)). Three
 Enters sent with no read between them left a year's window, 76 rows, where
 a day was meant; it did not happen again with a read between the keys, and
 is the keys arriving faster than the menu closes, not the app's.
@@ -21523,9 +21536,10 @@ and *0 bills due in the next 7 days*.
    Focus is on the page's heading, and the console holds one warning,
    *[Recurring] The recurring rules read stopped*.
 2. **Its Retry, held.** Set the rule to `'wait'` and press Enter on
-   *Retry*. **Pass:** the card draws a small spinner named *Loading…* in
-   the failed state's place, and the recap still has no line on bills.
-   The button has left the page, and focus is on the document.
+   *Retry*. **Pass:** the card draws a small spinner named *Loading
+   upcoming bills…* in the failed state's place, and the recap still has no
+   line on bills. The button has left the page, and focus is on the
+   document.
 3. **Failed again.** Fail the held read. **Pass:** the sentence and
    *Retry* are back, and focus is on *Retry*.
 4. **Landed.** Press Enter again and release the read. **Pass:** the
@@ -21538,7 +21552,7 @@ and *0 bills due in the next 7 days*.
    drawn. The recap has no line on budgets and keeps *0 bills due in the
    next 7 days*. The dashboard's `widgetHeld()` reads `true`.
 6. **Its Retry.** As steps 2 to 4. **Pass:** held, a spinner named
-   *Loading…* under the heading, focus on the document; failed again,
+   *Loading budgets…* under the heading, focus on the document; failed again,
    focus on *Retry*; landed, six budgets, focus on the card's *Manage*
    link, the alert back, *Subscriptions: budget exceeded (2548% used) +1
    more budget alert*, and the recap's *2 budgets over their thresholds*.
@@ -21572,9 +21586,12 @@ Not read: the AI note for the budgets and for both, and the note in
 Japanese and Traditional Chinese; a *Retry* that is refused; and the
 period's *Retry* opening the cards' reads, which is not on screen while
 the period has loaded. `ai-summary.component.spec.ts`,
-`dashboard.component.spec.ts` and `failed-reads.spec.ts` hold them. Step 2's and step 6's spinners are named *Loading…* and not for
-what loads, and focus waits on the document while a *Retry* is out: both
-are as built, and the first is on the follow-up list.
+`dashboard.component.spec.ts` and `failed-reads.spec.ts` hold them. Focus
+waits on the document while a *Retry* is out, as built. In the run step 2's
+and step 6's spinners were both named *Loading…*; they are named for what
+loads since *fix(dashboard): Upcoming Bills draws its spinner until its
+first answer, and the two cards' spinners say what is loading*, read in
+[journey 218](#218-upcoming-bills-first-answer).
 
 **What stays in the specs, and why.** `dashboard.component.spec.ts` holds
 each read's two facts, failed and not read, through a retry that is held,

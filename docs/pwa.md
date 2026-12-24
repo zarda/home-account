@@ -99,7 +99,9 @@ A page adds no offline line of its own. Two say something the shell's
 sentence does not, each in a status region of its own, and keep it:
 `/household` (`household.offline`, *Household changes need a
 connection.*, and nothing else) and `/ai`, whose line under the provider
-cards (`aiPage.offlineWarning`) says a scanned image will be queued.
+cards (`aiPage.offlineWarning`) says a scanned image will be queued, and,
+while *Auto-sync when online* is off, that it waits for **Sync Now**
+(`import.waitsForSyncNow`).
 `/ai`'s *Offline* badge is gone; its status line still reads *Offline*
 when nothing can read a receipt.
 
@@ -209,8 +211,10 @@ There is no background sync. The share-target worker has no `sync` handler
 service used to register was never answered, and the `SYNC_OFFLINE_QUEUE`
 message it used to re-dispatch as a window event was never posted. Both
 went (ADR 0170). The offline queue drains on the browser's `online` event
-and on **Sync Now** on the AI settings page
-([receipt-import.md](receipt-import.md#offline-capture-and-the-queue)).
+while *Auto-sync when online* is on, as that switch is turned on with
+receipts waiting, and on **Sync Now** on the AI settings page
+([receipt-import.md](receipt-import.md#offline-capture-and-the-queue),
+[ADR 0279](ADR/0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md)).
 
 ## Verifying it
 
@@ -274,7 +278,11 @@ and on **Sync Now** on the AI settings page
   still be waiting after `isOnline` has turned true again.
 - **Only `/household` is marked as saving nothing offline.** An action
   elsewhere that is refused offline still stands under the shell's full
-  sentence, and the household's own notice for a refused action,
-  `household.errors.offline`, still opens with *You're offline* (ADR 0254).
+  sentence (ADR 0254).
+- **A connection the probe finds again drains nothing.** `isOnline` turns
+  true with no `online` event, and the offline queue listens for the event,
+  so queued receipts wait for the next one, for **Sync Now**, whatever
+  the switch says, or for the switch being turned on
+  ([ADR 0279](ADR/0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md)).
 - **What a screen reader says as the line arrives was not heard.** The
   region and its contents are read in the DOM.

@@ -176,6 +176,11 @@ account, and no household the account belongs to sees it.
 - **The foot wraps.** *View Transactions* and *Contribute* share a row
   while it holds both, each label on one line, and take a row each, still at
   the end, when it does not.
+- **The date holds one line.** It stands beside *Edit* and *Delete* where it
+  fits there whole, and otherwise takes a line of its own under the name,
+  clear of the buttons, so a tc or ja date never breaks inside itself at the
+  largest text size
+  ([ADR 0284](ADR/0284-five-small-holds.md)).
 - **The grid fits a phone.** A column is 300px at least, or the grid's whole
   width where that is less (`minmax(min(100%, 300px), 1fr)`), so on a 320px
   phone each card stays inside the 248px the tab is given.
@@ -193,7 +198,8 @@ account, and no household the account belongs to sees it.
   line in en and a character a line in ja, in a pill grown tall round it.
 
 [ADR 0192](ADR/0192-a-control-repeated-per-item-names-its-item-in-its-own-text-too-a-button-is-named-in-every-branch-and-an-unlabelled-switch-fails-the-axe-pass.md)
-records the four before the last; the header's wrap came with *fix: the
+records the names, the 8px, the foot, the grid and the type scale; the
+header's wrap came with *fix: the
 Goals tab's Add Goal keeps its label on one line on a phone*.
 `goal-progress-card.component.spec.ts` holds the heading, the names in en,
 ja and tc, the targets, the foot and the type scale, and
@@ -202,6 +208,10 @@ hint's scale: its describe *GoalsComponent, its header at a phone width*
 renders the header at 248px in en, ja and tc, at text sizes 1 and 1.3, and
 holds *Add Goal* at Material's 40px with its label on one line, inside the
 tab, and at 640px the hint and *Add Goal* on one line.
+
+In the goal form, the *Purchase list* heading and *Add item* keep 8px
+between them or take a line each (`.items-header`), at any text size;
+`goal-form.component.spec.ts` holds it at text size 1.3.
 
 ## Household goals
 

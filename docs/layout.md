@@ -556,9 +556,14 @@ phone the words of the chosen segment start at 38px, at desktop width at
 42px. The chosen segment is 30px wider than it is unchosen, and its
 neighbours keep their widths ([ADR 0248](ADR/0248-chosen-pinned-and-saved-carry-a-tick-or-a-filled-glyph.md)).
 
-At 320px the scroller is 216 to 224px wide, and the group, one segment of it
-wider by its tick, fits it on one line or scrolls sideways, as the strip is
-meant to: English at the largest text size scrolls in the pinned face. **The
+The row ends at its calendar button, with the month's chip one 8px gap
+after it when a custom period is chosen: the hidden picker hosts take no
+room in it ([ADR 0284](ADR/0284-five-small-holds.md)).
+
+At 320px the scroller can be 232 to 240px wide at most, and the group, one
+segment of it wider by its tick, fits it on one line or scrolls sideways, as
+the strip is meant to: English at the largest text size scrolls in the pinned
+face. **The
 chosen segment is kept in view** by the strip's own scroll:
 `keepChosenInView()` sets the scroller's `scrollLeft`, never
 `scrollIntoView`, which would move the page too, just far enough that the
@@ -570,7 +575,7 @@ size, or the tick's room easing in with motion on. With *Custom* chosen, or
 a strip that fits, it does nothing.
 
 **Enforced by** `period-selector.overflow.spec.ts`, *the period selector
-under the phone rule*: in a 216 and a 224px scroller, in en, ja and tc at 1
+under the phone rule*: in a 232 and a 240px scroller, in en, ja and tc at 1
 and 1.3, the group on one line, each segment at least 40px, and the group
 inside its scroller, or, where the face lays the group wider than its
 scroller, the scroller taking all its room and the group's end reached by
@@ -751,7 +756,7 @@ the scrollbar less two 16px gutters); a phone with overlay scrollbars gets
 | a Settings panel's body, and the category manager in it | 256px |
 | Reports' tab body, and its *Expense* / *Income* pair | 248px |
 | the Forecast tab's header | 216px |
-| the period strip's scroller | 216px (224px beside an overlay scrollbar) |
+| the period strip's scroller | 232px at most (240px beside an overlay scrollbar) |
 | a dialog | 320px, the window, with no scrollbar of the page's |
 | the goal form's kind row, in a dialog padded 24px a side | 272px |
 | a form's row in a dialog whose content scrolls | 264px |

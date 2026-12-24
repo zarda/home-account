@@ -752,14 +752,27 @@ name in both states, *Test Key for {provider}*, since the visible text alone
 did not tell them apart
 ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)).
 
+**A spinner inside a control takes no focus.** Material gives the spinner's
+host `tabindex="-1"`, which makes it a focusable element inside a button,
+axe's `nested-interactive`. Each spinner drawn in a button or a
+`role="button"` takes the attribute off with `[attr.tabindex]="null"`, and
+so does the one in `LoadingSpinnerComponent`, which stands in the
+transaction form's receipt preview and in `/data`'s import dropzone. Every
+such control also carries `aria-busy` while it waits. Each one's spec reads
+its busy state through `expectBusyControl(control, name, label)`
+(`busy-control.ts`): the name, `aria-busy`, no `tabindex` on the spinner,
+and axe's `nested-interactive` over the control
+([testing.md](testing.md#what-the-shared-axe-pass-runs),
+[ADR 0281](ADR/0281-a-busy-buttons-spinner-takes-no-focus.md)).
+
 **Check:**
 
 ```bash
 npm run icon-labels:check
 ```
 
-`scripts/check-icon-labels.mjs` holds twelve rules over every template,
-inline templates included, and its self-test has 556 cases. Every freeze
+`scripts/check-icon-labels.mjs` holds thirteen rules over every template,
+inline templates included, and its self-test has 574 cases. Every freeze
 list it keeps is empty:
 
 - a `mat-icon` carrying `role="img"` or a label also carries a literal
@@ -1100,7 +1113,14 @@ list it keeps is empty:
   type="file" across 105 template(s), 7 of them declaring a reference: 0
   time(s) an element around one reads its reference in a (click) or an
   on-click*
-  ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md)).
+  ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md));
+- a `mat-spinner` or `mat-progress-spinner` inside a `<button>`, an `<a>` or
+  an element with a literal `role="button"`, at any depth, carries
+  `[attr.tabindex]="null"` or its `bind-attr.` spelling, so the control
+  holds no second focusable element (`scanFocusableSpinners`). Nothing is
+  frozen. The run reads *Checked 15 spinner(s) inside a button, a link or a
+  role="button" across 107 template(s): 0 of them take focus*
+  ([ADR 0281](ADR/0281-a-busy-buttons-spinner-takes-no-focus.md)).
 
 It reads the markup, so it cannot tell a useful label from a useless one, nor
 whether the control a hidden indicator sits in really announces the state;
@@ -1158,8 +1178,12 @@ reference read through a method or an `@let` alias, a click bound on a host
 or in code, as the upload area's own zone answers its host's click and
 guards itself in `onZoneClick`, a `<label>` that wraps the input or names
 it, a bound `type`, an element HTML closes implicitly, or a `<` in a
-block's parameters. The script's header lists each limit, and for the
-eleventh and twelfth what to do about it.
+block's parameters. The thirteenth cannot see a spinner another component's
+template draws, as the shared `app-loading-spinner`, whose own spec holds its
+binding; one in an `<ng-template>` written outside the button that stamps it;
+a role bound or set by a host; or a `mat-progress-bar`. The script's header
+lists each limit, and for the eleventh, twelfth and thirteenth what to do
+about it.
 
 ### A dialog is named by its title alone
 
@@ -2539,9 +2563,12 @@ for another reason, is jumped to by its date, and nothing is cleared or
 said; nor is anything for a row already listed, with no filter set, or
 while the list's own read has failed. Neither notice is raised while a
 delete waits on its Undo, since a notice in the Undo's place makes the
-delete real: the filters are still cleared and the row still opened, which
-the reader sees, and a transaction that is gone by then opens nothing and
-says nothing. View pressed on `/transactions` replaces the history entry,
+delete real: the sentence is announced in the live region instead, once,
+the filters are cleared and the row is opened. *This transaction no longer
+exists* is heard the same way, and it is said of a row whose own confirmed
+delete is still waiting too: no filter is cleared for it and no form opens.
+Nothing is said once the page has been left
+([ADR 0284](ADR/0284-five-small-holds.md)). View pressed on `/transactions` replaces the history entry,
 so one Back leaves the page, and a transaction form that is already open
 is left alone, with whatever is typed in it: the row is scrolled to and
 highlighted and no second form opens
@@ -3036,10 +3063,12 @@ the transaction list's and its totals' rows swap one button for another
 ([page-states.md](page-states.md#a-client-that-shut-down),
 [ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md)).
 
-**A card whose read is out again shows a spinner, not an empty state.**
-After a *Retry* on Upcoming Bills or Budget Progress the card draws a
-small spinner until the read answers; its name is the generic
-`common.loading`.
+**A card whose read is out shows a spinner, not an empty state.** Upcoming
+Bills draws one from the opening of its first read, and it and Budget
+Progress after a *Retry*, until the read answers. Each is named for what
+loads, *Loading upcoming bills…* (`dashboard.loadingUpcomingBills`) and
+*Loading budgets…* (`budget.loading`), in words drawn under it
+([ADR 0282](ADR/0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md)).
 
 **Focus is handed on after Retry.** A press on *Retry* removes the button
 as the read opens. Once the read lands the page hands focus, through
@@ -4708,11 +4737,11 @@ and opened at the window's corner
   for every node of the dialog; every pass now refuses such a skip, so it
   fails rather than reading clean, and `auditPlanDialog` runs from the
   page's top.
-- **A busy button fails `nested-interactive`.** Fourteen buttons show a
-  `mat-spinner` inside themselves while they wait, the sign-in button among
-  them, and the spinner's host is a focusable `progressbar`. No sweep reads
-  a busy state, and `/login`'s pass leaves its own out. How a busy button
-  shows its spinner is not decided (ADR 0205).
+- **Two busy controls say their message twice.** The transaction form's
+  receipt preview and `/data`'s import dropzone hold the shared spinner,
+  whose message is its `aria-label` and the words drawn under it, so the
+  control's name repeats it while busy
+  ([ADR 0281](ADR/0281-a-busy-buttons-spinner-takes-no-focus.md)).
 - **A few colour reads stay outside the shared helpers.** The private probes
   fold onto `computedAs` and `tokenValue`, and fourteen colour-and-ratio
   pairs onto `expectPainted`; thirteen more pairs are still read by hand,
@@ -4818,9 +4847,7 @@ and opened at the window's corner
   a description.
 - **The category dot is a 10px span with a tooltip and no tab stop**, older
   than ADR 0206: a keyboard reaches its sentence only through the accessible
-  name, and a sighted keyboard user never opens the tooltip. And a
-  categorizer that answers `confidence: 72`, where the prompt asks for 0 to
-  1, is clamped to 1 and reads *which was 100% sure of it*
+  name, and a sighted keyboard user never opens the tooltip
   ([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
 - **A doubted type's tooltip opens for a pointer only.** The type flags on
   the transaction form and the review card are hidden icons inside the
@@ -4944,8 +4971,9 @@ and opened at the window's corner
   for one, has the calendar pushed up over the control or opened above it,
   as Material does for every anchored picker; no browser read one, the
   journey's phone window being 640px tall. *Custom* itself is out of view
-  in its row at 320px until the row is scrolled or focus brings it in, and
-  the row has 12px of empty scroll after it, both older than the anchor.
+  in its row at 320px until the row is scrolled or focus brings it in, which
+  is older than the anchor; the row's scroll ends at *Custom*
+  ([ADR 0284](ADR/0284-five-small-holds.md)).
   One smoke case holds the three pickers, on the real `/transactions` in
   Karma's own window with the shell lifted until *Custom* stands at the
   window's top
@@ -5308,8 +5336,6 @@ and opened at the window's corner
 - **The transaction list's alert in the native app runs two sentences
   together,** *Couldn't load transactions Close the app and open it
   again.*, the first having no stop of its own.
-- **The cards' spinners are named `common.loading`,** not by what loads,
-  and Upcoming Bills has no loading state before its first answer.
 - **Focus after Monthly's own Retry can land on the tab's label** when the
   returning column is what makes the table scroll.
 - **`/search-history` after the last answer is deleted** hands focus to

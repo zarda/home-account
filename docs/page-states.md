@@ -95,10 +95,13 @@ included. A horizon change raises none: a spinner would take the place of
 the toggle just pressed and drop focus, so the old horizon's chart stays
 until the new answer lands ([forecast.md](forecast.md#the-tabs-states)).
 
-**A card whose read is out again after a failure** draws a small spinner
-with no message: the dashboard's Upcoming Bills and Budget Progress, while
-a *Retry* they or the period opened has not answered
-([dashboard.md](dashboard.md#failed-and-not-read)).
+**A card whose read is out** draws a small spinner with its message under
+it: the dashboard's Upcoming Bills (`dashboard.loadingUpcomingBills`,
+*Loading upcoming bills…*) from the opening of its first read, and it and
+Budget Progress (`budget.loading`) while a *Retry* they or the period opened
+has not answered
+([dashboard.md](dashboard.md#failed-and-not-read),
+[ADR 0282](ADR/0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md)).
 
 ## Empty
 
@@ -399,7 +402,7 @@ Not guarded on a gone client: every write, and every one-shot read but
 | Spending Patterns, client gone, on a device | `insights.clientGoneReopen`, no action | *This page lost its connection to your data. Close the app and open it again.* | the same, with `PAGE_RELOAD` null | in place of the cards |
 | The dashboard's totals | `dashboard.loadFailed` | *Couldn't load this period's figures* | `error` | where the totals stand; chart and insights not drawn |
 | The dashboard's Recent Transactions | `dashboard.recentLoadFailed` | *Couldn't load recent transactions* | `error` | in the card, in place of rows and empty state |
-| The dashboard's Upcoming Bills | `dashboard.upcomingLoadFailed` | *Couldn't load upcoming bills* | `complete`, as `billsReadFailed` | in the card, in place of rows, empty state and the note of older ones; a spinner while a *Retry* is out |
+| The dashboard's Upcoming Bills | `dashboard.upcomingLoadFailed` | *Couldn't load upcoming bills* | `complete`, as `billsReadFailed` | in the card, in place of rows, empty state and the note of older ones; a spinner while its first read or a *Retry* is out |
 | The dashboard's Budget Progress | `budget.loadFailed` | *Couldn't load budgets* | `error`, as `budgetsReadFailed` | in the card, which keeps its place in the grid, while no budget is held; a spinner while a *Retry* is out |
 | The dashboard's AI Insights, as a note | `ai.goalsLeftOut`, `ai.budgetsLeftOut`, `ai.goalsAndBudgetsLeftOut` | *Goals couldn't be loaded, so these insights leave them out.* and its two twins | `goalsNotRead`, `budgetsNotRead` | above the summary, which is still written; `app-load-failed.left-out-note`, its *Retry* drawn while a left-out read stands failed |
 | `/import/history` | `import.historyLoadFailed` | *Couldn't load import history* | `error` | in place of the empty state |
@@ -490,7 +493,9 @@ while `PwaService.isOnline()` is false. **A page adds no offline line of
 its own.** Two pages say something more specific, in a status region of
 their own, and keep it: `/household` (`household.offline`, *Household
 changes need a connection.*) and `/ai`'s line about queued images
-(`aiPage.offlineWarning`). Neither repeats *You're offline*.
+(`aiPage.offlineWarning`), which adds that they wait for **Sync Now** while
+*Auto-sync when online* is off (`import.waitsForSyncNow`,
+[ADR 0279](ADR/0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md)).
 
 `shell.offline` ends by saying that changes are saved when the connection
 returns. **A route whose changes need a connection carries

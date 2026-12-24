@@ -193,6 +193,12 @@ it. A blob stored before OpenRouter existed has no `openrouterModel`, and the
 merge over the defaults gives it the default one.
 `ai-strategy.service.spec.ts` pins the write.
 
+`autoSync` is the one of the six that names no model. The offline queue
+reads it as the connection comes back and drains only while it is on, and
+turning it on with receipts waiting drains them at once
+([receipt-import.md](receipt-import.md#offline-capture-and-the-queue),
+[ADR 0279](ADR/0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md)).
+
 ## How a saved key reaches the providers
 
 A key typed on Settings → AI is saved when its field blurs, through

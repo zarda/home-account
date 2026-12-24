@@ -74,8 +74,11 @@ the device finishes it. Where the row is already gone, its commit queued
 before the page went, the start does what the commit's chain did not live to
 do: `StorageService.deleteReceiptSlots` for the kept slots and
 `ReceiptQuotaService.invalidateCount()`, which drops the client's cached
-count so it is read again when next asked. That sweep is best-effort, as
-`deleteTransaction`'s own is: an
+count so it is read again when next asked. Between the two the record is
+marked `landed`, so if the budget step after them fails, a later start sweeps
+nothing and leaves a row restored under that id alone
+([ADR 0278](ADR/0278-a-delete-whose-commit-landed-stays-deleted-and-its-budget-stays-owed.md)).
+That sweep is best-effort, as `deleteTransaction`'s own is: an
 object storage refuses to delete is left behind and keeps no record, and the
 server's sweep below takes it (ADR 0203).
 
@@ -309,7 +312,10 @@ Two checks worth running with it, both quick:
   ([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md));
   the next start now finishes the kept delete, and the delete trigger takes
   the objects whatever the client did
-  ([the sweep triggers](#the-sweep-triggers)).
+  ([the sweep triggers](#the-sweep-triggers)). A kept delete marked as
+  landed sweeps nothing at that start: its slots were swept before it was
+  marked, and a row restored under its id may hold a new
+  image at a slot number the record kept ([ADR 0278](ADR/0278-a-delete-whose-commit-landed-stays-deleted-and-its-budget-stays-owed.md)).
 - **Objects older than the sweep triggers stay.** Nothing passes over the
   bucket, so an orphan left before the deploy that first creates them keeps
   counting against the quota. A pass over each account's prefix, run once

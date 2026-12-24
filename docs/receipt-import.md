@@ -705,7 +705,9 @@ number of its own, which the chip quotes in a sentence that names the AI
 (*Suggested by the AI, which was 72% sure of it*), and `model` when it gave
 none, still graded 0.8, which the chip says as *Suggested by the AI — check
 that it fits*. An answer it could not place, a missing entry and the
-provider's failure fallback stay unmarked
+provider's failure fallback stay unmarked. A number outside 0 to 1, a 72
+where the prompt asks for 0.72, is no number: the row is `model` at 0.8
+([ADR 0280](ADR/0280-a-confidence-off-the-scale-is-no-number.md))
 ([import-fields.md](import-fields.md#what-the-chip-says-of-its-grade),
 [ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
 
@@ -1656,7 +1658,16 @@ claim window for shares made signed out (see
 [share-import.md](share-import.md)).
 
 The queue drains when the browser reports the connection back (`online`)
-and when you press **Sync Now** on the AI settings page, and on nothing else.
+while *Auto-sync when online* is on, when that switch on the AI settings page
+is turned on online with something waiting, and when you press **Sync Now**
+beside it, and on nothing else. The switch is read as the event fires. With
+it off, queued photos wait for **Sync Now**, which always drains, and the
+sentences that promise a photo will be processed later add so
+(`import.waitsForSyncNow`): *Auto-sync is off: press Sync Now in Settings →
+AI Processing to process what is queued.* It follows the camera's offline
+line, notice and error, the wizard's queued cards and error, and the AI
+page's offline line; a record on Import History keeps its sentence as it was
+([ADR 0279](ADR/0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md)).
 No worker wakes it: the share-target worker has no `sync` handler, so the
 background-sync tag the app once registered, and the `sync-offline-queue`
 event it listened for, were never answered and are gone
@@ -1704,8 +1715,8 @@ no retry is spent: nobody signed in, another account signed in during the
 wait, or the device offline once it ends. A wait that joined a key save goes
 on at a sign-out or another account's sign-in even while the save's write is
 still out, which the Firestore SDK keeps until that account is current again.
-A pending entry is dispatched again by the next `online` event or
-**Sync Now**. A bring-up whose own key read failed while the device was
+A pending entry is dispatched again by the queue's next drain, as above. A
+bring-up whose own key read failed while the device was
 online is read once more: the wait starts one more bring-up for the same
 account and connectivity, and answers on it, whatever that read finds. That
 is one fresh read per wait, shared by every wait on the same failed bring-up,
@@ -1940,6 +1951,13 @@ names the image and the status it dropped, with the drain's warning beside it.
   and
   [ADR 0189](ADR/0189-a-price-is-no-part-of-a-date-a-total-with-no-currency-mark-is-read-on-a-sum-a-reading-past-an-aside-asks-its-type-and-a-receipt-that-prints-a-code-and-no-sign-disputes-the-model.md)
   list them, with the evidence for keeping each reading.
+- **Auto-sync turned in one tab reaches another at that tab's next load,**
+  since each tab reads the preferences as it opens
+  ([ADR 0279](ADR/0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md)).
+- **A connection found by the app's own probe drains nothing.** It fires no
+  `online` event ([pwa.md](pwa.md)), so the photos wait for the next event,
+  for **Sync Now**, with the switch on or off, or for the switch being turned
+  on.
 - **Queueing an image while the queue is closed still fails outright.** The
   status writes a drain makes now report whether they landed, but an image
   captured after another tab has taken the database to a newer version is met

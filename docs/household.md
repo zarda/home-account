@@ -427,8 +427,8 @@ what the shell's does not, *Household changes need a connection.*, so
 [ADR 0254](ADR/0254-the-shell-promises-a-saved-change-only-where-one-can-be-saved.md)).
 Every action on
 it — the membership actions, the household's budgets, goals and
-contributions, and *Count toward…* — is refused with *You're offline.
-Household changes need a connection.* before it writes anything; *Accept*,
+contributions, and *Count toward…* — is refused with the same sentence
+(`household.errors.offline`) before it writes anything; *Accept*,
 *Remove*, *Leave*, *Dissolve* and the plan actions refuse before their first
 dialog. A plan, contribution or goal-link write whose connection drops on
 the way fails rather than waiting on the device
@@ -1006,6 +1006,9 @@ rules' own comments count them:
   and each row that converted, and on a budget or goal card whose figure
   converted something. A copy holds no base snapshot, so no figure uses one.
   Contributions are entered in their goal's currency and need no caption.
+  The three totals name the currency's code only where the figure's own
+  symbol does not tell it, as the dashboard's do
+  ([ADR 0283](ADR/0283-the-currencys-code-goes-where-the-figures-own-symbol-tells-it-apart.md)).
 - **A household's plans in their own currency**, converted the same way and
   captioned the same way ([above](#the-households-own-budgets-and-goals)).
 - **Converted figures wait for the rate table.** Until the rate table has
@@ -1597,10 +1600,6 @@ the first sign.
   the auth state. What Firestore reports when a token refresh fails while
   the session stands is not known either
   ([ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
-- **A refused action's notice still opens with *You're offline*.**
-  `household.errors.offline` reads *You're offline. Household changes need
-  a connection.* It is a notice raised by a press, not a line that stands
-  on the page, and was left as it is when the page's line was shortened.
 - **An address can be judged from the cache.** One naming a household joined
   on another device, which this device's cache has not heard of, can be
   replaced by the selection before the server answers.

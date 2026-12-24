@@ -41,8 +41,9 @@ file had been dropped on it
      So is the hand-written caching worker that once sat dead in `src/`
      ([ADR 0105](ADR/0105-the-cache-size-card-is-removed-and-the-dead-worker-with-it.md)).
    - It has no `sync` handler, and the app registers no sync tag. The
-     offline queue drains on the browser's `online` event and on **Sync
-     Now**, never on a worker wake-up
+     offline queue drains on the browser's `online` event while *Auto-sync
+     when online* is on, as that switch is turned on with receipts waiting,
+     and on **Sync Now**, never on a worker wake-up
      ([receipt-import.md](receipt-import.md#offline-capture-and-the-queue)).
 3. The worker stashes the files into IndexedDB (`homeaccount-share-intake` /
    `pending` — schema duplicated in `ShareStashStore`, which the worker
