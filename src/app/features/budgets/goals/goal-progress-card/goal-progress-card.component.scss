@@ -2,6 +2,7 @@ $action-size: 40px;
 $action-gap: 8px;
 $actions-width: $action-size * 2 + $action-gap;
 $header-gap: 12px;
+$actions-reserve: $header-gap + $actions-width;
 
 .goal-card {
   display: flex;
@@ -26,7 +27,7 @@ $header-gap: 12px;
       &::before {
         content: '';
         float: inline-end;
-        width: $header-gap + $actions-width;
+        width: $actions-reserve;
         height: $action-size;
       }
 
