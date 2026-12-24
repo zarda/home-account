@@ -4,8 +4,14 @@ import { DEFAULT_UNDO_WINDOW_SECONDS, Transaction, effectiveUndoWindowMs, undoWi
 import { AnnouncerService } from './announcer.service';
 import { AuthService } from './auth.service';
 import { ActionNotice, NotificationService } from './notification.service';
-import { LOCK_MANAGER, forgetKeptDelete, keepDelete, pendingDeleteLockName } from './pending-delete-store';
-import { TransactionService } from './transaction.service';
+import {
+  LOCK_MANAGER,
+  forgetKeptDelete,
+  keepDelete,
+  markKeptDeleteLanded,
+  pendingDeleteLockName
+} from './pending-delete-store';
+import { DeleteLandedError, TransactionService } from './transaction.service';
 import { TranslationService } from './translation.service';
 import { quotedTransactionName } from '../utils/transaction-display.utils';
 
@@ -24,7 +30,8 @@ export const SIGN_OUT_WAIT_MS = 5_000;
  * not sent because the account it was asked for is no longer the one signed
  * in (nobody, or someone else). Nobody is told of that last one, and the
  * device keeps it for that account's next signed-in start
- * (pending-delete-store.ts).
+ * (pending-delete-store.ts). A delete whose commit landed is carried out,
+ * whether or not the budget recalculation after it was.
  */
 export type PendingDeleteOutcome = 'undone' | 'deleted' | 'failed' | 'signed-out';
 
@@ -36,7 +43,12 @@ interface Pending {
   /** The row as the notices name it, in the reader's own quotation marks. */
   readonly name: string;
   readonly notice: ActionNotice;
-  readonly settle: (outcome: PendingDeleteOutcome) => void;
+  /**
+   * Ends the delete with its outcome. `budgetOwed`, for one carried out but
+   * for its budget recalculation, keeps its record marked landed, where it
+   * would have been forgotten.
+   */
+  readonly settle: (outcome: PendingDeleteOutcome, budgetOwed?: boolean) => void;
   timer: ReturnType<typeof setTimeout> | null;
   /** When the running timer ends (epoch ms). */
   deadline: number;
@@ -87,9 +99,13 @@ interface Pending {
  *
  * From confirm until it settles, the device keeps the delete under its
  * account (pending-delete-store.ts) and this page holds the row's Web Lock
- * (pendingDeleteLockName). Taken back, made or failed, the record goes; a
- * delete that met nobody signed in, or still runs when the page goes, keeps
- * it for that account's next signed-in start on this device.
+ * (pendingDeleteLockName). Taken back, made in full or failed, the record
+ * goes; a delete that met nobody signed in, or still runs when the page goes,
+ * keeps it for that account's next signed-in start on this device. A delete
+ * whose commit landed and whose budget recalculation then failed
+ * (DeleteLandedError) keeps it too, marked landed, for the next start or
+ * reconnect to recalculate; its row stays gone and the reader is told
+ * nothing.
  */
 @Injectable({ providedIn: 'root' })
 export class PendingDeleteService {
@@ -186,9 +202,10 @@ export class PendingDeleteService {
       owner,
       name,
       notice,
-      settle: result => {
+      settle: (result, budgetOwed = false) => {
         this.unsettled.delete(transaction.id);
-        if (owner && result !== 'signed-out') forgetKeptDelete(owner, transaction.id);
+        if (owner && budgetOwed) markKeptDeleteLanded(owner, transaction.id);
+        else if (owner && result !== 'signed-out') forgetKeptDelete(owner, transaction.id);
         release();
         settle(result);
       },
@@ -325,6 +342,9 @@ export class PendingDeleteService {
    * until the reload it asks for, and a write sent then would go out under
    * the session that replaced it and be refused. The record stays for that
    * account's next signed-in start.
+   *
+   * A delete that rejects with DeleteLandedError is made: only its budget
+   * recalculation is owed, which its record is kept for.
    */
   private finish(record: Pending): void {
     this.pending = null;
@@ -340,6 +360,11 @@ export class PendingDeleteService {
     const running = this.transactions.deleteTransaction(record.id).then(
       () => record.settle('deleted'),
       error => {
+        if (error instanceof DeleteLandedError) {
+          console.warn('[PendingDelete] Deleted, with its budget recalculation left for the next start:', error);
+          record.settle('deleted', true);
+          return;
+        }
         console.error('[PendingDelete] Delete failed:', error);
         record.settle('failed');
         this.failed.push({ owner: record.owner, name: record.name });

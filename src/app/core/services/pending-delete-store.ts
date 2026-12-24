@@ -1,12 +1,14 @@
 /**
  * The deletes this device has confirmed and not yet seen settle, per account.
  * PendingDeleteService keeps a row here the moment its delete is confirmed
- * and forgets it once the delete is taken back, made, or has failed (its row
- * is back on screen then). A delete that met nobody signed in, or was still
- * running when its page went, stays, so that account's next signed-in start
- * on this device can finish it: a page closed, or an app swiped away, inside
- * the Undo window loses the timer and the chain that sweeps the receipts and
- * recalculates the budget, never the record.
+ * and forgets it once the delete is taken back, made in full, or has failed
+ * (its row is back on screen then). A delete that met nobody signed in, or
+ * was still running when its page went, stays, so that account's next
+ * signed-in start on this device can finish it: a page closed, or an app
+ * swiped away, inside the Undo window loses the timer and the chain that
+ * sweeps the receipts and recalculates the budget, never the record. A delete
+ * whose commit landed and whose budget recalculation then failed stays too,
+ * marked `landed`: a recalculation still owed, never a delete to make again.
  *
  * Each record holds what that finish needs once the row itself is gone: the
  * row's id, the receipt slots that held an image, its type and its category.
@@ -17,7 +19,8 @@
  * full storage can lose it. Every access is caught; what cannot be read is
  * read as nothing kept, and a write that is refused keeps nothing, so no
  * storage can stop a delete. A record of another shape, from an older or a
- * newer build, is left out of a read and goes at the next write.
+ * newer build, is left out of a read and goes at the next write; a `landed`
+ * mark that is anything but true is dropped, and its record read without one.
  */
 
 import { InjectionToken } from '@angular/core';
@@ -30,6 +33,12 @@ export interface KeptDelete {
   readonly slots: readonly number[];
   readonly type: TransactionType;
   readonly categoryId: string;
+  /**
+   * Set once the delete's commit has landed with its budget recalculation
+   * still owed. Such a record never asks for a delete: a row of its id that
+   * stands again, as a restored backup leaves it, is another row to keep.
+   */
+  readonly landed?: true;
 }
 
 export function keptDeletesKey(uid: string): string {
@@ -105,7 +114,13 @@ function isKept(value: unknown): value is KeptDelete {
 export function readKeptDeletes(uid: string): KeptDelete[] {
   const stored = readJson(keptDeletesKey(uid));
   if (!Array.isArray(stored)) return [];
-  return stored.filter(isKept).map(({ id, slots, type, categoryId }) => ({ id, slots, type, categoryId }));
+  return stored.filter(isKept).map(({ id, slots, type, categoryId, landed }) => ({
+    id,
+    slots,
+    type,
+    categoryId,
+    ...(landed === true ? { landed } : {})
+  }));
 }
 
 function writeKept(uid: string, kept: readonly KeptDelete[]): void {
@@ -122,6 +137,16 @@ export function keepDelete(uid: string, transaction: Transaction): void {
     categoryId: transaction.categoryId
   });
   writeKept(uid, kept);
+}
+
+/**
+ * Marks the row's kept delete as landed, its budget recalculation still
+ * owed, in its place in the list; a row not kept is ignored.
+ */
+export function markKeptDeleteLanded(uid: string, id: string): void {
+  const kept = readKeptDeletes(uid);
+  if (!kept.some(record => record.id === id)) return;
+  writeKept(uid, kept.map(record => (record.id === id ? { ...record, landed: true } : record)));
 }
 
 /** Forgets the row's kept delete; a row not kept is ignored. */
