@@ -33,6 +33,12 @@ export interface FitTextTarget {
  * an open page. That last one resizes the text and leaves a column sized in px
  * as wide as it was, so neither of the others sees it. A change of the
  * browser's own default font size writes no style there and is not seen.
+ *
+ * Registering reads no style and no layout. It runs inside the page's first
+ * change detection, where a read would force a style pass over a document
+ * that may not carry its theme class yet, and every colour the class then
+ * changes would start its transition. So the root's font size, which the
+ * third wake compares with, is first read by the first pass.
  */
 @Injectable({ providedIn: 'root' })
 export class FitTextRegistry implements OnDestroy {
@@ -46,7 +52,7 @@ export class FitTextRegistry implements OnDestroy {
 
   private resize?: ResizeObserver;
   private rootStyle?: MutationObserver;
-  /** The root's computed font size when it was last read. */
+  /** The root's computed font size when it was last read; empty until the first pass reads it. */
   private rootFontSize = '';
   private frame = 0;
 
@@ -122,11 +128,16 @@ export class FitTextRegistry implements OnDestroy {
    * first, measuring every target second, and applying third costs the
    * browser one layout for the whole batch. Doing clear/measure/apply per
    * element would force a synchronous layout per element instead.
+   *
+   * The first pass takes the root's font size too. A later one leaves it to
+   * the root's observer: taking a size that observer has not yet compared
+   * would hide the change from every target outside this batch.
    */
   flush(): void {
     if (this.dirty.size === 0) return;
     const batch = [...this.dirty];
     this.dirty.clear();
+    this.rootFontSize ||= getComputedStyle(document.documentElement).fontSize;
 
     for (const target of batch) target.clearOverride();
     const ratios = batch.map((target) => target.overflowRatio());
@@ -164,13 +175,18 @@ export class FitTextRegistry implements OnDestroy {
    * every target when the root's computed font size has moved. Other code
    * writes custom properties there on every viewport event, so a write that
    * leaves the font size alone marks nothing.
+   *
+   * It reads nothing when it is set up, since a page is being rendered then.
+   * The size to compare with is taken by the first pass (flush), and a write
+   * before that marks nothing: every target still waits for that pass, which
+   * measures it at the size of the moment.
    */
   private watchRootFontSize(): void {
     if (this.rootStyle) return;
     const root = document.documentElement;
-    this.rootFontSize = getComputedStyle(root).fontSize;
     this.zone.runOutsideAngular(() => {
       this.rootStyle = new MutationObserver(() => {
+        if (!this.rootFontSize) return;
         const size = getComputedStyle(root).fontSize;
         if (size === this.rootFontSize) return;
         this.rootFontSize = size;

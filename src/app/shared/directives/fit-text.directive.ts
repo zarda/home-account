@@ -42,12 +42,12 @@ export class FitTextDirective implements FitTextTarget, AfterViewInit, OnDestroy
 
   /**
    * Measures nothing itself: every measurement of a value happens in the
-   * registry's batched pass, so a list of fifty of these forces no fifty separate layouts during
-   * change detection. The registry watches the parent's width and the root
-   * font size, and this the text, which a converted amount changes once the
-   * exchange rates load and no resize observer sees, for childList and
-   * characterData only: a font-size write is an attribute change, so it never
-   * wakes this.
+   * registry's batched pass, so a list of fifty of these forces no fifty
+   * separate layouts during change detection. The registry watches the
+   * parent's width and the root font size, and this the text, which a
+   * converted amount changes once the exchange rates load and no resize
+   * observer sees, for childList and characterData only: a font-size write is
+   * an attribute change, so it never wakes this.
    */
   ngAfterViewInit(): void {
     this.zone.runOutsideAngular(() => {
