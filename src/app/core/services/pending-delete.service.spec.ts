@@ -4,7 +4,7 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { PendingDeleteOutcome, PendingDeleteService, SIGN_OUT_WAIT_MS, UNDO_WINDOW_MS } from './pending-delete.service';
 import { NotificationService } from './notification.service';
-import { TransactionService } from './transaction.service';
+import { DeleteLandedError, TransactionService } from './transaction.service';
 import { AuthService } from './auth.service';
 import { AnnouncerService } from './announcer.service';
 import { TranslationService } from './translation.service';
@@ -894,6 +894,31 @@ describe('PendingDeleteService', () => {
     await expectAsync(service.flush()).toBeResolved();
   });
 
+  it('settles a delete whose commit landed as deleted when its budget step fails, keeps its record marked landed, tells nobody and logs why', async () => {
+    const consoleError = spyOn(console, 'error');
+    const warn = spyOn(console, 'warn');
+    const landedError = new DeleteLandedError('txn-coffee', { cause: new Error('unavailable') });
+    deleteTransaction.and.rejectWith(landedError);
+    const { outcome } = deferred();
+    await settle();
+    expect(locks.held()).withContext('its lock, while it waits').toEqual(['pending-delete:user-1:txn-coffee']);
+
+    jasmine.clock().tick(UNDO_WINDOW_MS);
+
+    await expectAsync(outcome).toBeResolvedTo('deleted');
+    await settle();
+    expect(readKeptDeletes('user-1')).withContext('the budget still owed, never an instruction to delete').toEqual([
+      { id: 'txn-coffee', slots: [], type: coffee.type, categoryId: coffee.categoryId, landed: true }
+    ]);
+    expect(service.holds('txn-coffee')).withContext('left to the next arrival').toBeFalse();
+    expect(locks.held()).withContext('its lock, let go').toEqual([]);
+    expect(notificationError).not.toHaveBeenCalled();
+    expect(announce).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledOnceWith(jasmine.stringMatching(/^\[PendingDelete\]/), landedError);
+    expect(consoleError).withContext('not told as a failed delete').not.toHaveBeenCalled();
+    await expectAsync(service.flush()).toBeResolved();
+  });
+
   describe('before a sign-out', () => {
     it('makes the waiting delete real and waits for it to settle', async () => {
       let finish!: () => void;
@@ -1052,11 +1077,18 @@ describe('PendingDeleteService', () => {
       await expectAsync(failed.outcome).toBeResolvedTo('failed');
       expect(kept()).withContext('failed, its row back on screen').toEqual([]);
 
+      spyOn(console, 'warn');
+      deleteTransaction.and.rejectWith(new DeleteLandedError('txn-jam', { cause: new Error('unavailable') }));
+      const owed = deferred(createTransaction({ id: 'txn-jam', description: 'Jam' }));
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+      await expectAsync(owed.outcome).toBeResolvedTo('deleted');
+      expect(kept()).withContext('made, its budget still owed').toEqual(['txn-jam']);
+
       const signedOut = deferred(createTransaction({ id: 'txn-bread', description: 'Bread' }));
       userId.set(null);
       await service.flush();
       await expectAsync(signedOut.outcome).toBeResolvedTo('signed-out');
-      expect(kept()).withContext('signed out, for that account\'s next start').toEqual(['txn-bread']);
+      expect(kept()).withContext('signed out, for that account\'s next start').toEqual(['txn-jam', 'txn-bread']);
     });
 
     it('keeps a delete still running at sign-out for that account\'s next start', async () => {

@@ -16,7 +16,8 @@ import { MatDialog, MatDialogState, type MatDialogRef } from '@angular/material/
 import { Timestamp } from '@angular/fire/firestore';
 import { of, Subject, BehaviorSubject, EMPTY, firstValueFrom } from 'rxjs';
 import { TransactionsComponent } from './transactions.component';
-import { TransactionService, TransactionMutation } from '../../core/services/transaction.service';
+import { DeleteLandedError, TransactionService, TransactionMutation } from '../../core/services/transaction.service';
+import { clearKeptDeletes, readKeptDeletes } from '../../core/services/pending-delete-store';
 import { CountBasis, TransactionWindowService, WindowLoadError } from '../../core/services/transaction-window.service';
 import { PeriodTotalsService, PeriodTotalsStatus } from '../../core/services/period-totals.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -1577,6 +1578,8 @@ describe('TransactionsComponent', () => {
       land(started(), total, filters);
     }
 
+    afterEach(() => clearKeptDeletes('user-1'));
+
     beforeEach(() => {
       list = jasmine.createSpyObj('list', ['deleteFailed', 'deleteUndone']);
       reads = 0;
@@ -1850,6 +1853,44 @@ describe('TransactionsComponent', () => {
       expect(notifications.error).toHaveBeenCalledOnceWith('transactions.deleteFailed');
       expect(console.error).toHaveBeenCalled();
       expect(list.deleteFailed).withContext('the list, told the delete failed').toHaveBeenCalledOnceWith('rent');
+      expect(list.deleteUndone).not.toHaveBeenCalled();
+    }));
+
+    it('stays gone when its commit landed and only its budget step failed, with no error notice, until the count its mutation starts lands', fakeAsync(() => {
+      const warn = spyOn(console, 'warn');
+      transactionService.deleteTransaction.and.callFake((id: string) => {
+        emitMutation({ kind: 'delete', id });
+        return Promise.reject(new DeleteLandedError(id, { cause: new Error('unavailable') }));
+      });
+      let read = 0;
+      windowSource.refresh.and.callFake(() => {
+        read = started();
+        return Promise.resolve();
+      });
+      void component.onDeleteTransaction(rent, list);
+
+      tick(UNDO_WINDOW_MS);
+      flushMicrotasks();
+
+      expect(listed()).toEqual(['coffee', 'tea']);
+      expect(component.transactionCount()).withContext('the count read before it, less the row').toBe('2');
+      expect([...periodTotals.exclude()]).withContext('the rows the totals leave out').toEqual(['rent']);
+
+      fixture.detectChanges();
+      tick();
+      expect(read).withContext('the count read its mutation starts').toBeGreaterThan(0);
+      expect([...periodTotals.exclude()]).withContext('while that read is out').toEqual(['rent']);
+
+      land(read, 2);
+      load([coffee, tea]);
+      expect(listed()).toEqual(['coffee', 'tea']);
+      expect(component.transactionCount()).toBe('2');
+      expect(periodTotals.exclude().size).withContext('let go of once that read has landed').toBe(0);
+
+      expect(warn).toHaveBeenCalled();
+      expect(readKeptDeletes('user-1')).withContext('its budget, owed on the device').toEqual([jasmine.objectContaining({ id: 'rent', landed: true })]);
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(list.deleteFailed).withContext('the list keeps focus where a made delete leaves it').not.toHaveBeenCalled();
       expect(list.deleteUndone).not.toHaveBeenCalled();
     }));
 

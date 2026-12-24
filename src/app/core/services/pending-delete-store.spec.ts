@@ -5,6 +5,7 @@ import {
   keepDelete,
   keptDeletesKey,
   lockManagerFactory,
+  markKeptDeleteLanded,
   pendingDeleteLockName,
   readKeptDeletes
 } from './pending-delete-store';
@@ -88,6 +89,32 @@ describe('pending delete store', () => {
     expect(readKeptDeletes(UID)).toEqual([{ id: 'txn-salary', slots: [], type: 'income', categoryId: 'pay' }]);
   });
 
+  it('marks the row named as landed, through a write and a read and the next delete kept, and leaves the rest as they were', () => {
+    keepDelete(UID, coffee);
+    keepDelete(UID, salary);
+
+    markKeptDeleteLanded(UID, 'txn-coffee');
+    markKeptDeleteLanded(UID, 'txn-never-kept');
+    keepDelete(UID, createTransaction({ id: 'txn-tea', type: 'expense', categoryId: 'food' }));
+
+    const records: KeptDelete[] = [
+      { id: 'txn-coffee', slots: [0, 2], type: 'expense', categoryId: 'food', landed: true },
+      { id: 'txn-salary', slots: [], type: 'income', categoryId: 'pay' },
+      { id: 'txn-tea', slots: [], type: 'expense', categoryId: 'food' }
+    ];
+    expect(readKeptDeletes(UID)).toEqual(records);
+    expect(JSON.parse(localStorage.getItem(keptDeletesKey(UID)) ?? 'null')).withContext('on the device itself').toEqual(records);
+  });
+
+  it('keeps a delete confirmed again without the mark of the one before', () => {
+    keepDelete(UID, coffee);
+    markKeptDeleteLanded(UID, 'txn-coffee');
+
+    keepDelete(UID, coffee);
+
+    expect(readKeptDeletes(UID)).toEqual([{ id: 'txn-coffee', slots: [0, 2], type: 'expense', categoryId: 'food' }]);
+  });
+
   it('removes the stored entry once nothing is left in it', () => {
     keepDelete(UID, coffee);
     forgetKeptDelete(UID, 'txn-coffee');
@@ -134,6 +161,19 @@ describe('pending delete store', () => {
       ]));
 
       expect(readKeptDeletes(UID)).toEqual([{ id: 'txn-coffee', slots: [0, 2], type: 'expense', categoryId: 'food' }]);
+    });
+
+    it('drops a landed mark it did not write and keeps the record, as one without a mark', () => {
+      for (const landed of [false, 'true', 1, null, {}]) {
+        localStorage.setItem(keptDeletesKey(UID), JSON.stringify([
+          { id: 'txn-coffee', slots: [0], type: 'expense', categoryId: 'food', landed }
+        ]));
+
+        const [record] = readKeptDeletes(UID);
+
+        expect(record).withContext(JSON.stringify(landed)).toEqual({ id: 'txn-coffee', slots: [0], type: 'expense', categoryId: 'food' });
+        expect('landed' in record).withContext(JSON.stringify(landed)).toBeFalse();
+      }
     });
 
     it('writes over what it could not read when it keeps the next delete', () => {
