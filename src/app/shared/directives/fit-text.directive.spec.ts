@@ -272,3 +272,98 @@ describe('appFitText', () => {
     });
   });
 });
+
+describe('appFitText, before its registry has measured anything', () => {
+  const root = document.documentElement;
+  let foundStyle: string | null;
+  let host: HTMLElement;
+  let fixture: ComponentFixture<FitTextProbeComponent>;
+  let registry: FitTextRegistry;
+
+  beforeEach(async () => {
+    foundStyle = root.getAttribute('style');
+    root.style.removeProperty('--app-font-scale');
+    await TestBed.configureTestingModule({ imports: [FitTextProbeComponent] }).compileComponents();
+    fixture = TestBed.createComponent(FitTextProbeComponent);
+    host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    registry = TestBed.inject(FitTextRegistry);
+  });
+
+  afterEach(() => {
+    host.remove();
+    if (foundStyle === null) root.removeAttribute('style');
+    else root.setAttribute('style', foundStyle);
+  });
+
+  function rooted(): HTMLElement {
+    return host.querySelector('.rooted') as HTMLElement;
+  }
+
+  /**
+   * Cuts the column to a little over the figure's own width at the default
+   * root size, so in any font it fits there and does not at 1.3.
+   */
+  function cutColumnToFigure(): void {
+    const range = document.createRange();
+    range.selectNodeContents(rooted());
+    const box = host.querySelector('.rooted-box') as HTMLElement;
+    box.style.width = `${Math.ceil(range.getBoundingClientRect().width * 1.05)}px`;
+  }
+
+  /** Long enough for a resize-observer callback and the frame it schedules. */
+  function settle(): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, 150));
+  }
+
+  /**
+   * Sets the text size on the root and waits until the root's observers have
+   * heard of it: this one is the newest, so it is told last. No frame runs
+   * meanwhile, so no pass does.
+   */
+  function setRootScale(scale: string): Promise<void> {
+    return new Promise((resolve) => {
+      const heard = new MutationObserver(() => {
+        heard.disconnect();
+        resolve();
+      });
+      heard.observe(root, { attributes: true, attributeFilter: ['style'] });
+      root.style.setProperty('--app-font-scale', scale);
+    });
+  }
+
+  function expectFittedAtLargerSize(): void {
+    const value = rooted();
+    expect(value.style.fontSize).withContext('shrunk to its column').not.toBe('');
+    expect(value.scrollWidth).withContext('inside its column').toBeLessThanOrEqual(value.clientWidth + 1);
+  }
+
+  it('reads no computed style while its page is first rendered, and still follows a text size that changes after', async () => {
+    const computed = spyOn(window, 'getComputedStyle').and.callThrough();
+    fixture.detectChanges();
+    expect(rooted()).withContext('the figure, rendered').not.toBeNull();
+    expect(computed).not.toHaveBeenCalled();
+
+    cutColumnToFigure();
+    registry.flush();
+    await settle();
+    expect(rooted().style.fontSize).withContext('it fits at the default root size').toBe('');
+
+    root.style.setProperty('--app-font-scale', '1.3');
+    await settle();
+
+    expectFittedAtLargerSize();
+  });
+
+  it('fits a value to the text size set before its first pass, and asks for no other pass on its account', async () => {
+    fixture.detectChanges();
+    cutColumnToFigure();
+    const markDirty = spyOn(registry, 'markDirty').and.callThrough();
+
+    await setRootScale('1.3');
+    expect(markDirty).withContext('every value still waits for the first pass').not.toHaveBeenCalled();
+    registry.flush();
+
+    expectFittedAtLargerSize();
+  });
+});
