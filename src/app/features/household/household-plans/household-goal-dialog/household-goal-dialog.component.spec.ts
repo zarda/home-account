@@ -11,6 +11,8 @@ import { HouseholdGoalInput } from '../../../../core/services/household-plans.se
 import { NotificationService } from '../../../../core/services/notification.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import {
+  BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyControl,
   catalogTranslationStub,
   createTranslationStub,
   expectPainted,
@@ -352,6 +354,21 @@ describe('HouseholdGoalDialogComponent', () => {
       expect(audit.violations).toEqual([]);
     });
   }
+
+  it('says Create is busy while it saves, its spinner taking no focus', async () => {
+    const dialog = await openPlanDialog(HouseholdGoalDialogComponent, { currency: 'USD', save }, {});
+    try {
+      const button = dialog.container.querySelector('.plan-dialog-save');
+      expect(button?.getAttribute('aria-busy')).withContext('at rest').not.toBe('true');
+
+      dialog.ref.componentInstance.saving.set(true);
+      TestBed.tick();
+
+      await expectBusyControl(button, 'household.planForm.create', 'the Create button');
+    } finally {
+      dialog.close();
+    }
+  }, BUSY_CONTROL_TIMEOUT_MS);
 
   it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
     await readDialogActions(HouseholdGoalDialogComponent, { data: { currency: 'USD', save } }, container => {

@@ -13,6 +13,8 @@ import { LocaleFormatService } from '../../../core/services/locale-format.servic
 import { Transaction, Category } from '../../../models';
 import { dayKey } from '../../../core/utils/transaction-date.utils';
 import {
+  BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyControl,
   accessibleDescription,
   accessibleName,
   atExtraLarge,
@@ -410,6 +412,15 @@ describe('ExportDialogComponent', () => {
       expect(label.firstElementChild).toBe(spinner);
       expect(label.textContent?.trim()).toBe('reports.exporting');
     });
+
+    it('says it is busy while it exports, its spinner taking no focus', async () => {
+      expect(exportButton().getAttribute('aria-busy')).withContext('at rest').not.toBe('true');
+
+      component.isExporting.set(true);
+      fixture.detectChanges();
+
+      await expectBusyControl(exportButton(), 'reports.exporting', 'the Export button');
+    }, BUSY_CONTROL_TIMEOUT_MS);
   });
 
   describe('cancel', () => {

@@ -22,6 +22,8 @@ import { ProcessingResult } from '../../../core/services/ai-strategy.service';
 import { NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
 import { DuplicateDetectionService } from '../../../core/services/duplicate-detection.service';
 import {
+  BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyControl,
   accessibleName,
   catalogTranslator,
   channels,
@@ -713,6 +715,18 @@ describe('CameraCaptureComponent processing overlay', () => {
     expect(processButton().getAttribute('aria-busy')).not.toBe('true');
     expect(processButton().hasAttribute('aria-label')).toBeFalse();
   });
+
+  it('says the process button is busy while it reads the photo, its spinner taking no focus', async () => {
+    const processButton = () =>
+      (fixture.nativeElement as HTMLElement).querySelectorAll('mat-dialog-actions button')[1];
+    fixture.detectChanges();
+    expect(processButton().getAttribute('aria-busy')).withContext('at rest').not.toBe('true');
+
+    component.isProcessing.set(true);
+    fixture.detectChanges();
+
+    await expectBusyControl(processButton(), 'import.processWithAI', 'the process button');
+  }, BUSY_CONTROL_TIMEOUT_MS);
 
   function installHintOnIPhone(standalone: boolean): HTMLElement | null {
     const pwaService = TestBed.inject(PwaService) as jasmine.SpyObj<PwaService>;

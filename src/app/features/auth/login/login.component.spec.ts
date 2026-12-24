@@ -19,9 +19,11 @@ import {
 import { withAppCascade } from '../../../core/services/testing/app-cascade';
 import {
   AUDIT_SCHEMES,
+  BUSY_CONTROL_TIMEOUT_MS,
   CATALOGS,
   catalogTranslator,
   consoleLines,
+  expectBusyControl,
   expectContrastScored,
   expectPageHeadingsInOrder,
   provideNoMotion,
@@ -212,6 +214,16 @@ describe('LoginComponent', () => {
       expect(errorDiv.textContent).toContain('Sign-in was cancelled');
     });
   });
+
+  it('says the sign-in button is busy while it signs in, its spinner taking no focus', async () => {
+    const button = (fixture.nativeElement as HTMLElement).querySelector('.google-btn') as HTMLElement;
+    expect(button.getAttribute('aria-busy')).withContext('at rest').not.toBe('true');
+
+    component.isLoading.set(true);
+    fixture.detectChanges();
+
+    await expectBusyControl(button, 'app.loading', 'the sign-in button');
+  }, BUSY_CONTROL_TIMEOUT_MS);
 
   describe("a failed sign-in's words, which a screen reader hears as they come (real template)", () => {
     const host = () => fixture.nativeElement as HTMLElement;
@@ -532,27 +544,38 @@ describe('LoginComponent', () => {
   });
 
   describe('its axe pass (real template)', () => {
-    /** Room for the case's four axe passes (two states in two schemes) on a loaded runner, where jasmine's five seconds ran out. */
-    const FOUR_AXE_PASSES_TIMEOUT_MS = 20000;
+    /** Room for the case's six axe passes (three states in two schemes) on a loaded runner, where jasmine's five seconds ran out. */
+    const SIX_AXE_PASSES_TIMEOUT_MS = 30000;
+    const REST_WORDS = '.google-btn .btn-content span';
 
     it("passes axe's wcag2a and wcag2aa rules in both schemes", async () => {
       const host = fixture.nativeElement as HTMLElement;
-      const states: readonly (readonly [state: string, drawn: string, enter: () => void, leave: () => void])[] = [
-        ['at rest', '.google-btn .btn-content', () => undefined, () => undefined],
+      const states: readonly (readonly [state: string, drawn: string, wordsAt: string, enter: () => void, leave: () => void])[] = [
+        ['at rest', '.google-btn .btn-content', REST_WORDS, () => undefined, () => undefined],
         [
           'with its error shown',
           '.error-message',
+          REST_WORDS,
           () => component.error.set(mockTranslationService.t('auth.signInFailed')),
           () => component.error.set(null),
         ],
+        [
+          'while signing in',
+          '.google-btn mat-spinner',
+          '.google-btn mat-spinner + span',
+          () => component.isLoading.set(true),
+          () => component.isLoading.set(false),
+        ],
       ];
 
-      for (const [state, drawn, enter, leave] of states) {
+      for (const [state, drawn, wordsAt, enter, leave] of states) {
         enter();
         fixture.detectChanges();
         try {
           expect(host.querySelector(drawn)).withContext(`the sign-in page ${state} draws ${drawn}`).not.toBeNull();
-          const words = host.querySelector('.google-btn .btn-content span');
+          const words = host.querySelector(wordsAt);
+          const disabled = host.querySelector<HTMLButtonElement>('.google-btn')?.disabled;
+          expect(disabled).withContext(`the sign-in button disabled, ${state}: axe scores no contrast on a disabled button`).toBe(component.isLoading());
           expect(words).withContext(`the sign-in button's words, ${state}`).not.toBeNull();
           for (const scheme of AUDIT_SCHEMES) {
             await withTheme(scheme, async () => {
@@ -563,7 +586,7 @@ describe('LoginComponent', () => {
               expect(summarizeViolations(results))
                 .withContext(`axe-core (wcag2a, wcag2aa) violations on the sign-in page ${state} in the ${scheme} scheme; the card's words are left incomplete over the gradient (bgGradient) and held per stop under 'colours'`)
                 .toEqual([]);
-              if (words) {
+              if (words && !disabled) {
                 await expectContrastScored(words, `the sign-in button's words, on its own opaque fill, ${state} in the ${scheme} scheme`);
               }
             });
@@ -573,7 +596,7 @@ describe('LoginComponent', () => {
           fixture.detectChanges();
         }
       }
-    }, FOUR_AXE_PASSES_TIMEOUT_MS);
+    }, SIX_AXE_PASSES_TIMEOUT_MS);
   });
 
   describe('its edge (real template)', () => {

@@ -10,6 +10,8 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import {
+  BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyControl,
   accessibleName,
   atExtraLarge,
   catalogTranslationStub,
@@ -166,6 +168,15 @@ describe('FeedbackDialogComponent', () => {
       expect(label.firstElementChild).toBe(spinner);
       expect(label.textContent?.trim()).toBe('about.feedback.sending');
     });
+
+    it('says it is busy while it sends, its spinner taking no focus', async () => {
+      expect(send().getAttribute('aria-busy')).withContext('at rest').not.toBe('true');
+
+      component.isSubmitting.set(true);
+      fixture.detectChanges();
+
+      await expectBusyControl(send(), 'about.feedback.sending', 'the Send button');
+    }, BUSY_CONTROL_TIMEOUT_MS);
   });
 });
 

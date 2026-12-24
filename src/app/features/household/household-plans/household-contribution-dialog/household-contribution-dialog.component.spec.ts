@@ -10,6 +10,8 @@ import { HouseholdError } from '../../../../core/services/household.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import {
+  BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyControl,
   catalogTranslationStub,
   createTranslationStub,
   paintedVerdict,
@@ -238,6 +240,21 @@ describe('HouseholdContributionDialogComponent', () => {
       expect(audit.violations).toEqual([]);
     });
   }
+
+  it('says Add is busy while it saves, its spinner taking no focus', async () => {
+    const dialog = await openPlanDialog(HouseholdContributionDialogComponent, { goalName: 'Holiday', currency: 'EUR', save }, {});
+    try {
+      const button = dialog.container.querySelector('.plan-dialog-save');
+      expect(button?.getAttribute('aria-busy')).withContext('at rest').not.toBe('true');
+
+      dialog.ref.componentInstance.saving.set(true);
+      TestBed.tick();
+
+      await expectBusyControl(button, 'household.planForm.addContribution', 'the Add button');
+    } finally {
+      dialog.close();
+    }
+  }, BUSY_CONTROL_TIMEOUT_MS);
 
   it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
     await readDialogActions(HouseholdContributionDialogComponent, { data: { goalName: 'Holiday', currency: 'EUR', save } }, container => {

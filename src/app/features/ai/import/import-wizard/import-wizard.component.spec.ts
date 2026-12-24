@@ -27,6 +27,8 @@ import { ReceiptAttempt, ReceiptAttemptService } from '../../../../core/services
 import { CurrencyService } from '../../../../core/services/currency.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import {
+  BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyControl,
   AUDIT_SCHEMES,
   MockAuthService,
   channels,
@@ -4444,6 +4446,20 @@ describe('ImportWizardComponent', () => {
         }
       });
     }
+
+    it('says Import is busy while it imports, its spinner taking no focus', async () => {
+      const importButton = () => (realFixture.nativeElement as HTMLElement).querySelector('.import-button');
+      const stepper = realFixture.componentInstance.stepper;
+      stepper.linear = false;
+      stepper.selectedIndex = 3;
+      realFixture.detectChanges();
+      expect(importButton()?.getAttribute('aria-busy')).withContext('at rest').not.toBe('true');
+
+      realFixture.componentInstance.isImporting.set(true);
+      realFixture.detectChanges();
+
+      await expectBusyControl(importButton(), 'import.confirmImport', 'the Import button');
+    }, BUSY_CONTROL_TIMEOUT_MS);
 
     it("leaves the shell's scroller where it is when a reader changes step", () => {
       const scroller = document.createElement('div');

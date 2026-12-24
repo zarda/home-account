@@ -60,6 +60,7 @@ import { MAX_RECEIPTS_PER_TRANSACTION } from '../../../core/services/storage.ser
 import { Transaction, Category, Goal, User } from '../../../models';
 import {
   AUDIT_SCHEMES,
+  BUSY_CONTROL_TIMEOUT_MS,
   type ActionRowLook,
   actionRowLook,
   FakeNotice,
@@ -79,6 +80,7 @@ import {
   eachOptionState,
   echoKey,
   echoTranslation,
+  expectBusyControl,
   expectGlyphInIconSlot,
   expectGlyphSquare,
   expectIconCentred,
@@ -3963,6 +3965,45 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     const locate = el().querySelector('button[aria-label="transactions.useMyLocation"]') as HTMLElement;
     expect(locate.querySelector('mat-spinner')?.getAttribute('aria-hidden')).toBe('true');
   });
+
+  it('says the submit is busy while it saves, its spinner taking no focus', async () => {
+    render();
+    expect(submit().getAttribute('aria-busy')).withContext('at rest').not.toBe('true');
+
+    component.isSubmitting.set(true);
+    fixture.detectChanges();
+
+    await expectBusyControl(submit(), 'common.saving', 'the submit');
+  }, BUSY_CONTROL_TIMEOUT_MS);
+
+  it('says the locate button is busy while it finds the position, its spinner taking no focus', async () => {
+    render();
+    const locate = el().querySelector('button[aria-label="transactions.useMyLocation"]') as HTMLElement;
+    expect(locate.getAttribute('aria-busy')).withContext('at rest').not.toBe('true');
+
+    component.isLocating.set(true);
+    fixture.detectChanges();
+
+    await expectBusyControl(locate, 'transactions.useMyLocation', 'the locate button');
+  }, BUSY_CONTROL_TIMEOUT_MS);
+
+  it('says a stored receipt is busy while it becomes a note, and that one alone, its spinner taking no focus', async () => {
+    render({ mode: 'edit', transaction: createTransaction({ description: 'Coffee' }) });
+    component.storedReceipts.set([{ url: ONE_PIXEL, slot: 2 }, { url: ONE_PIXEL, slot: 5 }]);
+    fixture.detectChanges();
+    const [first, second] = Array.from(el().querySelectorAll<HTMLElement>('button.receipt-preview'));
+    expect(second.getAttribute('aria-busy')).withContext('at rest').not.toBe('true');
+
+    component.busyStoredSlot.set(5);
+    fixture.detectChanges();
+
+    await expectBusyControl(
+      second,
+      'receiptImages.imageNumber:{"index":2,"total":2} receiptImages.converting receiptImages.converting',
+      'the receipt being converted'
+    );
+    expect(first.getAttribute('aria-busy')).withContext('the other receipt').not.toBe('true');
+  }, BUSY_CONTROL_TIMEOUT_MS);
 
   describe('a save that waits for a connection', () => {
     const WAITING = 'Saving… waiting for a connection';

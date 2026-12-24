@@ -19,6 +19,8 @@ import { ThemeService } from '../../../core/services/theme.service';
 import { Budget, Category, DEFAULT_FONT_SCALE, FONT_SCALES, User } from '../../../models';
 import { Subject, of } from 'rxjs';
 import {
+  BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyControl,
   AUDIT_SCHEMES,
   GLYPH_PROBE_COLOURS,
   type Translator,
@@ -998,6 +1000,19 @@ describe('BudgetFormComponent', () => {
           .toBe(40);
       });
     }
+
+    it('says it is busy while it saves, its spinner taking no focus', async () => {
+      fixture = TestBed.createComponent(BudgetFormComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      const save = (fixture.nativeElement as HTMLElement).querySelector('mat-dialog-actions button[type="submit"]');
+      expect(save?.getAttribute('aria-busy')).withContext('at rest').not.toBe('true');
+
+      component.isSubmitting.set(true);
+      fixture.detectChanges();
+
+      await expectBusyControl(save, 'common.saving', 'the Save button');
+    }, BUSY_CONTROL_TIMEOUT_MS);
   });
 
   describe('a save that waits for a connection (real template)', () => {

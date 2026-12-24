@@ -17,6 +17,8 @@ import { AnnouncerService } from '../../../core/services/announcer.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import {
+  BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyControl,
   accessibleName,
   catalogTranslator,
   channels,
@@ -714,6 +716,28 @@ describe('AiSettingsPageComponent', () => {
         expect(button.getAttribute('aria-label')).withContext(`${flag} idle`).toBe(name);
       }
     });
+
+    it("says each card's test button is busy while its key is tested, its spinner taking no focus", async () => {
+      const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('.provider-card:not(.openrouter-card)');
+      const translation = TestBed.inject(TranslationService);
+      spyOn(translation, 't').and.callFake(catalogTranslator('en'));
+      translation.translationsVersion.update(version => version + 1);
+      fixture.detectChanges();
+
+      for (const [index, flag, name] of [
+        [0, 'isTestingGemini', 'Test Key for Gemini'],
+        [1, 'isTestingOpenai', 'Test Key for OpenAI'],
+        [2, 'isTestingClaude', 'Test Key for Claude'],
+      ] as const) {
+        const button = cards[index].querySelector('mat-card-actions button');
+        expect(button?.getAttribute('aria-busy')).withContext(`${name}, at rest`).not.toBe('true');
+
+        component[flag].set(true);
+        fixture.detectChanges();
+
+        await expectBusyControl(button, name, `the ${name} button`);
+      }
+    }, 3 * BUSY_CONTROL_TIMEOUT_MS);
 
     describe('each card names its provider (real template)', () => {
       const PROVIDERS = ['Gemini', 'OpenAI', 'Claude'];
