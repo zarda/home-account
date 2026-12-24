@@ -11,7 +11,8 @@ describe('FinancialSummaryComponent', () => {
   let mockCurrencyService: jasmine.SpyObj<CurrencyService>;
 
   beforeEach(async () => {
-    mockCurrencyService = jasmine.createSpyObj('CurrencyService', ['formatCurrency']);
+    mockCurrencyService = jasmine.createSpyObj('CurrencyService', ['formatCurrency', 'showsCodeBesideFigure']);
+    mockCurrencyService.showsCodeBesideFigure.and.returnValue(true);
     mockCurrencyService.formatCurrency.and.callFake(
       (amount: number, currency: string) => `${currency} ${amount.toFixed(2)}`,
     );

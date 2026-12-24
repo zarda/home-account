@@ -1,7 +1,7 @@
 <div class="totals">
   <app-stat-card
     [label]="'common.totalIncome' | translate"
-    [labelSuffix]="currency()"
+    [labelSuffix]="codeBesideFigure()"
     [value]="formatAmount(income())"
     icon="trending_up"
     tone="income"
@@ -11,7 +11,7 @@
 
   <app-stat-card
     [label]="'common.totalExpenses' | translate"
-    [labelSuffix]="currency()"
+    [labelSuffix]="codeBesideFigure()"
     [value]="formatAmount(expenses())"
     icon="trending_down"
     tone="expense"
@@ -22,7 +22,7 @@
 
   <app-stat-card
     [label]="'common.netBalance' | translate"
-    [labelSuffix]="currency()"
+    [labelSuffix]="codeBesideFigure()"
     [value]="formatAmount(balance())"
     icon="account_balance_wallet"
     [tone]="balance() >= 0 ? 'positive' : 'negative'"

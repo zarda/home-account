@@ -87,7 +87,10 @@ describe('InsightCardComponent', () => {
         },
         {
           provide: CurrencyService,
-          useValue: { formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}` },
+          useValue: {
+            formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}`,
+            showsCodeBesideFigure: () => true,
+          },
         },
         {
           provide: TranslationService,
@@ -309,7 +312,10 @@ describe('InsightCardComponent, through its own template', () => {
         },
         {
           provide: CurrencyService,
-          useValue: { formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}` },
+          useValue: {
+            formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}`,
+            showsCodeBesideFigure: () => true,
+          },
         },
         { provide: TranslationService, useValue: translation },
         provideNoMotion(),

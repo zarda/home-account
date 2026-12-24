@@ -100,6 +100,7 @@ describe('overflow guard: the reports tab strip', () => {
       getCurrencyInfo: () => ({ code: 'USD', name: 'US Dollar', symbol: '$' }),
       amountInBase: (t: { amount: number; amountInBaseCurrency?: number }) =>
         t.amountInBaseCurrency ?? t.amount,
+      showsCodeBesideFigure: () => true,
     };
 
     const router = jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY });

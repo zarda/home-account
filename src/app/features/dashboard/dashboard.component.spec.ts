@@ -283,7 +283,8 @@ describe('DashboardComponent', () => {
       currentUser: signal<User | null>(createUser({ displayName: 'Ada Lovelace' })),
       updatePreferenceFields: jasmine.createSpy('updatePreferenceFields').and.resolveTo(),
     };
-    currencyService = jasmine.createSpyObj('CurrencyService', ['convert', 'amountInBase']);
+    currencyService = jasmine.createSpyObj('CurrencyService', ['convert', 'amountInBase', 'showsCodeBesideFigure']);
+    currencyService.showsCodeBesideFigure.and.returnValue(true);
     currencyService.convert.and.callFake((amount: number) => amount);
     currencyService.amountInBase.and.callFake(
       (t: { amount: number; amountInBaseCurrency?: number }) => t.amountInBaseCurrency ?? t.amount
@@ -3281,7 +3282,8 @@ describe('DashboardComponent', () => {
     };
 
     beforeEach(async () => {
-      money = jasmine.createSpyObj('CurrencyService', ['convert', 'amountInBase', 'formatCurrency']);
+      money = jasmine.createSpyObj('CurrencyService', ['convert', 'amountInBase', 'formatCurrency', 'showsCodeBesideFigure']);
+      money.showsCodeBesideFigure.and.returnValue(true);
       money.convert.and.callFake((amount: number) => amount);
       money.formatCurrency.and.callFake((amount: number, code: string) => `${code} ${amount}`);
       week = {
@@ -3457,7 +3459,8 @@ describe('DashboardComponent', () => {
     const recapBills = (): HTMLElement | null => page().querySelector<HTMLElement>('app-weekly-recap .recap-bills');
 
     beforeEach(async () => {
-      currencyService = jasmine.createSpyObj('CurrencyService', ['convert', 'amountInBase', 'formatCurrency']);
+      currencyService = jasmine.createSpyObj('CurrencyService', ['convert', 'amountInBase', 'formatCurrency', 'showsCodeBesideFigure']);
+      currencyService.showsCodeBesideFigure.and.returnValue(true);
       currencyService.convert.and.callFake((amount: number) => amount);
       currencyService.formatCurrency.and.callFake((amount: number, code: string) => `${code} ${amount}`);
       setPreferences({});

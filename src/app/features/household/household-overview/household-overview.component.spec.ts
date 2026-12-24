@@ -160,7 +160,8 @@ describe('HouseholdOverviewComponent', () => {
      * Formats as Intl signs, the minus leading before the currency, which is
      * the sign the member lines and the cards pin to their figure.
      */
-    const currency = jasmine.createSpyObj('CurrencyService', ['formatCurrency', 'amountInBase']);
+    const currency = jasmine.createSpyObj('CurrencyService', ['formatCurrency', 'amountInBase', 'showsCodeBesideFigure']);
+    currency.showsCodeBesideFigure.and.returnValue(true);
     currency.formatCurrency.and.callFake(
       (amount: number, code: string) => `${amount < 0 ? '-' : ''}${code} ${Math.abs(amount).toFixed(2)}`
     );
