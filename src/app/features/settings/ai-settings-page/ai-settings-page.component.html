@@ -519,7 +519,7 @@
           <mat-card-actions class="queue-actions">
             <button mat-button
                     (click)="syncQueue()"
-                    [disabled]="pendingQueueCount() === 0 || !isOnline() || queueClosed() || queueSyncing()">
+                    [disabled]="!canSyncNow()">
               <mat-icon>sync</mat-icon>
               {{ 'aiPage.syncNow' | translate }}
             </button>

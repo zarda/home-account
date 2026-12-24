@@ -708,9 +708,23 @@ export class AiSettingsPageComponent implements OnInit {
     }
   }
 
+  /**
+   * Whether Sync Now has something to do: receipts wait, the device is online,
+   * the queue is still this tab's, and no drain is running.
+   */
+  protected canSyncNow(): boolean {
+    return this.pendingQueueCount() > 0 && this.isOnline() && !this.queueClosed() && !this.queueSyncing();
+  }
+
+  /**
+   * Stores the switch. Turned on where Sync Now could run, it runs it: the
+   * connection is already here, so no `online` event is coming to drain the
+   * receipts that waited while it was off.
+   */
   onAutoSyncChange(enabled: boolean): void {
     this.autoSync.set(enabled);
     this.strategyService.updatePreferences({ autoSync: enabled });
+    if (enabled && this.canSyncNow()) void this.syncQueue();
   }
 
   /**

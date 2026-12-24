@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { WritableSignal, signal } from '@angular/core';
+import { WritableSignal, computed, signal } from '@angular/core';
 import { openDB } from 'idb';
 import {
   DB_NAME,
@@ -11,6 +11,7 @@ import {
 } from './offline-queue.service';
 import { PwaService } from './pwa.service';
 import { AuthService } from './auth.service';
+import { AIStrategyService } from './ai-strategy.service';
 
 async function waitFor(pred: () => boolean, timeout = 3000): Promise<void> {
   const start = Date.now();
@@ -31,6 +32,9 @@ describe('OfflineQueueService', () => {
   let service: OfflineQueueService;
   let pwa: jasmine.SpyObj<PwaService>;
   let userId: WritableSignal<string | null>;
+  /** The Auto-sync switch, as the strategy service's preferences carry it. */
+  let autoSync: WritableSignal<boolean>;
+  let strategy: Pick<AIStrategyService, 'preferences'>;
   /**
    * Armed before the service is injected: anything the constructor or the
    * database's open logged would land before `isReady()` answers, so a spy
@@ -43,12 +47,15 @@ describe('OfflineQueueService', () => {
     pwa.isOnline.and.returnValue(true);
 
     userId = signal<string | null>('user-a');
+    autoSync = signal(true);
+    strategy = { preferences: computed(() => ({ autoSync: autoSync() })) };
 
     TestBed.configureTestingModule({
       providers: [
         OfflineQueueService,
         { provide: PwaService, useValue: pwa },
         { provide: AuthService, useValue: { userId } },
+        { provide: AIStrategyService, useValue: strategy },
       ],
     });
     consoleLogSpy = spyOn(console, 'log');
@@ -75,6 +82,7 @@ describe('OfflineQueueService', () => {
         OfflineQueueService,
         { provide: PwaService, useValue: pwa },
         { provide: AuthService, useValue: { userId } },
+        { provide: AIStrategyService, useValue: strategy },
       ],
     });
     const reopened = TestBed.inject(OfflineQueueService);
