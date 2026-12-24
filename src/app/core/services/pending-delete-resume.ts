@@ -123,12 +123,13 @@ export class PendingDeleteResume {
    * only while its account is still the one signed in, so steps a sign-out
    * cut short run again at its next start.
    *
-   * Once the delete is known to have landed, a record left behind is marked
-   * so, whoever is signed in by then, and the next start recalculates, and
-   * deletes and sweeps nothing. A delete made here that leaves its budget owed
-   * marks its record before the failure is passed on; a row found gone marks
-   * it once the kept slots are swept, before the budget step, which can fail;
-   * and a record that came marked is finished as it stands. A page's own newer
+   * Once the delete has landed, or its row reads as gone, which a delete still
+   * queued on this device does too, a record left behind is marked so, whoever
+   * is signed in by then, and the next start recalculates, and deletes and
+   * sweeps nothing. A delete made here that leaves its budget owed marks its
+   * record before the failure is passed on; a row that reads as gone marks it
+   * once the kept slots are swept, before the budget step, which can fail; and
+   * a record that came marked is finished as it stands. A page's own newer
    * record is left as it is.
    */
   private async finishOne(uid: string, id: string): Promise<void> {
