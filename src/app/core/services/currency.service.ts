@@ -300,8 +300,9 @@ export class CurrencyService {
    * wrote, for the reader's language now. It does not where the figure's own
    * symbol already tells the currency apart: where Intl widened the symbol
    * for that language, so it differs from the narrow one (US$ against $), or
-   * where the symbol is the code itself (CHF). Any other symbol keeps the
-   * code beside it: a bare $, and also € and £.
+   * where the symbol is the code itself (CHF), which Intl writes in capitals
+   * however the code was stored. Any other symbol keeps the code beside it: a
+   * bare $, and also € and £.
    *
    * A runtime that refuses `narrowSymbol`, or the code, cannot say which kind
    * of symbol the figure carries, so the code is shown: a currency named twice
@@ -316,7 +317,7 @@ export class CurrencyService {
 
     try {
       const symbol = symbolAs('symbol');
-      return symbol === symbolAs('narrowSymbol') && symbol !== currencyCode;
+      return symbol === symbolAs('narrowSymbol') && symbol !== currencyCode.toUpperCase();
     } catch {
       return true;
     }
