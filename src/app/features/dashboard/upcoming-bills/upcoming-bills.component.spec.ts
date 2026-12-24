@@ -337,7 +337,7 @@ describe('UpcomingBillsComponent', () => {
 
       const spinner = card().querySelector('app-loading-spinner mat-spinner');
       expect(spinner).withContext('the spinner').not.toBeNull();
-      expect(spinner!.getAttribute('aria-label')).withContext("the spinner's name").toBe('common.loading');
+      expect(spinner!.getAttribute('aria-label')).withContext("the spinner's name").toBe('dashboard.loadingUpcomingBills');
       expect(spinner!.getBoundingClientRect().width).withContext("the spinner's width").toBe(24);
       expect(card().querySelector('app-empty-state')).withContext('the empty state').toBeNull();
       expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();

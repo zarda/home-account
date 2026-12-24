@@ -47,7 +47,8 @@ export class BudgetProgressComponent {
   loadFailed = input(false);
   /**
    * True while a read opened after such a failure has not answered: the card
-   * keeps its place and draws a small spinner. `loadFailed` is drawn over it.
+   * keeps its place and draws a small spinner that says the budgets are
+   * loading. `loadFailed` is drawn over it.
    */
   loading = input(false);
   /** Retry was pressed: the page opens the read of the budgets again. */

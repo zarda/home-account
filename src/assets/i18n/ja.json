@@ -153,6 +153,7 @@
     "viewCategoryTransactions": "{{category}}の取引を表示",
     "legendRowName": "{{action}}、{{amount}}、{{share}}",
     "upcomingBills": "今後の予定",
+    "loadingUpcomingBills": "今後の予定を読み込み中…",
     "upcomingNet": "予定の増減",
     "noUpcomingBills": "予定はありません",
     "noUpcomingBillsHint": "まもなく予定されている定期収入や支払いがここに表示されます。",

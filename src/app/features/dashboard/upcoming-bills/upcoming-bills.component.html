@@ -19,7 +19,7 @@
     @if (loadFailed()) {
       <app-load-failed [message]="'dashboard.upcomingLoadFailed' | translate" (retry)="retry.emit()" />
     } @else if (loading()) {
-      <app-loading-spinner size="sm" />
+      <app-loading-spinner size="sm" [message]="'dashboard.loadingUpcomingBills' | translate" />
     } @else if (days().length === 0) {
       <div class="empty-container">
         <app-empty-state

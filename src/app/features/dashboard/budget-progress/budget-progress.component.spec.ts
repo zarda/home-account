@@ -801,7 +801,7 @@ describe('BudgetProgressComponent', () => {
 
       const spinner = card().querySelector('app-loading-spinner mat-spinner');
       expect(spinner).withContext('the spinner').not.toBeNull();
-      expect(spinner!.getAttribute('aria-label')).withContext("the spinner's name").toBe('common.loading');
+      expect(spinner!.getAttribute('aria-label')).withContext("the spinner's name").toBe('budget.loading');
       expect(spinner!.getBoundingClientRect().width).withContext("the spinner's width").toBe(24);
       expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
       expect(card().querySelector('h2')?.textContent?.trim()).toBe('dashboard.budgetProgress');

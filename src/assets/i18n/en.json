@@ -153,6 +153,7 @@
     "viewCategoryTransactions": "View {{category}} transactions",
     "legendRowName": "{{action}}, {{amount}}, {{share}}",
     "upcomingBills": "Upcoming Bills",
+    "loadingUpcomingBills": "Loading upcoming bills…",
     "upcomingNet": "Scheduled net",
     "noUpcomingBills": "Nothing scheduled",
     "noUpcomingBillsHint": "Recurring income and bills coming due appear here.",

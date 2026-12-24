@@ -153,6 +153,7 @@
     "viewCategoryTransactions": "查看{{category}}的交易",
     "legendRowName": "{{action}}，{{amount}}，{{share}}",
     "upcomingBills": "近期排程",
+    "loadingUpcomingBills": "載入近期排程中…",
     "upcomingNet": "排定淨額",
     "noUpcomingBills": "沒有排定項目",
     "noUpcomingBillsHint": "即將到期的定期收入與支出會顯示於此。",

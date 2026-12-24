@@ -58,7 +58,8 @@ export type RecapTrend = 'up' | 'down' | 'flat' | 'none';
  * Neither line names anything: a budget or a rule named here would repeat, in
  * a summary, text the user typed for a different surface, and the count is the
  * part that belongs in a recap. A line whose read the page could not make is
- * left out until that read answers (`budgetsNotRead`, `billsNotRead`).
+ * left out until that read answers, and the bills line also while its first
+ * read is still out (`budgetsNotRead`, `billsNotRead`).
  */
 @Component({
   selector: 'app-weekly-recap',
@@ -85,7 +86,10 @@ export class WeeklyRecapComponent implements OnInit {
    * budgets line is left out rather than saying every budget is on track.
    */
   budgetsNotRead = input(false);
-  /** The same of the upcoming bills: the bills line is left out rather than counting none due. */
+  /**
+   * The page's read of the upcoming bills has not answered, whether it is
+   * still out or failed: the bills line is left out rather than counting none due.
+   */
   billsNotRead = input(false);
 
   /** Read here, never written: the service decides what the week says. */

@@ -1507,7 +1507,7 @@ describe("A period's read that fails at its listener (#564)", () => {
       }
 
       function expectReadOut(): void {
-        expect(card().querySelector('app-loading-spinner')).withContext('the spinner, while the retried read is out').not.toBeNull();
+        expect(card().querySelector('app-loading-spinner')).withContext('the spinner, while the read is out').not.toBeNull();
         expect(card().querySelector('app-empty-state')).withContext('the empty state').toBeNull();
         expect(card().textContent).withContext('the card').not.toContain(say('dashboard.noUpcomingBills'));
         expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
@@ -1529,10 +1529,10 @@ describe("A period's read that fails at its listener (#564)", () => {
       }
 
       for (const code of ['aborted', 'permission-denied']) {
-        it(`leaves the card as it stood when the rules listener ends ${code} before it answers`, () => {
+        it(`says nothing is scheduled, and nothing of a failure, when the rules listener ends ${code} before it answers`, () => {
           const rules = line(RULES);
           mount(DashboardComponent);
-          expectEmptyCard();
+          expectReadOut();
 
           fail(rules, code);
 
@@ -2032,7 +2032,7 @@ describe("A period's read that fails at its listener (#564)", () => {
       it('leaves the bills line out while the rules read is not read, a held Retry included, and brings it back once it answers', () => {
         const first = line(RULES);
         mount(DashboardComponent);
-        expect(recapLine('.recap-bills')).withContext('the bills line, before the stop').not.toBeNull();
+        expect(recapLine('.recap-bills')).withContext('the bills line, before the first answer').toBeNull();
 
         fail(first, 'unavailable');
 
