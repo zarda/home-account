@@ -732,6 +732,10 @@ another record's, and no reading turned on a comment the strip took.
   `CANCELLED` and `UNKNOWN`, match none of the failures it lists. A named
   constant per status would hold them. Other trailing comments that named a
   value and held no constraint word went the same way, unread.
+  *Closed by
+  [0284](0284-five-small-holds.md):
+  each of the seven has a constant, and the two have a reason to stay. The
+  other trailing comments are still unread.*
 
 ### Code the reading found wrong
 
@@ -752,6 +756,9 @@ another record's, and no reading turned on a comment the strip took.
   them onto `dateOf`, as
   [0171](0171-second-copies-fold-into-one-copy-of-each-helper.md) folds
   second copies, would close it.
+  *Closed by
+  [0284](0284-five-small-holds.md):
+  all three call `dateOf`.*
 - **The usage-analytics switch stays where a failed save left it.**
   `AnalyticsSettingsComponent.onEnabledChange` only shows the error notice:
   the profile is merged only after a save resolves, so `enabled()` never

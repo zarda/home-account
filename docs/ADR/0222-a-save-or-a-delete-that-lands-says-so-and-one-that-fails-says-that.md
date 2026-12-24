@@ -65,6 +65,10 @@ entry named by its date or its first words.
 The owner chose a success notice. `NotificationService` announces every
 notice it shows, so nothing is announced beside one: no `AnnouncerService`
 call is added at any of the five places.
+*Amended by
+[0284](0284-five-small-holds.md):
+while a delete's Undo waits, what View has to say is announced beside the
+Undo's notice.*
 
 ### Raised in the form, not in its openers
 

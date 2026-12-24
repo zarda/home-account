@@ -718,6 +718,9 @@ through the toolbar; a window shorter than 640px; and WebKit.
   `mat-datepicker { display: none }` in the filters' stylesheet, as the
   import review has, would take it away, as a change of its own to the
   row's scroll width.
+  *Closed by
+  [0284](0284-five-small-holds.md):
+  the hosts take no room, there and in the period selector's row.*
 - **Two things are called `picker-anchor`.** The import review's is a
   class on a `touchUi` input, with no box (*What was rejected*).
 - **The filters' component says nothing of this in its JSDoc.** The

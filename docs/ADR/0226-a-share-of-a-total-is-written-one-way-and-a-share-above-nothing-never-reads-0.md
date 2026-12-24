@@ -164,6 +164,10 @@ defect was met. By Country was not read: the seed holds one country.
   `insights.trendRisingBody`, `trendFallingBody`, `trendStartedBody` and
   `smallDripBody` is a rounded whole number in running text, and a share
   under one reads *0%* there.
+  *Closed by
+  [0284](0284-five-small-holds.md),
+  with no change: the detectors hand over no share under 2%, so none can
+  read 0%.*
 - **The rows do not sum to 100.** A 99.5 reads *100%* beside a *<1%*.
 - **Recurring's under-one case is held in en only.** Its spec renders
   through the stand-in's en words, not the three catalogs.
