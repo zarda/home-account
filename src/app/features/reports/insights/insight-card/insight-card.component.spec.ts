@@ -894,6 +894,7 @@ describe('InsightCardComponent, with the real currency service', () => {
       TestBed.inject(FitTextRegistry).flush();
 
       const stat = headline().querySelector<HTMLElement>('.stat-card')!;
+      expect(code()).withContext('the code beside the label').toBe((locale === 'en') === (currency === 'USD') ? currency : null);
       const right = stat.getBoundingClientRect().right + 1;
       for (const selector of ['.stat-label', '.stat-value']) {
         const part = stat.querySelector<HTMLElement>(selector)!;

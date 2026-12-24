@@ -254,6 +254,19 @@ describe('CurrencyService', () => {
       });
     }
 
+    for (const locale of LOCALES) {
+      it(`leaves a code stored in lower case out in ${locale}, where the figure is written with that code`, () => {
+        expect(shownIn(locale, 'chf')).toBeFalse();
+      });
+    }
+
+    it('shows a malformed code, which the browser refuses to format', () => {
+      expect(() => new Intl.NumberFormat('en', { style: 'currency', currency: 'US' })).toThrowError(RangeError);
+      for (const locale of LOCALES) {
+        expect(shownIn(locale, 'US')).withContext(locale).toBeTrue();
+      }
+    });
+
     it('shows the code where the browser refuses a narrow symbol', () => {
       const RealNumberFormat = Intl.NumberFormat;
       expect(shownIn('tc', 'USD')).withContext('with a narrow symbol').toBeFalse();

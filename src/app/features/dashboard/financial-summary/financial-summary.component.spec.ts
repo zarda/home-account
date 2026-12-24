@@ -331,6 +331,8 @@ describe('FinancialSummaryComponent, with the real currency service', () => {
 
       const cards = Array.from(host.querySelectorAll<HTMLElement>('.stat-card'));
       expect(cards.length).toBe(3);
+      const code = (locale === 'en') === (currency === 'USD') ? currency : null;
+      expect(codes(host)).withContext('the code beside each label').toEqual([code, code, code]);
       for (const card of cards) {
         const right = card.getBoundingClientRect().right + 1;
         for (const selector of ['.stat-label', '.stat-value']) {
