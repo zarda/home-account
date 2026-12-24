@@ -982,11 +982,18 @@ unpressed: read in both runs and judged in neither, it is left to the owner
   reading it as no number is a decision not yet taken;
   `gemini.service.spec.ts`'s `'passes the model-reported confidence through,
   clamped to [0, 1]'` pins the clamp.
+  *Closed by
+  [0280](0280-a-confidence-off-the-scale-is-no-number.md):
+  it is read as no number, so the row is marked `model` and the sentence
+  quotes no percent.*
 - **The dot is a 10px span with a tooltip and no tab stop**, older than this
   record; a keyboard reaches its sentence only through the accessible name.
   Not drafted.
 - **Four emulator categorizer fakes still answer 0.9 with no mark**, a shape
   the real adapter never returns.
+  *Closed by
+  [0280](0280-a-confidence-off-the-scale-is-no-number.md):
+  all four answer through the real `applyCategorizations`.*
 - **No emulator case retypes an amount on a row with its reason.** The card's
   and the utilities' specs hold it, and journey 131 drove it.
 - **No native reader has read the ja and tc sentences**, and no screen
