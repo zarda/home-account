@@ -251,6 +251,56 @@ describe('OfflineQueueService', () => {
       expect(drained.filter((queued) => queued === id)).toEqual([id]);
     });
 
+    describe('and the Auto-sync switch', () => {
+      /** The ids handed out for processing while `act` runs. */
+      async function drainedWhile(act: () => Promise<unknown> | void): Promise<string[]> {
+        const drained: string[] = [];
+        const listener = (e: Event) => drained.push((e as CustomEvent<{ id: string }>).detail.id);
+        window.addEventListener('process-queued-image', listener);
+        try {
+          await act();
+        } finally {
+          window.removeEventListener('process-queued-image', listener);
+        }
+        return drained;
+      }
+
+      /** The connection coming back, and the drain it started, if any, run to its end. */
+      async function reconnect(): Promise<void> {
+        window.dispatchEvent(new Event('online'));
+        await waitFor(() => !service.isSyncing());
+      }
+
+      it('drains nothing when the connection comes back while Auto-sync is off, and the receipts stay pending', async () => {
+        await service.queueImage(imageFile('a.jpg'));
+        await service.queueImage(imageFile('b.jpg'));
+        autoSync.set(false);
+
+        expect(await drainedWhile(reconnect)).toEqual([]);
+
+        const waiting = await service.getPendingImages();
+        expect(waiting.map(image => image.status)).toEqual(['pending', 'pending']);
+        expect(service.pendingCount()).toBe(2);
+      });
+
+      it('reads the switch as the connection comes back, not as the queue is made', async () => {
+        const id = await service.queueImage(imageFile());
+
+        autoSync.set(false);
+        expect(await drainedWhile(reconnect)).withContext('switched off since').toEqual([]);
+
+        autoSync.set(true);
+        expect(await drainedWhile(reconnect)).withContext('switched on again').toEqual([id]);
+      });
+
+      it('drains when it is asked to by hand while Auto-sync is off', async () => {
+        const id = await service.queueImage(imageFile());
+        autoSync.set(false);
+
+        expect(await drainedWhile(() => service.syncQueue())).toEqual([id]);
+      });
+    });
+
     it('drains nothing on a sync-offline-queue window event', () => {
       const syncQueue = spyOn(service, 'syncQueue').and.callThrough();
 

@@ -544,6 +544,77 @@ describe('AiSettingsPageComponent', () => {
       expect(notifications.success).toHaveBeenCalledOnceWith('aiPage.queueSynced');
     });
 
+    describe('as the Auto-sync switch is turned', () => {
+      /** A page whose switch stands off, over a queue that holds `pendingCount` items. */
+      function renderSwitchedOff(pendingCount: number, closedForUpgrade = false): ComponentFixture<AiSettingsPageComponent> {
+        strategyServiceMock.preferences.and.returnValue({ autoSync: false });
+        return renderWithQueue(pendingCount, closedForUpgrade);
+      }
+
+      async function pressSwitch(localFixture: ComponentFixture<AiSettingsPageComponent>): Promise<void> {
+        const toggle = (localFixture.nativeElement as HTMLElement)
+          .querySelector<HTMLButtonElement>('.auto-sync-row button[role="switch"]');
+        if (!toggle) throw new Error('switch not found');
+        toggle.click();
+        await localFixture.whenStable();
+      }
+
+      it('drains the waiting receipts once when it is turned on online, and says so', async () => {
+        const localFixture = renderSwitchedOff(3);
+
+        await pressSwitch(localFixture);
+
+        expect(strategyServiceMock.updatePreferences).toHaveBeenCalledOnceWith({ autoSync: true });
+        expect(offlineQueueServiceMock.syncQueue).toHaveBeenCalledTimes(1);
+        expect(notifications.success).toHaveBeenCalledOnceWith('aiPage.queueSynced');
+      });
+
+      const holds: [string, () => ComponentFixture<AiSettingsPageComponent>][] = [
+        ['offline', () => {
+          pwaServiceMock.isOnline.and.returnValue(false);
+          return renderSwitchedOff(3);
+        }],
+        ['with no receipt waiting', () => renderSwitchedOff(0)],
+        ['while a sync is running', () => {
+          offlineQueueServiceMock.isSyncing.and.returnValue(true);
+          return renderSwitchedOff(3);
+        }],
+        ['once the queue closed for an upgrade', () => renderSwitchedOff(3, true)],
+      ];
+      for (const [when, render] of holds) {
+        it(`drains nothing and says nothing when it is turned on ${when}`, async () => {
+          const localFixture = render();
+
+          await pressSwitch(localFixture);
+
+          expect(strategyServiceMock.updatePreferences).toHaveBeenCalledOnceWith({ autoSync: true });
+          expect(offlineQueueServiceMock.syncQueue).not.toHaveBeenCalled();
+          expect(notifications.success).not.toHaveBeenCalled();
+        });
+      }
+
+      it('drains nothing when it is turned off', async () => {
+        const localFixture = renderWithQueue(3, false);
+
+        await pressSwitch(localFixture);
+
+        expect(strategyServiceMock.updatePreferences).toHaveBeenCalledOnceWith({ autoSync: false });
+        expect(offlineQueueServiceMock.syncQueue).not.toHaveBeenCalled();
+      });
+
+      it('leaves Sync Now working while it is off', async () => {
+        const localFixture = renderSwitchedOff(3);
+        const sync = findSyncButton(localFixture);
+        expect(sync.disabled).toBeFalse();
+
+        sync.click();
+        await localFixture.whenStable();
+
+        expect(offlineQueueServiceMock.syncQueue).toHaveBeenCalledTimes(1);
+        expect(notifications.success).toHaveBeenCalledOnceWith('aiPage.queueSynced');
+      });
+    });
+
     it('disables Clear when the queue closed for an upgrade', () => {
       const localFixture = renderWithQueue(3, true);
       expect(findClearButton(localFixture).disabled).toBeTrue();
