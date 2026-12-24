@@ -731,6 +731,56 @@ describe('TransactionsComponent', () => {
       expect(dialog.open).not.toHaveBeenCalled();
     }));
 
+    it('raises no notice for a transaction that is gone once the page has been left while it was read', fakeAsync(() => {
+      standingUnder({});
+      let answer: (row: Transaction | null) => void = () => undefined;
+      transactionService.getTransactionOnce.and.returnValue(
+        new Promise<Transaction | null>(resolve => (answer = resolve))
+      );
+
+      queryParams$.next({ tx: 'tx-gone' });
+      tick();
+      standing.destroy();
+      answer(null);
+      tick();
+
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(announcer.announce).not.toHaveBeenCalled();
+    }));
+
+    it('raises no notice for a read that fails once the page has been left', fakeAsync(() => {
+      standingUnder({});
+      let fail: (error: Error) => void = () => undefined;
+      transactionService.getTransactionOnce.and.returnValue(new Promise<Transaction | null>((_, reject) => (fail = reject)));
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      standing.destroy();
+      fail(new Error('unavailable'));
+      tick();
+
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(notifications.info).not.toHaveBeenCalled();
+    }));
+
+    it('opens no form over the next page when the page is left during the jump to a row the filters let through', fakeAsync(() => {
+      transactionService.getTransactionOnce.and.resolveTo(inJune);
+      let land: () => void = () => undefined;
+      windowSource.jumpTo.and.returnValue(new Promise<void>(resolve => (land = resolve)));
+      standingUnder(june);
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      expect(windowSource.jumpTo).withContext('the jump, out').toHaveBeenCalledTimes(1);
+      standing.destroy();
+      land();
+      tick();
+
+      expect(windowSource.requestScrollTo).not.toHaveBeenCalled();
+      expect(dialog.open).not.toHaveBeenCalled();
+      expect(notifications.info).not.toHaveBeenCalled();
+    }));
+
     it('names an untitled row by the words for one', fakeAsync(() => {
       echo();
       transactionService.getTransactionOnce.and.resolveTo({ ...lunch, description: '' });
@@ -1123,7 +1173,7 @@ describe('TransactionsComponent', () => {
         tick(UNDO_WINDOW_MS);
       }));
 
-      it('widens the dates and says neither sentence in the place of the Undo', fakeAsync(() => {
+      it('widens the dates and raises neither notice in the place of the Undo', fakeAsync(() => {
         echo();
         transactionService.getTransactionOnce.and.resolveTo(inJune);
         standingUnder(december);
