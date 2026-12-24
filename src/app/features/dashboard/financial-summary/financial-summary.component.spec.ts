@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FinancialSummaryComponent } from './financial-summary.component';
 import { CurrencyService } from '../../../core/services/currency.service';
-import { TranslationService } from '../../../core/services/translation.service';
+import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { FitTextRegistry } from '../../../shared/directives/fit-text.registry';
 import { catalogTranslator, provideNoMotion } from '../../../core/services/testing';
 
@@ -246,4 +246,102 @@ describe('FinancialSummaryComponent', () => {
       }
     });
   });
+});
+
+describe('FinancialSummaryComponent, with the real currency service', () => {
+  let fixture: ComponentFixture<FinancialSummaryComponent>;
+  let translation: TranslationService;
+
+  beforeEach(async () => {
+    localStorage.removeItem('home-account.exchangeRates');
+    spyOn(window, 'fetch').and.rejectWith(new Error('network disabled in specs'));
+
+    await TestBed.configureTestingModule({
+      imports: [FinancialSummaryComponent],
+      providers: [provideNoMotion()],
+    }).compileComponents();
+
+    translation = TestBed.inject(TranslationService);
+    fixture = TestBed.createComponent(FinancialSummaryComponent);
+    fixture.componentRef.setInput('income', 1234);
+    fixture.componentRef.setInput('expenses', 1234);
+    fixture.componentRef.setInput('balance', 1234);
+  });
+
+  afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
+
+  function render(locale: SupportedLocale, currency: string): HTMLElement {
+    translation.currentLocale.set(locale);
+    fixture.componentRef.setInput('currency', currency);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const codes = (host: HTMLElement): (string | null)[] =>
+    Array.from(host.querySelectorAll('app-stat-card'))
+      .map(card => card.querySelector('.stat-label-suffix')?.textContent?.trim() ?? null);
+
+  const figures = (host: HTMLElement): string[] =>
+    Array.from(host.querySelectorAll('.stat-value')).map(value => value.textContent?.trim() ?? '');
+
+  it('names the currency beside each label where the figure carries a bare sign', () => {
+    const host = render('en', 'USD');
+
+    expect(figures(host)).toEqual(['$1,234.00', '$1,234.00', '$1,234.00']);
+    expect(codes(host)).toEqual(['USD', 'USD', 'USD']);
+  });
+
+  it("leaves the code out of all three cards where the figure's own sign names the currency", () => {
+    const host = render('en', 'TWD');
+
+    expect(figures(host)).toEqual(['NT$1,234', 'NT$1,234', 'NT$1,234']);
+    expect(codes(host)).toEqual([null, null, null]);
+    expect(codes(render('en', 'CHF'))).withContext('a figure written with the code').toEqual([null, null, null]);
+  });
+
+  it('follows a language switch with the figure, both ways', () => {
+    expect(codes(render('en', 'USD'))).withContext('en').toEqual(['USD', 'USD', 'USD']);
+
+    translation.currentLocale.set('tc');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(figures(host)).withContext('tc').toEqual(['US$1,234.00', 'US$1,234.00', 'US$1,234.00']);
+    expect(codes(host)).withContext('tc').toEqual([null, null, null]);
+
+    translation.currentLocale.set('ja');
+    fixture.detectChanges();
+    expect(codes(host)).withContext('ja').toEqual(['USD', 'USD', 'USD']);
+  });
+
+  for (const [locale, currency] of [['en', 'USD'], ['en', 'TWD'], ['tc', 'USD'], ['tc', 'TWD']] as const) {
+    it(`keeps each label and figure inside its card in a 280px strip at text size 1.3, ${currency} in ${locale}`, () => {
+      const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+      document.documentElement.style.setProperty('--app-font-scale', '1.3');
+      spyOn(translation, 't').and.callFake(catalogTranslator(locale));
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = '280px';
+      host.style.fontFamily = FACE;
+      for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
+        host.style.setProperty(token, FACE);
+      }
+      for (const input of ['income', 'expenses', 'balance']) fixture.componentRef.setInput(input, 6777218.5);
+      render(locale, currency);
+      TestBed.inject(FitTextRegistry).flush();
+
+      const cards = Array.from(host.querySelectorAll<HTMLElement>('.stat-card'));
+      expect(cards.length).toBe(3);
+      for (const card of cards) {
+        const right = card.getBoundingClientRect().right + 1;
+        for (const selector of ['.stat-label', '.stat-value']) {
+          const part = card.querySelector<HTMLElement>(selector)!;
+          const range = document.createRange();
+          range.selectNodeContents(part);
+          expect(range.getBoundingClientRect().right)
+            .withContext(`${selector} "${part.textContent?.trim()}" right edge, px, against its card's right plus 1`)
+            .toBeLessThanOrEqual(right);
+        }
+      }
+    });
+  }
 });

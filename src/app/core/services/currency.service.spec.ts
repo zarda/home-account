@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { CurrencyService } from './currency.service';
 import { FirestoreService } from './firestore.service';
 import { PwaService } from './pwa.service';
+import { INTL_LOCALES, SupportedLocale, TranslationService } from './translation.service';
 import { MockFirestoreService } from './testing/mock-firestore.service';
 import {
   SUPPORTED_CURRENCIES,
@@ -207,6 +208,66 @@ describe('CurrencyService', () => {
     it('should handle zero amount', () => {
       const result = service.formatCurrency(0, 'USD');
       expect(result).toContain('0');
+    });
+  });
+
+  describe('showsCodeBesideFigure', () => {
+    const LOCALES: readonly SupportedLocale[] = ['en', 'ja', 'tc'];
+
+    function shownIn(locale: SupportedLocale, code: string): boolean {
+      TestBed.inject(TranslationService).currentLocale.set(locale);
+      return service.showsCodeBesideFigure(code);
+    }
+
+    function symbolOf(locale: SupportedLocale, code: string, currencyDisplay: 'symbol' | 'narrowSymbol'): string | undefined {
+      return new Intl.NumberFormat(INTL_LOCALES[locale], { style: 'currency', currency: code, currencyDisplay })
+        .formatToParts(0)
+        .find(part => part.type === 'currency')?.value;
+    }
+
+    for (const [locale, code] of [['en', 'USD'], ['ja', 'USD'], ['tc', 'TWD']] as const) {
+      it(`shows ${code} in ${locale}, where the figure carries a bare sign`, () => {
+        expect(shownIn(locale, code)).toBeTrue();
+      });
+    }
+
+    for (const [locale, code] of [['tc', 'USD'], ['en', 'TWD'], ['en', 'HKD'], ['ja', 'HKD'], ['tc', 'HKD']] as const) {
+      it(`leaves ${code} out in ${locale}, where the figure's sign already names the country`, () => {
+        expect(shownIn(locale, code)).toBeFalse();
+      });
+    }
+
+    for (const [locale, code] of [['en', 'CHF'], ['ja', 'CHF'], ['tc', 'CHF'], ['en', 'SGD']] as const) {
+      it(`leaves ${code} out in ${locale}, where the figure is written with the code itself`, () => {
+        expect(shownIn(locale, code)).toBeFalse();
+      });
+    }
+
+    for (const [locale, code] of [['tc', 'KRW'], ['tc', 'PHP'], ['tc', 'AUD'], ['ja', 'CNY'], ['ja', 'JPY']] as const) {
+      it(`answers for ${code} in ${locale} by the signs this browser writes`, () => {
+        const symbol = symbolOf(locale, code, 'symbol');
+        const narrow = symbolOf(locale, code, 'narrowSymbol');
+
+        expect(shownIn(locale, code))
+          .withContext(`symbol ${symbol}, narrow symbol ${narrow}`)
+          .toBe(symbol === narrow && symbol !== code);
+      });
+    }
+
+    it('shows the code where the browser refuses a narrow symbol', () => {
+      const RealNumberFormat = Intl.NumberFormat;
+      expect(shownIn('tc', 'USD')).withContext('with a narrow symbol').toBeFalse();
+      const refuseNarrow = (locale?: string, options?: Intl.NumberFormatOptions): Intl.NumberFormat => {
+        if (options?.currencyDisplay === 'narrowSymbol') {
+          throw new RangeError('Value narrowSymbol out of range for Intl.NumberFormat options property currencyDisplay');
+        }
+        return new RealNumberFormat(locale, options);
+      };
+      spyOn(Intl, 'NumberFormat').and.callFake(refuseNarrow as unknown as typeof Intl.NumberFormat);
+
+      for (const locale of LOCALES) {
+        expect(shownIn(locale, 'USD')).withContext(locale).toBeTrue();
+      }
     });
   });
 
