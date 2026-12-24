@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 212.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 220.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -113,11 +113,17 @@ through the wizard, and eight reviews handed to the wizard and never
 imported; and, for journeys 209 to 212, two CSVs read by the wizard and
 four reviews handed to it, none imported, the origin's Firestore
 database deleted in the browser, the language switched and put back, and
-one row's description edited and put back.
+one row's description edited and put back; and, for journeys 213 to 220,
+three rows deleted for good and one deleted and undone, two photos queued
+and cleared, the account's tier written past the rules and removed, a
+four-row CSV read and never imported, the recap, the language and the
+text size switched and put back, and the base currency changed to three
+others in turn, after which the seeds are run again.
 None of them
 calls a function but journey 130, whose second half starts the functions
 emulator for the two receipt triggers it drives; and only 82, 89, 101, 103,
-121, 124, 125, 127, 132, 168, 182, 185, 197, 200, 201, 202, 203, 208, 211 and 212 open a household page: 82, 101 and 121 to read a
+121, 124, 125, 127, 132, 168, 182, 185, 197, 200, 201, 202, 203, 208, 211,
+212, 217 and 219 open a household page: 82, 101 and 121 to read a
 dialog they cancel, 89 to read
 the copy of a posting journey 90 shared, 103 to read how a member with no
 name is listed, where the page's own load rewrites that member's document,
@@ -129,8 +135,10 @@ its glyphs at *Extra large*, 201 to rename a budget and cancel its delete,
 202 to read it with its memberships read failed, 203 to read it with
 that read refused, to join and leave a second household, and to sign out
 from it, 208 to read its targets at four widths, 211 to read the line
-under its title with its memberships read failed, and 212 to read its
-rows, which carry no button.
+under its title with its memberships read failed, 212 to read its
+rows, which carry no button, 217 to read a dialog's button while it is
+busy, and 219 to read a change refused offline and where its period
+selector ends.
 
 **The iPhone simulator: device journeys D1 to D6.** The same two back ends,
 driven from an iPhone 17 simulator on iOS 26.2 rather than a desktop
@@ -784,7 +792,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 212 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 220 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -863,6 +871,18 @@ writes nothing: its one *Edit Transaction* is cancelled. The focus hunt
 read in their session saves the seed's *Airport transfer*, its
 description one character longer and back; the row was saved eleven
 times in all and ends on the seed's words.
+Journey 213 deletes *Expansion pack* and *Board game cafe* for good, and
+its first reading *Hardware store* too; journey 219 deletes *Parking
+garage* and brings it back by **Undo**. Journey 214 queues two photos and
+clears the queue, and leaves *Auto-sync* on, as it found it. Journey 215
+writes the account's tier past the rules and saves one usage choice, and
+removes both. Journey 216 reads a four-row CSV and imports nothing.
+Journey 217 sets each busy state in the page and writes nothing, and signs
+Alex out for its last step. Journeys 218 to 220 switch the recap, the
+language and the text size through the account's own preferences and put
+them back. Journey 220 changes the base currency to three others in
+turn, which rewrites every stored row's snapshot, so it runs last and both
+seeds are run again after it.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -1583,6 +1603,28 @@ probe readings were written down for a follow-up: P3 reading a row under
 the fixed bottom bar as covered by the bar's controls, and P3 reading a
 control partly scrolled out of a strip by its whole box
 ([journey 212](#212-the-rows-tap-square)).
+
+Journeys 213 to 220 run in the same kind of session, on both seeds, the
+audit's with `--detected-recurring`, as Alex alone, and call no function.
+They read
+[ADR 0278](ADR/0278-a-delete-whose-commit-landed-stays-deleted-and-its-budget-stays-owed.md)
+to
+[ADR 0284](ADR/0284-five-small-holds.md):
+a delete that landed with its budget still owed (213), the *Auto-sync*
+switch (214), the usage switch after a refused save (215), a
+categorizer's figure off the scale (216), the spinners in busy buttons
+(217), *Upcoming Bills* before its first answer (218), five small holds
+(219) and the currency's code beside a figure (220). Journey 216 needs a
+four-row CSV, named in the journey. Journey 219 uses a row journey 213
+deleted; run alone, it deletes one first. Journey 217's last step signs
+Alex out, and journey 220 leaves the account in another currency, so 220
+runs last of those that need him signed in and the seeds are run again
+after it. Their reading of 2026-12-25, on the tree at `5d388b7f`, was
+taken with the window reported off screen for the whole of it, though the
+pane was shown ([In a hidden pane](#in-a-hidden-pane)); the reading in
+view is owed. It met one defect that needed a change to the app, a fitted
+figure not fitted again when the text size changes, which is fixed and
+under [journey 220](#220-the-currencys-code).
 
 Journey 203 rests on the seed's invite to *Trip fund* for its step 8 and
 spends it, so a second run of that step follows a second run of the
@@ -2838,7 +2880,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 212 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 220 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -2960,7 +3002,7 @@ trigger on an empty mail host (check 2).
    emulator tokens. [The harness README](ui-audit/tools/README.md) lists
    what it seeds.
 
-   For journeys 125 to 132, 158 to 186 and 197 to 212, and for D3, the audit's seed
+   For journeys 125 to 132, 158 to 186 and 197 to 220, and for D3, the audit's seed
    follows, with the same file:
 
    ```bash
@@ -2976,7 +3018,7 @@ trigger on an empty mail host (check 2).
    `robin`. Its two feedback entries are what the feedback trigger runs on
    wherever the functions emulator runs (check 2).
 
-   For journeys 166 to 186 and 197 to 212 the audit's seed takes one flag after
+   For journeys 166 to 186 and 197 to 220 the audit's seed takes one flag after
    the file:
 
    ```bash
@@ -3783,6 +3825,14 @@ here. Both are gitignored.
 | 210 | Two scans over a CSV (emulators; the hand-offs diagnostic-grade) | Three scans joined in turn over a CSV's rows, the entry holding them together under the first one's door; a reload opening on the scans' rows as one review, with no notice | in-pane only |
 | 211 | The unavailable household's subtitle (emulators; the refusal diagnostic-grade) | The general line under the title after a real client shutdown and under a refusal, in three languages; *Reload page* and *Retry* bringing the member's line back | in-pane only |
 | 212 | The row's tap square (emulators; the text size and the handler diagnostic-grade) | The four corners of the 40px square round a row's button opening that row, on the dashboard at three widths and on `/transactions` at two, at two text sizes each; P3 listing no row button under a floor; real clicks on one row | in-pane only |
+| 213 | A delete that landed while its budget step failed (emulators; both failures diagnostic-grade) | The row staying gone with no notice after the *Undo* window, its record kept and marked landed; a reload settling the budget and dropping the record; a refused commit bringing the row back with its error | in-pane only |
+| 214 | Auto-sync off (emulators; the `online` event and the offline signal diagnostic-grade) | A queued receipt left alone at a reconnect with the switch off, handed out by *Sync Now*, and at once when the switch is turned on; the offline line's added sentence in three languages | in-pane only |
+| 215 | The usage switch after a failed save (emulators; the tier and the refusal diagnostic-grade) | The switch back where the stored choice is after a refused save, with one notice and focus kept; a save that lands keeping it on | in-pane only |
+| 216 | A confidence off the scale (emulators; the provider diagnostic-grade) | 72, 1.7, 0.72 and no number answered for four rows: three dots with no percent and one at 72%, in three languages | in-pane only |
+| 217 | Busy buttons (emulators; every busy state diagnostic-grade) | Each busy control's `aria-busy`, name and spinner, with no `tabindex` in it, at 1024 and 375 in light and dark, `/login` included | in-pane only |
+| 218 | Upcoming Bills' first answer (emulators; the held and failed reads diagnostic-grade) | A named spinner and never *Nothing scheduled* until the first answer, with no bills line in the recap; the same after a hide and a show; the words at 320px in three languages; Budget Progress's own after a *Retry* | in-pane only |
+| 219 | Five small holds (emulators; the offline signal diagnostic-grade) | The refused household change in one sentence; *View* heard under a waiting *Undo*; the rows of date choices ending at their last one at 320 and 375; a goal card's date and the goal form's header at 320px and 1.3 | in-pane only |
+| 220 | The currency's code (emulators; the writes from the page diagnostic-grade) | The code shown only where the figure's own symbol does not tell, for four currencies in three languages, two text sizes and two widths, on the dashboard and Insights; the totals fitted again when the text size changes under them | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -24492,6 +24542,630 @@ with nothing of its own row and still with a control from outside;
 dashboard held to a 375px window's column. Karma's window does not
 narrow. Real widths, the seed's rows as three pages lay them out, and
 what the probe lists on them are the journey's.
+
+### 213. A delete that landed while its budget step failed
+
+**Emulators**, as Alex in English at 1024 by 768 on `/transactions`, the
+desktop table; both failures are **diagnostic-grade**
+([ADR 0278](ADR/0278-a-delete-whose-commit-landed-stays-deleted-and-its-budget-stays-owed.md),
+[accessibility.md](accessibility.md#focus-stays-in-the-list-after-a-delete),
+#621). A delete whose commit landed, but whose budget could not then be
+recalculated, was shown as failed, its row drawn again; now it stays
+deleted, and the recalculation is kept owed on the device until the next
+start or the next return of the connection. The row is the audit seed's
+*Expansion pack*, `audit-bg-2`, 27.99, which with *Board game cafe*,
+`audit-bg-1`, 32.50, makes the 60.49 spent of the $50 budget
+`audit-board-games`. The first stand-in replaces
+`recalculateBudgetsForCategory` on the root budget service, reached
+through `app-budgets`' own `budgetService` after an in-app move to
+`/budgets` and back with no reload, by one that rejects once with
+`{ code: 'unavailable', name: 'FirebaseError' }`. The second, for step 5,
+makes the first call of the Firestore service's `deleteDocument`,
+`commitBatch` or `runTransaction` reject once. A kept delete's record is
+in `localStorage`, under `transactions.pendingDeletes.<uid>`.
+
+1. **Before.** **Pass:** the budget's stored *spent* is 60.49, and both
+   rows are listed.
+2. **The delete.** Lay the first stand-in. Click *More actions for
+   Expansion pack*, *Delete*, and *Delete* in the confirm, *Are you sure
+   you want to delete "Expansion pack"?*. **Pass:** *Deleted Expansion
+   pack* with *Undo*, the row gone from the table, and the record
+   written.
+3. **The window runs out.** Wait past the ten seconds. **Pass:** the
+   stand-in was called once, for `audit-board-games`; the row is still
+   not drawn; no notice of any kind stands; the record is kept and marked
+   `landed: true`; the server answers 404 for the row; the stored *spent*
+   still reads 60.49, a known gap until the debt is settled; and focus
+   is on the next row's *More actions*.
+4. **A reload.** **Pass:** the record is gone, the stored *spent* is
+   32.50, the row is not drawn and no notice stands.
+5. **Apart, a commit that is refused.** Lay the second stand-in and
+   delete *Farmers market*, `tx-hh-3`, the same way. **Pass:** after the
+   window the row is drawn again; *Couldn't delete Farmers market* is
+   shown once, and is what the live region holds; no record is left; and
+   the server still holds the row.
+
+The run of 2026-12-25, on the tree at `5d388b7f`, read the five steps as
+written, served from the branch's worktree on port 4300. It was not read
+in view: the window was reported off screen for the whole run, and
+showing the pane did not change that; the frame probe read 0 or 1 in
+400 ms throughout this journey
+([In a hidden pane](#in-a-hidden-pane)). So what is read is the DOM, the
+model, the device's storage and the emulator's own answers, and nothing
+rests on paint. Both failures are stand-ins. Real clicks: the menus, each
+*Delete* and each confirm. In step 3, 13 s after the confirm, the record
+read
+`[{"id":"audit-bg-2","slots":[],"type":"expense","categoryId":"audit-board-games","landed":true}]`,
+the page's hidden set was empty, focus was on *More actions for Hardware
+store*, and the live region still held *Deleted Expansion pack. Undo is
+available for 10 seconds.* In step 5 the stand-in fired on `commitBatch`,
+and focus was on *More actions for Cinema tickets*. A first stand-in for
+that step, laid on `deleteDocument` alone, was not reached, and *Hardware
+store* was really deleted from the emulator.
+
+**A client that shut down is not the failed path.** The step was planned
+with the client shut down, and that was read too: the origin's Firestore
+database deleted under the open page, then *Board game cafe* deleted by
+real clicks. The row stayed hidden with no error, the record was kept
+with no `landed` mark, and the server still held the row 13 and 20 s
+later; the next load finished it, 404 for the row, no record, *spent* 0.
+That is the kept delete of
+[ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md),
+so step 5 rejects the commit itself.
+
+Not read: the debt settled when the connection comes back and not by a
+load; a row restored under a landed delete's id; a goal's row; a phone's
+width; and the journey in view, which is owed and would add the notice as
+drawn and the row leaving the table and coming back into it.
+
+**What stays in the specs, and why.** `transaction.service.spec.ts` holds
+a delete telling a landed commit from a refused one, and an income row
+that never reaches the budget step; `pending-delete.service.spec.ts` the
+landed delete settled as deleted, its record marked, with nobody told;
+`pending-delete-store.spec.ts` the mark through a write and a read;
+`pending-delete-resume.spec.ts` the next start recalculating and
+forgetting, and neither deleting nor sweeping a receipt, whether or not a
+row of that id stands again; `transactions.component.spec.ts` the row
+staying gone with no error notice. `delete-undo.smoke.spec.ts` holds, on
+the emulators, the landed delete taken out of the budget at the next
+start, and a row restored under its id left stored and counted. The
+page's own clicks, a real reload and the refused delete beside the landed
+one are the journey's.
+
+### 214. Auto-sync off
+
+**Emulators**, as Alex in English at 1024 by 768 on `/ai`; the `online`
+event and the offline signal are **diagnostic-grade**
+([ADR 0279](ADR/0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md),
+[receipt-import.md](receipt-import.md), [pwa.md](pwa.md), #621). The
+*Offline Queue* card's switch, *Auto-sync when online*, was stored and
+never read: a queued receipt was processed at a reconnect whatever it
+said. Now the queue reads it as the connection comes back, and *Sync Now*
+is the way while it is off. The receipt is a 40 by 40 PNG given to the
+queue's own `queueImage` from the page, not queued through the wizard
+with the connection down as
+[journey 36](#36-a-receipt-queued-offline-drains-with-its-photo) does;
+the reconnect is `window.dispatchEvent(new Event('online'))`, the
+browser's own event dispatched by hand, the machine's connection up
+throughout; and a listener on `process-queued-image` logs each receipt
+the queue hands out. The emulators have no AI provider, so the processor
+takes a receipt and marks it failed with `AI_CLOUD_UNAVAILABLE`: what is
+read is the hand-out and the queue's count, not a receipt read.
+
+1. **Before.** **Pass:** the card counts 0; the switch is on, named
+   *Auto-sync when online*; *Sync Now* and *Clear Queue* are disabled.
+2. **One queued.** Give the queue the PNG. **Pass:** the card counts 1,
+   the entry `pending`, and both buttons are enabled.
+3. **Off, and a reconnect.** Click the switch, then dispatch `online`.
+   **Pass:** `aria-checked` `false` and the preferences' `autoSync`
+   `false`; 1.5 s after the event nothing was handed out, the card still counts 1,
+   the entry is still `pending`, and no notice stands.
+4. ***Sync Now*.** Click it. **Pass:** that one receipt is handed out,
+   once, and the switch stays off.
+5. **Turned on with one waiting.** Queue a second PNG and click the
+   switch. **Pass:** `aria-checked` `true`, and one drain at once hands
+   out what waits; the stored `autoSync` is `true`.
+6. **What the page says, in three languages.** Set the app's online
+   signal false, `PwaService`'s `_isOnline.set(false)`, and turn the
+   switch through the page's own handler, `onAutoSyncChange`. **Pass:**
+   the switch's name is the same on and off, in Japanese
+   「オンライン時に自動同期」 and in Traditional Chinese 「連線時自動同步」. Under
+   the provider cards, on: *You are offline. Images will be queued for
+   processing when back online.*, 「オフラインです。画像はオンラインになった時に処理されます。」
+   and 「你目前離線。圖片將在你重新連線後處理。」. Off, each is followed by one more
+   sentence: *Auto-sync is off: press Sync Now in Settings → AI
+   Processing to process what is queued.*, 「自動同期がオフのため、設定 → AI処理
+   の「今すぐ同期」を押すまで処理されません。」 and 「自動同步已關閉，需在「設定 → AI
+   處理」按「立即同步」才會處理。」. Turned on while the signal reads offline,
+   the switch hands nothing out.
+7. **Put back.** English, the signal true, the switch on, and *Clear
+   Queue*. **Pass:** *Queue cleared*, and the card counts 0.
+
+The run of 2026-12-25, on the tree at `5d388b7f`, read the seven steps as
+written, with the venue of journey 213: the window reported off screen,
+so not read in view, the frame probe 0 at the start and 1 at the end, and
+what is read is the DOM, the model and the device's storage. The event of
+step 3 and the signal of step 6 are stand-ins; the listener only logged,
+and held nothing back. Real clicks: the switch in steps 3 and 5, *Sync
+Now* and *Clear Queue*. In step 5 the drain handed out both entries, the
+failed one of step 4 with the new one, since a drain retries a failed
+entry; their retry counts then read 2 and 1. Found, not fixed: *Queue
+synced successfully* was shown in steps 4 and 5 though every entry then
+failed to be read, and the card counts a failed entry among those
+pending.
+
+Not read: a real loss of connection and its return; a receipt a provider
+reads; the wizard's and the camera's own lines with the switch off; a
+phone's width; and the journey in view, which is owed and would add the
+switch and the card's count as drawn while they change.
+
+**What stays in the specs, and why.** `offline-queue.service.spec.ts`,
+under *and the Auto-sync switch*, holds nothing drained at a reconnect
+while it is off, the switch read as the connection comes back, and a
+drain asked for by hand; `ai-settings-page.component.spec.ts` the drain
+as the switch is turned on and none where there is nothing to do;
+`import-wizard.component.spec.ts` and `camera-capture.component.spec.ts`
+the added sentence on their own lines, which this journey did not open;
+`ai-settings-page.overflow.spec.ts` the two sentences inside their box at
+320px and the largest text, in three languages.
+`offline-queue-processor.service.smoke.spec.ts` holds a queued receipt on
+the emulators left pending with the switch off until a sync is asked for,
+and drained with it on. The switch, the button, the real processor and
+the served catalogs on one page are the journey's.
+
+### 215. The usage switch after a failed save
+
+**Emulators**, as Alex in English on `/settings`, at the pane's own size,
+1211 by 908 in the screenshot's frame; the tier and the refused save are
+**diagnostic-grade**
+([ADR 0279](ADR/0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md),
+[analytics.md](analytics.md#consent), #621). *Share anonymous usage
+statistics* stayed where the press had put it when its save failed; now
+it goes back to the stored choice. The seeded account is on the free
+tier, whose switch is disabled, so the profile's `subscription.tier` is
+written `premium` through the emulator's REST and the page reloaded: the
+open page did not follow the write without one. The refused save is the
+account's `updateUserPreferences` replaced in the page by one that
+rejects the first call carrying `enableUsageAnalytics`.
+
+1. **The free tier.** **Pass:** the switch is on and disabled, over
+   *Included in the free plan and always on. Premium accounts can turn it
+   off.*
+2. **Premium.** Write the tier and reload. **Pass:** the switch is
+   enabled and off, no choice being stored, and that sentence is gone.
+3. **A save that is refused.** Lay the stand-in and click the switch.
+   **Pass:** one save was asked for, `enableUsageAnalytics` `true`, and
+   refused; one error notice; the switch is off again, by its
+   `aria-checked` and in the picture; nothing is stored; and focus is
+   still on the switch.
+4. **A save that lands.** Click it again. **Pass:** the switch is on, by
+   `aria-checked` and in the picture; the stored value is `true`; no
+   notice.
+5. **Put back.** Remove the tier and the stored choice by REST. **Pass:**
+   both read null.
+
+The run of 2026-12-25, on the tree at `5d388b7f`, read the five steps as
+written, with the venue of journey 213: the window reported off screen,
+so not read in view. The frame probe read 26 right after the load and 1
+after the press, so what is read is the DOM, the model, the stored
+document and two screenshots, which do draw. The tier and the refusal are
+stand-ins; both presses are real clicks. Found, not fixed: the notice of
+a failed save is the bare word *Error*, and so is what the live region
+says.
+
+Not read: an opt-out that is refused, the switch going back on; a save
+refused by the server itself; a phone's width; Japanese and Traditional
+Chinese; and the journey in view, which is owed and would add the thumb's
+move there and back.
+
+**What stays in the specs, and why.** `analytics-settings.component.spec.ts`
+holds the switch put back after a refused opt-in and a refused opt-out,
+and left where the press put it when the save lands.
+`analytics.service.smoke.spec.ts` holds, on the emulators, the switch
+back at the stored choice, said once, over a client that has shut down.
+The free tier's switch turning into the premium one over a reload, and
+the switch as the page draws it after the refusal, are the journey's.
+
+### 216. A confidence off the scale
+
+**Emulators**, as Alex, in English, Japanese and Traditional Chinese, on
+a full load of `/import/file`; the provider is **diagnostic-grade**
+([ADR 0280](ADR/0280-a-confidence-off-the-scale-is-no-number.md),
+[import-fields.md](import-fields.md#what-the-chip-says-of-its-grade),
+#621). A categorizer that answered 72, a percent where a figure from 0 to
+1 is asked for, was read as 100% sure; now a figure off that scale is no
+number, and the row reads as an answer that gave none. The arm is that of
+[A provider that answers from the page](#a-provider-that-answers-from-the-page),
+with the `textAnswers` queue of
+[journey 131](#131-what-554-changed). One answer is queued for four rows:
+`food` at 72, `transport` at 1.7, `shopping` at 0.72 and `entertainment`
+with no number. The run's file is a CSV of four rows, `rows-216.csv`, of
+merchants no memory holds: *e2e-216 seventy-two deli*, *e2e-216
+one-point-seven tram*, *e2e-216 point-seven-two bazaar* and *e2e-216
+unnumbered arcade*. Nothing is imported.
+
+1. **Armed.** **Pass:** Gemini up alone and resolved to, as the protocol
+   has it.
+2. **The rows.** Drop the file, then click *Process with AI* and
+   *Continue*. **Pass:** one request, its prompt the categorizer's; the
+   deli, the tram and the arcade keep the category answered, each at 0.8
+   and marked `model`; the bazaar is at 0.72, marked `reported`.
+3. **The dots.** **Pass:** the deli's, the tram's and the arcade's are
+   `high-confidence` and named *Suggested by the AI — check that it
+   fits*; the bazaar's is `medium-confidence` and named *Suggested by the
+   AI, which was only 72% sure — check that it fits*. No dot says 100%.
+4. **In Japanese and Traditional Chinese.** **Pass:** the same three
+   read 「AIが提案したカテゴリです — 合っているか確認してください」 and 「AI 建議的類別 —
+   請確認是否合適」; the bazaar
+   「AIが提案したカテゴリです（確信度は72%にとどまります）— 合っているか確認してください」 and
+   「AI 建議的類別（信心僅有 72%）— 請確認是否合適」.
+5. **Ended.** The protocol's vendor read on the armed page, then the
+   arm's entry removed and a reload. **Pass:** `[]`, and no import record
+   on the account.
+
+The run of 2026-12-25, on the tree at `5d388b7f`, read the five steps as
+written, with the venue of journey 213: the window reported off screen,
+so not read in view, the frame probe 0 after the drop, and what is read
+is the model, the DOM and a screenshot. The provider is a stand-in and
+the file came by a dispatched drop. Real clicks: *Process with AI* and
+*Continue*. The dots' computed colours read `rgb(21, 128, 61)` for the
+high ones and `rgb(180, 83, 9)` for the bazaar's, and the screenshot
+showed the first two cards' dots green.
+
+Not read: a real model's answer; the row stored by an import, which the
+emulator case holds; a figure below 0; a phone's width; and the journey
+in view, which is owed and would add the dots as painted and their
+tooltips under a pointer.
+
+**What stays in the specs, and why.** `categorization.utils.spec.ts`
+holds the scale, both its ends included, a percent as a number and as a
+string, and the mark each grade is given; the specs of the Gemini, OpenAI
+and Claude services and of their base class the same through each
+provider; `import-dto.utils.spec.ts` a receipt's date graded 72 still
+read as graded, which this change leaves alone;
+`category-suggestion.component.spec.ts` the sentence without a percent in
+three languages. `import-wizard.smoke.spec.ts` holds, on the emulators,
+an answer of 72 through the card and an import that stores the category
+and neither its grade nor where it came from. Four grades side by side on
+one real review, from one prompt, are the journey's.
+
+### 217. Busy buttons
+
+**Emulators**, as Alex in English, at 1024 by 768 and 375 by 812, in
+light and in dark; every busy state is **diagnostic-grade**
+([ADR 0281](ADR/0281-a-busy-buttons-spinner-takes-no-focus.md),
+[accessibility.md](accessibility.md#a-progress-indicator-is-named-or-hidden-inside-the-control-that-names-it),
+#621). Material gives a spinner a `tabindex` of -1, so a button drawing
+one held a second focusable element; now a spinner in a control carries
+none, and each such control says `aria-busy` while it works. Each dialog
+is opened by a real click, then its component's own busy signal is set by
+hand (`isSubmitting`, `isLocating`, `saving`, `isExporting`,
+`isTestingGemini` and the two like it, `isImporting`, and `/login`'s
+`isLoading`), so no write starts. The sizes are the pane's emulated ones
+and the theme is set in the running page through the theme service. Tab
+would prove nothing here: a `tabindex` of -1 is no tab stop, and several
+of these buttons are disabled while busy.
+
+1. **Every busy control, in each size and theme.** Read each control that
+   holds a `[role=progressbar]`. **Pass:** `aria-busy` is `"true"`, the
+   spinner has no `tabindex` attribute, its box lies inside the
+   control's, and the control is in view.
+2. **The form's two.** *Add Transaction*'s submit and *Use my location*.
+   **Pass:** the submit reads *Saving…* and stays enabled, its spinner 20
+   by 20; the locate button keeps its name, disabled, its spinner 18 by
+   18 in 40 by 40.
+3. **The dialogs.** **Pass:** *Add Budget*'s submit reads *Saving…*,
+   enabled; the household's *New goal* keeps *Create*, disabled; Export
+   reads *Exporting…*, disabled; feedback's *Send* reads *Sending…*,
+   enabled. Each spinner is 20 by 20.
+4. **The pages.** **Pass:** on `/ai` the Gemini, OpenAI and Claude cards'
+   test buttons keep their names, disabled, their spinners 18 by 18; on
+   `/data` the import dropzone, a `role="button"`, goes from `aria-busy`
+   `"false"` to `"true"` with *Processing file…* under a spinner of 40 by
+   40 with that name.
+5. **`/login`, last and signed out.** **Pass:** its one button reads
+   *Loading…*, disabled, `aria-busy` `"true"`, its spinner 20 by 20 with
+   no `tabindex`; released, *Sign in with Google*, enabled, `aria-busy`
+   `"false"`; the page does not scroll sideways.
+
+The run of 2026-12-25, on the tree at `5d388b7f`, read the five steps in
+all four combinations, with the venue of journey 213: the window reported
+off screen, so not read in view, and what is read is the DOM, boxes,
+computed colours and screenshots of `/login`. Every busy state is a
+stand-in. For `/login` the scheme came from the pane's colour-scheme
+emulation, since a page signed out follows the system. The circle's
+stroke read `rgb(67, 85, 185)` in light and `rgb(186, 195, 255)` in dark
+on each but Export's, whose disabled filled button draws it in the
+on-surface colour at 0.38. The controls' sizes, at 1024 and then at 375:
+
+| Control | 1024 | 375 |
+|---|---|---|
+| *Add Transaction*, submit | 76 by 40 | 343 by 40 |
+| *Use my location* | 40 by 40 | 40 by 40 |
+| *Add Budget*, submit | 131 by 40 | 343 by 40 |
+| *New goal*, *Create* | 119 by 40 | 343 by 40 |
+| Export | 150 by 40 | 343 by 40 |
+| Feedback, *Send* | 140 by 40 | 343 by 40 |
+| A provider card's test button | 66 by 40 | 66 by 40 |
+| `/data`'s dropzone | 712 by 208 | 335 by 208 |
+| `/login`'s button | 366 by 48 | 309 by 48 |
+
+Two readings were the pane's: Export's first, 120 by 32, was taken at the
+dialog's opening scale of 0.8, which no frame ran to finish, and one of
+`/ai` in light at 375 found the page still at 1024, its values the same
+as the others.
+
+Not read: a write really out; the wizard's *Import*, the camera's process
+button, the household's other two plan dialogs and the form's receipt
+preview, which the specs hold; a build from before the change beside this
+one; a screen reader; and the journey in view, which is owed and would
+add the spinners turning.
+
+**What stays in the specs, and why.** Each surface's own component spec
+holds its busy control by one shared helper, which reads the name, the
+`aria-busy` and the missing `tabindex` and runs axe's
+`nested-interactive` on it; `loading-spinner.component.spec.ts` the
+shared spinner's; `login.component.spec.ts` the whole page under axe
+while it signs in. `npm run icon-labels:check` fails a spinner in a
+button, a link or a `role="button"` without the binding.
+`app.smoke.spec.ts` holds the transaction form under axe in both schemes
+while a save on the emulators is held. The controls at two real widths in
+two themes, each spinner inside its button, are the journey's.
+
+### 218. Upcoming Bills' first answer
+
+**Emulators**, as Alex, on `/dashboard` at 1024 by 768 and at 320 by 800;
+the held and the failed reads are **diagnostic-grade**
+([ADR 0282](ADR/0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md),
+[dashboard.md](dashboard.md), [weekly-recap.md](weekly-recap.md), #675).
+Until its first answer *Upcoming Bills* read *Nothing scheduled*, and the
+weekly recap counted no bills beside it; now the card draws its spinner
+and the recap leaves the line out. The spinners of this card and of
+Budget Progress, both *Loading…* in
+[journey 181](#181-the-dashboards-cards), are named for what loads, in
+words drawn under them. The bills read is held by replacing
+`getUpcomingSchedule` on the root recurring service with one that waits
+until the run releases it and then subscribes to the real read; it is set
+on the open dashboard, and an in-app move to `/about` and back opens the
+read again with no reload. The budgets read is `getBudgets` on the root
+budget service, replaced on a full load of `/about` before the dashboard
+is opened: it fails with `unavailable`, then holds, then passes. The
+recap is switched on and off, and the language and text size set, through
+the account's own preferences.
+
+1. **The first read held, the recap on.** **Pass:** *Upcoming Bills*
+   draws its spinner, named *Loading upcoming bills…*, with those words
+   under it inside the card, and never *Nothing scheduled*; the recap is
+   drawn with its budgets line and no line on bills.
+2. **Released.** **Pass:** the list, *Netflix*, *Rent* and *Salary* on
+   January 1 and *Gym* on January 2; the recap gains *0 bills due in the
+   next 7 days*, true of this seed.
+3. **Hidden and shown, the recap off.** Hide the card by its own menu,
+   then show it again with the read held. **Pass:** hiding opens no read;
+   showing opens one, and the spinner and its words stand again, never
+   *Nothing scheduled*; released, the list.
+4. **At 320, in three languages.** The read held. **Pass:** the words are
+   on one line inside the card and are the spinner's name: *Loading
+   upcoming bills…* at text size 1 and at 1.3, 「今後の予定を読み込み中…」 and
+   「載入近期排程中…」; the page does not scroll sideways.
+5. **Budget Progress, failed and then retried.** Arrive with the read
+   failing, then click *Retry* with it held. **Pass:** *Couldn't load
+   budgets* with *Retry*; then a spinner named *Loading budgets…*, the
+   words under it inside the card; released, the six budgets, and focus
+   on *Manage*.
+
+The run of 2026-12-25, on the tree at `5d388b7f`, read the five steps as
+written, with the venue of journey 213: the window reported off screen,
+so not read in view though the frame probe read 25 in step 1, and what is
+read is the DOM, the model and screenshots. Every held and failed read is
+a stand-in. Real clicks: the card menu's *Hide* and Budget Progress's
+*Retry*; the card was shown again by the layout service, from the page.
+In step 1 the recap was for Dec 14 to 20, 2026. In step 4 the card stood
+from 16 to 296 across and the words from 81 to 231 in English, 59 to 253
+at 1.3, 49 to 263 in Japanese and 85 to 227 in Traditional Chinese.
+Found, not fixed: after *Retry* on Budget Progress focus falls to the
+body while the read is out, as journey 181 reads it.
+
+Not read: a first bills read that fails; Budget Progress's words in
+Japanese and Traditional Chinese and at 320; Japanese and Traditional
+Chinese at 1.3; and the journey in view, which is owed and would add the
+spinners turning and the hand-over from the spinner to the list.
+
+**What stays in the specs, and why.** `dashboard.component.spec.ts`,
+under *Upcoming Bills until its first answer (real card and recap)*,
+holds the spinner to the first answer, an empty one, one that fails, the
+card hidden while its read is out, and rows already drawn kept with no
+spinner while a read is opened again; `upcoming-bills.component.spec.ts`
+and `budget-progress.component.spec.ts` each spinner's name and words in
+three languages, inside a 280px card at the largest text;
+`failed-reads.spec.ts` a listener that ends before it answers.
+`app.smoke.spec.ts` holds the spinner, the recap's missing line and then
+the rule's row on the emulators. The seeded cards beside each other on
+one page, through a held read and a hide, are the journey's.
+
+### 219. Five small holds
+
+**Emulators**, as Alex, on `/household`, `/transactions`, `/dashboard`,
+`/reports` and `/budgets?tab=goals`; the offline signal is
+**diagnostic-grade**
+([ADR 0284](ADR/0284-five-small-holds.md), [household.md](household.md),
+[routes.md](routes.md#tx-action-date-and-showall),
+[layout.md](layout.md#the-period-strip),
+[goals.md](goals.md#the-goal-card), #645, #671, #675, #678). A refused
+household change reads as the page's own line does; *View* on a saved
+transaction is heard while a delete's *Undo* waits, where it said
+nothing; a row of date choices ends at the last one it draws; a goal
+card's date holds one line clear of the card's buttons; and the goal
+form's *Purchase list* keeps a gap from *Add item*. The language and text
+size are set through the account's own preferences and put back.
+
+1. **A household change refused offline**, at 1024. Set `PwaService`'s
+   `_isOnline` false and press *New goal*. **Pass:** no dialog; the
+   notice and the page's own line are one sentence, *Household changes
+   need a connection.*, 「世帯の変更には接続が必要です。」 and 「變更家庭需要網路連線。」.
+2. ***View* while an *Undo* waits**, on `/transactions` with *Month*
+   chosen. Delete *Parking garage*, `tx-hh-6`, and inside its window send
+   *View* as the page's own `?tx=`, by the router: first for a row
+   already deleted, then for *Parking garage* itself, then for
+   *Streaming subscription*, `audit-streaming-1`, of 2026-11-23, which
+   the month hides. **Pass:** each of the first two says *This
+   transaction no longer exists* in the live region, shows no notice and
+   opens no form; the third says *Showing all dates to show Streaming
+   subscription*, clears the dates and opens *Edit Transaction*. *Deleted
+   Parking garage* with its *Undo* stands throughout, and *Undo* then
+   brings the row back.
+3. **The rows of date choices**, at 320 and 375. **Pass:** the quick
+   filters scroll no further than *Custom*'s end, within half a pixel;
+   the period selector on `/dashboard`, `/reports` and `/household` ends
+   at its calendar button; no page scrolls sideways; and the calendars
+   still open in view: the filters' *Pick a day*, *Select Month* and
+   *Select Year* at 320 and the selector's two at 375.
+4. **The goal card's date**, at 320 and text size 1.3. **Pass:** in
+   English, Japanese and Traditional Chinese each date is on one line,
+   clear of *Edit* and inside its card; in Japanese and Traditional
+   Chinese it stands on a row of its own under the name, below the
+   buttons.
+5. **The goal form's header**, *Add Goal* at the same size. **Pass:**
+   *Purchase list* and *Add item* stand apart in one line or on two, each
+   inside the row. Close it unsaved.
+
+The run of 2026-12-25, on the tree at `5d388b7f`, read the five steps
+with the venue of journey 213: the window reported off screen, so not
+read in view, and what is read is the DOM, boxes, the live region and
+screenshots of the goal card and the form in Traditional Chinese. The
+offline signal of step 1 is a stand-in and its press a dispatched click.
+
+- **Step 2.** Read twice. In the first, with the delete by real clicks
+  and the announcer logged, each sentence was announced once, in the mode
+  that queues; the row already deleted was `audit-bg-2`, journey 213's;
+  *Undo*, a dispatched click, said *Restored Parking garage*, and the
+  server held the row with no record kept. In the second, the delete by
+  dispatched clicks and an observer on the live region, the region held
+  *Showing all dates to show Streaming subscription* for 257 ms before
+  the count, *49 transactions shown…*, took its place.
+- **Step 3.** The quick filters' row read 263 wide with 306 to scroll at
+  375, *Custom* ending at 305.6, and 208 with 306 at 320, *Custom* 0.1
+  from the row's end once scrolled there. The period selector's row read
+  261, a scroller of 213, the gap of 8 and the button's 40, its calendar
+  button ending where the row does; its scroll width of 265 is the
+  button's 4px touch span, which moves no page. The calendars were opened
+  by dispatched clicks, each from 8 to 304 across, and closed with
+  nothing picked.
+- **Step 4.** The cards stood from 16 to 296. 「2027年12月1日」 ran from 97 to
+  204 in both languages, its top at 703 under *Edit*'s bottom at 679 in
+  Traditional Chinese and at 695 under 672 in Japanese; *Dec 1, 2027* ran
+  from 97 to 175, *Edit* starting at 192.
+- **Step 5.** In English and Japanese *Add item* stood on a second line
+  under *Purchase list*; in Traditional Chinese the two were on one line,
+  28.8px apart. The three stored goals were as before.
+
+Not read: whether a screen reader speaks both sentences of step 2, the
+second following in 257 ms; a household change the server does not
+answer; the selector's calendars at 320; the goal card at text size 1; a
+finger; and the journey in view, which is owed and would add the rows
+under a real scroll and the notice as drawn beside what is heard.
+
+**What stays in the specs, and why.** `household.component.spec.ts` holds
+the refusal in the page line's own words in each catalog;
+`transactions.component.spec.ts`, under *while a delete's Undo waits*,
+each sentence said once as an event, a count announced before its turn
+dropping none, a row confirmed for deletion while the jump to it is out,
+and a page already left hearing nothing;
+`transaction-filters.component.spec.ts` and
+`period-selector.component.spec.ts` where each row ends;
+`goal-progress-card.component.spec.ts` and `goal-form.component.spec.ts`
+the date and the header at more widths. `app.smoke.spec.ts` holds the
+quick filters' end in a 375px window's column, and
+`transaction-overflow.smoke.spec.ts` opens *Custom*'s calendars on the
+page. The live region beside a standing *Undo* with a real router, and
+the rows at two emulated widths, are the journey's.
+
+### 220. The currency's code
+
+**Emulators**, as Alex, at 1024 by 768 and 320 by 800, each at text size
+1 and 1.3, in English, Japanese and Traditional Chinese, on `/dashboard`'s
+three totals and the two cards of `/reports?tab=insights` that carry a
+figure; the writes made from the page are **diagnostic-grade**
+([ADR 0283](ADR/0283-the-currencys-code-goes-where-the-figures-own-symbol-tells-it-apart.md),
+[locale-formatting.md](locale-formatting.md#in-templates),
+[dashboard.md](dashboard.md), #664). A card named the currency's code
+beside its label even where the figure's own symbol had said which
+currency it was, *US$* or *NT$*; now the code stands only beside a symbol
+that does not tell. The base currency is changed through the Settings
+select's own handler, `onCurrencyChange`, called from the page, and the
+language and text size through the account's preferences, each followed by
+an in-app move to `/about` and back, so every reading is of a fresh
+arrival. **Run it last:** each change of currency rewrites every stored
+row's snapshot, so the emulators' Firestore is cleared and both seeds run
+again after it.
+
+1. **USD.** **Pass:** *Total Income USD* over *$6,777,218.50* in English,
+   and the same figure with *USD* in Japanese; in Traditional Chinese the
+   figure is *US$6,777,218.50* with no code.
+2. **TWD.** **Pass:** in English and Japanese *NT$202,245,644* with no
+   code; in Traditional Chinese *$202,245,644* with *TWD*.
+3. **CHF.** **Pass:** *CHF 5,290,744.83* with no code beside the label,
+   in all three.
+4. **JPY.** **Pass:** *¥988,754,662* with *JPY* in English and
+   Traditional Chinese, and *￥988,754,662* with *JPY* in Japanese.
+5. **The insight cards, and the room.** In each of the above, at both
+   widths and both text sizes. **Pass:** the insight cards agree with the
+   totals; every label and figure stays in its card; and no page scrolls
+   sideways.
+6. **A text size that changes under the open page.** With the account in
+   USD, on `/dashboard` at 1024 in English, write the text size 1.3 and
+   then 1 through the account's preferences and leave the page where it
+   is. **Pass:** each total is fitted to its column at 1.3, at the size a
+   fresh arrival gives it, and goes back to its first size at 1.
+
+The run of 2026-12-25, on the tree at `5d388b7f`, read steps 1 to 5, with
+the venue of journey 213: the window reported off screen, so not read in
+view, and what is read is the DOM, boxes and screenshots. The currency,
+language and text-size writes were made from the page. It took 96
+readings, four currencies in three languages at two text sizes, two
+widths and two surfaces, and every card agreed with the rule. Each change
+of currency answered *Amounts recalculated in the new currency*. The
+insight cards read *$2,263.98* and *$82.29* with *USD* in English and
+Japanese and *US$2,263.98* bare in Traditional Chinese; *NT$74,934* bare
+and *$74,934* with *TWD*; *CHF 1,960.30* bare; and *¥366,346* with *JPY*.
+
+**Found and fixed: a fitted figure and a text size that changes.** On
+that tree step 6 did not pass. A figure is shrunk to fit its column when
+the page arrives, when the column's width moves and when its text
+changes, and never when the text size did: with the dashboard open and
+the preference written to 1.3 from the page through
+`AuthService.updateUserPreferences`, a stand-in for the choice in Settings,
+**diagnostic-grade**, which reaches the page by the same preferences effect,
+*Total Expenses* stood at 31.2px, 175px of text in a column of 143, drawn to
+the card's edge. The frame probe read 25 and the figure stayed so, so it was
+not the hidden pane's. *fix(layout): a fitted figure is fitted again when the
+text size changes under it* has the figures measured again when the root font
+size moves. Step 6 was then read on the tree at `17bce060`, after the seeds
+were run again. At 1 the three totals, *$6,777,218.50*, *$850,456.60* and
+*$5,926,761.90*, stood at 22.27, 24 and 21.84px, the 24 the stylesheet's own;
+at 1.3, with the page left open, at 22.19, 24.985 and 21.86px, each inside its
+143px column and each the size a fresh arrival had given; back at 1, at the
+first three again, the middle one with no size written on it. The frame probe
+read 26. That reading was not in view either.
+
+Not read: the household overview's totals, which follow the same rule;
+the other currencies, HKD, SGD, EUR, GBP and KRW among them; the currency
+chosen in the select by hand; step 6 on the insight cards; and the
+journey in view, which is owed and would add the figures as painted at
+each size.
+
+**What stays in the specs, and why.** `currency.service.spec.ts` holds
+the rule for more currencies in the three languages, and a browser that
+refuses a narrow symbol; `financial-summary.component.spec.ts` and
+`insight-card.component.spec.ts` each card with the real currency
+service, a language switch both ways, and the labels and figures inside a
+280px strip at the largest text; `fit-text.directive.spec.ts`, under
+*under a root font size that changes*, a value fitted again as the text
+grows, given its room back as it shrinks, and not measured for a style
+that leaves the size alone, and, under *before its registry has measured
+anything*, no computed style read while its page is first rendered. The
+browser's own symbols on the seeded figures, and a real write of the text
+size under an open dashboard, are the journey's.
 
 ## Device journeys
 
