@@ -667,12 +667,14 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * month, which no reader chose, and *filters cleared* would name a filter
    * they never set. With any other key set it says the filters were cleared.
    *
-   * Neither notice here is raised while a delete waits on its Undo
-   * (deleteAwaitsUndo): a notice that takes the Undo notice's place makes
-   * that delete real, and the reads above leave time to delete a row after
-   * View was pressed. The filters are still cleared and the row still
-   * opened, which the reader sees; a row that is gone then opens nothing
-   * and says nothing.
+   * Neither notice here is raised while a delete waits on its Undo: its
+   * sentence is announced instead (sayForView). The filters are still
+   * cleared and the row still opened.
+   *
+   * A row the page hides, its own delete confirmed, counts as gone: a form
+   * over it would edit a row being deleted. The reads above leave time to
+   * confirm one after View was pressed, so it is looked for after the first
+   * read and again before the form opens, and no filter is cleared for it.
    *
    * A page left while those reads were out does none of this: it clears
    * nothing, says nothing and opens nothing over the page the reader went to.
@@ -685,8 +687,14 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    */
   private async openLinkedTransaction(id: string, filtersCleared = false): Promise<void> {
     const transaction = await this.transactionService.getTransactionOnce(id);
+    const sayGone = () => this.sayForView(this.translationService.t('import.linkedTransactionGone'));
     if (!transaction) {
-      if (!this.deleteAwaitsUndo()) this.notifications.info(this.translationService.t('import.linkedTransactionGone'));
+      sayGone();
+      return;
+    }
+    if (this.destroyRef.destroyed) return;
+    if (this.hidden().has(id)) {
+      sayGone();
       return;
     }
     const inRange = this.windowSource.isInLoadedRange(transaction.date);
@@ -696,28 +704,46 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       await this.windowSource.refresh();
     }
     if (this.destroyRef.destroyed) return;
-    if (!filtersCleared && !this.isListed(id) && this.hasFilterSet() && !this.windowSource.loadError()) {
+    const mayClear = !filtersCleared && !this.hidden().has(id);
+    if (mayClear && !this.isListed(id) && this.hasFilterSet() && !this.windowSource.loadError()) {
       if (this.filtersHide(transaction)) {
         const t = (key: string, params?: Record<string, string | number>) => this.translationService.t(key, params);
         const datesAlone = onlyDatesSet(this.currentFilters());
         this.pendingOpenTxId = id;
         this.pendingOpenClearedFilters = true;
         this.applyExternalFilters({});
-        if (!this.deleteAwaitsUndo()) {
-          const description = quotedTransactionName(transaction.description, t);
-          this.notifications.info(
-            datesAlone
-              ? t('transactions.datesWidenedToShow', { description })
-              : t('transactions.filtersClearedToShow', { description })
-          );
-        }
+        const description = quotedTransactionName(transaction.description, t);
+        this.sayForView(
+          datesAlone
+            ? t('transactions.datesWidenedToShow', { description })
+            : t('transactions.filtersClearedToShow', { description })
+        );
         return;
       }
       if (inRange) await this.windowSource.jumpTo(transaction.date);
     }
+    if (this.hidden().has(id)) {
+      sayGone();
+      return;
+    }
     this.windowSource.requestScrollTo(id);
     if (this.transactionFormIsOpen()) return;
     this.openEditDialog(transaction);
+  }
+
+  /**
+   * Says what View did: in a notice, or, while a delete waits on its Undo
+   * (deleteAwaitsUndo), to the live region alone, since a notice that takes
+   * the Undo notice's place makes that delete real. It is announced as an
+   * event, which no later count drops, and not over a page the reader has
+   * left for another.
+   */
+  private sayForView(text: string): void {
+    if (!this.deleteAwaitsUndo()) {
+      this.notifications.info(text);
+      return;
+    }
+    if (!this.destroyRef.destroyed) this.announcer.announce(text);
   }
 
   /** Whether the window lists the row, the filters the client applies counted. */
