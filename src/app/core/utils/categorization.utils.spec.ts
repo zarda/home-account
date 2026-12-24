@@ -77,6 +77,11 @@ describe('categorization.utils', () => {
       expect(normalizeConfidence('0.8', 0.5)).toBe(0.8);
     });
 
+    it('gives a negative zero as 0, so no card reads -0%', () => {
+      expect(Object.is(normalizeConfidence(-0, 0.5), 0)).withContext('a number').toBeTrue();
+      expect(Object.is(normalizeConfidence('-0', 0.5), 0)).withContext('a string').toBeTrue();
+    });
+
     it('accepts numeric strings', () => {
       expect(normalizeConfidence('0.9', 0.5)).toBe(0.9);
     });
