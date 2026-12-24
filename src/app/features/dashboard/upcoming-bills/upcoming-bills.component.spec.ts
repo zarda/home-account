@@ -39,7 +39,9 @@ import {
   provideNoMotion,
   ratio,
   rulesUnder,
+  runAxe,
   styleRules,
+  summarizeViolations,
   textLines,
   tokenValue,
   underRule,
@@ -368,6 +370,82 @@ describe('UpcomingBillsComponent', () => {
 
         expect(card().querySelector('app-load-failed [role="alert"]')?.textContent?.trim()).toBe(WORDS[locale]);
       });
+    }
+  });
+
+  describe('its spinner, while the read is out', () => {
+    const LOADING = {
+      en: 'Loading upcoming bills…',
+      ja: '今後の予定を読み込み中…',
+      tc: '載入近期排程中…',
+    } as const;
+    const CARD_WIDTH = 280;
+    const AXE_TIMEOUT_MS = 15000;
+    let host: HTMLElement;
+
+    const drawnWords = (): HTMLElement => host.querySelector<HTMLElement>('app-loading-spinner .spinner-message')!;
+
+    function draw(locale: 'en' | 'ja' | 'tc'): void {
+      const say = catalogTranslator(locale, { strict: true });
+      (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(say);
+      fixture.componentRef.setInput('loading', true);
+      render([]);
+    }
+
+    beforeEach(() => {
+      host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${CARD_WIDTH}px`;
+      const face = "Verdana, 'DejaVu Sans', sans-serif";
+      host.style.fontFamily = face;
+      for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
+        host.style.setProperty(token, face);
+      }
+      document.body.appendChild(host);
+    });
+
+    afterEach(() => {
+      document.documentElement.style.removeProperty('--app-font-scale');
+      host.remove();
+    });
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`is named for the upcoming bills it waits for, in the words drawn under it, in ${locale}`, () => {
+        draw(locale);
+
+        expect(host.querySelector('mat-spinner')?.getAttribute('aria-label')).withContext('its name').toBe(LOADING[locale]);
+        expect(drawnWords().textContent?.trim()).withContext('the words under it').toBe(LOADING[locale]);
+      });
+
+      it(`draws its words whole inside a 280px card at the largest text size, in ${locale}`, () => {
+        draw(locale);
+        const normalSize = parseFloat(getComputedStyle(drawnWords()).fontSize);
+
+        document.documentElement.style.setProperty('--app-font-scale', '1.3');
+
+        const words = drawnWords();
+        expect(parseFloat(getComputedStyle(words).fontSize)).withContext('the text size').toBeCloseTo(normalSize * 1.3, 1);
+        const card = host.querySelector('mat-card')!.getBoundingClientRect();
+        expect(card.width).withContext("the card's width").toBeCloseTo(CARD_WIDTH, 0);
+        const range = document.createRange();
+        range.selectNodeContents(words);
+        const text = range.getBoundingClientRect();
+        expect(text.width).withContext('the words drawn').toBeGreaterThan(0);
+        expect(text.left).withContext("the words' start inside the card").toBeGreaterThanOrEqual(card.left);
+        expect(text.right).withContext("the words' end inside the card").toBeLessThanOrEqual(card.right);
+        expect(text.bottom).withContext("the words' last line inside the card").toBeLessThanOrEqual(card.bottom);
+        expect(words.scrollWidth).withContext('nothing cut').toBeLessThanOrEqual(words.clientWidth);
+      });
+    }
+
+    for (const theme of ['light', 'dark'] as const) {
+      it(`gives axe nothing to report over the loading card, in the ${theme} theme`, async () => {
+        draw('en');
+
+        await withTheme(theme, async () => {
+          expect(summarizeViolations(await runAxe(host))).toEqual([]);
+        });
+      }, AXE_TIMEOUT_MS);
     }
   });
 

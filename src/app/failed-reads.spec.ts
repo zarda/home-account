@@ -1541,6 +1541,30 @@ describe("A period's read that fails at its listener (#564)", () => {
         });
       }
 
+      it('draws its spinner from the opening of its first read, and its failed state, not a standing spinner, when the rules listener is unavailable before it answers', () => {
+        const rules = line(RULES);
+        mount(DashboardComponent);
+        expectReadOut();
+        expect(card().querySelector('mat-spinner')?.getAttribute('aria-label'))
+          .withContext("the spinner's name")
+          .toBe(say('dashboard.loadingUpcomingBills'));
+
+        fail(rules, 'unavailable');
+
+        expectFailedCard();
+      });
+
+      it('says nothing is scheduled only once its first read has answered with no rule', () => {
+        const rules = line(RULES);
+        mount(DashboardComponent);
+        expectReadOut();
+
+        rules.emit([]);
+        settle();
+
+        expectEmptyCard();
+      });
+
       it('keeps the rows it showed when the rules listener is unavailable after it answered', () => {
         const rules = line(RULES, failingListener<unknown>(rent()));
         mount(DashboardComponent);
