@@ -1101,14 +1101,14 @@
  * it waited, when no axe pass was looking. The rule: a `<mat-spinner>` or
  * `<mat-progress-spinner>` inside a `<button>`, an `<a>` or an element with a
  * literal `role="button"`, at any depth, carries `[attr.tabindex]="null"`,
- * which takes Material's attribute off (readControlSpinners,
- * scanFocusableSpinners). The tags are walked as the twelfth rule walks them,
+ * or the same binding spelled `bind-attr.tabindex="null"`, which takes
+ * Material's attribute off (readControlSpinners, scanFocusableSpinners). The tags are walked as the twelfth rule walks them,
  * over the masked template with a stack of open elements: a control-flow
  * block is read through, so a button inside an `@if` and a spinner inside a
  * button's `@if` are both read, and inline templates are read as `.html`
  * files are.
  *
- *   - **Only that spelling passes.** A literal `tabindex`, whatever its
+ *   - **Only that binding passes.** A literal `tabindex`, whatever its
  *     value, still leaves the attribute on, and `[tabindex]` sets the DOM
  *     property, which writes the attribute back.
  *   - **`mat-progress-bar` is not read**: Material gives it the same
@@ -1125,6 +1125,10 @@
  *   - **A spinner another component stamps** inside a control is not read:
  *     its template and the control's are walked apart. Bind the attribute in
  *     that component, as the shared spinner does, with a case in its spec.
+ *   - **A template stamped elsewhere** is read where it is written: a spinner
+ *     in an `<ng-template>` outside a control is not read, though an
+ *     `ngTemplateOutlet` inside the control stamps it there. Bind the
+ *     attribute in that template all the same.
  *   - **A role that is bound or set by a host** is not read as a control. The
  *     tenth rule fails a bound role, in a template or on a host; a literal
  *     `role: 'button'` in host metadata is left to the component's spec.
@@ -4329,6 +4333,9 @@ export function scanFileInputsInsideClick(source) {
 /** The tags Material renders as a progress spinner, each with `tabindex="-1"` on its host. */
 const SPINNER_TAGS = new Set(['mat-spinner', 'mat-progress-spinner']);
 
+/** The two spellings of the binding that, given `null`, takes `tabindex` off a host. */
+const TABINDEX_BINDING = new Set(['[attr.tabindex]', 'bind-attr.tabindex']);
+
 /** Whether a tag is a control whose content a screen reader does not enter: a `<button>`, an `<a>`, or a literal `role="button"`. */
 const holdsNoFocus = (name, attributes) =>
   name === 'button' ||
@@ -4341,7 +4348,8 @@ const holdsNoFocus = (name, attributes) =>
  * control open around it (holdsNoFocus), as `{ line, tag, control, at,
  * focusable }`, `line` its opening tag's, `control` and `at` the innermost
  * control's tag and line, and `focusable` true unless the spinner binds
- * `[attr.tabindex]="null"`. The tags are walked as readFileInputs walks them.
+ * `tabindex` to `null` as an attribute (TABINDEX_BINDING). The tags are walked
+ * as readFileInputs walks them.
  */
 function readControlSpinners(source) {
   const masked = maskComments(source);
@@ -4365,7 +4373,7 @@ function readControlSpinners(source) {
         tag: name,
         control: control.name,
         at: lineOf(masked, control.index),
-        focusable: !attributes.some(({ name: attr, value }) => attr === '[attr.tabindex]' && value?.trim() === 'null'),
+        focusable: !attributes.some(({ name: attr, value }) => TABINDEX_BINDING.has(attr) && value?.trim() === 'null'),
       });
     }
     if (/\/\s*$/.test(attrs) || VOID_ELEMENTS.has(name)) continue;
@@ -10810,6 +10818,51 @@ function selfTest() {
       ].join('\n')
     ),
     [1, 2, 3, 4].map((line) => `${line} <mat-spinner> in <button>:${line}`)
+  );
+  check(
+    'bind-attr.tabindex="null", the binding\'s other spelling, passes; bind-tabindex and another value do not',
+    spinnerHits(
+      [
+        `<button><mat-spinner bind-attr.tabindex="null" /></button>`,
+        `<button><mat-spinner bind-tabindex="null" /></button>`,
+        `<button><mat-spinner bind-attr.tabindex="-1" /></button>`,
+      ].join('\n')
+    ),
+    ['2 <mat-spinner> in <button>:2', '3 <mat-spinner> in <button>:3']
+  );
+  check(
+    'a spinner inside an @for in a button is a hit',
+    spinnerHits(`<button>\n  @for (dot of dots; track dot) {\n    <mat-spinner />\n  }\n</button>`),
+    ['3 <mat-spinner> in <button>:1']
+  );
+  check(
+    'a spinner inside an @switch in a button is a hit, in a @case and in the @default',
+    spinnerHits(
+      `<button>\n  @switch (state()) {\n    @case ('busy') { <mat-spinner /> }\n    @default { <mat-spinner /> }\n  }\n</button>`
+    ),
+    ['3 <mat-spinner> in <button>:1', '4 <mat-spinner> in <button>:1']
+  );
+  check(
+    'a spinner inside an <ng-container> in a button is a hit',
+    spinnerHits(`<button>\n  <ng-container *ngIf="busy()">\n    <mat-spinner />\n  </ng-container>\n</button>`),
+    ['3 <mat-spinner> in <button>:1']
+  );
+  check(
+    'a spinner inside an <ng-template> written in a button is a hit',
+    spinnerHits(`<button>\n  <ng-template [ngIf]="busy()">\n    <mat-spinner />\n  </ng-template>\n</button>`),
+    ['3 <mat-spinner> in <button>:1']
+  );
+  check(
+    'a spinner after a self-closing custom element in a button is a hit, and one after the button is not read',
+    spinnerHits(`<button>\n  <app-category-chip size="sm" />\n  <mat-spinner />\n</button>\n<mat-spinner />`),
+    ['3 <mat-spinner> in <button>:1']
+  );
+  check(
+    'a spinner in an <ng-template> written outside the button that stamps it is not read, a limit',
+    spinnerHits(
+      `<ng-template #wait><mat-spinner /></ng-template>\n<button><ng-container [ngTemplateOutlet]="wait" /></button>`
+    ),
+    []
   );
   check(
     'an inline template is read at its lines in the .ts file',
