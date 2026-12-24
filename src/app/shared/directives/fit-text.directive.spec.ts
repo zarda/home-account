@@ -270,6 +270,37 @@ describe('appFitText', () => {
         target.host.remove();
       }
     });
+
+    it('leaves the root font size to its observer after the first pass, so a pass over one value hides the change from none of the rest', async () => {
+      const one = jasmine.createSpyObj<FitTextTarget>(
+        'one',
+        { clearOverride: undefined, overflowRatio: 1, apply: undefined },
+        { host: document.createElement('span') }
+      );
+      registry.flush();
+
+      root.style.setProperty('--app-font-scale', '1.3');
+      registry.markDirty(one);
+      registry.flush();
+      await settle();
+      registry.flush();
+
+      const value = el('.rooted');
+      expect(one.overflowRatio).withContext('the pass over the one value').toHaveBeenCalledTimes(1);
+      expect(value.style.fontSize).withContext('the other value, shrunk to its column').not.toBe('');
+      expect(value.scrollWidth).withContext('the other value, inside its column').toBeLessThanOrEqual(value.clientWidth + 1);
+    });
+
+    it('stops watching the root element once its registry is destroyed', async () => {
+      registry.flush();
+      TestBed.resetTestingModule();
+      const computed = spyOn(window, 'getComputedStyle').and.callThrough();
+
+      root.style.setProperty('--app-font-scale', '1.3');
+      await settle();
+
+      expect(computed).not.toHaveBeenCalled();
+    });
   });
 });
 
