@@ -449,8 +449,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
         return;
       }
       this.stripConsumedParams();
-      void this.openLinkedTransaction(tx)
-        .catch(() => this.notifications.error(this.translationService.t('common.error')));
+      void this.openLinkedTransaction(tx).catch(() => this.sayViewFailed());
     });
   }
 
@@ -541,7 +540,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     if (filtersCleared && this.hasFilterSet()) return;
     void reset
       .then(() => this.openLinkedTransaction(pending, filtersCleared))
-      .catch(() => this.notifications.error(this.translationService.t('common.error')));
+      .catch(() => this.sayViewFailed());
   }
 
   applyExternalFilters(filters: TransactionFilters): void {
@@ -676,8 +675,9 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * confirm one after View was pressed, so it is looked for after the first
    * read and again before the form opens, and no filter is cleared for it.
    *
-   * A page left while those reads were out does none of this: it clears
+   * A page left while any of those reads was out does none of this: it clears
    * nothing, says nothing and opens nothing over the page the reader went to.
+   * So every wait here ends in a look at whether the page still stands.
    *
    * A transaction form that is already open is left alone, since it has no
    * check for unsaved typing and a second form would stack on it: the row is
@@ -687,13 +687,9 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    */
   private async openLinkedTransaction(id: string, filtersCleared = false): Promise<void> {
     const transaction = await this.transactionService.getTransactionOnce(id);
-    const sayGone = () => this.sayForView(this.translationService.t('import.linkedTransactionGone'));
-    if (!transaction) {
-      sayGone();
-      return;
-    }
     if (this.destroyRef.destroyed) return;
-    if (this.hidden().has(id)) {
+    const sayGone = () => this.sayForView(this.translationService.t('import.linkedTransactionGone'));
+    if (!transaction || this.hidden().has(id)) {
       sayGone();
       return;
     }
@@ -720,7 +716,10 @@ export class TransactionsComponent implements OnInit, OnDestroy {
         );
         return;
       }
-      if (inRange) await this.windowSource.jumpTo(transaction.date);
+      if (inRange) {
+        await this.windowSource.jumpTo(transaction.date);
+        if (this.destroyRef.destroyed) return;
+      }
     }
     if (this.hidden().has(id)) {
       sayGone();
@@ -735,15 +734,20 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * Says what View did: in a notice, or, while a delete waits on its Undo
    * (deleteAwaitsUndo), to the live region alone, since a notice that takes
    * the Undo notice's place makes that delete real. It is announced as an
-   * event, which no later count drops, and not over a page the reader has
-   * left for another.
+   * event, which no later count drops.
    */
   private sayForView(text: string): void {
     if (!this.deleteAwaitsUndo()) {
       this.notifications.info(text);
       return;
     }
-    if (!this.destroyRef.destroyed) this.announcer.announce(text);
+    this.announcer.announce(text);
+  }
+
+  /** Says that a read View needed has failed, unless the page has been left. */
+  private sayViewFailed(): void {
+    if (this.destroyRef.destroyed) return;
+    this.notifications.error(this.translationService.t('common.error'));
   }
 
   /** Whether the window lists the row, the filters the client applies counted. */
