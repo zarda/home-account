@@ -163,6 +163,30 @@ describe('DuplicateDetectionService', () => {
       expect(result.matchType).toBe('exact');
     });
 
+    const unreadable = (): Transaction => {
+      const row = existing({ id: 'unreadable' });
+      (row as unknown as { date: unknown }).date = { seconds: 1718409600, nanoseconds: 0 };
+      return row;
+    };
+
+    it('a stored row whose date is neither a Date nor a Timestamp does not fail the check', async () => {
+      mockTransactionService.getTransactionsOnce.and.resolveTo([unreadable()]);
+
+      const [result] = await service.checkDuplicates([importTxn()]);
+
+      expect(result.isDuplicate).toBeFalse();
+      expect(result.matchType).toBe('none');
+    });
+
+    it('a stored row whose date does not read is compared at the epoch', async () => {
+      mockTransactionService.getTransactionsOnce.and.resolveTo([unreadable()]);
+
+      const [result] = await service.checkDuplicates([importTxn({ date: new Date(0) })]);
+
+      expect(result.matchType).toBe('exact');
+      expect(result.existingTransactionId).toBe('unreadable');
+    });
+
     it('should detect a likely duplicate (same day + amount + type, different description)', async () => {
       mockTransactionService.getTransactionsOnce.and.resolveTo([
         existing({ id: 'existing-2', description: 'Completely Unrelated Vendor' })
