@@ -701,10 +701,10 @@ describe('CameraCaptureComponent processing overlay', () => {
     expect(button.querySelector('mat-spinner')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('names the process button with its idle key while busy, and carries neither while idle', () => {
-    const processButton = () =>
-      (Array.from(fixture.nativeElement.querySelectorAll('mat-dialog-actions button')) as HTMLButtonElement[])[1];
+  const processButton = () =>
+    (fixture.nativeElement as HTMLElement).querySelectorAll('mat-dialog-actions button')[1];
 
+  it('names the process button with its idle key while busy, and carries neither while idle', () => {
     component.isProcessing.set(true);
     fixture.detectChanges();
     expect(processButton().getAttribute('aria-busy')).toBe('true');
@@ -717,8 +717,6 @@ describe('CameraCaptureComponent processing overlay', () => {
   });
 
   it('says the process button is busy while it reads the photo, its spinner taking no focus', async () => {
-    const processButton = () =>
-      (fixture.nativeElement as HTMLElement).querySelectorAll('mat-dialog-actions button')[1];
     fixture.detectChanges();
     expect(processButton().getAttribute('aria-busy')).withContext('at rest').not.toBe('true');
 

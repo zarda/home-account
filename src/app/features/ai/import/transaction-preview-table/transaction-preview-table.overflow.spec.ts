@@ -677,7 +677,7 @@ describe('overflow guard: the import review card', () => {
     expectDisjoint(both, (i, j) => `r1's location chip with a name and a country: hit areas ${i} and ${j} are disjoint`);
   });
 
-  it('gives the unset place and country buttons a 40px tap span both ways at 320px and text size 1.3', () => {
+  it('gives the unset place and country buttons a 40px tap span both ways in a 320px box at text size 1.3', () => {
     const unset = () => [
       ['the place button of a chip with a country and no place', el('[data-row-id="r2"] .country-chip .place-name')],
       ['the country button of a chip with a place and no country', el('[data-row-id="r1"] .extra-country')],

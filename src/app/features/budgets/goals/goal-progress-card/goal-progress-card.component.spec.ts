@@ -618,6 +618,7 @@ describe('GoalProgressCardComponent, through its own template', () => {
       }
       scaleBefore = root.style.getPropertyValue('--app-font-scale');
       root.style.setProperty('--app-font-scale', '1.3');
+      expect(getComputedStyle(root).fontSize).withContext('the root at text size 1.3').toBe('20.8px');
       (TestBed.inject(CurrencyService) as jasmine.SpyObj<CurrencyService>).formatCurrency.and.callFake(prefixed);
     });
 
@@ -743,6 +744,7 @@ describe('GoalProgressCardComponent, its header at the largest text, each date a
   beforeEach(() => {
     scaleBefore = root.style.getPropertyValue('--app-font-scale');
     root.style.setProperty('--app-font-scale', '1.3');
+    expect(getComputedStyle(root).fontSize).withContext('the root at text size 1.3').toBe('20.8px');
   });
 
   afterEach(() => {

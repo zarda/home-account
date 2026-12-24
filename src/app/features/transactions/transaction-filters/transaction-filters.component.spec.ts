@@ -2395,6 +2395,19 @@ describe('TransactionFiltersComponent', () => {
       expect(Math.abs(pastCustom(laid))).withContext("the row's inside past Custom at the end of its scroll, px").toBeLessThanOrEqual(1);
     });
 
+    it("keeps the panel's own From and To calendars' hosts displayed, while the row takes its three out of its line", () => {
+      component.expanded.set(true);
+      const { host } = layOutRow(712);
+      fixture.detectChanges();
+      const displays = (selector: string) =>
+        Array.from(host.querySelectorAll(selector), picker => getComputedStyle(picker).display);
+
+      expect(displays('.quick-filters mat-datepicker')).withContext("the row's hosts").toEqual(['none', 'none', 'none']);
+      const own = displays('.filter-grid mat-datepicker');
+      expect(own.length).withContext("the panel's hosts, From and To").toBe(2);
+      expect(own).withContext("the panel's hosts").not.toContain('none');
+    });
+
     for (const [index, field] of (['From', 'To'] as const).entries()) {
       it(`leaves the panel's own ${field} calendar opening under its field, from its calendar button (pin)`, async () => {
         component.expanded.set(true);

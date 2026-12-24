@@ -158,13 +158,16 @@ describe('AnalyticsSettingsComponent', () => {
     it('should follow the preference rather than the last click', async () => {
       mockAuthService.updateUserPreferences.and.callFake(async () => {
         currentUser.set(
-          userWith({ baseCurrency: 'USD', enableUsageAnalytics: true }, 'premium')
+          userWith({ baseCurrency: 'USD', enableUsageAnalytics: false }, 'premium')
         );
       });
 
       await press();
 
-      expect(component.enabled()).toBeTrue();
+      expect(mockAuthService.updateUserPreferences)
+        .withContext('what the press asked for, which is not what was stored')
+        .toHaveBeenCalledOnceWith({ enableUsageAnalytics: true });
+      expect(component.enabled()).toBeFalse();
     });
 
     it('should report a failed save and keep showing the stored value', async () => {

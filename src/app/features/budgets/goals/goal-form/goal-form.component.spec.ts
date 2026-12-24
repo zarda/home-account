@@ -747,6 +747,7 @@ describe('GoalFormComponent, through its own template', () => {
 
     async function headerAt(widthPx: number, locale: 'en' | 'ja' | 'tc'): Promise<{ row: DOMRect; title: DOMRect; add: DOMRect }> {
       document.documentElement.style.setProperty('--app-font-scale', '1.3');
+      expect(getComputedStyle(document.documentElement).fontSize).withContext('the root at text size 1.3').toBe('20.8px');
       await render({ mode: 'add' }, catalogTranslationStub(locale));
       const host = el();
       host.style.display = 'block';
