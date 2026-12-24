@@ -56,4 +56,14 @@ describe('LoadingSpinnerComponent', () => {
       'common.loading'
     );
   });
+
+  it('takes no focus, so a control it stands in holds no second one, its name and its drawn words kept', () => {
+    fixture.componentRef.setInput('message', 'settings.processingFile');
+    fixture.detectChanges();
+
+    const spinner = fixture.nativeElement.querySelector('[role="progressbar"]') as HTMLElement;
+    expect(spinner.getAttribute('tabindex')).toBeNull();
+    expect(spinner.getAttribute('aria-label')).toBe('settings.processingFile');
+    expect(fixture.nativeElement.querySelector('.spinner-message').textContent.trim()).toBe('settings.processingFile');
+  });
 });

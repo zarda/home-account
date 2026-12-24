@@ -14,7 +14,7 @@
     @if (loadFailed()) {
       <app-load-failed [message]="'budget.loadFailed' | translate" (retry)="retry.emit()" />
     } @else if (loading()) {
-      <app-loading-spinner size="sm" />
+      <app-loading-spinner size="sm" [message]="'budget.loading' | translate" />
     } @else {
       <div class="space-y-2">
         @for (budget of budgets(); track budget.id) {

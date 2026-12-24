@@ -18,6 +18,12 @@ mat-dialog-actions mat-spinner {
   display: inline-block;
   vertical-align: middle;
   margin-inline-end: 8px;
+
+  ::ng-deep {
+    circle {
+      stroke: currentColor;
+    }
+  }
 }
 
 mat-option > mat-icon {

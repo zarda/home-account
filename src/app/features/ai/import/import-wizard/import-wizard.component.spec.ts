@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { BehaviorSubject, Subject, of, EMPTY } from 'rxjs';
-import { ErrorHandler, NO_ERRORS_SCHEMA, WritableSignal, signal } from '@angular/core';
+import { ErrorHandler, NO_ERRORS_SCHEMA, WritableSignal, computed, signal } from '@angular/core';
 import { ActivatedRoute, Navigation, NavigationEnd, ParamMap, Router, convertToParamMap } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatStepper } from '@angular/material/stepper';
@@ -16,6 +16,7 @@ import { withEveryCardShown } from '../transaction-preview-table/transaction-pre
 import { AIImportService, AI_QUEUED_OFFLINE, IMPORT_NOT_STARTED, IMPORT_READBACK_FAILED } from '../../../../core/services/ai-import.service';
 import { DuplicateDetectionService } from '../../../../core/services/duplicate-detection.service';
 import { CategoryService } from '../../../../core/services/category.service';
+import { AIStrategyService } from '../../../../core/services/ai-strategy.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { AnnouncerService } from '../../../../core/services/announcer.service';
 import { Category, CategorizedImportTransaction, DuplicateCheck, ImportHistory, ImportResult, ProcessingStep } from '../../../../models';
@@ -26,6 +27,8 @@ import { ReceiptAttempt, ReceiptAttemptService } from '../../../../core/services
 import { CurrencyService } from '../../../../core/services/currency.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import {
+  BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyControl,
   AUDIT_SCHEMES,
   MockAuthService,
   channels,
@@ -85,6 +88,9 @@ describe('ImportWizardComponent', () => {
    */
   let mockImportService: jasmine.SpyObj<AIImportService>;
   let notifications: jasmine.SpyObj<NotificationService>;
+  /** The Auto-sync switch, as the strategy service's preferences carry it. */
+  let autoSync: WritableSignal<boolean>;
+  let strategy: Pick<AIStrategyService, 'preferences'>;
   let mockCategoryService: jasmine.SpyObj<CategoryService>;
   let mockTranslationService: jasmine.SpyObj<TranslationService>;
   let mockSnackBar: jasmine.SpyObj<MatSnackBar>;
@@ -175,6 +181,8 @@ describe('ImportWizardComponent', () => {
   const photo = (name: string) => new File(['x'], name, { type: 'image/png' });
 
   beforeEach(async () => {
+    autoSync = signal(true);
+    strategy = { preferences: computed(() => ({ autoSync: autoSync() })) };
     mockImportService = jasmine.createSpyObj('AIImportService', ['importFromFile', 'importFromMultipleImages', 'importFromStatementImages', 'confirmImport', 'parseAIError', 'tagVocabulary', 'baseCurrency'], {
       isProcessing: signal(false),
       processingStep: signal(null),
@@ -249,6 +257,7 @@ describe('ImportWizardComponent', () => {
       providers: [
         { provide: NotificationService, useValue: notifications },
         { provide: AIImportService, useValue: mockImportService },
+        { provide: AIStrategyService, useValue: strategy },
         { provide: CategoryService, useValue: mockCategoryService },
         { provide: TranslationService, useValue: mockTranslationService },
         { provide: MatSnackBar, useValue: mockSnackBar },
@@ -4378,6 +4387,7 @@ describe('ImportWizardComponent', () => {
         providers: [
           { provide: NotificationService, useValue: notifications },
           { provide: AIImportService, useValue: mockImportService },
+          { provide: AIStrategyService, useValue: strategy },
           { provide: CategoryService, useValue: mockCategoryService },
           { provide: TranslationService, useValue: createTranslationStub({ t: mockTranslationService.t }) },
           { provide: MatSnackBar, useValue: mockSnackBar },
@@ -4436,6 +4446,20 @@ describe('ImportWizardComponent', () => {
         }
       });
     }
+
+    it('says Import is busy while it imports, its spinner taking no focus', async () => {
+      const importButton = () => (realFixture.nativeElement as HTMLElement).querySelector('.import-button');
+      const stepper = realFixture.componentInstance.stepper;
+      stepper.linear = false;
+      stepper.selectedIndex = 3;
+      realFixture.detectChanges();
+      expect(importButton()?.getAttribute('aria-busy')).withContext('at rest').not.toBe('true');
+
+      realFixture.componentInstance.isImporting.set(true);
+      realFixture.detectChanges();
+
+      await expectBusyControl(importButton(), 'import.confirmImport', 'the Import button');
+    }, BUSY_CONTROL_TIMEOUT_MS);
 
     it("leaves the shell's scroller where it is when a reader changes step", () => {
       const scroller = document.createElement('div');
@@ -4828,6 +4852,104 @@ describe('ImportWizardComponent', () => {
       expect(card).withContext('the rows are offered').not.toBeNull();
       expect(card!.textContent).toContain('bad csv');
     }));
+
+    describe('what is said of photos queued for later, by the Auto-sync switch', () => {
+      const WAIT = 'import.waitsForSyncNow';
+      /** A 320 px screen less the main container's 8 px scrollbar and the layout's 16 px gutter a side. */
+      const PAGE_WIDTH_PX = 320 - 8 - 2 * 16;
+      const image = () => new File([''], 'r.png', { type: 'image/png' });
+      const ledger = () => new File([''], 'ledger.csv', { type: 'text/csv' });
+
+      function run(...files: File[]): void {
+        const real = realFixture.componentInstance;
+        real.onFilesSelected(files);
+        realFixture.detectChanges();
+        real.processFiles();
+        real.stepper.next();
+        tick();
+        realFixture.detectChanges();
+      }
+
+      const text = (selector: string) =>
+        (realFixture.nativeElement as HTMLElement).querySelector(selector)?.textContent?.trim();
+
+      /** Each card that says photos are queued: how a run comes to it, and where its line stands. */
+      const cards: [string, string, () => void][] = [
+        ['the card of a run that only queued', '.error-card.error-network .error-message', () => run(image())],
+        ['the card that offers the rows of another file', '.success-card .multi-image-info span', () => run(image(), ledger())],
+        ["another file's error card", '.error-card .multi-image-info span', () => {
+          mockImportService.importFromFile.and.rejectWith(new Error('bad csv'));
+          run(image(), ledger());
+        }],
+      ];
+      for (const [card, line, reach] of cards) {
+        it(`follows it with the wait for Sync Now only while the switch is off, on ${card}`, fakeAsync(() => {
+          mockImportService.importFromMultipleImages.and.rejectWith(new Error(AI_QUEUED_OFFLINE));
+          reach();
+          expect(text(line)).withContext('on').toBe('import.queuedForLater');
+
+          autoSync.set(false);
+          realFixture.detectChanges();
+          expect(text(line)).withContext('off').toBe(`import.queuedForLater. ${WAIT}`);
+        }));
+      }
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        for (const [card, line, reach] of cards) {
+          it(`wraps the two sentences inside ${card} on a 320px phone at the largest text size, in ${locale}`, fakeAsync(() => {
+            autoSync.set(false);
+            mockTranslationService.t.and.callFake(catalogTranslator(locale));
+            mockImportService.importFromMultipleImages.and.rejectWith(new Error(AI_QUEUED_OFFLINE));
+            const host = realFixture.nativeElement as HTMLElement;
+            host.style.display = 'block';
+            host.style.width = `${PAGE_WIDTH_PX}px`;
+            host.style.fontFamily = "Verdana, 'DejaVu Sans', sans-serif";
+            document.documentElement.style.setProperty('--app-font-scale', '1.3');
+            try {
+              reach();
+
+              const words = host.querySelector(line) as HTMLElement;
+              const box = words.closest('.multi-image-info, .error-card') as HTMLElement;
+              expect(words.textContent).toContain(catalogTranslator(locale, { strict: true })(WAIT));
+              expect(textLines(words)).withContext('lines').toBeGreaterThan(1);
+              const edges = box.getBoundingClientRect();
+              const range = document.createRange();
+              range.selectNodeContents(words);
+              const text = range.getBoundingClientRect();
+              expect(edges.width).withContext('the box in the page, px').toBeLessThanOrEqual(PAGE_WIDTH_PX);
+              expect(text.left).withContext("the text's start inside the box, px").toBeGreaterThanOrEqual(edges.left);
+              expect(text.right).withContext("the text's end inside the box, px").toBeLessThanOrEqual(edges.right);
+            } finally {
+              document.documentElement.style.removeProperty('--app-font-scale');
+            }
+          }));
+        }
+      }
+
+      for (const key of ['import.errorQueuedOffline', 'import.errorQueueWritePartial']) {
+        it(`follows ${key} with the wait for Sync Now only while the switch is off`, fakeAsync(() => {
+          mockImportService.parseAIError.and.returnValue({ message: 'x', messageKey: key, type: 'unknown', retryable: false });
+          mockImportService.importFromMultipleImages.and.rejectWith(new Error(AI_QUEUE_WRITE_PARTIAL));
+          run(image());
+          expect(text('.error-card .error-message')).withContext('on').toBe(key);
+
+          autoSync.set(false);
+          realFixture.detectChanges();
+          expect(text('.error-card .error-message')).withContext('off').toBe(`${key}. ${WAIT}`);
+        }));
+      }
+
+      it('leaves a failure that queued nothing as it is while the switch is off', fakeAsync(() => {
+        autoSync.set(false);
+        mockImportService.parseAIError.and.returnValue({
+          message: 'x', messageKey: 'import.errorQueueWrite', type: 'unknown', retryable: false,
+        });
+        mockImportService.importFromMultipleImages.and.rejectWith(new Error(AI_QUEUE_WRITE_FAILED));
+        run(image());
+
+        expect(text('.error-card .error-message')).toBe('import.errorQueueWrite');
+      }));
+    });
 
     describe('while the photos are still being queued for later', () => {
       const stepBody = () =>

@@ -135,6 +135,10 @@ export class InsightCardComponent {
       : null;
   });
 
+  /** The currency's code beside the headline's label, or '' where the figure's own symbol names it. */
+  readonly codeBesideFigure = computed(() =>
+    this.currencyService.showsCodeBesideFigure(this.currency()) ? this.currency() : '');
+
   /** Metric entries for the generic fallback rendering. */
   readonly metricEntries = computed(() =>
     Object.entries(this.card().metrics)

@@ -1084,7 +1084,7 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
         expect(selector.getBoundingClientRect().width).withContext("the selector's box, px").toBeCloseTo(200, 0);
         expect(scroller.scrollWidth - scroller.clientWidth)
           .withContext(
-            `how far the strip runs past its ${scroller.clientWidth}px box, px: about 126 in this Mac's face, and over 40 in a narrower one, which still proves the strip scrolls`
+            `how far the strip runs past its ${scroller.clientWidth}px box, px: about 110 in this Mac's face, and over 40 in a narrower one, which still proves the strip scrolls`
           )
           .toBeGreaterThan(40);
         expect(scroller.scrollLeft).withContext('the strip, at its start before a choice').toBe(0);

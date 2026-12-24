@@ -79,7 +79,14 @@ live `getBudgetsByCategory` uses. It used to filter the `budgets()` signal,
 which only the dashboard and the budgets page populate — so a write from the
 share-target import, or from a session reloaded on `/transactions`, found no
 budgets and silently skipped the update. There is no retry inside a period:
-once skipped, `spent` stayed wrong until the next rollover.
+once skipped, `spent` stayed wrong until the next rollover. A delete is the
+one mutation that keeps the debt: when its commit landed and this step then
+failed (`DeleteLandedError`), the row stays deleted and the device's record
+of the delete stays, marked `landed: true`, and the account's next signed-in
+start or return online recalculates the category. A start that finds the row
+of a kept delete already gone marks the record too, before this step, so the
+debt outlives a failure there and is never read as a delete to make
+([ADR 0278](ADR/0278-a-delete-whose-commit-landed-stays-deleted-and-its-budget-stays-owed.md)).
 
 Plain `getCollection`, not the server-only variant: nothing here gates an
 irreversible action, latency compensation makes just-written local rows

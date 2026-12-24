@@ -371,6 +371,12 @@ mat-option > mat-icon {
 .submit-button mat-spinner {
   display: inline-block;
   margin-right: 8px;
+
+  ::ng-deep {
+    circle {
+      stroke: currentColor;
+    }
+  }
 }
 
 ::ng-deep .mat-mdc-dialog-surface {

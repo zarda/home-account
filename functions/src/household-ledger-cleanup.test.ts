@@ -7,7 +7,15 @@ import {
   CleanupPlan,
   DeletedDocument,
   Equality,
+  GRPC_ABORTED,
+  GRPC_CANCELLED,
+  GRPC_DEADLINE_EXCEEDED,
+  GRPC_INTERNAL,
+  GRPC_RESOURCE_EXHAUSTED,
+  GRPC_UNAVAILABLE,
+  GRPC_UNKNOWN,
   Sweep,
+  TRANSIENT_CODES,
   generationOf,
   isTransientError,
   memberReturned,
@@ -185,8 +193,23 @@ void test('memberReturned holds only for a member document of the same generatio
   assert.equal(memberReturned(guard, { seconds: GEN.seconds, nanoseconds: GEN.nanoseconds }), false);
 });
 
+const RETRIED = [
+  GRPC_CANCELLED,
+  GRPC_UNKNOWN,
+  GRPC_DEADLINE_EXCEEDED,
+  GRPC_RESOURCE_EXHAUSTED,
+  GRPC_ABORTED,
+  GRPC_INTERNAL,
+  GRPC_UNAVAILABLE,
+];
+
+void test('the retried statuses are exactly seven, each under its gRPC number', () => {
+  assert.deepEqual(RETRIED, [1, 2, 4, 8, 10, 13, 14]);
+  assert.deepEqual([...TRANSIENT_CODES], RETRIED);
+});
+
 void test('isTransientError names the gRPC statuses a later delivery can outlast', () => {
-  for (const code of [1, 2, 4, 8, 10, 13, 14]) {
+  for (const code of RETRIED) {
     assert.equal(isTransientError(Object.assign(new Error(`${code}`), { code })), true, `code ${code}`);
   }
   for (const code of [3, 5, 6, 7, 9, 11, 12, 15, 16]) {

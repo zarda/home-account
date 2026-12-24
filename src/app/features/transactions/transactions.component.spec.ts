@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { Component, NO_ERRORS_SCHEMA, NgZone, WritableSignal, input, output } from '@angular/core';
 import { By } from '@angular/platform-browser';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -16,7 +17,8 @@ import { MatDialog, MatDialogState, type MatDialogRef } from '@angular/material/
 import { Timestamp } from '@angular/fire/firestore';
 import { of, Subject, BehaviorSubject, EMPTY, firstValueFrom } from 'rxjs';
 import { TransactionsComponent } from './transactions.component';
-import { TransactionService, TransactionMutation } from '../../core/services/transaction.service';
+import { DeleteLandedError, TransactionService, TransactionMutation } from '../../core/services/transaction.service';
+import { clearKeptDeletes, readKeptDeletes } from '../../core/services/pending-delete-store';
 import { CountBasis, TransactionWindowService, WindowLoadError } from '../../core/services/transaction-window.service';
 import { PeriodTotalsService, PeriodTotalsStatus } from '../../core/services/period-totals.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -26,7 +28,7 @@ import { LocaleFormatService } from '../../core/services/locale-format.service';
 import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../core/services/translation.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { UNDO_WINDOW_MS } from '../../core/services/pending-delete.service';
-import { AnnouncerService } from '../../core/services/announcer.service';
+import { ANNOUNCEMENT_GAP_MS, AnnouncerService } from '../../core/services/announcer.service';
 import { QuickAddService } from '../../core/services/quick-add.service';
 import { TransactionFormComponent } from './transaction-form/transaction-form.component';
 import { TransactionListComponent } from './transaction-list/transaction-list.component';
@@ -729,6 +731,56 @@ describe('TransactionsComponent', () => {
       expect(dialog.open).not.toHaveBeenCalled();
     }));
 
+    it('raises no notice for a transaction that is gone once the page has been left while it was read', fakeAsync(() => {
+      standingUnder({});
+      let answer: (row: Transaction | null) => void = () => undefined;
+      transactionService.getTransactionOnce.and.returnValue(
+        new Promise<Transaction | null>(resolve => (answer = resolve))
+      );
+
+      queryParams$.next({ tx: 'tx-gone' });
+      tick();
+      standing.destroy();
+      answer(null);
+      tick();
+
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(announcer.announce).not.toHaveBeenCalled();
+    }));
+
+    it('raises no notice for a read that fails once the page has been left', fakeAsync(() => {
+      standingUnder({});
+      let fail: (error: Error) => void = () => undefined;
+      transactionService.getTransactionOnce.and.returnValue(new Promise<Transaction | null>((_, reject) => (fail = reject)));
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      standing.destroy();
+      fail(new Error('unavailable'));
+      tick();
+
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(notifications.info).not.toHaveBeenCalled();
+    }));
+
+    it('opens no form over the next page when the page is left during the jump to a row the filters let through', fakeAsync(() => {
+      transactionService.getTransactionOnce.and.resolveTo(inJune);
+      let land: () => void = () => undefined;
+      windowSource.jumpTo.and.returnValue(new Promise<void>(resolve => (land = resolve)));
+      standingUnder(june);
+
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      expect(windowSource.jumpTo).withContext('the jump, out').toHaveBeenCalledTimes(1);
+      standing.destroy();
+      land();
+      tick();
+
+      expect(windowSource.requestScrollTo).not.toHaveBeenCalled();
+      expect(dialog.open).not.toHaveBeenCalled();
+      expect(notifications.info).not.toHaveBeenCalled();
+    }));
+
     it('names an untitled row by the words for one', fakeAsync(() => {
       echo();
       transactionService.getTransactionOnce.and.resolveTo({ ...lunch, description: '' });
@@ -1121,7 +1173,7 @@ describe('TransactionsComponent', () => {
         tick(UNDO_WINDOW_MS);
       }));
 
-      it('widens the dates and says neither sentence in the place of the Undo', fakeAsync(() => {
+      it('widens the dates and raises neither notice in the place of the Undo', fakeAsync(() => {
         echo();
         transactionService.getTransactionOnce.and.resolveTo(inJune);
         standingUnder(december);
@@ -1175,6 +1227,171 @@ describe('TransactionsComponent', () => {
         expect(dialog.open).not.toHaveBeenCalled();
 
         tick(UNDO_WINDOW_MS);
+      }));
+
+      it('says once, as an event, that the transaction is gone, and leaves the Undo and its window', fakeAsync(() => {
+        transactionService.getTransactionOnce.and.resolveTo(null);
+        standingUnder({});
+        void page.onDeleteTransaction(coffee, list);
+
+        queryParams$.next({ tx: 'tx-gone' });
+        tick();
+
+        expect(announcer.announce).toHaveBeenCalledOnceWith('import.linkedTransactionGone');
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(dialog.open).not.toHaveBeenCalled();
+        expect(notices.length).withContext('the Undo notice, the only one').toBe(1);
+
+        tick(UNDO_WINDOW_MS - 1);
+        expect(transactionService.deleteTransaction).withContext('before the window has run out').not.toHaveBeenCalled();
+        tick(1);
+        expect(transactionService.deleteTransaction).toHaveBeenCalledTimes(1);
+      }));
+
+      it('keeps the sentence for a transaction that is gone when a count is announced before its turn', fakeAsync(() => {
+        const placed: string[] = [];
+        spyOn(TestBed.inject(LiveAnnouncer), 'announce').and.callFake((message: string) => {
+          placed.push(message);
+          return Promise.resolve();
+        });
+        const real = TestBed.runInInjectionContext(() => new AnnouncerService());
+        announcer.announce.and.callFake((...said) => real.announce(...said));
+        transactionService.getTransactionOnce.and.resolveTo(null);
+        standingUnder({});
+        void page.onDeleteTransaction(coffee, list);
+        real.announce('Transaction deleted');
+
+        queryParams$.next({ tx: 'tx-gone' });
+        flushMicrotasks();
+        real.announce('12 transactions', 'polite', 'replace');
+        expect(placed).withContext('while the first still has the region').toEqual(['Transaction deleted']);
+        tick(3 * ANNOUNCEMENT_GAP_MS);
+
+        expect(placed).toEqual(['Transaction deleted', 'import.linkedTransactionGone', '12 transactions']);
+
+        tick(UNDO_WINDOW_MS);
+      }));
+
+      for (const [label, key, row, filters] of [
+        ['the filters were cleared', 'transactions.filtersClearedToShow', lunch, hiding],
+        ['all dates are shown', 'transactions.datesWidenedToShow', inJune, december],
+      ] as [string, string, Transaction, TransactionFilters][]) {
+        it(`says once, as an event, that ${label}, and opens the row`, fakeAsync(() => {
+          echo();
+          transactionService.getTransactionOnce.and.resolveTo(row);
+          standingUnder(filters);
+          void page.onDeleteTransaction(coffee, list);
+
+          queryParams$.next({ tx: 'tx-7' });
+          tick();
+          page.onFiltersChanged({});
+          tick();
+
+          expect(announcer.announce).toHaveBeenCalledOnceWith(echoTranslation(key, { description: 'Lunch' }));
+          expect(notifications.info).not.toHaveBeenCalled();
+          expect(notices.length).withContext('the Undo notice, the only one').toBe(1);
+          expect(dialog.open).toHaveBeenCalledOnceWith(TransactionFormComponent, jasmine.objectContaining({
+            data: { mode: 'edit', transaction: row },
+          }));
+
+          tick(UNDO_WINDOW_MS);
+        }));
+      }
+
+      it('takes the row that is itself waiting for one that is gone: says so, clears no filter and opens no form', fakeAsync(() => {
+        standingUnder(hiding);
+        void page.onDeleteTransaction(lunch, list);
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(announcer.announce).toHaveBeenCalledOnceWith('import.linkedTransactionGone');
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(page.externalFilters()).toBeUndefined();
+        expect(windowSource.requestScrollTo).not.toHaveBeenCalled();
+        expect(dialog.open).not.toHaveBeenCalled();
+
+        tick(UNDO_WINDOW_MS);
+      }));
+
+      it('opens the row again once its own delete has been undone', fakeAsync(() => {
+        windowSource.visibleWindow.set([lunch]);
+        standingUnder({});
+        void page.onDeleteTransaction(lunch, list);
+        notices[0].press();
+        flushMicrotasks();
+        announcer.announce.calls.reset();
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(announcer.announce).not.toHaveBeenCalled();
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+
+      for (const [label, read, filters] of [
+        ['the jump to its date is out', 'jumpTo', {}],
+        ['the refresh is out', 'refresh', {}],
+        ['the jump is out, under filters that hide it', 'jumpTo', hiding],
+      ] as [string, 'jumpTo' | 'refresh', TransactionFilters][]) {
+        it(`opens no form over a row confirmed for deletion while ${label}, and says it is gone`, fakeAsync(() => {
+          let land: () => void = () => undefined;
+          windowSource.isInLoadedRange.and.returnValue(read === 'refresh');
+          windowSource[read].and.returnValue(new Promise<void>(resolve => (land = resolve)));
+          standingUnder(filters);
+
+          queryParams$.next({ tx: 'tx-7' });
+          tick();
+          expect(windowSource[read]).toHaveBeenCalledTimes(1);
+          void page.onDeleteTransaction(lunch, list);
+          windowSource[read].and.resolveTo(undefined);
+          land();
+          tick();
+
+          expect(announcer.announce).toHaveBeenCalledOnceWith('import.linkedTransactionGone');
+          expect(notifications.info).not.toHaveBeenCalled();
+          expect(page.externalFilters()).toBeUndefined();
+          expect(windowSource.requestScrollTo).not.toHaveBeenCalled();
+          expect(dialog.open).not.toHaveBeenCalled();
+
+          tick(UNDO_WINDOW_MS);
+        }));
+      }
+
+      it('says nothing over the page the reader went to while the row was read', fakeAsync(() => {
+        standingUnder({});
+        transactionService.deleteTransaction.and.returnValue(new Promise<void>(() => undefined));
+        let answer: (row: Transaction | null) => void = () => undefined;
+        transactionService.getTransactionOnce.and.returnValue(
+          new Promise<Transaction | null>(resolve => (answer = resolve))
+        );
+        void page.onDeleteTransaction(coffee, list);
+        queryParams$.next({ tx: 'tx-gone' });
+        tick();
+
+        standing.destroy();
+        answer(null);
+        tick();
+
+        expect(announcer.announce).not.toHaveBeenCalled();
+        expect(notifications.info).not.toHaveBeenCalled();
+
+        tick(UNDO_WINDOW_MS);
+      }));
+
+      it('shows the notice that the transaction is gone, and announces nothing beside it, once the delete has been undone', fakeAsync(() => {
+        transactionService.getTransactionOnce.and.resolveTo(null);
+        standingUnder({});
+        void page.onDeleteTransaction(coffee, list);
+        notices[0].press();
+        flushMicrotasks();
+        announcer.announce.calls.reset();
+
+        queryParams$.next({ tx: 'tx-gone' });
+        tick();
+
+        expect(notifications.info).toHaveBeenCalledOnceWith('import.linkedTransactionGone');
+        expect(announcer.announce).not.toHaveBeenCalled();
       }));
     });
 
@@ -1577,6 +1794,8 @@ describe('TransactionsComponent', () => {
       land(started(), total, filters);
     }
 
+    afterEach(() => clearKeptDeletes('user-1'));
+
     beforeEach(() => {
       list = jasmine.createSpyObj('list', ['deleteFailed', 'deleteUndone']);
       reads = 0;
@@ -1850,6 +2069,44 @@ describe('TransactionsComponent', () => {
       expect(notifications.error).toHaveBeenCalledOnceWith('transactions.deleteFailed');
       expect(console.error).toHaveBeenCalled();
       expect(list.deleteFailed).withContext('the list, told the delete failed').toHaveBeenCalledOnceWith('rent');
+      expect(list.deleteUndone).not.toHaveBeenCalled();
+    }));
+
+    it('stays gone when its commit landed and only its budget step failed, with no error notice, until the count its mutation starts lands', fakeAsync(() => {
+      const warn = spyOn(console, 'warn');
+      transactionService.deleteTransaction.and.callFake((id: string) => {
+        emitMutation({ kind: 'delete', id });
+        return Promise.reject(new DeleteLandedError(id, { cause: new Error('unavailable') }));
+      });
+      let read = 0;
+      windowSource.refresh.and.callFake(() => {
+        read = started();
+        return Promise.resolve();
+      });
+      void component.onDeleteTransaction(rent, list);
+
+      tick(UNDO_WINDOW_MS);
+      flushMicrotasks();
+
+      expect(listed()).toEqual(['coffee', 'tea']);
+      expect(component.transactionCount()).withContext('the count read before it, less the row').toBe('2');
+      expect([...periodTotals.exclude()]).withContext('the rows the totals leave out').toEqual(['rent']);
+
+      fixture.detectChanges();
+      tick();
+      expect(read).withContext('the count read its mutation starts').toBeGreaterThan(0);
+      expect([...periodTotals.exclude()]).withContext('while that read is out').toEqual(['rent']);
+
+      land(read, 2);
+      load([coffee, tea]);
+      expect(listed()).toEqual(['coffee', 'tea']);
+      expect(component.transactionCount()).toBe('2');
+      expect(periodTotals.exclude().size).withContext('let go of once that read has landed').toBe(0);
+
+      expect(warn).toHaveBeenCalled();
+      expect(readKeptDeletes('user-1')).withContext('its budget, owed on the device').toEqual([jasmine.objectContaining({ id: 'rent', landed: true })]);
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(list.deleteFailed).withContext('the list keeps focus where a made delete leaves it').not.toHaveBeenCalled();
       expect(list.deleteUndone).not.toHaveBeenCalled();
     }));
 

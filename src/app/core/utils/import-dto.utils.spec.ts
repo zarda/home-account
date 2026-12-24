@@ -1,4 +1,5 @@
 import { ImportRowFields, imageMetadataOf, importAmount, locationSlot, readTransactionSnapshot, resolveImportCurrency, resolveImportDate, toCreateTransactionDTO } from './import-dto.utils';
+import { readConfidence } from './receipt-extraction.utils';
 import { parseDateInput } from './transaction-date.utils';
 import { ProcessedTransaction } from '../services/ai-types';
 
@@ -292,6 +293,15 @@ describe('resolveImportDate', () => {
     expect('dateConfidence' in result).toBeFalse();
     expect(result.dateAssumed).toBeUndefined();
     expect(result.dateImplausible).toBeUndefined();
+  });
+
+  it('a date the model graded 72 is still a graded date, so a year out of the window lands on today, marked implausible', () => {
+    const elevenYearsBack = new Date(now.getFullYear() - 11, now.getMonth(), now.getDate());
+    const result = resolveImportDate(elevenYearsBack, readConfidence(72));
+
+    expect(+result.date).toBe(+now);
+    expect(result.dateAssumed).toBeTrue();
+    expect(result.dateImplausible).toBeTrue();
   });
 
   it("the implausible branch forwards the reader's grade", () => {

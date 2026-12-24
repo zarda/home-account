@@ -368,8 +368,8 @@ Two review-step marks say which, and neither is ever written
 | `file` | a CSV's Category cell, matched exactly | 1.0 | *This category is the one the file names* |
 | `reader` | a category a cloud reader named while it read | 0.8, or the row's own | *Suggested when the receipt or statement was read — check that it fits* |
 | `device` | a category named on the device | the row's own, which measures the text | *Suggested by the scan on this device — check that it fits* |
-| `reported` | a categorizer answer that carried its own number | that number | by its band: *Suggested by the AI, which was {{percent}}% sure of it*; *Suggested by the AI, which was only {{percent}}% sure — check that it fits*; *The AI was only {{percent}}% sure of this category — check it, or pick another* |
-| `model` | a categorizer answer it placed with no number of its own | 0.8 | *Suggested by the AI — check that it fits* (`import.categoryFromModel`) |
+| `reported` | a categorizer answer that carried its own number, from 0 to 1 | that number | by its band: *Suggested by the AI, which was {{percent}}% sure of it*; *Suggested by the AI, which was only {{percent}}% sure — check that it fits*; *The AI was only {{percent}}% sure of this category — check it, or pick another* |
+| `model` | a categorizer answer it placed with no number of its own, or one off the 0 to 1 scale | 0.8 | *Suggested by the AI — check that it fits* (`import.categoryFromModel`) |
 | none | a floor, a fallback | 0.3, 0.1 or 0 | *Suggested category — check that it fits* at 0.5 and above, *No category could be suggested — please pick one* below |
 
 Only `reported` quotes a percentage: it is the one figure a model reported
@@ -384,6 +384,15 @@ rows, *Suggested category* at 0.5 and above is left for a row whose builder
 forgot its mark, and `SOURCE_SENTENCE_KEYS`, the one map over the type,
 fails the build for a source that has no sentence. The dot's colour, the
 needs-review counts and every written field follow the grade as before.
+
+**A confidence off the 0 to 1 scale is no number.** `normalizeConfidence`
+does not clamp: a categorizer's 72 gives the row `model`, 0.8 and no
+percentage, where it once read *100% sure*. The grades a cloud reader gives a
+receipt's own amount and date still go through `readConfidence`, which
+clamps; its type's grade is the app's own. Such a grade is quoted only under
+0.7, and a date with no grade would skip the check of its year, which runs on
+a graded date alone
+([ADR 0280](ADR/0280-a-confidence-off-the-scale-is-no-number.md)).
 
 Each door files its rows under its own sources only, and
 `ai-import.service.spec.ts`'s "files each door's rows only under its own

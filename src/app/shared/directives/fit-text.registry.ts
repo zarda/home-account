@@ -1,4 +1,4 @@
-import { Injectable, NgZone, inject } from '@angular/core';
+import { Injectable, NgZone, OnDestroy, inject } from '@angular/core';
 
 /**
  * A host the registry can measure and rescale. Implemented by
@@ -26,19 +26,38 @@ export interface FitTextTarget {
  * element is the wrong order of magnitude for a transaction list, where fifty
  * rows carry two amounts each; one observer watching the shared parents costs
  * a fraction of a hundred watching individual spans.
+ *
+ * Three things wake a re-measure: a parent's width that moves, a value's text
+ * that changes, which the directive watches, and a root font size moved by
+ * `<html>`'s inline style, which is how the account's text size changes under
+ * an open page. That last one resizes the text and leaves a column sized in px
+ * as wide as it was, so neither of the others sees it. A change of the
+ * browser's own default font size writes no style there and is not seen.
+ *
+ * Registering reads no style and no layout. It runs inside the page's first
+ * change detection, where a read would force a style pass over a document
+ * that may not carry its theme class yet, and every colour the class then
+ * changes would start its transition. So the root's font size, which the
+ * third wake compares with, is first read by the first pass.
  */
 @Injectable({ providedIn: 'root' })
-export class FitTextRegistry {
+export class FitTextRegistry implements OnDestroy {
   private readonly zone = inject(NgZone);
 
   private readonly byParent = new Map<Element, Set<FitTextTarget>>();
+  /** The parent each target was registered under, which its host may have left since. */
+  private readonly parents = new Map<FitTextTarget, Element>();
   private readonly dirty = new Set<FitTextTarget>();
   private readonly lastWidth = new Map<Element, number>();
 
   private resize?: ResizeObserver;
+  private rootStyle?: MutationObserver;
+  /** The root's computed font size when it was last read; empty until the first pass reads it. */
+  private rootFontSize = '';
   private frame = 0;
 
   register(target: FitTextTarget): void {
+    this.watchRootFontSize();
     const parent = target.host.parentElement;
     if (parent) {
       let siblings = this.byParent.get(parent);
@@ -48,14 +67,16 @@ export class FitTextRegistry {
         this.observer().observe(parent);
       }
       siblings.add(target);
+      this.parents.set(target, parent);
     }
     this.markDirty(target);
   }
 
   unregister(target: FitTextTarget): void {
     this.dirty.delete(target);
-    const parent = target.host.parentElement;
+    const parent = this.parents.get(target);
     if (!parent) return;
+    this.parents.delete(target);
     const siblings = this.byParent.get(parent);
     if (!siblings) return;
     siblings.delete(target);
@@ -64,6 +85,21 @@ export class FitTextRegistry {
       this.lastWidth.delete(parent);
       this.resize?.unobserve(parent);
     }
+  }
+
+  /**
+   * Stops watching the page. The root element outlives every registry, so an
+   * observer left on it would be woken by each later style write there.
+   */
+  ngOnDestroy(): void {
+    this.resize?.disconnect();
+    this.rootStyle?.disconnect();
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+    this.byParent.clear();
+    this.parents.clear();
+    this.dirty.clear();
+    this.lastWidth.clear();
   }
 
   /**
@@ -92,11 +128,16 @@ export class FitTextRegistry {
    * first, measuring every target second, and applying third costs the
    * browser one layout for the whole batch. Doing clear/measure/apply per
    * element would force a synchronous layout per element instead.
+   *
+   * The first pass takes the root's font size too. A later one leaves it to
+   * the root's observer: taking a size that observer has not yet compared
+   * would hide the change from every target outside this batch.
    */
   flush(): void {
     if (this.dirty.size === 0) return;
     const batch = [...this.dirty];
     this.dirty.clear();
+    this.rootFontSize ||= getComputedStyle(document.documentElement).fontSize;
 
     for (const target of batch) target.clearOverride();
     const ratios = batch.map((target) => target.overflowRatio());
@@ -127,5 +168,33 @@ export class FitTextRegistry {
       });
     }
     return this.resize!;
+  }
+
+  /**
+   * Watches `<html>`'s inline style from the first registration on, and marks
+   * every target when the root's computed font size has moved. Other code
+   * writes custom properties there on every viewport event, so a write that
+   * leaves the font size alone marks nothing.
+   *
+   * It reads nothing when it is set up, since a page is being rendered then.
+   * The size to compare with is taken by the first pass (flush), and a write
+   * before that marks nothing: every target still waits for that pass, which
+   * measures it at the size of the moment.
+   */
+  private watchRootFontSize(): void {
+    if (this.rootStyle) return;
+    const root = document.documentElement;
+    this.zone.runOutsideAngular(() => {
+      this.rootStyle = new MutationObserver(() => {
+        if (!this.rootFontSize) return;
+        const size = getComputedStyle(root).fontSize;
+        if (size === this.rootFontSize) return;
+        this.rootFontSize = size;
+        for (const targets of this.byParent.values()) {
+          for (const target of targets) this.markDirty(target);
+        }
+      });
+      this.rootStyle.observe(root, { attributes: true, attributeFilter: ['style'] });
+    });
   }
 }

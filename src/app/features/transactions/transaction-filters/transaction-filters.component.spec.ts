@@ -2351,6 +2351,91 @@ describe('TransactionFiltersComponent', () => {
     }
   });
 
+  describe("the quick filters' row ends at Custom (real template)", () => {
+    /**
+     * Lays the card out `width` px wide in Verdana, and gives back the row, Custom and the row's end
+     * padding. Karma serves no web font, so each case compares boxes it reads, never a width in px.
+     */
+    const layOutRow = (width: number) => {
+      const host = fixture.nativeElement as HTMLElement;
+      Object.assign(host.style, { display: 'block', width: `${width}px` });
+      pinFieldFace();
+      const row = host.querySelector<HTMLElement>('.quick-filters')!;
+      const custom = host.querySelector<HTMLElement>('.custom-btn')!;
+      return { host, row, custom, endPadding: parseFloat(getComputedStyle(row).paddingInlineEnd) };
+    };
+
+    /** How far the row's inside runs past Custom's end edge and its own end padding, px. */
+    const pastCustom = ({ row, custom, endPadding }: ReturnType<typeof layOutRow>) => {
+      const insideEnd = row.getBoundingClientRect().left + row.clientLeft + row.clientWidth;
+      return insideEnd - custom.getBoundingClientRect().right - endPadding;
+    };
+
+    it('scrolls nothing in the narrowest card that holds every quick filter', () => {
+      const WIDE_PX = 1200;
+      const laid = layOutRow(WIDE_PX);
+      const spare = pastCustom(laid);
+      expect(spare).withContext(`room after Custom in a ${WIDE_PX}px card, which this case takes away`).toBeGreaterThan(1);
+
+      laid.host.style.width = `${WIDE_PX - Math.floor(spare)}px`;
+
+      const left = pastCustom(laid);
+      expect(left).withContext('room after Custom, none short').toBeGreaterThanOrEqual(0);
+      expect(left).withContext('room after Custom, under a pixel').toBeLessThan(1);
+      expect(laid.row.scrollWidth).withContext('the row: scrollWidth against clientWidth').toBe(laid.row.clientWidth);
+    });
+
+    it("ends its scroll at Custom's end edge in the 280px card a 320px window leaves", () => {
+      const laid = layOutRow(280);
+      expect(laid.row.scrollWidth).withContext('the row, wider than its card leaves it').toBeGreaterThan(laid.row.clientWidth);
+
+      laid.row.scrollLeft = laid.row.scrollWidth;
+
+      expect(laid.row.scrollLeft).withContext('the row, scrolled to its end').toBeGreaterThan(0);
+      expect(Math.abs(pastCustom(laid))).withContext("the row's inside past Custom at the end of its scroll, px").toBeLessThanOrEqual(1);
+    });
+
+    it("keeps the panel's own From and To calendars' hosts displayed, while the row takes its three out of its line", () => {
+      component.expanded.set(true);
+      const { host } = layOutRow(712);
+      fixture.detectChanges();
+      const displays = (selector: string) =>
+        Array.from(host.querySelectorAll(selector), picker => getComputedStyle(picker).display);
+
+      expect(displays('.quick-filters mat-datepicker')).withContext("the row's hosts").toEqual(['none', 'none', 'none']);
+      const own = displays('.filter-grid mat-datepicker');
+      expect(own.length).withContext("the panel's hosts, From and To").toBe(2);
+      expect(own).withContext("the panel's hosts").not.toContain('none');
+    });
+
+    for (const [index, field] of (['From', 'To'] as const).entries()) {
+      it(`leaves the panel's own ${field} calendar opening under its field, from its calendar button (pin)`, async () => {
+        component.expanded.set(true);
+        const { host } = layOutRow(712);
+        Object.assign(host.style, { position: 'fixed', left: '16px', top: '0px' });
+        fixture.detectChanges();
+        const toggle = host.querySelectorAll<HTMLButtonElement>('.filter-grid mat-datepicker-toggle button')[index];
+        expect(toggle).withContext(`the ${field} calendar button`).toBeDefined();
+        const box = toggle!.closest('mat-form-field')!.querySelector<HTMLElement>('.mat-mdc-text-field-wrapper')!;
+        host.style.top = `${-box.getBoundingClientRect().top}px`;
+
+        toggle!.click();
+        await settle();
+
+        const pane = document.querySelector('.mat-datepicker-content')?.closest('.cdk-overlay-pane');
+        expect(pane).withContext(`the ${field} calendar's pane`).toBeTruthy();
+        const at = pane!.getBoundingClientRect();
+        const by = box.getBoundingClientRect();
+        const reading = `pane ${at.left},${at.top} ${at.width}x${at.height}; field ${by.left},${by.top} ${by.width}x${by.height}`;
+        expect(at.height).withContext(`the calendar, drawn (${reading})`).toBeGreaterThan(0);
+        expect(at.top).withContext(`the pane's top, on the field's foot (${reading})`).toBeCloseTo(by.bottom, 0);
+        expect((index === 0 ? component.startPicker : component.endPicker).opened).withContext(`the ${field} picker`).toBeTrue();
+
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+      });
+    }
+  });
+
   describe('output events', () => {
     it('should emit filtersChanged with clean filters', () => {
       spyOn(component.filtersChanged, 'emit');

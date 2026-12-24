@@ -160,7 +160,8 @@ describe('HouseholdOverviewComponent', () => {
      * Formats as Intl signs, the minus leading before the currency, which is
      * the sign the member lines and the cards pin to their figure.
      */
-    const currency = jasmine.createSpyObj('CurrencyService', ['formatCurrency', 'amountInBase']);
+    const currency = jasmine.createSpyObj('CurrencyService', ['formatCurrency', 'amountInBase', 'showsCodeBesideFigure']);
+    currency.showsCodeBesideFigure.and.returnValue(true);
     currency.formatCurrency.and.callFake(
       (amount: number, code: string) => `${amount < 0 ? '-' : ''}${code} ${Math.abs(amount).toFixed(2)}`
     );
@@ -746,6 +747,14 @@ describe('HouseholdOverviewComponent', () => {
     const FIT_TEXT_MARGIN_PX = 1;
     const fitTextMargin = (face: string): number => (face === 'Verdana' ? 0 : FIT_TEXT_MARGIN_PX);
 
+    /**
+     * How far the invisible 48px span Material lays over a 40px icon button for a finger reaches past
+     * the button's own end, px. The calendar button ends the heading's row where the row has no room
+     * to spare, so its span alone counts in the row's scroll width, in the page's 16px gutter.
+     */
+    const touchSpanReachPx = (button: HTMLElement): number =>
+      button.querySelector('.mat-mdc-button-touch-target')!.getBoundingClientRect().right - button.getBoundingClientRect().right;
+
     let host: HTMLElement;
 
     function pinFace(face: string): void {
@@ -816,11 +825,16 @@ describe('HouseholdOverviewComponent', () => {
           '.overview-head, .member-line, .rate-caption, .overview-row, .overview-row .row-meta'
         ));
         expect(parts.length).toBe(1 + 2 + 1 + 1 + 4 * 2 + 1);
+        const calendarButton = element().querySelector<HTMLElement>('.overview-head .picker-btn')!;
+        const calendarBox = calendarButton.getBoundingClientRect();
+        expect(calendarBox.right).withContext('the calendar button, drawn inside the section').toBeLessThanOrEqual(section.right + 0.5);
+        const touchReach = touchSpanReachPx(calendarButton);
+        expect(touchReach).withContext("Material's touch span past the calendar button, px").toBeLessThanOrEqual(4);
         for (const part of parts) {
           const label = part.className;
-          const margin = part.querySelector('.figure-value') ? fitTextMargin(face) : 0;
+          const margin = part.contains(calendarButton) ? touchReach : part.querySelector('.figure-value') ? fitTextMargin(face) : 0;
           expect(part.scrollWidth)
-            .withContext(`nothing overflows ${label}, past the ${margin} px a fitted figure may reach`)
+            .withContext(`nothing overflows ${label}, past the ${margin} px a fitted figure or the calendar button's touch span may reach`)
             .toBeLessThanOrEqual(part.clientWidth + margin);
           const rect = part.getBoundingClientRect();
           expect(rect.left).withContext(`${label} starts inside`).toBeGreaterThanOrEqual(section.left - 0.5);

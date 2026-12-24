@@ -247,6 +247,10 @@ by a search or a date range.
 - **With an Undo waiting, a *View* on a transaction that is gone says
   nothing.** `import.linkedTransactionGone` is withheld with the other
   notice, and nothing opens.
+  *Closed by
+  [0284](0284-five-small-holds.md):
+  the sentence, and the other notice's, is announced and not shown, and the
+  Undo stands.*
 - **A row past the window's edge on a tied day, with no filter set, is
   still not jumped to.** The second jump stands inside the branch a set
   filter opens.

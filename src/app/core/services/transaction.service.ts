@@ -125,6 +125,21 @@ export class CopiesNotPurgedError extends Error {
   }
 }
 
+/**
+ * A delete whose commit landed, with the row, its household copies and its
+ * goal back-out all made, while the budget recalculation after it failed
+ * (`cause`). The row is gone and its delete is told (`lastMutation`), so a
+ * caller neither shows it again nor deletes it again: only the recalculation
+ * of its category's budgets is still owed.
+ */
+export class DeleteLandedError extends Error {
+  override name = 'DeleteLandedError';
+
+  constructor(readonly id: string, options?: ErrorOptions) {
+    super(`Transaction ${id} was deleted, but its budgets were not recalculated`, options);
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class TransactionService {
   private firestoreService = inject(FirestoreService);
@@ -1417,7 +1432,12 @@ export class TransactionService {
   /**
    * Deletes the row in one commit with its household copies and, for a
    * linked row, its goal counter's back-out, then sweeps the row's receipt
-   * objects and frees their quota slots.
+   * objects, frees their quota slots and recalculates an expense's budgets.
+   *
+   * That recalculation is the one step after the commit that can fail. The
+   * delete is told (`lastMutation`) all the same, since the row is gone, and
+   * then rejects with DeleteLandedError; any other rejection came before the
+   * commit and left the row as it was.
    */
   async deleteTransaction(id: string): Promise<void> {
     this.isLoading.set(true);
@@ -1484,7 +1504,12 @@ export class TransactionService {
       }
 
       if (transaction?.type === 'expense') {
-        await this.updateAffectedBudgets(transaction.categoryId);
+        try {
+          await this.updateAffectedBudgets(transaction.categoryId);
+        } catch (error) {
+          this.noteMutation('delete', id);
+          throw new DeleteLandedError(id, { cause: error });
+        }
       }
 
       this.noteMutation('delete', id);

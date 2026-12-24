@@ -6,7 +6,7 @@
     <mat-slide-toggle
       [checked]="enabled()"
       [disabled]="!canDisable()"
-      (change)="onEnabledChange($event.checked)"
+      (change)="onEnabledChange($event)"
       [aria-describedby]="canDisable() ? '' : 'usage-analytics-tier-note'"
     >
       {{ 'analytics.enable' | translate }}

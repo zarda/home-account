@@ -186,8 +186,8 @@ export function skippedOnError(results: AxeResults): string[] {
  * skipped a rule on an error: it throws `axe skipped <id> (<message>) on an
  * error`, each rule {@link skippedOnError} finds named in turn, rather than
  * give results that read clean where the rule never ran. Every pass this file
- * runs goes through it: the shared pass, the contrast sweep and the heading
- * run.
+ * runs goes through it: the shared pass, the contrast sweep, the
+ * nested-interactive run and the heading run.
  */
 export async function runRefusingSkips(context: ElementContext, options: RunOptions): Promise<AxeResults> {
   const results = await axe.run(context, options);
@@ -292,6 +292,49 @@ export async function expectEachContrastScored(parts: readonly ContrastPart[]): 
 /** {@link expectEachContrastScored} for one element. */
 export async function expectContrastScored(el: Element, label: string): Promise<void> {
   await expectEachContrastScored([[el, label]]);
+}
+
+/**
+ * The nested-interactive run: that rule alone, by a rule-type runOnly with no
+ * rules map, since the rule reads no check option from it. Every judged node
+ * is kept with its element, so a verdict can be read back to the control.
+ */
+function nestedInteractiveOptions(): RunOptions {
+  return {
+    runOnly: { type: 'rule', values: ['nested-interactive'] },
+    resultTypes: ['passes', 'violations', 'incomplete'],
+    elementRef: true,
+  };
+}
+
+/**
+ * Runs `nested-interactive` alone over `control` (a button, or an element in
+ * the button role) and gives its violations in `summarizeViolations`' form.
+ * An empty list means axe judged the control and found nothing inside it that
+ * can take focus. A `tabindex="-1"` counts as taking focus, and an
+ * `aria-hidden` on what holds it does not excuse it.
+ *
+ * The rule judges only elements whose role makes their children
+ * presentational, and a progressbar is one too, so a run can pass on the
+ * spinner alone. An element axe never judged itself therefore throws rather
+ * than read clean, as does a run in which axe skipped the rule on an error
+ * ({@link runRefusingSkips}).
+ *
+ * It is one rule because a busy state is audited on every control that waits,
+ * and the shared pass on each would cost many times more for the same verdict.
+ */
+export async function nestedInteractiveFindings(control: Element): Promise<string[]> {
+  const results = await runRefusingSkips(control, nestedInteractiveOptions());
+  const judged = [...results.passes, ...results.violations].some(result => result.nodes.some(node => node.element === control));
+  if (!judged) {
+    throw new Error('nested-interactive: axe never judged the element itself, so point the run at the control');
+  }
+  return summarizeViolations(results);
+}
+
+/** Expects nothing inside `control` to take focus, by {@link nestedInteractiveFindings}. `label` names the control in a failure. */
+export async function expectNoNestedInteractive(control: Element, label: string): Promise<void> {
+  expect(await nestedInteractiveFindings(control)).withContext(`nested-interactive on ${label}`).toEqual([]);
 }
 
 /**

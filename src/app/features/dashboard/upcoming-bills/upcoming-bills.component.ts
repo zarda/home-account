@@ -100,9 +100,10 @@ export class UpcomingBillsComponent {
    */
   loadFailed = input(false);
   /**
-   * True while a read opened after such a failure has not answered: the card
-   * draws a small spinner, since it still has nothing read to call empty.
-   * `loadFailed` is drawn over it.
+   * True while the read of the rules is out and none has answered, the first
+   * one or a Retry's: the card draws a small spinner that says the upcoming
+   * bills are loading, since it has nothing read to call empty. `loadFailed`
+   * is drawn over it.
    */
   loading = input(false);
   /** Retry was pressed: the page opens the read of the rules again. */

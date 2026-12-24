@@ -301,7 +301,16 @@ start on this device finishes the delete
 (`PendingDeleteResume.finishKeptDeletes`). A delete already on its way at a
 sign-out, queued offline say, keeps its record the same way: Firestore sends
 its queued write at that account's next sign-in, and the resume reads the row
-as gone and runs the steps after it, the receipt sweep and the budget.
+as gone and runs the steps after it, the receipt sweep and the budget,
+marking the record `landed` between the two.
+
+A delete whose commit landed and whose budget step then failed also keeps
+its record, marked `landed`. The reader is told nothing, since the row is
+gone. For such a record the resume neither reads nor deletes the row, and
+sweeps no receipts: it drops the cached receipt count, recalculates the
+category's budgets and forgets the record. Until then the budget's stored
+*spent* still counts the row
+([ADR 0278](ADR/0278-a-delete-whose-commit-landed-stays-deleted-and-its-budget-stays-owed.md)).
 
 The resume is armed at each change to a signed-in account, a sign-out and a
 sign-in again in the same tab included, and at each return online

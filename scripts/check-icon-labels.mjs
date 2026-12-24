@@ -1091,6 +1091,48 @@
  *     swallowing a closing tag on its way. Write the closing tag, and put
  *     spaces around `<`.
  *
+ * A thirteenth rule keeps a spinner inside a control from taking focus.
+ * Material writes `tabindex="-1"` on every `mat-progress-spinner` host, and
+ * `mat-spinner` is that component by another tag. A `tabindex` of any value
+ * makes an element focusable, and a control's children are presentational: a
+ * screen reader reads the button, not what stands in it, so a focusable
+ * element inside one fails axe's `nested-interactive`. Every button that
+ * swapped its words for a spinner while it waited failed it, and only while
+ * it waited, when no axe pass was looking. The rule: a `<mat-spinner>` or
+ * `<mat-progress-spinner>` inside a `<button>`, an `<a>` or an element with a
+ * literal `role="button"`, at any depth, carries `[attr.tabindex]="null"`, or
+ * the same binding spelled `bind-attr.tabindex="null"`, which takes
+ * Material's attribute off (readControlSpinners, scanFocusableSpinners). The
+ * tags are walked as the twelfth rule walks them, over the masked template
+ * with a stack of open elements: a control-flow block is read through, so a
+ * button inside an `@if` and a spinner inside a button's `@if` are both read,
+ * and inline templates are read as `.html` files are.
+ *
+ *   - **Only that binding passes.** A literal `tabindex`, whatever its
+ *     value, still leaves the attribute on, and `[tabindex]` sets the DOM
+ *     property, which writes the attribute back.
+ *   - **`mat-progress-bar` is not read**: Material gives it the same
+ *     `tabindex="-1"`, and no control in this tree holds one.
+ *   - **`app-loading-spinner` is not read.** The shared spinner binds
+ *     `[attr.tabindex]="null"` on the `mat-spinner` in its own template
+ *     (src/app/shared/components/loading-spinner/loading-spinner.component.ts),
+ *     so a control may hold it as it is. That template is read, but no
+ *     control stands in it, so this rule passes it with the binding or
+ *     without; the component's spec is what holds the binding.
+ *
+ * What it cannot see, each limit with what to do about it:
+ *
+ *   - **A spinner another component stamps** inside a control is not read:
+ *     its template and the control's are walked apart. Bind the attribute in
+ *     that component, as the shared spinner does, with a case in its spec.
+ *   - **A template stamped elsewhere** is read where it is written: a spinner
+ *     in an `<ng-template>` outside a control is not read, though an
+ *     `ngTemplateOutlet` inside the control stamps it there. Bind the
+ *     attribute in that template all the same.
+ *   - **A role that is bound or set by a host** is not read as a control. The
+ *     tenth rule fails a bound role, in a template or on a host; a literal
+ *     `role: 'button'` in host metadata is left to the component's spec.
+ *
  * Reference documentation lives in docs/accessibility.md.
  */
 
@@ -4288,6 +4330,69 @@ export function scanFileInputsInsideClick(source) {
   );
 }
 
+/** The tags Material renders as a progress spinner, each with `tabindex="-1"` on its host. */
+const SPINNER_TAGS = new Set(['mat-spinner', 'mat-progress-spinner']);
+
+/** The two spellings of the binding that, given `null`, takes `tabindex` off a host. */
+const TABINDEX_BINDING = new Set(['[attr.tabindex]', 'bind-attr.tabindex']);
+
+/** Whether a tag is a control whose content a screen reader does not enter: a `<button>`, an `<a>`, or a literal `role="button"`. */
+const holdsNoFocus = (name, attributes) =>
+  name === 'button' ||
+  name === 'a' ||
+  attributes.some(({ name: attr, value }) => attr.toLowerCase() === 'role' && value?.trim().toLowerCase() === 'button');
+
+/**
+ * The spinners of one template that stand in a control, as the thirteenth
+ * rule reads them: each `mat-spinner` or `mat-progress-spinner` with a
+ * control open around it (holdsNoFocus), as `{ line, tag, control, at,
+ * focusable }`, `line` its opening tag's, `control` and `at` the innermost
+ * control's tag and line, and `focusable` true unless the spinner binds
+ * `tabindex` to `null` as an attribute (TABINDEX_BINDING). The tags are walked
+ * as readFileInputs walks them.
+ */
+function readControlSpinners(source) {
+  const masked = maskComments(source);
+  const spinners = [];
+  const open = [];
+  ANY_TAG.lastIndex = 0;
+  let match;
+  while ((match = ANY_TAG.exec(masked)) !== null) {
+    const [, closing, rawName, attrs] = match;
+    const name = rawName.toLowerCase();
+    if (closing) {
+      const at = open.map((element) => element.name).lastIndexOf(name);
+      if (at >= 0) open.length = at;
+      continue;
+    }
+    const attributes = attributesOf(attrs);
+    const control = open.findLast((element) => element.control);
+    if (SPINNER_TAGS.has(name) && control !== undefined) {
+      spinners.push({
+        line: lineOf(masked, match.index),
+        tag: name,
+        control: control.name,
+        at: lineOf(masked, control.index),
+        focusable: !attributes.some(({ name: attr, value }) => TABINDEX_BINDING.has(attr) && value?.trim() === 'null'),
+      });
+    }
+    if (/\/\s*$/.test(attrs) || VOID_ELEMENTS.has(name)) continue;
+    open.push({ name, index: match.index, control: holdsNoFocus(name, attributes) });
+  }
+  return spinners;
+}
+
+/**
+ * Every spinner that takes focus inside a control (readControlSpinners):
+ * `{ line, tag, control, at }`, `line` and `tag` the spinner's, `control` and
+ * `at` the innermost control's tag and line.
+ */
+export function scanFocusableSpinners(source) {
+  return readControlSpinners(source)
+    .filter(({ focusable }) => focusable)
+    .map(({ line, tag, control, at }) => ({ line, tag, control, at }));
+}
+
 /**
  * Which templates belong to a component rendered once per item somewhere.
  * `templates` is a list of `{ key, selector, source }`, `selector` being the
@@ -4792,6 +4897,22 @@ function run() {
     }
   }
 
+  let controlSpinners = 0;
+  let focusableSpinners = 0;
+  for (const template of sources) {
+    controlSpinners += readControlSpinners(template.source).length;
+    for (const hit of scanFocusableSpinners(template.source)) {
+      focusableSpinners++;
+      findings.push({
+        rule: 'spinner',
+        site: `${template.key}:${hit.line + template.offset}`,
+        tag: hit.tag,
+        control: hit.control,
+        at: hit.at + template.offset,
+      });
+    }
+  }
+
   const templates = files.filter((file) => file.endsWith('.html')).length;
   console.log(
     `Checked ${icons} mat-icon tag(s) across ${templates} template(s) and ` +
@@ -4861,6 +4982,10 @@ function run() {
       `${referencedInputs} of them declaring a reference: ${fileInputHits} time(s) an element around one ` +
       `reads its reference in a (click) or an on-click.`
   );
+  console.log(
+    `Checked ${controlSpinners} spinner(s) inside a button, a link or a role="button" across ${sources.length} template(s): ` +
+      `${focusableSpinners} of them take focus.`
+  );
 
   if (findings.length > 0) {
     findings.sort((a, b) => a.site.localeCompare(b.site));
@@ -4880,6 +5005,7 @@ function run() {
     const labelInNameFindings = findings.filter((f) => f.rule === 'label-in-name');
     const labelInNameDriftFindings = findings.filter((f) => f.rule === 'label-in-name-drift');
     const fileInputFindings = findings.filter((f) => f.rule === 'file-input');
+    const spinnerFindings = findings.filter((f) => f.rule === 'spinner');
 
     if (iconFindings.length > 0) {
       console.error(`\n${iconFindings.length} icon(s) carry a name nothing can read:\n`);
@@ -5258,6 +5384,23 @@ function run() {
       );
     }
 
+    if (spinnerFindings.length > 0) {
+      console.error(`\n${spinnerFindings.length} spinner(s) take focus inside a control:\n`);
+      for (const finding of spinnerFindings) {
+        console.error(`  ${finding.site}  <${finding.tag}> inside <${finding.control}> at :${finding.at}`);
+        console.error(`    → add [attr.tabindex]="null"\n`);
+      }
+      console.error(
+        `Material writes tabindex="-1" on every progress spinner, and a focusable\n` +
+          `element inside a button, a link or a role="button" fails axe's\n` +
+          `nested-interactive: a screen reader reads the control and never what\n` +
+          `stands in it. [attr.tabindex]="null" takes the attribute off, as the\n` +
+          `Save button of budget-form.component.html does; a literal tabindex, of\n` +
+          `any value, does not. The shared app-loading-spinner binds it itself.\n` +
+          `Reference: ${DOC}.\n`
+      );
+    }
+
     process.exit(1);
   }
 
@@ -5277,7 +5420,7 @@ function run() {
       `group carries a name, in a template or in host metadata, every role is written literally, and every ` +
       `name of catalog keys, an aria-labelledby's read where it points, holds the catalog words its control ` +
       `shows, in en, ja and tc, or is frozen by name, and every file input stands outside the elements ` +
-      `whose click reads its reference.`
+      `whose click reads its reference, and no spinner inside a button, a link or a role="button" takes focus.`
   );
 }
 
@@ -10582,6 +10725,173 @@ function selfTest() {
       { line: 1, refs: [], inside: [] },
       { line: 2, refs: ['a', 'b'], inside: ['b <div>:2'] },
       { line: 4, refs: ['d'], inside: [] },
+    ]
+  );
+
+  /** The thirteenth rule's hits over `source`, each `line <tag> in <control>:at`, the spinner's line and tag, and the innermost control around it with that control's line. */
+  const spinnerHits = (source, offset = 0) =>
+    scanFocusableSpinners(source).map(({ line, tag, control, at }) => `${line + offset} <${tag}> in <${control}>:${at + offset}`);
+
+  check(
+    'a spinner in a button with no tabindex binding is a hit, at the spinner\'s line, its tags over several lines',
+    spinnerHits(
+      [
+        `<button`,
+        `  mat-flat-button`,
+        `  [disabled]="saving()"`,
+        `>`,
+        `  <span>`,
+        `    <mat-spinner`,
+        `      diameter="20"`,
+        `      aria-hidden="true"`,
+        `    ></mat-spinner>`,
+        `  </span>`,
+        `</button>`,
+      ].join('\n')
+    ),
+    ['6 <mat-spinner> in <button>:1']
+  );
+  check(
+    'a spinner in a link, and in an element with role="button", with no tabindex binding is a hit',
+    spinnerHits(
+      [
+        `<a routerLink="/data"><mat-spinner diameter="20" /></a>`,
+        `<div class="import-dropzone" role="button" tabindex="0"><mat-spinner diameter="20" /></div>`,
+        `<div role='button'><p><mat-spinner diameter="20"></mat-spinner></p></div>`,
+      ].join('\n')
+    ),
+    ['1 <mat-spinner> in <a>:1', '2 <mat-spinner> in <div>:2', '3 <mat-spinner> in <div>:3']
+  );
+  check(
+    'a spinner in a button, a link or a role="button" that binds [attr.tabindex]="null" passes',
+    spinnerHits(
+      [
+        `<button><mat-spinner diameter="20" [attr.tabindex]="null" aria-hidden="true"></mat-spinner></button>`,
+        `<a href="#"><mat-spinner [attr.tabindex]='null' /></a>`,
+        `<div role="button"><mat-progress-spinner [attr.tabindex]="null" /></div>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a spinner outside any control is not read: beside a button, after one closed, in a plain element or another role, or in a comment',
+    spinnerHits(
+      [
+        `<div class="edge-row"><mat-spinner diameter="24" aria-hidden="true" /></div>`,
+        `<button>Save</button><mat-spinner />`,
+        `<div role="status"><button><mat-icon>add</mat-icon></button><mat-spinner></mat-spinner></div>`,
+        `<button><!-- <mat-spinner /> --></button>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a button inside an @if block is read, and so is a spinner inside an @if or an @else in the button',
+    spinnerHits(
+      [
+        `@if (open()) {`,
+        `  <button [attr.aria-busy]="busy()">`,
+        `    @if (busy()) {`,
+        `      <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>`,
+        `    } @else {`,
+        `      <mat-spinner diameter="18" />`,
+        `    }`,
+        `  </button>`,
+        `}`,
+      ].join('\n')
+    ),
+    ['4 <mat-spinner> in <button>:2', '6 <mat-spinner> in <button>:2']
+  );
+  check(
+    'a mat-progress-spinner is read like a mat-spinner, and a mat-progress-bar is not read, a limit',
+    spinnerHits(`<button><mat-progress-spinner mode="indeterminate" /></button>\n<button><mat-progress-bar /></button>`),
+    ['1 <mat-progress-spinner> in <button>:1']
+  );
+  check(
+    'only [attr.tabindex]="null" passes: a literal tabindex, the input [tabindex], another value and the words inside another attribute are hits',
+    spinnerHits(
+      [
+        `<button><mat-spinner tabindex="-1" /></button>`,
+        `<button><mat-spinner [tabindex]="null" /></button>`,
+        `<button><mat-spinner [attr.tabindex]="-1" /></button>`,
+        `<button><mat-spinner title='[attr.tabindex]="null"' /></button>`,
+      ].join('\n')
+    ),
+    [1, 2, 3, 4].map((line) => `${line} <mat-spinner> in <button>:${line}`)
+  );
+  check(
+    'bind-attr.tabindex="null", the binding\'s other spelling, passes; bind-tabindex and another value do not',
+    spinnerHits(
+      [
+        `<button><mat-spinner bind-attr.tabindex="null" /></button>`,
+        `<button><mat-spinner bind-tabindex="null" /></button>`,
+        `<button><mat-spinner bind-attr.tabindex="-1" /></button>`,
+      ].join('\n')
+    ),
+    ['2 <mat-spinner> in <button>:2', '3 <mat-spinner> in <button>:3']
+  );
+  check(
+    'a spinner inside an @for in a button is a hit',
+    spinnerHits(`<button>\n  @for (dot of dots; track dot) {\n    <mat-spinner />\n  }\n</button>`),
+    ['3 <mat-spinner> in <button>:1']
+  );
+  check(
+    'a spinner inside an @switch in a button is a hit, in a @case and in the @default',
+    spinnerHits(
+      `<button>\n  @switch (state()) {\n    @case ('busy') { <mat-spinner /> }\n    @default { <mat-spinner /> }\n  }\n</button>`
+    ),
+    ['3 <mat-spinner> in <button>:1', '4 <mat-spinner> in <button>:1']
+  );
+  check(
+    'a spinner inside an <ng-container> in a button is a hit',
+    spinnerHits(`<button>\n  <ng-container *ngIf="busy()">\n    <mat-spinner />\n  </ng-container>\n</button>`),
+    ['3 <mat-spinner> in <button>:1']
+  );
+  check(
+    'a spinner inside an <ng-template> written in a button is a hit',
+    spinnerHits(`<button>\n  <ng-template [ngIf]="busy()">\n    <mat-spinner />\n  </ng-template>\n</button>`),
+    ['3 <mat-spinner> in <button>:1']
+  );
+  check(
+    'a spinner after a self-closing custom element in a button is a hit, and one after the button is not read',
+    spinnerHits(`<button>\n  <app-category-chip size="sm" />\n  <mat-spinner />\n</button>\n<mat-spinner />`),
+    ['3 <mat-spinner> in <button>:1']
+  );
+  check(
+    'a spinner in an <ng-template> written outside the button that stamps it is not read, a limit',
+    spinnerHits(
+      `<ng-template #wait><mat-spinner /></ng-template>\n<button><ng-container [ngTemplateOutlet]="wait" /></button>`
+    ),
+    []
+  );
+  check(
+    'an inline template is read at its lines in the .ts file',
+    (() => {
+      const inline = inlineTemplateOf(
+        ['@Component({', "  selector: 'app-retry',", '  template: `', '    <button><mat-spinner /></button>', '  `,', '})'].join('\n')
+      );
+      return inline === null ? null : spinnerHits(inline.source, inline.offset);
+    })(),
+    ['4 <mat-spinner> in <button>:4']
+  );
+  check(
+    'the shared spinner\'s tag in a button is no hit, a limit: its own template holds the binding on the spinner inside it',
+    spinnerHits(`<button><app-loading-spinner size="sm" /></button>`),
+    []
+  );
+  check(
+    'a role that is bound is not read, a limit',
+    spinnerHits(`<div [attr.role]="'button'"><mat-spinner /></div>`),
+    []
+  );
+  check(
+    'the reader keeps every spinner that stands in a control, whether it takes focus or not, for the run\'s count',
+    readControlSpinners(
+      `<mat-spinner />\n<button><mat-spinner [attr.tabindex]="null" /></button>\n<div role="button"><a><mat-spinner /></a></div>`
+    ).map(({ line, control, focusable }) => ({ line, control, focusable })),
+    [
+      { line: 2, control: 'button', focusable: false },
+      { line: 3, control: 'a', focusable: true },
     ]
   );
 

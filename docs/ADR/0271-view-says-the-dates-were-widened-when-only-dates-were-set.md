@@ -108,7 +108,7 @@ the row still opened.
   a search, each saying the filters were cleared; and *names an untitled
   row by the words for one when the dates were widened*.
 - **The Undo.** The same file, *while a delete's Undo waits*: *widens the
-  dates and says neither sentence in the place of the Undo*.
+  dates and raises neither notice in the place of the Undo*.
 - **The catalogs.** The same file, *reads "…" in en when only the dates
   were set*, and in ja and tc, against the catalogs' own words.
   `npm run i18n:check` resolves the key in all three.
@@ -201,9 +201,13 @@ read: what the paragraph above lists.
 
 - **The other edges of *View* that 0258 lists stand**: a transaction gone
   while an Undo waits, a row past the window's edge on a tied day, a
-  typo-only search match, a *View* inside the save's own refresh.
+  typo-only search match, a *View* inside the save's own refresh. *The first
+  is closed by [0284](0284-five-small-holds.md).*
 - **A date range the reader chose is cleared with the same words as the
   page's own window.** Nothing tells the two apart, by decision.
 - **With an Undo waiting, the dates are widened with no notice**, as the
   filters are cleared with none in 0258.
+  *Closed by
+  [0284](0284-five-small-holds.md):
+  there is still no notice, and the live region says it.*
 - **Not heard on a screen reader.**

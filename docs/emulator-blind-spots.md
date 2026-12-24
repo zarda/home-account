@@ -322,7 +322,8 @@ in the offline case, the persistent cache its client kept in IndexedDB.
 The next start is a second client signed in as the same account through an
 emulator token (in the offline case, a client of the same name, which
 opens that cache again), and a fresh injector over it, holding the services
-a delete's finish reaches. Four cases run it:
+a delete's finish reaches. Seven cases stand there, the last three over
+one client:
 
 - *makes, at the next start, a delete a killed page kept*: the row and its
   household copy go in one commit, finished by the start's own arming
@@ -335,9 +336,24 @@ a delete's finish reaches. Four cases run it:
   delete queued in the offline client's cache is sent once the account
   signs in again;
 - *keeps a waiting delete through a sign-out the page did not start, sends
-  nothing, and makes it at the next sign-in*.
+  nothing, and makes it at the next sign-in*;
+- *says nothing of a delete whose budget could not be recalculated after its
+  commit, and takes the row out of the budget at the next start*: the budget
+  step is made to fail once, by hand, after the real commit;
+- *leaves a row restored under the id of a landed delete stored, and counts
+  it in the budget at the next start*;
+- *leaves a row restored under the id of a kept delete stored, once a start
+  that found the row gone could not recalculate its budget*: no page runs;
+  the kept record is written to the device by hand, and the start's budget
+  step is made to fail once.
 
-The last three call `PendingDeleteResume.finishKeptDeletes` directly, and
+In the last three the next start is a fresh injector that shares the first
+client, so no run finishes a landed record from a second client; and that a
+landed record sweeps no receipt slot is held by
+`pending-delete-resume.spec.ts` alone
+([ADR 0278](ADR/0278-a-delete-whose-commit-landed-stays-deleted-and-its-budget-stays-owed.md)).
+
+All but the first call `PendingDeleteResume.finishKeptDeletes` directly, and
 `app.config.spec.ts` holds the arming. None of them shows a real tab
 closed, or an app swiped away, inside the window, where the flush the
 transactions page makes when it is hidden races the close; nor the app's
@@ -1256,22 +1272,42 @@ the failure happens
   [ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)).
   A list page that fails beside a count that lands is driven by no run.
 - **The busy state between a click and its answer.** The emulators answer
-  in milliseconds, so no pass audits a control while it shows that it is
-  busy. A busy state appears on the emulators only where a case holds the
-  answer open by hand, as the import wizard's smoke holds `confirmImport`
-  to read every step header sealed (*the stepper header cannot leave
-  Confirm while the import writes, and the wizard returns to Review when a
-  row fails*), and no case runs axe over one. A pass over one would not be
-  clean: a button that draws Material's spinner inside itself while busy
-  is axe's `nested-interactive` in both schemes, the spinner's host
-  carrying `role="progressbar"` and `tabindex="-1"`, as measured on the
-  sign-in page. The same pattern stands on fourteen buttons: the sign-in
-  button, the AI settings page's three, the feedback dialog's, camera
-  capture's, the transaction form's two, the import wizard's, the budget
-  form's, the household goal, budget and contribution dialogs' and the
-  export dialog's. So `login.component.spec.ts` sweeps the page at rest and
-  with its error shown and leaves its loading state out; its *should
-  disable button while loading* holds what the busy state does.
+  in milliseconds, so the walkthrough's passes meet no control while it
+  shows that it is busy. A busy state appears on the emulators only where a
+  case holds the answer open by hand, as the import wizard's smoke holds
+  `confirmImport` to read every step header sealed (*the stepper header
+  cannot leave Confirm while the import writes, and the wizard returns to
+  Review when a row fails*). One case runs axe over one: `app.smoke.spec.ts`
+  holds the transaction form's save and passes the form in both schemes
+  (*keeps the transaction form clean under axe in both schemes while its
+  save is out, its submit button busy with a spinner that takes no focus*).
+  The other busy controls are read in their own component specs through
+  `expectBusyControl`, `nested-interactive` among what it asks, and
+  `login.component.spec.ts` sweeps the page at rest, with its error shown
+  and while it signs in
+  ([accessibility.md](accessibility.md#a-progress-indicator-is-named-or-hidden-inside-the-control-that-names-it),
+  [ADR 0281](ADR/0281-a-busy-buttons-spinner-takes-no-focus.md)).
+- **A card before its first answer.** For the same reason no walkthrough
+  meets Upcoming Bills' spinner. `app.smoke.spec.ts` holds the rules' read
+  by hand (*shows the named spinner on Upcoming Bills and no bills line in
+  the weekly recap until the recurring rules answer, then the rule's row and
+  the line*)
+  ([ADR 0282](ADR/0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md)).
+- **A write that fails for the usage switch, and a categorizer's 72.** The
+  emulators refuse neither and hold no provider. The first is played by
+  shutting down the case's own client (*goes back to the stored choice when
+  its save fails, and says so once*, `analytics.service.smoke.spec.ts`), the
+  second by a stand-in answer whose row is then really stored
+  (`import-wizard.smoke.spec.ts`).
+- **A phone's row of filters.** Karma's window is 756px, so
+  `app.smoke.spec.ts` lays the transactions page in the 343px column a 375px
+  window leaves (*ends the scroll of the transactions page's quick filters at
+  Custom, in the 343px column a 375px window leaves*); a phone's own window
+  is journey 219's in [e2e.md](e2e.md#219-five-small-holds).
+- **A reconnect.** `offline-queue-processor.service.smoke.spec.ts` dispatches
+  the browser's `online` event by hand with *Auto-sync when online* off and
+  on; no run takes a real connection away and gives it back
+  ([ADR 0279](ADR/0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md)).
 - **WebKit's touch path.** Karma runs Chromium, so a finger and a tap are
   played there. `file-dropzone.component.spec.ts` drags a photo by its
   handle with dispatched touch events (`dragByTouch`; *reorders photos by a
@@ -1477,7 +1513,9 @@ close:
 | A household's share chip through a Firestore shutdown | a unit case: a read that answered keeps its households through a shutdown or a refusal; no smoke case seeds a household under one; a browser re-drive of `/transactions` | `row-sharing.service.spec.ts`, above |
 | An unavailable count on `/data` | the note over a stand-in in the hub's spec; a request wrapper laid in the page in a driven journey (diagnostic-grade) | `data-hub.component.spec.ts`, [e2e.md](e2e.md) journey 128, above |
 | A failure only the page can make: a purge that fails, a refused provider answer, a list page that fails beside its count | the component and service specs over stand-ins; the purge and the refused answer in driven journeys (diagnostic-grade); the list page in no run | `household-members.component.spec.ts`, `note-translation.component.spec.ts`, `transaction-window.service.spec.ts`, [e2e.md](e2e.md) journeys 125 and 127, above |
-| The busy state between a click and its answer, and the spinner fourteen buttons draw inside themselves while busy | the specs that hold an answer open; no pass audits one, and one would fail each of the fourteen on `nested-interactive` | `login.component.spec.ts`, `import-wizard.smoke.spec.ts`, above |
+| The busy state between a click and its answer | the transaction form's save held open under axe in both schemes; every other busy control in its component spec, by one helper | `app.smoke.spec.ts`, `busy-control.ts`, above |
+| Upcoming Bills before its first answer | the rules' read held by hand | `app.smoke.spec.ts`, above |
+| A real reconnect draining the offline queue | the `online` event dispatched by hand, with the switch off and on | `offline-queue-processor.service.smoke.spec.ts`, above |
 | WebKit's touch path: a touch drag, a tap that leaves no focus | dispatched touch events and a page-focused pick in Chromium; a finger's drag and a tap on a remove in the simulator's Mobile Safari; a tap on an arrow, and focus after a drag, in no run | `file-dropzone.component.spec.ts`, [e2e.md](e2e.md) D1 and D2, above |
 | The Undo notice on a phone: a focused control kept clear of it, its lift over the bottom nav, the last row's room | measured in Karma's window, the safe area set by hand; the landing clear of the notice at 375 by 812 in a driven journey; the notice above the tab bar in Mobile Safari and in the app's web view on the simulator; WebKit's order of its own scroll into view and `focusin` in no run | `notification.service.spec.ts`, `main-layout.component.spec.ts`, [e2e.md](e2e.md) journey 127, D3 and D4, above |
 | A service worker's message against the idle task | a stand-in worker in the spec; a message dispatched on an armed page in a driven journey (diagnostic-grade); a real worker against a real idle callback in no run | `app.config.spec.ts`, [e2e.md](e2e.md) journey 131, above |

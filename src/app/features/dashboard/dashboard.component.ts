@@ -216,6 +216,15 @@ export class DashboardComponent implements OnInit {
   private billsAnswered = signal(false);
 
   /**
+   * Whether a rules read is out that nothing has answered yet. It is up from
+   * the read's opening to its first answer, or to its end without one, so
+   * the card draws its spinner where "Nothing scheduled" would stand and the
+   * recap counts no bills. A read reopened over an answer
+   * (`confirmBillAbsent`) leaves it down, since the rows drawn stay drawn.
+   */
+  private billsFirstReadOut = signal(false);
+
+  /**
    * Whether the budgets read stands failed, kept as `billsReadFailed` is.
    * BudgetService's list is shared, so a page visited earlier may have left
    * budgets held: what a reader is shown follows `budgetsNotRead`.
@@ -256,8 +265,12 @@ export class DashboardComponent implements OnInit {
 
   /** Upcoming Bills draws its failed state: the read stands failed. */
   readonly billsLoadFailed = computed(() => this.billsNotRead() && this.billsReadFailed());
-  /** Upcoming Bills draws its spinner: not read, with a Retry out. */
-  readonly billsLoading = computed(() => this.billsNotRead() && !this.billsReadFailed());
+  /** Upcoming Bills draws its spinner: its first answer is awaited, or it is not read, with a Retry out. */
+  readonly billsLoading = computed(
+    () => this.billsFirstReadOut() || (this.billsNotRead() && !this.billsReadFailed())
+  );
+  /** The weekly recap leaves its bills line out: the first answer is awaited, or the read failed before one. */
+  readonly recapBillsNotRead = computed(() => this.billsFirstReadOut() || this.billsNotRead());
   /** Budget Progress draws its failed state: not read, and the read stands failed. */
   readonly budgetsLoadFailed = computed(() => this.budgetsNotRead() && this.budgetsReadFailed());
   /** Budget Progress draws its spinner: not read, with a Retry out. */
@@ -620,6 +633,7 @@ export class DashboardComponent implements OnInit {
         this.billsReadFailed.set(false);
         this.billsNotRead.set(false);
         this.billsAnswered.set(false);
+        this.billsFirstReadOut.set(false);
         return;
       }
       untracked(() => this.loadUpcomingSchedule());
@@ -945,15 +959,18 @@ export class DashboardComponent implements OnInit {
    * stop before the first answer as a completion and says inside it whether
    * the stop was a failure (lastStopFailed); one that was is owned up to in
    * the card (billsReadFailed, billsNotRead), and a reopened read that stops
-   * unanswered otherwise stands failed again (stoppedFailed). `retried` marks the
-   * read the card's Retry opened, whose landing hands focus on, unless a bill
-   * link that waited on the read is about to take focus to its own row.
+   * unanswered otherwise stands failed again (stoppedFailed). The service can
+   * answer as it is subscribed to, so `billsFirstReadOut` is raised before
+   * that. `retried` marks the read the card's Retry opened, whose landing
+   * hands focus on, unless a bill link that waited on the read is about to
+   * take focus to its own row.
    */
   private loadUpcomingSchedule(retried = false): void {
     let answered = false;
     this.billsReadFailed.set(false);
     this.upcomingSub?.unsubscribe();
     this.upcomingArrived = false;
+    this.billsFirstReadOut.set(!this.billsAnswered());
     this.upcomingSub = this.recurringService.getUpcomingSchedule(UPCOMING_WINDOW_DAYS)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -962,12 +979,14 @@ export class DashboardComponent implements OnInit {
           answered = true;
           this.billsNotRead.set(false);
           this.billsAnswered.set(true);
+          this.billsFirstReadOut.set(false);
           this.upcomingSchedule.set(schedule);
           this.upcomingArrived = true;
           this.bindRequestedBill();
           if (first && retried && this.billInFocus() === null) this.focusAfterBillsRetry();
         },
         complete: () => {
+          this.billsFirstReadOut.set(false);
           if (answered || !this.stoppedFailed(this.recurringService.lastStopFailed, this.billsNotRead())) return;
           this.billsReadFailed.set(true);
           this.billsNotRead.set(true);

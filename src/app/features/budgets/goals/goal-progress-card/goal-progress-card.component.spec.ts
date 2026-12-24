@@ -5,7 +5,7 @@ import { Timestamp } from '@angular/fire/firestore';
 import { GoalProgressCardComponent } from './goal-progress-card.component';
 import { CurrencyService } from '../../../../core/services/currency.service';
 import { Goal } from '../../../../models';
-import { TranslationService } from '../../../../core/services/translation.service';
+import { INTL_LOCALES, TranslationService } from '../../../../core/services/translation.service';
 import { LocaleFormatService } from '../../../../core/services/locale-format.service';
 import {
   accessibleName,
@@ -25,6 +25,7 @@ import {
   paintedBackground,
   paintedColor,
   PALETTES,
+  pinToggleFace,
   provideNoMotion,
   ratio,
   settleAnimations,
@@ -617,6 +618,7 @@ describe('GoalProgressCardComponent, through its own template', () => {
       }
       scaleBefore = root.style.getPropertyValue('--app-font-scale');
       root.style.setProperty('--app-font-scale', '1.3');
+      expect(getComputedStyle(root).fontSize).withContext('the root at text size 1.3').toBe('20.8px');
       (TestBed.inject(CurrencyService) as jasmine.SpyObj<CurrencyService>).formatCurrency.and.callFake(prefixed);
     });
 
@@ -728,4 +730,128 @@ describe('GoalProgressCardComponent, through its own template', () => {
       });
     }
   });
+});
+
+describe('GoalProgressCardComponent, its header at the largest text, each date as the language writes it', () => {
+  type Locale = 'en' | 'ja' | 'tc';
+  const root = document.documentElement;
+  let scaleBefore = '';
+  let fixture: ComponentFixture<GoalProgressCardComponent>;
+
+  const box = (node: Element) => node.getBoundingClientRect();
+  const part = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement;
+
+  beforeEach(() => {
+    scaleBefore = root.style.getPropertyValue('--app-font-scale');
+    root.style.setProperty('--app-font-scale', '1.3');
+    expect(getComputedStyle(root).fontSize).withContext('the root at text size 1.3').toBe('20.8px');
+  });
+
+  afterEach(() => {
+    if (scaleBefore) root.style.setProperty('--app-font-scale', scaleBefore);
+    else root.style.removeProperty('--app-font-scale');
+  });
+
+  async function cardAt(widthPx: number, locale: Locale, overrides: Partial<Goal>): Promise<void> {
+    const currency = jasmine.createSpyObj('CurrencyService', ['formatCurrency']);
+    currency.formatCurrency.and.callFake((amount: number, code: string) => `${code} ${amount}`);
+    await TestBed.configureTestingModule({
+      imports: [GoalProgressCardComponent],
+      providers: [
+        { provide: CurrencyService, useValue: currency },
+        {
+          provide: TranslationService,
+          useValue: { ...catalogTranslationStub(locale), getIntlLocale: () => INTL_LOCALES[locale] },
+        },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(GoalProgressCardComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block';
+    host.style.width = `${widthPx}px`;
+    pinToggleFace(host);
+    fixture.componentRef.setInput('goal', goalOf(overrides));
+    fixture.detectChanges();
+    settleAnimations(document);
+  }
+
+  /** The last day of a December, whose month and day take two figures each: the longest date a language writes. */
+  const LONG_DATE = new Date(2027, 11, 31);
+  const NAMES = ['Trip', 'Emergency fund for the whole family'];
+
+  /** The box of the date's own words, without its glyph. */
+  function dateWords(): DOMRect {
+    const words = Array.from(part('.goal-date').childNodes).find(
+      node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()
+    )!;
+    const range = document.createRange();
+    range.selectNodeContents(words);
+    return range.getBoundingClientRect();
+  }
+
+  function expectInsideCard(): void {
+    const card = box(part('.goal-card'));
+    for (const selector of ['.kind-icon', '.goal-name', '.goal-date', '.goal-actions']) {
+      const node = part(selector);
+      if (!node) continue;
+      expect(box(node).left).withContext(`${selector} starts on the card`).toBeGreaterThanOrEqual(card.left - 0.5);
+      expect(box(node).right).withContext(`${selector} ends on the card`).toBeLessThanOrEqual(card.right + 0.5);
+    }
+  }
+
+  function expectDateClear(locale: Locale): void {
+    const date = part('.goal-date');
+    const actions = box(part('.goal-actions'));
+    const words = dateWords();
+    expect(date.textContent)
+      .withContext("the date in the language's own words")
+      .toContain(new Intl.DateTimeFormat(INTL_LOCALES[locale], { year: 'numeric', month: 'short', day: 'numeric' }).format(LONG_DATE));
+    expect(textLines(date)).withContext("the date's lines").toBe(1);
+    expect(box(date).top).withContext('the date under the name').toBeGreaterThanOrEqual(box(part('.goal-name')).bottom - 0.5);
+    for (const [name, edges] of [['the date', box(date)], ["the date's words", words]] as const) {
+      const clear = edges.right <= actions.left + 0.5 || edges.top >= actions.bottom - 0.5;
+      expect(clear).withContext(`${name} end before the actions or stand under them`).toBeTrue();
+      expect(edges.right).withContext(`${name} end on the card`).toBeLessThanOrEqual(box(part('.goal-card')).right + 0.5);
+    }
+    expectInsideCard();
+  }
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    for (const width of [280, 320]) {
+      for (const name of NAMES) {
+        it(`holds the date of "${name}" on one line, clear of Edit and Delete, on a ${width}px card in ${locale}`, async () => {
+          await cardAt(width, locale, { name, targetDate: Timestamp.fromDate(LONG_DATE) });
+
+          expectDateClear(locale);
+        });
+      }
+    }
+
+    it(`keeps the date beside Edit and Delete, right under the name, on a 480px card in ${locale}`, async () => {
+      await cardAt(480, locale, { name: 'Trip', targetDate: Timestamp.fromDate(LONG_DATE) });
+
+      expectDateClear(locale);
+      expect(box(part('.goal-date')).top).withContext("the date's row starts where the name ends").toBeCloseTo(box(part('.goal-name')).bottom, 0);
+      expect(box(part('.goal-date')).top).withContext('the date starts beside the actions').toBeLessThan(box(part('.goal-actions')).bottom);
+    });
+  }
+
+  for (const width of [280, 320, 480]) {
+    for (const name of NAMES) {
+      it(`gives "${name}" with no date the icon, the name and the actions on one row, 12px apart, on a ${width}px card`, async () => {
+        await cardAt(width, 'en', { name });
+
+        const [header, icon, title, actions] = ['.goal-header', '.kind-icon', '.goal-name', '.goal-actions'].map(each => box(part(each)));
+        expect(part('.goal-date')).withContext('no date').toBeNull();
+        expect(title.left - icon.right).withContext('from the icon to the name').toBeCloseTo(12, 0);
+        expect(actions.left - title.right).withContext('from the name to the actions').toBeCloseTo(12, 0);
+        expect(title.top).withContext("the name's top").toBeCloseTo(header.top, 0);
+        expect(actions.top).withContext("the actions' top").toBeCloseTo(header.top, 0);
+        expect(actions.right).withContext("the actions end the header").toBeCloseTo(header.right, 0);
+        expect(header.height).withContext('the header is as tall as its tallest part').toBeCloseTo(Math.max(title.height, actions.height), 0);
+        expectInsideCard();
+      });
+    }
+  }
 });

@@ -39,8 +39,9 @@ describe('CameraCaptureComponent offline queue (smoke test)', () => {
 
     importService = jasmine.createSpyObj('AIImportService', ['importFromImage', 'importFromMultipleImages']);
     strategyService = jasmine.createSpyObj('AIStrategyService', [
-      'canUseNative', 'canUseCloud', 'processReceipt', 'processMultipleImages', 'platform',
+      'canUseNative', 'canUseCloud', 'processReceipt', 'processMultipleImages', 'platform', 'preferences',
     ]);
+    strategyService.preferences.and.returnValue({ autoSync: true });
     const translationService = jasmine.createSpyObj('TranslationService', ['t']);
     translationService.t.and.callFake((key: string) => key);
     dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);

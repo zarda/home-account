@@ -9,8 +9,16 @@ import { NotificationService } from '../../../core/services/notification.service
 import { TranslationService } from '../../../core/services/translation.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { PwaService } from '../../../core/services/pwa.service';
+import { ThemeService } from '../../../core/services/theme.service';
 import {
+  BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyControl,
   accessibleName,
+  AUDIT_SCHEMES,
+  channels,
+  paintedBackground,
+  ratio,
+  withScheme,
   atExtraLarge,
   catalogTranslationStub,
   expectGlyphInIconSlot,
@@ -165,6 +173,37 @@ describe('FeedbackDialogComponent', () => {
       expect(spinner.parentElement).toBe(label);
       expect(label.firstElementChild).toBe(spinner);
       expect(label.textContent?.trim()).toBe('about.feedback.sending');
+    });
+
+    it('says it is busy while it sends, its spinner taking no focus', async () => {
+      expect(send().getAttribute('aria-busy')).withContext('at rest').not.toBe('true');
+
+      component.isSubmitting.set(true);
+      fixture.detectChanges();
+
+      await expectBusyControl(send(), 'about.feedback.sending', 'the Send button');
+    }, BUSY_CONTROL_TIMEOUT_MS);
+
+    it("draws its spinner so it stands out of the button's fill, in both schemes", () => {
+      component.message = 'once only';
+      component.isSubmitting.set(true);
+      fixture.detectChanges();
+      const button = send() as HTMLButtonElement;
+
+      for (const scheme of AUDIT_SCHEMES) {
+        withScheme(TestBed.inject(ThemeService), scheme, () => {
+          fixture.detectChanges();
+          expect(button.disabled).withContext(`${scheme} disabled`).toBeFalse();
+          const fill = paintedBackground(button);
+          const arcs = Array.from(button.querySelectorAll('mat-spinner circle'));
+          expect(arcs.length).withContext(`${scheme} arcs`).toBeGreaterThan(0);
+          for (const arc of arcs) {
+            expect(ratio(channels(getComputedStyle(arc).stroke).rgb, fill))
+              .withContext(`${scheme} arc on the button's fill`)
+              .toBeGreaterThanOrEqual(3);
+          }
+        });
+      }
     });
   });
 });

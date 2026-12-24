@@ -302,6 +302,12 @@ none by any of them, so the page keeps two facts for each read:
 | *failed* | `billsReadFailed`, `budgetsReadFailed`, `goalsReadFailed` | the read stopped, before it answered, on a failure | as each opening of the read starts, a *Retry*'s included |
 | *not read* | `billsNotRead`, `budgetsNotRead`, `goalsNotRead` | the read failed before it answered and nothing has answered since | on an answer; for the bills, also once the read is no longer wanted (the card hidden and the recap off) |
 
+The bills have a third fact, `billsFirstReadOut`: up from the opening of a
+read with nothing answered yet, a hide and show included, until it answers,
+ends without an answer, or is no longer wanted. The card's spinner stands on
+it, and the recap reads it beside *not read*
+([ADR 0282](ADR/0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md)).
+
 *Not read* stays up while a *Retry* is out. With one flag, pressing
 *Retry* would bring back *Nothing scheduled* and publish an empty widget
 until the read answered.
@@ -322,17 +328,22 @@ back; after a shutdown the failed state offers *Reload page*.
 (`billsNotRead` and `billsReadFailed`), it draws
 `dashboard.upcomingLoadFailed`, *Couldn't load upcoming bills*, with
 *Retry*, in place of its rows, its empty state and its note of older
-occurrences. With a *Retry* out (`billsNotRead` alone) it draws a small
-spinner, never the empty state. A `?bill` link that waited on the failed
-read lands once the *Retry* is answered. Hiding the card, with the recap
-off, clears both facts with the window.
+occurrences. While its first read is out, or a *Retry*, it draws a small
+spinner named *Loading upcoming bills…*, with those words under it, never
+the empty state. *Nothing scheduled* is drawn once a read has answered with
+nothing due in the window, or a first read has ended on a refusal or an
+`aborted`. A read reopened over rows already drawn keeps the rows and draws no
+spinner. A `?bill` link that waited on the failed read lands once the *Retry*
+is answered. Hiding the card, with the recap off, clears all three facts with
+the window.
 
 **Budget Progress** takes the same three. While the budgets are not read
 the card keeps its place in `arrangedCards()`, where an empty list would
 take it off the page, and draws `budget.loadFailed`, *Couldn't load
-budgets*, with *Retry*, under its heading and beside *Manage*, or the
-small spinner while a *Retry* is out. Hiding the card does not stop the
-budgets read: the banner, the recap and AI Insights still use it.
+budgets*, with *Retry*, under its heading and beside *Manage*, or a small
+spinner named *Loading budgets…* while a *Retry* is out. Hiding the card
+does not stop the budgets read: the banner, the recap and AI Insights still
+use it.
 
 **AI Insights** takes `goalsNotRead`, `budgetsNotRead`, `canRetryLeftOut`
 and `(retryLeftOut)`. It still writes its summary, over what was read, and
@@ -355,7 +366,8 @@ not served once they have. A cache hit that arrives while a generation is
 in flight lowers *Generating insights…*, which the superseded run no longer does.
 
 **The weekly recap** takes `budgetsNotRead` and `billsNotRead` and leaves
-that line out while it is up, a held *Retry* included
+that line out while it is up, a held *Retry* included. The page binds the
+second to `recapBillsNotRead`, which is up through the bills' first read too
 ([weekly-recap.md](weekly-recap.md)).
 
 **The widget is told only what was read.** The publishing effect returns
@@ -859,6 +871,12 @@ container-shape tokens with no rule of its own
 `material:check` fails a card part whose utility Material's card sheet
 overrides ([performance.md](performance.md#what-a-component-declares)).
 
+**A total names its currency where its own symbol does not.** The code
+stands beside the label only where the figure carries a bare sign, *$* or
+*¥* say, and not where the figure reads *US$* or *CHF*
+([locale-formatting.md](locale-formatting.md#in-templates),
+[ADR 0283](ADR/0283-the-currencys-code-goes-where-the-figures-own-symbol-tells-it-apart.md)).
+
 **The three totals are cards like the rest.** The stat card's root is a
 `mat-card` (`<mat-card class="stat-card">`), laid out as a row, with the
 16px corner of `--radius-card` that every card draws, and Material's fill,
@@ -1007,7 +1025,10 @@ period's Retry (#637)*; *in what it tells the weekly recap (#637)*; *in
 what it publishes to the widget (#637)*, from a cold open to a mend; *in
 its AI Insights card (#637)*; and *in what it tells of the goals read
 (#637)*
-([testing.md](testing.md#a-read-that-fails-at-its-listener)). The cards'
+([testing.md](testing.md#a-read-that-fails-at-its-listener)).
+`dashboard.component.spec.ts` holds the bills' first read, under *Upcoming
+Bills until its first answer (real card and recap)*, and `app.smoke.spec.ts`
+on the emulators, the rules held back by hand. The cards'
 own specs hold the inputs: *a read of the rules that failed*, *a read of
 the budgets that failed*, and `ai-summary.component.spec.ts`'s *what the
 summary leaves out (#637)* and *cacheKey, over what the summary leaves
@@ -1065,11 +1086,6 @@ that went stale.
   page says some of it may be out of date; it does not say which card. A
   refusal or an abort still says nothing
   ([page-states.md](page-states.md#stale)).
-- **Upcoming Bills shows *Nothing scheduled* while its first read is
-  out.** The card's spinner covers a read reopened after a failure; before
-  the first answer it has no loading state (ADR 0253).
-- **The two cards' spinners are named generically.** Each passes
-  `app-loading-spinner` no message, so it is named `common.loading`.
 - **The budgets fingerprint can cost one AI generation on a cold load,**
   when the period's rows arrive before the budgets: a summary is written,
   and written again once they arrive.

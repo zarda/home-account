@@ -175,6 +175,7 @@ describe('InsightsTabComponent', () => {
           provide: CurrencyService,
           useValue: {
             amountInBase: (t: Transaction) => t.amountInBaseCurrency ?? t.amount,
+            showsCodeBesideFigure: () => true,
           },
         },
         { provide: CategoryService, useValue: { categories: signal([]) } },
@@ -478,7 +479,13 @@ describe('InsightsTabComponent, through its own template, its five feature child
             createRecurring: () => Promise.resolve('id'),
           },
         },
-        { provide: CurrencyService, useValue: { amountInBase: (t: Transaction) => t.amountInBaseCurrency ?? t.amount } },
+        {
+          provide: CurrencyService,
+          useValue: {
+            amountInBase: (t: Transaction) => t.amountInBaseCurrency ?? t.amount,
+            showsCodeBesideFigure: () => true,
+          },
+        },
         { provide: CategoryService, useValue: { categories: signal([]) } },
         {
           provide: TranslationService,
@@ -1075,7 +1082,10 @@ describe('InsightsTabComponent, with its cards and its recurring list drawn', ()
         },
         {
           provide: CurrencyService,
-          useValue: { formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}` },
+          useValue: {
+            formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}`,
+            showsCodeBesideFigure: () => true,
+          },
         },
         {
           provide: CategoryService,

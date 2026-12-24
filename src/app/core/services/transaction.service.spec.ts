@@ -3,6 +3,7 @@ import { Observable, of } from 'rxjs';
 import {
   TransactionService,
   CopiesNotPurgedError,
+  DeleteLandedError,
   RECEIPT_IMAGE_LIMIT_ERROR,
   RECEIPT_ATTACH_FAILED,
   GOAL_LINK_INVALID,
@@ -3738,6 +3739,81 @@ describe('TransactionService and the household copies', () => {
         .toEqual([copyPath('h1', 'txn-1'), copyPath('h2', 'txn-1'), `${TX}/txn-1`]);
       expect(mockFirestore.commitBatchSpy.calls.length).toBe(0);
       expect(mockFirestore.deleteDocumentSpy.calls.length).toBe(0);
+    });
+
+    const landings: { row: string; commit: string; seed: () => void }[] = [
+      {
+        row: 'a private row',
+        commit: 'deleteDocument',
+        seed: () => {
+          mockFirestore.setMockCollection(INDEX, []);
+          seedRow({ type: 'expense', sharedWith: undefined, receiptUrls: ['https://receipts/0'] });
+        }
+      },
+      {
+        row: 'a goal-linked row',
+        commit: 'runTransaction',
+        seed: () => {
+          mockFirestore.setMockCollection(INDEX, []);
+          seedRow({ type: 'expense', sharedWith: undefined, goalId: 'g1', goalAmount: 60, receiptUrls: ['https://receipts/0'] });
+          seedGoal();
+        }
+      },
+      {
+        row: 'a row with household copies',
+        commit: 'commitBatch',
+        seed: () => seedRow({ type: 'expense', receiptUrls: ['https://receipts/0'] })
+      }
+    ];
+    for (const { row, commit, seed } of landings) {
+      it(`says the delete of ${row} landed when only its budget step fails, with the failure as the cause`, async () => {
+        seed();
+        const failure = new Error('budget recompute failed');
+        let mutationAtBudgetStep: unknown = 'the budget step was never reached';
+        mockBudget.recalculateBudgetsForCategory.and.callFake(() => {
+          mutationAtBudgetStep = service.lastMutation();
+          return Promise.reject(failure);
+        });
+
+        const rejection: unknown = await service.deleteTransaction('txn-1').then(() => null, error => error);
+
+        expect(rejection).toBeInstanceOf(DeleteLandedError);
+        expect((rejection as DeleteLandedError).cause).toBe(failure);
+        expect(mockBudget.recalculateBudgetsForCategory).toHaveBeenCalledOnceWith('food_groceries');
+        expect(mutationAtBudgetStep).withContext('no mutation told before the budget step has settled').toBeNull();
+        expect(service.lastMutation()).toEqual(jasmine.objectContaining({ kind: 'delete', id: 'txn-1' }));
+        expect(await mockFirestore.getDocument(`${TX}/txn-1`)).withContext('the row, gone').toBeNull();
+        expect({
+          deleteDocument: mockFirestore.deleteDocumentSpy.calls.length,
+          runTransaction: mockFirestore.runTransactionSpy.calls.length,
+          commitBatch: mockFirestore.commitBatchSpy.calls.length
+        }).withContext('the one commit that took it').toEqual({ deleteDocument: 0, runTransaction: 0, commitBatch: 0, [commit]: 1 });
+        expect(mockStorage.deleteReceiptSlotsSpy.calls.map(call => call.args)).withContext('its receipts, swept').toEqual([[UID, 'txn-1', [0]]]);
+        expect(service.isLoading()).toBeFalse();
+      });
+
+      it(`rejects with the plain error and tells no delete when the commit of ${row} is refused`, async () => {
+        seed();
+        const refused = Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+        spyOn(mockFirestore, commit as 'deleteDocument').and.rejectWith(refused);
+
+        await expectAsync(service.deleteTransaction('txn-1')).toBeRejectedWith(refused);
+
+        expect(service.lastMutation()).toBeNull();
+        expect(mockBudget.recalculateBudgetsForCategory).not.toHaveBeenCalled();
+        expect(mockStorage.deleteReceiptSlotsSpy.calls.length).withContext('its receipts, kept').toBe(0);
+        expect(await mockFirestore.getDocument(`${TX}/txn-1`)).withContext('the row, still stored').not.toBeNull();
+      });
+    }
+
+    it('never reaches the budget step for an income row, so nothing after its commit can fail', async () => {
+      mockBudget.recalculateBudgetsForCategory.and.rejectWith(new Error('budget recompute failed'));
+      seedRow({ type: 'income', categoryId: 'employment_salary' });
+
+      await expectAsync(service.deleteTransaction('txn-1')).toBeResolved();
+
+      expect(mockBudget.recalculateBudgetsForCategory).not.toHaveBeenCalled();
+      expect(service.lastMutation()).toEqual(jasmine.objectContaining({ kind: 'delete', id: 'txn-1' }));
     });
 
     it('purges the account\'s copies from every membership once the rows are gone', async () => {

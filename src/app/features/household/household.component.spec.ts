@@ -2337,6 +2337,14 @@ describe('HouseholdComponent', () => {
             .withContext("the shell's line on this page, promising a save")
             .not.toContain(SAVED[locale]);
         });
+
+        it(`refuses a change in the page line's own words, without saying the reader is offline: ${locale}`, () => {
+          const t = catalogTranslator(locale, { strict: true });
+          const refused = t('household.errors.offline');
+
+          expect(refused).withContext('a refused write is no proof that the connection is gone').not.toContain(OPENING[locale]);
+          expect(refused).toBe(t('household.offline'));
+        });
       }
     });
   });

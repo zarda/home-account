@@ -177,11 +177,24 @@ duplicate warning
 ([ADR 0182](ADR/0182-a-control-reads-in-the-accounts-language-and-date-format-and-nothing-re-provides-materials-adapter-or-words.md)).
 A component that formats an amount pulls `CurrencyService` into its spec,
 whose real constructor fetches the live rates, so a spec that renders one
-provides a double carrying `formatCurrency`. A spec that wants the real
+provides a double carrying `formatCurrency`, and `showsCodeBesideFigure`
+too for a total or an insight card. A spec that wants the real
 service, as `locale-currency.pipe.spec.ts` does, clears
 `home-account.exchangeRates` and stubs `window.fetch` to reject before its
 first `inject`: the constructor starts the rates ladder at once, and a live
 fetch that succeeded would write a cache the next spec file's ladder reads.
+
+**The code stands beside a figure only where its symbol does not tell the
+currency.** `CurrencyService.showsCodeBesideFigure(code)` answers for the
+three totals, on the dashboard and the household overview, and for an
+insight card's headline. It is true where the reader's language writes the
+currency's full symbol the same as its narrow one, and that symbol is not
+the code: a bare *$* or *¥*. It is false for *US$*, *NT$* or *CHF*, and true
+where the browser refuses to format the code. The answer follows the
+language and the browser's own symbols. In Chrome USD takes its code in en
+and ja but not in tc, TWD in tc alone, EUR, GBP and JPY in all three, and
+HKD, CHF, SGD, AUD and CNY in none
+([ADR 0283](ADR/0283-the-currencys-code-goes-where-the-figures-own-symbol-tells-it-apart.md)).
 
 All four pipes are **impure with a per-instance memo**, exactly like
 [`TranslatePipe`](../src/app/shared/pipes/translate.pipe.ts). The locale is

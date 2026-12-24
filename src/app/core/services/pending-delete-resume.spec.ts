@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ErrorHandler, WritableSignal, signal } from '@angular/core';
 import { PendingDeleteResume } from './pending-delete-resume';
 import { PendingDeleteService, UNDO_WINDOW_MS } from './pending-delete.service';
-import { LOCK_MANAGER, forgetKeptDelete, keepDelete, keptDeletesKey, pendingDeleteLockName, readKeptDeletes } from './pending-delete-store';
+import { LOCK_MANAGER, forgetKeptDelete, keepDelete, keptDeletesKey, markKeptDeleteLanded, pendingDeleteLockName, readKeptDeletes } from './pending-delete-store';
 import { AuthService } from './auth.service';
 import { AnnouncerService } from './announcer.service';
 import { BudgetService } from './budget.service';
@@ -10,7 +10,7 @@ import { FirestoreService } from './firestore.service';
 import { NotificationService } from './notification.service';
 import { ReceiptQuotaService } from './receipt-quota.service';
 import { StorageService } from './storage.service';
-import { TransactionService } from './transaction.service';
+import { DeleteLandedError, TransactionService } from './transaction.service';
 import { TranslationService } from './translation.service';
 import { FakeNotice, createTransaction } from './testing';
 import { Transaction } from '../../models';
@@ -405,6 +405,133 @@ describe('PendingDeleteResume', () => {
     expect(kept()).withContext('at the next start').toEqual([]);
   });
 
+  for (const { stands, row } of [
+    { stands: 'is gone', row: null },
+    { stands: 'stands again, as a restored backup leaves it', row: groceries }
+  ]) {
+    it(`recounts, recalculates and forgets a landed delete, and deletes and sweeps nothing, when its row ${stands}`, async () => {
+      keepDelete(UID, groceries);
+      markKeptDeleteLanded(UID, groceries.id);
+      getDocument.and.resolveTo(row);
+
+      await resume.finishKeptDeletes(UID);
+
+      expect(deleteTransaction).withContext('a landed record is never an instruction to delete').not.toHaveBeenCalled();
+      expect(deleteReceiptSlots).withContext('swept by the delete itself, before its budget step').not.toHaveBeenCalled();
+      expect(invalidateCount).toHaveBeenCalledTimes(1);
+      expect(recalculate).toHaveBeenCalledOnceWith('food');
+      expect(kept()).toEqual([]);
+      expect(withAction).not.toHaveBeenCalled();
+      expect(notificationError).not.toHaveBeenCalled();
+      expect(announce).not.toHaveBeenCalled();
+    });
+  }
+
+  it('leaves the receipt slots of a row standing again under a landed record\'s id alone, since a new image may hold a kept slot number', async () => {
+    const restored = createTransaction({ ...groceries, receiptUrls: ['https://receipts/new-0'] });
+    const stored = new Set([0]);
+    deleteReceiptSlots.and.callFake(async (_uid, _id, slots) => slots.forEach(slot => stored.delete(slot)));
+    keepDelete(UID, groceries);
+    markKeptDeleteLanded(UID, groceries.id);
+    expect(readKeptDeletes(UID)[0].slots).withContext('the kept slots, the new image\'s number among them').toContain(0);
+    getDocument.and.resolveTo(restored);
+
+    await resume.finishKeptDeletes(UID);
+
+    expect([...stored]).withContext('the image attached since the restore').toEqual([0]);
+    expect(kept()).withContext('the debt, settled all the same').toEqual([]);
+  });
+
+  it('marks a record landed when only the budget step of its own delete fails, tells nobody, and recalculates without deleting at the next start', async () => {
+    const warn = spyOn(console, 'warn');
+    const consoleError = spyOn(console, 'error');
+    keepDelete(UID, groceries);
+    getDocument.and.resolveTo(groceries);
+    const landedError = new DeleteLandedError(groceries.id, { cause: new Error('unavailable') });
+    deleteTransaction.and.rejectWith(landedError);
+
+    await expectAsync(resume.finishKeptDeletes(UID)).toBeResolved();
+
+    expect(readKeptDeletes(UID)).toEqual([
+      { id: groceries.id, slots: [0, 2], type: 'expense', categoryId: 'food', landed: true }
+    ]);
+    expect(warn).toHaveBeenCalledOnceWith(jasmine.stringMatching(/^\[PendingDeleteResume\]/), landedError);
+    await nextTask();
+    expect(handleError).not.toHaveBeenCalled();
+    expect(consoleError).withContext('nothing reported as uncaught').not.toHaveBeenCalled();
+    expect(withAction).not.toHaveBeenCalled();
+    expect(notificationError).not.toHaveBeenCalled();
+    expect(announce).not.toHaveBeenCalled();
+
+    await resume.finishKeptDeletes(UID);
+
+    expect(deleteTransaction).withContext('the row, standing again, is not deleted twice').toHaveBeenCalledTimes(1);
+    expect(recalculate).toHaveBeenCalledOnceWith('food');
+    expect(kept()).toEqual([]);
+  });
+
+  it('marks the record of the account that asked for a landed delete when another has signed in by the time its budget step fails, and forgets nothing', async () => {
+    spyOn(console, 'warn');
+    const theirs = createTransaction({ id: 'txn-theirs', type: 'expense', categoryId: 'transport' });
+    keepDelete(UID, groceries);
+    keepDelete(OTHER, theirs);
+    getDocument.and.resolveTo(groceries);
+    deleteTransaction.and.callFake(async id => {
+      userId.set(OTHER);
+      throw new DeleteLandedError(id, { cause: new Error('unavailable') });
+    });
+
+    await resume.finishKeptDeletes(UID);
+
+    expect(deleteTransaction).toHaveBeenCalledOnceWith(groceries.id);
+    expect(readKeptDeletes(UID)).withContext('for its own next start, never a delete again').toEqual([
+      { id: groceries.id, slots: [0, 2], type: 'expense', categoryId: 'food', landed: true }
+    ]);
+    expect(readKeptDeletes(OTHER)).withContext('the account signed in now, its record as it was').toEqual([
+      { id: theirs.id, slots: [], type: 'expense', categoryId: 'transport' }
+    ]);
+  });
+
+  it('leaves a record unmarked when its own delete is refused before the commit', async () => {
+    spyOn(console, 'warn');
+    keepDelete(UID, groceries);
+    getDocument.and.resolveTo(groceries);
+    deleteTransaction.and.rejectWith(new Error('permission-denied'));
+
+    await resume.finishKeptDeletes(UID);
+
+    expect(readKeptDeletes(UID)).toEqual([{ id: groceries.id, slots: [0, 2], type: 'expense', categoryId: 'food' }]);
+  });
+
+  it('marks a record landed once its row is found gone and its slots are swept, so a row standing again after a failed recalculation is not deleted', async () => {
+    spyOn(console, 'warn');
+    keepDelete(UID, groceries);
+    getDocument.and.resolveTo(null);
+    recalculate.and.rejectWith(new Error('unavailable'));
+    const markedAtSweep: (boolean | undefined)[] = [];
+    deleteReceiptSlots.and.callFake(async () => {
+      markedAtSweep.push(readKeptDeletes(UID)[0].landed);
+    });
+
+    await resume.finishKeptDeletes(UID);
+
+    expect(readKeptDeletes(UID)).withContext('the budget still owed, the delete made').toEqual([
+      { id: groceries.id, slots: [0, 2], type: 'expense', categoryId: 'food', landed: true }
+    ]);
+    expect(deleteReceiptSlots).toHaveBeenCalledOnceWith(UID, groceries.id, [0, 2]);
+    expect(markedAtSweep).withContext('not marked while its slots are swept').toEqual([undefined]);
+
+    getDocument.and.resolveTo(groceries);
+    recalculate.calls.reset();
+    recalculate.and.resolveTo();
+    await resume.finishKeptDeletes(UID);
+
+    expect(deleteTransaction).withContext('the row standing again, as a restored backup leaves it').not.toHaveBeenCalled();
+    expect(deleteReceiptSlots).withContext('swept once, never again').toHaveBeenCalledTimes(1);
+    expect(recalculate).toHaveBeenCalledOnceWith('food');
+    expect(kept()).toEqual([]);
+  });
+
   describe('beside a delete its page still waits on', () => {
     beforeEach(() => jasmine.clock().install());
     afterEach(() => jasmine.clock().uninstall());
@@ -444,6 +571,50 @@ describe('PendingDeleteResume', () => {
       await settle();
       expect(deleteTransaction).withContext('the page\'s own, at its window\'s end').toHaveBeenCalledTimes(2);
       expect(kept()).toEqual([]);
+    });
+
+    it('leaves unmarked the record of a row its page confirmed again before the finish\'s own delete landed with its budget owed', async () => {
+      spyOn(console, 'warn');
+      keepDelete(UID, groceries);
+      getDocument.and.resolveTo(groceries);
+      deleteTransaction.and.callFake(async id => {
+        pendingDeletes.defer({ ...groceries, categoryId: 'drinks', receiptUrls: ['https://receipts/0'] });
+        throw new DeleteLandedError(id, { cause: new Error('unavailable') });
+      });
+
+      await resume.finishKeptDeletes(UID);
+
+      expect(deleteTransaction).toHaveBeenCalledOnceWith(groceries.id);
+      expect(pendingDeletes.holds(groceries.id)).withContext('its Undo still up').toBeTrue();
+      expect(readKeptDeletes(UID)).withContext('the page\'s own record, as the page kept it').toEqual([
+        { id: groceries.id, slots: [0], type: 'expense', categoryId: 'drinks' }
+      ]);
+
+      (withAction.calls.mostRecent().returnValue as FakeNotice).press();
+      await settle();
+      expect(kept()).withContext('taken back').toEqual([]);
+    });
+
+    it('leaves unmarked the record of a row its page confirmed again while the slots of the row found gone were swept', async () => {
+      spyOn(console, 'warn');
+      keepDelete(UID, groceries);
+      getDocument.and.resolveTo(null);
+      deleteReceiptSlots.and.callFake(async () => {
+        pendingDeletes.defer({ ...groceries, categoryId: 'drinks', receiptUrls: ['https://receipts/0'] });
+      });
+      recalculate.and.rejectWith(new Error('unavailable'));
+
+      await resume.finishKeptDeletes(UID);
+
+      expect(recalculate).toHaveBeenCalledOnceWith('food');
+      expect(pendingDeletes.holds(groceries.id)).withContext('its Undo still up').toBeTrue();
+      expect(readKeptDeletes(UID)).withContext('the page\'s own record, as the page kept it').toEqual([
+        { id: groceries.id, slots: [0], type: 'expense', categoryId: 'drinks' }
+      ]);
+
+      (withAction.calls.mostRecent().returnValue as FakeNotice).press();
+      await settle();
+      expect(kept()).withContext('taken back').toEqual([]);
     });
 
     it('finishes nothing whose Undo is still up when a reconnect comes inside the window', async () => {

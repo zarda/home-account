@@ -46,6 +46,13 @@ export const NOTIFICATION_DURATION_MS: Readonly<Record<NotificationTone, number>
   error: 5000,
 };
 
+/**
+ * How much longer a notice stays up for each sentence past its first, since a
+ * tone's own duration is sized for one: the import wizard's notice for a
+ * confirm round, and the camera's for a queued capture while Auto-sync is off.
+ */
+export const NOTICE_MS_PER_EXTRA_SENTENCE = 2000;
+
 export interface NotificationOptions {
   /**
    * How long the snackbar stays up. For a notice longer than the one

@@ -22,6 +22,7 @@ import { CaptureStatus } from '../../../models';
 import { AIImportService } from '../../../core/services/ai-import.service';
 import { AIStrategyService } from '../../../core/services/ai-strategy.service';
 import { parseAIError } from '../../../core/utils/ai-error.utils';
+import { aiFailureLine, queuedReceiptLine } from '../../../core/utils/import-review.utils';
 import { PwaService } from '../../../core/services/pwa.service';
 import { OfflineQueueService } from '../../../core/services/offline-queue.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -30,7 +31,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { DialogHeaderComponent } from '../../../shared/components/dialog-header/dialog-header.component';
 import { compressImage as compressImageUtil } from '../../../shared/utils/image-compression';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
-import { NotificationService } from '../../../core/services/notification.service';
+import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
 import { LLM_PROVIDER_NAMES } from '../../../core/config/llm-providers';
 import { ReceiptAttempt, ReceiptAttemptService } from '../../../core/services/receipt-attempt.service';
 import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
@@ -90,6 +91,8 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
     destroyRef: inject(DestroyRef),
   };
 
+  private readonly t = (key: string, params?: Record<string, string | number>) => this.translationService.t(key, params);
+
   /** Support for multiple captured images */
   capturedImages = signal<CapturedImage[]>([]);
   isProcessing = signal(false);
@@ -141,6 +144,11 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
       default: return '';
     }
   });
+
+  /** The mode line while offline. */
+  offlineModeText = computed(() =>
+    queuedReceiptLine(this.t, this.t('import.offlineMode'), this.strategyService.preferences().autoSync)
+  );
 
   /** Show if a cloud provider is available and will be used */
   willUseCloudAI = computed(() => {
@@ -390,7 +398,7 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
   private describeError(err: unknown): string {
     const key = parseAIError(err).messageKey;
     if (key) {
-      return this.translationService.t(key);
+      return aiFailureLine(this.t, key, this.strategyService.preferences().autoSync);
     }
     const raw = err instanceof Error ? err.message : '';
     return raw || this.translationService.t('import.errorProcessingFailed');
@@ -407,8 +415,13 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
         await this.offlineQueue.queueImage(file);
       }
 
-      const message = this.translationService.t('import.queuedForLater', { count: files.length });
-      this.notifications.success(message);
+      const { autoSync } = this.strategyService.preferences();
+      const message = queuedReceiptLine(this.t, this.t('import.queuedForLater', { count: files.length }), autoSync);
+      if (autoSync) {
+        this.notifications.success(message);
+      } else {
+        this.notifications.success(message, { durationMs: NOTIFICATION_DURATION_MS.success + NOTICE_MS_PER_EXTRA_SENTENCE });
+      }
 
       attempt.queued();
       this.dialogRef.close({ success: true, queued: true, count: files.length });

@@ -51,13 +51,14 @@
     (click)="export()"
     [disabled]="isExporting() || nothingToExport"
     [disabledInteractive]="nothingToExport"
+    [attr.aria-busy]="isExporting()"
     [attr.aria-describedby]="nothingToExport ? hintId : null"
   >
     @if (!isExporting()) {
       <mat-icon>download</mat-icon>
     }
     @if (isExporting()) {
-      <mat-spinner diameter="20" class="btn-spinner" aria-hidden="true"></mat-spinner>
+      <mat-spinner diameter="20" class="btn-spinner" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
       {{ 'reports.exporting' | translate }}
     } @else {
       {{ 'common.export' | translate }}

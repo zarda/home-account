@@ -97,6 +97,9 @@ alerts are empty because nothing was read, and the budgets line is not
 drawn, where it would have said every budget is on track; the bills line
 is left out the same way, where it would have counted none due. Each
 stays out while a *Retry* is held open and is back once the read answers.
+The bills line is also left out while the bills' first read is out, beside
+the spinner on Upcoming Bills
+([ADR 0282](ADR/0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md)).
 Budgets another page left held are counted as they are.
 `weekly-recap.component.spec.ts` holds *leaves the budgets line out while
 the budgets are not read, and brings it back once they are* and its twin

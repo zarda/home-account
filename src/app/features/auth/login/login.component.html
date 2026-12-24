@@ -32,10 +32,11 @@
         mat-raised-button
         class="google-btn"
         [disabled]="isLoading()"
+        [attr.aria-busy]="isLoading()"
         (click)="signInWithGoogle()"
       >
         @if (isLoading()) {
-          <mat-spinner diameter="20" class="inline-block me-2" aria-hidden="true"></mat-spinner>
+          <mat-spinner diameter="20" class="inline-block me-2" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
           <span>{{ 'app.loading' | translate }}</span>
         } @else {
           <div class="btn-content">

@@ -3,6 +3,7 @@
  * the wizard that gates Continue and Import on the answers cannot disagree.
  */
 import { CategorizedImportTransaction, FieldConfidence, FieldDoubt, gradeNeedsVerification, ImagePositionMetadata, ImportCurrencyTotals, ImportWarning, roundToMinorUnit } from '../../models';
+import { QUEUED_RECEIPT_KEYS } from './ai-error.utils';
 import { dayKey } from './transaction-date.utils';
 import { normalizeTags } from './tag.utils';
 
@@ -425,7 +426,8 @@ export function fieldDoubtSentence(
  *   an announcement: the round's outcome, the rows set aside and the photos
  *   that did not attach travel in one snackbar, joined one after another,
  *   because a second snackbar replaces the first before it can be read;
- * - the import area's alert, one sentence for each file it refuses.
+ * - the import area's alert, one sentence for each file it refuses;
+ * - `queuedReceiptLine` below, for the lines that say a receipt is queued.
  */
 export function joinSentences(
   t: (key: string, params?: Record<string, string | number>) => string,
@@ -436,6 +438,32 @@ export function joinSentences(
   if (!next) return lead;
   const separator = t('common.sentenceSeparator');
   return lead.replace(/\s*[.。]?\s*$/, '') + (/[?？]\s*$/.test(lead) ? separator.replace(/^[.。]/, '') : separator) + next;
+}
+
+/**
+ * A line that promises a queued receipt is processed once the device is back
+ * online, as it stands for a reader with Auto-sync on. With it off a
+ * reconnect drains nothing, so the line is followed by the sentence that says
+ * the receipts wait for Sync Now.
+ */
+export function queuedReceiptLine(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  line: string,
+  autoSync: boolean,
+): string {
+  return autoSync ? line : joinSentences(t, line, t('import.waitsForSyncNow'));
+}
+
+/**
+ * The sentence for a failure `parseAIError` gave a key, as a screen shows it:
+ * one that left photos in the queue goes through `queuedReceiptLine`.
+ */
+export function aiFailureLine(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  key: string,
+  autoSync: boolean,
+): string {
+  return QUEUED_RECEIPT_KEYS.has(key) ? queuedReceiptLine(t, t(key), autoSync) : t(key);
 }
 
 /**

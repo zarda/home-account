@@ -296,6 +296,34 @@ export class CurrencyService {
   }
 
   /**
+   * Whether the three-letter code stands beside a figure `formatCurrency`
+   * wrote, for the reader's language now. It does not where the figure's own
+   * symbol already tells the currency apart: where Intl widened the symbol
+   * for that language, so it differs from the narrow one (US$ against $), or
+   * where the symbol is the code itself (CHF), which Intl writes in capitals
+   * however the code was stored. Any other symbol keeps the code beside it: a
+   * bare $, and also € and £.
+   *
+   * A runtime that refuses `narrowSymbol`, or the code, cannot say which kind
+   * of symbol the figure carries, so the code is shown: a currency named twice
+   * is better than a $ that names none.
+   */
+  showsCodeBesideFigure(currencyCode: string): boolean {
+    const locale = this.translationService.getIntlLocale();
+    const symbolAs = (currencyDisplay: 'symbol' | 'narrowSymbol') =>
+      new Intl.NumberFormat(locale, { style: 'currency', currency: currencyCode, currencyDisplay })
+        .formatToParts(0)
+        .find(part => part.type === 'currency')?.value;
+
+    try {
+      const symbol = symbolAs('symbol');
+      return symbol === symbolAs('narrowSymbol') && symbol !== currencyCode.toUpperCase();
+    } catch {
+      return true;
+    }
+  }
+
+  /**
    * Plain-digit amount for machine-facing text (LLM prompts, exports): no
    * symbol, no grouping; sub-digits only for currencies that use them.
    */

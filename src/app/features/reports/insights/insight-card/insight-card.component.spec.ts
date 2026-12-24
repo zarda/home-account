@@ -5,7 +5,8 @@ import { InsightCardComponent } from './insight-card.component';
 import { CategoryService } from '../../../../core/services/category.service';
 import { CurrencyService } from '../../../../core/services/currency.service';
 import { PendingFiltersService } from '../../../../core/services/pending-filters.service';
-import { TranslationService } from '../../../../core/services/translation.service';
+import { SupportedLocale, TranslationService } from '../../../../core/services/translation.service';
+import { FitTextRegistry } from '../../../../shared/directives/fit-text.registry';
 import { InsightCard, Transaction } from '../../../../models';
 import { createCategory, createTransaction } from '../../../../core/services/testing/test-data';
 import {
@@ -87,7 +88,10 @@ describe('InsightCardComponent', () => {
         },
         {
           provide: CurrencyService,
-          useValue: { formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}` },
+          useValue: {
+            formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}`,
+            showsCodeBesideFigure: () => true,
+          },
         },
         {
           provide: TranslationService,
@@ -309,7 +313,10 @@ describe('InsightCardComponent, through its own template', () => {
         },
         {
           provide: CurrencyService,
-          useValue: { formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}` },
+          useValue: {
+            formatCurrency: (a: number, c: string) => `${c} ${a.toFixed(2)}`,
+            showsCodeBesideFigure: () => true,
+          },
         },
         { provide: TranslationService, useValue: translation },
         provideNoMotion(),
@@ -782,6 +789,121 @@ describe('InsightCardComponent, through its own template', () => {
             merchant: 'Tunebox', category: subscriptions, amount: 'USD 9.99',
           }),
         }));
+    });
+  }
+});
+
+describe('InsightCardComponent, with the real currency service', () => {
+  let fixture: ComponentFixture<InsightCardComponent>;
+  let translation: TranslationService;
+
+  const TREND: InsightCard = {
+    id: 'categoryTrend:food_groceries',
+    kind: 'categoryTrend',
+    titleKey: 'insights.trendRisingTitle',
+    bodyKey: 'insights.trendRisingBody',
+    params: { months: 6, percent: 18, share: 40 },
+    metrics: { secondHalfMean: 1234, firstHalfMean: 100 },
+    categoryIds: ['food_groceries'],
+    transactionCount: 24,
+    drillDown: { mode: 'inline', transactionIds: [], truncated: false },
+    weight: 70,
+  };
+
+  beforeEach(async () => {
+    localStorage.removeItem('home-account.exchangeRates');
+    spyOn(window, 'fetch').and.rejectWith(new Error('network disabled in specs'));
+
+    await TestBed.configureTestingModule({
+      imports: [InsightCardComponent],
+      providers: [
+        { provide: PendingFiltersService, useValue: jasmine.createSpyObj<PendingFiltersService>('PendingFiltersService', ['apply']) },
+        { provide: Router, useValue: jasmine.createSpyObj<Router>('Router', ['navigate']) },
+        {
+          provide: CategoryService,
+          useValue: {
+            categories: signal([createCategory({ id: 'food_groceries', name: 'categoryNames.groceries' })]),
+          },
+        },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+
+    translation = TestBed.inject(TranslationService);
+    fixture = TestBed.createComponent(InsightCardComponent);
+    fixture.componentRef.setInput('card', TREND);
+  });
+
+  afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
+
+  function render(locale: SupportedLocale, currency: string): void {
+    translation.currentLocale.set(locale);
+    fixture.componentRef.setInput('currency', currency);
+    fixture.detectChanges();
+  }
+
+  const headline = (): HTMLElement =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('app-stat-card.card-headline')!;
+  const code = (): string | null => headline().querySelector('.stat-label-suffix')?.textContent?.trim() ?? null;
+  const figure = (): string => headline().querySelector('.stat-value')?.textContent?.trim() ?? '';
+
+  it("names the currency beside the headline's label where the figure carries a bare sign", () => {
+    render('en', 'USD');
+
+    expect(figure()).toBe('$1,234.00');
+    expect(code()).toBe('USD');
+  });
+
+  it("leaves the code out where the headline's own sign names the currency", () => {
+    render('en', 'TWD');
+    expect(figure()).toBe('NT$1,234');
+    expect(code()).toBeNull();
+
+    render('en', 'CHF');
+    expect(code()).withContext('a figure written with the code').toBeNull();
+  });
+
+  it('follows a language switch with the figure, both ways', () => {
+    render('en', 'USD');
+    expect(code()).withContext('en').toBe('USD');
+
+    translation.currentLocale.set('tc');
+    fixture.detectChanges();
+    expect(figure()).withContext('tc').toBe('US$1,234.00');
+    expect(code()).withContext('tc').toBeNull();
+
+    translation.currentLocale.set('ja');
+    fixture.detectChanges();
+    expect(code()).withContext('ja').toBe('USD');
+  });
+
+  for (const [locale, currency] of [['en', 'USD'], ['en', 'TWD'], ['tc', 'USD'], ['tc', 'TWD']] as const) {
+    it(`keeps the headline's label and figure inside its card in a 280px strip at text size 1.3, ${currency} in ${locale}`, () => {
+      const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+      document.documentElement.style.setProperty('--app-font-scale', '1.3');
+      spyOn(translation, 't').and.callFake(catalogTranslator(locale));
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = '280px';
+      host.style.fontFamily = FACE;
+      for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
+        host.style.setProperty(token, FACE);
+      }
+      fixture.componentRef.setInput('card', { ...TREND, metrics: { secondHalfMean: 6777218.5, firstHalfMean: 100 } });
+      render(locale, currency);
+      TestBed.inject(FitTextRegistry).flush();
+
+      const stat = headline().querySelector<HTMLElement>('.stat-card')!;
+      expect(code()).withContext('the code beside the label').toBe((locale === 'en') === (currency === 'USD') ? currency : null);
+      const right = stat.getBoundingClientRect().right + 1;
+      for (const selector of ['.stat-label', '.stat-value']) {
+        const part = stat.querySelector<HTMLElement>(selector)!;
+        const range = document.createRange();
+        range.selectNodeContents(part);
+        expect(range.getBoundingClientRect().right)
+          .withContext(`${selector} "${part.textContent?.trim()}" right edge, px, against its card's right plus 1`)
+          .toBeLessThanOrEqual(right);
+      }
     });
   }
 });

@@ -26,13 +26,16 @@ import {
   clearIndexedDbPersistence,
   collection,
   addDoc,
+  deleteDoc,
   doc,
   setDoc,
+  getDoc,
   getDocFromCache,
   getCountFromServer,
   query,
   where,
   writeBatch,
+  DocumentData,
   Firestore,
   Timestamp
 } from '@angular/fire/firestore';
@@ -1189,6 +1192,68 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
       return { rowId, categoryId, budgetPath: `users/${uid}/budgets/${budgetId}` };
     }
 
+    /**
+     * Deletes, on the real transactions page, the 12.50 expense of a seeded budget, with that page's
+     * budget service refusing the recalculation the delete's commit is followed by, and lets the Undo
+     * window run out by itself. Resolves once the row has gone from the server and from the page, with
+     * nothing said to the reader and the delete kept on the device as one whose commit landed. Hands
+     * back what a finish on a start of its own needs, `start` among it, and the row as it was stored.
+     */
+    async function landWithItsBudgetOwed(name: string): Promise<{
+      uid: string;
+      firestore: Firestore;
+      rowPath: string;
+      budgetPath: string;
+      row: DocumentData;
+      start: () => EnvironmentInjector;
+    }> {
+      const { firestore, uid } = await bringOnline(name);
+      const client: Client = { app: caseApp!, auth: TestBed.inject(Auth), firestore, storage: TestBed.inject(Storage) };
+      const seeder = injectorOver(client, [{ provide: AuthService, useValue: signedInAs(uid) }]);
+      const { rowId, categoryId, budgetPath } = await seedBudgetedRow(seeder, client, uid, 0);
+      const rowPath = `users/${uid}/transactions/${rowId}`;
+      expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, counting both rows').toBe(16.5);
+      const row = (await getDoc(doc(firestore, rowPath))).data();
+      if (!row) throw new Error('The seeded row did not read back');
+
+      const recalculation = spyOn(TestBed.inject(BudgetService), 'recalculateBudgetsForCategory').and.rejectWith(
+        new Error('The budget could not be recalculated')
+      );
+      const errorNotice = spyOn(TestBed.inject(NotificationService), 'error').and.callThrough();
+      spyOn(console, 'warn');
+      const routed = await RouterTestingHarness.create();
+      harness = routed;
+      await routed.navigateByUrl('/transactions?showAll=true');
+      const shown = (): string => `rows ${JSON.stringify(rowIds())}, kept ${JSON.stringify(keptOnDevice(uid))}`;
+      await waitFor('the two rows', () => rowIds().length === 2 && !!menuButton(rowId), shown, 15000);
+
+      await deleteByKeyboard(rowId);
+      await waitFor('the row gone, and its Undo offered', () => !rowIds().includes(rowId) && !!undoButton(), shown);
+      const kept = { id: rowId, slots: [], type: 'expense', categoryId };
+      expect(keptOnDevice(uid)).withContext('the delete, kept while Undo is offered').toEqual([kept]);
+      const windowMs = effectiveUndoWindowMs(TestBed.inject(AuthService).currentUser()?.preferences);
+      await waitFor(
+        'the delete, settled once its window has run out',
+        () => !pendingDelete!.holds(rowId),
+        shown,
+        windowMs + 5000
+      );
+      await waitFor(
+        "the hidden row let go, once the page's rows no longer hold it",
+        () => pageHidden(routed)().size === 0,
+        shown
+      );
+
+      expect(recalculation).withContext("the recalculation the page's budget service refused").toHaveBeenCalledOnceWith(categoryId);
+      expect(await getDocumentAsOwner(rowPath)).withContext('the row on the server').toBeNull();
+      expect(rowIds()).withContext('the rows the page draws').not.toContain(rowId);
+      expect(errorNotice).withContext('the error notices').not.toHaveBeenCalled();
+      expect(document.querySelector('.mat-mdc-snack-bar-container')).withContext('a notice on the page').toBeNull();
+      expect(keptOnDevice(uid)).withContext('the delete on the device, marked landed').toEqual([{ ...kept, landed: true }]);
+      expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, still counting the row').toBe(16.5);
+      return { uid, firestore, rowPath, budgetPath, row, start: () => startOn(client, uid) };
+    }
+
     afterEach(async () => {
       for (const injector of injectors) injector.destroy();
       injectors.clear();
@@ -1433,6 +1498,71 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
 
         expect(await getDocumentAsOwner(rowPath)).withContext('the row, deleted at the next sign-in').toBeNull();
         expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once made').toBeNull();
+      },
+      SPEC_TIMEOUT
+    );
+
+    it(
+      "says nothing of a delete whose budget could not be recalculated after its commit, and takes the row out of the budget at the next start",
+      async () => {
+        const { uid, rowPath, budgetPath, start } = await landWithItsBudgetOwed('delete-landed-owed');
+
+        await start().get(PendingDeleteResume).finishKeptDeletes(uid);
+
+        expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, recalculated from the row left').toBe(4);
+        expect(await getDocumentAsOwner(rowPath)).withContext('the row, still gone').toBeNull();
+        expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once its budget is right').toBeNull();
+      },
+      SPEC_TIMEOUT
+    );
+
+    it(
+      'leaves a row restored under the id of a landed delete stored, and counts it in the budget at the next start',
+      async () => {
+        const { uid, firestore, rowPath, budgetPath, row, start } = await landWithItsBudgetOwed('delete-landed-restored');
+        await setDoc(doc(firestore, rowPath), { ...row, amount: 20, amountInBaseCurrency: 20 });
+        expect(await storedNumber(rowPath, 'amount')).withContext('the row a backup wrote back, on the server').toBe(20);
+
+        await start().get(PendingDeleteResume).finishKeptDeletes(uid);
+
+        expect(await storedNumber(rowPath, 'amount')).withContext('the row written back, still stored').toBe(20);
+        expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, counting the row written back').toBe(24);
+        expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once its budget is right').toBeNull();
+      },
+      SPEC_TIMEOUT
+    );
+
+    it(
+      'leaves a row restored under the id of a kept delete stored, once a start that found the row gone could not recalculate its budget',
+      async () => {
+        const stamp = Date.now();
+        const uid = `kept-gone-restored-${stamp}`;
+        const client = await connect(`kept-gone-restored-${stamp}`, uid);
+        const seeder = injectorOver(client, [{ provide: AuthService, useValue: signedInAs(uid) }]);
+        const { rowId, categoryId, budgetPath } = await seedBudgetedRow(seeder, client, uid, 0);
+        const rowRef = doc(client.firestore, `users/${uid}/transactions/${rowId}`);
+        const row = (await getDoc(rowRef)).data();
+        if (!row) throw new Error('The seeded row did not read back');
+        const kept = { id: rowId, slots: [], type: 'expense', categoryId };
+        localStorage.setItem(keptDeletesKey(uid), JSON.stringify([kept]));
+        await deleteDoc(rowRef);
+        expect(await getDocumentAsOwner(rowRef.path)).withContext('the row, gone from the server').toBeNull();
+        expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, still counting the row').toBe(16.5);
+
+        const start = startOn(client, uid);
+        spyOn(start.get(BudgetService), 'recalculateBudgetsForCategory').and.rejectWith(
+          new Error('The budget could not be recalculated')
+        );
+        spyOn(console, 'warn');
+        await start.get(PendingDeleteResume).finishKeptDeletes(uid);
+        expect(keptOnDevice(uid)).withContext('the delete on the device, marked landed').toEqual([{ ...kept, landed: true }]);
+
+        await setDoc(rowRef, { ...row, amount: 20, amountInBaseCurrency: 20 });
+        await startOn(client, uid).get(PendingDeleteResume).finishKeptDeletes(uid);
+
+        expect(await storedNumber(rowRef.path, 'amount')).withContext('the row written back, still stored').toBe(20);
+        expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, counting the row written back').toBe(24);
+        expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once its budget is right').toBeNull();
       },
       SPEC_TIMEOUT
     );

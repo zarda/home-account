@@ -46,8 +46,10 @@ import {
   createMockUser,
   dragByHandle,
   fileRowOf,
+  getDocumentAsOwner,
   keepTheThemeWhereFound,
   provideNoMotion,
+  stringField,
   tokenValue,
 } from '../../../../core/services/testing';
 import { AIImportService, IMPORT_NOT_STARTED } from '../../../../core/services/ai-import.service';
@@ -231,6 +233,31 @@ function stubReceiptSeams(parsed?: ParsedReceipt, items?: MultiImageExtractedTra
     teardown: { destroyAfterEach: false }
   });
 }
+
+/**
+ * Answers the stubbed categorizer through the adapters' own mapper,
+ * `applyCategorizations`: `answer` is what the model said of one row. The
+ * catalogue is loaded first, since an empty one places no answer. Call it
+ * once the TestBed is configured, before the import service reads a photo.
+ */
+async function answerThroughTheMapper(
+  cloudLLMProvider: jasmine.SpyObj<CloudLLMProviderService>,
+  answer: () => { categoryId: string; confidence?: unknown }
+): Promise<void> {
+  const categoryService = TestBed.inject(CategoryService);
+  await firstValueFrom(categoryService.loadCategories());
+  cloudLLMProvider.categorizeTransactions.and.callFake(async raws =>
+    applyCategorizations(raws, raws.map((_, index) => ({ index, ...answer() })), categoryService.categories())
+  );
+}
+
+/** What a review row's category came to: its id, its grade and where the grade came from. */
+function categoryAnswerOf(row: CategorizedImportTransaction): unknown[] {
+  return [row.suggestedCategoryId, row.categoryConfidence, row.categorySource];
+}
+
+/** `categoryAnswerOf` a row the categorizer placed in `other_expense` with a number of its own, 0.9. */
+const REPORTED_OTHER = ['other_expense', 0.9, 'reported'];
 
 describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   keepTheThemeWhereFound();
@@ -737,9 +764,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       cloudLLMProvider.hasAnyCloudProvider.and.returnValue(true);
       cloudLLMProvider.answerWasIncomplete.and.returnValue(false);
       cloudLLMProvider.extractTransactionsFromMultipleImages.and.resolveTo(extractedRows);
-      cloudLLMProvider.categorizeTransactions.and.callFake(async raws =>
-        raws.map(r => ({ ...r, suggestedCategoryId: 'other_expense', confidence: 0.9 }))
-      );
       cloudLLMProvider.initializeProviders.and.resolveTo({ keyReadFailed: false });
       cloudLLMProvider.resetProviders.and.resolveTo(undefined);
       cloudLLMProvider.availableProviders.and.returnValue([]);
@@ -771,6 +795,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         ],
         teardown: { destroyAfterEach: false }
       });
+      await answerThroughTheMapper(cloudLLMProvider, () => ({ categoryId: 'other_expense', confidence: 0.9 }));
 
       const importService = TestBed.inject(AIImportService);
       const result = await importService.importFromMultipleImages([
@@ -778,6 +803,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       ]);
 
       expect(result.transactions.length).toBe(1);
+      expect(result.transactions.map(categoryAnswerOf)).withContext('the category, by its own number').toEqual([REPORTED_OTHER]);
       expect(result.transactions[0].amount)
         .withContext('the printed total, not 10 + 5; the stubbed rate is 1, so no conversion can have moved it')
         .toBe(16.2);
@@ -1012,6 +1038,74 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   );
 
   it(
+    "grades a categorizer's answer of 72 as the model's suggestion, with no percent on the card, and stores its category without where it came from",
+    async () => {
+      const description = 'Smoke Percent Grill';
+      stubReceiptSeams(undefined, [
+        {
+          date: '2026-07-03',
+          description,
+          amount: 31,
+          type: 'expense',
+          currency: 'USD',
+          imageIndex: 0,
+          confidence: 0.9,
+          receiptId: 1
+        }
+      ]);
+      const cloudLLMProvider = TestBed.inject(CloudLLMProviderService) as jasmine.SpyObj<CloudLLMProviderService>;
+      await answerThroughTheMapper(cloudLLMProvider, () => ({ categoryId: 'food', confidence: 72 }));
+      spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      const en = catalogTranslator('en');
+      spyOn(TestBed.inject(TranslationService), 't').and.callFake(en);
+
+      const result = await TestBed.inject(AIImportService).importFromMultipleImages([
+        new File([new Uint8Array([1])], 'percent.jpg', { type: 'image/jpeg' })
+      ]);
+      expect(cloudLLMProvider.categorizeTransactions).withContext('the categorizer, asked').toHaveBeenCalledTimes(1);
+      expect(result.transactions.map(categoryAnswerOf))
+        .withContext('a figure off the 0 to 1 scale is no number: the default grade, as an answer with none has')
+        .toEqual([['food', 0.8, 'model']]);
+
+      history.replaceState({ importResult: result, fromCamera: true, door: 'camera', multiImage: true }, '');
+      const fixture = TestBed.createComponent(ImportWizardComponent);
+      try {
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        await until(fixture, () => host.querySelectorAll('.transaction-card').length === 1);
+        const sentence = host.querySelector('.transaction-card .confidence-dot')?.getAttribute('aria-label');
+        expect(sentence).withContext("the card's sentence").toBe(en('import.categoryFromModel'));
+        expect(sentence).withContext("the card's sentence, quoting no figure").not.toMatch(/[0-9%]/);
+
+        const component = fixture.componentInstance;
+        await until(fixture, () => component.rechecksInFlight() === 0);
+        await component.confirmImport();
+
+        const landed = (await getDocs(collection(firestore, `users/${uid}/transactions`))).docs.filter(
+          d => d.data()['description'] === description
+        );
+        expect(landed.length).withContext('the rows stored').toBe(1);
+        const stored = await getDocumentAsOwner(`users/${uid}/transactions/${landed[0].id}`);
+        expect(stored?.['categoryId']).withContext('the category on the server').toEqual(stringField('food'));
+        const record = (await getDocs(collection(firestore, `users/${uid}/imports`))).docs.find(d =>
+          (d.data() as ImportHistory).transactionIds?.includes(landed[0].id)
+        );
+        expect(record).withContext("the import's record").toBeDefined();
+        const recorded = await getDocumentAsOwner(`users/${uid}/imports/${record!.id}`);
+        expect(recorded?.['successCount']?.['integerValue']).withContext('the rows the record counts').toBe('1');
+        for (const [where, written] of [['the row', stored], ['the record', recorded]] as const) {
+          expect(Object.keys(written ?? {}).filter(key => key === 'categorySource' || key === 'categoryConfidence'))
+            .withContext(`${where} on the server: the review step's marks, never written`)
+            .toEqual([]);
+        }
+      } finally {
+        await leaveReview(fixture);
+      }
+    },
+    30000
+  );
+
+  it(
     'stores a confirmed receipt with its photo and its widened fields under the real rules',
     async () => {
       const extractedRows: MultiImageExtractedTransaction[] = [
@@ -1047,9 +1141,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       cloudLLMProvider.hasAnyCloudProvider.and.returnValue(true);
       cloudLLMProvider.answerWasIncomplete.and.returnValue(false);
       cloudLLMProvider.extractTransactionsFromMultipleImages.and.resolveTo(extractedRows);
-      cloudLLMProvider.categorizeTransactions.and.callFake(async raws =>
-        raws.map(r => ({ ...r, suggestedCategoryId: 'other_expense', confidence: 0.9 }))
-      );
       cloudLLMProvider.initializeProviders.and.resolveTo({ keyReadFailed: false });
       cloudLLMProvider.resetProviders.and.resolveTo(undefined);
       cloudLLMProvider.availableProviders.and.returnValue([]);
@@ -1085,11 +1176,13 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         ],
         teardown: { destroyAfterEach: false }
       });
+      await answerThroughTheMapper(cloudLLMProvider, () => ({ categoryId: 'other_expense', confidence: 0.9 }));
 
       const importService = TestBed.inject(AIImportService);
       const photo = new File([new Uint8Array([1, 2, 3])], 'beans.jpg', { type: 'image/jpeg' });
       const result = await importService.importFromMultipleImages([photo]);
       expect(result.transactions.length).toBe(1);
+      expect(result.transactions.map(categoryAnswerOf)).withContext('the category, by its own number').toEqual([REPORTED_OTHER]);
       expect(result.sourceFiles?.length).toBe(1);
 
       const reviewed = {
@@ -1177,6 +1270,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       });
 
       await deleteDoc(doc(firestore, `users/${uid}/tagMemory/beans`));
+      await deleteDoc(doc(firestore, `users/${uid}/categoryMemory/beans`));
 
       const extractedRows: MultiImageExtractedTransaction[] = [
         {
@@ -1214,9 +1308,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       cloudLLMProvider.hasAnyCloudProvider.and.returnValue(true);
       cloudLLMProvider.answerWasIncomplete.and.returnValue(false);
       cloudLLMProvider.extractTransactionsFromMultipleImages.and.resolveTo(extractedRows);
-      cloudLLMProvider.categorizeTransactions.and.callFake(async raws =>
-        raws.map(r => ({ ...r, suggestedCategoryId: 'other_expense', confidence: 0.9 }))
-      );
       cloudLLMProvider.suggestTags.and.resolveTo([['coffee', 'invented']]);
       cloudLLMProvider.initializeProviders.and.resolveTo({ keyReadFailed: false });
       cloudLLMProvider.resetProviders.and.resolveTo(undefined);
@@ -1249,6 +1340,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         ],
         teardown: { destroyAfterEach: false }
       });
+      await answerThroughTheMapper(cloudLLMProvider, () => ({ categoryId: 'other_expense', confidence: 0.9 }));
 
       const importService = TestBed.inject(AIImportService);
       const before = new Set(
@@ -1260,6 +1352,9 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       ]);
 
       expect(result.transactions.length).toBe(1);
+      expect(result.transactions.map(categoryAnswerOf))
+        .withContext('the category, by its own number, since the category memory an earlier case left for this merchant was deleted: memory answers first')
+        .toEqual([REPORTED_OTHER]);
       const offered = result.transactions[0];
       expect(offered.location).toEqual({ name: '渋谷店 1-2-3' });
       expect(cloudLLMProvider.suggestTags)
@@ -1533,9 +1628,6 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       cloudLLMProvider.hasAnyCloudProvider.and.returnValue(true);
       cloudLLMProvider.answerWasIncomplete.and.returnValue(false);
       cloudLLMProvider.extractTransactionsFromMultipleImages.and.resolveTo(extractedRows);
-      cloudLLMProvider.categorizeTransactions.and.callFake(async raws =>
-        raws.map(r => ({ ...r, suggestedCategoryId: 'other_expense', confidence: 0.9 }))
-      );
       cloudLLMProvider.initializeProviders.and.resolveTo({ keyReadFailed: false });
       cloudLLMProvider.resetProviders.and.resolveTo(undefined);
       cloudLLMProvider.availableProviders.and.returnValue([]);
@@ -1567,6 +1659,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         ],
         teardown: { destroyAfterEach: false }
       });
+      await answerThroughTheMapper(cloudLLMProvider, () => ({ categoryId: 'other_expense', confidence: 0.9 }));
 
       const importService = TestBed.inject(AIImportService);
       const before = new Set(
@@ -1577,6 +1670,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         new File([new Uint8Array([1])], 'newsstand.jpg', { type: 'image/jpeg' })
       ]);
       expect(result.transactions.length).toBe(1);
+      expect(result.transactions.map(categoryAnswerOf)).withContext('the category, by its own number').toEqual([REPORTED_OTHER]);
 
       const importHistory = await importService.confirmImport(
         result.transactions,

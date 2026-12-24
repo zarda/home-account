@@ -656,6 +656,22 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
     expect(dot().getAttribute('aria-label')).toBe('import.categoryByYou');
   });
 
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`says the AI suggested the category, with no percent, for a grade the answer did not carry, in ${locale}`, () => {
+      const t = catalogTranslator(locale, { strict: true });
+      spyOn(TestBed.inject(TranslationService), 't').and.callFake((key, params) =>
+        key.startsWith('import.') ? t(key, params) : key
+      );
+      fixture.componentRef.setInput('confidence', 0.8);
+      fixture.componentRef.setInput('source', 'model');
+      fixture.detectChanges();
+
+      const sentence = dot().getAttribute('aria-label');
+      expect(sentence).toBe(t('import.categoryFromModel'));
+      expect(sentence).not.toMatch(/[0-9０-９%％]/);
+    });
+  }
+
   it('draws each confidence level\'s dot in its token at 3:1 or better on an unchecked, a checked and a flagged card, in both themes', () => {
     const host = fixture.nativeElement as HTMLElement;
     host.style.display = 'block';

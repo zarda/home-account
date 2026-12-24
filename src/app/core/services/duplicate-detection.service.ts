@@ -1,9 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { Timestamp } from '@angular/fire/firestore';
 import { TransactionService } from './transaction.service';
 import { Transaction, CategorizedImportTransaction, DuplicateCheck } from '../../models';
 import { normalizeMerchantKey } from '../utils/merchant-key.utils';
 import { sameSplit } from '../utils/import-review.utils';
+import { dateOf } from '../utils/transaction-date.utils';
 
 /** Minimum Dice-coefficient overlap for two descriptions to count as similar. */
 const SIMILARITY_THRESHOLD = 0.7;
@@ -50,7 +50,7 @@ export class DuplicateDetectionService {
     const descBigramCache = new Map<string, Set<string>>();
 
     for (const existing of existingTxns) {
-      const d = existing.date instanceof Date ? existing.date : (existing.date as Timestamp).toDate();
+      const d = dateOf(existing);
       for (let offset = -1; offset <= 1; offset++) {
         const keyDate = new Date(d);
         keyDate.setDate(keyDate.getDate() + offset);
@@ -97,7 +97,7 @@ export class DuplicateDetectionService {
 
       if (!this.isSameAmount(txn.amount, existing.amount)) continue;
 
-      const d = existing.date instanceof Date ? existing.date : (existing.date as Timestamp).toDate();
+      const d = dateOf(existing);
       const sameDay = d.getFullYear() === txn.date.getFullYear() &&
         d.getMonth() === txn.date.getMonth() &&
         d.getDate() === txn.date.getDate();

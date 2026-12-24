@@ -371,7 +371,11 @@ dashboard follows either while open and strips both.
   and the id is let go, so no form opens later under filters the reader
   chose. Neither of those notices nor `import.linkedTransactionGone` is
   raised while a delete waits on its Undo, since a notice in the Undo's place
-  makes the delete real.
+  makes the delete real: the sentence is announced in the live region
+  instead. A row whose own confirmed delete is waiting or done counts as
+  gone, so no filter is cleared for it and no form opens. And once the page
+  has been left, nothing is said and no form opens
+  ([ADR 0284](ADR/0284-five-small-holds.md)).
 
   View reads where the router stands when it is pressed. On
   `/transactions` its navigation replaces the entry and merges the query

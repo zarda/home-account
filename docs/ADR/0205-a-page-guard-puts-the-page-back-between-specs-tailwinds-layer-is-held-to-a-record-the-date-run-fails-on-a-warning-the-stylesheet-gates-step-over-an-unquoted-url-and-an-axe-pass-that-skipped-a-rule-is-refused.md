@@ -989,6 +989,10 @@ lays nothing out inline, and reads the off-screen host's `display` as
   spinner's host is a focusable `progressbar`. No sweep reads a busy state,
   and `/login`'s pass leaves its own out. How a busy button shows its spinner
   is not decided.
+  *Closed by
+  [0281](0281-a-busy-buttons-spinner-takes-no-focus.md):
+  the spinner gives up its `tabindex`, each busy control has a case and
+  `/login`'s pass reads its own, and `icon-labels:check` holds the next.*
 - **The walkthrough sweeps no `/lock`, `/ai`, `/search-history` or
   `/import/history`.**
 - **The palette's 60vh cap is dead**; whether it goes or is made to hold is a

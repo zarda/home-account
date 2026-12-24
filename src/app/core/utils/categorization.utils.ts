@@ -67,18 +67,18 @@ const SHIPPED_CATEGORY_NAMES: Record<SupportedLocale, Record<string, string>> = 
 const CATEGORY_NAME_KEY_PREFIX = 'categoryNames.';
 
 /**
- * Clamp a model-reported confidence to [0, 1]. Accepts numeric strings;
- * anything non-finite falls back to the given default.
+ * A model-reported confidence on the 0 to 1 scale, or the given fallback when
+ * the answer carried none. Accepts numeric strings. A figure below 0 or above 1
+ * is on some other scale, so it is no number here: clamping a 72 to 1 would
+ * quote the model as 100% sure of an answer it graded lower. A negative zero is
+ * given as 0, since it would be shown as -0%.
  */
 export function normalizeConfidence(value: unknown, fallback: number): number {
   const num =
     typeof value === 'number' ? value :
     typeof value === 'string' && value.trim() !== '' ? Number(value) :
     NaN;
-  if (!Number.isFinite(num)) {
-    return fallback;
-  }
-  return Math.min(1, Math.max(0, num));
+  return num >= 0 && num <= 1 ? Math.abs(num) : fallback;
 }
 
 /**
@@ -143,8 +143,8 @@ interface CategorizationEntry {
  * - a typed row whose ID resolves to the other direction's category -> that
  *   row's own fallback at 0.3 — the catalog it was offered excluded this
  *   answer, so an ID landing there anyway is not a real resolution
- * - valid ID with a numeric confidence -> that value clamped to [0, 1]
- * - valid ID without a usable confidence -> 0.8
+ * - valid ID with a numeric confidence from 0 to 1 -> that value
+ * - valid ID without a usable confidence, a figure off that scale included -> 0.8
  *
  * The last two place the model's own answer, and each is marked: the fourth
  * `categorySource: 'reported'`, the only figure the model reported about the

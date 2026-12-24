@@ -73,6 +73,9 @@ publish an empty widget for as long as the retried read was out. A card
 draws its failed state while both are up and a small spinner while only
 *not read* is; the recap, the widget, the AI note and Budget Progress's
 place in the grid follow *not read*.
+*Amended by
+[0282](0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md):
+Upcoming Bills draws its spinner from the opening of its first read too.*
 
 `BudgetService` and `GoalService` keep shared lists that another page may
 have filled. For those two, *not read* also needs the list to be empty:
@@ -123,6 +126,9 @@ A read that answered is left alone. Focus follows the period's read.
 `app-weekly-recap` takes `budgetsNotRead` and `billsNotRead`. While one is
 up its line is not drawn, a held *Retry* included, and it is back once the
 read answers.
+*Amended by
+[0282](0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md):
+the bills line is left out while the first bills read is out as well.*
 
 ### The widget is told only what was read
 
@@ -328,9 +334,16 @@ an `aborted`.
 - **Upcoming Bills still shows *Nothing scheduled* while its first read
   is out.** The spinner covers a read reopened after a failure. Before
   the first answer the card has no loading state, as before this record.
+  *Closed by
+  [0282](0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md):
+  the spinner stands from the read's opening to its first answer, and the
+  recap leaves its bills line out for as long.*
 - **The two cards' spinners are named generically.** Each passes no
   message, so the spinner is named `common.loading` and not by what
   loads.
+  *Closed by
+  [0282](0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md):
+  each is named for what it loads, in words drawn under it.*
 - **Focus after the comparison's Retry can land on the tab's label** when
   the returning column is what makes the table scroll: the container is
   made a scroll region by an observer of its size, which can run after the

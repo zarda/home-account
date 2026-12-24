@@ -24,7 +24,7 @@ import { ChartThemeService, hexToRgba } from '../../../core/services/chart-theme
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { ForecastSeries, buildForecastSeries } from '../../../core/utils/forecast-series.utils';
-import { parseDayKey, toDate } from '../../../core/utils/transaction-date.utils';
+import { dateOf, parseDayKey } from '../../../core/utils/transaction-date.utils';
 import { RecurringOccurrence, Transaction } from '../../../models';
 import { ChartDataTableComponent, ChartTableRow } from '../../../shared/components/chart-data-table/chart-data-table.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
@@ -229,7 +229,7 @@ export class ForecastComponent implements OnInit, OnDestroy {
       horizonDays: this.drawnHorizon(),
       periodStart: this._dateRange().start,
       actuals: this._transactions().map(t => ({
-        date: toDate(t.date) ?? new Date(0),
+        date: dateOf(t),
         amount: this.currencyService.amountInBase(t, currency),
         type: t.type
       })),

@@ -1,11 +1,13 @@
 import { provideRouter } from '@angular/router';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import {
+  BUSY_CONTROL_TIMEOUT_MS,
   accessibleDescription,
   catalogTranslator,
   computedAs,
   createTranslationStub,
   createLocaleFormatStub,
+  expectBusyControl,
   expectPainted,
   headingOutline,
   hoverValue,
@@ -1190,6 +1192,17 @@ describe('DataManagementComponent, through its own template', () => {
     expect(el().querySelector('app-loading-spinner')).not.toBeNull();
     expect(el().querySelector('.dropzone-text')).toBeNull();
   });
+
+  it('says the dropzone is busy while it reads a file, its spinner taking no focus', async () => {
+    fixture.detectChanges();
+    const dropzone = el().querySelector('.import-dropzone') as HTMLElement;
+    expect(dropzone.getAttribute('aria-busy')).withContext('at rest').not.toBe('true');
+
+    component.isImporting.set(true);
+    fixture.detectChanges();
+
+    await expectBusyControl(dropzone, 'settings.processingFile settings.processingFile', 'the dropzone');
+  }, BUSY_CONTROL_TIMEOUT_MS);
 
   describe('the backup upload area, pressed or clicked', () => {
     let area: HTMLElement;

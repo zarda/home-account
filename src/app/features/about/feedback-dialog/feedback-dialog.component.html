@@ -51,7 +51,7 @@
       <mat-icon>send</mat-icon>
     }
     @if (isSubmitting()) {
-      <mat-spinner diameter="20" class="btn-spinner" aria-hidden="true"></mat-spinner>
+      <mat-spinner diameter="20" class="btn-spinner" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
       {{ pending.buttonLabel('') }}
     } @else {
       {{ 'about.feedback.send' | translate }}

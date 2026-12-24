@@ -59,10 +59,27 @@ describe('categorization.utils', () => {
     ]);
 
   describe('normalizeConfidence', () => {
-    it('clamps values into [0, 1]', () => {
-      expect(normalizeConfidence(1.7, 0.5)).toBe(1);
-      expect(normalizeConfidence(-0.2, 0.5)).toBe(0);
+    it('keeps a value from 0 to 1 and falls back for one outside it', () => {
+      expect(normalizeConfidence(1.7, 0.5)).toBe(0.5);
+      expect(normalizeConfidence(-0.2, 0.5)).toBe(0.5);
       expect(normalizeConfidence(0.42, 0.5)).toBe(0.42);
+    });
+
+    it('reads a percent, as a number or as a string, as no number', () => {
+      expect(normalizeConfidence(72, 0.5)).toBe(0.5);
+      expect(normalizeConfidence('72', 0.5)).toBe(0.5);
+    });
+
+    it('keeps both ends of the scale and what lies between them', () => {
+      expect(normalizeConfidence(0, 0.5)).toBe(0);
+      expect(normalizeConfidence(1, 0.5)).toBe(1);
+      expect(normalizeConfidence(0.55, 0.5)).toBe(0.55);
+      expect(normalizeConfidence('0.8', 0.5)).toBe(0.8);
+    });
+
+    it('gives a negative zero as 0, so no card reads -0%', () => {
+      expect(Object.is(normalizeConfidence(-0, 0.5), 0)).withContext('a number').toBeTrue();
+      expect(Object.is(normalizeConfidence('-0', 0.5), 0)).withContext('a string').toBeTrue();
     });
 
     it('accepts numeric strings', () => {
@@ -227,8 +244,23 @@ describe('categorization.utils', () => {
           .withContext('a zero is a number the categorizer gave')
           .toEqual([0, 'reported']);
         expect([edges[1].confidence, edges[1].categorySource])
-          .withContext('a figure off the 0 to 1 scale is clamped, and still counts as the answer\'s own')
-          .toEqual([1, 'reported']);
+          .withContext('a figure off the 0 to 1 scale is no number, so the answer carried none of its own')
+          .toEqual([0.8, 'model']);
+      });
+
+      it('marks a placed answer graded off the 0 to 1 scale as the model\'s, and one at either end of it as reported', () => {
+        const graded = (confidence: number) => {
+          const [row] = applyCategorizations(
+            txns.slice(0, 1),
+            [{ index: 0, categoryId: 'food', confidence }],
+            categories
+          );
+          return [row.confidence, row.categorySource];
+        };
+
+        expect(graded(72)).withContext('a percent').toEqual([0.8, 'model']);
+        expect(graded(1)).withContext('the top of the scale').toEqual([1, 'reported']);
+        expect(graded(0)).withContext('the bottom of the scale').toEqual([0, 'reported']);
       });
 
       it('marks a placed answer with no number of its own as the model\'s', () => {

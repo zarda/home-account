@@ -18,6 +18,7 @@ import { TranslatePipe } from '../../pipes/translate.pipe';
       <mat-spinner
         [diameter]="diameter"
         [strokeWidth]="strokeWidth"
+        [attr.tabindex]="null"
         [attr.aria-label]="message || ('common.loading' | translate)"
       ></mat-spinner>
       @if (message) {

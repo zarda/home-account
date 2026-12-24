@@ -21,7 +21,7 @@ import { AuthService } from './auth.service';
 import { CurrencyService } from './currency.service';
 import { StorageService } from './storage.service';
 import { ReceiptQuotaService } from './receipt-quota.service';
-import { AIStrategyService } from './ai-strategy.service';
+import { AIPreferences, AIStrategyService } from './ai-strategy.service';
 import { PwaService } from './pwa.service';
 import { ProviderKeyService } from './provider-key.service';
 import { NotificationService } from './notification.service';
@@ -84,6 +84,20 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
       confidence: 0.9,
       processingTimeMs: 1,
     });
+  }
+
+  /**
+   * Gives the strategy's stub the preferences the queue reads as the device comes online, Auto-sync
+   * standing at `autoSync`, and hands back the switch. Every other case leaves the stub without them.
+   */
+  function autoSyncSwitch(autoSync: boolean): (on: boolean) => void {
+    const preferences = signal({ autoSync } as AIPreferences);
+    Object.assign(ai, { preferences: preferences.asReadonly() });
+    return on => preferences.update(current => ({ ...current, autoSync: on }));
+  }
+
+  async function storedStatus(id: string): Promise<string | undefined> {
+    return (await queue.peekQueuedImage(id))?.status;
   }
 
   async function waitFor(pred: () => boolean | Promise<boolean>, timeout = 10000): Promise<void> {
@@ -633,5 +647,41 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     expect(
       drained.filter((t) => t.receiptUrls?.length === 1).map((t) => t.description),
     ).toEqual(['Smoke refused second']);
+  }, 30000);
+
+  it('leaves a queued receipt pending when the device comes online with Auto-sync off, until a sync is asked for by hand', async () => {
+    autoSyncSwitch(false);
+    reads(918.27, 'Smoke Auto-sync off');
+    const id = await queue.queueImage(receiptFile('auto-sync-off.jpg'));
+    await waitFor(() => queue.hasPendingItems());
+
+    window.dispatchEvent(new Event('online'));
+    expect(queue.isSyncing()).withContext('a sync, which the event would have started as it was heard').toBeFalse();
+    expect(await storedStatus(id))
+      .withContext('the receipt in the queue\'s own store, after the event')
+      .toBe('pending');
+    expect(ai.processReceipt).withContext('the reading of the photo, not asked for').not.toHaveBeenCalled();
+
+    await queue.syncQueue();
+    await waitFor(async () => (await storedStatus(id)) === 'completed');
+    const stored = await firestoreService.getCollection<{ amount: number }>(`users/${uid}/transactions`);
+    expect(stored.filter((t) => t.amount === 918.27).length)
+      .withContext('the rows the sync by hand wrote, the switch still off')
+      .toBe(1);
+  }, 30000);
+
+  it('drains a queued receipt when the device comes online with Auto-sync on, as the switch stands at that moment', async () => {
+    const setAutoSync = autoSyncSwitch(false);
+    reads(827.19, 'Smoke Auto-sync on');
+    const id = await queue.queueImage(receiptFile('auto-sync-on.jpg'));
+    await waitFor(() => queue.hasPendingItems());
+
+    setAutoSync(true);
+    window.dispatchEvent(new Event('online'));
+    await waitFor(async () => (await storedStatus(id)) === 'completed');
+    const stored = await firestoreService.getCollection<{ amount: number }>(`users/${uid}/transactions`);
+    expect(stored.filter((t) => t.amount === 827.19).length)
+      .withContext('the rows the event\'s own drain wrote')
+      .toBe(1);
   }, 30000);
 });

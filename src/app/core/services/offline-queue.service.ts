@@ -2,6 +2,7 @@ import { Injectable, inject, signal, computed, effect, untracked, OnDestroy } fr
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
 import { PwaService } from './pwa.service';
 import { AuthService } from './auth.service';
+import { AIStrategyService } from './ai-strategy.service';
 import { newSeed, opaqueRowId } from '../utils/opaque-id.utils';
 
 /**
@@ -127,6 +128,7 @@ export function queuedImageFile(record: Pick<QueuedImage, 'data' | 'fileName' | 
 export class OfflineQueueService implements OnDestroy {
   private pwaService = inject(PwaService);
   private authService = inject(AuthService);
+  private aiStrategy = inject(AIStrategyService);
 
   private db: IDBPDatabase<OfflineQueueDB> | null = null;
   private syncInProgress = false;
@@ -324,9 +326,16 @@ export class OfflineQueueService implements OnDestroy {
     }
   }
 
+  /**
+   * A connection that comes back drains the queue only while Auto-sync is on.
+   * The switch is read at the event, off the signal the settings page writes
+   * rather than the stored blob, so the two agree even where storage refused
+   * the write. With it off the receipts wait for Sync Now, which calls
+   * `syncQueue()` itself and drains whatever the switch says.
+   */
   private setupListeners(): void {
     this.onlineHandler = () => {
-      if (this.pwaService.isOnline() && this.hasPendingItems()) {
+      if (this.aiStrategy.preferences().autoSync && this.pwaService.isOnline() && this.hasPendingItems()) {
         this.syncQueue();
       }
     };
@@ -455,7 +464,7 @@ export class OfflineQueueService implements OnDestroy {
   }
 
   /**
-   * Sync all pending items when online.
+   * Sync all pending items when online, whether Auto-sync is on or off.
    */
   async syncQueue(): Promise<{ success: number; failed: number }> {
     if (this.syncInProgress || !this.pwaService.isOnline() || !this.currentUserId()) {

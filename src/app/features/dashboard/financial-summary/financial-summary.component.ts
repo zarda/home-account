@@ -34,6 +34,10 @@ export class FinancialSummaryComponent {
 
   private currencyService = inject(CurrencyService);
 
+  /** The currency's code beside each label, or '' where the figures' own symbol names it. */
+  codeBesideFigure = computed(() =>
+    this.currencyService.showsCodeBesideFigure(this.currency()) ? this.currency() : '');
+
   formatAmount(amount: number): string {
     return this.currencyService.formatCurrency(amount, this.currency());
   }

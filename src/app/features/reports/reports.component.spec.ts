@@ -119,7 +119,8 @@ describe('ReportsComponent', () => {
       currencies: signal([{ code: 'USD', name: 'US Dollar', symbol: '$' }]),
       getCurrencyInfo: () => ({ code: 'USD', name: 'US Dollar', symbol: '$' }),
       amountInBase: (t: { amount: number; amountInBaseCurrency?: number }) =>
-        t.amountInBaseCurrency ?? t.amount
+        t.amountInBaseCurrency ?? t.amount,
+      showsCodeBesideFigure: () => true
     };
 
     mockPendingFilters = jasmine.createSpyObj('PendingFiltersService', ['apply', 'consume']);
@@ -523,6 +524,7 @@ describe('ReportsComponent, through its own template, its seven feature children
             getCurrencyInfo: () => ({ code: 'USD', name: 'US Dollar', symbol: '$' }),
             amountInBase: (t: { amount: number; amountInBaseCurrency?: number }) =>
               t.amountInBaseCurrency ?? t.amount,
+            showsCodeBesideFigure: () => true,
           },
         },
         { provide: PendingFiltersService, useValue: jasmine.createSpyObj('PendingFiltersService', ['apply', 'consume']) },

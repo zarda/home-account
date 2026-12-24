@@ -206,7 +206,7 @@
                     (click)="testGeminiApiKey()"
                     type="button">
               @if (isTestingGemini()) {
-                <mat-spinner diameter="18" aria-hidden="true"></mat-spinner>
+                <mat-spinner diameter="18" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
               } @else {
                 {{ 'settings.testApiKey' | translate }}
               }
@@ -283,7 +283,7 @@
                     (click)="testOpenaiApiKey()"
                     type="button">
               @if (isTestingOpenai()) {
-                <mat-spinner diameter="18" aria-hidden="true"></mat-spinner>
+                <mat-spinner diameter="18" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
               } @else {
                 {{ 'settings.testApiKey' | translate }}
               }
@@ -360,7 +360,7 @@
                     (click)="testClaudeApiKey()"
                     type="button">
               @if (isTestingClaude()) {
-                <mat-spinner diameter="18" aria-hidden="true"></mat-spinner>
+                <mat-spinner diameter="18" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
               } @else {
                 {{ 'settings.testApiKey' | translate }}
               }
@@ -372,7 +372,7 @@
       @if (!isOnline()) {
         <div class="offline-warning" role="status">
           <mat-icon>wifi_off</mat-icon>
-          <span>{{ 'aiPage.offlineWarning' | translate }}</span>
+          <span>{{ offlineWarning() }}</span>
         </div>
       }
     </section>
@@ -519,7 +519,7 @@
           <mat-card-actions class="queue-actions">
             <button mat-button
                     (click)="syncQueue()"
-                    [disabled]="pendingQueueCount() === 0 || !isOnline() || queueClosed() || queueSyncing()">
+                    [disabled]="!canSyncNow()">
               <mat-icon>sync</mat-icon>
               {{ 'aiPage.syncNow' | translate }}
             </button>

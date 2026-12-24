@@ -60,6 +60,7 @@ import { MAX_RECEIPTS_PER_TRANSACTION } from '../../../core/services/storage.ser
 import { Transaction, Category, Goal, User } from '../../../models';
 import {
   AUDIT_SCHEMES,
+  BUSY_CONTROL_TIMEOUT_MS,
   type ActionRowLook,
   actionRowLook,
   FakeNotice,
@@ -79,6 +80,7 @@ import {
   eachOptionState,
   echoKey,
   echoTranslation,
+  expectBusyControl,
   expectGlyphInIconSlot,
   expectGlyphSquare,
   expectIconCentred,
@@ -3671,6 +3673,24 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     expect(flag.getAttribute('aria-label')).toBe(component.verifyFieldTooltip('amount'));
   });
 
+  it("leaves the amount's and the date's verify flags heard, each named by its own sentence", () => {
+    render();
+
+    component.scanFieldConfidence.set({ amount: 0.2, date: 0.2 });
+    fixture.detectChanges();
+
+    for (const name of ['amount', 'date'] as const) {
+      const flag = field(name).closest('mat-form-field')!.querySelector('.verify-flag');
+      expect(flag).withContext(`the ${name}'s flag shows`).not.toBeNull();
+      expect(flag!.getAttribute('aria-hidden')).withContext(`the ${name}'s flag is not hidden`).toBe('false');
+      expect(flag!.getAttribute('role')).withContext(`the ${name}'s flag is an image`).toBe('img');
+      expect(component.verifyFieldTooltip(name)).withContext(`the ${name}'s sentence`).toContain('import.verify');
+      expect(flag!.getAttribute('aria-label'))
+        .withContext(`the ${name}'s flag is named by its sentence`)
+        .toBe(component.verifyFieldTooltip(name));
+    }
+  });
+
   it('leaves the flag off a reading the scan was confident about', () => {
     render();
 
@@ -3962,6 +3982,66 @@ describe('TransactionFormComponent, through its own template, its note lens and 
 
     const locate = el().querySelector('button[aria-label="transactions.useMyLocation"]') as HTMLElement;
     expect(locate.querySelector('mat-spinner')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('says the submit is busy while it saves, its spinner taking no focus', async () => {
+    render();
+    expect(submit().getAttribute('aria-busy')).withContext('at rest').not.toBe('true');
+
+    component.isSubmitting.set(true);
+    fixture.detectChanges();
+
+    await expectBusyControl(submit(), 'common.saving', 'the submit');
+  }, BUSY_CONTROL_TIMEOUT_MS);
+
+  it('says the locate button is busy while it finds the position, its spinner taking no focus', async () => {
+    render();
+    const locate = el().querySelector('button[aria-label="transactions.useMyLocation"]') as HTMLElement;
+    expect(locate.getAttribute('aria-busy')).withContext('at rest').not.toBe('true');
+
+    component.isLocating.set(true);
+    fixture.detectChanges();
+
+    await expectBusyControl(locate, 'transactions.useMyLocation', 'the locate button');
+  }, BUSY_CONTROL_TIMEOUT_MS);
+
+  it('says a stored receipt is busy while it becomes a note, and that one alone, its spinner taking no focus', async () => {
+    render({ mode: 'edit', transaction: createTransaction({ description: 'Coffee' }) });
+    component.storedReceipts.set([{ url: ONE_PIXEL, slot: 2 }, { url: ONE_PIXEL, slot: 5 }]);
+    fixture.detectChanges();
+    const [first, second] = Array.from(el().querySelectorAll<HTMLElement>('button.receipt-preview'));
+    expect(second.getAttribute('aria-busy')).withContext('at rest').not.toBe('true');
+
+    component.busyStoredSlot.set(5);
+    fixture.detectChanges();
+
+    await expectBusyControl(
+      second,
+      'receiptImages.imageNumber:{"index":2,"total":2} receiptImages.converting receiptImages.converting',
+      'the receipt being converted'
+    );
+    expect(first.getAttribute('aria-busy')).withContext('the other receipt').not.toBe('true');
+  }, BUSY_CONTROL_TIMEOUT_MS);
+
+  it("draws the submit's spinner so it stands out of the button's fill, in both schemes", () => {
+    render();
+    component.isSubmitting.set(true);
+    fixture.detectChanges();
+
+    for (const scheme of AUDIT_SCHEMES) {
+      withScheme(TestBed.inject(ThemeService), scheme, () => {
+        fixture.detectChanges();
+        expect(submit().disabled).withContext(`${scheme} disabled`).toBeFalse();
+        const fill = paintedBackground(submit());
+        const arcs = Array.from(submit().querySelectorAll('mat-spinner circle'));
+        expect(arcs.length).withContext(`${scheme} arcs`).toBeGreaterThan(0);
+        for (const arc of arcs) {
+          expect(ratio(channels(getComputedStyle(arc).stroke).rgb, fill))
+            .withContext(`${scheme} arc on the button's fill`)
+            .toBeGreaterThanOrEqual(3);
+        }
+      });
+    }
   });
 
   describe('a save that waits for a connection', () => {

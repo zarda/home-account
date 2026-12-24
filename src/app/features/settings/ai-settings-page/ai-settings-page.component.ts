@@ -38,6 +38,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { CategoryMemoryService } from '../../../core/services/category-memory.service';
 import { TagMemoryService } from '../../../core/services/tag-memory.service';
 import { PageArrivalService } from '../../../core/services/page-arrival.service';
+import { queuedReceiptLine } from '../../../core/utils/import-review.utils';
 import { sectionFromParam } from '../../../core/utils/tab-query-param.utils';
 import { landOnSection } from '../../../shared/utils/land-on-section';
 
@@ -708,9 +709,30 @@ export class AiSettingsPageComponent implements OnInit {
     }
   }
 
+  /** The line under the provider cards while offline, with the wait for Sync Now after it while Auto-sync is off. */
+  protected offlineWarning = computed(() => queuedReceiptLine(
+    (key, params) => this.translationService.t(key, params),
+    this.translationService.t('aiPage.offlineWarning'),
+    this.autoSync(),
+  ));
+
+  /**
+   * Whether Sync Now has something to do: receipts wait, the device is online,
+   * the queue is still this tab's, and no drain is running.
+   */
+  protected canSyncNow(): boolean {
+    return this.pendingQueueCount() > 0 && this.isOnline() && !this.queueClosed() && !this.queueSyncing();
+  }
+
+  /**
+   * Stores the switch. Turned on where Sync Now could run, it runs it: the
+   * connection is already here, so no `online` event is coming to drain the
+   * receipts that waited while it was off.
+   */
   onAutoSyncChange(enabled: boolean): void {
     this.autoSync.set(enabled);
     this.strategyService.updatePreferences({ autoSync: enabled });
+    if (enabled && this.canSyncNow()) void this.syncQueue();
   }
 
   /**

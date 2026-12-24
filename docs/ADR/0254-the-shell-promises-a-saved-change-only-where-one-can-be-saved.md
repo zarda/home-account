@@ -112,6 +112,9 @@ None.
   the notice an action raises when it is refused offline, *You're offline.
   Household changes need a connection.*, not a line that stands on the
   page, and it was left as it is.
+  *Closed by
+  [0284](0284-five-small-holds.md):
+  the error has the page line's own words.*
 - **Only the household route is marked.** An action elsewhere that is
   refused offline, as a split is (0215), still stands under the shell's
   full sentence.

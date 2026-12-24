@@ -526,6 +526,23 @@ describe('ClaudeService', () => {
       expect(result[1].confidence).toBe(0.3);
     });
 
+    it('reads a confidence off the 0 to 1 scale as no number', async () => {
+      const fake = makeFakeClient();
+      fake.messages.create.and.resolveTo(
+        responseWith(
+          JSON.stringify([
+            { index: 0, categoryId: 'food', confidence: 72 },
+            { index: 1, categoryId: 'transport', confidence: 1.7 },
+          ])
+        )
+      );
+      setClient(fake);
+
+      const result = await service.categorizeTransactions(txns);
+
+      expect(result.map(r => [r.confidence, r.categorySource])).toEqual([[0.8, 'model'], [0.8, 'model']]);
+    });
+
     it('offers sub-categories and asks for confidence in the prompt', async () => {
       const fake = makeFakeClient();
       fake.messages.create.and.resolveTo(responseWith('[]'));

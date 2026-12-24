@@ -105,7 +105,7 @@
               [disabled]="form.invalid && !isSubmitting()"
               [attr.aria-busy]="isSubmitting()">
         @if (isSubmitting()) {
-          <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>
+          <mat-spinner diameter="20" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
         }
         {{ pending.buttonLabel(data.mode === 'add' ? ('budget.createBudget' | translate) : ('transactions.saveChanges' | translate)) }}
       </button>

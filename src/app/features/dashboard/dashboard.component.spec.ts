@@ -283,7 +283,8 @@ describe('DashboardComponent', () => {
       currentUser: signal<User | null>(createUser({ displayName: 'Ada Lovelace' })),
       updatePreferenceFields: jasmine.createSpy('updatePreferenceFields').and.resolveTo(),
     };
-    currencyService = jasmine.createSpyObj('CurrencyService', ['convert', 'amountInBase']);
+    currencyService = jasmine.createSpyObj('CurrencyService', ['convert', 'amountInBase', 'showsCodeBesideFigure']);
+    currencyService.showsCodeBesideFigure.and.returnValue(true);
     currencyService.convert.and.callFake((amount: number) => amount);
     currencyService.amountInBase.and.callFake(
       (t: { amount: number; amountInBaseCurrency?: number }) => t.amountInBaseCurrency ?? t.amount
@@ -1381,6 +1382,28 @@ describe('DashboardComponent', () => {
         fresh$.next({ occurrences: [rent], olderCount: 0 });
 
         expect(fixture.componentInstance.billInFocus()).toBe('r1');
+      });
+
+      it('keeps the window it drew, and hands the card no spinner, while the re-opened listener has not answered', async () => {
+        const other = { ...rent, recurringId: 'r2', name: 'Gym' };
+        const stale$ = new Subject<UpcomingSchedule>();
+        const fresh$ = new Subject<UpcomingSchedule>();
+        recurringService.getUpcomingSchedule.and.returnValues(stale$, fresh$);
+        recurringService.getUpcomingScheduleFromServer.and.returnValue(
+          Promise.resolve({ occurrences: [rent, other], olderCount: 0 })
+        );
+        open({ bill: 'r1' });
+        const fixture = build();
+        fixture.detectChanges();
+        stale$.next({ occurrences: [other], olderCount: 0 });
+
+        fixture.componentInstance.onBillFocus('absent');
+        await settle();
+
+        expect(fresh$.observed).withContext('the re-opened listener').toBeTrue();
+        expect(fixture.componentInstance.upcomingOccurrences()).withContext('the window').toEqual([other]);
+        expect(fixture.componentInstance.billsLoading()).withContext('the card is loading').toBeFalse();
+        expect(fixture.componentInstance.recapBillsNotRead()).withContext('not read, for the recap').toBeFalse();
       });
 
       it('opens the recurring rules when the re-opened window still lacks a rule the server listed, asking once', async () => {
@@ -3259,7 +3282,8 @@ describe('DashboardComponent', () => {
     };
 
     beforeEach(async () => {
-      money = jasmine.createSpyObj('CurrencyService', ['convert', 'amountInBase', 'formatCurrency']);
+      money = jasmine.createSpyObj('CurrencyService', ['convert', 'amountInBase', 'formatCurrency', 'showsCodeBesideFigure']);
+      money.showsCodeBesideFigure.and.returnValue(true);
       money.convert.and.callFake((amount: number) => amount);
       money.formatCurrency.and.callFake((amount: number, code: string) => `${code} ${amount}`);
       week = {
@@ -3410,6 +3434,241 @@ describe('DashboardComponent', () => {
       expect(page.querySelector('.recap-dismiss')).withContext('the card has gone').toBeNull();
       expect(document.activeElement).withContext('focus after the dismissal').not.toBe(document.body);
       expect(page.contains(document.activeElement)).withContext('focus is on the page').toBeTrue();
+    });
+  });
+
+  describe('Upcoming Bills until its first answer (real card and recap)', () => {
+    const rent: RecurringOccurrence = {
+      recurringId: 'r1',
+      name: 'Rent',
+      type: 'expense',
+      amount: 1200,
+      currency: 'USD',
+      categoryId: 'food',
+      date: new Date(2026, 8, 1),
+    };
+    const gym: RecurringOccurrence = { ...rent, recurringId: 'r2', name: 'Gym' };
+    const windowOf = (...occurrences: RecurringOccurrence[]): UpcomingSchedule => ({ occurrences, olderCount: 0 });
+
+    let fixture: ComponentFixture<DashboardComponent>;
+
+    const page = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const card = (): HTMLElement => page().querySelector<HTMLElement>('app-upcoming-bills')!;
+    const rows = (): (string | undefined)[] =>
+      Array.from(card().querySelectorAll('.bill-name')).map(name => name.textContent?.trim());
+    const recapBills = (): HTMLElement | null => page().querySelector<HTMLElement>('app-weekly-recap .recap-bills');
+
+    beforeEach(async () => {
+      currencyService = jasmine.createSpyObj('CurrencyService', ['convert', 'amountInBase', 'formatCurrency', 'showsCodeBesideFigure']);
+      currencyService.showsCodeBesideFigure.and.returnValue(true);
+      currencyService.convert.and.callFake((amount: number) => amount);
+      currencyService.formatCurrency.and.callFake((amount: number, code: string) => `${code} ${amount}`);
+      setPreferences({});
+
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [DashboardComponent],
+        providers: [
+          provideNoMotion(),
+          provideNativeDateAdapter(),
+          provideRouter([]),
+          { provide: TransactionService, useValue: transactionService },
+          { provide: BudgetService, useValue: budgetService },
+          { provide: GoalService, useValue: goalService },
+          { provide: CategoryService, useValue: categoryService },
+          { provide: RecurringService, useValue: recurringService },
+          { provide: InsightSnapshotService, useValue: insightSnapshotService },
+          { provide: CurrencyService, useValue: currencyService },
+          { provide: AuthService, useValue: authService },
+          { provide: TranslationService, useValue: translation },
+          { provide: MatSnackBar, useValue: snackBar },
+          { provide: AnnouncerService, useValue: announcer },
+          { provide: WidgetSnapshotService, useValue: widgetSnapshots },
+          { provide: CloudLLMProviderService, useValue: cloudLLM },
+          { provide: ReminderService, useValue: { sweep: jasmine.createSpy('sweep').and.resolveTo() } },
+          {
+            provide: WeeklyRecapService,
+            useValue: {
+              load: jasmine.createSpy('load').and.resolveTo(),
+              dismiss: jasmine.createSpy('dismiss'),
+              weekKey: signal('2026-09-14'),
+              visible: signal(true),
+              window: signal<DateWindow>({
+                start: new Date(2026, 8, 14),
+                end: new Date(2026, 8, 20, 23, 59, 59, 999),
+              }),
+              figures: signal<RecapFigures | null>({
+                spend: 320,
+                income: 1000,
+                count: 12,
+                previousSpend: 400,
+                spendDelta: -0.2,
+                topCategories: [],
+              }),
+              narrative: signal(''),
+              narrativeStatus: signal<RecapStatus>('idle'),
+            },
+          },
+        ],
+      })
+        .overrideComponent(DashboardComponent, {
+          remove: {
+            imports: [
+              SpendingChartComponent,
+              RecentTransactionsComponent,
+              BudgetProgressComponent,
+              AiSummaryComponent,
+              BudgetAlertBannerComponent,
+            ],
+          },
+          add: { schemas: [NO_ERRORS_SCHEMA] },
+        })
+        .compileComponents();
+    });
+
+    function render(): void {
+      fixture = build();
+      fixture.detectChanges();
+    }
+
+    function expectSpinner(): void {
+      expect(card().querySelector('mat-spinner')?.getAttribute('aria-label'))
+        .withContext("the card's spinner")
+        .toBe('dashboard.loadingUpcomingBills');
+      expect(card().querySelector('app-empty-state')).withContext('the empty state').toBeNull();
+      expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+      expect(rows()).withContext('rows').toEqual([]);
+    }
+
+    function expectNothingScheduled(): void {
+      expect(card().querySelector('app-loading-spinner')).withContext("the card's spinner").toBeNull();
+      expect(card().querySelector('app-empty-state')?.textContent)
+        .withContext('the empty state')
+        .toContain('dashboard.noUpcomingBills');
+    }
+
+    it('draws the spinner, never the empty state, from the opening of the read to its first answer, with the bills line left out of the recap', () => {
+      const read = trackSubjects(recurringService.getUpcomingSchedule);
+      render();
+
+      expectSpinner();
+      expect(recapBills()).withContext("the recap's bills line, while the read is out").toBeNull();
+
+      read[0].next(windowOf(rent));
+      fixture.detectChanges();
+
+      expect(card().querySelector('app-loading-spinner')).withContext("the card's spinner, once answered").toBeNull();
+      expect(rows()).withContext('rows, once answered').toEqual(['Rent']);
+      expect(recapBills()).withContext("the recap's bills line, once answered").not.toBeNull();
+    });
+
+    it('says nothing is scheduled once the first answer is empty', () => {
+      const read = trackSubjects(recurringService.getUpcomingSchedule);
+      render();
+      expectSpinner();
+
+      read[0].next(windowOf());
+      fixture.detectChanges();
+
+      expectNothingScheduled();
+      expect(recapBills()).withContext("the recap's bills line").not.toBeNull();
+    });
+
+    it('shows the failed state with Retry when the read fails before any answer, and the spinner again once Retry is pressed', () => {
+      Object.assign(recurringService, { lastStopFailed: true });
+      const read = trackSubjects(recurringService.getUpcomingSchedule);
+      render();
+      expectSpinner();
+
+      read[0].complete();
+      fixture.detectChanges();
+
+      expect(card().querySelector('app-loading-spinner')).withContext("the card's spinner").toBeNull();
+      expect(card().querySelector('app-load-failed [role="alert"]')?.textContent?.trim())
+        .withContext('the failed state')
+        .toBe('dashboard.upcomingLoadFailed');
+      expect(recapBills()).withContext("the recap's bills line, once failed").toBeNull();
+
+      card().querySelector<HTMLElement>('.load-failed-retry')!.click();
+      fixture.detectChanges();
+
+      expectSpinner();
+    });
+
+    it('draws the spinner until the reopened read answers when the card is hidden and shown again with the recap off', () => {
+      const read = trackSubjects(recurringService.getUpcomingSchedule);
+      render();
+      read[0].next(windowOf(rent));
+      fixture.detectChanges();
+      expect(rows()).withContext('rows, before the card is hidden').toEqual(['Rent']);
+
+      setPreferences(hiding('upcoming'));
+      fixture.detectChanges();
+      expect(card()).withContext('the card, hidden').toBeNull();
+      setPreferences({});
+      fixture.detectChanges();
+
+      expect(read.length).withContext('listeners opened').toBe(2);
+      expectSpinner();
+
+      read[1].next(windowOf(rent));
+      fixture.detectChanges();
+
+      expect(card().querySelector('app-loading-spinner')).withContext("the card's spinner, once answered").toBeNull();
+      expect(rows()).withContext('rows, once answered').toEqual(['Rent']);
+    });
+
+    it('lowers the spinner when the card is hidden while its first read is still out', () => {
+      trackSubjects(recurringService.getUpcomingSchedule);
+      render();
+      expect(fixture.componentInstance.billsLoading()).withContext('loading, while shown').toBeTrue();
+
+      setPreferences(hiding('upcoming'));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.billsLoading()).withContext('loading, once hidden').toBeFalse();
+      expect(fixture.componentInstance.recapBillsNotRead()).withContext('not read, once hidden').toBeFalse();
+    });
+
+    it('lowers the spinner when the read ends, not failed, without an answer', () => {
+      const read = trackSubjects(recurringService.getUpcomingSchedule);
+      render();
+      expectSpinner();
+
+      read[0].complete();
+      fixture.detectChanges();
+
+      expectNothingScheduled();
+    });
+
+    it('leaves no spinner up when the read answers as it is opened', () => {
+      render();
+
+      expectNothingScheduled();
+      expect(recapBills()).withContext("the recap's bills line").not.toBeNull();
+    });
+
+    it('keeps the rows it drew, with no spinner, while a read reopened for a linked bill is out', async () => {
+      const read = trackSubjects(recurringService.getUpcomingSchedule);
+      recurringService.getUpcomingScheduleFromServer.and.resolveTo(windowOf(rent, gym));
+      const realRouter = TestBed.inject(Router);
+      await realRouter.navigateByUrl('/?bill=r1');
+      spyOn(realRouter, 'navigate').and.resolveTo(true);
+      render();
+      read[0].next(windowOf(gym));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(read.length).withContext('listeners opened').toBe(2);
+      expect(rows()).withContext('rows, while the reopened read is out').toEqual(['Gym']);
+      expect(card().querySelector('app-loading-spinner')).withContext("the card's spinner").toBeNull();
+      expect(recapBills()).withContext("the recap's bills line").not.toBeNull();
+
+      read[1].next(windowOf(rent, gym));
+      fixture.detectChanges();
+
+      expect(rows()).withContext('rows, once it answered').toEqual(['Rent', 'Gym']);
     });
   });
 });
