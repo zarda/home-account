@@ -27,6 +27,7 @@ import {
   accessibleDescription,
   accessibleName,
   catalogTranslator,
+  channels,
   chooseOption,
   contentWidthPx,
   eachOptionState,
@@ -1013,6 +1014,31 @@ describe('BudgetFormComponent', () => {
 
       await expectBusyControl(save, 'common.saving', 'the Save button');
     }, BUSY_CONTROL_TIMEOUT_MS);
+
+    it("draws its spinner so it stands out of the button's fill, in both schemes", () => {
+      fixture = TestBed.createComponent(BudgetFormComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      component.isSubmitting.set(true);
+      fixture.detectChanges();
+      const save = (fixture.nativeElement as HTMLElement)
+        .querySelector('mat-dialog-actions button[type="submit"]') as HTMLButtonElement;
+
+      for (const scheme of AUDIT_SCHEMES) {
+        withScheme(TestBed.inject(ThemeService), scheme, () => {
+          fixture.detectChanges();
+          expect(save.disabled).withContext(`${scheme} disabled`).toBeFalse();
+          const fill = paintedBackground(save);
+          const arcs = Array.from(save.querySelectorAll('mat-spinner circle'));
+          expect(arcs.length).withContext(`${scheme} arcs`).toBeGreaterThan(0);
+          for (const arc of arcs) {
+            expect(ratio(channels(getComputedStyle(arc).stroke).rgb, fill))
+              .withContext(`${scheme} arc on the button's fill`)
+              .toBeGreaterThanOrEqual(3);
+          }
+        });
+      }
+    });
   });
 
   describe('a save that waits for a connection (real template)', () => {

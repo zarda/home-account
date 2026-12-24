@@ -4023,6 +4023,27 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     expect(first.getAttribute('aria-busy')).withContext('the other receipt').not.toBe('true');
   }, BUSY_CONTROL_TIMEOUT_MS);
 
+  it("draws the submit's spinner so it stands out of the button's fill, in both schemes", () => {
+    render();
+    component.isSubmitting.set(true);
+    fixture.detectChanges();
+
+    for (const scheme of AUDIT_SCHEMES) {
+      withScheme(TestBed.inject(ThemeService), scheme, () => {
+        fixture.detectChanges();
+        expect(submit().disabled).withContext(`${scheme} disabled`).toBeFalse();
+        const fill = paintedBackground(submit());
+        const arcs = Array.from(submit().querySelectorAll('mat-spinner circle'));
+        expect(arcs.length).withContext(`${scheme} arcs`).toBeGreaterThan(0);
+        for (const arc of arcs) {
+          expect(ratio(channels(getComputedStyle(arc).stroke).rgb, fill))
+            .withContext(`${scheme} arc on the button's fill`)
+            .toBeGreaterThanOrEqual(3);
+        }
+      });
+    }
+  });
+
   describe('a save that waits for a connection', () => {
     const WAITING = 'Saving… waiting for a connection';
     const NOTICE = "Your transaction will be saved when you're back online.";
