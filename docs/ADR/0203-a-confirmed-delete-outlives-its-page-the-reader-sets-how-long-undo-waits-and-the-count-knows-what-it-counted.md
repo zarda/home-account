@@ -157,6 +157,11 @@ have pulled it into the first load.
 | still running when the page goes | kept | the browser drops a closed page's locks |
 | the app's injector destroyed | kept | let go (`DestroyRef`) |
 
+*Amended by
+[0278](0278-a-delete-whose-commit-landed-stays-deleted-and-its-budget-stays-owed.md):
+a delete whose commit landed and whose budget step then failed settles
+`'deleted'` and keeps its record, for the budget it still owes.*
+
 The lock is the Web Lock `pending-delete:<uid>:<id>`
 (`pendingDeleteLockName`), reached through the `LOCK_MANAGER` token, which is
 `navigator.locks` or null. The page that confirmed a delete holds it from the
@@ -819,6 +824,10 @@ figures were run 1's, and its steps 3 and 9 now say what holds.
   though it is gone, the record is dropped and the recalculation is lost.
   Closing it needs `deleteTransaction` to say its commit landed, and a
   decision on what the reader is told.
+  *Closed by
+  [0278](0278-a-delete-whose-commit-landed-stays-deleted-and-its-budget-stays-owed.md):
+  the service says its commit landed, the row stays gone, the record is
+  kept as a recalculation owed, and the reader is told nothing.*
 - **A row confirmed again while the resume's own `deleteTransaction` reads
   it** is deleted under the page's Undo, which then announces the row
   restored; the record stays for the page.
