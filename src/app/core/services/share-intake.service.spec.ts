@@ -1,8 +1,14 @@
 import { TestBed } from '@angular/core/testing';
-import { ApplicationRef, signal } from '@angular/core';
-import { Navigation, Router } from '@angular/router';
+import { ApplicationRef, ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import {
+  DefaultUrlSerializer,
+  Navigation,
+  NavigationEnd,
+  Router,
+  provideRouter
+} from '@angular/router';
 import { Capacitor } from '@capacitor/core';
-import { EMPTY } from 'rxjs';
+import { EMPTY, filter, firstValueFrom } from 'rxjs';
 
 import {
   ConsumedShares,
@@ -98,6 +104,46 @@ describe('ShareIntakeService', () => {
     });
   });
 
+  /** A navigation still on its way to `target`, as the router's signal holds it. */
+  function inFlight(target: string): Navigation {
+    return { extractedUrl: new DefaultUrlSerializer().parse(target) } as Navigation;
+  }
+
+  it('carries the lost flag of a share arrival it replaces while that arrival is still on its way', async () => {
+    currentNavigation.set(inFlight('/import/file?source=share&error=1'));
+    stash.count.and.resolveTo(1);
+    userId.set('user123');
+
+    await settle();
+
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/import/file'], {
+      queryParams: { source: 'share', error: '1' }
+    });
+  });
+
+  it('carries no lost flag when the navigation on its way is the wizard\'s own strip, or none is', async () => {
+    const onItsWay: [string, Navigation | null][] = [
+      ['the wizard\'s own strip', inFlight('/import/file')],
+      ['a share arrival that lost nothing', inFlight('/import/file?source=share')],
+      ['an address that says error=1 and is no share\'s', inFlight('/import/file?error=1')],
+      ['no navigation', null]
+    ];
+    stash.count.and.resolveTo(1);
+
+    for (const [name, navigation] of onItsWay) {
+      router.navigate.calls.reset();
+      currentNavigation.set(navigation);
+      userId.set(null);
+      await settle();
+      userId.set('user123');
+      await settle();
+
+      expect(router.navigate)
+        .withContext(name)
+        .toHaveBeenCalledOnceWith(['/import/file'], { queryParams: { source: 'share' } });
+    }
+  });
+
   it('does nothing while signed out', async () => {
     stash.count.and.resolveTo(2);
 
@@ -170,6 +216,17 @@ describe('ShareIntakeService', () => {
 
   it('rejects an unknown type with an unknown extension', () => {
     expect(shareRefusal(new File(['x'], 'movie.mkv', { type: 'video/x-matroska' }))).toBe('type');
+  });
+
+  it('refuses a binary spreadsheet typed application/vnd.ms-excel for its type, with or without an .xls extension', () => {
+    const compoundFile = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    const typed = { type: 'application/vnd.ms-excel' };
+
+    expect(shareRefusal(new File([compoundFile], 'statement.xls', typed))).toBe('type');
+    expect(shareRefusal(new File([compoundFile], 'statement', typed))).toBe('type');
+    expect(shareRefusal(new File(['a,b'], 'statement.csv', typed)))
+      .withContext('the extension, never the type, is what lets a CSV so typed through')
+      .toBeNull();
   });
 
   it('refuses a file for the reason the dropzone would give before calling it empty', () => {
@@ -287,5 +344,72 @@ describe('ShareIntakeService', () => {
     await service.clearAll();
 
     expect(stash.clearAll).toHaveBeenCalled();
+  });
+});
+
+@Component({
+  selector: 'app-share-arrival-stub',
+  standalone: true,
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+class StubPage {}
+
+describe('ShareIntakeService over a real router', () => {
+  let stash: jasmine.SpyObj<ShareStashStore>;
+  let userId: ReturnType<typeof signal<string | null>>;
+  let reachedGuard: Promise<void>;
+  let openGuard: () => void;
+
+  beforeEach(() => {
+    stash = jasmine.createSpyObj('ShareStashStore', ['count', 'consume', 'clearAll']);
+    stash.count.and.resolveTo(0);
+    userId = signal<string | null>(null);
+
+    let reached: () => void = () => undefined;
+    reachedGuard = new Promise<void>(resolve => (reached = resolve));
+    const held = new Promise<boolean>(resolve => (openGuard = () => resolve(true)));
+    const heldOpen = () => {
+      reached();
+      return held;
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        ShareIntakeService,
+        provideRouter([{ path: 'import/file', component: StubPage, canActivate: [heldOpen] }]),
+        { provide: ShareStashStore, useValue: stash },
+        {
+          provide: NativeShareService,
+          useValue: jasmine.createSpyObj('NativeShareService', ['addListener'])
+        },
+        { provide: AuthService, useValue: { userId } }
+      ]
+    });
+    TestBed.inject(ShareIntakeService);
+  });
+
+  it('leaves the wizard\'s address with error=1 when the stash\'s count answers while the worker\'s redirect is still held at its guard', async () => {
+    const router = TestBed.inject(Router);
+    const navigate = spyOn(router, 'navigate').and.callThrough();
+    const settled = firstValueFrom(router.events.pipe(filter(event => event instanceof NavigationEnd)));
+
+    const arrival = router.navigateByUrl('/import/file?source=share&error=1');
+    await reachedGuard;
+    expect(router.url).withContext('the arrival is held, not landed').toBe('/');
+
+    stash.count.and.resolveTo(1);
+    userId.set('user123');
+    TestBed.inject(ApplicationRef).tick();
+    for (let i = 0; i < 4; i += 1) {
+      await Promise.resolve();
+    }
+    expect(navigate).withContext('the sign-in navigation').toHaveBeenCalledTimes(1);
+    expect(await arrival).withContext('the arrival was replaced before it landed').toBeFalse();
+
+    openGuard();
+    await settled;
+
+    expect(router.url).toBe('/import/file?source=share&error=1');
   });
 });
