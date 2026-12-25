@@ -4,6 +4,7 @@ import {
   type TypeFlagRow,
   answerTypeFlag,
   blankImportRow,
+  countSentences,
   countTypeAnswers,
   datedToday,
   fieldDoubtSentence,
@@ -561,6 +562,42 @@ describe('import-review.utils', () => {
       expect(joinSentences(catalogTranslator('tc'), '要改用 KRW 嗎？ ', '從收據上讀到的'))
         .toBe('要改用 KRW 嗎？從收據上讀到的');
     });
+  });
+
+  describe('countSentences', () => {
+    it('ends a sentence at an ASCII stop only before white space or the end of the text', () => {
+      expect(countSentences('1 transaction imported. Double-check income or expense.')).toBe(2);
+      expect(countSentences('Saved!\nAttach it later? Yes')).toBe(3);
+      expect(countSentences('Paid 12.50 at shop.example on v1.2')).toBe(1);
+    });
+
+    it('ends a sentence at a full-width stop wherever it stands, with no space after it', () => {
+      expect(countSentences('インポートしました。確認してください。確定できませんでした')).toBe(3);
+      expect(countSentences('要改用 KRW 嗎？從收據上讀到的！已儲存')).toBe(3);
+    });
+
+    it('counts a last sentence that carries no stop, and nothing for an empty tail', () => {
+      expect(countSentences('Imported')).toBe(1);
+      expect(countSentences('Imported.')).toBe(1);
+      expect(countSentences('Imported. \n ')).toBe(1);
+      expect(countSentences('インポートしました。')).toBe(1);
+      expect(countSentences('インポートしました。。 ')).toBe(1);
+    });
+
+    it('counts nothing in a text that holds no words', () => {
+      expect(countSentences('')).toBe(0);
+      expect(countSentences('  \n ')).toBe(0);
+      expect(countSentences('。. ')).toBe(0);
+    });
+
+    for (const [locale, sentences] of [['en', 2], ['ja', 3], ['tc', 2]] as const) {
+      it(`counts ${sentences} in the imported line joined to the type question as the ${locale} catalog writes them`, () => {
+        const t = catalogTranslator(locale, { strict: true });
+
+        expect(countSentences(joinSentences(t, t('settings.transactionsImported', { count: 1 }), t('import.verifyType'))))
+          .toBe(sentences);
+      });
+    }
   });
 
   describe('queuedReceiptLine', () => {

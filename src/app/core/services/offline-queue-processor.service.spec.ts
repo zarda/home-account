@@ -981,6 +981,40 @@ describe('OfflineQueueProcessorService', () => {
       });
     }
 
+    for (const [locale, sentences, durationMs] of [
+      ['en', 'two', 5000],
+      ['ja', 'three', 7000],
+      ['tc', 'two', 5000],
+    ] as const) {
+      it(`stays up ${durationMs} ms for the ${sentences} sentences the notice holds in ${locale}`, async () => {
+        translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+        ai.processReceipt.and.resolveTo(processingResult([doubtedRefund()]));
+
+        dispatchImage('img_38');
+        await waitFor(() => noticeCount() > 0);
+
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+        expect(notifications.info.calls.mostRecent().args[1]).toEqual({ durationMs });
+      });
+    }
+
+    it('counts the sentences of the whole notice in ja, the skipped count before the question included', async () => {
+      translation.t.and.callFake(catalogTranslator('ja', { strict: true }));
+      ai.processReceipt.and.resolveTo(processingResult([doubtedRefund()]));
+      let call = 0;
+      transactions.addTransaction.and.callFake(() =>
+        ++call === 1 ? Promise.reject(new Error(RECEIPT_ATTACH_FAILED)) : Promise.resolve('new-id'),
+      );
+
+      dispatchImage('img_39');
+      await waitFor(() => noticeCount() > 0);
+
+      expect(notifications.info).toHaveBeenCalledOnceWith(
+        '1件の取引をインポートしました（1件スキップ）。収入か支出かを確認してください。スキャンでは購入か返金か確定できませんでした',
+        { durationMs: 7000 },
+      );
+    });
+
     it('says only that it imported when no landed row\'s type was doubted', async () => {
       ai.processReceipt.and.resolveTo(processingResult([
         extracted({ type: 'income', fieldConfidence: { amount: 0.8, date: 0.9, type: 0.9 } }),
