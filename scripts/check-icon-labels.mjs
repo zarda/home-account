@@ -151,7 +151,9 @@
  *   - **Only an icon that is named and un-hidden.** One with a literal
  *     `aria-hidden="true"` is decoration inside a control that already takes
  *     focus and already names itself: the form's type flag sits in its
- *     segment, whose own name carries the sentence. One with no literal
+ *     segment, whose own name carries the sentence. This rule assumes that
+ *     control and does not read it; the fourteenth rule, below, holds the
+ *     hidden icon to a control that opens its tooltip. One with no literal
  *     `aria-hidden` at all fails the first rule and is reported once, there.
  *   - **An `<ng-template>` around the icon exempts it.** The wizard's seal
  *     icon is stamped through an outlet into a step header, which is the
@@ -1132,6 +1134,61 @@
  *   - **A role that is bound or set by a host** is not read as a control. The
  *     tenth rule fails a bound role, in a template or on a host; a literal
  *     `role: 'button'` in host metadata is left to the component's spec.
+ *
+ * A fourteenth rule holds a hidden flag to a control that opens it. A
+ * `mat-icon` with a tooltip and a literal `aria-hidden="true"` is the shape
+ * the fifth rule exempts: it takes no focus, and MatTooltip opens for a
+ * pointer over its own host and for keyboard focus of its own host, so inside
+ * a control its sentence opened for a mouse and a long press and never for
+ * the keyboard that reached the control. Five flags had that shape: the
+ * review card's date, currency and type flags and the form's two type flags.
+ * The rule: such an icon inside a control stands in a control that carries
+ * `appOpenFlagTooltip`, the attribute of the directive that opens the
+ * tooltip when the keyboard reaches the control
+ * (src/app/shared/directives/open-flag-tooltip.directive.ts), and the control
+ * read is the innermost one around the icon (readControlFlags,
+ * scanUnopenedFlags). A control here is what the sixth and ninth rules count
+ * as one, a tag in CONTROL_TAGS, `mat-button-toggle` among them, or a literal
+ * role in CONTROL_ROLE, not the thirteenth rule's narrower three. The tags
+ * are walked as the thirteenth rule walks them, so an icon in the `@if` arm
+ * of a control is read and inline templates are read as `.html` files are.
+ *
+ *   - **Only a literal `aria-hidden="true"`**, in either quote (FLAG_HIDDEN).
+ *     A named tooltip icon, with `aria-hidden="false"`, is the fifth rule's
+ *     and takes focus itself.
+ *   - **Only the innermost control counts.** The attribute on a control
+ *     further out does not open a flag for the control the keyboard lands on,
+ *     and on an element that is no control it opens none.
+ *   - **Only the whole attribute counts** (OPENS_FLAG): a longer name, or the
+ *     name inside another attribute's value, is not it.
+ *
+ * What it cannot see, each limit with what to do about it:
+ *
+ *   - **A hidden flag inside no control** is no hit: nothing here says where
+ *     its sentence should open. Name it and give it a `tabindex`, as the fifth
+ *     rule asks, or put it in the control it marks.
+ *   - **A bound `aria-hidden`** is not read, as the first rule does not read
+ *     one. Write the attribute literally.
+ *   - **An icon with no `aria-hidden` of its own** is not read, though MatIcon
+ *     hides it all the same: a tooltip icon with neither a name nor the
+ *     attribute passes every rule here, in a control or out of one. Write
+ *     `aria-hidden="true"` on a flag that stands in a control.
+ *   - **A second tooltip in one control** is not counted. The directive opens
+ *     one MatTooltip to a control, the first its query finds there, so a
+ *     control with two flags, or with a flag beside another tooltip, passes
+ *     here and opens one sentence. Keep one tooltip to a control.
+ *   - **The attribute is read, not the component's imports.** A component
+ *     that carries `appOpenFlagTooltip` in its template and leaves
+ *     OpenFlagTooltipDirective out of its imports passes here with a plain
+ *     attribute that opens nothing; the component's spec, rendered with its
+ *     own imports, is what holds that.
+ *   - **A template stamped elsewhere** is read where it is written: a flag in
+ *     an `<ng-template>` outside the control that stamps it is not read, and
+ *     the directive's query does not find it there either. Write the flag
+ *     inside its control.
+ *   - **A role that is bound or set by a host** is not read as a control, as
+ *     the thirteenth rule does not read one. Write the role literally, which
+ *     the tenth rule asks of a bound one.
  *
  * Reference documentation lives in docs/accessibility.md.
  */
@@ -4394,6 +4451,71 @@ export function scanFocusableSpinners(source) {
 }
 
 /**
+ * A literal `aria-hidden="true"` on an icon, its value in either quote, the
+ * fourteenth rule's own: LITERAL_HIDDEN takes `"false"` too, and a named,
+ * un-hidden icon is the fifth rule's. The lookbehind rejects the bound
+ * spellings, as LITERAL_HIDDEN's does.
+ */
+const FLAG_HIDDEN = /(?<![\w.[-])aria-hidden\s*=\s*(["'])true\1/;
+
+/** The attribute of the directive that opens a control's hidden flag, read as a whole attribute name. */
+const OPENS_FLAG = 'appOpenFlagTooltip';
+
+/**
+ * The hidden flags of one template that stand in a control, as the
+ * fourteenth rule reads them: each `mat-icon` with a tooltip (TOOLTIP) and a
+ * literal `aria-hidden="true"` (FLAG_HIDDEN) with a control open around it
+ * (CONTROL_TAGS, CONTROL_ROLE), as `{ line, control, at, opened }`, `line`
+ * its opening tag's, `control` and `at` the innermost control's tag and
+ * line, and `opened` whether that control carries OPENS_FLAG. The tags are
+ * walked as readControlSpinners walks them.
+ */
+function readControlFlags(source) {
+  const masked = maskComments(source);
+  const flags = [];
+  const open = [];
+  ANY_TAG.lastIndex = 0;
+  let match;
+  while ((match = ANY_TAG.exec(masked)) !== null) {
+    const [, closing, rawName, attrs] = match;
+    const name = rawName.toLowerCase();
+    if (closing) {
+      const at = open.map((element) => element.name).lastIndexOf(name);
+      if (at >= 0) open.length = at;
+      continue;
+    }
+    const control = open.findLast((element) => element.control);
+    if (name === 'mat-icon' && TOOLTIP.test(attrs) && FLAG_HIDDEN.test(attrs) && control !== undefined) {
+      flags.push({
+        line: lineOf(masked, match.index),
+        control: control.name,
+        at: lineOf(masked, control.index),
+        opened: control.opens,
+      });
+    }
+    if (/\/\s*$/.test(attrs) || VOID_ELEMENTS.has(name)) continue;
+    open.push({
+      name,
+      index: match.index,
+      control: CONTROL_TAGS.has(name) || CONTROL_ROLE.test(attrs),
+      opens: attributesOf(attrs).some(({ name: attr }) => attr === OPENS_FLAG),
+    });
+  }
+  return flags;
+}
+
+/**
+ * Every hidden flag whose innermost control does not open it
+ * (readControlFlags): `{ line, control, at }`, `line` the icon's, `control`
+ * and `at` the control's tag and line.
+ */
+export function scanUnopenedFlags(source) {
+  return readControlFlags(source)
+    .filter(({ opened }) => !opened)
+    .map(({ line, control, at }) => ({ line, control, at }));
+}
+
+/**
  * Which templates belong to a component rendered once per item somewhere.
  * `templates` is a list of `{ key, selector, source }`, `selector` being the
  * owning component's element selector or null. A template is repeated when
@@ -4913,6 +5035,21 @@ function run() {
     }
   }
 
+  let controlFlags = 0;
+  let unopenedFlags = 0;
+  for (const template of sources) {
+    controlFlags += readControlFlags(template.source).length;
+    for (const hit of scanUnopenedFlags(template.source)) {
+      unopenedFlags++;
+      findings.push({
+        rule: 'flag',
+        site: `${template.key}:${hit.line + template.offset}`,
+        control: hit.control,
+        at: hit.at + template.offset,
+      });
+    }
+  }
+
   const templates = files.filter((file) => file.endsWith('.html')).length;
   console.log(
     `Checked ${icons} mat-icon tag(s) across ${templates} template(s) and ` +
@@ -4986,6 +5123,10 @@ function run() {
     `Checked ${controlSpinners} spinner(s) inside a button, a link or a role="button" across ${sources.length} template(s): ` +
       `${focusableSpinners} of them take focus.`
   );
+  console.log(
+    `Checked ${controlFlags} hidden tooltip icon(s) inside a control across ${sources.length} template(s): ` +
+      `${unopenedFlags} of them stand in a control that does not open them.`
+  );
 
   if (findings.length > 0) {
     findings.sort((a, b) => a.site.localeCompare(b.site));
@@ -5006,6 +5147,7 @@ function run() {
     const labelInNameDriftFindings = findings.filter((f) => f.rule === 'label-in-name-drift');
     const fileInputFindings = findings.filter((f) => f.rule === 'file-input');
     const spinnerFindings = findings.filter((f) => f.rule === 'spinner');
+    const flagFindings = findings.filter((f) => f.rule === 'flag');
 
     if (iconFindings.length > 0) {
       console.error(`\n${iconFindings.length} icon(s) carry a name nothing can read:\n`);
@@ -5401,6 +5543,26 @@ function run() {
       );
     }
 
+    if (flagFindings.length > 0) {
+      console.error(`\n${flagFindings.length} hidden flag(s) stand in a control that does not open them:\n`);
+      for (const finding of flagFindings) {
+        console.error(`  ${finding.site}  <mat-icon> inside <${finding.control}> at :${finding.at}`);
+        console.error(`    → add ${OPENS_FLAG} to the <${finding.control}>\n`);
+      }
+      console.error(
+        `A mat-icon with aria-hidden="true" takes no focus, and MatTooltip opens for\n` +
+          `a pointer over the icon or for keyboard focus of the icon alone: inside a\n` +
+          `control its sentence never opens for the keyboard that reached the control.\n` +
+          `Put ${OPENS_FLAG} on the innermost control around the icon and list\n` +
+          `OpenFlagTooltipDirective (src/app/shared/directives/open-flag-tooltip.directive.ts)\n` +
+          `in the component's imports, as the date button of\n` +
+          `transaction-preview-table.component.html does; the attribute on a control\n` +
+          `further out does not count. Or move the icon out of the control and name it,\n` +
+          `as the fifth rule asks.\n` +
+          `Reference: ${DOC}.\n`
+      );
+    }
+
     process.exit(1);
   }
 
@@ -5420,7 +5582,8 @@ function run() {
       `group carries a name, in a template or in host metadata, every role is written literally, and every ` +
       `name of catalog keys, an aria-labelledby's read where it points, holds the catalog words its control ` +
       `shows, in en, ja and tc, or is frozen by name, and every file input stands outside the elements ` +
-      `whose click reads its reference, and no spinner inside a button, a link or a role="button" takes focus.`
+      `whose click reads its reference, no spinner inside a button, a link or a role="button" takes focus, ` +
+      `and every hidden tooltip icon inside a control stands in one that opens it.`
   );
 }
 
@@ -10892,6 +11055,152 @@ function selfTest() {
     [
       { line: 2, control: 'button', focusable: false },
       { line: 3, control: 'a', focusable: true },
+    ]
+  );
+
+  /** The fourteenth rule's hits over `source`, each `line in <control>:at`, the flag's line and the innermost control around it with that control's line. */
+  const flagHits = (source, offset = 0) =>
+    scanUnopenedFlags(source).map(({ line, control, at }) => `${line + offset} in <${control}>:${at + offset}`);
+  const HIDDEN_FLAG = '<mat-icon class="verify-flag" [matTooltip]="tip()" matTooltipPosition="above" aria-hidden="true">error_outline</mat-icon>';
+
+  check(
+    'a hidden flag in a button that does not open it is a hit, at the icon\'s line',
+    flagHits(`<button\n  type="button"\n  [attr.aria-label]="name()">\n  ${HIDDEN_FLAG}\n</button>`),
+    ['4 in <button>:1']
+  );
+  check(
+    'the same button carrying appOpenFlagTooltip is no hit',
+    flagHits(`<button\n  type="button"\n  appOpenFlagTooltip\n  [attr.aria-label]="name()">\n  ${HIDDEN_FLAG}\n</button>`),
+    []
+  );
+  check(
+    'the attribute on an outer control only, the innermost control bare, is a hit',
+    flagHits(`<div role="button" appOpenFlagTooltip>\n  <button>\n    ${HIDDEN_FLAG}\n  </button>\n</div>`),
+    ['3 in <button>:2']
+  );
+  check(
+    'the attribute on an element that is no control does not open a flag for the control inside it',
+    flagHits(`<div appOpenFlagTooltip>\n  <button>${HIDDEN_FLAG}</button>\n</div>`),
+    ['2 in <button>:2']
+  );
+  check(
+    'a flag in a bare mat-button-toggle, the form\'s type segment, is a hit',
+    flagHits(`<mat-button-toggle value="expense" [aria-label]="name()">\n  @if (flagged()) {\n    ${HIDDEN_FLAG}\n  }\n</mat-button-toggle>`),
+    ['3 in <mat-button-toggle>:1']
+  );
+  check(
+    'a flag in a mat-button-toggle that opens it is no hit',
+    flagHits(`<mat-button-toggle value="expense" appOpenFlagTooltip [aria-label]="name()">\n  @if (flagged()) {\n    ${HIDDEN_FLAG}\n  }\n</mat-button-toggle>`),
+    []
+  );
+  check(
+    'a flag in an element with a literal control role is a hit, and none once it carries the attribute',
+    [
+      flagHits(`<span role="switch" tabindex="0">\n  ${HIDDEN_FLAG}\n</span>`),
+      flagHits(`<span role="switch" tabindex="0" appOpenFlagTooltip>\n  ${HIDDEN_FLAG}\n</span>`),
+    ],
+    [['2 in <span>:1'], []]
+  );
+  check(
+    'a flag in the @if arm of a control whose @else holds a plain glyph is a hit',
+    flagHits(`<button>\n  @if (doubted()) {\n    ${HIDDEN_FLAG}\n  } @else {\n    <mat-icon>calendar_today</mat-icon>\n  }\n</button>`),
+    ['3 in <button>:1']
+  );
+  check(
+    'a named tooltip icon, aria-hidden="false", in a control or in none is the fifth rule\'s and no hit here',
+    [
+      flagHits('<button><mat-icon role="img" [matTooltip]="t()" [attr.aria-label]="t()" aria-hidden="false">a</mat-icon></button>'),
+      flagHits('<div><mat-icon role="img" [matTooltip]="t()" [attr.aria-label]="t()" aria-hidden="false" tabindex="0">a</mat-icon></div>'),
+    ],
+    [[], []]
+  );
+  check(
+    'a hidden icon with no tooltip inside a control is no hit',
+    flagHits('<button><mat-icon aria-hidden="true">add</mat-icon></button>'),
+    []
+  );
+  check(
+    'matTooltipPosition alone is no tooltip',
+    flagHits('<button><mat-icon matTooltipPosition="above" aria-hidden="true">add</mat-icon></button>'),
+    []
+  );
+  check(
+    'a bound and a literal matTooltip both count',
+    flagHits(
+      '<button><mat-icon [matTooltip]="t()" aria-hidden="true">a</mat-icon></button>\n<button><mat-icon matTooltip="Doubted" aria-hidden="true">a</mat-icon></button>'
+    ),
+    ['1 in <button>:1', '2 in <button>:2']
+  );
+  check(
+    'a commented-out flag is not read',
+    flagHits(`<button>\n  <!-- ${HIDDEN_FLAG} -->\n</button>`),
+    []
+  );
+  check(
+    'a void and a self-closed element between the control and its flag do not close it, and a flag after the control is not read',
+    flagHits(`<button>\n  <img src="a.png" alt="">\n  <app-category-chip size="sm" />\n  ${HIDDEN_FLAG}\n</button>\n${HIDDEN_FLAG}`),
+    ['4 in <button>:1']
+  );
+  check(
+    'a void control and a self-closed control hold nothing: a flag written after one is not read as standing in it',
+    [
+      flagHits(`<mat-form-field>\n  <input matInput>\n  ${HIDDEN_FLAG}\n</mat-form-field>`),
+      flagHits(`<div>\n  <mat-datepicker-toggle [for]="picker" />\n  ${HIDDEN_FLAG}\n</div>`),
+      flagHits(`<button appOpenFlagTooltip>\n  <input type="hidden">\n  <mat-checkbox />\n  ${HIDDEN_FLAG}\n</button>`),
+    ],
+    [[], [], []]
+  );
+  check(
+    'a hidden flag inside no control is no hit, a limit',
+    flagHits(`<div class="amount-section">\n  ${HIDDEN_FLAG}\n</div>`),
+    []
+  );
+  check(
+    'a bound aria-hidden is not read, a limit',
+    flagHits('<button><mat-icon [matTooltip]="t()" [attr.aria-hidden]="true">a</mat-icon></button>'),
+    []
+  );
+  check(
+    'a literal aria-hidden in single quotes is read as one in double quotes is',
+    flagHits("<button>\n  <mat-icon [matTooltip]=\"t()\" aria-hidden='true'>a</mat-icon>\n</button>"),
+    ['2 in <button>:1']
+  );
+  check(
+    'a tooltip icon with no aria-hidden of its own, which MatIcon hides itself, is not read, a limit',
+    flagHits('<button><mat-icon [matTooltip]="t()">a</mat-icon></button>'),
+    []
+  );
+  check(
+    'a flag at any depth inside its control, in an element that is no control, is read',
+    flagHits(`<button>\n  <span class="chip-figure">\n    ${HIDDEN_FLAG}\n  </span>\n</button>`),
+    ['3 in <button>:1']
+  );
+  check(
+    'only the whole attribute opens a flag: a longer name, and the name inside another attribute\'s value, do not',
+    [
+      flagHits(`<button appOpenFlagTooltipOff>${HIDDEN_FLAG}</button>`),
+      flagHits(`<button class="appOpenFlagTooltip" [class.open]="appOpenFlagTooltip">${HIDDEN_FLAG}</button>`),
+    ],
+    [['1 in <button>:1'], ['1 in <button>:1']]
+  );
+  check(
+    'an inline template\'s flag is reported at its line in the .ts file',
+    (() => {
+      const inline = inlineTemplateOf(
+        ['@Component({', "  selector: 'app-chip',", '  template: `', `    <button>${HIDDEN_FLAG}</button>`, '  `,', '})'].join('\n')
+      );
+      return inline === null ? null : flagHits(inline.source, inline.offset);
+    })(),
+    ['4 in <button>:4']
+  );
+  check(
+    'the reader keeps every hidden flag that stands in a control, opened or not, for the run\'s count',
+    readControlFlags(
+      `${HIDDEN_FLAG}\n<button appOpenFlagTooltip>${HIDDEN_FLAG}</button>\n<mat-button-toggle>${HIDDEN_FLAG}</mat-button-toggle>`
+    ).map(({ line, control, opened }) => ({ line, control, opened })),
+    [
+      { line: 2, control: 'button', opened: true },
+      { line: 3, control: 'mat-button-toggle', opened: false },
     ]
   );
 
