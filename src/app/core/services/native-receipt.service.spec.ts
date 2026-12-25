@@ -52,6 +52,8 @@ describe('NativeReceiptService', () => {
 
   const REFUND_TEXT = 'Harbour Supplies\n2026-01-15\nTotal -$14.03';
   const TWIN_TEXT = 'Shop\n2026-01-15\nTotal $14.03\nVISA -$14.03';
+  const SPACED_PARENS_TEXT = 'Laden\n2026-01-15\nMilch -7,02 €\nBrot -9,02 €\nSumme (16,04 €)';
+  const PRICE_IN_SPACED_PARENS_TEXT = 'Laden\n2026-01-15\nSumme 12,50 €\nStatt (15,00 €)';
 
   beforeEach(() => {
     visionMock = jasmine.createSpyObj('VisionOcrService', [
@@ -248,6 +250,43 @@ describe('NativeReceiptService', () => {
 
         expect(transaction.type).toBe('expense');
         expect(transaction.fieldConfidence).toEqual({ amount: 0.8, date: 0.9, type: 0.3 });
+      });
+
+      it('files a total in accounting parentheses with its sign one space after the figure as income, graded for review', async () => {
+        visionMock.recognizeText.and.resolveTo({ ...ocrResult, text: SPACED_PARENS_TEXT });
+
+        const transaction = (await service.processImage(imageFile())).transactions[0];
+
+        expect(transaction.type).toBe('income');
+        expect(transaction.amount).toBe(16.04);
+        expect(transaction.currency).toBe('EUR');
+        expect(transaction.fieldConfidence).toEqual({ amount: 0.8, date: 0.9, type: 0.5 });
+        expect(transaction.fieldConfidence!.type).toBeLessThan(VERIFY_FIELD_THRESHOLD);
+      });
+
+      it('files the euro refund slip as the device printed it, its figures after its labels, as income, graded for review', async () => {
+        const slip = [
+          'HARBOUR SUPPLIES',
+          '2026-09-28 14:32',
+          'REFUND',
+          'Mooring rope 10m',
+          'Subtotal',
+          'Tax 7%',
+          'TOTAL',
+          'Returned to card ending 4242',
+          '(14,99 €)',
+          '(14,99 €)',
+          '(1,05 €)',
+          '(16,04 €)',
+        ].join('\n');
+        visionMock.recognizeText.and.resolveTo({ ...ocrResult, text: slip });
+
+        const transaction = (await service.processImage(imageFile())).transactions[0];
+
+        expect(transaction.type).toBe('income');
+        expect(transaction.amount).toBe(16.04);
+        expect(transaction.currency).toBe('EUR');
+        expect(transaction.fieldConfidence).toEqual({ amount: 0.8, date: 0.9, type: 0.5 });
       });
 
       it('keeps a purchase whose coupon prints a minus an expense with no type grade', async () => {
@@ -729,6 +768,52 @@ describe('NativeReceiptService', () => {
           expect(transaction.type).toBe('income');
           expect(transaction.fieldConfidence).toEqual({ amount: REVIEW_AMOUNT_CONFIDENCE, date: 0.8, type: 0.5 });
           expect(transaction.fieldConfidence!.type).toBeLessThan(VERIFY_FIELD_THRESHOLD);
+        });
+
+        it('keeps a purchase the model read an expense when its total prints in spaced accounting parentheses, graded for review', async () => {
+          visionMock.recognizeText.and.resolveTo({ ...ocrResult, text: SPACED_PARENS_TEXT });
+          withKind('purchase', { amount: 16.04, currency: 'EUR' });
+
+          const transaction = (await service.processImage(imageFile())).transactions[0];
+
+          expect(transaction.type).toBe('expense');
+          expect(transaction.fieldConfidence).toEqual({ amount: 0.8, date: 0.8, type: 0.3 });
+        });
+
+        it('grades a refund the model read higher when spaced accounting parentheses agree, still under review', async () => {
+          visionMock.recognizeText.and.resolveTo({ ...ocrResult, text: SPACED_PARENS_TEXT });
+          withKind('refund', { amount: 16.04, currency: 'EUR' });
+
+          const transaction = (await service.processImage(imageFile())).transactions[0];
+
+          expect(transaction.type).toBe('income');
+          expect(transaction.fieldConfidence).toEqual({ amount: 0.8, date: 0.8, type: 0.6 });
+          expect(transaction.fieldConfidence!.type).toBeLessThan(VERIFY_FIELD_THRESHOLD);
+        });
+
+        it('files a total in spaced accounting parentheses as income where the model names no kind, graded for review', async () => {
+          visionMock.recognizeText.and.resolveTo({ ...ocrResult, text: SPACED_PARENS_TEXT });
+          withKind(undefined, { amount: 16.04, currency: 'EUR' });
+
+          const transaction = (await service.processImage(imageFile())).transactions[0];
+
+          expect(transaction.type).toBe('income');
+          expect(transaction.fieldConfidence).toEqual({ amount: 0.8, date: 0.8, type: 0.5 });
+        });
+
+        it('asks about the type of a purchase the model totals right under a figure in spaced accounting parentheses, the cost', async () => {
+          for (const kind of ['purchase', undefined] as const) {
+            visionMock.recognizeText.and.resolveTo({ ...ocrResult, text: PRICE_IN_SPACED_PARENS_TEXT });
+            withKind(kind, { amount: 12.5, currency: 'EUR' });
+
+            const transaction = (await service.processImage(imageFile())).transactions[0];
+
+            expect(transaction.type).withContext(`${kind}`).toBe('expense');
+            expect(transaction.amount).withContext(`${kind}`).toBe(12.5);
+            expect(transaction.fieldConfidence)
+              .withContext(`${kind}`)
+              .toEqual({ amount: REVIEW_AMOUNT_CONFIDENCE, date: 0.8, type: 0.3 });
+          }
         });
       });
 
