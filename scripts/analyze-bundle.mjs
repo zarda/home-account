@@ -7,10 +7,11 @@
  * angular.json is a byte count and the headroom under it is a few kilobytes,
  * so neither the rounding nor the per-file view says what is worth cutting.
  * `npm run build:analyze` builds with --stats-json, which makes the
- * @angular/build:application builder write dist/home-account/stats.json (the
- * esbuild metafile), and this reads it: for every initial output, the ten
- * inputs that put the most bytes into it, and then the initial total in exact
- * bytes.
+ * @angular/build:application builder write dist/home-account/browser-stats.json
+ * (the esbuild metafile of the browser bundle, which a release of the builder
+ * renamed from stats.json), and this reads it: for every initial output, the
+ * ten inputs that put the most bytes into it, and then the initial total in
+ * exact bytes.
  *
  * "Initial" is the builder's own definition, mirrored from the "Find all
  * initial files" block of
@@ -38,7 +39,7 @@ import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 
 const SELF = 'scripts/analyze-bundle.mjs';
-const STATS = 'dist/home-account/stats.json';
+const STATS = 'dist/home-account/browser-stats.json';
 const ENTRY_NAMES = new Set(['main', 'polyfills', 'styles']);
 const FOLLOWED_KINDS = new Set(['import-statement', 'import-rule']);
 const TOP_INPUTS = 10;
