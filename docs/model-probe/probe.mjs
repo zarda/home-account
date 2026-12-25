@@ -594,6 +594,7 @@ async function makeSender(provider, { key, transport }) {
       baseURL: BASE_URLS.openai,
       organization: null,
       project: null,
+      logLevel: 'off',
       fetch: transport,
       maxRetries: 0,
     });

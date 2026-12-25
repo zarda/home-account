@@ -85,8 +85,9 @@ on its own. Both files take the variable names from `key-variables.mjs`.
 
 **What the SDKs read from the environment.** Each client is given every option
 it would otherwise take from the environment: its base URL, OpenAI's
-`organization` and `project`, and Anthropic's `authToken`, `webhookKey` and
-`logLevel` (`off`, which `ANTHROPIC_LOG` would otherwise set). So no variable
+`organization`, `project` and `logLevel`, and Anthropic's `authToken`,
+`webhookKey` and `logLevel` (`off` on both, which `OPENAI_LOG` and
+`ANTHROPIC_LOG` would otherwise set). So no variable
 can send a run somewhere else or make an SDK log past the redactor. Two
 variables have no option:
 
@@ -160,7 +161,7 @@ keyed checks, [ADR 0177](../ADR/0177-the-catalog-dates-its-vendors-and-adds-only
 
 **Without a key.** `--dry-run` prints every envelope a run would send, with the
 key replaced and images elided, and sends nothing. `--self-test` checks the
-probe itself, offline, in 222 checks:
+probe itself, offline, in 227 checks:
 
 - its argument refusals, `--model` among them, and that every id the app's
   catalogs name is taken;
@@ -184,7 +185,8 @@ probe itself, offline, in 222 checks:
   them but `ANTHROPIC_CUSTOM_HEADERS` and `DEBUG`. The canaries are both base
   URLs, the three key variables, OpenAI's organization and project,
   Anthropic's webhook key, `ANTHROPIC_LOG`, `DEBUG`, `OPENAI_LOG` (which
-  `openai` 4.104.0 does not read), `ANTHROPIC_CUSTOM_HEADERS`, the credential
+  `openai` 7.65.0 reads where a client is given no `logLevel`),
+  `ANTHROPIC_CUSTOM_HEADERS`, the credential
   chain's own, and those of the clients the probe never builds (Azure's and
   the environments worker's);
 - that a 500 or a 429 is one request on each SDK, so no client retries;
