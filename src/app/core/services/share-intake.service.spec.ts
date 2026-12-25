@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ApplicationRef, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Navigation, Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
 import { EMPTY } from 'rxjs';
 
@@ -20,6 +20,7 @@ describe('ShareIntakeService', () => {
   let stash: jasmine.SpyObj<ShareStashStore>;
   let nativeShare: jasmine.SpyObj<NativeShareService>;
   let router: jasmine.SpyObj<Router>;
+  let currentNavigation: ReturnType<typeof signal<Navigation | null>>;
   let userId: ReturnType<typeof signal<string | null>>;
 
   function stashedRow(overrides: Partial<StashedShare> = {}): StashedShare {
@@ -51,7 +52,8 @@ describe('ShareIntakeService', () => {
     nativeShare.completePendingShares.and.resolveTo(undefined);
     nativeShare.clearPendingShares.and.resolveTo(undefined);
 
-    router = jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY });
+    currentNavigation = signal<Navigation | null>(null);
+    router = jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY, currentNavigation });
     router.navigate.and.resolveTo(true);
 
     userId = signal<string | null>(null);

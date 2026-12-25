@@ -140,13 +140,30 @@ export class ShareIntakeService {
     return this.stash.count();
   }
 
+  /**
+   * Sends a session that finds a share waiting to the wizard. On a cold load
+   * the count usually answers while the worker's redirect is still held at
+   * its guard, so this navigation replaces that arrival before the wizard has
+   * read it: when the navigation on its way is a share's and says files were
+   * lost (`error=1`), the flag is carried, or the lost notice would never be
+   * said (ADR 0289). Any other navigation on its way, the wizard's own strip
+   * of the flags among them, hands on nothing, so the notice is said once.
+   * The arrival is read from the navigation in flight, not merged from the
+   * settled address: that address is still empty during a first navigation,
+   * and on any other page it would carry that page's parameters into the
+   * wizard.
+   */
   private async navigateIfPending(): Promise<void> {
     try {
       if ((await this.pendingCount()) === 0) return;
     } catch {
       return;
     }
-    await this.router.navigate(['/import/file'], { queryParams: { source: 'share' } });
+    const arriving = this.router.currentNavigation()?.extractedUrl.queryParamMap;
+    const lost = arriving?.get('source') === 'share' && arriving.get('error') === '1';
+    await this.router.navigate(['/import/file'], {
+      queryParams: lost ? { source: 'share', error: '1' } : { source: 'share' }
+    });
   }
 
   private async consumeWeb(): Promise<File[]> {
