@@ -117,6 +117,7 @@ import type { Rgb } from '../../../core/utils/color-contrast.utils';
 import { ThemeService } from '../../../core/services/theme.service';
 import { dialogSize } from '../../../core/config/dialog.config';
 import { CategoryGlyphPipe } from '../../../shared/pipes/category-glyph.pipe';
+import { OpenFlagTooltipDirective } from '../../../shared/directives/open-flag-tooltip.directive';
 
 const renderExpenseCategory = createCategory({ id: 'food', type: 'expense', name: 'food' });
 const renderIncomeCategory = createCategory({ id: 'salary', type: 'income', name: 'salary' });
@@ -3503,6 +3504,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
             TranslatePipe,
             CategoryGlyphPipe,
             CdkTextareaAutosize,
+            OpenFlagTooltipDirective,
           ],
           schemas: [NO_ERRORS_SCHEMA],
         },

@@ -141,6 +141,7 @@
             value="expense"
             class="type-button expense"
             [aria-label]="typeButtonLabel('expense')"
+            appOpenFlagTooltip
           >
             @if (flagsType('expense')) {
               <mat-icon
@@ -158,6 +159,7 @@
             value="income"
             class="type-button income"
             [aria-label]="typeButtonLabel('income')"
+            appOpenFlagTooltip
           >
             @if (flagsType('income')) {
               <mat-icon

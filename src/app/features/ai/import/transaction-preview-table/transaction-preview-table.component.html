@@ -164,6 +164,7 @@
                 [class.not-today]="dateNotToday(row)"
                 [class.reviewed]="row.dateReviewed"
                 [attr.aria-label]="dateChipLabel(row)"
+                appOpenFlagTooltip
                 (click)="datePicker.open()"
               >
                 @if (row.dateReviewed) {
@@ -186,6 +187,7 @@
                 [class.fell-back]="row.currencyFellBack"
                 [matMenuTriggerFor]="currencyMenu"
                 [attr.aria-label]="currencyChipLabel(row)"
+                appOpenFlagTooltip
               >
                 @if (row.currencyFellBack) {
                   <mat-icon
@@ -222,6 +224,7 @@
                 [class.income]="row.type === 'income'"
                 [class.expense]="row.type === 'expense'"
                 [attr.aria-label]="typeToggleLabel(row)"
+                appOpenFlagTooltip
                 (click)="toggleType(row)"
               >
                 @if (needsVerification(row, 'type')) {
