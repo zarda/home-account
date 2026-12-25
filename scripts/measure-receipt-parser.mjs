@@ -16,14 +16,19 @@
  * a real receipt prints, and one fixed set of the same kind whose receipts no
  * later class changes.
  *
- *   node scripts/measure-receipt-parser.mjs --base origin/main
- *   node scripts/measure-receipt-parser.mjs --base origin/main --day-first
+ *   TZ=America/New_York node scripts/measure-receipt-parser.mjs --base origin/main
+ *   TZ=America/New_York node scripts/measure-receipt-parser.mjs --base origin/main --day-first
  *   TZ=Asia/Tokyo node scripts/measure-receipt-parser.mjs --base origin/main
+ *   TZ=Asia/Tokyo node scripts/measure-receipt-parser.mjs --base origin/main --day-first
  *
  * `--base <ref>` is the version to compare against (default `HEAD`); the other
- * side is the working tree. `--seed`, `--per-class`, `--sets` and `--size`
- * change how much is generated; the defaults are the ones the records quote.
- * None of them reaches the fixed set, which every run measures whole.
+ * side is the working tree. A run's first line names both as they stood: the
+ * ref with the commit it named, and the commit the tree is at, with
+ * `modified` where `git status --porcelain` prints anything. A ref moves, so
+ * a record that quotes the line still says what was measured. `--seed`,
+ * `--per-class`, `--sets` and `--size` change how much is generated; the
+ * defaults are the ones the records quote. None of them reaches the fixed
+ * set, which every run measures whole.
  * `--day-first` reads an ambiguous date as the day before the month, the way a
  * device outside the US does. The zone is the process's own, so set `TZ`. The
  * clock is held at noon on 30 October 2026, the battery's.
@@ -57,12 +62,20 @@
  * says so, and rows printed before it no longer compare with rows after.
  *
  * The exit code is 1 where a receipt newly reads silently in any class,
- * layout or set, the fixed set among them, and 0 otherwise. Right readings
- * newly flagged, and right readings that became wrong and flagged, are
- * counted and printed, never failed: they are costs for a record to state. So
- * are the purchases whose type is newly asked about, and, in the classes that
- * print a date the class knows, the dates read right, lost, and newly read
- * wrong at or over the bar.
+ * layout or set, the fixed set among them, and 0 otherwise. The last line of
+ * a run says it in words, on stdout whatever the code, so a run kept by its
+ * stdout alone keeps it: `No receipt newly reads silently.`, or how many
+ * newly read silently in every row together and how many of those read right
+ * before, `N receipt(s) newly read silently, M of them right before.`, with
+ * `none` for M where it is 0. A receipt that read right before and newly
+ * reads silently is what no parser change is kept with. One that read wrong
+ * and flagged before has lost its flag: the run still exits 1, and a record
+ * may accept it by class, layout and count. Right readings newly flagged, and
+ * right readings that became wrong and flagged, are counted and printed,
+ * never failed: they are costs for a record to state. So are the purchases
+ * whose type is newly asked about, and, in the classes that print a date the
+ * class knows, the dates read right, lost, and newly read wrong at or over
+ * the bar.
  *
  * The model lane is counted by the lane's own `modelAmountGrade`, the function
  * NativeReceiptService grades with: for every distinct figure a receipt
@@ -78,7 +91,9 @@
  * `--self-test` proves the generator repeats itself, the loader reads the
  * parser and the lane from a git ref and from the working tree, a lane edited
  * at a ref grades by its own text, an import the loader does not load is
- * refused by name, the counting catches a planted regression, and the fixed
+ * refused by name, the counting catches a planted regression, the last line
+ * says how many of the newly silent read right before and carries the exit
+ * code, the first line names the commit each side stood at, and the fixed
  * set is the one pinned: a class added leaves it as it was, one more draw in
  * a class it holds moves it, and the rows of a run, which `everyRow` gathers,
  * are refused on a set that moved and end with the fixed set's two. CI's
@@ -1234,6 +1249,44 @@ function report(rows) {
   }
 }
 
+/**
+ * A run's last line and its exit code, from every row it printed. The code is
+ * 1 for any receipt newly read silently. The line says how many of them read
+ * right before, the sum of the column of that name: those are right readings
+ * made silent ones, which no parser rule is kept with, and the rest were wrong
+ * and flagged before, a flag lost that a record may accept by name.
+ */
+function verdict(rows) {
+  const sumOf = column => rows.reduce((total, row) => total + row[column], 0);
+  const newlySilent = sumOf('newlySilent');
+  if (newlySilent === 0) {
+    return { line: 'No receipt newly reads silently.', code: 0 };
+  }
+  const wereRight = sumOf('newlySilentWasRight');
+  return {
+    line: `${newlySilent} receipt(s) newly read silently, ${wereRight === 0 ? 'none' : wereRight} of them right before.`,
+    code: 1,
+  };
+}
+
+/** What a git command prints, without the line break at its end. */
+function git(...args) {
+  return execFileSync('git', args, { encoding: 'utf8' }).trimEnd();
+}
+
+/**
+ * What a run compared, for its first line: the base ref with the commit it
+ * named as the run was made, and the commit the working tree stands at, called
+ * modified where `git status --porcelain` prints anything, a file git does not
+ * track among it. A ref moves and a tree is edited, so a record that quotes
+ * the line names both sides as they were.
+ */
+function compared(base, ask = git) {
+  const commit = ref => ask('rev-parse', '--short', `${ref}^{commit}`);
+  const modified = ask('status', '--porcelain') === '' ? '' : ', modified';
+  return `${base} (${commit(base)}) against the working tree at ${commit('HEAD')}${modified}`;
+}
+
 function option(name, fallback) {
   const at = process.argv.indexOf(name);
   return at === -1 ? fallback : process.argv[at + 1];
@@ -1254,9 +1307,7 @@ async function main() {
   const lane = await loadLane(sourceInTree, after.url);
   const baseLane = await laneAt(base, before.url, lane);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  console.log(
-    `${SELF}: ${base} against the working tree, seed ${settings.seed}, ${zone}, ${dayFirst ? 'day' : 'month'} first`,
-  );
+  console.log(`${SELF}: ${compared(base)}, seed ${settings.seed}, ${zone}, ${dayFirst ? 'day' : 'month'} first`);
   console.log(
     baseLane.own
       ? 'model lane: each side is graded by its own'
@@ -1268,12 +1319,9 @@ async function main() {
   const grades = { before: baseLane.grade, after: lane.grade };
   const rows = everyRow(before.parse, after.parse, grades, settings, fixed);
   report(rows);
-  const newlySilent = rows.reduce((total, row) => total + row.newlySilent, 0);
-  if (newlySilent > 0) {
-    console.error(`\n${newlySilent} receipt(s) newly read silently.`);
-    process.exit(1);
-  }
-  console.log('\nNo receipt newly reads silently.');
+  const { line, code } = verdict(rows);
+  console.log(`\n${line}`);
+  process.exitCode = code;
 }
 
 /** A parser small enough to read at a glance, for planting a regression. */
@@ -1438,7 +1486,8 @@ async function selfTest() {
     same.every(row => row.newlySilent === 0 && row.rightToWrong === 0 && row.silentBefore === row.silentAfter),
   );
   const row = rows => rows.find(each => each.name === 'totalAboveParts' && each.layout === 'joined');
-  const planted = row(measure(largest, first, grades, settings));
+  const regressed = measure(largest, first, grades, settings);
+  const planted = row(regressed);
   check('a planted regression is counted as newly silent', planted.newlySilent > 0, JSON.stringify(planted));
   check('all of them read right before', planted.newlySilentWasRight === planted.newlySilent);
   check('and as right readings gone wrong', planted.rightToWrong === planted.newlySilent);
@@ -1446,6 +1495,61 @@ async function selfTest() {
   check(
     'and its repair as wrong readings gone right',
     repaired.wrongToRight === planted.rightToWrong && repaired.newlySilent === 0,
+  );
+
+  const unmoved = verdict(same);
+  check(
+    'a run that moves nothing says so and exits 0',
+    unmoved.code === 0 && unmoved.line === 'No receipt newly reads silently.',
+    JSON.stringify(unmoved),
+  );
+  const everyNewlySilent = regressed.reduce((total, each) => total + each.newlySilent, 0);
+  const failing = verdict(regressed);
+  check(
+    'a run with newly silent receipts says how many read right before and exits 1',
+    failing.code === 1 &&
+      everyNewlySilent > planted.newlySilent &&
+      failing.line === `${everyNewlySilent} receipt(s) newly read silently, ${everyNewlySilent} of them right before.`,
+    JSON.stringify(failing),
+  );
+  const flagLost = emptyTally();
+  count(flagLost, made, 'Shop', () => reading(15, bar - 0.01), () => reading(15, bar), grades);
+  const flagsLost = verdict([...same, flagLost]);
+  check(
+    'and says none of them did where each was wrong and flagged before',
+    flagsLost.code === 1 && flagsLost.line === '1 receipt(s) newly read silently, none of them right before.',
+    JSON.stringify(flagsLost),
+  );
+  const mixedRows = verdict([...regressed, flagLost]);
+  check(
+    'the two kinds are counted apart across every row',
+    mixedRows.code === 1 &&
+      mixedRows.line ===
+        `${everyNewlySilent + 1} receipt(s) newly read silently, ${everyNewlySilent} of them right before.`,
+    JSON.stringify(mixedRows),
+  );
+
+  const stood = status => (...asked) =>
+    ({
+      'status --porcelain': status,
+      'rev-parse --short origin/main^{commit}': '0a1b2c3d',
+      'rev-parse --short HEAD^{commit}': '4e5f6a7b',
+    })[asked.join(' ')];
+  check(
+    "a run's first line names the commit each side stood at",
+    compared('origin/main', stood('')) === 'origin/main (0a1b2c3d) against the working tree at 4e5f6a7b',
+    compared('origin/main', stood('')),
+  );
+  check(
+    'and says modified where git status prints anything',
+    compared('origin/main', stood('?? notes.txt')) === 'origin/main (0a1b2c3d) against the working tree at 4e5f6a7b, modified',
+    compared('origin/main', stood('?? notes.txt')),
+  );
+  const ownCommit = compared('HEAD');
+  check(
+    "the tree's own commit is read from git, the same on both sides",
+    /^HEAD \(([0-9a-f]{7,40})\) against the working tree at \1(, modified)?$/.test(ownCommit),
+    ownCommit,
   );
 
   const gone = await refusal(() => fixedSet(CLASSES, 1));
