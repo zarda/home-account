@@ -4,7 +4,7 @@ import { AppleIntelligenceService } from './apple-intelligence.service';
 import { CategoryService } from './category.service';
 import { TranslationService } from './translation.service';
 import { ProcessedTransaction, ProcessingResult } from './ai-types';
-import { DEMOTION_FACTOR, ParsedReceiptText, parseReceiptOcrText } from './receipt-text-parser';
+import { ParsedReceiptText, parseReceiptOcrText } from './receipt-text-parser';
 import { buildCategoryPromptCatalog, categoryFitsType, matchCategoryName } from '../utils/categorization.utils';
 import {
   MODEL_INCOME_GRADE,
@@ -15,16 +15,8 @@ import {
 } from '../utils/receipt-extraction.utils';
 import { parseDateInput } from '../utils/transaction-date.utils';
 import { fileToBase64 } from '../utils/file.utils';
+import { MODEL_READ_GRADE, modelAmountGrade, readTheSameTotal } from '../utils/receipt-amount-grade.utils';
 import { VisionOCRResult } from '../plugins/vision-ocr.plugin';
-import { REVIEW_AMOUNT_CONFIDENCE } from '../utils/receipt-consolidation';
-import { VERIFY_FIELD_THRESHOLD, roundToMinorUnit } from '../../models';
-
-/**
- * ADR 0045's evidence grade: a reading with nothing else to corroborate or
- * dispute it — an extraction that named something, or a date the constructor
- * accepted, and no second source to weigh against it.
- */
-const MODEL_READ_GRADE = 0.8;
 
 /** The model read a refund, and the same total prints as a negative. */
 const AGREED_INCOME_GRADE = 0.6;
@@ -34,8 +26,6 @@ const AGREED_INCOME_GRADE = 0.6;
  * negative prints on a total the model did not read.
  */
 const DISPUTED_TYPE_GRADE = 0.3;
-/** Any currency sign, of any currency. */
-const CURRENCY_SIGN = /\p{Sc}/u;
 
 /**
  * Which way the money moved, and the grade the row carries for it (ADR 0162).
@@ -83,73 +73,6 @@ function typeVerdict(
     return { type: 'expense', grade: DISPUTED_TYPE_GRADE };
   }
   return { type: 'expense' };
-}
-
-/**
- * Whether the text parser read its total among the figures it read beside a
- * currency mark, and a rule or the cash-tendered sum then moved or kept it
- * there: the tier's grade under DEMOTION_FACTOR, a reading that would have
- * passed the review bar but for the demotion. A demoted pick from the weaker
- * tiers says no more about the print than an undemoted one there (ADR 0186).
- */
-function demotedBesideCurrency(text: ParsedReceiptText): boolean {
-  return (
-    text.amountDemotion !== undefined &&
-    text.amountConfidence >= VERIFY_FIELD_THRESHOLD * DEMOTION_FACTOR
-  );
-}
-
-/**
- * Whether a rule, rather than the print, picked that total: any demotion but
- * the cash-tendered sum, which is arithmetic on the print. The total a
- * discount leaves is a sum too, but it is kept with the rules: it reads past
- * the largest figure on a receipt that hands over no cash to check it by, so
- * a model that agrees with it leaves the row flagged (ADR 0188).
- */
-function pickedByRule(text: ParsedReceiptText): boolean {
-  return demotedBesideCurrency(text) && text.amountDemotion !== 'tender';
-}
-
-/**
- * The amount grade when the model and the text parser read the same total.
- * Agreement backs what the parser read off the print, the cash-tendered sum
- * included, up to MODEL_READ_GRADE. A total a rule picked is a guess a model
- * reading the same text can share, so the parser's own grade stands, under
- * the bar.
- */
-function agreedAmountGrade(text: ParsedReceiptText): number {
-  return pickedByRule(text)
-    ? text.amountConfidence
-    : Math.max(text.amountConfidence, MODEL_READ_GRADE);
-}
-
-/**
- * Whether the receipt prints its currency as a code and no currency sign
- * anywhere: 15.01.2026 14:32 EUR over figures with nothing beside them. The
- * parser has no sign to read a figure beside there, so every figure falls
- * under the bar however plainly the receipt prints its total.
- */
-function printsACodeAndNoSign(text: ParsedReceiptText, ocrText: string): boolean {
-  return text.currency !== '' && !CURRENCY_SIGN.test(ocrText);
-}
-
-/**
- * The amount grade when the two read different totals. A parser that read its
- * figure beside a currency mark disputes the model's, and the row is flagged,
- * a figure a rule or the cash-tendered sum moved there included: a model that
- * reads the cash handed over or the change is wrong as surely as one that
- * reads a count. A disagreement with a parser that did not trust its own
- * reading is no evidence against the model, with one exception: on a receipt
- * that prints a code and no sign the parser's grade is low for want of a
- * sign, not for want of a reading, so any total it read disputes the model's
- * (ADR 0189). An agreement there is graded as any other is.
- */
-function disputedAmountGrade(text: ParsedReceiptText, ocrText: string): number {
-  return text.amountConfidence >= VERIFY_FIELD_THRESHOLD ||
-    demotedBesideCurrency(text) ||
-    (printsACodeAndNoSign(text, ocrText) && text.amount > 0)
-    ? REVIEW_AMOUNT_CONFIDENCE
-    : MODEL_READ_GRADE;
 }
 
 /**
@@ -262,9 +185,7 @@ export class NativeReceiptService {
     const currency = readCurrencyCode(extraction.currency);
 
     const text = parseReceiptOcrText(ocrResult.text);
-    const amountCurrency = currency || text.currency;
-    const sameTotal = amount > 0 &&
-      roundToMinorUnit(amount, amountCurrency) === roundToMinorUnit(text.amount, amountCurrency);
+    const sameTotal = readTheSameTotal(text, amount, currency);
     const verdict = typeVerdict(
       extraction.kind,
       sameTotal ? text : undefined,
@@ -284,11 +205,7 @@ export class NativeReceiptService {
       ...printedLocationSlot(readPrintedLocation(extraction.location, extraction.merchant), country),
       ...(country ? { receiptCountry: country } : {}),
       fieldConfidence: {
-        amount: !(amount > 0)
-          ? 0
-          : sameTotal
-            ? agreedAmountGrade(text)
-            : disputedAmountGrade(text, ocrResult.text),
+        amount: modelAmountGrade(text, ocrResult.text, amount, currency),
         date: parsedDate === null ? 0 : MODEL_READ_GRADE,
         ...(verdict.grade !== undefined ? { type: verdict.grade } : {}),
       },
