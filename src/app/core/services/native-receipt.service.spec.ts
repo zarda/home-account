@@ -536,6 +536,42 @@ describe('NativeReceiptService', () => {
         expect(result.transactions[0].fieldConfidence).toEqual({ amount: 0.6, date: 0.8, type: 0.3 });
       });
 
+      it('reads a model total a fraction of a yen off the printed total as the same total', async () => {
+        visionMock.recognizeText.and.resolveTo({ ...ocrResult, text: 'Shop\n2026-01-15\nTotal ¥538' });
+        const cases: [amount: number, grade: number][] = [
+          [538.4, 0.8],
+          [539, REVIEW_AMOUNT_CONFIDENCE],
+        ];
+        for (const [amount, grade] of cases) {
+          appleMock.parseReceiptText.and.resolveTo({
+            merchant: 'Shop', date: '2026-01-15', amount, currency: 'JPY', category: '', details: '',
+          });
+
+          const result = await service.processImage(imageFile());
+
+          expect(result.transactions[0].fieldConfidence?.amount).withContext(String(amount)).toBe(grade);
+        }
+      });
+
+      it("compares at the text parser's currency where the model named none, and at the model's where it named one", async () => {
+        visionMock.recognizeText.and.resolveTo({ ...ocrResult, text: 'Shop\n2026-01-15\nTotal ¥538' });
+        const cases: [currency: string, grade: number][] = [
+          ['', 0.8],
+          ['USD', REVIEW_AMOUNT_CONFIDENCE],
+        ];
+        for (const [currency, grade] of cases) {
+          appleMock.parseReceiptText.and.resolveTo({
+            merchant: 'Shop', date: '2026-01-15', amount: 538.4, currency, category: '', details: '',
+          });
+
+          const result = await service.processImage(imageFile());
+
+          expect(result.transactions[0].fieldConfidence?.amount)
+            .withContext(currency || 'no currency named')
+            .toBe(grade);
+        }
+      });
+
       it('grades a read date 0.8', async () => {
         const result = await service.processImage(imageFile());
 
