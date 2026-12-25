@@ -65,6 +65,7 @@ import {
   actionRowLook,
   FakeNotice,
   GLYPH_PROBE_COLOURS,
+  accessibleDescription,
   accessibleName,
   atExtraLarge,
   brokenWords,
@@ -100,6 +101,7 @@ import {
   paintedColor,
   phoneStackRule,
   placeholderWidthPx,
+  pressKey,
   ratio,
   readDialogActions,
   runAxe,
@@ -3795,6 +3797,103 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     expect(accessibleName(group))
       .withContext("a reader entering the group hears that its segments are the transaction's type before the first of them")
       .toBe('transactions.type');
+  });
+
+  describe("the type flag's sentence, opened by the checked segment", () => {
+    const sentences = () =>
+      Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-tooltip-surface')).map(surface => surface.textContent?.trim());
+    const flagTip = () =>
+      fixture.debugElement.query(By.css('mat-button-toggle.mat-button-toggle-checked .verify-flag')).injector.get(MatTooltip);
+
+    /** Focuses `target` as a key press does: the browser draws its focus indicator. */
+    function focusByKeyboard(target: HTMLElement): void {
+      TestBed.inject(FocusMonitor).focusVia(target, 'keyboard');
+      expect(document.activeElement).withContext('focus took').toBe(target);
+      expect(target.matches(':focus-visible')).withContext('the focus indicator shows, as after a key press').toBeTrue();
+    }
+
+    function renderDoubted(): void {
+      render();
+      component.scanFieldConfidence.set({ type: 0.5 });
+      fixture.detectChanges();
+      expect(el().querySelector('mat-button-toggle.mat-button-toggle-checked .verify-flag'))
+        .withContext('the doubted type flags the checked segment')
+        .not.toBeNull();
+    }
+
+    it('opens when the keyboard reaches the checked segment, its name as it was and no description beside it, and closes on Escape and when focus leaves', async () => {
+      renderDoubted();
+      const tip = flagTip();
+      const segment = toggle('expense');
+      expect(tip._isTooltipVisible()).withContext('closed before the keyboard arrives').toBeFalse();
+
+      focusByKeyboard(segment);
+      await until(() => tip._isTooltipVisible());
+      fixture.detectChanges();
+
+      expect(tip._isTooltipVisible()).withContext('the sentence, open').toBeTrue();
+      expect(sentences()).toEqual([component.verifyFieldTooltip('type')]);
+      expect(segment.getAttribute('aria-label')).withContext("the segment's name, the sentence then its type").toBe('import.verifyType. common.expense');
+      expect(segment.hasAttribute('aria-describedby')).withContext('no description on the inner button').toBeFalse();
+      expect(segment.closest('mat-button-toggle')?.hasAttribute('aria-describedby')).withContext('none on the segment').toBeFalse();
+      expect(accessibleDescription(segment)).withContext('nothing the name read is read again').toBe('');
+
+      const keydown = pressKey(segment, 'Escape', { legacyKeyCode: true });
+      await until(() => sentences().length === 0);
+
+      expect(sentences()).withContext('Escape closed it').toEqual([]);
+      expect(keydown.defaultPrevented).withContext('the press is spent on the sentence').toBeTrue();
+      expect(document.activeElement).withContext('focus stays on the segment').toBe(segment);
+      expect(dialogRefSpy.close).withContext('the form stays open').not.toHaveBeenCalled();
+
+      focusByKeyboard(field('amount'));
+      focusByKeyboard(segment);
+      await until(() => tip._isTooltipVisible());
+      expect(tip._isTooltipVisible()).withContext('open again when the keyboard comes back').toBeTrue();
+
+      focusByKeyboard(field('amount'));
+      await until(() => sentences().length === 0);
+      expect(sentences()).withContext('closed when focus leaves').toEqual([]);
+    });
+
+    it('goes with the flag when an arrow key checks the other segment', async () => {
+      renderDoubted();
+      const tip = flagTip();
+      focusByKeyboard(toggle('expense'));
+      await until(() => tip._isTooltipVisible());
+      expect(tip._isTooltipVisible()).withContext('precondition: open').toBeTrue();
+
+      pressKey(toggle('expense'), 'ArrowRight', { legacyKeyCode: true });
+      fixture.detectChanges();
+      await until(() => sentences().length === 0);
+
+      expect(component.form.get('type')?.value).withContext('the arrow checked the other segment').toBe('income');
+      expect(document.activeElement).withContext('focus moved with the check').toBe(toggle('income'));
+      expect(el().querySelector('.type-toggle-container .verify-flag')).withContext('the flag left with the answer').toBeNull();
+      expect(sentences()).toEqual([]);
+    });
+
+    it("opens from the income segment where that is the checked one, as a scanned refund's doubted type stands", async () => {
+      render();
+      component.form.get('type')?.setValue('income');
+      component.scanFieldConfidence.set({ type: 0.5 });
+      fixture.detectChanges();
+      const flag = fixture.debugElement.query(By.css('mat-button-toggle.income .verify-flag'));
+      expect(flag).withContext('the doubted type flags the income segment').not.toBeNull();
+      expect(el().querySelectorAll('.type-toggle-container .verify-flag').length).withContext('and no other').toBe(1);
+      const tip = flag.injector.get(MatTooltip);
+      const segment = toggle('income');
+
+      focusByKeyboard(segment);
+      await until(() => tip._isTooltipVisible());
+      fixture.detectChanges();
+
+      expect(tip._isTooltipVisible()).withContext('the sentence, open').toBeTrue();
+      expect(sentences()).toEqual([component.verifyFieldTooltip('type')]);
+      expect(segment.getAttribute('aria-label')).withContext("the segment's name, the sentence then its type").toBe('import.verifyType. common.income');
+      expect(segment.hasAttribute('aria-describedby')).withContext('no description on the inner button').toBeFalse();
+      expect(segment.closest('mat-button-toggle')?.hasAttribute('aria-describedby')).withContext('none on the segment').toBeFalse();
+    });
   });
 
   for (const locale of ['en', 'ja', 'tc'] as const) {

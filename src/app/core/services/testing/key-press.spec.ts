@@ -49,4 +49,18 @@ describe('pressKey', () => {
     const plain = keys.map(key => pressKey(button, key).keyCode);
     expect(plain).withContext('not asked for').toEqual([0, 0, 0, 0]);
   });
+
+  it('presses nothing on Escape or ArrowRight, and carries their key codes only when asked: an open tooltip closes on the one, a toggle group moves on the other', () => {
+    for (const key of ['Escape', 'ArrowRight'] as const) {
+      const keydown = pressKey(button, key);
+      expect(keydown.key).toBe(key);
+      expect(keydown.bubbles).withContext(`${key} bubbles, to whatever stands over the control`).toBeTrue();
+      expect(keydown.cancelable).withContext(`${key} can be cancelled on the way`).toBeTrue();
+      expect(keydown.keyCode).withContext(`${key}, not asked for`).toBe(0);
+    }
+
+    expect(pressKey(button, 'Escape', { legacyKeyCode: true }).keyCode).withContext('Escape, asked for').toBe(27);
+    expect(pressKey(button, 'ArrowRight', { legacyKeyCode: true }).keyCode).withContext('ArrowRight, asked for').toBe(39);
+    expect(clicks).withContext('neither presses the button').toBe(0);
+  });
 });

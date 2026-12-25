@@ -1,5 +1,8 @@
 /** The legacy `keyCode` Chrome also puts on each key's keydown. */
-const LEGACY_KEY_CODES = { Enter: 13, ' ': 32, End: 35, Home: 36 } as const;
+const LEGACY_KEY_CODES = { Enter: 13, Escape: 27, ' ': 32, End: 35, Home: 36, ArrowRight: 39 } as const;
+
+/** A key pressKey can send: each has its legacy `keyCode` here. */
+export type PressedKey = keyof typeof LEGACY_KEY_CODES;
 
 /**
  * A key as the browser delivers it to a focused control. Its keydown bubbles
@@ -9,7 +12,9 @@ const LEGACY_KEY_CODES = { Enter: 13, ' ': 32, End: 35, Home: 36 } as const;
  * End and Home only move (a key manager to its last item and its first, a
  * scroll region to its end and its start) and press nothing. A synthetic
  * keydown scrolls nothing either: what the browser would have scrolled is
- * read from whether the keydown came back cancelled.
+ * read from whether the keydown came back cancelled. Escape and ArrowRight
+ * press nothing either: Escape is taken by whatever stands open over the
+ * control, and an arrow moves within a group.
  *
  * `repeat` is a held key's auto-repeat. Chrome and WebKit send each repeat as
  * a further keydown to whatever holds focus by then, and a repeated Enter
@@ -21,13 +26,15 @@ const LEGACY_KEY_CODES = { Enter: 13, ' ': 32, End: 35, Home: 36 } as const;
  *
  * `legacyKeyCode` puts on the keydown the `keyCode` Chrome sends with it,
  * which Material and the CDK still read in places: a key manager moves on
- * it, and a menu trigger notes from it that the keyboard opened its menu. It
- * is off unless asked for, so a case written without it reads the keydown it
- * always did.
+ * it, a menu trigger notes from it that the keyboard opened its menu, an open
+ * tooltip closes on Escape's, and a button toggle group moves on an arrow's.
+ * It is off unless asked for, so a case written without it reads the keydown
+ * it always did; an Escape or an arrow sent without it reaches neither of
+ * those two.
  */
 export function pressKey(
   target: Element,
-  key: 'Enter' | ' ' | 'End' | 'Home',
+  key: PressedKey,
   { repeat = false, legacyKeyCode = false }: { repeat?: boolean; legacyKeyCode?: boolean } = {}
 ): KeyboardEvent {
   const keydown = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
