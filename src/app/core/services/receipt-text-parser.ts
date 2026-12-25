@@ -112,14 +112,18 @@ const MINUS = '[\\-\\u2212\\u2013\\uFE63\\uFF0D]';
 const TRIANGLE = '[\\u25B2\\u25B3]';
 
 /**
- * Anything that is neither a digit, a cased letter, a currency sign nor a line
- * break separates date parts, so 2026-01-15, 2026/01/15, 2026年1月15日 and
- * 2026년 1월 15일 all read on one pattern. Cased letters are excluded so that
- * "3 x 4 of 5" is not a date, a currency sign so that the 1 $10.00 of a priced
- * line is not one, and a line break because a date is printed on one line: the
- * cents that end one line and the figures that start the next are not a date.
+ * Anything that is neither a digit, a cased letter, a currency sign, a colon
+ * nor a line break separates date parts, so 2026-01-15, 2026/01/15,
+ * 2026年1月15日 and 2026년 1월 15일 all read on one pattern. Cased letters are
+ * excluded so that "3 x 4 of 5" is not a date, a currency sign so that the
+ * 1 $10.00 of a priced line is not one, and a line break because a date is
+ * printed on one line: the cents that end one line and the figures that start
+ * the next are not a date. A colon, plain or fullwidth, joins the parts of a
+ * time and never those of a date: 10:15:26 is no date, and the year of
+ * 01/15/2026 10:15 opens none with the hour and minute printed after it. A
+ * date whose own marks are colons (2026:01:15) is given up for that.
  */
-const DATE_SEPARATOR = '[^\\d\\p{Lu}\\p{Ll}\\p{Sc}\\n]{1,3}';
+const DATE_SEPARATOR = '[^\\d\\p{Lu}\\p{Ll}\\p{Sc}\\n:\\uFF1A]{1,3}';
 const YEAR_FIRST_DATE = new RegExp(
   `(?:^|\\D)((\\d{4})${DATE_SEPARATOR}(\\d{1,2})${DATE_SEPARATOR}(\\d{1,2}))(?!\\d)`,
   'gu',

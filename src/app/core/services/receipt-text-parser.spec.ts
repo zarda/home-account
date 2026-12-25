@@ -765,11 +765,6 @@ describe('parseReceiptOcrText', () => {
 
       it('reads a date wherever one to three marks or spaces part three short numbers, the known gap', () => {
         expect(parseReceiptOcrText('Shop\nItem 2 5 10\nTotal 10').dateConfidence).toBe(0.3);
-        const time = parseReceiptOcrText('Shop\n10:15:26 01/15/2026\nTotal $5');
-        expect(time.dateConfidence).toBe(0.5);
-        expect([time.date.getFullYear(), time.date.getMonth() + 1, time.date.getDate()]).toEqual([
-          2026, 10, 15,
-        ]);
       });
 
       it("starts no date inside a price's cents, nor at a price its sign is glued to", () => {
