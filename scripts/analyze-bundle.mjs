@@ -31,8 +31,9 @@
  *
  * `--self-test` runs the analysis over an inline metafile: the entries, a CSS
  * output, a static-import child, and a dynamic-import chunk that carries an
- * entryPoint and must stay out. CI's static lane runs it; the real run needs a
- * production build, so it is local only.
+ * entryPoint and must stay out. It also asks the installed builder's source
+ * whether it still writes a file of the name read here. CI's static lane runs
+ * it; the real run needs a production build, so it is local only.
  */
 
 import { readFileSync } from 'node:fs';
@@ -40,6 +41,7 @@ import { basename } from 'node:path';
 
 const SELF = 'scripts/analyze-bundle.mjs';
 const STATS = 'dist/home-account/browser-stats.json';
+const BUILDER = 'node_modules/@angular/build/src/builders/application/execute-build.js';
 const ENTRY_NAMES = new Set(['main', 'polyfills', 'styles']);
 const FOLLOWED_KINDS = new Set(['import-statement', 'import-rule']);
 const TOP_INPUTS = 10;
@@ -61,6 +63,22 @@ function shapeFailure(detail) {
       `The extraction in ${SELF} no longer matches the metafile the builder writes.\n` +
       `Fix the extraction before trusting a figure.`,
   };
+}
+
+/**
+ * Whether the installed builder writes an output file of this name. The
+ * builder names its metafile in one call of its own source, and a release
+ * that renames it leaves a good build with nothing here to read: the
+ * self-test asks, so the static lane fails on the day the name moves.
+ */
+function builderWrites(fileName) {
+  let source;
+  try {
+    source = readFileSync(BUILDER, 'utf8');
+  } catch {
+    return false;
+  }
+  return source.includes(`addOutputFile('${fileName}'`);
 }
 
 function byBytesThenName(a, b) {
@@ -311,6 +329,13 @@ function selfTest() {
   });
   check('fails on an initial output whose bytes is not a number', unsized.ok, false);
   check('names the output without numeric bytes', unsized.message?.includes('main-ABCD1234.js'), true);
+
+  check(
+    `reads the stats file the installed builder writes for the browser, ${basename(STATS)}`,
+    builderWrites(basename(STATS)),
+    true
+  );
+  check('and tells a name the builder does not write', builderWrites('no-such-stats.json'), false);
 
   const failed = cases.filter(c => !c.ok);
   for (const c of cases) {
