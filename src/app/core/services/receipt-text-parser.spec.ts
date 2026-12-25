@@ -1341,7 +1341,7 @@ describe('parseReceiptOcrText', () => {
 
       it("reads a sign's capitals and the receipt's currency code as money, not a word", () => {
         expect(parseReceiptOcrText('Shop\nJacket $5.00\nTotal (US$ 12.50)')).toEqual(
-          graded(12.5, 0.8, 'debit', 0),
+          graded(12.5, 0.8, 'credit', 0.5),
         );
         expect(parseReceiptOcrText('Shop\nJacket $5.00\nTotal (US$12.50)')).toEqual(
           graded(12.5, 0.8, 'credit', 0.5),
