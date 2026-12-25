@@ -106,9 +106,9 @@ variable, never its value: unset it and run again. `--dry-run` and
   rendered by the app's own registry from fixed fixture inputs:
   `categorySuggestion` 50, `searchQuery` 400, `csvMapping` 500, `suggestTags`
   600 and `categorizeTransactions` 800.
-- `--prompts receipt`, the default, sends **all seven** receipt fixtures, on any
+- `--prompts receipt`, the default, sends **all eight** receipt fixtures, on any
   provider, as the Gemini run does. There is no flag for a single case, so a
-  receipt run costs seven vision calls per model.
+  receipt run costs eight vision calls per model.
 - `--repeat N` (1 to 10, with 10 pinned as the bound) sends each prompt N times,
   because answers vary.
 - `--model <id>` takes any id, offered by the app or not, written the way the
@@ -230,6 +230,7 @@ image, and a diff shows what changed.
 | `long` | 34 items, and a printed total (¥12,723) that differs from the item sum (¥12,281). Pins [ADR 0013](../ADR/0013-the-printed-total-is-the-amount-not-the-item-sum.md) at the model. |
 | `cropped` | The same long receipt, physically cut off mid-item. The header survives; no printed total does. |
 | `refund`, `refund-tender` | A refund slip whose `TOTAL -$14.03` prints with a minus, plus the words a model reads (*REFUND*, *Returned to card ending 4242*); `refund-tender` adds an unmarked `VISA $14.03`, the same figure printed both ways. Both expect `type` `income` and the total as the magnitude 14.03: the receipt prompts ask which way the money moved and the app reads the answer strictly, never the sign ([ADR 0185](../ADR/0185-a-refund-is-asked-about-at-every-door-and-a-category-follows-its-rows-side-there-and-back.md)). They are also pictures for the on-device reader, pushed into the iOS simulator with `xcrun simctl addmedia`; their lines are the ones `receipt-text-parser.spec.ts` pins, so the regex lane's answer is known: a credit for `refund`, an ambiguous purchase for `refund-tender`. |
+| `refund-euro` | The refund slip in the euro print: every figure stands in accounting parentheses with the sign one space after it, `TOTAL (16,04 €)`, and no minus is printed anywhere. It expects `type` `income` and the magnitude 16.04. It is the picture the on-device reader is given to show what the recogniser returns for that spacing, which the parser's reading of the print rests on. `baseline.json` holds no run of it until a keyed `--update`, so until then each keyed run prints four drift lines for it. |
 
 ## Confidence is not stable — read this before trusting a green run
 

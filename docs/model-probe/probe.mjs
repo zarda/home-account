@@ -169,6 +169,7 @@ const CASES = {
   cropped: { country: 'JP', currency: 'JPY', total: null,  type: 'expense', why: 'Cut off mid-item: the header survives, no printed total does' },
   'refund':        { country: '', currency: 'USD', total: 14.03, type: 'income', why: 'A refund slip: TOTAL -$14.03, REFUND, "Returned to card" — income, and the total a magnitude' },
   'refund-tender': { country: '', currency: 'USD', total: 14.03, type: 'income', why: 'The same slip with VISA $14.03 printed unmarked below: still a refund to the model' },
+  'refund-euro':   { country: '', currency: 'EUR', total: 16.04, type: 'income', why: 'A refund slip in the euro print: TOTAL (16,04 €), every figure in spaced accounting parentheses and no minus anywhere' },
 };
 
 /** The app's own threshold for "ask the user to check this figure". */
@@ -1433,10 +1434,11 @@ async function selfTest() {
     'a Claude answer that only thought records max_tokens, [thinking] and no text');
 
   check(sameList(Object.keys(CASES), CASE_IDS_RENDERED),
-    'every fixture render.mjs draws has a case, the two refund slips included, and the probe sends each one');
+    'every fixture render.mjs draws has a case, the three refund slips included, and the probe sends each one');
   check(['refund', 'refund-tender'].every(id => CASES[id].type === 'income' && CASES[id].total === 14.03)
+    && CASES['refund-euro'].type === 'income' && CASES['refund-euro'].total === 16.04
     && Object.keys(CASES).filter(id => CASES[id].type === 'expense').length === 5,
-  'the refund fixtures expect income and the magnitude 14.03, and the other five expect an expense');
+  'the refund fixtures expect income and their magnitudes, 14.03 for the two dollar slips and 16.04 for the euro one, and the other five expect an expense');
   const typeReadings = [['income', 'income'], ['expense', 'expense'], ['Income', 'expense'], ['refund', 'expense'], [undefined, 'expense']];
   check(typeReadings.every(([answer, want]) => api.readTransactionType(answer) === want),
     'the type is read strictly: "income" alone is income; "Income", "refund" and no answer are an expense');
