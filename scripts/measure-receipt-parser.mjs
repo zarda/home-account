@@ -12,8 +12,9 @@
  * receipt-text-parser.battery.spec.ts holds the two type grades, and `judge`
  * here repeats them). The battery holds that for the receipts someone wrote
  * down. This holds it for receipts nobody wrote down: classes built for the
- * rules that have gone wrong before, and seeded sets that mix them with the
- * noise a real receipt prints.
+ * rules that have gone wrong before, seeded sets that mix them with the noise
+ * a real receipt prints, and one fixed set of the same kind whose receipts no
+ * later class changes.
  *
  *   node scripts/measure-receipt-parser.mjs --base origin/main
  *   node scripts/measure-receipt-parser.mjs --base origin/main --day-first
@@ -22,6 +23,7 @@
  * `--base <ref>` is the version to compare against (default `HEAD`); the other
  * side is the working tree. `--seed`, `--per-class`, `--sets` and `--size`
  * change how much is generated; the defaults are the ones the records quote.
+ * None of them reaches the fixed set, which every run measures whole.
  * `--day-first` reads an ambiguous date as the day before the month, the way a
  * device outside the US does. The zone is the process's own, so set `TZ`. The
  * clock is held at noon on 30 October 2026, the battery's.
@@ -37,12 +39,30 @@
  * file keeps once its types are gone, and this loader does not load, is
  * refused by name.
  *
+ * The seeded sets grow: each draws from every class the script holds, so a
+ * class added changes nearly all of their receipts, and their counts in one
+ * record cannot be set beside another's. The fixed set is what can: 40,000
+ * mixed receipts at a seed of its own, drawn from the class names written out
+ * in `FIXED`, so a class added joins the growing sets and never this one. It
+ * is pinned by a sha256 over every receipt's text, split text, amount, kind
+ * and figures. A run prints the digest's first twelve characters on its third
+ * line and its two rows, named fixed, after the last set, and refuses to
+ * measure where the set it generated gives another digest. The receipts are
+ * written with no clock, zone, locale or day order, so the digest is one for
+ * every run. It pins the receipts, not the ruler: two records' fixed rows
+ * compare where both print the same digest and `judge`, `sameAmount`, `count`
+ * and the review bar have not changed between them, and the model columns
+ * move with the lane besides. A new shape is a new class. An edit that moves
+ * a receipt of the fixed set is a re-pin, made on purpose in a commit that
+ * says so, and rows printed before it no longer compare with rows after.
+ *
  * The exit code is 1 where a receipt newly reads silently in any class,
- * layout or set, and 0 otherwise. Right readings newly flagged, and right
- * readings that became wrong and flagged, are counted and printed, never
- * failed: they are costs for a record to state. So are the purchases whose
- * type is newly asked about, and, in the classes that print a date the class
- * knows, the dates read right, lost, and newly read wrong at or over the bar.
+ * layout or set, the fixed set among them, and 0 otherwise. Right readings
+ * newly flagged, and right readings that became wrong and flagged, are
+ * counted and printed, never failed: they are costs for a record to state. So
+ * are the purchases whose type is newly asked about, and, in the classes that
+ * print a date the class knows, the dates read right, lost, and newly read
+ * wrong at or over the bar.
  *
  * The model lane is counted by the lane's own `modelAmountGrade`, the function
  * NativeReceiptService grades with: for every distinct figure a receipt
@@ -58,12 +78,16 @@
  * `--self-test` proves the generator repeats itself, the loader reads the
  * parser and the lane from a git ref and from the working tree, a lane edited
  * at a ref grades by its own text, an import the loader does not load is
- * refused by name, and the counting catches a planted regression. CI's
+ * refused by name, the counting catches a planted regression, and the fixed
+ * set is the one pinned: a class added leaves it as it was, one more draw in
+ * a class it holds moves it, and the rows of a run, which `everyRow` gathers,
+ * are refused on a set that moved and end with the fixed set's two. CI's
  * static lane runs it. The measurement itself is run by hand, because that
  * lane's checkout is one commit deep and holds no version to compare against.
  */
 
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
@@ -888,11 +912,12 @@ const WRAPPED_FROM = /^[./-]\d/;
 /**
  * One receipt of a seeded set: any class, with the lines a real receipt
  * prints around its money, and now and then with every currency sign gone.
+ * The class is drawn from `names` and written by `table`: a growing set draws
+ * from every class the table holds, the fixed set from the names it froze.
  */
-function mixed(random) {
+function mixed(random, table = CLASSES, names = Object.keys(table)) {
   const w = writer(random);
-  const names = Object.keys(CLASSES);
-  const made = CLASSES[w.of(names)](w);
+  const made = table[w.of(names)](w);
   const lines = made.text.split('\n');
   for (let extra = w.int(0, 3); extra > 0; extra--) {
     const at = w.int(1, lines.length);
@@ -914,6 +939,102 @@ function split(text) {
       return parts && !/^\d{4}-\d\d-\d\d/.test(line) ? `${parts[1]}\n${parts[2]}` : line;
     })
     .join('\n');
+}
+
+/**
+ * The fixed set: one mixed set whose receipts are the same in every record
+ * that prints its digest. Its seed is its own, far from the default one, so
+ * no growing set of a run the records quote starts where it does and no
+ * receipt is counted twice. Its classes are a list written out, not the
+ * table's keys, so a class added to the script joins the growing sets and
+ * leaves this one as it was. `digest` is `fixedDigest` of the set as
+ * generated: any edit that moves one of its receipts (to a class it holds,
+ * the writer, a table a class draws from, the noise, the split or the seeded
+ * generator) fails the self-test by name. Such an edit is a re-pin, made on
+ * purpose in a commit that says so, and fixed rows printed before it no
+ * longer compare with those after.
+ */
+const FIXED = {
+  seed: 552,
+  size: 40000,
+  classes: [
+    'plain',
+    'refund',
+    'cash',
+    'cashRoundTotal',
+    'cashBareTotal',
+    'cashBareChange',
+    'discountMarked',
+    'discountUnmarked',
+    'totalAboveParts',
+    'totalAboveRoundParts',
+    'totalAboveRateBases',
+    'bareTotal',
+    'pricedLines',
+    'twoItems',
+    'spacedSign',
+    'totalThenDate',
+    'dateElsewhere',
+    'cardLineThenDate',
+    'wholePriceThenDate',
+    'yearFirstTwoDigits',
+    'wrappedDate',
+    'dateGluedByMark',
+    'dateGluedAfterSign',
+    'noDate',
+    'unmarkedTotal',
+    'balanceAfterTotal',
+    'asideRegular',
+    'asideInclTax',
+    'refundAside',
+    'codeOnly',
+    'noMarkAtAll',
+  ],
+  digest: '546a059ed91bdc01df7f092f7f67940f06cf5311e659fef810f3207c1db058bd',
+};
+
+/**
+ * The fixed set's receipts as `table` writes them today, or its first `size`.
+ * A class of the list that the table no longer holds is refused by name.
+ */
+function fixedSet(table = CLASSES, size = FIXED.size) {
+  const gone = FIXED.classes.filter(name => typeof table[name] !== 'function');
+  if (gone.length > 0) {
+    throw new Error(
+      `${SELF}: the fixed set holds ${gone.join(', ')}, no longer a class of the script. Restore it, or re-pin FIXED in a commit that says so`,
+    );
+  }
+  const random = mulberry32(FIXED.seed);
+  return Array.from({ length: size }, () => mixed(random, table, FIXED.classes));
+}
+
+/**
+ * What a list of receipts is pinned by: a sha256 over each one's text, its
+ * split text, the amount it was written to say, its kind and its figures, in
+ * order. It covers what is read and what the reading is held against, in both
+ * layouts, and nothing of the reading or the grading.
+ */
+function fixedDigest(receipts) {
+  const hash = createHash('sha256');
+  for (const made of receipts) {
+    hash.update(`${JSON.stringify([made.text, split(made.text), made.amount, made.kind, made.figures])}\n`);
+  }
+  return hash.digest('hex');
+}
+
+/**
+ * The receipts handed in, where they are the fixed set as pinned. Any others
+ * are refused, naming the digest they gave: rows named fixed are only ever
+ * counted on the pinned receipts.
+ */
+function pinned(receipts) {
+  const digest = fixedDigest(receipts);
+  if (digest !== FIXED.digest) {
+    throw new Error(
+      `${SELF}: the fixed set's digest is ${digest}, not the pinned ${FIXED.digest}. An edit moved one of its receipts: undo it, or re-pin FIXED.digest in a commit that says so`,
+    );
+  }
+  return receipts;
 }
 
 function sameAmount(a, b) {
@@ -1056,6 +1177,33 @@ function measure(before, after, grades, { seed, perClass, sets, size }) {
   return rows;
 }
 
+/**
+ * The fixed set's two rows, joined and split, on both versions: every column
+ * a growing set's row has. It stands outside `measure` so that no option of a
+ * run reaches it, and so that the self-test's small measurements stay small.
+ * A run reaches it through `everyRow`, on the receipts `pinned` let through.
+ */
+function measureFixed(before, after, grades, receipts) {
+  const tallies = Object.fromEntries(LAYOUTS.map(layout => [layout, emptyTally()]));
+  for (const made of receipts) {
+    count(tallies.joined, made, made.text, before, after, grades);
+    count(tallies.split, made, split(made.text), before, after, grades);
+  }
+  return LAYOUTS.map(layout => ({ name: 'fixed', layout, ...tallies[layout] }));
+}
+
+/**
+ * Every row of a run, in the order it prints them: the classes, the growing
+ * sets, then the fixed set's two. The receipts handed in are refused before
+ * anything is read unless they are the pinned ones, so no row named fixed is
+ * counted on any others. It is the one way a run gets its rows, which is what
+ * lets the self-test hold a run to the pin and to the fixed rows.
+ */
+function everyRow(before, after, grades, settings, receipts) {
+  const fixed = pinned(receipts);
+  return [...measure(before, after, grades, settings), ...measureFixed(before, after, grades, fixed)];
+}
+
 function report(rows) {
   const columns = [
     ['class', row => row.name],
@@ -1100,6 +1248,7 @@ async function main() {
     sets: Number(option('--sets', '6')),
     size: Number(option('--size', '40000')),
   };
+  const fixed = pinned(fixedSet());
   const before = await parserModule(sourceAt(base), dayFirst);
   const after = await parserModule(sourceInTree(), dayFirst);
   const lane = await loadLane(sourceInTree, after.url);
@@ -1113,7 +1262,11 @@ async function main() {
       ? 'model lane: each side is graded by its own'
       : `model lane: ${base} holds none, so both sides are graded by the working tree's`,
   );
-  const rows = measure(before.parse, after.parse, { before: baseLane.grade, after: lane.grade }, settings);
+  console.log(
+    `fixed set ${FIXED.digest.slice(0, 12)}: ${FIXED.classes.length} classes, seed ${FIXED.seed}, ${fixed.length} receipts`,
+  );
+  const grades = { before: baseLane.grade, after: lane.grade };
+  const rows = everyRow(before.parse, after.parse, grades, settings, fixed);
   report(rows);
   const newlySilent = rows.reduce((total, row) => total + row.newlySilent, 0);
   if (newlySilent > 0) {
@@ -1294,6 +1447,89 @@ async function selfTest() {
     'and its repair as wrong readings gone right',
     repaired.wrongToRight === planted.rightToWrong && repaired.newlySilent === 0,
   );
+
+  const gone = await refusal(() => fixedSet(CLASSES, 1));
+  check('every class of the fixed set is still a class', FIXED.classes.length > 0 && gone === '', gone);
+  const short = Object.fromEntries(Object.entries(CLASSES).filter(([name]) => name !== FIXED.classes[0]));
+  const named = await refusal(() => fixedSet(short, 1));
+  check('and one that is gone is refused by name', named.includes(`holds ${FIXED.classes[0]},`), named || 'it was generated');
+  if (gone === '') {
+    const whole = fixedSet();
+    const unpinned = await refusal(() => pinned(whole));
+    check('the fixed set is the one pinned', whole.length === FIXED.size && unpinned === '', unpinned);
+    const added = { ...CLASSES, planted: w => receipt(w, [`Planted ${w.money(w.price())}`], 1) };
+    const isPlanted = each => each.text.includes('Planted');
+    const sample = fixedDigest(fixedSet(CLASSES, 2000));
+    check(
+      'a class added to the script leaves the fixed set as it was',
+      fixedDigest(fixedSet(added, 2000)) === sample && !fixedSet(added, 2000).some(isPlanted),
+    );
+    const growing = table => {
+      const random = mulberry32(7);
+      return Array.from({ length: 2000 }, () => mixed(random, table));
+    };
+    check(
+      'and joins the growing sets',
+      growing(added).some(isPlanted) &&
+        !growing(CLASSES).some(isPlanted) &&
+        fixedDigest(growing(added)) !== fixedDigest(growing(CLASSES)),
+    );
+    const drawsOnceMore = {
+      ...CLASSES,
+      plain: w => {
+        w.chance(0.5);
+        return CLASSES.plain(w);
+      },
+    };
+    const moved = fixedSet(drawsOnceMore);
+    const differing = moved.filter((each, index) => each.text !== whole[index].text).length;
+    check(
+      'a generator that draws once more moves the fixed set',
+      fixedDigest(fixedSet(drawsOnceMore, 2000)) !== sample && differing > 0,
+      `${differing} of ${moved.length} receipts moved`,
+    );
+    let readings = 0;
+    const counted = text => {
+      readings++;
+      return largest(text);
+    };
+    const growingOnly = { ...settings, perClass: 0 };
+    const refusedToMeasure = await refusal(() => everyRow(counted, counted, grades, growingOnly, moved));
+    check(
+      'and a run refuses to measure it, naming the digest it got and the pinned one',
+      fixedDigest(moved) !== FIXED.digest &&
+        refusedToMeasure.includes(fixedDigest(moved)) &&
+        refusedToMeasure.includes(FIXED.digest) &&
+        readings === 0,
+      `${refusedToMeasure || 'it measured'}, after ${readings} readings`,
+    );
+    const free = { before: () => 0, after: () => 0 };
+    const all = everyRow(largest, first, free, growingOnly, whole);
+    check(
+      "a run's rows end with the fixed set's two, after its last set, on every pinned receipt",
+      all.at(-LAYOUTS.length - 1).name === 'set 1' &&
+        all.slice(-LAYOUTS.length).every(
+          (each, index) =>
+            each.name === 'fixed' && each.layout === LAYOUTS[index] && each.receipts === FIXED.size && each.newlySilent > 0,
+        ),
+      JSON.stringify(all.slice(-LAYOUTS.length - 1).map(each => [each.name, each.layout, each.receipts, each.newlySilent])),
+    );
+    const fixedRows = measureFixed(largest, first, grades, fixedSet(CLASSES, 200));
+    const setRow = measure(largest, first, grades, { ...settings, perClass: 0 }).find(each => each.name === 'set 1');
+    check(
+      'the fixed set is counted in both layouts',
+      fixedRows.length === LAYOUTS.length &&
+        fixedRows.every(
+          (each, index) =>
+            each.name === 'fixed' &&
+            each.layout === LAYOUTS[index] &&
+            each.receipts === 200 &&
+            each.newlySilent > 0 &&
+            Object.keys(each).join() === Object.keys(setRow).join(),
+        ),
+      JSON.stringify(fixedRows),
+    );
+  }
 
   const printedTotal = 'Shop\n2026-01-15\nTotal $12.50';
   for (const [name, side, own] of [
