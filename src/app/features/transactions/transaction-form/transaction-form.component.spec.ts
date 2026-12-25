@@ -13,7 +13,7 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatChipsModule } from '@angular/material/chips';
-import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
+import { MAT_TOOLTIP_DEFAULT_OPTIONS, MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
 import { FocusMonitor } from '@angular/cdk/a11y';
 import { DOWN_ARROW, END } from '@angular/cdk/keycodes';
 import { CdkTextareaAutosize } from '@angular/cdk/text-field';
@@ -3925,6 +3925,33 @@ describe('TransactionFormComponent, through its own template, its note lens and 
       expect(segment.getAttribute('aria-label')).withContext("the segment's name, the sentence then its type").toBe('import.verifyType. common.income');
       expect(segment.hasAttribute('aria-describedby')).withContext('no description on the inner button').toBeFalse();
       expect(segment.closest('mat-button-toggle')?.hasAttribute('aria-describedby')).withContext('none on the segment').toBeFalse();
+    });
+
+    it("prevents the default of the lift that ends a long press on the checked segment's flag, so the browser sends the segment no click after the press that read the flag, and of no quick tap's", () => {
+      /** One finger's touch event as a browser sends it, answering `at` for its `timeStamp`, which no script can pass in. */
+      const touch = (target: Element, type: 'touchstart' | 'touchend', at: number): TouchEvent => {
+        const finger = new Touch({ identifier: 1, target, clientX: 4, clientY: 4 });
+        const down = type === 'touchstart' ? [finger] : [];
+        const event = new TouchEvent(type, { bubbles: true, cancelable: true, composed: true, touches: down, targetTouches: down, changedTouches: [finger] });
+        Object.defineProperty(event, 'timeStamp', { value: at });
+        target.dispatchEvent(event);
+        return event;
+      };
+      renderDoubted();
+      const longPress = TestBed.inject(MAT_TOOLTIP_DEFAULT_OPTIONS).touchLongPressShowDelay ?? 500;
+      const flag = el().querySelector('mat-button-toggle.mat-button-toggle-checked .verify-flag') as HTMLElement;
+      expect(toggle('expense').contains(flag)).withContext("precondition: the flag stands inside the checked segment's inner button").toBeTrue();
+
+      touch(flag, 'touchstart', 1000);
+      const tap = touch(flag, 'touchend', 1100);
+      touch(flag, 'touchstart', 3000);
+      const lift = touch(flag, 'touchend', 3000 + longPress);
+      fixture.detectChanges();
+
+      expect(tap.defaultPrevented).withContext('a quick tap on the flag presses the segment it is part of').toBeFalse();
+      expect(lift.defaultPrevented).withContext("the long press's lift").toBeTrue();
+      expect(component.form.get('type')?.value).withContext('the type, as it was').toBe('expense');
+      expect(el().querySelector('mat-button-toggle.mat-button-toggle-checked .verify-flag')).withContext('the flag, still asking').not.toBeNull();
     });
   });
 

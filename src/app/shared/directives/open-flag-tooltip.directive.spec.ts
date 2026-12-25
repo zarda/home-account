@@ -4,7 +4,7 @@ import { By } from '@angular/platform-browser';
 import { FocusMonitor } from '@angular/cdk/a11y';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
+import { MAT_TOOLTIP_DEFAULT_OPTIONS, MatTooltip, MatTooltipDefaultOptions, MatTooltipModule } from '@angular/material/tooltip';
 import {
   accessibleDescription,
   accessibleName,
@@ -172,6 +172,36 @@ describe('OpenFlagTooltipDirective', () => {
     TestBed.inject(FocusMonitor).focusVia(target, 'touch', noIndicator);
     expect(document.activeElement).withContext('focus took').toBe(target);
     expect(target.matches(':focus-visible')).withContext('no focus indicator, as after a tap').toBeFalse();
+  }
+
+  /**
+   * Sends `target` one finger's touch event as a browser does, bubbling and
+   * cancelable unless told otherwise. An event's `timeStamp` is the moment it
+   * was made and cannot be passed in, so a case that needs a press of an
+   * exact length gives `at`, and the event answers that for its own
+   * `timeStamp`, the one reading the directive takes of time. Chrome sends
+   * no click after a scripted touch, so what a case can read is whether the
+   * lift's default, that click, was prevented.
+   */
+  function touch(
+    target: Element,
+    type: 'touchstart' | 'touchend' | 'touchcancel',
+    at?: number,
+    cancelable = true
+  ): TouchEvent {
+    const finger = new Touch({ identifier: 1, target, clientX: 4, clientY: 4 });
+    const down = type === 'touchstart' ? [finger] : [];
+    const event = new TouchEvent(type, {
+      bubbles: true,
+      cancelable,
+      composed: true,
+      touches: down,
+      targetTouches: down,
+      changedTouches: [finger],
+    });
+    if (at !== undefined) Object.defineProperty(event, 'timeStamp', { value: at });
+    target.dispatchEvent(event);
+    return event;
   }
 
   /** The fixture's render, with the render hooks `detectChanges` alone leaves unrun. */
@@ -418,6 +448,215 @@ describe('OpenFlagTooltipDirective', () => {
       expect(hide).withContext('leaving the control closes it at once').toHaveBeenCalledOnceWith(0);
       expect(flag._isTooltipVisible()).withContext('the sentence, closed').toBeFalse();
       expect(surfaces()).toEqual([]);
+    });
+  });
+
+  describe('under a finger held on the flag', () => {
+    /** MatTooltip's own fallback where its options name no long-press delay. */
+    const LONG_PRESS = 500;
+
+    /** MatTooltip's defaults, with the answer a phone gives it: no pointer here hovers, so it takes touches. */
+    const onAPhone: MatTooltipDefaultOptions = {
+      showDelay: 0,
+      hideDelay: 0,
+      touchendHideDelay: 1500,
+      detectHoverCapability: () => false,
+    };
+
+    describe('on a button', () => {
+      let fixture: ComponentFixture<ChipHost>;
+
+      const chip = () => (fixture.nativeElement as HTMLElement).querySelector('.chip') as HTMLButtonElement;
+      const flagIcon = () => chip().querySelector('.verify-flag') as HTMLElement;
+      const words = () => chip().querySelector('span') as HTMLElement;
+      const tip = () => fixture.debugElement.query(By.css('.verify-flag')).injector.get(MatTooltip);
+
+      function create(options?: MatTooltipDefaultOptions): void {
+        if (options) TestBed.overrideProvider(MAT_TOOLTIP_DEFAULT_OPTIONS, { useValue: options });
+        fixture = TestBed.createComponent(ChipHost);
+        render(fixture);
+      }
+
+      it("prevents the default of the lift that ends a press held until MatTooltip opened the sentence: the browser sends no click after such a lift, so the press that read the flag does not press its control", async () => {
+        create(onAPhone);
+        const flag = tip();
+
+        const down = touch(flagIcon(), 'touchstart');
+        await until(() => flag._isTooltipVisible());
+        render(fixture);
+        expect(flag._isTooltipVisible()).withContext("precondition: MatTooltip's own long press opened the sentence").toBeTrue();
+        expect(surfaces().map(surface => surface.textContent?.trim())).toEqual(['Check this date']);
+        await new Promise(resolve => setTimeout(resolve, 20));
+
+        const lift = touch(flagIcon(), 'touchend');
+
+        expect(lift.timeStamp - down.timeStamp).withContext('held at least the long-press delay, by the events\' own clocks').toBeGreaterThanOrEqual(LONG_PRESS);
+        expect(down.defaultPrevented).withContext('the touch itself is only read').toBeFalse();
+        expect(lift.defaultPrevented).withContext("the lift's default, the click after it").toBeTrue();
+        expect(flag._isTooltipVisible()).withContext('the sentence stands on, MatTooltip closing it in its own time').toBeTrue();
+      });
+
+      it('lets a quick tap on the flag through, the flag being part of its control: the lift keeps its default and the browser presses the control', () => {
+        create(onAPhone);
+
+        touch(flagIcon(), 'touchstart');
+        const lift = touch(flagIcon(), 'touchend');
+
+        expect(lift.defaultPrevented).toBeFalse();
+      });
+
+      it('draws the line at the long-press delay itself: a lift one millisecond short of it keeps its default, a lift on it does not', () => {
+        create();
+
+        touch(flagIcon(), 'touchstart', 1000);
+        const short = touch(flagIcon(), 'touchend', 1000 + LONG_PRESS - 1);
+        touch(flagIcon(), 'touchstart', 3000);
+        const held = touch(flagIcon(), 'touchend', 3000 + LONG_PRESS);
+
+        expect(short.defaultPrevented).withContext('one millisecond short').toBeFalse();
+        expect(held.defaultPrevented).withContext('the delay itself').toBeTrue();
+      });
+
+      it("reads the delay where MatTooltip reads it, the default options' touchLongPressShowDelay", () => {
+        create({ ...onAPhone, touchLongPressShowDelay: 900 });
+
+        touch(flagIcon(), 'touchstart', 1000);
+        const short = touch(flagIcon(), 'touchend', 1000 + 899);
+        touch(flagIcon(), 'touchstart', 3000);
+        const held = touch(flagIcon(), 'touchend', 3000 + 900);
+
+        expect(short.defaultPrevented).withContext('past the fallback, short of the delay the options name').toBeFalse();
+        expect(held.defaultPrevented).withContext('the delay the options name').toBeTrue();
+      });
+
+      it("leaves a long press on the control outside the flag to the control: the lift keeps its default", () => {
+        create();
+
+        touch(words(), 'touchstart', 1000);
+        const onWords = touch(words(), 'touchend', 1000 + 3 * LONG_PRESS);
+        touch(chip(), 'touchstart', 5000);
+        const onControl = touch(chip(), 'touchend', 5000 + 3 * LONG_PRESS);
+
+        expect(onWords.defaultPrevented).withContext("on the control's words").toBeFalse();
+        expect(onControl.defaultPrevented).withContext('on the control itself').toBeFalse();
+      });
+
+      it('does not carry a press on the flag over to a lift elsewhere in the control', () => {
+        create();
+
+        touch(flagIcon(), 'touchstart', 1000);
+        const elsewhere = touch(words(), 'touchend', 1000 + 3 * LONG_PRESS);
+
+        expect(elsewhere.defaultPrevented).toBeFalse();
+      });
+
+      it('prevents nothing on a control that holds no flag, a long press on its plain glyph included', () => {
+        create();
+        fixture.componentInstance.flagged.set(false);
+        render(fixture);
+        const glyph = chip().querySelector('mat-icon') as HTMLElement;
+
+        touch(glyph, 'touchstart', 1000);
+        const lift = touch(glyph, 'touchend', 1000 + 3 * LONG_PRESS);
+
+        expect(chip().querySelector('.verify-flag')).withContext('precondition: no flag').toBeNull();
+        expect(lift.defaultPrevented).toBeFalse();
+      });
+
+      it('forgets a touch the browser took away, as MatTooltip drops its timer on touchcancel: a lift after it keeps its default', () => {
+        create();
+
+        touch(flagIcon(), 'touchstart', 1000);
+        touch(flagIcon(), 'touchcancel', 1100);
+        const lift = touch(flagIcon(), 'touchend', 1000 + 3 * LONG_PRESS);
+
+        expect(lift.defaultPrevented).toBeFalse();
+      });
+
+      it('counts from the last touch that landed on the flag, as MatTooltip starts its timer again on each, and spends the count on the first lift', () => {
+        create();
+
+        touch(flagIcon(), 'touchstart', 1000);
+        touch(flagIcon(), 'touchstart', 1000 + LONG_PRESS - 100);
+        const first = touch(flagIcon(), 'touchend', 1000 + LONG_PRESS + 100);
+        const second = touch(flagIcon(), 'touchend', 1000 + 3 * LONG_PRESS);
+
+        expect(first.defaultPrevented).withContext('200 ms after the second finger landed').toBeFalse();
+        expect(second.defaultPrevented).withContext('the other finger, its count spent').toBeFalse();
+      });
+
+      it('hears nothing more of a touch whose flag left under the finger, the lift going to the removed icon, and counts afresh for the flag that comes back', () => {
+        create();
+        const gone = flagIcon();
+
+        touch(gone, 'touchstart', 1000);
+        fixture.componentInstance.flagged.set(false);
+        render(fixture);
+        const lost = touch(gone, 'touchend', 1000 + 3 * LONG_PRESS);
+        fixture.componentInstance.flagged.set(true);
+        render(fixture);
+        touch(flagIcon(), 'touchstart', 5000);
+        const tap = touch(flagIcon(), 'touchend', 5100);
+
+        expect(gone.isConnected).withContext('precondition: the first icon left the page').toBeFalse();
+        expect(flagIcon()).withContext('precondition: another icon stands for the flag that came back').not.toBe(gone);
+        expect(lost.defaultPrevented).withContext('the lift on the removed icon').toBeFalse();
+        expect(tap.defaultPrevented).withContext('a quick tap on the flag that came back').toBeFalse();
+      });
+
+      it('does not try to cancel a lift the browser will not let it cancel', () => {
+        create();
+
+        touch(flagIcon(), 'touchstart', 1000);
+        const lift = new TouchEvent('touchend', { bubbles: true, cancelable: false });
+        Object.defineProperty(lift, 'timeStamp', { value: 1000 + 3 * LONG_PRESS });
+        const prevent = spyOn(lift, 'preventDefault').and.callThrough();
+        flagIcon().dispatchEvent(lift);
+
+        expect(prevent).not.toHaveBeenCalled();
+        expect(lift.defaultPrevented).toBeFalse();
+      });
+    });
+
+    describe('on a mat-button-toggle, whose inner button holds the flag', () => {
+      let fixture: ComponentFixture<ToggleHost>;
+
+      const segment = () => (fixture.nativeElement as HTMLElement).querySelector('mat-button-toggle.expense') as HTMLElement;
+      const flagIcon = () => segment().querySelector('.verify-flag') as HTMLElement;
+
+      beforeEach(() => {
+        fixture = TestBed.createComponent(ToggleHost);
+        render(fixture);
+      });
+
+      it("prevents the default of the lift that ends a long press on the checked segment's flag, the lift reaching the segment from inside its inner button, and of no quick tap's", () => {
+        expect((segment().querySelector('button') as HTMLElement).contains(flagIcon()))
+          .withContext('precondition: the flag stands inside the inner button')
+          .toBeTrue();
+
+        touch(flagIcon(), 'touchstart', 1000);
+        const tap = touch(flagIcon(), 'touchend', 1100);
+        touch(flagIcon(), 'touchstart', 3000);
+        const lift = touch(flagIcon(), 'touchend', 3000 + LONG_PRESS);
+
+        expect(tap.defaultPrevented).withContext('a quick tap').toBeFalse();
+        expect(lift.defaultPrevented).withContext('the long press').toBeTrue();
+        expect(fixture.componentInstance.type()).withContext('the type, as it was').toBe('expense');
+      });
+
+      it('leaves a long press on a segment outside its flag, and on the segment that holds none, to the group', () => {
+        const label = segment().querySelector('span:not([class])') as HTMLElement;
+        const other = (fixture.nativeElement as HTMLElement).querySelector('mat-button-toggle.income mat-icon') as HTMLElement;
+
+        touch(label, 'touchstart', 1000);
+        const onLabel = touch(label, 'touchend', 1000 + 3 * LONG_PRESS);
+        touch(other, 'touchstart', 5000);
+        const onOther = touch(other, 'touchend', 5000 + 3 * LONG_PRESS);
+
+        expect(label.textContent).withContext("precondition: the segment's own word").toBe('Expense');
+        expect(onLabel.defaultPrevented).withContext("on the flagged segment's word").toBeFalse();
+        expect(onOther.defaultPrevented).withContext("on the other segment's glyph").toBeFalse();
+      });
     });
   });
 });

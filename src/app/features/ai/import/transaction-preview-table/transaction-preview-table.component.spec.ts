@@ -3,7 +3,7 @@ import { Component, NO_ERRORS_SCHEMA, provideCheckNoChangesConfig, signal } from
 import { By } from '@angular/platform-browser';
 import { MatDatepicker } from '@angular/material/datepicker';
 import { MatDialog } from '@angular/material/dialog';
-import { MatTooltip } from '@angular/material/tooltip';
+import { MAT_TOOLTIP_DEFAULT_OPTIONS, MatTooltip } from '@angular/material/tooltip';
 import { FocusMonitor } from '@angular/cdk/a11y';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { Subject } from 'rxjs';
@@ -3397,6 +3397,35 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       expect(button.matches(':focus-visible')).withContext('with a focus indicator, as after the key that pressed Continue').toBeTrue();
       expect(tip._isTooltipVisible()).withContext('the sentence, open').toBeTrue();
       expect(sentences()).toEqual([component.dateTooltip(asked)]);
+    });
+
+    it("prevents the default of the lift that ends a long press on a scanned refund's type flag, so the browser sends the toggle no click and the press that read the flag leaves Income standing, and of no quick tap's", () => {
+      /** One finger's touch event as a browser sends it, answering `at` for its `timeStamp`, which no script can pass in. */
+      const touch = (target: Element, type: 'touchstart' | 'touchend', at: number): TouchEvent => {
+        const finger = new Touch({ identifier: 1, target, clientX: 4, clientY: 4 });
+        const down = type === 'touchstart' ? [finger] : [];
+        const event = new TouchEvent(type, { bubbles: true, cancelable: true, composed: true, touches: down, targetTouches: down, changedTouches: [finger] });
+        Object.defineProperty(event, 'timeStamp', { value: at });
+        target.dispatchEvent(event);
+        return event;
+      };
+      const longPress = TestBed.inject(MAT_TOOLTIP_DEFAULT_OPTIONS).touchLongPressShowDelay ?? 500;
+      const row = makeRow({ id: 'r1', type: 'income', fieldConfidence: { amount: 0.8, date: 0.8, type: 0.3 } });
+      render([row]);
+      const toggle = control('.type-toggle');
+      const flag = toggle.querySelector('.verify-flag') as HTMLElement;
+      expect(flag).withContext('precondition: the doubted type flags the toggle').not.toBeNull();
+
+      touch(flag, 'touchstart', 1000);
+      const tap = touch(flag, 'touchend', 1100);
+      touch(flag, 'touchstart', 3000);
+      const lift = touch(flag, 'touchend', 3000 + longPress);
+      fixture.detectChanges();
+
+      expect(tap.defaultPrevented).withContext('a quick tap on the flag presses the toggle it is part of').toBeFalse();
+      expect(lift.defaultPrevented).withContext("the long press's lift").toBeTrue();
+      expect(row.type).withContext('the type, as the scan read it').toBe('income');
+      expect(toggle.querySelector('.verify-flag')).withContext('the flag, still asking').not.toBeNull();
     });
   });
 
