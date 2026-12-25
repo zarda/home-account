@@ -23,6 +23,7 @@ import {
   UNRESOLVED_CATEGORY_CONFIDENCE,
 } from '../utils/categorization.utils';
 import { REVIEW_AMOUNT_CONFIDENCE } from '../utils/receipt-consolidation';
+import { MODEL_READ_GRADE } from '../utils/receipt-amount-grade.utils';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
@@ -220,6 +221,25 @@ describe('on-device receipt categories over the live catalog (smoke test)', () =
     });
   });
 
+  it('files a slip whose total stands in accounting parentheses, a space after its sign, on the income side of the live catalog, refusing the expense entry the model named', async () => {
+    visionMock.recognizeText.and.resolveTo({
+      ...ocrResult,
+      text: 'Harbour Supplies\n01/15/2026\nTotal ($ 120.50)',
+    });
+
+    const transaction = await scanAnswering(CUSTOM_NAME);
+    const categories = TestBed.inject(CategoryService).categories();
+
+    expect(transaction.type).toBe('income');
+    expect(transaction.fieldConfidence?.type).toBe(0.5);
+    expect(transaction.fieldConfidence!.type!).toBeLessThan(VERIFY_FIELD_THRESHOLD);
+    expect(transaction.suggestedCategoryId).toBe(CUSTOM_ID);
+    expect(gradeCategorySuggestion(transaction, transaction.type, categories)).toEqual({
+      suggestedCategoryId: fallbackCategoryFor('income'),
+      categoryConfidence: UNRESOLVED_CATEGORY_CONFIDENCE,
+    });
+  });
+
   it('flags a purchase the model read over a negative printed on another total, and keeps the category it named', async () => {
     visionMock.recognizeText.and.resolveTo({
       ...ocrResult,
@@ -284,6 +304,28 @@ describe('on-device receipt categories over the live catalog (smoke test)', () =
 
     expect(transaction.amount).toBe(120.5);
     expect(transaction.fieldConfidence).toEqual({ amount: REVIEW_AMOUNT_CONFIDENCE, date: 0.8 });
+  });
+
+  it('a model total a fraction of a yen off the total the text parser read comes back as the same total, at the grade of a model reading', async () => {
+    visionMock.recognizeText.and.resolveTo({
+      ...ocrResult,
+      text: 'Harbour Supplies\n01/15/2026\nTotal: ¥12,050',
+    });
+    appleMock.isModelAvailable.and.returnValue(true);
+    appleMock.parseReceiptText.and.resolveTo({
+      merchant: 'Harbour Supplies', date: '2026-01-15',
+      amount: 12050.4, currency: 'JPY', category: CUSTOM_NAME, details: '',
+    });
+
+    const transaction = (await service.processImage(imageFile())).transactions[0];
+
+    expect(transaction.amount).toBe(12050.4);
+    expect(transaction.currency).toBe('JPY');
+    expect(transaction.fieldConfidence)
+      .withContext('a total read as another one is graded REVIEW_AMOUNT_CONFIDENCE, under the bar')
+      .toEqual({ amount: MODEL_READ_GRADE, date: MODEL_READ_GRADE });
+    expect(MODEL_READ_GRADE).toBeGreaterThanOrEqual(VERIFY_FIELD_THRESHOLD);
+    expect(REVIEW_AMOUNT_CONFIDENCE).toBeLessThan(VERIFY_FIELD_THRESHOLD);
   });
 
   it('a receipt whose priced line prints a count larger than its price comes back with that price flagged', async () => {

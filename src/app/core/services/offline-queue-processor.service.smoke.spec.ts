@@ -24,12 +24,13 @@ import { ReceiptQuotaService } from './receipt-quota.service';
 import { AIPreferences, AIStrategyService } from './ai-strategy.service';
 import { PwaService } from './pwa.service';
 import { ProviderKeyService } from './provider-key.service';
-import { NotificationService } from './notification.service';
+import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from './notification.service';
 import { TranslationService } from './translation.service';
 import { AnalyticsService } from './analytics.service';
 import { CloudLLMProviderService } from './cloud-llm-provider.service';
 import { ParsedReceipt } from './llm-provider.interface';
 import { MODEL_INCOME_GRADE } from '../utils/receipt-extraction.utils';
+import { catalogTranslator } from './testing';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
@@ -503,6 +504,52 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
       .withContext('the single-photo reader\'s refund: income, its type graded for review, named for the expense side as a refund of groceries is')
       .toEqual(['income', 'other_income', 14.03]);
     expect(row && 'fieldConfidence' in row).toBeFalse();
+  }, 20000);
+
+  it('a drained refund\'s one notice says it landed and asks about its type, and the row is stored as income with no grades', async () => {
+    processor.ngOnDestroy();
+    queue.ngOnDestroy();
+    await configure({
+      strategy: 'real',
+      parsed: {
+        merchant: 'Smoke asked refund',
+        amount: 27.6,
+        type: 'income',
+        currency: 'USD',
+        date: new Date(2026, 5, 15),
+        suggestedCategory: 'food_groceries',
+        confidence: 0.85,
+        fieldConfidence: { amount: 0.9, date: 0.9, type: MODEL_INCOME_GRADE },
+      },
+    });
+    (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(
+      catalogTranslator('en', { strict: true }),
+    );
+    const notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+    const raised = (): number =>
+      notifications.info.calls.count() + notifications.success.calls.count() + notifications.error.calls.count();
+    const id = await queue.queueImage(receiptFile());
+
+    window.dispatchEvent(new CustomEvent('process-queued-image', { detail: { id } }));
+    await waitFor(async () => (await queue.getPendingImages()).length === 0 && raised() > 0);
+
+    expect(notifications.info)
+      .withContext('one info notice of two sentences, up for the second: the imported count, then the question the review card and the form ask')
+      .toHaveBeenCalledOnceWith(
+        '1 transaction imported. Double-check income or expense — the scan could not tell a purchase from a refund for certain',
+        { durationMs: NOTIFICATION_DURATION_MS.info + NOTICE_MS_PER_EXTRA_SENTENCE },
+      );
+    expect(raised()).withContext('and no other notice for the receipt').toBe(1);
+
+    const stored = await firestoreService.getCollection<{
+      description: string; amount: number; type: string; categoryId: string;
+    }>(`users/${uid}/transactions`);
+    const row = stored.find((t) => t.description === 'Smoke asked refund');
+    expect(row).toBeDefined();
+    expect(row && [row.type, row.categoryId, row.amount])
+      .withContext('written unreviewed, as income on the income catch-all')
+      .toEqual(['income', 'other_income', 27.6]);
+    expect(row && 'fieldConfidence' in row).withContext('the doubt is said, not stored').toBeFalse();
   }, 20000);
 
   it('drains a queued receipt whose engine doubted the date into a transaction dated at drain time', async () => {
