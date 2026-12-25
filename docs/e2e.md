@@ -1659,10 +1659,10 @@ Their reading of 2026-12-26, on the trees at `916c13ee` and `e03c3a32`,
 was taken with the window reported off screen for the whole of it
 ([In a hidden pane](#in-a-hidden-pane)); the reading in view is owed,
 and journey 223 is written to be read in view. Journeys 221 and 223 were
-read on both trees; the form of 223, and 224 and 225, were first read on
-the second. It met one defect that needed a change to the app, the add
-form's type flag opening its sentence where the form's scroll area clips
-it, which is fixed and under
+read on both trees; the form of 223 passed only on the second, and 224
+and 225 were first read there. It met one defect that needed a change to
+the app, the add form's type flag opening its sentence where the form's
+scroll area clips it, which is fixed and under
 [journey 223](#223-a-doubted-readings-sentence-by-keyboard).
 
 Journey 203 rests on the seed's invite to *Trip fund* for its step 8 and
@@ -3872,8 +3872,8 @@ here. Both are gitignored.
 | 218 | Upcoming Bills' first answer (emulators; the held and failed reads diagnostic-grade) | A named spinner and never *Nothing scheduled* until the first answer, with no bills line in the recap; the same after a hide and a show; the words at 320px in three languages; Budget Progress's own after a *Retry* | in-pane only |
 | 219 | Five small holds (emulators; the offline signal diagnostic-grade) | The refused household change in one sentence; *View* heard under a waiting *Undo*; the rows of date choices ending at their last one at 320 and 375; a goal card's date and the goal form's header at 320px and 1.3 | in-pane only |
 | 220 | The currency's code (emulators; the writes from the page diagnostic-grade) | The code shown only where the figure's own symbol does not tell, for four currencies in three languages, two text sizes and two widths, on the dashboard and Insights; the totals fitted again when the text size changes under them | in-pane only |
-| 221 | The refund print and the time, through the page's stand-in for the device (emulators; the recogniser and the model diagnostic-grade) | A euro refund slip's total in spaced parentheses read as income with its type flagged and its amount not, the sign after the figure or before it; a discount's total and a total printed again in the same print; a date read beside a time; each on a review card, the flag's sentence in three languages | in-pane only |
-| 222 | The device's text of the Japanese receipt, through the same stand-in (emulators; diagnostic-grade) | **Not run**: no parser rule landed for the text the device returns, so there was no card of one to read. The card that text gives, with no model and with a model answering either figure | none |
+| 221 | The refund print and the time, through the page's stand-in for the device (emulators; the recogniser and the model diagnostic-grade) | A euro refund slip's total in spaced parentheses read as income with its type flagged and its amount not, the sign after the figure or before it; a discount's total and a total printed again in the same print; a date read beside a time; read from the lane and on review cards, the flag's sentence in three languages | in-pane only |
+| 222 | The device's text of the Japanese receipt, through the same stand-in (emulators; diagnostic-grade) | **Not run**: no parser rule landed for the text the device returns, so there was no card of such a rule to read. The card that text gives, with no model and with a model answering either figure | none |
 | 223 | A doubted reading's sentence, by keyboard (emulators; the hand-off, the offer and the form's scan diagnostic-grade) | A hidden flag's sentence opened by real keys on the review's date, currency and type buttons and on the form's checked segment, closed by Escape with focus kept, and open after three scripted arrivals; its box at 320 by 568 and text size 1.3 in three languages; the form's sentence standing inside its scroll area | in-pane only |
 | 224 | A lost share says so (emulators; the stash row diagnostic-grade) | A cold load of the share worker's lost-share address beside an earlier share, five times: the notice said once, the share listed, both flags off the address; a load after it saying nothing | in-pane only |
 | 225 | The drained refund's notice (emulators; the provider, the queueing, the `online` event and the quota diagnostic-grade) | One info notice that says a queued refund landed and asks about its type, in three languages, up for every sentence it holds; a purchase's notice saying only that it landed; the rows stored with no grade | in-pane only |
@@ -25343,7 +25343,11 @@ or Apple's on-device model, so the page answers for both, as
 [journey 110](#110-the-shipped-parser-on-a-rendered-review-card-diagnostic-grade)
 does: its step 1 evaluation, made a function of the text, of a model's
 answer where a step gives one, and of whether the reading is handed on,
-on a child of the app's own `NativeReceiptService`. A reading handed on
+on a child of the app's own `NativeReceiptService`. A model's answer
+stands on that child's `appleIntelligence`, its `isModelAvailable`
+answering `true` and its `parseReceiptText` the answer: the merchant,
+the date `2026-01-15`, the amount, the currency, an empty `category`
+and `details` and, where the step names one, `kind`. A reading handed on
 goes through the camera's converter, duplicate check and hand-off, and
 is read on the review card after a reload, as
 [journey 79](#79-review-a-refunds-type-flag-and-the-category-that-follows-the-toggle)
@@ -25374,9 +25378,9 @@ here by a slash.
 4. **A discount in the same print.**
    `2026-01-15 / Shoes $59.99 / Discount ($ 10.00) / Total $49.99`.
    **Pass:** 49.99 USD, an expense, its amount graded 0.6 and its date
-   0.9, with no type grade; the card reads *-$49.99* under *Double-check
-   this amount — the scan could not read it for certain*, an expense with
-   no flag on its type.
+   0.9, with no type grade; the card reads *-$49.99*, its amount flagged
+   *Double-check this amount — the scan could not read it for certain*,
+   an expense with no flag on its type.
 5. **The total printed again.**
    `2026-01-15 / Summe 16,04 € / (16,04 €)`. **Pass:** 16.04 EUR, an
    expense, graded 0.8, 0.9 and, for its type, 0.3; the card reads
@@ -25410,11 +25414,7 @@ model are stand-ins, and no photo was read. The wizard held 134
 categories. The lane's ten answers were read in one evaluation, before
 any card; then five cards, one a reload, for steps 1, 4 and 5 and both
 texts of step 8. No card was imported, and the language was put back to
-English. Given the same texts outside the browser, the parser as it
-stands on `main` reads the totals of steps 1, 3 and 5 as debits graded
-0, which the lane files as expenses with no type grade, step 4's as
-59.99 at 0.8, and 15 October 2026 from both texts of step 8, at 0.5 and
-at 0.9.
+English.
 
 A second reading the same day, on the tree at `e03c3a32`, read the
 lane's ten answers and step 1's card, and found each as the first had,
@@ -25422,10 +25422,11 @@ figure for figure. The frame probe read 0, so this reading was not in
 view either. Step 2 and the cards of steps 4, 5 and 8 were not read
 again.
 
-Not read: a photo, and a device's own recogniser and model; the cards of
-steps 3, 6 and 7; the cards of steps 4, 5 and 8 in Japanese and
-Traditional Chinese; a phone's width; an import of any card; and the
-journey in view, which is owed and would add the flags as drawn.
+Not read: a photo, and a device's own recogniser and model; the same
+texts on a tree before the two rules; the cards of steps 3, 6 and 7; the
+cards of steps 4, 5 and 8 in Japanese and Traditional Chinese; a phone's
+width; an import of any card; and the journey in view, which is owed and
+would add the flags as drawn.
 
 **What stays in the specs, and why.** `receipt-text-parser.spec.ts`
 holds the parentheses read as a credit where the sign stands one space
@@ -25469,8 +25470,8 @@ read here. It runs on one condition: that a parser rule lands for the
 text the device returns, so that there is a card of that rule's to read.
 
 **Not run.** The condition was not met, and the journey keeps its
-number. What the device recognises from the receipt fell in no class a
-rule of this branch lands for: no parser rule was landed for it and no
+number. Neither parser rule of this branch reads 538 from the text the
+device returned for the receipt: no rule was landed for that text and no
 case pins a reading of 538 from it, so there is no card of this
 branch's for the journey to read. ADR 0287 holds the text as the device
 returned it, the lane that read it and what the parser reads from it,
@@ -25504,7 +25505,8 @@ three rows are handed over as
 step 1 hands its three: `e2e-223 doubted date`, written six days back
 with its date graded 0.5; `e2e-223 refund`, income with its type graded
 0.5; and `e2e-223 offer`, on which, after the conversion,
-`currencyFellBack` is set with a `currencySuggestion` of KRW. The form's
+`currencyFellBack` is set with the `currencySuggestion`
+`{ code: 'KRW', country: 'KR', reason: 'receipt' }`. The form's
 receipt strip is not rendered on this venue, as journey 79's step 7
 says, so the scan is answered on the form's own instance: its
 `strategyService` a child whose `processReceipt` answers a refund,
@@ -25576,14 +25578,14 @@ nor step 9.
 11. **The form.** On `/transactions`, **Add Transaction** from the add
     button's menu; the scan answered; focus put on the dialog's *Close*,
     and **Tab**. **Pass:** Income is checked and flagged; focus is on
-    the checked segment, matching `:focus-visible`; a second later its
-    sentence, step 6's, is open under the toggle, and nothing has closed
-    it; the segment is named by the sentence and then *Income*, with no
-    `aria-describedby`. **Escape**. **Pass:** the sentence closes, focus
-    stays and the form stays open. **Tab** away and **Shift+Tab** back.
-    **Pass:** open again. **ArrowLeft**. **Pass:** Expense is checked,
-    the flag and the sentence are gone, the segment is named *Expense*,
-    and focus is on it.
+    the checked segment; a second later its sentence, step 6's, is open
+    under the toggle, and nothing has closed it; the segment is named by
+    the sentence and then *Income*, with no `aria-describedby`.
+    **Escape**. **Pass:** the sentence closes, focus stays and the form
+    stays open. **Tab** away and **Shift+Tab** back. **Pass:** open
+    again. **ArrowLeft**. **Pass:** Expense is checked, the flag and the
+    sentence are gone, the segment is named *Expense*, and focus is on
+    it.
 12. **From the form's foot.** Scan again, send the form's scroll area to
     its foot, put focus on *Amount* without scrolling, and
     **Shift+Tab**. **Pass:** the scroll area is back at its top and, a
@@ -25594,11 +25596,12 @@ The run of 2026-12-26, on the tree at `916c13ee`, read steps 1 to 8 and
 screen for the whole run, so this journey, written to be read in view,
 was not read in view, and that reading is owed. Every reading is a state
 reading, flushed by hand. Every key was a real key press through the
-pane: Tab, Shift+Tab, Escape, Enter, Space, ArrowLeft, Page Down and
-Page Up. *Process with AI* was a real click and *Continue* a dispatched
-one; the rows, the offer and the scan are stand-ins. In step 1 the
-sentence's box read 200 by 56 at [410, 503, 610, 559], its left, top,
-right and bottom, over the button at [492, 555, 572, 595]. In step 2,
+pane: Tab, Shift+Tab, Escape, Enter, Space, Page Down and Page Up, and
+ArrowLeft on the later tree. *Process with AI* was a real click and
+*Continue* a dispatched one; the rows, the offer and the scan are
+stand-ins. In step 1 the sentence's box read 200 by 56 at
+[410, 503, 610, 559], its left, top, right and bottom, over the button
+at [492, 555, 572, 595]. In step 2,
 after Escape, the directive answered `false` and the tooltip carried its
 hide class, and the key reached `body` already `defaultPrevented`. A
 first reading of that step counted the tooltip's element, still in the
@@ -25653,7 +25656,7 @@ tooltip visible. The flag asked for the place above: the overlay's top
 read 113, the form's scroll area, `mat-dialog-content`, stood from 111
 to 657, and the toggle group from 135 to 185. Tab away and Shift+Tab
 back did leave the sentence open, at [497, 80, 657, 138], over the
-dialog's title and outside the scroll area. Material closes an open
+dialog's title, its top above the scroll area's. Material closes an open
 tooltip that its scroll container clips, so the sentence opened above
 the toggle was clipped, and on the first arrival by keyboard it shut
 itself as it opened. *fix(transactions): the
@@ -25836,7 +25839,8 @@ until the journey ends.
 
 1. **Armed.** Arm on a full load of `/import/file`, and arm the notice
    log. **Pass:** the arm's own pass; the queue holds nothing;
-   *Auto-sync* is on; the app is online.
+   *Auto-sync* is on, the preferences' `autoSync` `true`; and the app
+   is online, by `PwaService`'s `isOnline()`.
 2. **A refund.** Push a refund's answer, `e2e-225 refund desk`, 9.99,
    `type: 'income'`; queue the PNG; dispatch `online`. **Pass:** before
    the event the entry is `pending` and nothing has been said; after it
@@ -25858,7 +25862,9 @@ until the journey ends.
    leaves Alex two receipt images under the free limit, steps 2 and 3
    take them, and from then on a drained photo does not attach.
 5. **The same with the photo let through.** Replace the receipt quota's
-   `canAddImages` in the page by one that answers `true`, drain
+   `canAddImages` in the page by one that answers `true`, on the root
+   `ReceiptQuotaService`, which the wizard reaches as its
+   `importService.transactionService.receiptQuota`; drain
    `e2e-225 ja refund whole`, 7.78, in Japanese and
    `e2e-225 tc refund whole`, 8.89, in Traditional Chinese, and take the
    replacement off. **Pass:** each notice as in step 4 with no skipped
