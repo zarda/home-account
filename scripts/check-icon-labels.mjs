@@ -1211,8 +1211,11 @@ const NAMED = /role\s*=\s*"img"|aria-label/;
 
 /**
  * A literal `aria-hidden="…"` attribute — the only thing MatIcon's
- * constructor reads. The lookbehind rejects the bound forms, whose names end
- * in `.` or `[`: `[attr.aria-hidden]=` and `[aria-hidden]=`.
+ * constructor reads. The lookbehind refuses a match that begins inside a
+ * longer attribute name, one that only ends in `aria-hidden`:
+ * `data-aria-hidden="…"` and the unbracketed `attr.aria-hidden="…"`. The
+ * bracketed bound forms, `[attr.aria-hidden]=` and `[aria-hidden]=`, are no
+ * match without it, for the `]` before their `=`.
  */
 const LITERAL_HIDDEN = /(?<![\w.[-])aria-hidden\s*=\s*"/;
 
@@ -4453,8 +4456,13 @@ export function scanFocusableSpinners(source) {
 /**
  * A literal `aria-hidden="true"` on an icon, its value in either quote, the
  * fourteenth rule's own: LITERAL_HIDDEN takes `"false"` too, and a named,
- * un-hidden icon is the fifth rule's. The lookbehind rejects the bound
- * spellings, as LITERAL_HIDDEN's does.
+ * un-hidden icon is the fifth rule's. The lookbehind is LITERAL_HIDDEN's: it
+ * refuses a match that begins inside a longer attribute name, one that only
+ * ends in `aria-hidden` and is another attribute. That is a name running on
+ * from a letter, a digit, `-`, `.` or `[`: `data-aria-hidden="true"`, and
+ * the unbracketed `attr.aria-hidden="true"`. The bracketed bound spellings,
+ * `[aria-hidden]="true"` and `[attr.aria-hidden]="true"`, are already no
+ * match for the `]` before their `=`.
  */
 const FLAG_HIDDEN = /(?<![\w.[-])aria-hidden\s*=\s*(["'])true\1/;
 
@@ -11159,6 +11167,14 @@ function selfTest() {
     'a bound aria-hidden is not read, a limit',
     flagHits('<button><mat-icon [matTooltip]="t()" [attr.aria-hidden]="true">a</mat-icon></button>'),
     []
+  );
+  check(
+    'an attribute whose name only ends in aria-hidden is not the literal one: a data- attribute, and an unbracketed attr. spelling',
+    [
+      flagHits('<button><mat-icon [matTooltip]="t()" data-aria-hidden="true">a</mat-icon></button>'),
+      flagHits('<button><mat-icon [matTooltip]="t()" attr.aria-hidden="true">a</mat-icon></button>'),
+    ],
+    [[], []]
   );
   check(
     'a literal aria-hidden in single quotes is read as one in double quotes is',
