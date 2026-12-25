@@ -935,6 +935,7 @@ describe('OfflineQueueProcessorService', () => {
     const IMPORTED_ONE = '1 transaction imported';
     const QUESTION = 'Double-check income or expense — the scan could not tell a purchase from a refund for certain';
     const TWO_SENTENCES = { durationMs: NOTIFICATION_DURATION_MS.info + NOTICE_MS_PER_EXTRA_SENTENCE };
+    const THREE_SENTENCES = { durationMs: NOTIFICATION_DURATION_MS.info + 2 * NOTICE_MS_PER_EXTRA_SENTENCE };
 
     function doubtedRefund(overrides: Partial<ProcessedTransaction> = {}): ProcessedTransaction {
       return extracted({
@@ -965,9 +966,9 @@ describe('OfflineQueueProcessorService', () => {
       expect('fieldConfidence' in transactions.addTransaction.calls.mostRecent().args[0]).toBeFalse();
     });
 
-    for (const [locale, words] of [
-      ['ja', '1件の取引をインポートしました。収入か支出かを確認してください。スキャンでは購入か返金か確定できませんでした'],
-      ['tc', '已匯入 1 筆交易。請再確認是收入還是支出，掃描無法確定這是消費還是退款'],
+    for (const [locale, words, stays] of [
+      ['ja', '1件の取引をインポートしました。収入か支出かを確認してください。スキャンでは購入か返金か確定できませんでした', THREE_SENTENCES],
+      ['tc', '已匯入 1 筆交易。請再確認是收入還是支出，掃描無法確定這是消費還是退款', TWO_SENTENCES],
     ] as const) {
       it(`joins the two sentences with the language's own stop in ${locale}`, async () => {
         translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
@@ -976,7 +977,7 @@ describe('OfflineQueueProcessorService', () => {
         dispatchImage('img_31');
         await waitFor(() => noticeCount() > 0);
 
-        expect(notifications.info).toHaveBeenCalledOnceWith(words, TWO_SENTENCES);
+        expect(notifications.info).toHaveBeenCalledOnceWith(words, stays);
       });
     }
 

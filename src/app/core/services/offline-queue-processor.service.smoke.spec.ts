@@ -176,6 +176,11 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
    *
    * `strategy: 'real'` puts the real AIStrategyService in place of the stub,
    * over a cloud provider answering `parsed`, and holds its providers up.
+   *
+   * The translator answers each key with the key, as the real service does
+   * before a catalog loads. The drain counts the sentences of the notice it
+   * raises for a doubted type, so a translator that answers nothing would
+   * fail the drain itself, and the receipt would stay queued.
    */
   async function configure(options: { strategy?: 'real'; parsed?: ParsedReceipt } = {}): Promise<void> {
     const pwa = jasmine.createSpyObj('PwaService', ['isOnline']);
@@ -185,6 +190,8 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
       userId: signedInAs,
       currentUser: () => ({ id: signedInAs(), preferences: { baseCurrency: 'USD' } }),
     };
+    const translation = jasmine.createSpyObj<TranslationService>('TranslationService', ['t']);
+    translation.t.and.callFake((key: string) => key);
 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -215,7 +222,7 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
           ? { provide: CloudLLMProviderService, useValue: cloudProvider(options.parsed) }
           : { provide: AIStrategyService, useValue: ai },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
-        { provide: TranslationService, useValue: jasmine.createSpyObj('TranslationService', ['t']) },
+        { provide: TranslationService, useValue: translation },
         { provide: AnalyticsService, useValue: jasmine.createSpyObj('AnalyticsService', ['trackReceiptImport']) },
       ],
     });

@@ -444,6 +444,33 @@ export function joinSentences(
 }
 
 /**
+ * Where a sentence ends: at a full-width stop wherever it stands, since
+ * Japanese and Chinese put no space after one, and at a Latin stop only
+ * before whitespace or the end, so the dots inside a figure or a dotted
+ * name end nothing.
+ */
+const SENTENCE_END = /[。！？]|[.!?](?=\s|$)/;
+
+/**
+ * How many sentences a text holds, a last one without a stop included.
+ *
+ * A notice that joins its parts with `joinSentences` stays up for what this
+ * counts in the joined text, the tone's own duration and
+ * `NOTICE_MS_PER_EXTRA_SENTENCE` more for each sentence past the first
+ * (core/services/notification.service.ts). The parts are not counted
+ * instead, since one catalog entry can hold two sentences in one language
+ * and one in another: `import.verifyType` is two in ja and one in en and tc,
+ * and `import.importPhotosFailed` two in en and ja and one in tc. The
+ * callers:
+ * - the import wizard's notice for a confirm round;
+ * - the offline queue's notice for a drained receipt whose type its reader
+ *   doubted.
+ */
+export function countSentences(text: string): number {
+  return text.split(SENTENCE_END).filter(sentence => !!sentence.trim()).length;
+}
+
+/**
  * A line that promises a queued receipt is processed once the device is back
  * online, as it stands for a reader with Auto-sync on. With it off a
  * reconnect drains nothing, so the line is followed by the sentence that says

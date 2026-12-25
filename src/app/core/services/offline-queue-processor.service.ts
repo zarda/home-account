@@ -14,7 +14,7 @@ import { ReceiptAttemptService } from './receipt-attempt.service';
 import { CategoryService } from './category.service';
 import { ProcessedTransaction } from './ai-types';
 import { imageMetadataOf, resolveImportDate, toCreateTransactionDTO } from '../utils/import-dto.utils';
-import { countTypeAnswers, joinSentences } from '../utils/import-review.utils';
+import { countSentences, countTypeAnswers, joinSentences } from '../utils/import-review.utils';
 import { planReceiptAttachments } from '../utils/receipt-attachment.utils';
 import { gradeCategorySuggestion } from '../utils/categorization.utils';
 import { baseCurrencyOf, ImagePositionMetadata } from '../../models';
@@ -85,8 +85,11 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * the form use for the same doubt (`import.verifyType`). Nobody was asked
    * before the row was written, so this is the one place the question can
    * be put. The notice is then an info one, since it wants something of its
-   * reader, and it stays up `NOTICE_MS_PER_EXTRA_SENTENCE` longer for the
-   * second sentence. It names no row and carries nothing to press; several
+   * reader, and it stays up `NOTICE_MS_PER_EXTRA_SENTENCE` longer for each
+   * sentence past its first, counted in the joined text as the import
+   * wizard counts its round notice (`countSentences`): the question is one
+   * sentence in en and tc and two in ja, so the notice holds two sentences
+   * or three. It names no row and carries nothing to press; several
    * receipts drained together each raise their own notice and each replaces
    * the one before, so a question can be gone before it is read.
    */
@@ -132,8 +135,10 @@ export class OfflineQueueProcessorService implements OnDestroy {
           ? t('settings.transactionsImportedPartial', { count: landed, skipped })
           : t('settings.transactionsImported', { count: landed });
         if (typesFlagged > 0) {
-          this.notifications.info(joinSentences(t, imported, t('import.verifyType')), {
-            durationMs: NOTIFICATION_DURATION_MS.info + NOTICE_MS_PER_EXTRA_SENTENCE,
+          const message = joinSentences(t, imported, t('import.verifyType'));
+          this.notifications.info(message, {
+            durationMs:
+              NOTIFICATION_DURATION_MS.info + Math.max(0, countSentences(message) - 1) * NOTICE_MS_PER_EXTRA_SENTENCE,
           });
         } else if (skipped > 0) {
           this.notifications.info(imported);

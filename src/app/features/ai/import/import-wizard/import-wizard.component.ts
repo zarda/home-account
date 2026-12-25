@@ -59,6 +59,7 @@ import { errorCode } from '../../../../core/utils/firebase-error.utils';
 import {
   ReviewNotices,
   aiFailureLine,
+  countSentences,
   importFailureKey,
   joinSentences,
   needsDateAnswer,
@@ -68,19 +69,6 @@ import {
   sumByCurrency,
   wholeImportFailureKey,
 } from '../../../../core/utils/import-review.utils';
-
-/**
- * Where a sentence ends: at a full-width stop wherever it stands, since
- * Japanese and Chinese put no space after one, and at a Latin stop only
- * before whitespace or the end, so the dots inside a figure or a dotted
- * name end nothing.
- */
-const SENTENCE_END = /[。！？]|[.!?](?=\s|$)/;
-
-/** How many sentences a text holds, a last one without a stop included. */
-function countSentences(text: string): number {
-  return text.split(SENTENCE_END).filter(sentence => !!sentence.trim()).length;
-}
 
 /** What a door puts in its navigation's state when it hands a review over. */
 interface HandOffState {

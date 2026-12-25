@@ -51,7 +51,10 @@ export const NOTIFICATION_DURATION_MS: Readonly<Record<NotificationTone, number>
  * tone's own duration is sized for one: the import wizard's notice for a
  * confirm round, the camera's for a queued capture while Auto-sync is off,
  * and the offline queue's for a drained receipt whose type its reader
- * doubted.
+ * doubted. The wizard and the queue count the sentences in the text they
+ * raise (`countSentences`, core/utils/import-review.utils.ts), since one
+ * catalog entry can hold two; the camera's notice is two sentences in every
+ * language and adds this once.
  */
 export const NOTICE_MS_PER_EXTRA_SENTENCE = 2000;
 
