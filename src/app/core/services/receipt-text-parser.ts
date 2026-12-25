@@ -253,7 +253,8 @@ const negativeBefore = (sign: string) =>
  * and the figure on either side, glued to the figure or one white-space
  * character from it ((€16,04), (€ 16,04), (16,04€), (16,04 €)). One character
  * of any kind (a space, a tab, a no-break, thin, narrow or ideographic space),
- * never a line break: a figure is read on its own line. It is the allowance a
+ * never a line feed: the text is cut into lines on it, so a figure and a sign
+ * on two lines are never read together. It is the allowance a
  * sign has after a minus or a triangle (`negativeBefore`) and where it touches
  * a figure (`MARK_BEFORE_FIGURE`, `MARK_AFTER_FIGURE`), and it is how a euro
  * slip prints a refund, which a device hands back with that one space kept.

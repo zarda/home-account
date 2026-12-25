@@ -2,7 +2,8 @@ import { parseReceiptOcrText } from './receipt-text-parser';
 
 /**
  * The receipt battery ADR 0185 scored its copy and restatement rules on, with
- * the counterexamples ADR 0185 and ADR 0186 found, and every reading recorded:
+ * the counterexamples ADR 0185 and ADR 0186 found and the rows ADR 0286 added,
+ * and every reading recorded:
  * the amount, its grade, the rule that demoted it where one did, the direction
  * and its grade. Each text is read twice: joined, as Vision hands a line back,
  * and split, where every line that is not an ISO date line becomes its label
@@ -310,7 +311,8 @@ const ADR_0186: readonly Row[] = [
  * printed again, a regular price and a tax, with the euro refund slip as the
  * device printed it (C194), and the prints the rule leaves: the receipt's code
  * inside, a space against a parenthesis, a figure grouped with a plain space,
- * and a round refund total over unmarked items. C196 is a time with seconds
+ * and a round refund total, a labelled aside, over items that print no minus
+ * (C193). C196 is a time with seconds
  * printed before the date on the total's line: a colon parts no date, and no
  * part of the time is counted against the total.
  */
@@ -410,7 +412,7 @@ function silentStrictly(rows: readonly Row[], layout: Layout): string[] {
   });
 }
 
-describe('the receipt battery (ADR 0185, ADR 0186)', () => {
+describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286)', () => {
   beforeEach(() => {
     jasmine.clock().install();
     jasmine.clock().mockDate(new Date(2026, 9, 30, 12));
