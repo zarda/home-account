@@ -427,6 +427,9 @@ export function fieldDoubtSentence(
  *   that did not attach travel in one snackbar, joined one after another,
  *   because a second snackbar replaces the first before it can be read;
  * - the import area's alert, one sentence for each file it refuses;
+ * - the offline queue's notice for a drained receipt, visible text as well
+ *   as an announcement: how many transactions it produced, then the type
+ *   question when the reader doubted the type of a row that landed;
  * - `queuedReceiptLine` below, for the lines that say a receipt is queued.
  */
 export function joinSentences(
