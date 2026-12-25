@@ -310,7 +310,9 @@ const ADR_0186: readonly Row[] = [
  * printed again, a regular price and a tax, with the euro refund slip as the
  * device printed it (C194), and the prints the rule leaves: the receipt's code
  * inside, a space against a parenthesis, a figure grouped with a plain space,
- * and a round refund total over unmarked items.
+ * and a round refund total over unmarked items. C196 is a time with seconds
+ * printed before the date on the total's line: a colon parts no date, and no
+ * part of the time is counted against the total.
  */
 const ADR_0286: readonly Row[] = [
   ['C181', 'REFUND\nMilk -7,02 €\nBread -9,02 €\nTotal (16,04 €)', 'refund', 16.04, '16.04 0.8 credit 0.5', '='],
@@ -328,6 +330,7 @@ const ADR_0286: readonly Row[] = [
   ['C193', 'REFUND\nLatte ¥3,183\nBento ¥4,887\n(Refund -¥8,070)', 'refund', 8070, '4887 0.6 tender debit 0', '='],
   ['C194', 'HARBOUR SUPPLIES\n2026-09-28 14:32\nREFUND\nMooring rope 10m\nSubtotal\nTax 7%\nTOTAL\nReturned to card ending 4242\n(14,99 €)\n(14,99 €)\n(1,05 €)\n(16,04 €)', 'refund', 16.04, '16.04 0.8 credit 0.5', '='],
   ['C195', 'Shop\nItem 139,90 €\nDiscount (69,95 €)\nTotal 69,95 €', 'purchase', 69.95, '69.95 0.6 discount debit 0.3', '='],
+  ['C196', 'Shop\n10:15:26 01/15/2026 Total $5.00', 'purchase', 5, '5 0.8 debit 0', '='],
 ];
 
 /** Every line that is not an ISO date line becomes its label and its last figure. */

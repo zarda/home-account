@@ -463,6 +463,57 @@ describe('parseReceiptOcrText', () => {
             );
         }
       });
+
+      it('reads the largest part of a time with seconds as the amount on a receipt with no currency mark, the cost', () => {
+        const cases: [text: string, amount: number][] = [
+          ['Shop\n10:15:26\nTotal 5', 26],
+          ['Shop\n10:15:05\nTea 2\nTotal 2', 15],
+        ];
+        for (const [text, amount] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.3 }));
+        }
+      });
+
+      it("asks a refund as a purchase where a part of the time with seconds on its total's line equals a whole-number total, the cost", () => {
+        const cases: [text: string, amount: number][] = [
+          ['REFUND\n09:14:05 TOTAL -$9.00', 9],
+          ['REFUND\n10:14:26 TOTAL -$14.00', 14],
+          ['REFUND\nTOTAL -$14.00 10:14:26', 14],
+          ['REFUND\n10:14:26 TOTAL ($14.00)', 14],
+        ];
+        for (const [text, amount] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(
+              jasmine.objectContaining({ amount, amountConfidence: 0.8, direction: 'debit', directionConfidence: 0.3 }),
+            );
+        }
+        for (const text of ['REFUND\n10:15:26 TOTAL -$14.00', 'REFUND\n10:14:26\nTOTAL -$14.00']) {
+          expect(parseReceiptOcrText(text))
+            .withContext(`${text}: no part of the time on the total's line equals the total`)
+            .toEqual(
+              jasmine.objectContaining({ amount: 14, amountConfidence: 0.8, direction: 'credit', directionConfidence: 0.5 }),
+            );
+        }
+      });
+
+      it('keeps no part of a time written with fullwidth colons out of the amount hunt, the known gap', () => {
+        expect(parseReceiptOcrText('店\n10：15：26')).toEqual(jasmine.objectContaining({ amount: 26, amountConfidence: 0.3 }));
+        const cases: [text: string, amount: number][] = [
+          ['Shop\n10：15：26 Total $5.00', 5],
+          ['店\n10：15：26 合計 ¥20', 20],
+        ];
+        for (const [text, amount] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(`${text}: a part larger than the total is read as a count that might have been it`)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.6, amountDemotion: 'count' }));
+        }
+        const plain = parseReceiptOcrText('Shop\n10:15:26 Total $5.00');
+        expect(plain).toEqual(jasmine.objectContaining({ amount: 5, amountConfidence: 0.8 }));
+        expect(plain.amountDemotion).toBeUndefined();
+      });
     });
   });
 
@@ -765,6 +816,58 @@ describe('parseReceiptOcrText', () => {
 
       it('reads a date wherever one to three marks or spaces part three short numbers, the known gap', () => {
         expect(parseReceiptOcrText('Shop\nItem 2 5 10\nTotal 10').dateConfidence).toBe(0.3);
+      });
+
+      it('reads the date printed after a time with seconds', () => {
+        const cases: [text: string, amount: number][] = [
+          ['Shop\n10:15:26 01/15/2026\nTotal $5', 5],
+          ['Shop\n1:15:26 PM 1/15/2026\nTotal $5', 5],
+          ['Shop\nTime 10:15:26\nDate 15.01.2026\nTotal 5,00 €', 5],
+          ['Harbour Supplies\n10:15:26 01/15/2026\nTotal: $12.50', 12.5],
+        ];
+        for (const [text, amount] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.8, dateConfidence: 0.9 }));
+          expect(dated(text)).withContext(text).toEqual([2026, 1, 15]);
+        }
+      });
+
+      it('reads the date printed before a time of hours and minutes, and of seconds', () => {
+        const cases: [text: string, date: number[]][] = [
+          ['Shop\n01/15/2026 10:15\nTotal $5', [2026, 1, 15]],
+          ['Shop\n01/15/2026 10:15:26\nTotal $5', [2026, 1, 15]],
+          ['Shop\n15/01/2026 10:15\nTotal $5', [2026, 1, 15]],
+          ['Shop\n30/10/2026 10:15:26\nTotal $5', [2026, 10, 30]],
+          ['Shop\n15.01.2026 09:05\nTotal 5,00 €', [2026, 1, 15]],
+        ];
+        for (const [text, date] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount: 5, amountConfidence: 0.8, dateConfidence: 0.9 }));
+          expect(dated(text)).withContext(text).toEqual(date);
+        }
+      });
+
+      it('reads the date printed after a time written with fullwidth colons', () => {
+        for (const text of ['店\n10：15：26 01/15/2026', '店\n10：15：26 2026/01/15']) {
+          expect(parseReceiptOcrText(text).dateConfidence).withContext(text).toBe(0.9);
+          expect(dated(text)).withContext(text).toEqual([2026, 1, 15]);
+        }
+      });
+
+      it('reads no date out of a time printed alone', () => {
+        for (const text of ['Shop\n10:15:26\nTotal $5', 'Shop\nTime 10:15:26\nTotal $5', '店\n10：15：26']) {
+          expect(parseReceiptOcrText(text).dateConfidence).withContext(text).toBe(0);
+        }
+      });
+
+      it('reads no date whose only marks are colons, the known gap', () => {
+        for (const text of ['Shop\n2026:01:15\nTotal $5', 'Shop\n15:01:2026\nTotal $5']) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount: 5, amountConfidence: 0.8, dateConfidence: 0 }));
+        }
       });
 
       it("starts no date inside a price's cents, nor at a price its sign is glued to", () => {
