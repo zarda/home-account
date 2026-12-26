@@ -2257,9 +2257,9 @@ leaves. The tooltip stays on the icon
   scrolled and focus comes back up to the toggle. That it can shut itself
   there too is read from Material's code, and was not seen.
 
-Pinned in `open-flag-tooltip.directive.spec.ts`, 25 cases on a button, a
+Pinned in `open-flag-tooltip.directive.spec.ts`, 26 cases on a button, a
 button toggle and a control that holds two buttons, twelve for the keyboard
-and thirteen for a finger held on the flag, and at the sites:
+and fourteen for a finger held on the flag, and at the sites:
 
 - `transaction-preview-table.component.spec.ts`, under *a hidden flag's
   sentence, opened by the control that holds it*, holds the card's three
@@ -4646,7 +4646,7 @@ so 11 are left, four of them drag states.
   to rest*;
   [ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md)).
 - A hidden flag's sentence: `open-flag-tooltip.directive.spec.ts` holds the
-  directive, 25 cases: opened by a focus that draws an indicator and by no
+  directive, 26 cases: opened by a focus that draws an indicator and by no
   other, closed by Escape and as focus leaves, a flag that arrives or leaves
   under a resting focus, the control's name and its missing description, axe
   with the sentence open, and the lift of a long press on the flag, whose

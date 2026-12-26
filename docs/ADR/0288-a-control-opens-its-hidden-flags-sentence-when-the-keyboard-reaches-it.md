@@ -310,7 +310,7 @@ each:
 
 ### Where it is held
 
-- **The directive**, in `open-flag-tooltip.directive.spec.ts`, 25 cases
+- **The directive**, in `open-flag-tooltip.directive.spec.ts`, 26 cases
   on hosts under `OnPush`, each with its flag in an `@if` arm and a bound
   message. On a button: *opens the flag's sentence when a focus that draws
   an indicator reaches the control*; *stays shut for a focus that draws no
@@ -327,7 +327,7 @@ each:
   the sentence open while focus moves from one element inside the control
   to the other, and closes it when focus leaves the control*.
 - **The long press**, in the same file, under *under a finger held on the
-  flag*, thirteen cases. On a button, among them: *prevents the default of
+  flag*, fourteen cases. On a button, among them: *prevents the default of
   the lift that ends a press held until MatTooltip opened the sentence:
   the browser sends no click after such a lift, so the press that read the
   flag does not press its control*, the one case that waits real time, on
@@ -459,6 +459,18 @@ specs together 905, with no failure.
 *above*, the new case failed alone of the form spec's 389, on two
 expectations: the sentence's top edge stood at 299 against a scroll area
 starting at 313.
+
+**The guarded lines, broken one at a time.** On the finished tree nine
+lines of the directive, its attribute at each of the five sites and the
+form's place were each broken alone, and the directive's, the card's and
+the form's specs run against each: fourteen of the fifteen went red. The
+one that did not was the touch's start, counted wherever in the control
+it landed and not on the flag alone. A lift names the element its touch
+began on, so no browser tells the two apart, and the line is the
+directive's own care. It gained a case, *does not carry a press that
+began elsewhere in the control over to a lift on the flag*, which fails
+with the line broken. With it the directive's spec holds 26 cases and the
+four specs together 906.
 
 **The two places, measured on the real template in the unit lane.** The
 form with one or three queued pictures, 500 or 320px wide, its scroll area
