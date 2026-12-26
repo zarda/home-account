@@ -274,6 +274,11 @@ async function resolveTierLimits(): Promise<TierLimits> {
  * limit, and the document is removed only once such an account has nothing
  * left: an erased account whose receipts have been swept.
  *
+ * The limits are resolved before the listing. Whenever their cache has
+ * lapsed that is a call to another service, and anything slow between the
+ * listing and the write is time in which the listing goes stale; with the
+ * limits in hand, only the profile's read stands between the two.
+ *
  * Failures log and never rethrow, for the same reason onFeedbackCreated's do:
  * a retry storm against a broken dependency would rewrite nothing the next
  * object event will not rewrite anyway, and the quota's failure mode without
@@ -287,6 +292,7 @@ async function recountReceiptQuota(objectName: string | undefined): Promise<void
 
   try {
     const firestore = getFirestore();
+    const limits = await resolveTierLimits();
 
     const [files] = await getStorage()
       .bucket(RECEIPT_BUCKET)
@@ -295,7 +301,7 @@ async function recountReceiptQuota(objectName: string | undefined): Promise<void
     const user = await firestore.doc(`users/${userId}`).get();
     const quota = firestore.doc(`users/${userId}/quota/receiptImages`);
 
-    const next = quotaAfterRecount(user, files.length, await resolveTierLimits());
+    const next = quotaAfterRecount(user, files.length, limits);
 
     if (!next) {
       await quota.delete();
@@ -323,7 +329,10 @@ async function recountReceiptQuota(objectName: string | undefined): Promise<void
  *
  * That is one worker for each trigger, two in all. A recount set off by an
  * upload and one set off by a delete can still cross, and the older figure
- * then stands until the account's next object event.
+ * then stands until the account's next object event: a count too high, a
+ * count too low, or, where an account with no profile deletes its last
+ * object as it uploads another and the removal lands last, no document at
+ * all.
  */
 export const onReceiptImageFinalized = onObjectFinalized(
   { bucket: RECEIPT_BUCKET, region: RECEIPT_BUCKET_REGION, concurrency: 1 },
