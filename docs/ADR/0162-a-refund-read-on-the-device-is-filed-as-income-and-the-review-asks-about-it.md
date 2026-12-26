@@ -2,8 +2,10 @@
 
 **Status:** Accepted, implemented; amended by
 [0185](0185-a-refund-is-asked-about-at-every-door-and-a-category-follows-its-rows-side-there-and-back.md)
-and
+,
 [0186](0186-a-date-stops-at-a-currency-sign-and-a-line-break-a-total-read-past-an-aside-or-under-a-count-is-flagged-and-a-shared-file-lands-in-the-upload-area.md)
+and
+[0286](0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md)
 · **Date:** 2026-10-02 · **Issues:** #464
 
 Reference documentation lives in [../receipt-import.md](../receipt-import.md)
@@ -59,6 +61,13 @@ read it for certain* (`import.verifyAmountOnDevice`, and
 `import.verifyDateOnDevice` for the date in the form). On the card a
 doubted device date keeps the assumed-date wording. A cloud reader's flags
 still quote the percentage its model reported.
+
+**Amended by
+[0286](0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md).**
+The rule below stands: accounting parentheses count around a figure and its
+sign alone. The sign may now stand one white-space character from the figure,
+on either side of it, so `(16,04 €)` and `(€ 16,04)` are a credit at 0.5 where
+they read as a purchase with no type grade.
 
 ## Context
 

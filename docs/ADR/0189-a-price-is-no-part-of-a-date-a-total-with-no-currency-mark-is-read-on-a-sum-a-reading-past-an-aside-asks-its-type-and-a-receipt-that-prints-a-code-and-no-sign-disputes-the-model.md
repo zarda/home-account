@@ -456,6 +456,11 @@ Silent, pinned, and unchanged by this record:
   that has been (`26.10.15` reads 26 October 2015, at 0.5, under the bar).
 - A time printed before the date on its line (`10:15:26 01/15/2026`), which
   is read as the date.
+  *Closed by
+  [0286](0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md):
+  a colon parts no date, so a time is none, and the date printed after it is
+  read at 0.9. A date whose own marks are colons (`2026:01:15`) is given up
+  for it.*
 - A total printed as a bare whole number beside signed lines (C92).
 - A regular price printed with no parenthesis (C37), and a word that is also
   a currency code glued to its sign (`(ALL$15.00)`).
@@ -464,6 +469,15 @@ Silent, pinned, and unchanged by this record:
   print no label: accounting parentheses around a figure with its sign
   spaced after it, `(16,04 €)`, which are read as neither a credit nor an
   aside.
+  *Narrowed by
+  [0286](0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md):
+  accounting parentheses whose sign stands one space from the figure are read
+  as a credit at 0.5, and the class reads 16 silently where it read 233. A
+  labelled aside is still asked about, not read as a refund. The 16 print no
+  spaced sign: each is a refund whose round total loses to an item printed
+  with no minus under the cash-tendered rule, seven with the total negative
+  inside labelled parentheses (C193) and nine with it in glued accounting
+  parentheses.*
 - The nine and eleven receipts of the sets named under The score, and the
   split-layout shapes they belong to.
 
