@@ -196,7 +196,9 @@ export function gradeNeedsVerification(grade: number | undefined): boolean {
  * total disagrees wildly with the item sum). Sits under VERIFY_FIELD_THRESHOLD
  * (0.7) so the preview table's needs-verify chip fires; deliberately not
  * written to the row's `confidence`, which gates engine fallback at 0.4.
- * `receipt-consolidation.ts` exports it too, the path its callers take.
+ * Also the grade of an on-device total the text parser disputes
+ * (`disputedAmountGrade` in `receipt-amount-grade.utils.ts`).
+ * `receipt-consolidation.ts` exports it too, the path the specs take.
  */
 export const REVIEW_AMOUNT_CONFIDENCE = 0.5;
 

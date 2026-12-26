@@ -104,7 +104,7 @@ through a barrel:
 `REVIEW_AMOUNT_CONFIDENCE` moved to `src/app/models/import-history.model.ts`
 for that, beside the bar it sits under: `receipt-consolidation.ts`, where it
 lived, imports values a script cannot follow. That file still exports the
-constant, so its callers keep their path.
+constant, so the five specs that read it there keep their path.
 
 ### Two model files must stay loadable alone
 
