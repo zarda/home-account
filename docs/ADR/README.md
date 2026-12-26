@@ -8,7 +8,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0001](0001-tiered-rag-levels.md) | Tiered RAG levels for AI insights | Accepted | 2026-07-22 |
 | [0002](0002-insights-and-monthly-snapshots.md) | Spending-pattern insights and monthly snapshots | Accepted; snapshot-deletion gap closed by 0018, #48 conversion gap by 0020 | 2026-07-26 |
 | [0003](0003-analytics-consent-and-taxonomy.md) | Opt-in analytics: consent gate and event taxonomy | Accepted; consent model superseded by 0004; taxonomy format superseded by 0206 | 2026-07-27 |
-| [0004](0004-tier-gated-analytics.md) | Usage statistics are part of the free tier | Accepted | 2026-07-27 |
+| [0004](0004-tier-gated-analytics.md) | Usage statistics are part of the free tier | Accepted; amended by 0291 | 2026-07-27 |
 | [0005](0005-prompt-registry-and-provider-parity.md) | One prompt registry, and a contract the providers must satisfy | Accepted; amended by 0208 | 2026-07-27 |
 | [0006](0006-multi-image-receipt-storage.md) | Receipt images are addressed by slot; removal tombstones, never renames | Accepted; concurrent-edit gap closed by 0007; quota gap narrowed by 0094; id shape superseded by 0173 | 2026-07-29 |
 | [0007](0007-transactional-receipt-edits.md) | Receipt slot edits commit through Firestore transactions; storage deletes stay first | Accepted; closes a gap of 0006; failed-sweep gap narrowed by 0204 | 2026-07-30 |
@@ -98,7 +98,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0091](0091-the-upcoming-card-reads-the-live-schedule-not-the-ledger.md) | The upcoming card reads the live schedule, not the ledger | Accepted; overdue-reach gap closed by 0141, today-rate gap by 0148 | 2026-09-01 |
 | [0092](0092-a-reminder-fires-once-and-the-record-of-it-lives-on-the-device.md) | A reminder fires once, and the record of it lives on the device | Accepted; delivery gap closed by 0104 | 2026-09-01 |
 | [0093](0093-the-summary-export-names-both-sides-of-the-ledger.md) | The summary export names both sides of the ledger | Accepted; live-conversion gap closed by 0148 | 2026-09-01 |
-| [0094](0094-the-receipt-quota-is-recounted-from-the-bucket-it-limits.md) | The receipt quota is recounted from the bucket it limits | Accepted; narrows a gap of 0006 | 2026-09-01 |
+| [0094](0094-the-receipt-quota-is-recounted-from-the-bucket-it-limits.md) | The receipt quota is recounted from the bucket it limits | Accepted; narrows a gap of 0006; amended by 0291 | 2026-09-01 |
 | [0095](0095-a-translation-is-a-lens-never-a-write.md) | A translation is a lens, never a write | Accepted; photo-half gap closed by 0129, Translate tab-order gap by 0165 | 2026-09-02 |
 | [0096](0096-the-weekly-recap-is-composed-on-open-and-nudged-ahead.md) | The weekly recap is composed on open, and nudged ahead | Accepted; bills-colour gap closed by 0165, nudge-figures gap by 0167 | 2026-09-02 |
 | [0097](0097-the-model-update-signal-is-removed-not-wired.md) | The model-update signal is removed, not wired | Accepted; applies 0048 to a signal of 0019 | 2026-09-02 |
@@ -295,6 +295,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0288](0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md) | A control opens its hidden flag's sentence when the keyboard reaches it | Accepted; closes a gap of 0185 for the keyboard and keeps its rejection of a focusable flag; follows 0243's `:focus-visible` test; keeps 0187's whole-name tooltips; applies 0145; adds a fourteenth rule to the gate 0281 left with thirteen; the form's type flag opens its sentence under the toggle, and the lift of a long press on a flag does not press its control | 2026-12-26 |
 | [0289](0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md) | A lost share's flag outlives the sign-in navigation | Accepted; closes a gap of 0165 and two of 0186, one of them by decision, with no change; keeps 0082's one-shot flags, 0165's one notice and 0186's listening wizard; leaves 0186's deferred-share gap standing | 2026-12-26 |
 | [0290](0290-the-drains-notice-asks-about-a-type-its-reader-doubted.md) | The drain's notice asks about a type its reader doubted | Accepted; narrows a gap of 0185; amends 0142: the one notice a drained receipt raises goes on to ask about a doubted type; keeps 0065's drain that leaves no success record and sends no event, and 0015's replay; applies 0187's join of two sentences and 0149's time on screen for a notice's extra sentence | 2026-12-26 |
+| [0291](0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md) | The receipt quota trusts nothing an account can write or withhold | Accepted; amends 0094: only the operator writes the tier its recount reads, and an account with no profile is counted while its objects remain; amends 0004: the tier is the operator's field; keeps 0094's recount from the bucket, its two triggers and its fail-open window, 0018's cascade and 0158's delete that is its owner's alone | 2026-12-27 |
 
 ## What belongs here
 

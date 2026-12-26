@@ -7,6 +7,9 @@
  * The quota was client-side only, which fails open: a raw SDK client ignored
  * the tier limit entirely. The count these helpers feed is the authoritative
  * one, written by the storage triggers and read by the rules that enforce it.
+ * It leans on nothing an account can write or withhold: the tier is a field
+ * the rules let no client write, and an account with no profile is counted
+ * all the same.
  */
 
 /**
@@ -27,6 +30,14 @@ export const FALLBACK_FREE_LIMIT = 200;
  * expression carries an infinity.
  */
 export const FALLBACK_PREMIUM_LIMIT = 0;
+
+/**
+ * Where an account's tier is stored, as a field path of its profile. The
+ * operator writes it, through the console or the Admin SDK; firestore.rules
+ * refuses a client's write of the path's first segment on a create and on an
+ * update, and ./receipt-client-mirrors.test holds the two to each other.
+ */
+export const TIER_FIELD_PATH = 'subscription.tier';
 
 /** The per-tier limits in force, resolved from the template or the fallbacks. */
 export interface TierLimits {
@@ -125,4 +136,47 @@ export function limitsFromTemplate(parameters: TemplateParameters): TierLimits {
  */
 export function limitForTier(tier: unknown, limits: TierLimits): number {
   return tier === 'premium' ? limits.premium : limits.free;
+}
+
+/**
+ * What a recount needs of the account's profile: whether it is there, and a
+ * way to read one field of it. Declared structurally, as TemplateParameters
+ * is, so the module keeps its no-import property; the Admin SDK's document
+ * snapshot is assignable to it.
+ */
+export interface ProfileAtRecount {
+  exists: boolean;
+  get(fieldPath: string): unknown;
+}
+
+/** The count and the limit the quota document is to hold, or null for no document. */
+export type QuotaAfterRecount = { count: number; limit: number } | null;
+
+/**
+ * What the quota document holds after a recount.
+ *
+ * A count is kept for as long as any object stands under the prefix, whether
+ * or not the account has a profile. The rules let every upload through while
+ * the document is missing, so removing it for a missing profile left an
+ * account that never created one, or deleted it, uncounted. Such an account
+ * is held to the free limit and nothing is read off its profile: there is
+ * none. Where there is one, TIER_FIELD_PATH is the only field read.
+ *
+ * The count follows the objects and not the sign-in: a deleted sign-in's
+ * token is honoured for the rest of its hour, so "the account is gone" is
+ * nothing to decide on.
+ *
+ * The document goes only when the profile is missing and nothing is left to
+ * count: an erased account whose receipts have been swept. A profile with
+ * nothing left keeps a document reading zero.
+ */
+export function quotaAfterRecount(
+  profile: ProfileAtRecount,
+  objectCount: number,
+  limits: TierLimits
+): QuotaAfterRecount {
+  if (!profile.exists) {
+    return objectCount > 0 ? { count: objectCount, limit: limits.free } : null;
+  }
+  return { count: objectCount, limit: limitForTier(profile.get(TIER_FIELD_PATH), limits) };
 }

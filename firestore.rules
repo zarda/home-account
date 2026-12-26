@@ -1166,21 +1166,29 @@ service cloud.firestore {
 
     // ---- user profile ----
 
+    // subscription is not among these. It is the operator's field, refused
+    // to a client in the two functions below, and its shape goes unchecked
+    // here: checked on every client write, a slip made by hand in the
+    // console would lock that account out of its own profile.
     function userOptionalsValid(d) {
       return (!('photoURL' in d) || d.photoURL is string)
-        && (!('subscription' in d) || d.subscription is map)
         && (!('updatedAt' in d) || d.updatedAt is timestamp);
     }
 
     // photoURL is omitted, not null, when the provider has no picture. A
     // profile names no household: memberships are listed in the account's
     // index (users/{uid}/households), and householdId is a retired field.
+    // A profile is created without a subscription. The tier it holds sets
+    // the account's receipt limit, which the storage triggers' recount reads
+    // off this document, so only the operator writes it, through the console
+    // or the Admin SDK, and a profile deleted and created again carries none.
     function userCreateValid() {
       let d = request.resource.data;
       return d.keys().hasAll([
              'email', 'displayName', 'createdAt', 'lastLoginAt', 'preferences'
            ])
         && !('householdId' in d)
+        && !('subscription' in d)
         && d.email is string
         && d.displayName is string
         && d.createdAt is timestamp
@@ -1190,7 +1198,10 @@ service cloud.firestore {
     }
 
     // A householdId left on a profile from before the index may only be
-    // removed, never set.
+    // removed, never set. A subscription may not be touched at all: not
+    // set, changed, removed, nor dropped by a write of the whole profile.
+    // The clause asks only whether the write changes the field, so a profile
+    // that carries one, in whatever shape, stays writable for the rest.
     function userUpdateValid() {
       let d = request.resource.data;
       return (!touched('email') || ('email' in d && d.email is string))
@@ -1200,6 +1211,7 @@ service cloud.firestore {
             || ('lastLoginAt' in d && d.lastLoginAt is timestamp))
         && (!touched('preferences') || ('preferences' in d && d.preferences is map))
         && (!touched('householdId') || !('householdId' in d))
+        && !touched('subscription')
         && userOptionalsValid(d);
     }
 

@@ -12,6 +12,9 @@ the only one.
 
 Why it is a recount rather than a counter, and what was rejected on the way, is
 in [ADR 0094](ADR/0094-the-receipt-quota-is-recounted-from-the-bucket-it-limits.md).
+Why the count leans on nothing an account can write or withhold, its tier
+and its profile, is in
+[ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md).
 This document is the part you need when reading a live quota, deploying the
 triggers, or changing the limits.
 
@@ -120,21 +123,42 @@ hold them (`receipt-reconcile-handler.test.ts`,
 to the ones `storage.service.ts` writes). Journey 130 in [e2e.md](e2e.md)
 drove both on the emulators.
 
-**Both pin `region: 'us-west1'`**, overriding the workspace's global
-`asia-east1`. The bucket is `home-accounter.firebasestorage.app` and lives in
-`us-west1`; Eventarc requires a storage trigger to run in its bucket's region,
-so on the inherited region these do not merely run far from the data — they
-fail to deploy. Do not tidy either constant back into `setGlobalOptions`.
+## How the recount runs
+
+**Both recount triggers pin `region: 'us-west1'`**, overriding the
+workspace's global `asia-east1`. The bucket is
+`home-accounter.firebasestorage.app` and lives in `us-west1`; Eventarc
+requires a storage trigger to run in its bucket's region, so on the
+inherited region these do not merely run far from the data — they fail to
+deploy. Do not tidy either constant back into `setGlobalOptions`.
 
 **Both set `concurrency: 1`, and it is load-bearing.** `maxInstances: 1` comes
 from the global options and caps how many *instances* run; on its own each
 instance still serves the Cloud Run v2 default of 80 requests at once, and the
-recount `await`s twice before it writes. Two uploads would interleave at those
-awaits and the older count could land last, persisting until the next object
-event. `concurrency: 1` is what makes an instance handle one event at a time.
-The two together give a single serialized worker; drop either and that is gone.
+recount `await`s three times before it writes. Two uploads would interleave at
+those awaits and the older count could land last, persisting until the next
+object event. `concurrency: 1` is what makes an instance handle one event at a
+time. The two together give each trigger a single serialized worker; drop
+either and that is gone.
 
-To check what actually deployed, read the built endpoint metadata:
+That is one worker for each trigger, two in all. Uploads are serialized
+among themselves and deletes among themselves, but a recount set off by an
+upload and one set off by a delete can still cross, and the older figure
+then stands until the account's next object event
+([Known gaps](#known-gaps)). The recount resolves its limits before it
+lists, so that only the profile's read stands between a listing and its
+write.
+
+`index-recount.test.ts` runs each trigger through an object event, with
+stand-ins in place of the bucket, the database and the template, and holds
+every call the recount makes: the limits first, the receipt bucket listed
+under the owner's prefix alone, the profile read at its own path, and the
+whole document written or removed.
+
+`index-wiring.test.ts` holds both endpoints: the event each fires on, the
+bucket, the region, `concurrency: 1`, the inherited `maxInstances: 1` and no
+retry. To read what actually deployed yourself, read the built endpoint
+metadata:
 
 ```bash
 cd functions && npm run build
@@ -148,11 +172,34 @@ node -e "console.log(require('./lib/index.js').onReceiptImageFinalized.__endpoin
 anywhere in the bucket invokes both functions. `receiptOwnerOf` is what returns
 early for anything that is not a receipt; it is mandatory, not defensive.
 
-**A recount for a user document that no longer exists deletes the quota
-document instead of writing it.** Account deletion sweeps every receipt object
-and only then deletes the user document, so these deletes keep arriving after
-the account is gone — and a write there would recreate `users/{uid}` as a ghost
-the deletion cascade has no step to sweep.
+**The count follows the objects, not the account.** `quotaAfterRecount` in
+`functions/src/receipt-quota.ts` decides what a recount leaves:
+
+| The profile | Objects under the prefix | The document after the recount |
+|---|---|---|
+| there | any number, none included | the count, and its tier's limit |
+| missing | one or more | the count, and the **free** limit |
+| missing | none | removed |
+
+An account with no profile is counted like any other for as long as one of
+its objects stands. Until [ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md)
+the recount removed the document whenever the profile was missing, and the
+rules let every upload through while it is missing, so an account that never
+created its profile, or deleted it, was never counted. Nothing is read off a
+missing profile. Nor does the recount ask whether the sign-in still exists: a
+deleted sign-in's token is honoured for the rest of its hour, so an account
+that looks gone can still upload.
+
+The document is removed in one case: the profile is gone and so is every
+object. That is an erased account whose receipts have been swept. Account
+deletion sweeps every receipt object and deletes the user document late, so
+the deletes' recounts keep arriving after the profile is gone. Each lists
+the prefix as it then stands: normally empty, the sweep having finished
+before the profile went, and the document is removed. Where objects still
+stand, each writes their count under a user document that is no longer
+there, and the one that lists nothing removes it. Where the sweep left
+objects behind for good, the count stays with them
+([account-deletion.md](account-deletion.md#known-gaps)).
 
 ## How the limit is resolved
 
@@ -160,7 +207,8 @@ Two halves, and they answer different questions:
 
 - **Which tier the account is on** comes from `subscription.tier` on the user
   document. Never from Remote Config — see
-  [remote-config.md](remote-config.md#what-not-to-put-here).
+  [remote-config.md](remote-config.md#what-not-to-put-here). An account with
+  no user document is on the free limit.
 - **What that tier gets** comes from the Remote Config parameters
   `free_tier_receipt_image_limit` and `premium_receipt_image_limit`, with
   fallbacks of **200** and **0** (unlimited) baked into the function.
@@ -168,6 +216,29 @@ Two halves, and they answer different questions:
 The keys must stay identical to the client's in
 `RemoteConfigService`, or the two halves of the quota would read different
 numbers and disagree about who is over the limit.
+
+**The tier is the operator's field.** It is written in the Firebase console
+or through the Admin SDK, and by nothing else: `firestore.rules` refuses a
+profile created with `subscription`, and refuses any update that sets,
+changes, removes or drops it, whoever signs the write
+([ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md)).
+A tier an account could write would be a limit it set for itself. The app
+never wrote the field, so no client lost a write. `receipt-client-mirrors.test.ts`
+holds the field the recount reads (`TIER_FIELD_PATH`) to the one the rules
+refuse, and the rules suite's *the account tier* cases hold the refusals on
+the emulators.
+
+To mark an account premium: Firestore → `users/{uid}` → add the map
+`subscription` holding the string `tier`, value `premium`. Mark an account
+that has signed in to the app, on the profile that is already there: a
+`subscription` written where no profile stands makes a profile of that one
+field, and the app's sign-in then finds a profile and fills in none of the
+rest. The rules do not
+check the field's shape, so a slip there locks nothing: anything that is not
+exactly `premium` reads as the free tier, in the app and in the recount. The
+new limit reaches the quota document at the account's next upload or delete
+([Known gaps](#known-gaps)). An account sheds a tier by deleting its profile:
+the one it creates next carries none.
 
 Parsing is deliberately strict. Remote Config stores every value as a string,
 number-typed parameters included, and `Number('')` is `0` — which is the
@@ -230,6 +301,10 @@ This is a `functions/**` change, so a merge to `main` fires `deploy-functions`
 ([deploy.md](deploy.md)). `storage.rules` and `firestore.rules` ride
 `deploy-web`. Both jobs run for a merge that touches both.
 
+A change that closes a way around the quota does not wait for its merge. The
+repository is public, so it goes live first and is pushed after:
+[deploy.md](deploy.md#a-fix-that-goes-live-before-it-is-public).
+
 Three things the pipeline will not do for you:
 
 **1. The cross-service IAM grant, once.** `firestore.get()` from
@@ -278,8 +353,16 @@ Two checks worth running with it, both quick:
   pass its limit; the first recount then records the true count and the door
   closes. **Nothing deletes the overage** — the account simply sits above its
   limit until it deletes something. This is the accepted cost of not denying
-  every new user their first receipt, and of not denying an account that has
-  deleted all of its receipts.
+  every new user their first receipt. The window does not come back for an
+  account with a profile that deletes all of its receipts: it keeps a
+  document reading zero.
+- **A burst can outrun the recount from any count under the limit.** The
+  rules read a figure the recount writes a moment later, so uploads sent
+  together are each judged against the figure from before any of them. Once
+  the recount has written a figure at or over the limit, the rules refuse a
+  new upload until the account has deleted its way back under it. Nothing
+  deletes that overage either, and how large one burst can get has not been
+  measured.
 - **A tier change does not take effect until the next object event.** The
   `limit` field is only rewritten by a recount, so an account upgraded to
   premium keeps its free-tier limit in the document until it next uploads or
@@ -288,6 +371,59 @@ Two checks worth running with it, both quick:
   `subscription.tier` changes. It belongs with the billing work — premium is
   not purchasable yet, so today the only way to change a tier at all is to edit
   the document by hand, and whoever does that can touch a second document.
+  Only the operator can: the rules refuse the field to every client
+  ([ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md)).
+- **A tier an account gave itself before the rules refused it stays.** An
+  account could always write its own `subscription.tier`, and the recount
+  read it from 2026-09-02 until that record's rules went live. The rule now
+  refuses the write and cannot tell a tier so written from one the operator
+  set, and nothing here reads other accounts' profiles to look. The read is
+  the operator's: Firestore → `users`, filtered on
+  `subscription.tier == premium`; removing the field from an account that
+  should not hold it corrects its quota document at that account's next
+  upload or delete.
+- **An account that uploaded with no profile left nothing to filter on.**
+  Whether that way was used is read from the bucket's total size against
+  what the known accounts could hold. That read is the operator's as well.
+- **The branch for a missing profile has run against stand-ins and nowhere
+  else.** The recount cannot fire on the emulators
+  ([emulator-blind-spots.md](emulator-blind-spots.md#the-receipt-triggers-the-smoke-run-never-starts-557)),
+  so that an account with no profile is counted rests on the decision's cases
+  in `receipt-quota.test.ts`, the two endpoints' pins, and
+  `index-recount.test.ts`, which runs both triggers with stand-ins in place
+  of the Admin SDK's three clients. That branch has listed no real bucket and
+  written no real document: a live check that an upload and a delete still
+  move the figure runs the profile's branch alone.
+- **A count stays under an erased account while its objects do.** Where an
+  erasure's receipt sweep left objects behind, or an object no row names
+  outlived it, a later recount writes their count under a user document that
+  is gone, where it used to remove the document. Nothing in the app deletes
+  such objects: they are the operator's to remove, and the document goes
+  with the last of them.
+- **The two triggers are two workers, and their recounts can cross.** Each
+  trigger serializes its own events. An upload's recount and a delete's can
+  still interleave, and the older figure then stands until the account's next
+  object event, which for an erased account never comes: a count too high, a
+  count too low, or, where an account with no profile deletes its last object
+  as it uploads another and the removal lands last, no document at all, which
+  hands that account the burst of the first gap once more. Only the profile's
+  read stands between a listing and its write, the limits being resolved
+  before the listing.
+- **A prefix too large to list stays as it stood.** The recount lists a whole
+  prefix in one call, in a function with the platform's default 256 MB and
+  60 s and no retry. One it cannot list leaves the document untouched,
+  missing included. A listing that is refused logs *receipt quota recount
+  failed*, as any step of the recount that throws does; a recount that runs
+  out of memory or time is ended by the platform and logs no line of its
+  own, so the platform's entry in the function's log is where to look for
+  one. An account that used either way around the quota before
+  [ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md)
+  could hold such a prefix. A count read in pages would close it, and is not
+  written: it is new code on a path only production runs.
+- **A template read that stalls holds every recount behind it.**
+  `resolveTierLimits` falls back when the read fails; the Admin SDK's call
+  sets no timeout of its own, so one that hangs keeps each event waiting
+  until the function's 60 s run out, and nothing is written meanwhile.
 - **App Check is not enabled** (#378). The quota survives a raw SDK client,
   which is what it was built for. It does not distinguish this app from any
   other client holding a valid user token.

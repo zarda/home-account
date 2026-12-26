@@ -9,6 +9,10 @@ import {
   updateDoc,
   deleteDoc,
   deleteField,
+  arrayUnion,
+  increment,
+  serverTimestamp,
+  writeBatch,
   Firestore,
   Timestamp
 } from '@angular/fire/firestore';
@@ -1963,6 +1967,188 @@ describe('firestore.rules (emulator smoke test)', () => {
         updateDoc(doc(firestore, `users/${uid}`), { preferences: 'none' }),
         'string preferences'
       );
+    });
+
+    describe('the account tier', () => {
+      const ref = () => doc(firestore, `users/${uid}`);
+
+      /**
+       * Sets a tier the way only the operator can, past the rules. The
+       * recount reads it for the account's receipt limit, so the rules refuse
+       * it to every client.
+       */
+      const markedByTheOperator = (tier: string) =>
+        patchFieldsAsOwner(`users/${uid}`, { subscription: mapField({ tier: stringField(tier) }) });
+
+      /**
+       * Removes the profile past the rules. The block's own setup overwrites
+       * the whole profile as the client, which the rules refuse while a tier
+       * stands on it, so no case may leave one behind.
+       */
+      const profileRemovedByTheOperator = () => deleteDocumentAsOwner(`users/${uid}`);
+
+      const storedSubscription = async () => (await getDocumentAsOwner(`users/${uid}`))?.['subscription'];
+      const PREMIUM = { mapValue: { fields: { tier: { stringValue: 'premium' } } } };
+
+      afterEach(profileRemovedByTheOperator);
+
+      it('rejects a profile created with a premium tier', async () => {
+        await deleteDoc(ref());
+
+        await expectDenied(
+          setDoc(ref(), { ...profile(), subscription: { tier: 'premium' } }),
+          'profile create carrying a premium tier'
+        );
+      });
+
+      it('rejects a profile created with a free tier', async () => {
+        await deleteDoc(ref());
+
+        await expectDenied(
+          setDoc(ref(), { ...profile(), subscription: { tier: 'free' } }),
+          'profile create carrying a free tier'
+        );
+      });
+
+      it('rejects an update that sets a tier, whole or by its dotted path', async () => {
+        await expectDenied(updateDoc(ref(), { subscription: { tier: 'premium' } }), 'whole subscription write');
+        await expectDenied(updateDoc(ref(), { 'subscription.tier': 'premium' }), 'dotted tier write');
+      });
+
+      it('rejects the merge that sets a tier beside a preference', async () => {
+        await expectDenied(
+          setDoc(
+            ref(),
+            { subscription: { tier: 'premium' }, preferences: { enableUsageAnalytics: true } },
+            { merge: true }
+          ),
+          'merge carrying a tier'
+        );
+      });
+
+      it('rejects a subscription written as null, on an update and on a create', async () => {
+        await expectDenied(updateDoc(ref(), { subscription: null }), 'null subscription on an update');
+
+        await deleteDoc(ref());
+
+        await expectDenied(
+          setDoc(ref(), { ...profile(), subscription: null }),
+          'profile create carrying a null subscription'
+        );
+      });
+
+      it('rejects a tier written by a transform', async () => {
+        await expectDenied(
+          updateDoc(ref(), { 'subscription.tier': arrayUnion('premium') }),
+          'arrayUnion on the tier'
+        );
+        await expectDenied(updateDoc(ref(), { 'subscription.tier': increment(1) }), 'increment on the tier');
+        await expectDenied(
+          updateDoc(ref(), { subscription: serverTimestamp() }),
+          'serverTimestamp as the subscription'
+        );
+        expect(await storedSubscription()).toBeUndefined();
+      });
+
+      it('rejects one commit that deletes the profile and creates it again with a tier', async () => {
+        const deletedAndCreatedAgain = (created: ReturnType<typeof profile> & { subscription?: { tier: string } }) => {
+          const batch = writeBatch(firestore);
+          batch.delete(ref());
+          batch.set(ref(), created);
+          return batch.commit();
+        };
+
+        await expectAllowed(deletedAndCreatedAgain(profile()), 'delete and create in one commit, with no tier');
+        await expectDenied(
+          deletedAndCreatedAgain({ ...profile(), subscription: { tier: 'premium' } }),
+          'delete and create with a tier in one commit'
+        );
+        expect(await storedSubscription()).toBeUndefined();
+      });
+
+      it('rejects a tier that rides with the lastLoginAt touch', async () => {
+        await markedByTheOperator('free');
+
+        await expectDenied(
+          updateDoc(ref(), { lastLoginAt: Timestamp.now(), subscription: { tier: 'premium' } }),
+          'tier beside the lastLoginAt touch'
+        );
+      });
+
+      it('rejects changing a tier the operator set', async () => {
+        await markedByTheOperator('premium');
+
+        await expectDenied(updateDoc(ref(), { subscription: { tier: 'free' } }), 'whole subscription change');
+        await expectDenied(updateDoc(ref(), { 'subscription.tier': 'free' }), 'dotted tier change');
+        await expectDenied(
+          updateDoc(ref(), { 'subscription.renewsAt': Timestamp.now() }),
+          'a field added beside the tier'
+        );
+      });
+
+      it('rejects removing a tier the operator set', async () => {
+        await markedByTheOperator('premium');
+
+        await expectDenied(updateDoc(ref(), { subscription: deleteField() }), 'subscription delete');
+        await expectDenied(updateDoc(ref(), { 'subscription.tier': deleteField() }), 'dotted tier delete');
+      });
+
+      it('rejects a whole-profile overwrite that drops a tier the operator set', async () => {
+        await markedByTheOperator('premium');
+
+        await expectDenied(setDoc(ref(), profile()), 'overwrite without the stored tier');
+        expect(await storedSubscription()).toEqual(PREMIUM);
+      });
+
+      it('accepts a whole profile written back with its stored tier unchanged', async () => {
+        await markedByTheOperator('premium');
+
+        await expectAllowed(
+          setDoc(ref(), { ...profile(), subscription: { tier: 'premium' } }),
+          'overwrite repeating the stored tier'
+        );
+        expect(await storedSubscription()).toEqual(PREMIUM);
+      });
+
+      it("accepts the app's own writes on a profile that carries a tier, and leaves the tier as it was", async () => {
+        await markedByTheOperator('premium');
+
+        await expectAllowed(updateDoc(ref(), { lastLoginAt: Timestamp.now() }), 'lastLoginAt touch');
+        await expectAllowed(updateDoc(ref(), { 'preferences.enableUsageAnalytics': false }), 'dotted preference');
+        await expectAllowed(
+          updateDoc(ref(), { preferences: { baseCurrency: 'EUR', language: 'en' } }),
+          'whole preferences map'
+        );
+        await expectAllowed(updateDoc(ref(), { displayName: 'Smoke Two' }), 'displayName');
+        await expectAllowed(updateDoc(ref(), { photoURL: 'https://example.test/smoke.png' }), 'photoURL');
+        expect(await storedSubscription()).toEqual(PREMIUM);
+      });
+
+      it('accepts the removal of a pointer left from before on a profile that carries a tier', async () => {
+        await markedByTheOperator('premium');
+        await patchFieldsAsOwner(`users/${uid}`, { householdId: stringField('left-over') });
+
+        await expectAllowed(
+          updateDoc(ref(), { householdId: deleteField() }),
+          'pointer removal beside a stored tier'
+        );
+        expect(await storedSubscription()).toEqual(PREMIUM);
+      });
+
+      it("accepts the app's own writes on a profile whose subscription is stored as something other than a map", async () => {
+        await patchFieldsAsOwner(`users/${uid}`, { subscription: stringField('premium') });
+
+        await expectAllowed(updateDoc(ref(), { lastLoginAt: Timestamp.now() }), 'lastLoginAt touch');
+        await expectAllowed(updateDoc(ref(), { 'preferences.baseCurrency': 'EUR' }), 'dotted preference');
+      });
+
+      it('lets the account delete a profile that carries a tier, and the profile it then creates carries none', async () => {
+        await markedByTheOperator('premium');
+
+        await expectAllowed(deleteDoc(ref()), 'delete of a profile carrying a tier');
+        await expectAllowed(setDoc(ref(), profile()), 'profile create after the delete');
+        expect(await storedSubscription()).toBeUndefined();
+      });
     });
   });
 

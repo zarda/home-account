@@ -191,7 +191,12 @@ drifts. The receipt triggers' Admin SDK dependencies run over a
 that answers as the storage client does, a missing object with 404 and a
 delete whose `ifGenerationMatch` names another generation with 412, and
 records each request with its options, which the handler's own fakes never
-see. The real functions run only in the driven journeys: 74 to 76 on the
+see. The receipt quota's recount takes no deps: it calls the Admin SDK from
+its own body. `index-recount.test.ts` runs it anyway, by putting stand-ins
+in place of `getStorage`, `getFirestore` and `getRemoteConfig` on their
+module objects for the length of a case and handing each trigger an object
+event ([emulator-blind-spots.md](emulator-blind-spots.md#the-receipt-triggers-the-smoke-run-never-starts-557)).
+The real functions run only in the driven journeys: 74 to 76 on the
 emulators, and 78 on production after the merge. **The ledger contract**:
 the facts the copy and the household's plans state twice — their fields in
 the models and in the rules, each household query shape and its composite,

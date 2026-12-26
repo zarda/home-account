@@ -427,6 +427,80 @@ No CI wait runs on this path: after a local deploy that adds indexes, watch
 Firestore → Indexes in the console yourself until every entry reads
 **Enabled**.
 
+## A fix that goes live before it is public
+
+The repository is public. A change that closes a way around a rule or a
+limit can be read by anyone from the moment its branch is pushed, and the
+pipeline deploys only after a merge, once every check has run on the pull
+request. For such a change the order turns over: it is deployed by hand from
+the branch, read back, and only then pushed.
+
+It applies when the change closes something an account could do and should
+not, the fix is in `firestore.rules`, `storage.rules` or `functions/**`, and
+naming it before it is live would tell a reader how. Nothing is filed first:
+no issue, no pull request, no commit on the remote.
+[ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md)
+was the first, and is the record of why.
+
+1. **Every lane of the pipeline is green on the branch, run locally**
+   ([What runs when](#what-runs-when)), and the branch sits on the tip of
+   `main`. What is deployed is the working tree's files, so
+   `git diff origin/main -- firestore.rules storage.rules functions/src`
+   shows the fix and nothing else.
+2. **Nothing else is on its way to `main`.** No pipeline run in progress and
+   no pull request about to merge. A merge that lands between this deploy
+   and the branch's own has the pipeline release `main`'s copy of the same
+   target, which puts the old rules or the old functions back. If one does
+   land, deploy by hand again when its run ends.
+3. **The rules, alone.**
+
+   ```bash
+   npx firebase deploy --only firestore:rules --project home-accounter --non-interactive
+   ```
+
+   The read-back is the CLI's own lines, not its exit status: *released
+   rules firestore.rules to cloud.firestore*. Run it again and it reads
+   *latest version of firestore.rules already up to date*, which says the
+   file in the working tree is the one that is live. `--only storage` does
+   the same for `storage.rules`. `firestore:rules` leaves the indexes alone.
+4. **The functions the fix touches, by name.**
+
+   ```bash
+   npx firebase deploy --only functions:onReceiptImageFinalized,functions:onReceiptImageDeleted --project home-accounter --non-interactive
+   ```
+
+   **Pass:** *Successful update operation* for each function named, and no
+   other function in the output. A function named by `--only` is always
+   updated: only one not named can be skipped as unchanged. `functions:list`
+   is no read-back, since nothing it prints changes with a redeploy. The
+   configured predeploy runs first (`npm --prefix functions ci` and its
+   build), so the upload is built from the working tree. Read each
+   function's own line and not the exit status: where a region has no
+   artifact cleanup policy, a deploy that cannot ask ends in an error
+   after the release (*Functions successfully deployed but could not set
+   up cleanup policy*), and the functions are live all the same.
+5. **Then push, open the pull request and merge as usual.** The merge's own
+   `deploy-web` finds a rules file that was deployed by hand already live,
+   and its log reads *latest version of firestore.rules already up to
+   date*: what was live all along is what was merged. A rules file the
+   branch changed and nobody deployed by hand, a comment in `storage.rules`
+   for one, is released there as usual. `deploy-functions` deploys the
+   merged tree's functions; one already released by hand from the same
+   files can read *Skipped (No changes detected)*, and either line is a
+   pass.
+6. **Look back, which only the operator can.** The deploy stops the way and
+   corrects nothing that was done through it. What was done is a read of
+   production data: the record of the fix says which reads
+   ([receipt-quota.md](receipt-quota.md#known-gaps)), and their answers go
+   into that record or its follow-up issue, with no account's id.
+
+Rules go first: nothing a function relies on should be live after it. Always
+`--only`, as in [Manual fallback](#manual-fallback).
+
+To take a by-hand deploy back before its merge, run the same two commands
+from a checkout of `main`. The console's Firestore → Rules page also lists
+the versions released before.
+
 ## Versioning
 
 Versions are **`YY.M.N`** — year tail, calendar month, running release

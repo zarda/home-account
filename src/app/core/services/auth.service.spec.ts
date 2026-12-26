@@ -70,6 +70,28 @@ describe('buildNewUserProfile', () => {
 
     expect(DEFAULT_USER_PREFERENCES.language).toBe('en');
   });
+
+  it('builds a profile with no subscription, which the rules refuse on a create', () => {
+    const withPhoto = buildNewUserProfile(firebaseUser({}), 'en');
+    const withoutPhoto = buildNewUserProfile(firebaseUser({ photoURL: null }), 'en');
+
+    expect('subscription' in withPhoto).toBeFalse();
+    expect(Object.keys(withPhoto).sort()).toEqual([
+      'createdAt',
+      'displayName',
+      'email',
+      'lastLoginAt',
+      'photoURL',
+      'preferences'
+    ]);
+    expect(Object.keys(withoutPhoto).sort()).toEqual([
+      'createdAt',
+      'displayName',
+      'email',
+      'lastLoginAt',
+      'preferences'
+    ]);
+  });
 });
 
 describe('AuthService', () => {
