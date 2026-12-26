@@ -836,6 +836,13 @@ build went otherwise:
   flags on the form and the card are hidden icons inside a control that takes
   focus and speaks the sentence, but the tooltip that shows it belongs to the
   icon, which the keyboard never reaches.
+  *Closed by
+  [0288](0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md):
+  the control opens its flag's tooltip when the keyboard reaches it, on the
+  card's date, currency and type buttons and on the form's two type segments,
+  with no name, description or tab stop changed. A finger still opens it by a
+  long press on the icon, and the lift of that press no longer presses the
+  control.*
 - **Rows handed to the card after its catalogue loaded are not held.** The
   arrival rule runs when the catalogue goes from empty to non-empty. Rows a
   camera hand-off converted against an empty catalogue, bound after the
