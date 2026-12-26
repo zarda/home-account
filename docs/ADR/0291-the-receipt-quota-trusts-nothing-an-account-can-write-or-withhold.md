@@ -215,12 +215,13 @@ recount functions were deployed by name and read back, and only then was
 the branch pushed and its pull request opened. The read-back is the CLI's
 own lines: *released rules firestore.rules to cloud.firestore*, and on a
 second run *latest version of firestore.rules already up to date*;
-*Successful update operation* for each of the two functions. Nothing else
-may be merged in between, since the pipeline would release `main`'s older
-copy over the fix. The merge's own deploy then has nothing to release for
-`firestore.rules`, which it finds already live, and releases the rest as
-it always does: the app, and `storage.rules`, which changes here in a
-comment.
+*Successful update operation* for each of the two functions. That was
+2026-12-27, the rules at 01:38 and the functions at 01:40 (UTC+8), from
+the tree at `da190010`. Nothing else may be merged in between, since the
+pipeline would release `main`'s older copy over the fix. The merge's own
+deploy then has nothing to release for `firestore.rules`, which it finds
+already live, and releases the rest as it always does: the app, and
+`storage.rules`, which changes here in a comment.
 
 The procedure is
 [../deploy.md](../deploy.md#a-fix-that-goes-live-before-it-is-public), for
