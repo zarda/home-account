@@ -123,11 +123,14 @@ hold them (`receipt-reconcile-handler.test.ts`,
 to the ones `storage.service.ts` writes). Journey 130 in [e2e.md](e2e.md)
 drove both on the emulators.
 
-**Both pin `region: 'us-west1'`**, overriding the workspace's global
-`asia-east1`. The bucket is `home-accounter.firebasestorage.app` and lives in
-`us-west1`; Eventarc requires a storage trigger to run in its bucket's region,
-so on the inherited region these do not merely run far from the data — they
-fail to deploy. Do not tidy either constant back into `setGlobalOptions`.
+## How the recount runs
+
+**Both recount triggers pin `region: 'us-west1'`**, overriding the
+workspace's global `asia-east1`. The bucket is
+`home-accounter.firebasestorage.app` and lives in `us-west1`; Eventarc
+requires a storage trigger to run in its bucket's region, so on the
+inherited region these do not merely run far from the data — they fail to
+deploy. Do not tidy either constant back into `setGlobalOptions`.
 
 **Both set `concurrency: 1`, and it is load-bearing.** `maxInstances: 1` comes
 from the global options and caps how many *instances* run; on its own each
@@ -135,8 +138,8 @@ instance still serves the Cloud Run v2 default of 80 requests at once, and the
 recount `await`s three times before it writes. Two uploads would interleave at
 those awaits and the older count could land last, persisting until the next
 object event. `concurrency: 1` is what makes an instance handle one event at a
-time. The two together give a single serialized worker; drop either and that is
-gone.
+time. The two together give each trigger a single serialized worker; drop
+either and that is gone.
 
 That is one worker for each trigger, two in all. Uploads are serialized
 among themselves and deletes among themselves, but a recount set off by an
@@ -351,13 +354,15 @@ Two checks worth running with it, both quick:
   closes. **Nothing deletes the overage** — the account simply sits above its
   limit until it deletes something. This is the accepted cost of not denying
   every new user their first receipt. The window does not come back for an
-  account that deletes all of its receipts: it keeps a document reading zero.
+  account with a profile that deletes all of its receipts: it keeps a
+  document reading zero.
 - **A burst can outrun the recount from any count under the limit.** The
   rules read a figure the recount writes a moment later, so uploads sent
-  together are each judged against the figure from before any of them. The
-  overage is one burst and does not add up: the count the recount then writes
-  is over the limit, and the rules pass no further upload until the account
-  has deleted its way back under it. Nothing deletes that overage either.
+  together are each judged against the figure from before any of them. Once
+  the recount has written a figure at or over the limit, the rules refuse a
+  new upload until the account has deleted its way back under it. Nothing
+  deletes that overage either, and how large one burst can get has not been
+  measured.
 - **A tier change does not take effect until the next object event.** The
   `limit` field is only rewritten by a recount, so an account upgraded to
   premium keeps its free-tier limit in the document until it next uploads or
@@ -368,16 +373,20 @@ Two checks worth running with it, both quick:
   the document by hand, and whoever does that can touch a second document.
   Only the operator can: the rules refuse the field to every client
   ([ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md)).
-- **A tier an account gave itself before the rules refused it stays.** From
-  2026-09-01 until that record's rules went live, an account could write its
-  own `subscription.tier`. The rule now refuses the write and cannot tell a
-  tier so written from one the operator set, and nothing here reads other
-  accounts' profiles to look. The read is the operator's: Firestore → `users`,
-  filtered on `subscription.tier == premium`; removing the field from an
-  account that should not hold it corrects its quota document at that
-  account's next upload or delete.
-- **The recount has run against stand-ins and nowhere else.** It cannot fire
-  on the emulators
+- **A tier an account gave itself before the rules refused it stays.** An
+  account could always write its own `subscription.tier`, and the recount
+  read it from 2026-09-02 until that record's rules went live. The rule now
+  refuses the write and cannot tell a tier so written from one the operator
+  set, and nothing here reads other accounts' profiles to look. The read is
+  the operator's: Firestore → `users`, filtered on
+  `subscription.tier == premium`; removing the field from an account that
+  should not hold it corrects its quota document at that account's next
+  upload or delete.
+- **An account that uploaded with no profile left nothing to filter on.**
+  Whether that way was used is read from the bucket's total size against
+  what the known accounts could hold. That read is the operator's as well.
+- **The branch for a missing profile has run against stand-ins and nowhere
+  else.** The recount cannot fire on the emulators
   ([emulator-blind-spots.md](emulator-blind-spots.md#the-receipt-triggers-the-smoke-run-never-starts-557)),
   so that an account with no profile is counted rests on the decision's cases
   in `receipt-quota.test.ts`, the two endpoints' pins, and
@@ -401,14 +410,20 @@ Two checks worth running with it, both quick:
   read stands between a listing and its write, the limits being resolved
   before the listing.
 - **A prefix too large to list stays as it stood.** The recount lists a whole
-  prefix in one call, in a function with 256 MB and 60 s and no retry. One it
-  cannot list fails, logs *receipt quota recount failed* and leaves the
-  document untouched, missing included. An account held to the free limit
-  passes it only by a burst now, which does not add up; one that used either
-  way around the quota before
+  prefix in one call, in a function with the platform's default 256 MB and
+  60 s and no retry. One it cannot list leaves the document untouched,
+  missing included. Only a listing that is refused logs *receipt quota
+  recount failed*; a recount that runs out of memory or time is ended by the
+  platform, which leaves its own entry in the function's log, so that is
+  where to look for one. An account that used either way around the quota
+  before
   [ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md)
   could hold such a prefix. A count read in pages would close it, and is not
   written: it is new code on a path only production runs.
+- **A template read that stalls holds every recount behind it.**
+  `resolveTierLimits` falls back when the read fails; the Admin SDK's call
+  sets no timeout of its own, so one that hangs keeps each event waiting
+  until the function's 60 s run out, and nothing is written meanwhile.
 - **App Check is not enabled** (#378). The quota survives a raw SDK client,
   which is what it was built for. It does not distinguish this app from any
   other client holding a valid user token.

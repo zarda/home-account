@@ -6,7 +6,7 @@ service firebase.storage {
     // The per-user receipt-image quota, read across services from the
     // document the storage triggers maintain (functions/src/index.ts).
     //
-    // Three things this has to get right, none of them visible in the
+    // Four things this has to get right, none of them visible in the
     // expression itself:
     //   - a missing document is the bootstrap case. The triggers create it on
     //     the first object event, so every account has a window with none.

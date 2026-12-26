@@ -442,7 +442,7 @@ no issue, no pull request, no commit on the remote.
 [ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md)
 was the first, and is the record of why.
 
-1. **Every local check is green on the branch**, in the pipeline's own order
+1. **Every lane of the pipeline is green on the branch, run locally**
    ([What runs when](#what-runs-when)), and the branch sits on the tip of
    `main`. What is deployed is the working tree's files, so
    `git diff origin/main -- firestore.rules storage.rules functions/src`
@@ -472,7 +472,7 @@ was the first, and is the record of why.
    **Pass:** *Successful update operation* for each function named, and no
    other function in the output. A function named by `--only` is always
    updated: only one not named can be skipped as unchanged. `functions:list`
-   is no read-back, since it prints the same table before and after. The
+   is no read-back, since nothing it prints changes with a redeploy. The
    configured predeploy runs first (`npm --prefix functions ci` and its
    build), so the upload is built from the working tree. Read each
    function's own line and not the exit status: where a region has no
@@ -480,9 +480,19 @@ was the first, and is the record of why.
    after the release (*Functions successfully deployed but could not set
    up cleanup policy*), and the functions are live all the same.
 5. **Then push, open the pull request and merge as usual.** The merge's own
-   `deploy-web` uploads the same rules file, and its log reads *already up
-   to date*: what was live all along is what was merged. `deploy-functions`
-   releases every function from the merged tree.
+   `deploy-web` finds a rules file that was deployed by hand already live,
+   and its log reads *latest version of firestore.rules already up to
+   date*: what was live all along is what was merged. A rules file the
+   branch changed and nobody deployed by hand, a comment in `storage.rules`
+   for one, is released there as usual. `deploy-functions` deploys the
+   merged tree's functions; one already released by hand from the same
+   files can read *Skipped (No changes detected)*, and either line is a
+   pass.
+6. **Look back, which only the operator can.** The deploy stops the way and
+   corrects nothing that was done through it. What was done is a read of
+   production data: the record of the fix says which reads
+   ([receipt-quota.md](receipt-quota.md#known-gaps)), and their answers go
+   into that record or its follow-up issue, with no account's id.
 
 Rules go first: nothing a function relies on should be live after it. Always
 `--only`, as in [Manual fallback](#manual-fallback).
@@ -490,11 +500,6 @@ Rules go first: nothing a function relies on should be live after it. Always
 To take a by-hand deploy back before its merge, run the same two commands
 from a checkout of `main`. The console's Firestore → Rules page also lists
 the versions released before.
-
-It does not look back. Whatever was done while the way was open is a read of
-production data, and that stays the operator's: the record of the fix says
-which reads
-([receipt-quota.md](receipt-quota.md#known-gaps)).
 
 ## Versioning
 

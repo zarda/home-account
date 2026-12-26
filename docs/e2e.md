@@ -24871,7 +24871,11 @@ written, with the venue of journey 213: the window reported off screen,
 so not read in view. The frame probe read 26 right after the load and 1
 after the press, so what is read is the DOM, the model, the stored
 document and two screenshots, which do draw. The tier and the refusal are
-stand-ins; both presses are real clicks. Found, not fixed: the notice of
+stand-ins; both presses are real clicks. The steps did not then say whose
+token writes the tier, and that tree's rules let the account's own
+through; they name the owner's since
+[ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md),
+whose rules refuse the other. Found, not fixed: the notice of
 a failed save is the bare word *Error*, and so is what the live region
 says.
 
@@ -26002,9 +26006,9 @@ request in step 2 and the operator's mark in step 3 are
 [analytics.md](analytics.md#consent)). An account could write
 `subscription.tier` on its own profile, which unlocks the usage switch
 and, through the quota's recount, lifts the receipt limit. Now the rules
-refuse it, and the tier is the operator's to write. The app has no
-control that asks for a tier, so the request is a client's other than
-the app: REST writes to the Firestore emulator, made from the page with
+refuse it, and the tier is the operator's to write. Nothing on any page
+of the app asks for a tier, so the request is a client's other than the
+app: REST writes to the Firestore emulator, made from the page with
 the session's own token, which the same script reads from the stored
 session record and hands on to nothing else. The operator's mark is the
 owner token's write of
@@ -26017,12 +26021,13 @@ tree under test ([Pre-flight](#pre-flight), check 4).
    always on. Premium accounts can turn it off.*; on `/data` the line
    reads *198 of 200 receipt images used*.
 2. **The account asks for itself.** With its own token, write
-   `lastLoginAt`, a field the app writes at every start, and then
-   `subscription.tier` as `premium`. **Pass:** the first answers 200,
-   which says the token and the path are good, since a wrong account or
-   a lapsed token is refused with the same 403; the second answers 403;
-   the profile, read with the owner token, holds no `subscription` and
-   the control's time; and after a reload both pages read as step 1.
+   `lastLoginAt` first, a field the app writes at every start, as a
+   control write, and then `subscription.tier` as `premium`. **Pass:** the
+   control write answers 200, which says the token and the path are good,
+   since a write to another account's profile is refused with the same
+   403; the second answers 403; the profile, read with the owner token,
+   holds no `subscription` and the control write's time; and after a
+   reload both pages read as step 1.
    Asked for as the whole field, beside `lastLoginAt` in one write, and
    as `free`, it is refused each time.
 3. **The operator marks it.** Write the tier with the owner token and
@@ -26052,10 +26057,10 @@ read is the DOM, the model, the emulator's own answers and the stored
 profile through the owner token. The frame probe read 1 after each press.
 At step 1 the switch read `aria-checked="true"` and disabled over the
 sentence, and `/data` read *198 of 200 receipt images used*. At step 2 the
-control answered 200 and the tier 403 `PERMISSION_DENIED` four times: by
-its dotted path, as the whole field, beside `lastLoginAt` in one write,
-and as `free`; the owner's read held no `subscription` and the control's
-time, and both pages read as step 1 after a reload. At step 3 the owner's
+control write answered 200 and the tier 403 `PERMISSION_DENIED` four
+times: by its dotted path, as the whole field, beside `lastLoginAt` in one
+write, and as `free`; the owner's read held no `subscription` and the
+control write's time, and both pages read as step 1 after a reload. At step 3 the owner's
 write answered 200 and, after the reload, the switch was enabled and off
 with the sentence gone, `/data` read *198 receipt images stored
 (unlimited)*, and `profileDegraded` read `false`. At step 4 a real click
@@ -26074,8 +26079,9 @@ tier marked, and on and disabled over the sentence with it removed. The
 session record was in the origin's `localStorage`, where the SDK had moved
 it out of IndexedDB, so that is where the script of step 2 has to look.
 Neither reading found anything to fix. Not in view. The commits after that
-tree change the functions workspace, the docs and the version number, none
-of which the journey loads.
+tree change no rule's expression and nothing in the app's source: the
+functions workspace, one emulator case, a comment in `storage.rules`, the
+docs and the version number.
 
 Not read: a phone's width; Japanese and Traditional Chinese; the app's
 first sign-in, which creates the profile; the same request through the
@@ -26092,9 +26098,9 @@ profile and creates it again with a tier; and, over a tier the operator
 set, a change, a removal and a whole-profile overwrite that drops it. It
 holds what stays open as well: the app's own writes on a profile that
 carries a tier, the removal of a pointer left from before among them, a
-whole profile written back with its tier unchanged, a profile whose tier
-is stored as something other than a map, and the delete of a profile
-that carries one. `auth.service.spec.ts` holds the keys of the profile
+whole profile written back with its tier unchanged, a profile whose
+`subscription` is stored as something other than a map, and the delete
+of a profile that carries a tier. `auth.service.spec.ts` holds the keys of the profile
 the app builds at a first sign-in, and the functions tests the recount's
 decision, both of its triggers run against stand-ins, and the field it
 reads (`receipt-quota.test.ts`, `index-recount.test.ts`,

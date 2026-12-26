@@ -30,7 +30,7 @@ One Firestore document is outside the cascade's reach:
 storage-triggered receipt-quota recount erases it instead, when a receipt
 object's delete reaches it after the user document is gone and it finds no
 object left to count
-([receipt-quota.md](receipt-quota.md#the-triggers),
+([receipt-quota.md](receipt-quota.md#how-the-recount-runs),
 [ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md)).
 Nothing guarantees that one does (see *Known gaps*).
 

@@ -21,9 +21,11 @@ missing: an account that never created its profile, or deleted it, was
 never counted at all. Either let any signed-in account keep 2 MB images
 without limit, at the operator's cost. Neither exposed anyone's data.
 
-Both had stood since the recount shipped on 2026-09-01. Both were found on
-2026-12-25 and 26, the first while the open issues were being sorted into
-milestones and the second while the fix for the first was being planned.
+Both had stood since the recount reached `main` on 2026-09-02. The field
+had been the account's to write for longer; until the recount, nothing on
+the server read it. Both were found on 2026-12-25 and 26, the first while
+the open issues were being sorted into milestones and the second while the
+fix for the first was being planned.
 Nothing was filed for either, because the repository is public. This
 record closes both, and it was live before it was public: the rules and
 the two recount functions were deployed by hand and read back before the
@@ -107,16 +109,20 @@ billing exists; neither passes through the rules.
 leaves `userOptionalsValid`. With the field out of a client's hands, a
 check of its shape on every client write would guard nothing, and would
 let a slip made by hand in the console lock that account out of its own
-preferences. A tier stored as a string reads as the free tier, in the app
-(`subscriptionTier`) and in the recount (`limitForTier` takes only the
-exact word), and the profile stays writable for everything else.
+preferences. A `subscription` stored as anything but a map, a string for
+one, reads as the free tier: the app's `subscriptionTier` finds no `tier`
+on it, and the recount's read of `subscription.tier` does not resolve
+through it, so `limitForTier` is handed nothing. The profile stays
+writable for everything else.
 
 **The clause asks whether the write changes the field.** `touched` reads
 the difference between the stored document and the written one, so a write
 that repeats the stored tier changes nothing and passes. Every write the
 app makes is therefore the same on a profile that carries a tier as on one
 that does not: the `lastLoginAt` touch of every start, a preference by its
-dotted path or as a whole map, the display name, the photo.
+dotted path, the display name, and the removal of a pointer left from
+before. So are two it does not send today: the photo, which its profile
+service can carry, and the preferences map written whole.
 
 **The delete stays the owner's.** Erasure needs it
 ([0018](0018-account-deletion-is-a-client-side-cascade.md)). So an account
@@ -125,10 +131,14 @@ none. It can never gain one.
 
 **No other rule reaches the document.** The catch-all under
 `users/{userId}` matches two segments below it, and the file's last block
-denies. `receipt-client-mirrors.test.ts` holds the file to one block that
-matches a profile and that block to its four `allow` lines, so the
-profile's `create` and `update` pass through the two functions that carry
-the clauses and through nothing else.
+denies. `receipt-client-mirrors.test.ts` reads every `match` block of the
+file at the path it stands at, the blocks around it included, and holds
+that one block alone can match a profile and grant anything, a block that
+ends in a recursive wildcard included, and that block to its four `allow`
+lines. So the profile's `create` and `update` pass through the two
+functions that carry the clauses. The case reads the file as text: it
+holds what the file says, and the emulator cases hold what the rules
+engine makes of it.
 
 **A field named with the dot in it is not the tier.** The rules leave a
 profile's other top-level fields open, so a client can store one whose
@@ -161,7 +171,11 @@ with `set()`. One step of it moved. The limits were resolved between the
 profile's read and the write, and are resolved before the listing now:
 whenever their cache has lapsed that is a call to another service, and
 anything slow between a listing and its write is time in which the listing
-goes stale.
+goes stale. The profile's read stays between the two, and is the last
+thing read: an erasure deletes the profile after it has swept the receipt
+objects, and the later the recount reads the profile, the less often the
+last of those recounts finds it still standing and writes a zero that no
+later event removes.
 
 **It does not ask whether the sign-in still exists.** That was the first
 repair considered, and it would have kept 0094's erasure exactly as it was.
@@ -182,9 +196,9 @@ of a deleted row's objects still running, the recount writes their count
 under a user document that is no longer there: the document 0094 would
 not write. The delete trigger handles one event at a time, so its last
 recount starts after the last delete, finds the prefix empty and removes
-the document. The erased account ends with no quota document, as before,
-unless a recount set off by an upload crosses that last one (see *Known
-gaps*).
+the document. The erased account normally ends with no quota document, as
+before; the cases in which one stays are listed in
+[../account-deletion.md](../account-deletion.md#known-gaps).
 
 What is given up is the erasure of a count beside objects that outlived
 their account: a sweep that failed part-way, or an object no row named.
@@ -202,9 +216,11 @@ the branch pushed and its pull request opened. The read-back is the CLI's
 own lines: *released rules firestore.rules to cloud.firestore*, and on a
 second run *latest version of firestore.rules already up to date*;
 *Successful update operation* for each of the two functions. Nothing else
-was merged in between, since the pipeline would have released `main`'s
-older copy over the fix. The merge's own deploy then found the rules it
-was about to upload already live.
+may be merged in between, since the pipeline would release `main`'s older
+copy over the fix. The merge's own deploy then has nothing to release for
+`firestore.rules`, which it finds already live, and releases the rest as
+it always does: the app, and `storage.rules`, which changes here in a
+comment.
 
 The procedure is
 [../deploy.md](../deploy.md#a-fix-that-goes-live-before-it-is-public), for
@@ -218,20 +234,21 @@ the next fix of this kind.
   whole, by its dotted path, in a merge beside a preference, and beside the
   `lastLoginAt` touch. The field is refused as null, on an update and on a
   create, and so is a tier written by a transform, and one commit that
-  deletes the profile and creates it again with a tier. Over a tier the
-  operator set, a change, a removal and a whole-profile overwrite that
-  drops it are refused. Open, as they must be: the app's own five writes
-  on a profile that carries a tier, the removal of a pointer left from
-  before on such a profile, a whole profile written back with its tier
-  unchanged, the app's writes on a profile whose tier is stored as a
-  string, and the delete of a profile that carries one, after which the
-  profile created carries none.
+  deletes the profile and creates it again with a tier, beside the same
+  commit without one, which passes. Over a tier the operator set, a
+  change, a removal and a whole-profile overwrite that drops it are
+  refused. Open, as they must be: five writes on a profile that carries a
+  tier, three the app sends and two it does not, the removal of a pointer
+  left from before on such a profile, a whole profile written back with
+  its tier unchanged, the app's writes on a profile whose `subscription`
+  is stored as a string, and the delete of a profile that carries a tier,
+  after which the profile created carries none.
 - **The profile the app builds**: `auth.service.spec.ts` holds its keys, so
   a first sign-in sends nothing the create clause refuses.
 - **The decision**: seven cases in `receipt-quota.test.ts`, one for each
-  row of the table and for each thing it must not do: read a missing
-  profile, read a second field, take the free limit from anywhere but the
-  template.
+  row of the table, one for a profile with nothing left, and one for each
+  thing it must not do: read a missing profile, read a second field, take
+  the free limit from anywhere but the template.
 - **The two triggers as they deploy**: `index-wiring.test.ts` holds each
   endpoint's event, bucket, region, `concurrency: 1`, the inherited
   `maxInstances: 1` and no retry. They were unpinned, and they are what was
@@ -245,29 +262,33 @@ the next fix of this kind.
   template's free limit, and its document removed once nothing is left;
   the premium sentinel; a zero kept for a profile with nothing left; and
   nothing asked for an object that is no account's receipt. Once: one read
-  of the template serving five minutes of recounts, a template that cannot
-  be read, and a listing that fails.
+  of the template serving an instance five minutes of recounts; a template
+  that cannot be read, warned of once with its error; and a listing that
+  fails, logged with its error, the account and the object.
 - **The field the recount reads against the field the rules refuse**:
   `receipt-client-mirrors.test.ts` reads `firestore.rules` as source, its
-  comments taken out. It holds the first segment of `TIER_FIELD_PATH` to
-  both clauses, each as a term of what its function returns with no `||`
-  beside it, and every `allow` of the profile's block to the four
-  expected.
+  comments taken out, line and block alike. It holds the first segment of
+  `TIER_FIELD_PATH` to both clauses, each as a term of what its function
+  returns with no `||` and no `?:` beside it; `touched` to the comparison
+  it makes; each of the three functions to one declaration; and the file
+  to one block that can match a profile and grant, with its four `allow`
+  lines the four expected.
 - **The pages**: journey 226 in [../e2e.md](../e2e.md).
 
 Each guard and each branch was taken out in turn and its case seen to
 fail: twenty changes to the decision, the endpoints and the rules' clauses
-against the functions tests; twenty-three to the recount's wiring against
-its cases; eleven edits that switch the rule off against the mirror case,
-beside four harmless ones that must leave it passing; and four changes to
-the rules' clauses against the emulator cases.
+against the functions tests; twenty-eight to the recount's wiring against
+its cases; twenty-eight edits that reopen the rule against the mirror
+case, beside thirteen harmless ones that must leave it passing; and four
+changes to the rules' clauses against the emulator cases.
 
 ## What was rejected
 
 **A tier kept where no client can write, in a document of its own.** It
 is the tidier shape, and it would have closed the first door without a
-clause on the profile. It moves a field the model, the profile's one read,
-0004 and every hand-marked account rest on, to guard what two clauses and
+clause on the profile. But four things rest on the field where it is: the
+model, the profile's one read, 0004's switch and every account marked by
+hand. Moving it would disturb all four, to guard what two clauses and
 sixteen cases now hold. Worth doing with the billing work, which has to
 decide where a subscription's record lives anyway.
 
@@ -277,10 +298,11 @@ against what the operator typed.
 
 **A profile required by `storage.rules`.** It closes the second door at
 the rules, where it can be tested. Nineteen of the twenty-seven smoke
-specs that reach Storage do so as an account with no profile, the app
-uploads nothing before its profile exists but nothing promises that order
-to a client that is not the app, and an account erased part-way would be
-unable to finish. The function closes it without any of that.
+specs that connect to the Storage emulator do so as an account with no
+profile. The app normally creates its profile before any upload, but
+nothing on its upload path waits for one, and a start whose profile could
+not be read or created runs on without it. And an account erased part-way
+would be unable to finish. The function closes it without any of that.
 
 **Keeping the count unless the sign-in is gone.** Above: a deleted
 sign-in's token outlives it by up to an hour.
@@ -328,24 +350,27 @@ tracker with neither shut.
   emulator's owner route and unmarks it in its `afterEach`, since the
   suite's own setup writes the whole profile over as the client.
 - **`storage.rules` changes in a comment only**: it said an account that
-  deletes all its receipts goes back to having no document. It keeps one
-  reading zero, and always did.
+  deletes all its receipts goes back to having no document. An account
+  with a profile keeps one reading zero, and always did; only one with no
+  profile and nothing left has none.
 
 ## What the browser run found
 
 Journey 226, on the emulators, as the seeded account in English, read
 twice on 2026-12-27: on the tree at `d7dc8bed`, and again at `4babe196`.
-The commits after that one change the functions workspace, the docs and
-the version number, none of which the journey loads. The session was not
+The commits after that one change no rule's expression and nothing in the
+app's source: the functions workspace, one emulator case, a comment in
+`storage.rules`, the docs and the version number. The session was not
 open in any window, so the pane could not be brought into view: what is
 read is the DOM, the model, the emulator's answers, the stored document
 and, at the second reading, two screenshots, which do draw.
 
 - **Refused, four ways.** With the account's own token a write of
-  `lastLoginAt` answered 200, and a write of the tier answered 403 each
-  time: by its dotted path, as the whole field, beside `lastLoginAt` in one
-  write, and as `free`. The profile, read past the rules, held no
-  `subscription` and the control's time, and both pages read as before:
+  `lastLoginAt`, made first to show the token and the path good, answered
+  200, and a write of the tier answered 403 each time: by its dotted path,
+  as the whole field, beside `lastLoginAt` in one write, and as `free`.
+  The profile, read past the rules, held no `subscription` and the time
+  that first write had set, and both pages read as before:
   the switch on and disabled over *Included in the free plan and always
   on. Premium accounts can turn it off.*, and *198 of 200 receipt images
   used*.
@@ -392,41 +417,49 @@ profile, has no step: the recount does not run on the emulators.
   case file puts its stand-ins on the Admin SDK's own module objects,
   which reaches `index.ts` only because the workspace compiles to
   CommonJS, where an import is looked up on its module at each call.
-- **The mirror case passed with its clause commented out.** It looked for
-  the clause as text, and for three `allow` lines in a row. A clause
-  behind `//` still matched, an `allow write` added beside the four went
-  unseen, and a comment between two of them failed it. It reads terms and
-  lines now.
-- **A sentence in three places was never true.** That an account which
-  deletes all its receipts *goes back to having no document* stood in
-  0094, in `storage.rules` and in receipt-quota.md. The recount has always
-  written a zero for a profile with nothing left.
-- **`functions:list` is no read-back.** It prints the same table before
-  and after a deploy. The CLI's release lines are the evidence, and a
-  function named by `--only` is never skipped as unchanged.
+- **The mirror case passed with its clause commented out, and then with
+  the rule reopened beside it.** It looked for the clause as text, and for
+  three `allow` lines in a row. A clause behind `//` still matched, an
+  `allow write` added beside the four went unseen, and a comment between
+  two of them failed it. Rewritten to read terms and lines, it still
+  passed over a second block that reaches a profile through a recursive
+  wildcard, an `allow` at another indent, a `?:` after the last term and
+  `touched` itself rewritten. It reads the file's blocks by their brackets
+  and their paths now, and holds `touched` to its comparison.
+- **A sentence in three places was never true.** 0094 and `storage.rules`
+  said an account that deletes all its receipts *goes back to having
+  none*, and receipt-quota.md counted such an account among those the open
+  window spares. The recount has always written a zero for a profile with
+  nothing left.
+- **`functions:list` is no read-back.** It prints each function's name,
+  generation, trigger, region, memory and runtime, none of which a
+  redeploy of the same function changes. The CLI's release lines are the
+  evidence, and a function named by `--only` is never skipped as
+  unchanged.
 - **The comment gate reads a JSDoc block above a `describe` as a
   comment.** The reasons the new cases needed, why the tier goes in
   through the owner route and why every case removes the profile, went
   into the JSDoc of two named helpers.
 - **A spec's seeding was the door itself.** Nothing but the rules change
-  would have shown it: the analytics case passed for five months by
-  writing its own tier.
+  would have shown it: the analytics case, two days old, passed by writing
+  its own tier.
 
 ## Known gaps
 
-- **A tier marked before this record stays.** From 2026-09-01 until these
-  rules went live an account could write its own tier. Which accounts
-  carry one is the operator's read in the console, a filter on
-  `subscription.tier` over `users`. It was not answered when this record
-  was written, and no production data was read to write it.
+- **A tier marked before this record stays.** An account could always
+  write its own tier, and the recount read it from 2026-09-02 until these
+  rules went live. Which accounts carry one is the operator's read in the
+  console, a filter on `subscription.tier` over `users`. It was not
+  answered when this record was written, and no production data was read
+  to write it.
 - **An account with no profile leaves nothing to filter on.** Whether the
   second way was used is read from the bucket's total size against what
-  the known accounts could hold, and from the two functions' logs.
-- **The recount has run against stand-ins and nowhere else.** No local
-  run fires it on an object event, so the branch for a missing profile has
-  listed no real bucket and written no real document. A check on the live
-  app that an upload and a delete move the figure runs the profile's
-  branch alone, which the old code passed too.
+  the known accounts could hold.
+- **The branch for a missing profile has run against stand-ins and
+  nowhere else.** No local run fires the recount on an object event, so
+  that branch has listed no real bucket and written no real document. A
+  check on the live app that an upload and a delete move the figure runs
+  the profile's branch alone, which the old code passed too.
 - **A count stays under an erased account while its objects do**, where
   0094 removed it. Nothing in the app deletes such objects: they are the
   operator's to remove.
@@ -436,18 +469,34 @@ profile, has no step: the recount does not run on the emulators.
   as it uploads another, no document at all. For an erased account there
   is no next event.
 - **A prefix too large to list stays as it stood.** A recount that cannot
-  list fails, logs *receipt quota recount failed* and writes nothing. An
-  account on the free limit passes it only by a burst now, which does not
-  add up; one that used either way before this record could hold such a
-  prefix, and would stay uncounted.
+  list writes nothing. Only a listing that is refused logs *receipt quota
+  recount failed*; one that runs the function out of its memory or its
+  time, 256 MB and 60 seconds by the platform's defaults, is ended there
+  and leaves the platform's own entry in the log. An account that used
+  either way before this record could hold such a prefix, and would stay
+  uncounted.
 - **A burst can still outrun the recount**, from no document, which is
-  0094's bootstrap gap, or from any count under the limit. It is one burst
-  and does not add up: the account must delete its way back under the
-  limit before the rules pass another upload. Nothing deletes the overage.
+  0094's bootstrap gap, or from any count under the limit. Once the
+  recount has written a figure at or over the limit, the rules refuse a
+  new upload until the account has deleted its way back under it. Nothing
+  deletes the overage, and how large one burst can get has not been
+  measured.
+- **A template read that stalls holds every recount behind it.**
+  `resolveTierLimits` falls back when the read fails, and the Admin SDK's
+  call sets no timeout of its own, so one that hangs keeps each event
+  waiting until the function's own time runs out, with nothing written.
+  That was always so for an account with a profile; an account without
+  one waits on it too now.
+- **The profile's read still stands between a listing and its write**, and
+  the database is in another region from the function. Read first
+  instead, it would shorten the time in which a listing can go stale and
+  lengthen the time in which a profile can. Which matters more on the
+  live functions has not been measured.
 - **A tier change still waits for the next object event**, as 0094
   records, and the trigger that would end the wait still belongs with the
   billing work.
 - **The operator's write is by hand and unchecked.** A slip reads as the
   free tier and locks nothing, and nothing says it was a slip.
-- **App Check is still not enabled** (#378). The quota holds against a
-  client with a valid user token; it does not tell this app from another.
+- **App Check is still not enabled** (#378). The quota is enforced on any
+  client that holds a valid user token; it does not tell this app from
+  another.

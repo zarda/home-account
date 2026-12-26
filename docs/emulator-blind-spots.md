@@ -1011,12 +1011,13 @@ had the same shape with the question turned around. The clause is the
 guarded form at its barest, `!touched('subscription')` with nothing after
 it, so a profile that already carries the field, in whatever shape, stays
 writable for everything else, and the rules suite's *the account tier*
-cases hold that on the emulators, a tier stored as a string included. What
-no local run can answer is who already carries a tier. The rule cannot tell
-one the operator set from one an account gave itself while the field was
-writable, and the question is about every account, which nothing here can
-read. So there was no probe before this rule shipped: it is answered in the
-console, by the operator, with a filter on `subscription.tier`
+cases hold that on the emulators, a `subscription` stored as a string
+included. What no local run can answer is who already carries a tier. The
+rule cannot tell one the operator set from one an account gave itself while
+the field was writable, and the question is about every account, which
+nothing here can read. So there was no probe before this rule shipped: it is
+answered in the console, by the operator, with a filter on
+`subscription.tier`
 ([receipt-quota.md](receipt-quota.md#known-gaps)).
 
 ## A commit refused after the emulator's 2 s lock wait (#492)
