@@ -9,10 +9,12 @@ service firebase.storage {
     // Three things this has to get right, none of them visible in the
     // expression itself:
     //   - a missing document is the bootstrap case. The triggers create it on
-    //     the first object event, so every account has a window with none,
-    //     and an account that deletes all its receipts goes back to having
-    //     none. Failing open there is deliberate: the alternative locks every
-    //     new user out of their first receipt.
+    //     the first object event, so every account has a window with none.
+    //     An account that deletes all its receipts keeps a document reading
+    //     zero; the recount removes the document only for an account with no
+    //     profile and no object left, which is back where a new one starts.
+    //     Failing open there is deliberate: the alternative locks every new
+    //     user out of their first receipt.
     //   - `limit == 0` is the "unlimited" sentinel the premium tier carries.
     //     It is stored verbatim because neither JSON nor a rules expression
     //     carries an infinity; compared as a number it would deny every
