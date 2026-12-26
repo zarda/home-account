@@ -3,7 +3,7 @@ import { Component, NO_ERRORS_SCHEMA, provideCheckNoChangesConfig, signal } from
 import { By } from '@angular/platform-browser';
 import { MatDatepicker } from '@angular/material/datepicker';
 import { MatDialog } from '@angular/material/dialog';
-import { MatTooltip } from '@angular/material/tooltip';
+import { MAT_TOOLTIP_DEFAULT_OPTIONS, MatTooltip } from '@angular/material/tooltip';
 import { FocusMonitor } from '@angular/cdk/a11y';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { Subject } from 'rxjs';
@@ -3249,6 +3249,184 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
           .toEqual([]);
       });
     }
+  });
+
+  describe("a hidden flag's sentence, opened by the control that holds it", () => {
+    const sentences = () =>
+      Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-tooltip-surface')).map(surface => surface.textContent?.trim());
+    const control = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLButtonElement;
+    const flagTip = (button: HTMLElement) => tooltipOn(button.querySelector('.verify-flag') as Element);
+
+    function render(rows: CategorizedImportTransaction[], attention: string[] = []): void {
+      component.transactions = rows;
+      component.categories = [];
+      component.dateAttentionIds = new Set(attention);
+      fixture.detectChanges();
+    }
+
+    /** Focuses `target` as a key press does: the browser draws its focus indicator. */
+    function focusByKeyboard(target: HTMLElement): void {
+      TestBed.inject(FocusMonitor).focusVia(target, 'keyboard');
+      expect(document.activeElement).withContext('focus took').toBe(target);
+      expect(target.matches(':focus-visible')).withContext('the focus indicator shows, as after a key press').toBeTrue();
+    }
+
+    /** Waits, a short while at most, for what a tooltip's timer settles, then renders the tooltip's own words. */
+    async function until(done: () => boolean): Promise<void> {
+      const deadline = Date.now() + 2000;
+      while (!done() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 5));
+      fixture.detectChanges();
+    }
+
+    /** The control still says what it said, and nothing is read after its name. */
+    function expectNameKept(button: HTMLElement, name: string | null): void {
+      expect(name).withContext('the control is named, its sentence first').toBeTruthy();
+      expect(button.getAttribute('aria-label')).withContext('the name, as it was').toBe(name);
+      expect(button.hasAttribute('aria-describedby')).withContext('no description on the control').toBeFalse();
+      expect(accessibleDescription(button)).withContext('nothing the name read is read again').toBe('');
+    }
+
+    it("opens a doubted date's sentence when the keyboard reaches the date button, and closes it on Escape and when focus leaves", async () => {
+      const row = makeRow({ id: 'r1', fieldConfidence: { date: 0.3 } });
+      render([row]);
+      const button = control('button.date-chip');
+      const name = button.getAttribute('aria-label');
+      const tip = flagTip(button);
+      expect(tip._isTooltipVisible()).withContext('closed before the keyboard arrives').toBeFalse();
+
+      focusByKeyboard(button);
+      await until(() => tip._isTooltipVisible());
+
+      expect(tip._isTooltipVisible()).withContext('the sentence, open').toBeTrue();
+      expect(sentences()).toEqual([component.dateTooltip(row)]);
+      expect(name?.startsWith(component.dateTooltip(row))).withContext('the name leads with the same sentence').toBeTrue();
+      expectNameKept(button, name);
+
+      const keydown = pressKey(button, 'Escape', { legacyKeyCode: true });
+      await until(() => sentences().length === 0);
+
+      expect(sentences()).withContext('Escape closed it').toEqual([]);
+      expect(keydown.defaultPrevented).withContext('the press is spent on the sentence').toBeTrue();
+      expect(document.activeElement).withContext('focus stays on the date button').toBe(button);
+      expect(document.querySelector('.mat-datepicker-content')).withContext('and no picker opened').toBeNull();
+
+      focusByKeyboard(control('button.currency-chip'));
+      focusByKeyboard(button);
+      await until(() => tip._isTooltipVisible());
+      expect(tip._isTooltipVisible()).withContext('open again when the keyboard comes back').toBeTrue();
+
+      focusByKeyboard(control('button.currency-chip'));
+      await until(() => sentences().length === 0);
+      expect(sentences()).withContext('closed when focus leaves').toEqual([]);
+    });
+
+    it("opens the fallen-back currency's sentence when the keyboard reaches the currency button, and closes it when focus leaves", async () => {
+      render([makeRow({ id: 'r1', currencyFellBack: true })]);
+      const button = control('button.currency-chip');
+      const name = button.getAttribute('aria-label');
+      const tip = flagTip(button);
+
+      focusByKeyboard(button);
+      await until(() => tip._isTooltipVisible());
+
+      expect(tip._isTooltipVisible()).withContext('the sentence, open').toBeTrue();
+      expect(sentences()).toEqual([component.currencyFellBackTooltip()]);
+      expectNameKept(button, name);
+
+      focusByKeyboard(control('button.date-chip'));
+      await until(() => sentences().length === 0);
+      expect(sentences()).withContext('closed when focus leaves').toEqual([]);
+    });
+
+    it("opens a doubted type's sentence when the keyboard reaches the type toggle, and takes it away with the flag once the toggle is pressed", async () => {
+      const row = makeRow({ id: 'r1', fieldConfidence: { amount: 0.8, date: 0.8, type: 0.3 } });
+      render([row]);
+      const toggle = control('.type-toggle');
+      const name = toggle.getAttribute('aria-label');
+      const tip = flagTip(toggle);
+
+      focusByKeyboard(toggle);
+      await until(() => tip._isTooltipVisible());
+
+      expect(tip._isTooltipVisible()).withContext('the sentence, open').toBeTrue();
+      expect(sentences()).toEqual([component.verificationTooltip(row, 'type')]);
+      expectNameKept(toggle, name);
+
+      pressKey(toggle, ' ');
+      fixture.detectChanges();
+      await until(() => sentences().length === 0);
+
+      expect(toggle.querySelector('.verify-flag')).withContext('the press answered the flag').toBeNull();
+      expect(sentences()).withContext('and its sentence left with it').toEqual([]);
+      expect(document.activeElement).withContext('focus stays on the toggle').toBe(toggle);
+      expect(toggle.getAttribute('aria-label')).toBe('import.typeFor:{"type":"common.income","description":"Coffee Shop"}');
+    });
+
+    it('opens the currency sentence when a dismissed offer hands its focus to the currency button', async () => {
+      render([
+        makeRow({ id: 'r1', currencyFellBack: true, currencySuggestion: { code: 'KRW', country: 'KR', reason: 'receipt' } }),
+      ]);
+      const dismiss = control('.currency-offer .extra-remove');
+      focusByKeyboard(dismiss);
+
+      pressKey(dismiss, 'Enter');
+      fixture.detectChanges();
+      const button = control('button.currency-chip');
+      const tip = flagTip(button);
+      await until(() => tip._isTooltipVisible());
+
+      expect(document.activeElement).withContext('the hand-off landed on the currency button').toBe(button);
+      expect(button.matches(':focus-visible')).withContext('with a focus indicator, as after the key that dismissed').toBeTrue();
+      expect(tip._isTooltipVisible()).withContext('the sentence, open').toBeTrue();
+      expect(sentences()).toEqual([component.currencyFellBackTooltip()]);
+    });
+
+    it('opens the date sentence when a held Continue press lands on the unanswered date button', async () => {
+      const asked = makeRow({ id: 'asked' });
+      render([makeRow({ id: 'ok' }), asked], ['asked']);
+      spyOn(fixture.nativeElement.querySelector('[data-row-id="asked"]') as HTMLElement, 'scrollIntoView');
+
+      expect(component.revealFirstBlocking()).withContext('the press is held').toBeTrue();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const button = control('#date-chip-asked');
+      const tip = flagTip(button);
+      await until(() => tip._isTooltipVisible());
+
+      expect(document.activeElement).withContext('the hand-off landed on the date button').toBe(button);
+      expect(button.matches(':focus-visible')).withContext('with a focus indicator, as after the key that pressed Continue').toBeTrue();
+      expect(tip._isTooltipVisible()).withContext('the sentence, open').toBeTrue();
+      expect(sentences()).toEqual([component.dateTooltip(asked)]);
+    });
+
+    it("prevents the default of the lift that ends a long press on a scanned refund's type flag, so the browser sends the toggle no click and the press that read the flag leaves Income standing, and of no quick tap's", () => {
+      /** One finger's touch event as a browser sends it, answering `at` for its `timeStamp`, which no script can pass in. */
+      const touch = (target: Element, type: 'touchstart' | 'touchend', at: number): TouchEvent => {
+        const finger = new Touch({ identifier: 1, target, clientX: 4, clientY: 4 });
+        const down = type === 'touchstart' ? [finger] : [];
+        const event = new TouchEvent(type, { bubbles: true, cancelable: true, composed: true, touches: down, targetTouches: down, changedTouches: [finger] });
+        Object.defineProperty(event, 'timeStamp', { value: at });
+        target.dispatchEvent(event);
+        return event;
+      };
+      const longPress = TestBed.inject(MAT_TOOLTIP_DEFAULT_OPTIONS).touchLongPressShowDelay ?? 500;
+      const row = makeRow({ id: 'r1', type: 'income', fieldConfidence: { amount: 0.8, date: 0.8, type: 0.3 } });
+      render([row]);
+      const toggle = control('.type-toggle');
+      const flag = toggle.querySelector('.verify-flag') as HTMLElement;
+      expect(flag).withContext('precondition: the doubted type flags the toggle').not.toBeNull();
+
+      touch(flag, 'touchstart', 1000);
+      const tap = touch(flag, 'touchend', 1100);
+      touch(flag, 'touchstart', 3000);
+      const lift = touch(flag, 'touchend', 3000 + longPress);
+      fixture.detectChanges();
+
+      expect(tap.defaultPrevented).withContext('a quick tap on the flag presses the toggle it is part of').toBeFalse();
+      expect(lift.defaultPrevented).withContext("the long press's lift").toBeTrue();
+      expect(row.type).withContext('the type, as the scan read it').toBe('income');
+      expect(toggle.querySelector('.verify-flag')).withContext('the flag, still asking').not.toBeNull();
+    });
   });
 
   describe('a chip that asks is named first by the words it shows', () => {
@@ -6695,4 +6873,113 @@ describe('TransactionPreviewTableComponent, its catalogue arriving after its row
 
     expect(filed(host.rows()[0])).toEqual({ type: 'expense', category: 'food', grade: 0.8 });
   });
+});
+
+describe('TransactionPreviewTableComponent, its date picker closed by Escape with motion on', () => {
+  let fixture: ComponentFixture<TransactionPreviewTableComponent>;
+  let component: TransactionPreviewTableComponent;
+
+  const sentences = () =>
+    Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-tooltip-surface')).map(surface => surface.textContent?.trim());
+  const picker = () => document.querySelector('.mat-datepicker-content');
+
+  /**
+   * Waits, a few seconds at most, for what a timer or an animation settles,
+   * rendering as it waits. This describe's TestBed is the one of this file
+   * that leaves Material's motion on: with it on, a touch picker hands focus
+   * back only once its exit animation ends, or after the 200 ms Material
+   * waits for one that never starts, long after the key that closed it,
+   * where a focus monitor answers `program`.
+   *
+   * Answers whether it came true, so the case stops at the first step that
+   * did not, instead of waiting out the steps after it and pressing Escape
+   * on whatever holds the focus by then. The case and the `afterEach` carry
+   * timeouts above the sum of their waits, so a failure is reported on this
+   * case and none of it runs on into the next spec.
+   */
+  async function until(done: () => boolean): Promise<boolean> {
+    const deadline = Date.now() + 4000;
+    while (!done() && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+      fixture.detectChanges();
+    }
+    return done();
+  }
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [TransactionPreviewTableComponent],
+      providers: [
+        { provide: TranslationService, useValue: { t: echoTranslation } },
+        {
+          provide: CurrencyService,
+          useValue: {
+            getSupportedCurrencies: () => [{ code: 'USD', nameKey: 'currencies.usd', symbol: '$' }],
+            getCurrencyInfo: () => undefined,
+            formatCurrency: (amount: number, code: string) => `${code} ${amount}`,
+            canRepresentCurrency: () => true,
+          },
+        },
+        {
+          provide: CurrencyChoiceSessionService,
+          useValue: jasmine.createSpyObj('CurrencyChoiceSessionService', ['remember', 'current', 'clear']),
+        },
+        { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
+        provideNativeDateAdapter(),
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TransactionPreviewTableComponent);
+    component = fixture.componentInstance;
+  });
+
+  afterEach(async () => {
+    for (const open of fixture.debugElement.queryAll(By.directive(MatDatepicker))) {
+      (open.componentInstance as MatDatepicker<Date>).close();
+    }
+    await until(() => picker() === null);
+    expect(picker()).withContext('no picker left open in the overlay container for the next test to find').toBeNull();
+  }, 10000);
+
+  it("opens the doubted date's sentence again when the picker, closed by Escape, hands its focus back to the date button", async () => {
+    const row: CategorizedImportTransaction = {
+      id: 'r1',
+      description: 'Coffee Shop',
+      amount: 5.5,
+      currency: 'USD',
+      date: new Date('2024-01-15'),
+      type: 'expense',
+      suggestedCategoryId: 'food',
+      categoryConfidence: 0.9,
+      isDuplicate: false,
+      selected: true,
+      fieldConfidence: { date: 0.3 },
+    };
+    component.transactions = [row];
+    component.categories = [];
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('button.date-chip') as HTMLButtonElement;
+    const tip = fixture.debugElement.query(By.css('button.date-chip .verify-flag')).injector.get(MatTooltip);
+
+    TestBed.inject(FocusMonitor).focusVia(button, 'keyboard');
+    const opened = await until(() => tip._isTooltipVisible());
+    expect(opened).withContext('precondition: the keyboard opened the sentence').toBeTrue();
+    if (!opened) return;
+
+    pressKey(button, 'Enter');
+    const pickerFocused = await until(() => picker() !== null && picker()!.contains(document.activeElement));
+    expect(pickerFocused).withContext('the picker took the focus').toBeTrue();
+    if (!pickerFocused) return;
+    const closed = await until(() => !tip._isTooltipVisible());
+    expect(closed).withContext('the sentence closed as focus left the button').toBeTrue();
+    if (!closed) return;
+
+    pressKey(document.activeElement as HTMLElement, 'Escape', { legacyKeyCode: true });
+    await until(() => document.activeElement === button && tip._isTooltipVisible());
+
+    expect(document.activeElement).withContext('the picker handed its focus back').toBe(button);
+    expect(button.matches(':focus-visible')).withContext('with a focus indicator, as after the key that closed it').toBeTrue();
+    expect(tip._isTooltipVisible()).withContext('the sentence, open again').toBeTrue();
+    expect(sentences()).toContain(component.dateTooltip(row));
+  }, 20000);
 });

@@ -154,7 +154,9 @@ jobs:
 
       # The bundle analyzer reads the stats file only a production build with
       # --stats-json writes, so nothing here runs it for real. Its --self-test
-      # proves the part that can drift unseen: which outputs count as initial.
+      # proves the two parts that can drift unseen: which outputs count as
+      # initial, and that the builder installed above still writes the stats
+      # file under the name the script reads.
       - name: Self-test the bundle analyzer
         run: node scripts/analyze-bundle.mjs --self-test
 
@@ -163,8 +165,11 @@ jobs:
       # there is nothing here to compare against: the measurement is run by
       # hand and its counts go in the record that changes the parser. Its
       # --self-test proves what a wrong count would hide behind: the generator
-      # repeats itself, the loader reads the parser from a ref and from the
-      # tree, and a planted regression is counted.
+      # repeats itself, the loader reads the parser and the device lane's
+      # grade module from a ref and from the tree and refuses by name an
+      # import it does not load, the fixed set is the one pinned by its
+      # digest, a planted regression is counted, and a run's last line and
+      # exit code say what it found.
       - name: Self-test the receipt-parser harness
         run: node scripts/measure-receipt-parser.mjs --self-test
 

@@ -6,6 +6,8 @@ import { MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dial
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { provideNativeDateAdapter } from '@angular/material/core';
+import { MatTooltip } from '@angular/material/tooltip';
+import { FocusMonitor } from '@angular/cdk/a11y';
 import { of, EMPTY } from 'rxjs';
 import { TransactionFormComponent } from './transaction-form.component';
 import { TransactionService } from '../../../core/services/transaction.service';
@@ -194,6 +196,31 @@ describe('TransactionFormComponent suggestion chips', () => {
 
       expect(accept.tagName).toBe(dismiss.tagName);
       expect(accept.hasAttribute('disabled')).toBeFalse();
+    });
+  });
+
+  describe('the type flag, on the form as it ships, its own imports', () => {
+    it("opens its sentence when the keyboard reaches the checked segment", async () => {
+      const fixture = build();
+      fixture.componentInstance.scanFieldConfidence.set({ type: 0.5 });
+      fixture.detectChanges();
+      const flag = fixture.debugElement.query(By.css('mat-button-toggle.mat-button-toggle-checked .verify-flag'));
+      expect(flag).withContext('the doubted type flags the checked segment').not.toBeNull();
+      const tip = flag.injector.get(MatTooltip);
+      const segment: HTMLButtonElement = fixture.nativeElement.querySelector('mat-button-toggle.mat-button-toggle-checked button');
+
+      TestBed.inject(FocusMonitor).focusVia(segment, 'keyboard');
+      expect(segment.matches(':focus-visible')).withContext('the focus indicator shows, as after a key press').toBeTrue();
+      const deadline = Date.now() + 2000;
+      while (!tip._isTooltipVisible() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 5));
+      fixture.detectChanges();
+
+      expect(tip._isTooltipVisible())
+        .withContext('the form lists the directive its template names: without the import the attribute opens nothing')
+        .toBeTrue();
+      expect(Array.from(document.querySelectorAll('.mat-mdc-tooltip-surface')).map(surface => surface.textContent?.trim()))
+        .toEqual(['import.verifyType']);
+      expect(segment.hasAttribute('aria-describedby')).withContext('no description beside the name').toBeFalse();
     });
   });
 

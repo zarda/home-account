@@ -5,7 +5,7 @@ import { childEnv } from './key-variables.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, 'receipts');
-export const CASE_IDS = ['jp', 'kr', 'none', 'long', 'cropped', 'refund', 'refund-tender'];
+export const CASE_IDS = ['jp', 'kr', 'none', 'long', 'cropped', 'refund', 'refund-tender', 'refund-euro'];
 
 /** Playwright's bundled Chromium, or an override for a machine whose cache differs. */
 function chromiumPath() {

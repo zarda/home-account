@@ -1232,7 +1232,8 @@ listener's ear. For each, what holds it locally and which driven run read
 it: journeys 125 to 131 in [e2e.md](e2e.md), whose first run was on 25
 November 2026 against the emulators in the in-app browser, and the device
 journeys D1 to D4 on the iPhone simulator
-([e2e.md](e2e.md#device-journeys)), on 26 and 27 November. A browser step
+([e2e.md](e2e.md#device-journeys)), on 26 and 27 November. A later run is
+named where it read something here. A browser step
 that makes a failure inside the page itself, through a stand-in laid there,
 is diagnostic-grade: it proves how the page answers the failure, not that
 the failure happens
@@ -1308,6 +1309,80 @@ the failure happens
   the browser's `online` event by hand with *Auto-sync when online* off and
   on; no run takes a real connection away and gives it back
   ([ADR 0279](ADR/0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md)).
+- **A drained receipt's notice, on screen.** The same file drains a refund
+  through the real strategy and reads the one notice the drain raises (*a
+  drained refund's one notice says it landed and asks about its type, and the
+  row is stored as income with no grades*). The cloud reader's answer is stood
+  in for and so is `NotificationService`, so the case reads the words and the
+  time asked for, and no snackbar. Journey 225 in
+  [e2e.md](e2e.md#225-the-drained-refunds-notice) read the snackbar's text in
+  en, ja and tc on 26 December, not in view (diagnostic-grade). In a drain of
+  two receipts each notice replaces the one before; a unit case reads that both
+  are raised, and no browser run drains two
+  ([ADR 0290](ADR/0290-the-drains-notice-asks-about-a-type-its-reader-doubted.md)).
+- **What Vision reads from a photo.** Neither Karma's Chromium nor the in-app
+  browser has Vision or Apple's on-device model, so every case and every
+  browser journey of the device lane is handed the text a photo would give.
+  `native-receipt.service.smoke.spec.ts` stands in for both and runs the parser
+  and the live catalog on that text (*files a slip whose total stands in
+  accounting parentheses, a space after its sign, on the income side of the
+  live catalog, refusing the expense entry the model named*; *a model total a
+  fraction of a yen off the total the text parser read comes back as the same
+  total, at the grade of a model reading*), and `import-wizard.smoke.spec.ts`
+  hands such a reading to the review as the camera does (*an on-device scan of
+  a refund slip whose total stands in accounting parentheses, a space after its
+  sign, reaches the review card as income, with its type flagged and its amount
+  not*; *an on-device scan whose date is printed before a time of hours and
+  minutes reaches the review card on the day printed, 15 January 2026*). They
+  prove what the app makes of a text, and not that a device returns it. That is
+  read only in the native build. D7, on the iPhone simulator on 25 December,
+  printed what Vision returned for four receipts of the model probe's page. The
+  euro refund slip's figures came back as they are printed, each with exactly
+  one plain space before its `€`, and that text is pinned as the device
+  returned it (`receipt-text-parser.spec.ts`: *reads the euro refund slip as
+  the device returns it, every figure in spaced accounting parentheses, as a
+  credit*). The Japanese receipt's price column came back after every other
+  line, with a middle dot where each of that column's yen signs is printed, and
+  no case holds that text. D8, on 26 December, read the cards the parser makes
+  of those pictures: the euro slip as income with its type flagged, and the
+  Japanese receipt still as the cash handed over. Each picture is a render of
+  the page put in the simulator's library. A photo a camera took of a printed
+  receipt, a phone, a text the on-device model structured, and a time with
+  seconds beside a date are in no device run
+  ([ADR 0286](ADR/0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md),
+  [ADR 0287](ADR/0287-what-the-device-reads-from-the-japanese-receipt.md)).
+- **Where a flag's sentence stands.** Two smoke cases bring keyboard focus to a
+  control that holds a hidden flag and read its sentence open, a surface with
+  height in the catalog's words, and closed by Escape:
+  `import-wizard.smoke.spec.ts` for the review card's three controls (*a doubted
+  date, a currency not read and a doubted type each open their sentence when the
+  keyboard reaches their control on the review, and Escape and leaving close
+  it*) and `routes-arrival.smoke.spec.ts` for the add form's type (*opens a
+  doubted type's sentence in the add form, opened from its page and filled by a
+  scan, when the keyboard reaches the checked segment, and closes it on Escape
+  with the form still open*). Focus is set through `FocusMonitor` as a key press
+  would, Escape is dispatched, and the readings doubted are handed over. Neither
+  case says where the sentence stands, and that decides whether it stays:
+  Material closes an open tooltip that its scroll container clips. Journey 223
+  in [e2e.md](e2e.md#223-a-doubted-readings-sentence-by-keyboard) found the
+  form's sentence, opened above the toggle, closing itself as it opened. The
+  place below the toggle is held by one unit case,
+  `transaction-form.component.spec.ts`, *stands inside the form's scroll area
+  with room above it left unused: Material closes an open tooltip that its
+  scroll container clips*; in a short area it can cross the bottom edge instead,
+  and in unit-lane readings that no kept case holds a sentence there closed
+  itself over an area of 250 px. No browser run has read a sentence in view
+  ([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md)).
+- **A share lost beside one that waits.** `import-wizard.smoke.spec.ts` plays
+  the cold load whose sign-in navigation replaces the worker's arrival (*says
+  once that shared files were lost when the sign-in navigation replaces the
+  arrival that says so, held at its guard until the stash's count has answered,
+  and still lists the earlier share*). The route's guard and the order of the
+  two navigations are the case's own, and it runs no share worker. Journey 224
+  in [e2e.md](e2e.md#224-a-lost-share-says-so) made five full loads of the
+  worker's address over a stash row written from the page (diagnostic-grade).
+  The worker's own POST, stash write and redirect are in neither
+  ([ADR 0289](ADR/0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md)).
 - **WebKit's touch path.** Karma runs Chromium, so a finger and a tap are
   played there. `file-dropzone.component.spec.ts` drags a photo by its
   handle with dispatched touch events (`dragByTouch`; *reorders photos by a
@@ -1326,6 +1401,19 @@ the failure happens
   ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md)).
   A tap on a photo's arrow, which still hands focus on, and where focus
   stands after a drag, no device run read: no Web Inspector was attached.
+- **The click a browser makes of a long press.** A finger held on a flag that
+  stands inside a button opens the flag's sentence, and the lift would then
+  press the button. `OpenFlagTooltipDirective` prevents the default of that
+  lift. No browser in the lanes sends a click after a dispatched touch, so the
+  unit cases read `defaultPrevented` on the lift and cannot see that the button
+  stays unpressed (`open-flag-tooltip.directive.spec.ts`, and one case each in
+  the specs of the review card and the form), and no smoke case touches a flag.
+  D8 read it in the native build on the iPhone simulator: before the fix a press
+  of 1.5 s on the type flag turned Income into Expense at its lift, and after it
+  the sentence stood and the type stayed, with the date button's flag the same
+  and no picker opened. The simulator's touch is synthetic. A real finger, the
+  currency's flag and the form's on a device are in no run
+  ([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md)).
 - **The Undo notice on a phone.** While the notice is up, a control that
   takes focus under it is scrolled clear of it, and on a phone the notice
   stands above the shell's bottom nav and the page gains room at its end,
@@ -1516,6 +1604,11 @@ close:
 | The busy state between a click and its answer | the transaction form's save held open under axe in both schemes; every other busy control in its component spec, by one helper | `app.smoke.spec.ts`, `busy-control.ts`, above |
 | Upcoming Bills before its first answer | the rules' read held by hand | `app.smoke.spec.ts`, above |
 | A real reconnect draining the offline queue | the `online` event dispatched by hand, with the switch off and on | `offline-queue-processor.service.smoke.spec.ts`, above |
+| A drained receipt's notice on screen | the words and the time asked for, with the reader's answer and the notification service stood in for; the snackbar's text in three languages in a driven journey (diagnostic-grade); two receipts drained together in no browser run | `offline-queue-processor.service.smoke.spec.ts`, [e2e.md](e2e.md) journey 225, above |
+| What Vision reads from a photo | the text handed to the lane by every case and browser journey, one of them the euro refund slip's as a device returned it; the texts of four receipts and the cards made of them read in the native build on the simulator; a camera's photo, a phone and the on-device model in no run | `native-receipt.service.smoke.spec.ts`, `import-wizard.smoke.spec.ts`, `receipt-text-parser.spec.ts`, [e2e.md](e2e.md) D7 and D8, above |
+| Where a flag's sentence stands | the sentence opened by keyboard focus, its words and its close on the emulators; the form's place below its toggle in one unit case; the boxes in a driven journey, not in view | `import-wizard.smoke.spec.ts`, `routes-arrival.smoke.spec.ts`, `transaction-form.component.spec.ts`, [e2e.md](e2e.md) journey 223, above |
+| A share lost beside one that waits | the order of the two navigations made by the case's own guard; full loads of the worker's address in a driven journey (diagnostic-grade); the worker's own POST and redirect in neither | `import-wizard.smoke.spec.ts`, [e2e.md](e2e.md) journey 224, above |
+| The click a browser makes of a long press on a flag | the lift's `defaultPrevented` on dispatched touches; the control left unpressed in the native build on the simulator; a real finger in no run | `open-flag-tooltip.directive.spec.ts`, [e2e.md](e2e.md) D8, above |
 | WebKit's touch path: a touch drag, a tap that leaves no focus | dispatched touch events and a page-focused pick in Chromium; a finger's drag and a tap on a remove in the simulator's Mobile Safari; a tap on an arrow, and focus after a drag, in no run | `file-dropzone.component.spec.ts`, [e2e.md](e2e.md) D1 and D2, above |
 | The Undo notice on a phone: a focused control kept clear of it, its lift over the bottom nav, the last row's room | measured in Karma's window, the safe area set by hand; the landing clear of the notice at 375 by 812 in a driven journey; the notice above the tab bar in Mobile Safari and in the app's web view on the simulator; WebKit's order of its own scroll into view and `focusin` in no run | `notification.service.spec.ts`, `main-layout.component.spec.ts`, [e2e.md](e2e.md) journey 127, D3 and D4, above |
 | A service worker's message against the idle task | a stand-in worker in the spec; a message dispatched on an armed page in a driven journey (diagnostic-grade); a real worker against a real idle callback in no run | `app.config.spec.ts`, [e2e.md](e2e.md) journey 131, above |

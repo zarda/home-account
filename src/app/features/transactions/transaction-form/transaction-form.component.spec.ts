@@ -13,7 +13,7 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatChipsModule } from '@angular/material/chips';
-import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
+import { MAT_TOOLTIP_DEFAULT_OPTIONS, MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
 import { FocusMonitor } from '@angular/cdk/a11y';
 import { DOWN_ARROW, END } from '@angular/cdk/keycodes';
 import { CdkTextareaAutosize } from '@angular/cdk/text-field';
@@ -65,6 +65,7 @@ import {
   actionRowLook,
   FakeNotice,
   GLYPH_PROBE_COLOURS,
+  accessibleDescription,
   accessibleName,
   atExtraLarge,
   brokenWords,
@@ -100,6 +101,7 @@ import {
   paintedColor,
   phoneStackRule,
   placeholderWidthPx,
+  pressKey,
   ratio,
   readDialogActions,
   runAxe,
@@ -117,6 +119,7 @@ import type { Rgb } from '../../../core/utils/color-contrast.utils';
 import { ThemeService } from '../../../core/services/theme.service';
 import { dialogSize } from '../../../core/config/dialog.config';
 import { CategoryGlyphPipe } from '../../../shared/pipes/category-glyph.pipe';
+import { OpenFlagTooltipDirective } from '../../../shared/directives/open-flag-tooltip.directive';
 
 const renderExpenseCategory = createCategory({ id: 'food', type: 'expense', name: 'food' });
 const renderIncomeCategory = createCategory({ id: 'salary', type: 'income', name: 'salary' });
@@ -3503,6 +3506,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
             TranslatePipe,
             CategoryGlyphPipe,
             CdkTextareaAutosize,
+            OpenFlagTooltipDirective,
           ],
           schemas: [NO_ERRORS_SCHEMA],
         },
@@ -3793,6 +3797,162 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     expect(accessibleName(group))
       .withContext("a reader entering the group hears that its segments are the transaction's type before the first of them")
       .toBe('transactions.type');
+  });
+
+  describe("the type flag's sentence, opened by the checked segment", () => {
+    const sentences = () =>
+      Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-tooltip-surface')).map(surface => surface.textContent?.trim());
+    const flagTip = () =>
+      fixture.debugElement.query(By.css('mat-button-toggle.mat-button-toggle-checked .verify-flag')).injector.get(MatTooltip);
+
+    /** Focuses `target` as a key press does: the browser draws its focus indicator. */
+    function focusByKeyboard(target: HTMLElement): void {
+      TestBed.inject(FocusMonitor).focusVia(target, 'keyboard');
+      expect(document.activeElement).withContext('focus took').toBe(target);
+      expect(target.matches(':focus-visible')).withContext('the focus indicator shows, as after a key press').toBeTrue();
+    }
+
+    function renderDoubted(): void {
+      render();
+      component.scanFieldConfidence.set({ type: 0.5 });
+      fixture.detectChanges();
+      expect(el().querySelector('mat-button-toggle.mat-button-toggle-checked .verify-flag'))
+        .withContext('the doubted type flags the checked segment')
+        .not.toBeNull();
+    }
+
+    it('opens when the keyboard reaches the checked segment, its name as it was and no description beside it, and closes on Escape and when focus leaves', async () => {
+      renderDoubted();
+      const tip = flagTip();
+      const segment = toggle('expense');
+      expect(tip._isTooltipVisible()).withContext('closed before the keyboard arrives').toBeFalse();
+
+      focusByKeyboard(segment);
+      await until(() => tip._isTooltipVisible());
+      fixture.detectChanges();
+
+      expect(tip._isTooltipVisible()).withContext('the sentence, open').toBeTrue();
+      expect(sentences()).toEqual([component.verifyFieldTooltip('type')]);
+      expect(segment.getAttribute('aria-label')).withContext("the segment's name, the sentence then its type").toBe('import.verifyType. common.expense');
+      expect(segment.hasAttribute('aria-describedby')).withContext('no description on the inner button').toBeFalse();
+      expect(segment.closest('mat-button-toggle')?.hasAttribute('aria-describedby')).withContext('none on the segment').toBeFalse();
+      expect(accessibleDescription(segment)).withContext('nothing the name read is read again').toBe('');
+
+      const keydown = pressKey(segment, 'Escape', { legacyKeyCode: true });
+      await until(() => sentences().length === 0);
+
+      expect(sentences()).withContext('Escape closed it').toEqual([]);
+      expect(keydown.defaultPrevented).withContext('the press is spent on the sentence').toBeTrue();
+      expect(document.activeElement).withContext('focus stays on the segment').toBe(segment);
+      expect(dialogRefSpy.close).withContext('the form stays open').not.toHaveBeenCalled();
+
+      focusByKeyboard(field('amount'));
+      focusByKeyboard(segment);
+      await until(() => tip._isTooltipVisible());
+      expect(tip._isTooltipVisible()).withContext('open again when the keyboard comes back').toBeTrue();
+
+      focusByKeyboard(field('amount'));
+      await until(() => sentences().length === 0);
+      expect(sentences()).withContext('closed when focus leaves').toEqual([]);
+    });
+
+    it("stands inside the form's scroll area with room above it left unused: Material closes an open tooltip that its scroll container clips", async () => {
+      renderDoubted();
+      const scrollArea = el().querySelector<HTMLElement>('mat-dialog-content')!;
+      const typeToggle = el().querySelector<HTMLElement>('mat-button-toggle-group')!;
+      for (const [property, value] of [['display', 'block'], ['margin-top', '240px'], ['max-height', '320px'], ['overflow-y', 'auto'], ['padding-bottom', '600px']]) {
+        scrollArea.style.setProperty(property, value, 'important');
+      }
+      scrollArea.scrollTop += typeToggle.getBoundingClientRect().top - scrollArea.getBoundingClientRect().top - 8;
+      const tip = flagTip();
+      const surface = (): HTMLElement | null => document.querySelector<HTMLElement>('.mat-mdc-tooltip-surface');
+
+      focusByKeyboard(toggle('expense'));
+      await until(() => tip._isTooltipVisible());
+      fixture.detectChanges();
+      await until(() => (surface()?.getBoundingClientRect().height ?? 0) > 0);
+
+      const area = scrollArea.getBoundingClientRect();
+      const group = typeToggle.getBoundingClientRect();
+      const box = surface()!.getBoundingClientRect();
+      expect(group.top - area.top)
+        .withContext('precondition: the toggle is the first row, nearer the top edge than a sentence is tall')
+        .toBeLessThan(box.height);
+      expect(area.top)
+        .withContext('precondition: the window has room above the scroll area for a sentence opened above')
+        .toBeGreaterThan(box.height);
+      expect(box.top)
+        .withContext(`the sentence starts inside the scroll area (its top edge ${area.top}), not over the title above it`)
+        .toBeGreaterThanOrEqual(area.top);
+      expect(box.bottom).withContext('and ends inside it').toBeLessThanOrEqual(area.bottom);
+      expect(box.top).withContext('under the toggle it explains').toBeGreaterThanOrEqual(group.bottom - 8);
+    });
+
+    it('goes with the flag when an arrow key checks the other segment', async () => {
+      renderDoubted();
+      const tip = flagTip();
+      focusByKeyboard(toggle('expense'));
+      await until(() => tip._isTooltipVisible());
+      expect(tip._isTooltipVisible()).withContext('precondition: open').toBeTrue();
+
+      pressKey(toggle('expense'), 'ArrowRight', { legacyKeyCode: true });
+      fixture.detectChanges();
+      await until(() => sentences().length === 0);
+
+      expect(component.form.get('type')?.value).withContext('the arrow checked the other segment').toBe('income');
+      expect(document.activeElement).withContext('focus moved with the check').toBe(toggle('income'));
+      expect(el().querySelector('.type-toggle-container .verify-flag')).withContext('the flag left with the answer').toBeNull();
+      expect(sentences()).toEqual([]);
+    });
+
+    it("opens from the income segment where that is the checked one, as a scanned refund's doubted type stands", async () => {
+      render();
+      component.form.get('type')?.setValue('income');
+      component.scanFieldConfidence.set({ type: 0.5 });
+      fixture.detectChanges();
+      const flag = fixture.debugElement.query(By.css('mat-button-toggle.income .verify-flag'));
+      expect(flag).withContext('the doubted type flags the income segment').not.toBeNull();
+      expect(el().querySelectorAll('.type-toggle-container .verify-flag').length).withContext('and no other').toBe(1);
+      const tip = flag.injector.get(MatTooltip);
+      const segment = toggle('income');
+
+      focusByKeyboard(segment);
+      await until(() => tip._isTooltipVisible());
+      fixture.detectChanges();
+
+      expect(tip._isTooltipVisible()).withContext('the sentence, open').toBeTrue();
+      expect(sentences()).toEqual([component.verifyFieldTooltip('type')]);
+      expect(segment.getAttribute('aria-label')).withContext("the segment's name, the sentence then its type").toBe('import.verifyType. common.income');
+      expect(segment.hasAttribute('aria-describedby')).withContext('no description on the inner button').toBeFalse();
+      expect(segment.closest('mat-button-toggle')?.hasAttribute('aria-describedby')).withContext('none on the segment').toBeFalse();
+    });
+
+    it("prevents the default of the lift that ends a long press on the checked segment's flag, so the browser sends the segment no click after the press that read the flag, and of no quick tap's", () => {
+      /** One finger's touch event as a browser sends it, answering `at` for its `timeStamp`, which no script can pass in. */
+      const touch = (target: Element, type: 'touchstart' | 'touchend', at: number): TouchEvent => {
+        const finger = new Touch({ identifier: 1, target, clientX: 4, clientY: 4 });
+        const down = type === 'touchstart' ? [finger] : [];
+        const event = new TouchEvent(type, { bubbles: true, cancelable: true, composed: true, touches: down, targetTouches: down, changedTouches: [finger] });
+        Object.defineProperty(event, 'timeStamp', { value: at });
+        target.dispatchEvent(event);
+        return event;
+      };
+      renderDoubted();
+      const longPress = TestBed.inject(MAT_TOOLTIP_DEFAULT_OPTIONS).touchLongPressShowDelay ?? 500;
+      const flag = el().querySelector('mat-button-toggle.mat-button-toggle-checked .verify-flag') as HTMLElement;
+      expect(toggle('expense').contains(flag)).withContext("precondition: the flag stands inside the checked segment's inner button").toBeTrue();
+
+      touch(flag, 'touchstart', 1000);
+      const tap = touch(flag, 'touchend', 1100);
+      touch(flag, 'touchstart', 3000);
+      const lift = touch(flag, 'touchend', 3000 + longPress);
+      fixture.detectChanges();
+
+      expect(tap.defaultPrevented).withContext('a quick tap on the flag presses the segment it is part of').toBeFalse();
+      expect(lift.defaultPrevented).withContext("the long press's lift").toBeTrue();
+      expect(component.form.get('type')?.value).withContext('the type, as it was').toBe('expense');
+      expect(el().querySelector('mat-button-toggle.mat-button-toggle-checked .verify-flag')).withContext('the flag, still asking').not.toBeNull();
+    });
   });
 
   for (const locale of ['en', 'ja', 'tc'] as const) {

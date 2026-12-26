@@ -73,6 +73,7 @@ import { LocaleDatePipe } from '../../../../shared/pipes/locale-date.pipe';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
 import { LocationLabelPipe } from '../../../../shared/pipes/location-label.pipe';
 import { FitTextDirective } from '../../../../shared/directives/fit-text.directive';
+import { OpenFlagTooltipDirective } from '../../../../shared/directives/open-flag-tooltip.directive';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { CurrencyCodeDialogComponent } from '../../../../shared/components/currency-code-dialog/currency-code-dialog.component';
@@ -193,7 +194,8 @@ let vocabularyListSeq = 0;
     LocaleDatePipe,
     TranslatePipe,
     LocationLabelPipe,
-    FitTextDirective
+    FitTextDirective,
+    OpenFlagTooltipDirective
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './transaction-preview-table.component.html',

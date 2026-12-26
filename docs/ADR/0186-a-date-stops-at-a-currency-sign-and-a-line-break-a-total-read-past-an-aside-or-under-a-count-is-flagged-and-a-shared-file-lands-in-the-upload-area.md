@@ -4,8 +4,10 @@
 [0187](0187-repeated-controls-name-their-item-the-upload-area-has-one-button-and-numbers-photos-among-photos-resting-text-is-a-token-sentences-end-in-the-readers-stop-and-a-spec-that-expects-nothing-fails.md)
 ,
 [0188](0188-a-total-is-read-by-where-its-figures-are-printed-under-a-discount-past-round-cash-and-beside-an-unmarked-change-and-the-parser-is-measured-by-a-harness-that-is-kept.md)
-and
+,
 [0189](0189-a-price-is-no-part-of-a-date-a-total-with-no-currency-mark-is-read-on-a-sum-a-reading-past-an-aside-asks-its-type-and-a-receipt-that-prints-a-code-and-no-sign-disputes-the-model.md)
+and
+[0286](0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md)
 · **Date:** 2026-10-31 · **Issues:** #515, #516, #518
 
 Reference documentation lives in [../receipt-import.md](../receipt-import.md),
@@ -116,6 +118,13 @@ ahead. Every date written whole leaves the amount hunt. The aside rule reads
 a parenthesis nothing closes, takes a sign's capitals from the platform's
 currency data, and grades the type of a reading that is or passed an aside
 0.3. Each Known gap below that 0189 took up says what it did.
+
+**Amended by
+[0286](0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md).**
+The date rule below stands and gains one stop: a date's parts are parted by no
+colon, plain or fullwidth, so a time is no date, and the year of a date opens
+none with the time printed after it. A date whose own marks are colons is no
+longer read.
 
 ## Context
 
@@ -1559,11 +1568,22 @@ them and the follow-ups below, and lists what none of them takes up.
 - **The sign-in effect's navigation still drops `error=1`.** It passes no
   `queryParamsHandling`, so 0165's second share-flag gap stands: a share lost
   beside an earlier one still waiting brings no notice.
+  *Closed by
+  [0289](0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md):
+  the navigation carries the flag of the share arrival it replaces. A share
+  lost while signed out still brings no notice, and one lost behind the app
+  lock beside an earlier share can still bring none.*
 - **A raw HEIC** shared from the Files app is refused for its type, now with
   its name in the alert; neither gate takes HEIC.
 - **A backup is refused at the share door**, by design, and a CSV typed
   `application/vnd.ms-excel` with no `.csv` extension is refused there too,
   though a pick would take it.
+  *The CSV's half closed by
+  [0289](0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md),
+  by decision: read from the web manifest and the iOS extension, no share
+  pipeline hands over a CSV so typed without its `.csv`, and a file that does
+  arrive so typed is a binary spreadsheet; a case pins the refusal. The backup
+  stays refused by design.*
 - **A share the gate refused as too large is quoted the dropzone's limit.**
   The two are the same only because both read `IMPORT_FILE_MAX_BYTES` and
   the wizard sets no other `maxFileSize`.

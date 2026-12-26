@@ -12,6 +12,7 @@
  * take.
  */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FocusMonitor } from '@angular/cdk/a11y';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -48,6 +49,7 @@ import {
   fileRowOf,
   getDocumentAsOwner,
   keepTheThemeWhereFound,
+  pressKey,
   provideNoMotion,
   stringField,
   tokenValue,
@@ -68,6 +70,7 @@ import { AnnouncerService } from '../../../../core/services/announcer.service';
 import { DuplicateDetectionService } from '../../../../core/services/duplicate-detection.service';
 import { ReceiptQuotaService } from '../../../../core/services/receipt-quota.service';
 import { LocaleFormatService } from '../../../../core/services/locale-format.service';
+import { NotificationService } from '../../../../core/services/notification.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { ShareIntakeService } from '../../../../core/services/share-intake.service';
 import {
@@ -2033,6 +2036,52 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   );
 
   it(
+    'an on-device scan of a refund slip whose total stands in accounting parentheses, a space after its sign, reaches the review card as income, with its type flagged and its amount not',
+    async () => {
+      const { rows, fixture } = await reviewOnDevice('Harbour Supplies\n2026-01-15\nTotal ($ 12.50)', 'refund-spaced.jpg');
+      expect(rows[0].amount).toBe(12.5);
+      expect(rows[0].type).toBe('income');
+      expect(rows[0].fieldConfidence).toEqual({ amount: 0.8, date: 0.9, type: 0.5 });
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(fixture.componentInstance.stepper.selectedIndex).toBe(2);
+      expect(fixture.componentInstance.extractedTransactions()[0].type).toBe('income');
+      expect(host.querySelector('.type-toggle')?.classList.contains('income'))
+        .withContext('the toggle stands on income').toBeTrue();
+      expect(host.querySelector('.type-toggle .verify-flag'))
+        .withContext('the parentheses are no measurement, so the type is asked about').not.toBeNull();
+      expect(host.querySelector('.amount-section .verify-flag'))
+        .withContext('the amount was read off the print').toBeNull();
+
+      await leaveReview(fixture);
+    },
+    30000
+  );
+
+  it(
+    'an on-device scan whose date is printed before a time of hours and minutes reaches the review card on the day printed, 15 January 2026',
+    async () => {
+      const { rows, fixture } = await reviewOnDevice('Harbour Supplies\n01/15/2026 10:15\nTotal: $12.50');
+      expect(rows[0].amount).toBe(12.5);
+      expect(rows[0].fieldConfidence).toEqual({ amount: 0.8, date: 0.9 });
+      const dayOf = (value: unknown): number[] => {
+        const date = new Date(value as string | Date);
+        return [date.getFullYear(), date.getMonth() + 1, date.getDate()];
+      };
+      expect(dayOf(rows[0].date)).withContext('10:15 is a time, and no 15 October').toEqual([2026, 1, 15]);
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(fixture.componentInstance.stepper.selectedIndex).toBe(2);
+      expect(dayOf(fixture.componentInstance.extractedTransactions()[0].date))
+        .withContext('the day the card holds').toEqual([2026, 1, 15]);
+      expect(host.querySelector('.amount-section .verify-flag')).toBeNull();
+
+      await leaveReview(fixture);
+    },
+    30000
+  );
+
+  it(
     'an on-device refund and a doubted purchase reach review flagged on the toggle, and a flip files the category on the new side',
     async () => {
       stubReceiptSeams();
@@ -2183,6 +2232,132 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       history.replaceState({}, '');
       fixture.destroy();
       await new Promise(resolve => setTimeout(resolve, 300));
+    },
+    30000
+  );
+
+  it(
+    'a doubted date, a currency not read and a doubted type each open their sentence when the keyboard reaches their control on the review, and Escape and leaving close it',
+    async () => {
+      stubReceiptSeams();
+      spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      const en = catalogTranslator('en', { strict: true });
+      spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator('en'));
+
+      const rows = TestBed.inject(AIImportService).convertStrategyResultToCategories({
+        source: 'native',
+        confidence: 0.9,
+        processingTimeMs: 0,
+        transactions: [
+          {
+            date: new Date(),
+            description: 'Smoke thrice doubted',
+            amount: 640,
+            type: 'expense',
+            currency: '',
+            confidence: 0.9,
+            source: 'native',
+            categoryAttempted: false,
+            fieldConfidence: { amount: 0.8, date: 0.3, type: 0.3 }
+          }
+        ]
+      });
+      expect({
+        dateAssumed: rows[0].dateAssumed,
+        currencyFellBack: rows[0].currencyFellBack,
+        type: rows[0].fieldConfidence?.type
+      })
+        .withContext('the row as the converter hands it over: its date not trusted, its currency the base one, its type doubted')
+        .toEqual({ dateAssumed: true, currencyFellBack: true, type: 0.3 });
+      const importResult: ImportResult = {
+        source: 'image',
+        fileType: 'receipt_image',
+        fileName: 'doubted.jpg',
+        fileSize: 1,
+        confidence: 0.9,
+        warnings: [],
+        duplicates: [],
+        transactions: rows
+      };
+
+      history.replaceState({ importResult, fromCamera: true, door: 'camera', multiImage: false }, '');
+      const fixture = TestBed.createComponent(ImportWizardComponent);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      await until(fixture, () => host.querySelectorAll('.transaction-card').length === 1);
+      expect(fixture.componentInstance.stepper.selectedIndex).toBe(2);
+
+      const card = host.querySelector<HTMLElement>('.transaction-card')!;
+      const elsewhere = card.querySelector<HTMLButtonElement>('button.description-text')!;
+      const surfaces = (): HTMLElement[] =>
+        Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-tooltip-surface'));
+      const open = (): string[] =>
+        surfaces()
+          .filter(surface => surface.getBoundingClientRect().height > 0)
+          .map(surface => surface.textContent?.trim() ?? '');
+      const settled = async (label: string, done: () => boolean): Promise<void> => {
+        const deadline = Date.now() + 5000;
+        while (!done()) {
+          if (Date.now() > deadline) {
+            throw new Error(`${label}: ${surfaces().length} tooltip surfaces, open ${JSON.stringify(open())}`);
+          }
+          await new Promise(resolve => setTimeout(resolve, 20));
+          fixture.detectChanges();
+          TestBed.tick();
+        }
+      };
+      const reach = (target: HTMLElement, label: string): void => {
+        TestBed.inject(FocusMonitor).focusVia(target, 'keyboard');
+        expect(document.activeElement === target).withContext(`${label}: focus took`).toBeTrue();
+        expect(target.matches(':focus-visible'))
+          .withContext(`${label}: the focus indicator shows, as after a key press`)
+          .toBeTrue();
+      };
+
+      const CONTROLS = [
+        ['the date button', 'button.date-chip', en('import.dateAssumedTooltip')],
+        ['the currency button', 'button.currency-chip', en('import.currencyFellBack')],
+        ['the type toggle', '.type-toggle', en('import.verifyType')]
+      ] as const;
+      for (const [name, selector, sentence] of CONTROLS) {
+        const control = card.querySelector<HTMLButtonElement>(selector)!;
+        expect(control.querySelector('.verify-flag[aria-hidden="true"]'))
+          .withContext(`${name} holds a hidden flag`)
+          .not.toBeNull();
+        reach(elsewhere, `${name}: the description button`);
+        await settled(`${name}: nothing open before the keyboard arrives`, () => surfaces().length === 0);
+
+        reach(control, name);
+        await settled(`${name}: its sentence, open`, () => open().length === 1);
+        expect(open()).withContext(`${name}: the one sentence open, in the catalog's words`).toEqual([sentence]);
+        expect(control.hasAttribute('aria-describedby'))
+          .withContext(`${name}: no description added to a name that already says the sentence`)
+          .toBeFalse();
+
+        const escape = pressKey(control, 'Escape', { legacyKeyCode: true });
+        await settled(`${name}: closed by Escape`, () => surfaces().length === 0);
+        expect(escape.defaultPrevented).withContext(`${name}: the press is spent on the sentence`).toBeTrue();
+        expect(document.activeElement === control).withContext(`${name}: focus stays where it was`).toBeTrue();
+        expect(document.querySelector('.mat-datepicker-content, .mat-mdc-menu-panel'))
+          .withContext(`${name}: the press opened nothing`)
+          .toBeNull();
+
+        reach(elsewhere, `${name}: the description button`);
+        reach(control, `${name}, reached again`);
+        await settled(`${name}: its sentence, open again`, () => open().length === 1);
+        expect(open()).withContext(`${name}: open again once the keyboard comes back`).toEqual([sentence]);
+
+        reach(elsewhere, `${name}: the description button`);
+        await settled(`${name}: closed when focus leaves`, () => surfaces().length === 0);
+        expect(surfaces().length).withContext(`${name}: no surface left once focus has left`).toBe(0);
+      }
+      expect(fixture.componentInstance.stepper.selectedIndex).withContext('the review, still shown').toBe(2);
+      expect(fixture.componentInstance.extractedTransactions()[0].type)
+        .withContext('nothing was pressed: the type stands as read')
+        .toBe('expense');
+
+      elsewhere.blur();
+      await leaveReview(fixture);
     },
     30000
   );
@@ -4555,6 +4730,109 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
 
       harness.fixture.destroy();
       await new Promise(resolve => setTimeout(resolve, 300));
+    },
+    30000
+  );
+
+  it(
+    "says once that shared files were lost when the sign-in navigation replaces the arrival that says so, held at its guard until the stash's count has answered, and still lists the earlier share",
+    async () => {
+      stubReceiptSeams();
+      history.replaceState({}, '');
+      const en = catalogTranslator('en', { strict: true });
+      spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator('en'));
+
+      const router = TestBed.inject(Router);
+      const steps: string[] = [];
+      let reachGuard: () => void = () => undefined;
+      const guardReached = new Promise<void>(resolve => (reachGuard = resolve));
+      let issue: () => void = () => undefined;
+      const signInNavigationIssued = new Promise<void>(resolve => (issue = resolve));
+      /**
+       * The route's guard, standing where the app's sign-in guard stands. It
+       * holds whatever reaches it until the sign-in navigation has been
+       * issued, as a cold load holds the worker's redirect while the session
+       * is still read, and gives up after ten seconds so that a navigation
+       * never issued fails on the steps below and not on the case's timeout.
+       */
+      const heldUntilTheSignInNavigation = async (): Promise<boolean> => {
+        steps.push(`at the guard: ${router.currentNavigation()?.extractedUrl.toString()}`);
+        reachGuard();
+        let patience: ReturnType<typeof setTimeout> | undefined;
+        const gaveUp = await Promise.race([
+          signInNavigationIssued.then(() => false),
+          new Promise<boolean>(resolve => (patience = setTimeout(() => resolve(true), 10000)))
+        ]);
+        clearTimeout(patience);
+        if (gaveUp) steps.push('the guard gave up waiting');
+        return true;
+      };
+      router.resetConfig([
+        { path: 'import/file', component: ImportWizardComponent, canActivate: [heldUntilTheSignInNavigation] }
+      ]);
+
+      const stash = TestBed.inject(ShareStashStore);
+      await stash.clearAll();
+      await stashShares({
+        id: 'share-smoke-earlier',
+        name: 'earlier-share.png',
+        type: 'image/png',
+        blob: new Blob([new Uint8Array([7, 8, 9])], { type: 'image/png' })
+      });
+      /**
+       * The stash's own count, read once the arrival stands at the guard and
+       * not before: the order of a cold load, made certain here so that the
+       * case never turns on which of the two came first.
+       */
+      const count = stash.count.bind(stash);
+      spyOn(stash, 'count').and.callFake(async () => {
+        await guardReached;
+        const waiting = await count();
+        steps.push(`the stash's count answers ${waiting}`);
+        return waiting;
+      });
+      const navigate = router.navigate.bind(router);
+      spyOn(router, 'navigate').and.callFake((commands, extras) => {
+        const navigated = navigate(commands, extras);
+        if (commands[0] === '/import/file') {
+          steps.push(`the sign-in navigation: ${JSON.stringify(extras?.queryParams)}`);
+          issue();
+        }
+        return navigated;
+      });
+      const lost = spyOn(TestBed.inject(NotificationService), 'error').and.callThrough();
+      const consumeAll = spyOn(TestBed.inject(ShareIntakeService), 'consumeAll').and.callThrough();
+
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/import/file?source=share&error=1');
+      const wizard: ImportWizardComponent = harness.routeDebugElement?.componentInstance;
+      expect(wizard).toEqual(jasmine.any(ImportWizardComponent));
+      await settleShare(harness, 1);
+      await new Promise(resolve => setTimeout(resolve, 300));
+      harness.detectChanges();
+
+      expect(steps)
+        .withContext("the arrival held, the count answered under it, the navigation that replaces it carrying its flag, and that navigation let through")
+        .toEqual([
+          'at the guard: /import/file?source=share&error=1',
+          "the stash's count answers 1",
+          'the sign-in navigation: {"source":"share","error":"1"}',
+          'at the guard: /import/file?source=share&error=1'
+        ]);
+      expect(lost).withContext('the lost notice, said once').toHaveBeenCalledOnceWith(en('import.shareLost'));
+      const notices = document.querySelectorAll('.snackbar-error');
+      expect(notices.length).withContext('one error notice on screen').toBe(1);
+      expect(notices[0]?.textContent ?? '').toContain(en('import.shareLost'));
+      expect(shareRows()).withContext('the share stashed before the lost one').toEqual(['earlier-share.png']);
+      expect(wizard.selectedFiles().map(file => file.name)).toEqual(['earlier-share.png']);
+      expect(consumeAll.calls.count()).withContext('one arrival landed, so one drain').toBe(1);
+      expect(router.url).withContext('both flags stripped').toBe('/import/file');
+      expect(await stash.count()).toBe(0);
+
+      TestBed.inject(MatSnackBar).dismiss();
+      harness.fixture.destroy();
+      await new Promise(resolve => setTimeout(resolve, 300));
+      document.querySelector('.cdk-overlay-container')?.remove();
     },
     30000
   );

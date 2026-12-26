@@ -44,6 +44,21 @@ blank with no error to explain it (#248).
 The receipt prompts pin the reply at `YYYY-MM-DD`, so this is the ordinary
 path through `parseReceipt`, not an edge case.
 
+The text Vision returns on a device has no such pin. Where no model structures
+it, `receipt-text-parser.ts` finds the date: three numbers parted by one to
+three marks or spaces, year first or year last, built with
+`localDateFromParts`. A cased letter, a currency sign and a colon part no date,
+nor does a line break, but for a year wrapped onto the next line. The colon,
+plain or fullwidth, is there because it joins the parts of a time: both
+`10:15:26 01/15/2026` and `01/15/2026 10:15` are 15 January 2026, where a colon
+read as a mark would make 15 October of each. It has two costs. A date whose
+own marks are colons (`2026:01:15`) is not read, so its row is dated today and
+asked about. And a time with seconds, which is no date, stays among the figures
+an amount is looked for in, so on a receipt that prints no currency mark a part
+of it can be read as the amount, flagged
+([receipt-import.md](receipt-import.md#where-the-amount-comes-from),
+[ADR 0286](ADR/0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md)).
+
 A day that leaves the app and comes back — the transactions page's `date` query
 param is the one that exists — is written with `dayKey` and read with
 `parseDayKey`. They are exact inverses; a private copy of either half is how

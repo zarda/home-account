@@ -827,6 +827,11 @@ build went otherwise:
   income on `other_income`, but nobody sees its flag, the grade never reaches
   a document, and the drain writes no success record, so its flags reach
   neither Import History nor `receipt_confirm`.
+  *Narrowed by
+  [0290](0290-the-drains-notice-asks-about-a-type-its-reader-doubted.md):
+  the receipt's notice now asks about a type the reader doubted on a row that
+  landed. It still writes unreviewed, with no grade, no success record and no
+  event.*
 - **A failed read-back sends no event.** The wizard reports from the record it
   read back; a confirm whose rows landed and whose read-back failed reports
   nothing.
@@ -836,6 +841,13 @@ build went otherwise:
   flags on the form and the card are hidden icons inside a control that takes
   focus and speaks the sentence, but the tooltip that shows it belongs to the
   icon, which the keyboard never reaches.
+  *Closed by
+  [0288](0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md):
+  the control opens its flag's tooltip when the keyboard reaches it, on the
+  card's date, currency and type buttons and on the form's two type segments,
+  with no name, description or tab stop changed. A finger still opens it by a
+  long press on the icon, and the lift of that press no longer presses the
+  control.*
 - **Rows handed to the card after its catalogue loaded are not held.** The
   arrival rule runs when the catalogue goes from empty to non-empty. Rows a
   camera hand-off converted against an empty catalogue, bound after the

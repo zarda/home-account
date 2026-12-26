@@ -7,13 +7,14 @@ import {
   RECEIPT_IMAGE_LIMIT_ERROR,
   TransactionService,
 } from './transaction.service';
-import { NotificationService } from './notification.service';
+import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from './notification.service';
 import { TranslationService } from './translation.service';
 import { AuthService } from './auth.service';
 import { ReceiptAttemptService } from './receipt-attempt.service';
 import { CategoryService } from './category.service';
 import { ProcessedTransaction } from './ai-types';
 import { imageMetadataOf, resolveImportDate, toCreateTransactionDTO } from '../utils/import-dto.utils';
+import { countSentences, countTypeAnswers, joinSentences } from '../utils/import-review.utils';
 import { planReceiptAttachments } from '../utils/receipt-attachment.utils';
 import { gradeCategorySuggestion } from '../utils/categorization.utils';
 import { baseCurrencyOf, ImagePositionMetadata } from '../../models';
@@ -38,7 +39,10 @@ import { baseCurrencyOf, ImagePositionMetadata } from '../../models';
  * is what lands. A date the reader doubted is resolved to drain time the same
  * way the review lanes resolve theirs, but the confidence mark that decision
  * leaves behind is dropped here — there is no review surface on this door to
- * show it to.
+ * show it to. No grade is written with a row either, and one doubt alone is
+ * still said: a type the reader doubted, on a row that landed, adds its
+ * question to the receipt's notice. A doubted amount, and a date resolved to
+ * drain time, land with no word.
  */
 @Injectable({ providedIn: 'root' })
 export class OfflineQueueProcessorService implements OnDestroy {
@@ -73,6 +77,21 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * so there is nothing to route a review through, and a receipt held back
    * for one would sit unread until the user happened to go looking. The
    * snackbar is how they find out, and the rows are editable like any other.
+   *
+   * Each receipt raises one notice: how many transactions it produced, with
+   * the count it lost when a row or a photo did not land. When the reader
+   * doubted the type of a row that landed, a refund it could not tell from a
+   * purchase, the notice goes on to ask, in the sentence the review card and
+   * the form use for the same doubt (`import.verifyType`). Nobody was asked
+   * before the row was written, so this is the one place the question can
+   * be put. The notice is then an info one, since it wants something of its
+   * reader, and it stays up `NOTICE_MS_PER_EXTRA_SENTENCE` longer for each
+   * sentence past its first, counted in the joined text as the import
+   * wizard counts its round notice (`countSentences`): the question is one
+   * sentence in en and tc and two in ja, so the notice holds two sentences
+   * or three. It names no row and carries nothing to press; several
+   * receipts drained together each raise their own notice and each replaces
+   * the one before, so a question can be gone before it is read.
    */
   private async processQueuedImage(id: string): Promise<void> {
     try {
@@ -102,7 +121,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
           return;
         }
 
-        const { landed, refused, receiptsSkipped } = await this.createTransactions(
+        const { landed, refused, receiptsSkipped, typesFlagged } = await this.createTransactions(
           { id, rowSeed: queued.rowSeed },
           result.transactions,
           file,
@@ -110,14 +129,21 @@ export class OfflineQueueProcessorService implements OnDestroy {
         attempt.succeeded(result);
         this.warnIfDropped(id, await this.queue.updateImageStatus(id, 'completed'));
         const skipped = refused + receiptsSkipped;
-        if (skipped > 0) {
-          this.notifications.info(
-            this.translation.t('settings.transactionsImportedPartial', { count: landed, skipped }),
-          );
+        const t = (key: string, params?: Record<string, string | number>): string =>
+          this.translation.t(key, params);
+        const imported = skipped > 0
+          ? t('settings.transactionsImportedPartial', { count: landed, skipped })
+          : t('settings.transactionsImported', { count: landed });
+        if (typesFlagged > 0) {
+          const message = joinSentences(t, imported, t('import.verifyType'));
+          this.notifications.info(message, {
+            durationMs:
+              NOTIFICATION_DURATION_MS.info + Math.max(0, countSentences(message) - 1) * NOTICE_MS_PER_EXTRA_SENTENCE,
+          });
+        } else if (skipped > 0) {
+          this.notifications.info(imported);
         } else {
-          this.notifications.success(
-            this.translation.t('settings.transactionsImported', { count: landed }),
-          );
+          this.notifications.success(imported);
         }
       } catch (error) {
         attempt.failed(error);
@@ -187,12 +213,19 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * only this pass's losses, because a replay that skips an already-landed
    * row via `hasTransaction` has no way to see a photo an earlier pass
    * already dropped for it.
+   *
+   * `typesFlagged` is how many of the rows counted in `landed` carry a type
+   * the reader doubted, by the count the review step files
+   * (`countTypeAnswers`). It follows `landed`: a row an earlier pass wrote is
+   * counted again on a replay, because the grade is read off what the reader
+   * answered this pass and the ledger keeps none, and a refused row is never
+   * counted, since there is nothing in the ledger to look at.
    */
   private async createTransactions(
     item: { id: string; rowSeed: string | undefined },
     transactions: ProcessedTransaction[],
     file: File,
-  ): Promise<{ landed: number; refused: number; receiptsSkipped: number }> {
+  ): Promise<{ landed: number; refused: number; receiptsSkipped: number; typesFlagged: number }> {
     const rowTxIds = await Promise.all(transactions.map((_, index) => queueRowTxId(item, index)));
     const metas = transactions.map((tx): ImagePositionMetadata => imageMetadataOf(tx) ?? {
       imageIndex: 0,
@@ -213,7 +246,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
     /** Plans whose row was refused, waiting for another row of the same receipt. */
     const orphanedPlans = new Map<string, number[]>();
 
-    let landed = 0;
+    const landedRows: ProcessedTransaction[] = [];
     let refused = 0;
     let receiptsSkipped = 0;
     let anyFailed = false;
@@ -233,7 +266,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
       }
       try {
         if (await this.transactionService.hasTransaction(rowTxId)) {
-          landed++;
+          landedRows.push(tx);
           continue;
         }
 
@@ -261,7 +294,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
           await this.transactionService.addTransaction(bareDto, { id: rowTxId });
           receiptsSkipped++;
         }
-        landed++;
+        landedRows.push(tx);
       } catch (error) {
         if (this.errorMessage(error) === INVALID_AMOUNT_ERROR) {
           refused++;
@@ -277,13 +310,18 @@ export class OfflineQueueProcessorService implements OnDestroy {
     if (anyFailed) {
       throw firstError instanceof Error ? firstError : new Error(this.errorMessage(firstError));
     }
-    if (landed === 0 && refused > 0) {
+    if (landedRows.length === 0 && refused > 0) {
       throw firstRefusal instanceof Error ? firstRefusal : new Error(this.errorMessage(firstRefusal));
     }
 
     receiptsSkipped += orphanedPlans.size;
 
-    return { landed, refused, receiptsSkipped };
+    return {
+      landed: landedRows.length,
+      refused,
+      receiptsSkipped,
+      typesFlagged: countTypeAnswers(landedRows).typesFlagged,
+    };
   }
 
   private errorMessage(error: unknown): string {

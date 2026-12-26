@@ -141,12 +141,13 @@
             value="expense"
             class="type-button expense"
             [aria-label]="typeButtonLabel('expense')"
+            appOpenFlagTooltip
           >
             @if (flagsType('expense')) {
               <mat-icon
                 class="verify-flag"
                 [matTooltip]="verifyFieldTooltip('type')"
-                matTooltipPosition="above"
+                matTooltipPosition="below"
                 aria-hidden="true"
               >error_outline</mat-icon>
             } @else {
@@ -158,12 +159,13 @@
             value="income"
             class="type-button income"
             [aria-label]="typeButtonLabel('income')"
+            appOpenFlagTooltip
           >
             @if (flagsType('income')) {
               <mat-icon
                 class="verify-flag"
                 [matTooltip]="verifyFieldTooltip('type')"
-                matTooltipPosition="above"
+                matTooltipPosition="below"
                 aria-hidden="true"
               >error_outline</mat-icon>
             } @else {

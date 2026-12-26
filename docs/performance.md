@@ -383,12 +383,38 @@ since the slider's (2,442,000 less 2,441,568), and 250 since the header's
 it, `26.11.186` read 2,427,920 bytes (JavaScript 2,396,227, stylesheet
 31,693, in 64 initial files) on 2026-11-20.
 
-The work ran the initial bundle past the 2.428 MB warning as it was built: a
-build over the warning completes ([Known gaps](#known-gaps)), and the
-warning moved once for the whole of it, in both configurations, by the rule
-at the end of this section. Each part measured the figure from a production
-build as it landed, against the 2,428,000-byte warning, and the warning
-stood at 2.428 MB through all of it:
+The bundle has since passed the warning, and stands over it. Three later
+readings, each the `Initial total` line over a production build. For the
+first two the script still looked for the stats file under its old name, so
+the file the builder wrote was copied to that name before the script read it;
+the third is `npm run build:analyze` as it stands:
+
+| Read | On | Initial total | JavaScript | Stylesheet | Over the 2,442,000 |
+|---|---|---|---|---|---|
+| 2026-12-25 | `5f51e8a4`, `26.12.205` | 2,547,934 bytes | 2,512,541 | 35,393 | 105,934 |
+| 2026-12-25 | `7f04d0c8`, the device lane's amount grades moved to a module of their own ([ADR 0285](ADR/0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md)) | 2,548,034 bytes | 2,512,641 | 35,393 | 106,034 |
+| 2026-12-26 | `cb954145` | 2,550,392 bytes | 2,514,999 | 35,393 | 108,392 |
+
+Each is in 57 initial files. The move of the grades added its 100 bytes, all
+JavaScript; the 2,358 after it are JavaScript too and were not read input by
+input. At the last reading the build says `Budget 2.44 MB was not met by
+108.39 kB with a total of 2.55 MB` and completes, 149,608 bytes under the
+error.
+
+The warning was not moved to fit. The rule at the end of this section moves
+it in the commit that moves the number, and says what bought the space;
+almost all of this overrun is older than the work these readings were made
+for, and what the 106,184 bytes between 2,441,750 and 2,547,934 were spent
+on has not been read. So the readings are recorded and the budget stands
+where it was, until the growth is attributed and then either taken back or
+bought.
+
+The work of #557, #554 and #558 ran the initial bundle past the 2.428 MB
+warning as it was built: a build over the warning completes
+([Known gaps](#known-gaps)), and the warning moved once for the whole of it,
+in both configurations, by the rule at the end of this section. Each part
+measured the figure from a production build as it landed, against the
+2,428,000-byte warning, and the warning stood at 2.428 MB through all of it:
 
 | Part | Measured at | Over the warning | What moved, as the part measured it |
 |---|---|---|---|
@@ -1376,7 +1402,8 @@ was in before it was lowered.
 
 `npm run build:analyze` (`scripts/analyze-bundle.mjs`) runs the production
 build with `--stats-json`, which makes the builder write
-`dist/home-account/stats.json`, and then reads that file. For every initial
+`dist/home-account/browser-stats.json`, the browser bundle's metafile, and
+then reads that file. For every initial
 output, largest first, it prints the ten inputs that put the most bytes into
 it, and then the initial total. So when the figure moves, the line that
 moved names the module, where before it meant reading the chunk table and
@@ -1392,7 +1419,12 @@ initial budget is measured against. A metafile the script no longer
 understands fails the run rather than printing a total over the wrong files.
 
 Its `--self-test` checks that rule against an inline metafile and runs in
-CI. The real run needs a production build, so it is local only
+CI. It also reads the installed builder's source
+(`node_modules/@angular/build/src/builders/application/execute-build.js`) for
+the stats file's name, and fails where the builder no longer writes one of
+that name: an earlier release called it `stats.json`, and the script failed
+on every real run once the name had changed, with nothing in CI to say so.
+The real run needs a production build, so it is local only
 ([ADR 0170](ADR/0170-the-animations-runtime-the-unregistered-worker-and-nine-dead-items-come-out.md)).
 
 ## Known gaps
@@ -1404,6 +1436,10 @@ CI. The real run needs a production build, so it is local only
   the work of #542 to #546 and #555, and of #557, #554 and #558, did until
   the warning moved ([the budget](#the-budget)); only the 2.7 MB error fails
   one.
+- The initial bundle stands 108,392 bytes over the warning, and of the growth
+  that put it there only 100 bytes are attributed ([the budget](#the-budget)). While it does, the
+  build's warning is on every production build, so it cannot tell a new
+  overrun from the old one: only the exact total can.
 - `stylesheet:check` holds Tailwind's layer, not the stylesheet the build
   ships: `styles.scss`'s own rules and Material's are not read. The
   incidental utilities its record holds (`.blur`, `.filter`, `.static` and

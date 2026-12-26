@@ -1,6 +1,8 @@
 # 189. A price is no part of a date, a total with no currency mark is read on a sum, a reading past an aside asks its type, and a receipt that prints a code and no sign disputes the model
 
-**Status:** Accepted, implemented · **Date:** 2026-11-15 · **Issues:** #524, #525, #526, #529
+**Status:** Accepted, implemented; amended by
+[0285](0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md)
+· **Date:** 2026-11-15 · **Issues:** #524, #525, #526, #529
 
 Reference documentation lives in [../receipt-import.md](../receipt-import.md),
 [../testing.md](../testing.md) and [../e2e.md](../e2e.md).
@@ -42,6 +44,16 @@ columns. 0147's rule for a parser that does not trust its own reading gains
 one exception.
 
 Applies [0008](0008-universal-receipt-language-support.md) and [0145](0145-a-class-found-by-reading-becomes-a-gate.md).
+
+**Amended by
+[0285](0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md).**
+The rules below stand. The harness holds no mirror of the model lane any more,
+so none follows the code-only rule: it grades with the lane's own file.
+`--grades-before-0189` is gone, and the script ignores it without a word. The
+base side is graded by the base ref's own copy of the lane's file where the
+ref holds one, and by the working tree's where it holds none. No ref holds
+that file without the code-only rule, so the script cannot count again the
+9,694 this record counted before the rule.
 
 ## Context
 
@@ -444,6 +456,11 @@ Silent, pinned, and unchanged by this record:
   that has been (`26.10.15` reads 26 October 2015, at 0.5, under the bar).
 - A time printed before the date on its line (`10:15:26 01/15/2026`), which
   is read as the date.
+  *Closed by
+  [0286](0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md):
+  a colon parts no date, so a time is none, and the date printed after it is
+  read at 0.9. A date whose own marks are colons (`2026:01:15`) is given up
+  for it.*
 - A total printed as a bare whole number beside signed lines (C92).
 - A regular price printed with no parenthesis (C37), and a word that is also
   a currency code glued to its sign (`(ALL$15.00)`).
@@ -452,6 +469,15 @@ Silent, pinned, and unchanged by this record:
   print no label: accounting parentheses around a figure with its sign
   spaced after it, `(16,04 €)`, which are read as neither a credit nor an
   aside.
+  *Narrowed by
+  [0286](0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md):
+  accounting parentheses whose sign stands one space from the figure are read
+  as a credit at 0.5, and the class reads 16 silently where it read 233. A
+  labelled aside is still asked about, not read as a refund. The 16 print no
+  spaced sign: each is a refund whose round total loses to an item printed
+  with no minus under the cash-tendered rule, seven with the total negative
+  inside labelled parentheses (C193) and nine with it in glued accounting
+  parentheses.*
 - The nine and eleven receipts of the sets named under The score, and the
   split-layout shapes they belong to.
 
@@ -470,8 +496,18 @@ Flagged costs are listed under Consequences.
 
 - As in 0188: generated receipts, four currencies, Latin labels, and a mirror
   of the model lane kept by hand.
+  *Narrowed by
+  [0285](0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md):
+  the mirror is gone, and the harness grades with the lane's own file. The
+  receipts are still generated, in four currencies and Latin labels.*
 - Adding classes changed the mixed sets, so the set counts here are not
   0188's and cannot be set beside them.
+  *Narrowed by
+  [0285](0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md):
+  a run also prints one fixed set of 40,000 receipts, pinned by a digest. Its
+  rows compare between records from 0285 on that print the same digest and
+  judge as 0285's runs did. The six sets still change with every class added,
+  and the set counts here and 0188's still cannot be set beside each other.*
 
 ### The browser run
 

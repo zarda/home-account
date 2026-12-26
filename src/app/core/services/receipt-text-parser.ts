@@ -112,14 +112,18 @@ const MINUS = '[\\-\\u2212\\u2013\\uFE63\\uFF0D]';
 const TRIANGLE = '[\\u25B2\\u25B3]';
 
 /**
- * Anything that is neither a digit, a cased letter, a currency sign nor a line
- * break separates date parts, so 2026-01-15, 2026/01/15, 2026年1月15日 and
- * 2026년 1월 15일 all read on one pattern. Cased letters are excluded so that
- * "3 x 4 of 5" is not a date, a currency sign so that the 1 $10.00 of a priced
- * line is not one, and a line break because a date is printed on one line: the
- * cents that end one line and the figures that start the next are not a date.
+ * Anything that is neither a digit, a cased letter, a currency sign, a colon
+ * nor a line break separates date parts, so 2026-01-15, 2026/01/15,
+ * 2026年1月15日 and 2026년 1월 15일 all read on one pattern. Cased letters are
+ * excluded so that "3 x 4 of 5" is not a date, a currency sign so that the
+ * 1 $10.00 of a priced line is not one, and a line break because a date is
+ * printed on one line: the cents that end one line and the figures that start
+ * the next are not a date. A colon, plain or fullwidth, joins the parts of a
+ * time and never those of a date: 10:15:26 is no date, and the year of
+ * 01/15/2026 10:15 opens none with the hour and minute printed after it. A
+ * date whose own marks are colons (2026:01:15) is given up for that.
  */
-const DATE_SEPARATOR = '[^\\d\\p{Lu}\\p{Ll}\\p{Sc}\\n]{1,3}';
+const DATE_SEPARATOR = '[^\\d\\p{Lu}\\p{Ll}\\p{Sc}\\n:\\uFF1A]{1,3}';
 const YEAR_FIRST_DATE = new RegExp(
   `(?:^|\\D)((\\d{4})${DATE_SEPARATOR}(\\d{1,2})${DATE_SEPARATOR}(\\d{1,2}))(?!\\d)`,
   'gu',
@@ -243,8 +247,24 @@ const negativeBefore = (sign: string) =>
       `|\\p{Sc}${MINUS})$`,
     'u',
   );
-const opensBefore = (sign: string) => new RegExp(`[${OPEN_PARENS}](${sign})?$`, 'u');
-const CLOSES_AFTER = new RegExp(`^(\\p{Sc})?[${CLOSE_PARENS}]`, 'u');
+/**
+ * Accounting parentheses around a figure: the opening one right before it and
+ * the closing one right after it, with the currency sign between a parenthesis
+ * and the figure on either side, glued to the figure or one white-space
+ * character from it ((€16,04), (€ 16,04), (16,04€), (16,04 €)). One character
+ * of any kind (a space, a tab, a no-break, thin, narrow or ideographic space),
+ * never a line feed: the text is cut into lines on it, so a figure and a sign
+ * on two lines are never read together. It is the allowance a
+ * sign has after a minus or a triangle (`negativeBefore`) and where it touches
+ * a figure (`MARK_BEFORE_FIGURE`, `MARK_AFTER_FIGURE`), and it is how a euro
+ * slip prints a refund, which a device hands back with that one space kept.
+ * Nothing wider is read: a space against either parenthesis (( 16,04 € )), two
+ * spaces, and the receipt's currency code in place of a sign ((16.04 EUR))
+ * leave the figure a purchase's, since the wider the pattern the nearer it
+ * comes to a count or a note in parentheses beside a price.
+ */
+const opensBefore = (sign: string) => new RegExp(`[${OPEN_PARENS}](?:(${sign})\\s?)?$`, 'u');
+const CLOSES_AFTER = new RegExp(`^(?:\\s?(\\p{Sc}))?[${CLOSE_PARENS}]`, 'u');
 /**
  * The parentheses a figure sits inside: the last opening one before it that
  * nothing closes, and the first closing one after it that nothing opens.
@@ -257,7 +277,10 @@ const ANY_PARENS = new RegExp(`[${OPEN_PARENS}${CLOSE_PARENS}]`, 'u');
 interface SignPatterns {
   /** What must sit right before a figure for it to be negative. */
   negativeBefore: RegExp;
-  /** An opening parenthesis, and a sign after it, right before a figure. */
+  /**
+   * An opening parenthesis right before a figure, or before the figure's sign
+   * where the sign is glued to the figure or one space from it.
+   */
   opensBefore: RegExp;
   /** Every sign with its capitals: the US of US$ is money, not a word. */
   signs: RegExp;
@@ -1124,6 +1147,16 @@ function readAmount(lines: string[], marker: string): AmountReading {
  * right before it, or accounting parentheses around it. The mark is read
  * against the figure, never the line, so `Item-7 Total $12.50` and a
  * `(-$1.00 saved)` beside the total say nothing about the total.
+ *
+ * Parentheses count around a figure and its currency sign alone, the sign on
+ * either side and glued to the figure or one space from it (`opensBefore`,
+ * `CLOSES_AFTER`): ($12.50), (US$ 12.50), (16,04 €). With no sign inside they
+ * count only around a figure written like money, so (12.50) is a credit and
+ * the 100 of Points (100) is not. The same typography on a figure that is not
+ * a refund reads as one too, and is asked about: a regular price or a points
+ * balance in parentheses that outranks the total is a credit at
+ * `CREDIT_MARK_GRADE`, and a tax in parentheses under a total is a figure
+ * printed negative, which the discount rule takes off the total.
  */
 function isCreditMarked(before: string, token: string, after: string): boolean {
   if (signPatterns().negativeBefore.test(before)) {

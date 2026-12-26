@@ -19,13 +19,17 @@
  * A page opened from a scrolled one opens at the top of the content's own
  * scroller (#602), and the phone's drawer puts its first focus on the link
  * of the page it opened on, or on the sidebar's nav where no link owns the
- * page, marking none (#605).
+ * page, marking none (#605). The add form, opened from its page and filled
+ * by a scan that doubted the type, opens the flag's sentence when the
+ * keyboard reaches the checked segment, and Escape closes the sentence and
+ * not the form (#464).
  *
  * The title and arrival cases, one walking the twelve pages in English and
  * one each in Japanese and in Traditional Chinese after a switch on the
  * dashboard, so none runs long without reporting, serve the real catalogs
- * through HttpTestingController, as does the case that types an API key on
- * /ai; elsewhere no catalog is served, so every word read is its catalog key.
+ * through HttpTestingController, as do the case that types an API key on
+ * /ai and the one that reads the type flag's sentence in the add form;
+ * elsewhere no catalog is served, so every word read is its catalog key.
  * Each walk starts signed out on /login, on the real AuthService, and signs in
  * through the sign-in page's own button, so the first shell page is an
  * arrival too: only Google's popup, which cannot open under Karma, is stood
@@ -63,17 +67,21 @@ import { routes } from './app.routes';
 import { provideAppCharts } from './core/config/chart.config';
 import { provideAppDatepicker } from './core/config/datepicker.config';
 import { provideAppDialogs } from './core/config/dialog.config';
+import { AIStrategyService } from './core/services/ai-strategy.service';
 import { ANNOUNCEMENT_GAP_MS, AnnouncerService } from './core/services/announcer.service';
 import { provideAppRouting } from './core/services/app-title.strategy';
 import { AuthService } from './core/services/auth.service';
 import { CurrencyService } from './core/services/currency.service';
+import { GroundingHistoryService } from './core/services/grounding-history.service';
 import { HouseholdService } from './core/services/household.service';
 import { InsightSnapshotService } from './core/services/insight-snapshot.service';
 import { PAGE_RELOAD } from './core/services/page-reload';
 import { NotificationService } from './core/services/notification.service';
 import { keptDeletesKey } from './core/services/pending-delete-store';
 import { PendingDeleteService } from './core/services/pending-delete.service';
+import { ReceiptAttemptService } from './core/services/receipt-attempt.service';
 import { STORED_DATA_KINDS } from './core/services/stored-data.service';
+import { TagSuggestionService } from './core/services/tag-suggestion.service';
 import { type SupportedLocale, TranslationService } from './core/services/translation.service';
 import {
   CATALOGS,
@@ -82,8 +90,10 @@ import {
   closeEveryDialog,
   createMockUser,
   keepTheThemeWhereFound,
+  pressKey,
   provideNoMotion
 } from './core/services/testing';
+import { TransactionFormComponent } from './features/transactions/transaction-form/transaction-form.component';
 import { DEFAULT_USER_PREFERENCES } from './models';
 import { emulatorCustomToken } from './core/services/testing/emulator-custom-token';
 import { silenceFirebaseWarnings } from './core/services/testing/silence-firebase-warnings';
@@ -945,6 +955,102 @@ describe('the route table: the guard on every move, titles, arrivals and section
         await scrollAway(`${name}: a further scroll down once focus has left`);
         expect(held()).withContext(`${name}: the three tooltips disabled, the header away again`).toEqual([true, true, true]);
       }
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "opens a doubted type's sentence in the add form, opened from its page and filled by a scan, when the keyboard reaches the checked segment, and closes it on Escape with the form still open",
+    async () => {
+      configure(await bringOnline('form-type-flag'), { catalogs: true });
+      const loading = TestBed.inject(TranslationService).setLocale('en');
+      TestBed.inject(HttpTestingController).expectOne('/assets/i18n/en.json').flush(CATALOGS.en);
+      await loading;
+      const router = TestBed.inject(Router);
+      const dashboard = await open('/dashboard', 'app-recent-transactions app-empty-state button');
+      const addFirst = dashboard.querySelector<HTMLButtonElement>('app-recent-transactions app-empty-state button')!;
+      addFirst.focus();
+      addFirst.click();
+      await waitFor('the move to the add form', () => router.url.startsWith('/transactions'), 15000, () => `router at ${router.url}`);
+      const txForm = (): HTMLElement | null => document.querySelector<HTMLElement>('mat-dialog-container app-transaction-form');
+      await waitFor('the add form, open', () => !!txForm()?.querySelector('button.submit-button'));
+      const dialogs = TestBed.inject(MatDialog);
+      const formDialog = dialogs.openDialogs.find(ref => ref.componentInstance instanceof TransactionFormComponent);
+      expect(formDialog).withContext("the open dialog that holds the page's own form").toBeDefined();
+
+      const strategy = TestBed.inject(AIStrategyService);
+      spyOn(strategy, 'canProcessNow').and.returnValue(true);
+      spyOn(strategy, 'processReceipt').and.resolveTo({
+        transactions: [{
+          date: new Date(),
+          description: 'Smoke scanned refund',
+          amount: 12.8,
+          type: 'income',
+          currency: 'USD',
+          confidence: 0.8,
+          source: 'native',
+          fieldConfidence: { amount: 0.8, date: 0.9, type: 0.5 }
+        }],
+        source: 'native',
+        confidence: 0.8,
+        processingTimeMs: 1
+      });
+      spyOn(TestBed.inject(ReceiptAttemptService), 'begin').and.returnValue({
+        succeeded: () => undefined,
+        failed: () => undefined,
+        queued: () => undefined
+      });
+      spyOn(TestBed.inject(TagSuggestionService), 'suggest').and.resolveTo([[]]);
+      spyOn(TestBed.inject(GroundingHistoryService), 'recent').and.resolveTo([]);
+
+      const surfaces = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-tooltip-surface'));
+      const segment = (side: 'income' | 'expense'): HTMLElement | null =>
+        txForm()?.querySelector<HTMLElement>(`mat-button-toggle.type-button.${side}`) ?? null;
+      const state = (): string =>
+        `income segment ${segment('income')?.className}, ${surfaces().length} tooltips, focus on ${focused()}`;
+
+      await (formDialog!.componentInstance as unknown as { scanReceipt: (file: File) => Promise<void> })
+        .scanReceipt(new File([new Uint8Array([1])], 'refund.jpg', { type: 'image/jpeg' }));
+      await waitFor(
+        'the scan, read as income with its type doubted: the income segment checked and flagged',
+        () =>
+          !!segment('income')?.classList.contains('mat-button-toggle-checked')
+          && !!segment('income')?.querySelector('.verify-flag[aria-hidden="true"]'),
+        10000,
+        state
+      );
+      expect(strategy.processReceipt).withContext('the scan the form read').toHaveBeenCalledTimes(1);
+      expect(segment('expense')?.querySelector('.verify-flag') ?? null)
+        .withContext('the unchecked segment wears no flag')
+        .toBeNull();
+      const checked = segment('income')!.querySelector<HTMLButtonElement>('button')!;
+      const sentence = catalogWords('en', 'import.verifyType');
+      expect(surfaces().length).withContext('no sentence open before the keyboard arrives').toBe(0);
+
+      TestBed.inject(FocusMonitor).focusVia(checked, 'keyboard');
+      expect(document.activeElement === checked).withContext(`focus took: ${focused()}`).toBeTrue();
+      expect(checked.matches(':focus-visible')).withContext('the focus indicator shows, as after a key press').toBeTrue();
+      await waitFor(
+        "the type flag's sentence, open",
+        () => surfaces().length === 1 && surfaces()[0].getBoundingClientRect().height > 0,
+        10000,
+        state
+      );
+      expect(squeezed(surfaces()[0])).withContext("the sentence, in the catalog's words").toBe(sentence);
+      expect([checked.hasAttribute('aria-describedby'), segment('income')!.hasAttribute('aria-describedby')])
+        .withContext('no description added to a segment whose name already says the sentence, on its button or on its host')
+        .toEqual([false, false]);
+
+      const escape = pressKey(checked, 'Escape', { legacyKeyCode: true });
+      await waitFor('the sentence, closed by Escape', () => surfaces().length === 0, 10000, state);
+      expect(escape.defaultPrevented).withContext('the press is spent on the sentence').toBeTrue();
+      expect(dialogs.openDialogs.length).withContext('the dialogs still open').toBe(1);
+      expect(formDialog!.getState()).withContext('the form, still open').toBe(MatDialogState.OPEN);
+      expect(txForm()).withContext('the form, still on the page').not.toBeNull();
+      expect(document.activeElement === checked).withContext(`focus stays on the checked segment: ${focused()}`).toBeTrue();
+      expect(segment('income')!.querySelector('.verify-flag'))
+        .withContext('nothing was answered: the flag still stands')
+        .not.toBeNull();
     },
     CASE_TIMEOUT
   );

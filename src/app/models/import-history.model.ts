@@ -191,6 +191,18 @@ export function gradeNeedsVerification(grade: number | undefined): boolean {
 }
 
 /**
+ * Amount confidence for a consolidated row whose amount is a guess (item sum,
+ * because the model reported no printed total) or a suspect read (the reported
+ * total disagrees wildly with the item sum). Sits under VERIFY_FIELD_THRESHOLD
+ * (0.7) so the preview table's needs-verify chip fires; deliberately not
+ * written to the row's `confidence`, which gates engine fallback at 0.4.
+ * Also the grade of an on-device total the text parser disputes
+ * (`disputedAmountGrade` in `receipt-amount-grade.utils.ts`).
+ * `receipt-consolidation.ts` exports it too, the path the specs take.
+ */
+export const REVIEW_AMOUNT_CONFIDENCE = 0.5;
+
+/**
  * Where a row's category grade came from. A grade is a number on one scale
  * whatever stamped it, and most of them are policy: only `reported` is a
  * figure a categorizer returned about the category itself. The review card's

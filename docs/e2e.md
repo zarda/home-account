@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 220.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 225.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -118,7 +118,12 @@ three rows deleted for good and one deleted and undone, two photos queued
 and cleared, the account's tier written past the rules and removed, a
 four-row CSV read and never imported, the recap, the language and the
 text size switched and put back, and the base currency changed to three
-others in turn, after which the seeds are run again.
+others in turn, after which the seeds are run again; and, for journeys
+221 to 225, six receipts queued and drained into six rows, a one-row CSV
+read by the wizard and reviews handed to it, none imported, shared-file
+rows written to the origin's stash and taken by the wizard, scans
+answered from the page in a form closed unsaved, and the language and
+the text size switched and put back.
 None of them
 calls a function but journey 130, whose second half starts the functions
 emulator for the two receipt triggers it drives; and only 82, 89, 101, 103,
@@ -140,12 +145,12 @@ rows, which carry no button, 217 to read a dialog's button while it is
 busy, and 219 to read a change refused offline and where its period
 selector ends.
 
-**The iPhone simulator: device journeys D1 to D6.** The same two back ends,
+**The iPhone simulator: device journeys D1 to D8.** The same two back ends,
 driven from an iPhone 17 simulator on iOS 26.2 rather than a desktop
 browser: D1 to D3 and D5
-in Mobile Safari against the emulators, and D4 and D6 in the native build,
-which signs in to production and runs only on the owner's go-ahead, D6
-saving nothing
+in Mobile Safari against the emulators, and D4 and D6 to D8 in the native
+build, which signs in to production and runs only on the owner's
+go-ahead, D6 to D8 saving nothing
 ([Device journeys](#device-journeys)).
 
 **Journeys 58 to 67 are superseded** by 68 to 78 and are not run. They drove
@@ -724,8 +729,9 @@ account, and two leave a file on disk — what an import journey, a raised
 notification or an export leaves behind is worth stating rather than leaving
 to be inferred. One more, device journeys D1 to D3 and D5, writes only into
 the emulators, and is listed for what it leaves on the simulator. And
-device journey D6, in the native build signed in to production, saves
-nothing, and is listed for what its two scans leave.
+device journeys D6, D7 and D8, in the native build signed in to
+production, save nothing, and are listed for what their scans leave, D7
+and D8 also for what the app writes by itself as it opens.
 
 | Action | What it writes | How it is put back |
 |---|---|---|
@@ -747,6 +753,8 @@ nothing, and is listed for what its two scans leave.
 | Driving the Home Screen widget in the iOS simulator, signed in to production (#441's session, [ADR 0183](ADR/0183-the-widget-reaches-the-lock-screen-opens-the-dashboard-names-itself-in-the-devices-language-and-follows-the-accounts-language-currency-and-hidden-cards.md); [widget.md](widget.md#the-run-on-record) holds the record) | Three writes to the account's user document, each through the app's own control, and state on the device alone. **W1**, `preferences.enableAppLock`: a PIN made up for the session and set on this device, where it lives and never reaches the account, then *Require a PIN* switched on, so that the widget's locked sentence and a tap through the lock can be driven; the relock timeout is read and never written. **W2**, `preferences.dashboardLayout`: Budget Progress hidden from its card menu and Upcoming Bills from the editor in Settings, so that the widget file's hidden set can be read; the editor writes the whole order on any change. **W3**, `preferences.language`, only as a fallback when the device's language does not reach the web view: it did on 2026-10-22, and the write was not made. On the device alone: the widgets placed on the Home Screen and the Lock Screen, the App Group's snapshot file, the simulator's language and region (`AppleLanguages` and `AppleLocale`, each change followed by a reboot), the software keyboard's preference where a step needs it, and the app reinstalled over the top, never uninstalled, which would sign the account out. Opening the dashboard runs the account's normal catch-up and snapshot writes, as every open does. Never: the base currency, the relock timeout, a sign-out by the run, or a real credential, password or provider key typed by the run (W1's made-up PIN is the one value typed, and it stays on the device) | Each read before the first write, put back, and read again. W1: the lock state read first (off, with no PIN on this device, on 2026-10-22): *Remove PIN*, which turns the lock off, then *Require a PIN* read off, the PIN gone, and the widget's file back on its figures once the dashboard repaints. W2: the arrangement read first, put back with the editor's own switches and not with **Reset**, which would also bring back a card the account hides (AI Insights, on 2026-10-22), then the dashboard repainted and the file read back with `hidden []`. What stays: the editor writes the whole order on any change, so a layout that was absent may now hold the default order explicitly, the arrangement shown unchanged. A scroll that starts on a drag handle moves the card, as it did once on 2026-10-22, when it was moved back at once: scroll from the right edge, clear of the handles. W3: the value read first, written back and read back. The device's languages written back from the values read first, a reboot, and read back; the keyboard preference the same; the widgets removed from both screens; the app left installed, built from a clean tree. The shots stay out of the repository ([Evidence](#evidence)), and `ios/` is checked after every build and left as it was |
 | Device journeys D1 to D3 and D5, in Mobile Safari on the iPhone simulator against the emulators ([Device journeys](#device-journeys)) | Nothing on a real account: every write lands in the emulators — D3's undo window of 2 minutes, `preferences.undoWindowSeconds` 120, and its delete of the row `ovf-001`, seeded by `seed-audit.mjs`, and D5's text size, `preferences.fontScale` 1.3, removed after its reading — and goes with them. On the simulator: Safari's site data for `http://localhost:4300`, which holds emulator tokens only, and three screenshots, `photo-1` to `photo-3`, added to the photo library for D1's pick. Never a production sign-in: Alex signs in through the Auth emulator's own account chooser | The [teardown](#teardown), the origin cleared on the simulator too, by Safari's *Clear History and Website Data* in the simulator's Settings, since no Web Inspector runs check 8's script there: Safari terminated on the simulator, the 4300 server and the emulators stopped, the sessions file and the logs deleted, and the ports check printing nothing. What stays: the three photos in the simulator's photo library; and from the run of 2026-11-26, Safari's site data for localhost, which that run did not clear ([The runs on record](#the-runs-on-record)) |
 | Device journey D6, in the native build on the iPhone simulator, signed in to production (**only on the owner's go-ahead**, read-only; [Device journeys](#device-journeys), and the record under [The runs on record](#the-runs-on-record)) | No document: the rule dialog is opened, its fields focused with the keyboard up, and left by *Cancel*, and two receipt scans through the camera dialog's library picker, read on the device, each stop on the review step, the second joining the first's review; neither is continued and nothing is imported. When usage statistics are on — always, in the account's plan — the analytics events the two scans send, as *Scanning the device-only refund slips* above. Never a credential typed by the run or a sign-out by it | Nothing to put back, and read as such: the dashboard's totals the same before and after, the Recurring tab's rules as they were, the review left by the bottom bar's *Dashboard* without **Continue**. The build's `Package.resolved` reverted. What stays: the scans' analytics events, which cannot be recalled; whether a scan made a cloud request, which only a network log could show; and the receipts picked, in the simulator's photo library |
+| Device journey D7, in the native build on the iPhone simulator, signed in to production (**only on the owner's go-ahead**, saving nothing; [Device journeys](#device-journeys), and the record under [The runs on record](#the-runs-on-record)) | Nothing of the run's own: five receipt scans through the camera dialog's library picker, read on the device, each stopped on its review card. When usage statistics are on — always, in the account's plan — one analytics event for each scan that reaches a card, beside the screen views. A scan that reads nothing writes one failed Import History record, and a native read that fails or falls under the strategy's usable floor (0.4) may send the fixture's picture to the cloud provider under the account's own key; neither happened, every scan reaching a card on a usable native read. What the app writes by itself, which is what its code does on any open and no reading of the run's: `lastLoginAt` on the user document at each launch, and at each opening of the Dashboard any recurring occurrence come due and a closed month's insight snapshot not yet stored. On this Mac alone: temporary log lines in `native-receipt.service.ts`, never staged. Never a credential typed by the run or a sign-out by it | Nothing to put back, and read as such: Import History's count and the Transactions count on Your Data the same before the first scan and after the last, each card left by the bottom bar's *Dashboard*. The log lines taken out, the tree read clean, and a build of the clean tree installed over the one that carried them. The build's `ios/App/App/Info.plist` and `Package.resolved` reverted. What stays: the analytics events, which cannot be recalled; the app's own writes on opening; and the four fixture pictures the run added to the simulator's photo library |
+| Device journey D8, in the native build on the iPhone simulator, signed in to production (**only on the owner's go-ahead**, saving nothing; [Device journeys](#device-journeys), and the record under [The runs on record](#the-runs-on-record)) | Nothing of the run's own: receipt scans of the pictures D7 left in the library, five in the first session and one in the second, each stopped on its review card, where the type toggle is flipped by a press on an unsaved row, which writes nothing. When usage statistics are on — always, in the account's plan — one analytics event for each scan that reaches a card, beside the screen views. A scan that reads nothing writes one failed Import History record, and a native read that fails or falls under the strategy's usable floor (0.4) may send the fixture's picture to the cloud provider under the account's own key; neither happened, every scan reaching a card on a usable native read. What the app writes by itself, which is what its code does on any open and no reading of the run's: `lastLoginAt` on the user document at each launch, and at each opening of the Dashboard any recurring occurrence come due and a closed month's insight snapshot not yet stored. On the simulator alone, at each launch, the widget's snapshot in the App Group. Never a credential typed by the run or a sign-out by it | Nothing to put back, and read as such: the same two counts the same before and after each session, each card left by the bottom bar's *Dashboard*, the app terminated. The build's `Info.plist` and `Package.resolved` reverted. What stays: the analytics events, which cannot be recalled, and the app's own writes on opening |
 | Device journey D4, in the native build on the iPhone simulator, signed in to production (**only on the owner's go-ahead**; [Device journeys](#device-journeys), and the record under [The runs on record](#the-runs-on-record)) | Through the app's own controls, on the account the owner signs in: *Send reminders* switched on (`preferences.enableReminders`), with the simulator's permission to notify allowed; one monthly rule, *D4 device run test*, an expense of NT$1 in Food & Drinks starting the day after next with a reminder one day before, which books one local notification for 09:00 the next morning: from 2026-11-28 on 2026-11-26, and from 2026-11-29 for the second morning, set up on 2026-11-27; `preferences.language`, switched in Settings before 09:00 (step 4), which books the pending notification again in the new language, and to ja and then tc for a scan in each (step 6), not made on 2026-11-27, the morning half having begun at 09:53; one row added for the notice's read, *D4 device run test row*, NT$1, so no real row is at risk, deleted from the list, brought back by **Undo** inside the 10-second window, and deleted again for good, and — for an expense row — the `spent` of any budget on its category: its add and its final delete each recompute `spent` and `spentPeriod` on every active budget on the row's category and stamp its `updatedAt`, while the delete undone inside the window was never made and writes nothing; and receipt scans through the camera dialog's library picker, each stopped on its review card: `refund.png` and the `jp` receipt in English, and one in each of ja and tc, not made on 2026-11-27; and on 2026-11-27, between the two in English, a third start, of the `jp` receipt from **+** → **Scan Receipt** while the wizard held the first's result, whose dialog closed with no card of its own ([the ledger's F40](ui-audit/ledger-2026-11.md#f40-a-second-scan-while-the-wizard-holds-an-earlier-ones-result-shows-the-earlier-row)). When usage statistics are on — always, in the account's plan — the scans' analytics events, one `settings_change` event (`setting` `language`) for each language switch and its put-back, and one `transaction_add` event for the extra row. On the device alone, in the web view's `localStorage`: `home-account.reminders.sent.<uid>`, the log of each reminder booked or raised, and `home-account.reminders.language.<uid>`, the language the pending ones were booked in, each written as a reminder is booked and again at a language switch's re-booking. Not written: the undo window, read at 10 seconds and left. Never a credential typed by the run or a sign-out by it | Each read before the first write, put back, and read again. The extra row deleted for good after **Undo**, and the list's count and the month's expenses read as they were before it was added; the final delete's recompute writes `spent` and `spentPeriod` afresh and stamps `updatedAt` with the time of the delete, so `spent` reads as it did before only where it was current before the run. The rule deleted through its own menu before its first posting date, the confirm dialog naming it and the notice reading *Recurring transaction deleted*, and Recurring read back with only the account's own rules. *Send reminders* switched off and read off. The language written back to the value read first, and read back; on 2026-11-27 it never left English. The scans: neither review card was continued, nothing was imported, and Import History, read on Your Data before the first scan and after the last, unchanged, with no failed record. The build's `ios/App/App/Info.plist` and `Package.resolved` reverted, and the app terminated. The second morning's rule and *Send reminders*, written again on 2026-11-27 at 10:05, were put back the same way at 11:23 that morning, the read given up: the rule deleted before its first posting date, *Send reminders* off, each read back, the language never switched ([The runs on record](#the-runs-on-record)). What stays: the budget stamps of the extra row's add and final delete, and such a refreshed figure, on any active budget on its category; the analytics events, the scans', the third start's where it sent one, the language switches' and the extra row's, which cannot be recalled; whether a scan made a cloud request, which only a network log could show (none was observed, and the scans carried the *Native Vision OCR* badge); and on the simulator, `refund.png` added to the photo library once more, the delivered notification, consumed by its tap, the permission to notify, which is not among what was put back, and the web view's two reminder keys: switching *Send reminders* off cancels what is still pending and drops its entries from the log, while a reminder that fired keeps its entry until it is sixty days old, and the booked language stays until the account is erased on this device |
 | Importing a scanned receipt (journeys 46 and 50) | Everything *Scanning a receipt* writes, then at **Import**: one transaction document, one storage object under its id, one import-history record naming it, the `spent` of any budget on its category, and the category memory's entry for the receipt's merchant — with the tag memory's beside it where the row was offered a tag | Three restores, each confirmed by a read: the row deleted through the list, which, once its Undo window has run out, removes its receipt object with it and recomputes the budget, and a search for its description then read back empty; the import-history record the Import wrote deleted on `/import/history` by its own **Delete**, and the list read back without it; and every memory entry the Import added or changed — the category memory's for the merchant, and the tag memory's where one was written — through the two memory services, reached from the wizard before the Import. An entry the Import added is removed with `forget(merchantKey)`, and a server read (`exportAll()`) finds the key gone. An entry the merchant already had is put back with `restore(entry)` from a server read taken before the Import — the category memory's `categoryId`, `sampleDescription` and `count`, the tag memory's `tags`, `suppressed`, `sampleDescription` and `count` — and a second server read finds each of those fields as it was first read. Its `updatedAt` is not put back: the write stamps it with the time of the restore. Nor are a budget's fields: the delete's recompute writes `spent` and `spentPeriod` afresh on every active budget on the row's category and stamps its `updatedAt` with the time of the delete, so `spent` reads as it did before only where it was current before the run. Those stamps, and such a refreshed figure, are what a run leaves changed. Journey 46 has both scripts |
 | Importing the two-row CSV on `/data` (journey 53) | Two transaction documents, and the `spent` of any budget on the expense row's category: the door writes the rows without a recompute each, then recomputes `spent` and `spentPeriod` once on every active budget on that category and stamps its `updatedAt`; the income row moves no budget. No provider call, no import record and no memory | Both deleted through the list, and, once the second one's Undo window has run out or the page has been left by the app's own navigation, a search for `e2e-53` read back empty. Deleting the expense row recomputes the same budgets, writing `spent` and `spentPeriod` afresh and stamping `updatedAt` with the time of the delete, so `spent` reads as it did before only where it was current before the run; those stamps, and such a refreshed figure, are what a run leaves changed |
@@ -793,7 +801,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 220 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 225 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -884,6 +892,16 @@ language and the text size through the account's own preferences and put
 them back. Journey 220 changes the base currency to three others in
 turn, which rewrites every stored row's snapshot, so it runs last and both
 seeds are run again after it.
+Journey 221 hands six one-row reviews to the wizard and imports none, and
+switches the language through the account's own preference and puts
+English back. Journey 222 was not run and writes nothing. Journey 223
+reads a one-row CSV in the wizard and hands it a three-row review twice,
+importing nothing, answers its scans in a form it cancels, and switches
+the language and the text size and puts them back. Journey 224 writes
+one row a load to the origin's share stash, which the wizard takes into
+its upload area and never imports. Journey 225 queues six receipts and
+drains them into six rows, with the receipt photos the account's limit
+lets through, and switches the language and puts it back.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -1626,6 +1644,29 @@ pane was shown ([In a hidden pane](#in-a-hidden-pane)); the reading in
 view is owed. It met one defect that needed a change to the app, a fitted
 figure not fitted again when the text size changes, which is fixed and
 under [journey 220](#220-the-currencys-code).
+
+Journeys 221 to 225 run in the same kind of session, on both seeds, as
+Alex alone, and call no function. They read
+[ADR 0286](ADR/0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md)
+to
+[ADR 0290](ADR/0290-the-drains-notice-asks-about-a-type-its-reader-doubted.md):
+the refund print and a time beside a date, through the page's stand-in
+for the device (221), the device's own text of the Japanese receipt
+through that stand-in (222), a hidden flag's sentence opened by the
+keyboard (223), a lost share said beside an earlier one (224) and the
+drained refund's notice (225). Journey 222 was not run and keeps its
+number: no parser rule landed for the text the device returns. Journey
+225 arms a provider in the page, so it keeps to `/import/file`, and its
+third drain meets the receipt limit the audit's seed leaves two short.
+Their reading of 2026-12-26, on the trees at `916c13ee` and `c53d258c`,
+was taken with the window reported off screen for the whole of it
+([In a hidden pane](#in-a-hidden-pane)); the reading in view is owed,
+and journey 223 is written to be read in view. Journeys 221 and 223 were
+read on both trees; the form of 223 passed only on the second, and 224
+and 225 were first read there. It met one defect that needed a change to
+the app, the add form's type flag opening its sentence where the form's
+scroll area clips it, which is fixed and under
+[journey 223](#223-a-doubted-readings-sentence-by-keyboard).
 
 Journey 203 rests on the seed's invite to *Trip fund* for its step 8 and
 spends it, so a second run of that step follows a second run of the
@@ -2881,7 +2922,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 220 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 225 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -3003,7 +3044,7 @@ trigger on an empty mail host (check 2).
    emulator tokens. [The harness README](ui-audit/tools/README.md) lists
    what it seeds.
 
-   For journeys 125 to 132, 158 to 186 and 197 to 220, and for D3, the audit's seed
+   For journeys 125 to 132, 158 to 186 and 197 to 225, and for D3, the audit's seed
    follows, with the same file:
 
    ```bash
@@ -3834,6 +3875,11 @@ here. Both are gitignored.
 | 218 | Upcoming Bills' first answer (emulators; the held and failed reads diagnostic-grade) | A named spinner and never *Nothing scheduled* until the first answer, with no bills line in the recap; the same after a hide and a show; the words at 320px in three languages; Budget Progress's own after a *Retry* | in-pane only |
 | 219 | Five small holds (emulators; the offline signal diagnostic-grade) | The refused household change in one sentence; *View* heard under a waiting *Undo*; the rows of date choices ending at their last one at 320 and 375; a goal card's date and the goal form's header at 320px and 1.3 | in-pane only |
 | 220 | The currency's code (emulators; the writes from the page diagnostic-grade) | The code shown only where the figure's own symbol does not tell, for four currencies in three languages, two text sizes and two widths, on the dashboard and Insights; the totals fitted again when the text size changes under them | in-pane only |
+| 221 | The refund print and the time, through the page's stand-in for the device (emulators; the recogniser and the model diagnostic-grade) | A euro refund slip's total in spaced parentheses read as income with its type flagged and its amount not, the sign after the figure or before it; a discount's total and a total printed again in the same print; a date read beside a time; read from the lane and on review cards, the flag's sentence in three languages | in-pane only |
+| 222 | The device's text of the Japanese receipt, through the same stand-in (emulators; diagnostic-grade) | **Not run**: no parser rule landed for the text the device returns, so there was no card of such a rule to read. The card that text gives, with no model and with a model answering either figure | none |
+| 223 | A doubted reading's sentence, by keyboard (emulators; the hand-off, the offer and the form's scan diagnostic-grade) | A hidden flag's sentence opened by real keys on the review's date, currency and type buttons and on the form's checked segment, closed by Escape with focus kept, and open after three scripted arrivals; its box at 320 by 568 and text size 1.3 in three languages; the form's sentence standing inside its scroll area | in-pane only |
+| 224 | A lost share says so (emulators; the stash row diagnostic-grade) | A cold load of the share worker's lost-share address beside an earlier share, five times: the notice said once, the share listed, both flags off the address; a load after it saying nothing | in-pane only |
+| 225 | The drained refund's notice (emulators; the provider, the queueing, the `online` event and the quota diagnostic-grade) | One info notice that says a queued refund landed and asks about its type, in three languages, up for every sentence it holds; a purchase's notice saying only that it landed; the rows stored with no grade | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -7563,6 +7609,11 @@ type grade).
 
    **Cancel** the form — nothing is saved — then reload the page to drop the
    overrides.
+
+**What it does not drive.** The flags' sentence by keyboard: step 2 hovers.
+[Journey 223](#223-a-doubted-readings-sentence-by-keyboard) opens it by
+**Tab**, on rows handed over as step 1 hands these and on the form's
+checked segment.
 
 Four shots: the two flags, the category after the flip, the review at 375px,
 and the form's flag.
@@ -12626,8 +12677,9 @@ diagnostic-grade, and recorded as such.
   the account's has not loaded*.
 
 **What it does not drive.** A drain read on the device, which no browser
-has; and a review of the drained row, which has none (ADR 0185's Known
-gaps).
+has; a review of the drained row, which has none (ADR 0185's Known gaps);
+and the drain's notice, which asks about the row's type and which
+[journey 225](#225-the-drained-refunds-notice) reads.
 
 **Cleanup.** The queue is empty (step 2). The row goes with the emulators at
 the [teardown](#teardown).
@@ -12963,12 +13015,14 @@ then `sessionStorage.getItem('e2e.109.left')`.
 
 **What it does not drive.** The share target's POST, which the pane cannot
 send, so neither the worker's own stash write nor its redirect, nor its
-`error=1`, which journey 83's step 4 reads; the iOS Share Extension and its
-plugin, whose `pendingSharesChanged` step 4 stands in for; a share made
-signed out, which reaches the wizard through `ShareIntakeService`'s sign-in
-effect on the next load of any page; a share the busy guard leaves waiting,
-and one past the claim window (ADR 0186's Known gaps); and **Process with
-AI** on a shared photo, which needs a provider.
+`error=1`, which journey 83's step 4 reads with nothing waiting and
+[journey 224](#224-a-lost-share-says-so) beside an earlier share; the iOS
+Share Extension and its plugin, whose `pendingSharesChanged` step 4 stands
+in for; a share made signed out, which reaches the wizard through
+`ShareIntakeService`'s sign-in effect on the next load of any page; a share
+the busy guard leaves waiting, and one past the claim window (ADR 0186's
+Known gaps); and **Process with AI** on a shared photo, which needs a
+provider.
 
 **Cleanup.** Each load drained the stash, and steps 1, 4 and 5 read it
 empty. The language is back on English (steps 5 and 6), its switches the
@@ -25282,14 +25336,638 @@ anything*, no computed style read while its page is first rendered. The
 browser's own symbols on the seeded figures, and a real write of the text
 size under an open dashboard, are the journey's.
 
+### 221. The refund print and the time, through the page's stand-in for the device (diagnostic-grade)
+
+**Emulators**, as Alex at 1024 by 768 on `/import/file`, with no
+provider, in English and, for one card, in Japanese and Traditional
+Chinese; the recogniser and the on-device model are **diagnostic-grade**
+([ADR 0286](ADR/0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md),
+[receipt-import.md](receipt-import.md), [dates.md](dates.md), #552,
+#464). The device's text parser read a figure in parentheses as a credit
+only where the currency sign touched the figure, so a euro refund slip
+whose total prints as `(16,04 €)` was read as a purchase with no type
+grade: a refund filed as spending, with nobody asked. And a colon parted
+a date, so a time printed beside a date could be read for the date. Now
+accounting parentheses are read with the sign one space from the figure,
+after it or before it, and a colon parts no date. No browser has Vision
+or Apple's on-device model, so the page answers for both, as
+[journey 110](#110-the-shipped-parser-on-a-rendered-review-card-diagnostic-grade)
+does: its step 1 evaluation, made a function of the text, of a model's
+answer where a step gives one, and of whether the reading is handed on,
+on a child of the app's own `NativeReceiptService`. A model's answer
+stands on that child's `appleIntelligence`, its `isModelAvailable`
+answering `true` and its `parseReceiptText` the answer: the merchant,
+the date `2026-01-15`, the amount, the currency, an empty `category`
+and `details` and, where the step names one, `kind`. A reading handed on
+goes through the camera's converter, duplicate check and hand-off, and
+is read on the review card after a reload, as
+[journey 79](#79-review-a-refunds-type-flag-and-the-category-that-follows-the-toggle)
+hands its rows. The function's source is kept in the tab's
+`sessionStorage`, since a helper left on `window` goes with the page.
+What reaches the parser is the text a step writes, never a photo read.
+Each text stands under a merchant's line, `e2e-221 Laden`,
+`e2e-221 Shop` or `e2e-221 Harbour Supplies`, and its lines are parted
+here by a slash.
+
+1. **The sign after the figure.**
+   `2026-01-15 / Milch -7,02 € / Brot -9,02 € / Summe (16,04 €)`, with no
+   model. **Pass:** the lane answers 16.04 EUR, income, its amount graded
+   0.8, its date 0.9 and its type 0.5, dated 15 January 2026 and marked
+   as read on the device. Handed on: one card, *+€16.04* with no flag on
+   the amount; the type toggle on income with its flag, named
+   *Double-check income or expense — the scan could not tell a purchase
+   from a refund for certain. Income for e2e-221 Laden*; the date *Jan
+   15, 2026*, flagged since the day is not today; the currency *EUR*
+   with no flag.
+2. **In Japanese and Traditional Chinese.** With that card open, switch
+   the language through the account's own preference. **Pass:** the
+   toggle is named *収入か支出かを確認してください。スキャンでは購入か返金か確定できませんでした。収入: e2e-221 Laden*
+   and *請再確認是收入還是支出，掃描無法確定這是消費還是退款。收入：「e2e-221 Laden」*,
+   and the date reads *2026年1月15日* in both.
+3. **The sign before the figure.** The same slip with its total
+   `Summe (€ 16,04)`. **Pass:** the lane's answer is step 1's.
+4. **A discount in the same print.**
+   `2026-01-15 / Shoes $59.99 / Discount ($ 10.00) / Total $49.99`.
+   **Pass:** 49.99 USD, an expense, its amount graded 0.6 and its date
+   0.9, with no type grade; the card reads *-$49.99*, its amount flagged
+   *Double-check this amount — the scan could not read it for certain*,
+   an expense with no flag on its type.
+5. **The total printed again.**
+   `2026-01-15 / Summe 16,04 € / (16,04 €)`. **Pass:** 16.04 EUR, an
+   expense, graded 0.8, 0.9 and, for its type, 0.3; the card reads
+   *-€16.04* with no flag on the amount, the toggle on expense with its
+   flag, named by step 1's sentence and then *Expense for e2e-221 Laden*.
+6. **A labelled aside, unchanged.** Journey 110's
+   `Total: $120.50 / (Reg $150.00)`, dated `2026-01-15`. **Pass:** 120.5
+   USD, an expense, graded 0.6, 0.9 and, for its type, 0.3, as journey
+   110 reads it.
+7. **The model lane.** Step 1's text with a model that answers 16.04 EUR
+   and the kind `purchase`, then `refund`, then no kind. **Pass:** an
+   expense with its type graded 0.3; income with its type graded 0.6;
+   and income with its type graded 0.5. Each amount is graded 0.8 and
+   each date 0.8.
+8. **A time beside the date.**
+   `10:15:26 01/15/2026 / Total: $12.50`, and then
+   `01/15/2026 10:15 / Total: $12.50`. **Pass:** each 12.5 USD, an
+   expense, its amount graded 0.8 and its date 0.9, dated 15 January
+   2026; each card reads *-$12.50* and *Jan 15, 2026*, with no flag on
+   the amount or the type.
+
+The run of 2026-12-26, on the tree at `916c13ee`, read the eight steps
+as written, served from the branch's worktree on port 4300, the bundle
+naming `demo-home-account` alone. It was not read in view: the window
+was reported off screen, minimized or hidden, for the whole run, and the
+frame probe read 0, 1 and 1 in 450 ms
+([In a hidden pane](#in-a-hidden-pane)). So every reading is a state
+reading, flushed by hand with `ng.applyChanges`: the lane's own answer
+and each card's DOM, and nothing rests on paint. The recogniser and the
+model are stand-ins, and no photo was read. The wizard held 134
+categories. The lane's ten answers were read in one evaluation, before
+any card; then five cards, one a reload, for steps 1, 4 and 5 and both
+texts of step 8. No card was imported, and the language was put back to
+English.
+
+A second reading the same day, on the tree at `c53d258c`, read the
+lane's ten answers and step 1's card, and found each as the first had,
+figure for figure. The frame probe read 0, so this reading was not in
+view either. Step 2 and the cards of steps 4, 5 and 8 were not read
+again.
+
+Not read: a photo, and a device's own recogniser and model, of which
+[D7](#d7-what-the-device-recognises) and
+[D8](#d8-the-final-build-read-again-and-a-long-press-on-a-flag) read the
+recogniser on rendered receipts in the iPhone simulator, where the model
+gave no answer; the same texts on a tree before the two rules; the cards of
+steps 3, 6 and 7; the cards of steps 4, 5 and 8 in Japanese and Traditional
+Chinese; a phone's width; an import of any card; and the journey in view,
+which is owed and would add the flags as drawn.
+
+**What stays in the specs, and why.** `receipt-text-parser.spec.ts`
+holds the parentheses read as a credit where the sign stands one space
+from the figure, before or after it, the type asked about where a total
+is printed again, the total a discount leaves, under the bar, the date
+read after a time with seconds and before a time of hours and minutes,
+and no date read out of a time printed alone;
+`receipt-text-parser.battery.spec.ts` the rows of ADR 0286 as recorded.
+`native-receipt.service.spec.ts` holds the lane filing such a total as
+income, graded for review, a purchase the model read kept an expense, a
+refund the model read graded higher, and income where the model names no
+kind. On the emulators `native-receipt.service.smoke.spec.ts` holds the
+slip filed on the income side of the live catalog, and
+`import-wizard.smoke.spec.ts` *an on-device scan of a refund slip whose
+total stands in accounting parentheses, a space after its sign, reaches
+the review card as income, with its type flagged and its amount not* and
+*an on-device scan whose date is printed before a time of hours and
+minutes reaches the review card on the day printed, 15 January 2026*.
+The shipped parser's readings on rendered cards, the flag's sentence in
+three languages among them, are the journey's.
+
+### 222. The device's text of the Japanese receipt, through the same stand-in (not run)
+
+**Emulators**, as Alex on `/import/file`, with
+[journey 221](#221-the-refund-print-and-the-time-through-the-pages-stand-in-for-the-device-diagnostic-grade)'s
+stand-in; **diagnostic-grade**
+([ADR 0287](ADR/0287-what-the-device-reads-from-the-japanese-receipt.md),
+[receipt-import.md](receipt-import.md), #604). The iOS app read the
+Japanese test receipt, `jp` of `docs/model-probe/receipts.html`, as
+-¥1,000, the cash handed over, where its total prints ¥538. This journey
+gives the page's stand-in the text the device itself recognises from
+that receipt, in place of a text a step writes, and reads the card a
+parser rule landed for that text gives: with no model, with a model
+answering 1,000 and with one answering 538, at 1024 and 375, in light
+and in dark, the amount read off the card in each language and not
+quoted across them, since Japanese prints the full-width sign, and each
+step saying whether the date carries a flag, so that the amount's is not
+taken for it. The stand-in enters below the strategy service, so neither
+that service's floor for a usable reading nor the fallback currency is
+read here. It runs on one condition: that a parser rule lands for the
+text the device returns, so that there is a card of that rule's to read.
+
+**Not run.** The condition was not met, and the journey keeps its
+number. Neither parser rule of this branch reads 538 from the text the
+device returned for the receipt: no rule was landed for that text and no
+case pins a reading of 538 from it, so there is no card of this
+branch's for the journey to read. ADR 0287 holds the text as the device
+returned it, the lane that read it and what the parser reads from it,
+and #604 stays open. No step was driven on 2026-12-26, and the journey
+wrote nothing.
+
+### 223. A doubted reading's sentence, by keyboard
+
+**Emulators**, as Alex on `/import/file` and `/transactions`, at 1024 by
+768 and at 320 by 568 with text size 1.3, in English, Japanese and
+Traditional Chinese. Every key is a real key press; the rows handed to
+the review, the currency offer and the form's scan are
+**diagnostic-grade**
+([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md),
+[accessibility.md](accessibility.md), #464). A reading the app asks its
+reader to check carries a flag, an icon whose tooltip says why. Five of
+those flags stand inside the control they mark, hidden from a screen
+reader because the control's own name already carries the sentence: the
+review card's date, currency and type buttons, and the form's two type
+segments. A hidden icon takes no focus, so the sentence opened for a
+mouse and for a long press, and never for a reader who came to the
+control by Tab. Now the control opens its flag's sentence when the
+keyboard reaches it and closes it when focus leaves, Escape closes it
+with focus kept, no name changes, and no control gains an
+`aria-describedby`.
+
+The currency flag is raised by a real CSV with no Currency column. A
+date and a type a device doubts reach a card only from a device, so
+three rows are handed over as
+[journey 79](#79-review-a-refunds-type-flag-and-the-category-that-follows-the-toggle)'s
+step 1 hands its three: `e2e-223 doubted date`, written six days back
+with its date graded 0.5; `e2e-223 refund`, income with its type graded
+0.5; and `e2e-223 offer`, on which, after the conversion,
+`currencyFellBack` is set with the `currencySuggestion`
+`{ code: 'KRW', country: 'KR', reason: 'receipt' }`. The form's
+receipt strip is not rendered on this venue, as journey 79's step 7
+says, so the scan is answered on the form's own instance: its
+`strategyService` a child whose `processReceipt` answers a refund,
+*e2e-223 scanned refund*, with its type graded 0.5; its `receiptAttempts`,
+`tagSuggestions` and `groundingHistory` replaced by ones that do nothing;
+and `scanReceipt` called with a one-byte file. Each arrival by Tab
+starts from the tab stop before its target, focused from the console, so
+that one real **Tab** lands on the target. An open sentence is read by
+the tooltip directive's own `_isTooltipVisible()` and by a tooltip that
+does not carry `mat-mdc-tooltip-hide`, never by counting tooltip
+elements: with no frame to end its hide animation, a closed one stays in
+the DOM.
+
+**The journey is written to be read in view.** Out of view, what can be
+read is which control holds focus and whether it matches
+`:focus-visible`, the directive's own answer, the sentence's box, the
+names and `aria-describedby`. Whether the eye sees the sentence cannot,
+nor step 9.
+
+1. **The currency flag, by Tab.** On `/import/file`, a CSV of
+   `date,description,amount` and one row, today's date, `e2e-223 coffee`
+   and `-4.50`; **Process with AI**, then **Continue**. Focus the card's
+   date button and press **Tab**. **Pass:** one card, *-$4.50*; focus on
+   the currency button, matching `:focus-visible`; one sentence open
+   over it, *Currency not read from the source — showing your base
+   currency*, its box of a height above 0; the button's name as it was,
+   *Currency not read from the source — showing your base currency.
+   Change currency (currently USD)*, and no `aria-describedby`.
+2. **Escape, away and back.** **Pass:** **Escape** closes the sentence,
+   focus staying on the button; **Tab** away leaves none open;
+   **Shift+Tab** back opens it again.
+3. **The menu.** **Enter**, then **Escape**. **Pass:** the currency menu
+   opens with the sentence closed and focus on its first item; closed,
+   focus is back on the button and the sentence is open again.
+4. **The date.** Hand the three rows over and reload; **Tab** to the
+   first card's date button. **Pass:** the row is dated today, with its
+   keep-date chip; one sentence, *The scanned date couldn't be read
+   reliably, so this row is dated today — keep it or change it here.*;
+   the button's name as it was, and no `aria-describedby`.
+5. **Out of the date picker.** **Enter**, then **Escape**. **Pass:** the
+   picker opens with the sentence closed and focus on today's cell;
+   closed, focus is back on the date button, matching `:focus-visible`,
+   and the sentence is open.
+6. **The type, and Space.** **Tab** to the second card's type toggle.
+   **Pass:** *Double-check income or expense — the scan could not tell a
+   purchase from a refund for certain*, the toggle named by that
+   sentence and then *Income for e2e-223 refund*. **Space**. **Pass:**
+   the toggle reads Expense, the flag and the sentence are gone, and its
+   name is *Expense for e2e-223 refund*.
+7. **A dismissed offer.** **Tab** to *Dismiss the currency suggestion
+   for e2e-223 offer*, and **Enter**. **Pass:** focus lands on that
+   card's currency button, matching `:focus-visible`, and its sentence
+   is open.
+8. **A held Continue.** **Tab** to *Continue 3*, and **Enter**.
+   **Pass:** the review holds, the stepper's `selectedIndex` still 2;
+   focus lands on the first row's date button, matching
+   `:focus-visible`, and its sentence is open.
+9. **Page Down with a sentence open, in view only.** With step 8's
+   sentence open, **Page Down** once. There is no pass to meet: the step
+   records whether the sentence follows its control, closes, or stays
+   behind.
+10. **At 320 by 568 and text size 1.3.** The three rows loaded at that
+    size, in English, Japanese and Traditional Chinese: **Tab** to the
+    first card's date button, the second's type toggle and the third's
+    currency button in turn. **Pass:** each sentence is the catalog's,
+    its box inside the window and its text not cut. Its overlap with its
+    control, with the card's description and with the amount is
+    recorded, and held to no figure.
+11. **The form.** On `/transactions`, **Add Transaction** from the add
+    button's menu; the scan answered; focus put on the dialog's *Close*,
+    and **Tab**. **Pass:** Income is checked and flagged; focus is on
+    the checked segment; a second later its sentence, step 6's, is open
+    under the toggle, and nothing has closed it; the segment is named by
+    the sentence and then *Income*, with no `aria-describedby`.
+    **Escape**. **Pass:** the sentence closes, focus stays and the form
+    stays open. **Tab** away and **Shift+Tab** back. **Pass:** open
+    again. **ArrowLeft**. **Pass:** Expense is checked, the flag and the
+    sentence are gone, the segment is named *Expense*, and focus is on
+    it.
+12. **From the form's foot.** Scan again, send the form's scroll area to
+    its foot, put focus on *Amount* without scrolling, and
+    **Shift+Tab**. **Pass:** the scroll area is back at its top and, a
+    second later, the sentence is open under the toggle. **Cancel**.
+
+The run of 2026-12-26, on the tree at `916c13ee`, read steps 1 to 8 and
+10 as written, with the venue of journey 221: the window reported off
+screen for the whole run, so this journey, written to be read in view,
+was not read in view, and that reading is owed. Every reading is a state
+reading, flushed by hand. Every key was a real key press through the
+pane: Tab, Shift+Tab, Escape, Enter, Space, Page Down and Page Up, and
+ArrowLeft on the later tree. *Process with AI* was a real click and
+*Continue* a dispatched one; the rows, the offer and the scan are
+stand-ins. In step 1 the sentence's box read 200 by 56 at
+[410, 503, 610, 559], its left, top, right and bottom, over the button
+at [492, 555, 572, 595]. In step 2,
+after Escape, the directive answered `false` and the tooltip carried its
+hide class, and the key reached `body` already `defaultPrevented`. A
+first reading of that step counted the tooltip's element, still in the
+DOM, which is why the read goes by the class and the directive. In step
+3 the sentence came back at 160 by 45. The date's sentence read 200 by
+56; the picker's focus stood on *December 26, 2026*; the type's sentence
+read 160 by 58, and the dismissed offer's 200 by 56. In step 8 the date
+button had been brought to the top of the page's scroll area, its
+sentence 200 by 56 at [299, 17, 499, 73].
+
+**Step 9 could not be read.** With that sentence open, Page Down, Page
+Up and a wheel each left the page's scroll area where it was, its
+`scrollTop` 487 of 573 before and after: a pane that runs no frames did
+not scroll, by key or by wheel. The step is owed in view.
+
+Step 10 read the root font at 20.8px and every sentence inside the 320
+by 568 window, none cut. Each box as left, top, right and bottom, and
+each overlap as width by height:
+
+| Language | Control | The sentence's box | Its size | Over its control | Over the description | Over the amount |
+|---|---|---|---|---|---|---|
+| English | date | [8, 205, 208, 317] | 200 by 112 | 128 by 3 | 114 by 53 | 57 by 31 |
+| English | type | [28, 324, 188, 397] | 160 by 73 | 89 by 3 | none | 75 by 9 |
+| English | currency | [28, 340, 188, 396] | 160 by 56 | 97 by 2 | none | none |
+| Japanese | date | [28, 210, 188, 317] | 160 by 107 | 144 by 3 | 94 by 47 | 57 by 31 |
+| Japanese | type | [38, 260, 238, 351] | 200 by 91 | 71 by 3 | none | 75 by 27 |
+| Japanese | currency | [28, 339, 188, 396] | 160 by 57 | 97 by 2 | none | none |
+| Traditional Chinese | date | [28, 243, 188, 316] | 160 by 73 | 144 by 3 | 94 by 14 | 81 by 31 |
+| Traditional Chinese | type | [38, 280, 238, 351] | 200 by 71 | 71 by 3 | none | 99 by 7 |
+| Traditional Chinese | currency | [28, 356, 188, 395] | 160 by 39 | 97 by 2 | none | none |
+
+In Japanese the date's, the type's and the currency's sentences read
+「スキャンした日付を確実に読み取れなかったため、この行は今日の日付になっています — ここでそのままにするか、変更してください。」,
+「収入か支出かを確認してください。スキャンでは購入か返金か確定できませんでした」 and
+「通貨は読み取れませんでした — 基本通貨を表示しています」; in Traditional Chinese
+「掃描的日期無法可靠讀取，因此這一列的日期設為今天 — 可在此保留或變更。」,
+「請再確認是收入還是支出，掃描無法確定這是消費還是退款」 and
+「未能從來源讀取貨幣 — 顯示你的基礎貨幣」. Found, not fixed: at 320 an open
+sentence covers part of the line above its control, the date's the
+card's description and its amount, the type's the amount, the currency's
+neither. It is a known gap of ADR 0288. The text size, the language and
+the pane's size were then put back.
+
+**Found and fixed: the form's sentence shut itself on its first
+arrival.** On that tree step 11 did not pass. With the scan answered and
+Income checked and flagged, Tab from *Close* onto the checked segment
+left no sentence 450 ms later. Traced with the tooltip's `show` and
+`hide` logged: `show()` ran, and 55 ms later Material's own subscriber
+to the overlay's position called `hide(0)`, the change reading
+`isOverlayClipped` `true` and `isOverlayOutsideView` `false` with the
+tooltip visible. The flag asked for the place above: the overlay's top
+read 113, the form's scroll area, `mat-dialog-content`, stood from 111
+to 657, and the toggle group from 135 to 185. Tab away and Shift+Tab
+back did leave the sentence open, at [497, 80, 657, 138], over the
+dialog's title, its top above the scroll area's. Material closes an open
+tooltip that its scroll container clips, so the sentence opened above
+the toggle was clipped, and on the first arrival by keyboard it shut
+itself as it opened. *fix(transactions): the
+add form's type flag opens its sentence under the toggle, inside the
+form's scroll area* has the form's two type flags ask for the place
+below. Steps 11 and 12 were then read on the tree at `c53d258c`, the
+form opened by dispatched clicks. Tab from *Close* onto the checked
+segment: the sentence open 1.4 s later at [471, 180, 671, 252], under
+the toggle at [509, 136, 667, 178], with no `hide` logged; the name
+*Double-check income or expense — the scan could not tell a purchase
+from a refund for certain. Income*, and no `aria-describedby`. Escape
+closed it, focus kept and the form open. Tab away and Shift+Tab back
+opened it at [497, 178, 657, 236]. ArrowLeft checked Expense, the flag
+and the sentence gone, the name *Expense*, focus on that segment.
+Scanned again, the scroll area stood at its foot, `scrollTop` 613 of
+613 with the toggle at -478, and focus on *Amount*; after Shift+Tab
+`scrollTop` read 0 and the sentence was open 1.4 s later at
+[497, 178, 657, 236]. The form was left by *Cancel*, a real click, with
+nothing saved. That reading was not in view either.
+
+A second reading the same day, on the tree at `c53d258c`, read steps 4
+to 8 again. Tab to the date button opened its sentence; Enter and then
+Escape out of the picker landed with the sentence open, and Escape
+closed it, focus kept; Tab to the type toggle opened its sentence; the
+dismissed offer landed on the currency button with its sentence open;
+and the held *Continue*, the stepper still on 2, landed on the first
+row's date button with its sentence open at [299, 17, 499, 73]. The
+names were as they had been and `aria-describedby` absent throughout.
+The frame probe read 0, so this reading was not in view either. Steps 1
+to 3, 9 and 10 were not read again, and steps 11 and 12 were first read
+to a pass on that tree.
+
+Not read: the journey in view, which is owed and is what the journey is for,
+each sentence as the eye sees it and step 9's under a real scroll; a screen
+reader; touch, and a long press on a flag, which
+[D8](#d8-the-final-build-read-again-and-a-long-press-on-a-flag) reads on the
+review card's type and date flags in the iPhone simulator, and neither reads
+on the currency's flag, on the form's or under a real finger; the review at
+375 and in dark; the form at 320 and text size 1.3, and in Japanese and
+Traditional Chinese; and the form's Expense segment with a flag of its own.
+
+**What stays in the specs, and why.**
+`open-flag-tooltip.directive.spec.ts` holds the directive on hosts built
+as the five sites are: opened by a focus that draws an indicator and
+left shut by one that draws none, closed when focus leaves and on
+Escape, *focus staying on the control and the key going no further*, a
+flag that arrives while focus rests on the control, no
+`aria-describedby` and the name as it was, and axe with the sentence
+open; and, under *under a finger held on the flag*, the default of the
+lift that ends a long press prevented, *lets a quick tap on the flag
+through, the flag being part of its control: the lift keeps its default and
+the browser presses the control* and *does not carry a press on the flag
+over to a lift elsewhere in the control* among its cases. The card's spec
+and the form's hold one such lift each, on their own type flag.
+`transaction-preview-table.component.spec.ts`, under *a hidden
+flag's sentence, opened by the control that holds it*, holds the card's
+three controls, *opens the currency sentence when a dismissed offer
+hands its focus to the currency button* and *opens the date sentence
+when a held Continue press lands on the unanswered date button*, and
+elsewhere the doubted date's sentence open again when the picker, closed
+by Escape, hands its focus back. `transaction-form.component.spec.ts`,
+under *the type flag's sentence, opened by the checked segment*, holds
+the form's, and *stands inside the form's scroll area with room above it
+left unused: Material closes an open tooltip that its scroll container
+clips*, the case of the defect above. `npm run icon-labels:check` fails
+a hidden tooltip icon inside a control that does not open it. On the
+emulators `import-wizard.smoke.spec.ts` holds the three sentences opened
+by keyboard on the review and closed by Escape and by leaving, and
+`routes-arrival.smoke.spec.ts` the form's, opened from its page and
+filled by a scan. Real keys through a real browser's focus, the
+sentence beside its control at a phone's width in three languages, and
+the form's own scroll area under an open sentence, are the journey's.
+
+### 224. A lost share says so
+
+**Emulators**, as Alex in English at 1024 by 768, with no provider; the
+stash row is written from the page, **diagnostic-grade**
+([ADR 0289](ADR/0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md),
+[share-import.md](share-import.md), #538). When the share worker cannot
+keep the files it was handed, it sends the reader to the wizard with
+`error=1`, and the wizard says so once, which
+[journey 83](#83-the-papercuts-bounds-retry-a-lost-share-a-neutral-zero-landmarks)'s
+step 4 reads with nothing waiting. With an earlier share still waiting
+the sentence was never said: on a cold load the session's own navigation
+to the wizard replaced the worker's arrival before the wizard had read
+it, and carried `source=share` alone. Now that navigation reads the one
+still on its way and, where it is a share's arrival that says files were
+lost, carries both flags. The pane cannot send the share target's POST,
+so the earlier share is one stash row written as
+[journey 109](#109-a-shared-file-lands-in-the-upload-area) writes its
+rows, a 64px green tile named `e2e-224-<n>.png` under the id
+`share-e2e-224-<n>`, and the worker's redirect is a full load of its
+address, `/import/file?source=share&error=1`. From the load on, every
+step is the app's own code. The notice is read by waiting on the page's
+own text, the snackbar polled every 100 ms for up to 6 s, since a notice
+can come and go between two evaluations of a hidden pane.
+
+1. **An earlier share, and an arrival that says files were lost.** Write
+   the row, then load the address. **Pass:** the row is written with
+   Alex's uid; the wizard says *The shared files couldn't be received.
+   Share them again to import them.*, in one snackbar, and the live
+   announcer holds the same sentence; the address is `/import/file`,
+   both flags taken off; the dropzone lists `e2e-224-1.png`, and it is
+   the wizard's selection; and the stash is empty.
+2. **Four more times.** Step 1 with a second, third, fourth and fifth
+   row. **Pass:** the same at each load, its own share listed. One load
+   proves little here: the defect was the order of two navigations.
+3. **A load after it.** A full load of `/import/file`. **Pass:** nothing
+   is said in 4 s: no snackbar, the live announcer empty, no rows, and
+   the stash empty.
+
+The run of 2026-12-26, on the tree at `c53d258c`, read the three steps
+as written, with the venue of journey 221: the window reported off
+screen, so not read in view, and what is read is the page's own text,
+the DOM, the address and the stash's count. The stash rows are stand-ins
+for the worker's; every load is a real one. All five loads said the
+notice, the first at the first poll, each in one snackbar with the live
+announcer holding the same sentence; each landed on `/import/file` with
+its own share listed and selected, `e2e-224-1.png` to `e2e-224-5.png`,
+and left the stash empty. `history.length` read 22 before the first load
+and 23 after it, then 24, 25, 26 and 27: one more a full load, the
+load's own entry, so neither the replacing navigation nor the wizard's
+taking the flags off adds one. The load after them said nothing in 4 s.
+The journey was first read on that tree, and has no second reading.
+
+**The control, before the fix.** The same count was taken the same day
+on the tree at `7d2c36e1`, where the navigation is as on `main`, with
+rows named `e2e-224c-<n>.png` and a wait of up to 6 s on the page's
+text. Of the five loads made with a share waiting, none said the
+notice: each landed on `/import/file` with its share listed and the
+stash empty. One load more, made by accident with no row in the stash,
+the load having cut the write, said the notice at 0.6 s: the flag is
+lost only where the sign-in navigation replaces the arrival. The live
+announcer read empty after every load. So five of five said it after
+the fix, against none of five before. The control was not read in view
+either, its frame probe 0.
+
+Not read: the worker's own POST, stash write and redirect; Japanese and
+Traditional Chinese; a share lost while signed out and one lost behind
+the app lock, which ADR 0289 lists as known gaps; and the journey in
+view, which is owed and would add the notice as drawn over the listed
+share.
+
+**What stays in the specs, and why.** `share-intake.service.spec.ts`
+holds the navigation: *carries the lost flag of a share arrival it
+replaces while that arrival is still on its way*, no flag carried where
+the navigation on its way is the wizard's own or there is none, and,
+under *ShareIntakeService over a real router*, the wizard's address
+left with `error=1` when the stash's count answers while the worker's
+redirect is still held at its guard. `import-wizard.component.spec.ts`
+holds the wizard's side, *says a lost share in the snackbar and a
+refused one in the zone, each once*. On the emulators
+`import-wizard.smoke.spec.ts` holds the notice said once when the
+sign-in navigation replaces the arrival that says so, the earlier share
+still listed. A cold load of the worker's address in a real browser, the
+app's real boot racing its real stash, five times over, is the
+journey's.
+
+### 225. The drained refund's notice
+
+**Emulators**, as Alex at 1024 by 768 on `/import/file`, in English,
+Japanese and Traditional Chinese; the provider, the queueing, the
+`online` event and, in step 5, the receipt quota are
+**diagnostic-grade**
+([ADR 0290](ADR/0290-the-drains-notice-asks-about-a-type-its-reader-doubted.md),
+[receipt-import.md](receipt-import.md), [pwa.md](pwa.md), #464). A
+receipt kept in the offline queue is read and written with nobody
+asked: the drain has no review card and no form. A refund its reader
+could not tell from a purchase landed as income, and the one notice the
+drain raises said only *1 transaction imported*. Now, where a row that
+landed carries a type grade under the bar, that sentence is followed by
+the type question the review card and the form already ask, as one info
+notice that stays up for every sentence it holds. The drain still writes
+unreviewed, and writes no grade. The provider is
+[a provider that answers from the page](#a-provider-that-answers-from-the-page),
+armed and answered as
+[journey 108](#108-a-queued-refund-drains-onto-its-own-side) arms and
+answers it; the receipt is a 40 by 40 PNG given to the queue's own
+`queueImage` from the page, as [journey 214](#214-auto-sync-off) gives
+one; and the reconnect is `window.dispatchEvent(new Event('online'))`,
+the browser's own event dispatched by hand, the machine's connection up
+throughout. The notices are read from the notice log of
+[In a hidden pane](#in-a-hidden-pane), armed on the wizard's
+`notifications`. An armed page never reaches `/ai`, which the protocol
+forbids, so *Sync Now* is not pressed: the drain at a reconnect, with
+*Auto-sync* on, is the path read, and the armed page is not loaded again
+until the journey ends.
+
+1. **Armed.** Arm on a full load of `/import/file`, and arm the notice
+   log. **Pass:** the arm's own pass; the queue holds nothing;
+   *Auto-sync* is on, the preferences' `autoSync` `true`; and the app
+   is online, by `PwaService`'s `isOnline()`.
+2. **A refund.** Push a refund's answer, `e2e-225 refund desk`, 9.99,
+   `type: 'income'`; queue the PNG; dispatch `online`. **Pass:** before
+   the event the entry is `pending` and nothing has been said; after it
+   the queue is empty; one vision request, `receiptParse` on the text
+   handle; and one notice, an info, *1 transaction imported.
+   Double-check income or expense — the scan could not tell a purchase
+   from a refund for certain*, up 5000 ms. One snackbar, its text the
+   notice's.
+3. **A purchase.** The same with `e2e-225 plain purchase`, 6.40,
+   `type: 'expense'`. **Pass:** one notice, a success, *1 transaction
+   imported* alone, with no duration of its own.
+4. **In Japanese and Traditional Chinese.** Switch the language through
+   the account's own preference, and drain `e2e-225 ja refund`, 7.77,
+   and then `e2e-225 tc refund`, 8.88, each income. **Pass:** each one
+   info notice, the catalog's imported line, the language's own stop and
+   the catalog's question, up 7000 ms in Japanese, where the notice
+   holds three sentences, and 5000 ms in Traditional Chinese. On this
+   seed each imported line also counts one skipped: the audit's seed
+   leaves Alex two receipt images under the free limit, steps 2 and 3
+   take them, and from then on a drained photo does not attach.
+5. **The same with the photo let through.** Replace the receipt quota's
+   `canAddImages` in the page by one that answers `true`, on the root
+   `ReceiptQuotaService`, which the wizard reaches as its
+   `importService.transactionService.receiptQuota`; drain
+   `e2e-225 ja refund whole`, 7.78, in Japanese and
+   `e2e-225 tc refund whole`, 8.89, in Traditional Chinese, and take the
+   replacement off. **Pass:** each notice as in step 4 with no skipped
+   count, up 7000 ms and 5000 ms.
+6. **Past the rules, and ended.** English again. Journey 79's step 6
+   read, with `e2e-79` read as `e2e-225`, and whether each row holds a
+   receipt photo. **Pass:** each refund is income on `other_income`, the
+   purchase an expense on `food_groceries`, and none carries
+   `fieldConfidence`: the doubt was said once, in the notice, and stored
+   nowhere. Then the vendor read and the arm's end. **Pass:** `[]`, and
+   after the reload no provider is up.
+
+The run of 2026-12-26, on the tree at `c53d258c`, read the six steps as
+written, with the venue of journey 221: the window reported off screen,
+so not read in view, and what is read is the notice log, the queue, the
+request log, the snackbar's text and the emulator's own answers. The
+provider, the queueing, the event and step 5's quota are stand-ins, and
+the quota's own method was back after its two drains. The arm answered
+`[{ gemini: true, openai: false, claude: false, openrouter: false }, 'gemini', true]`.
+At each drain the entry read `pending` with no notice before the event,
+the queue was empty within 1.3 s of it, and the one request read
+`['text', 1, true]`. The six notices, each raised once and each the text
+of the one snackbar:
+
+| Language | The answer | Tone | The notice | Up for |
+|---|---|---|---|---|
+| English | a refund, 9.99 | info | *1 transaction imported. Double-check income or expense — the scan could not tell a purchase from a refund for certain* | 5000 ms |
+| English | a purchase, 6.40 | success | *1 transaction imported* | the tone's own |
+| Japanese | a refund, 7.77 | info | 「1件の取引をインポートしました（1件スキップ）。収入か支出かを確認してください。スキャンでは購入か返金か確定できませんでした」 | 7000 ms |
+| Traditional Chinese | a refund, 8.88 | info | 「已匯入 1 筆交易，略過 1 筆。請再確認是收入還是支出，掃描無法確定這是消費還是退款」 | 5000 ms |
+| Japanese, the quota answered from the page | a refund, 7.78 | info | 「1件の取引をインポートしました。収入か支出かを確認してください。スキャンでは購入か返金か確定できませんでした」 | 7000 ms |
+| Traditional Chinese, the same | a refund, 8.89 | info | 「已匯入 1 筆交易。請再確認是收入還是支出，掃描無法確定這是消費還是退款」 | 5000 ms |
+
+The skipped count of step 4 is the venue's, and no finding: after the
+two English drains the account's limit read 200 with none remaining, so
+those two photos did not attach (`RECEIPT_IMAGE_LIMIT_REACHED`) and each
+row was written without one. It is the form the specs hold as *puts the
+question after the skipped count when a photo did not land*, read as it
+is. Past the rules, through the Firestore emulator's REST with the
+owner's token: *e2e-225 refund desk*, income on `other_income`, with its
+photo; *e2e-225 plain purchase*, an expense on `food_groceries`, with
+its photo; *e2e-225 ja refund* and *e2e-225 tc refund*, each income on
+`other_income` with no photo; and no `fieldConfidence` on any of the
+four. Step 5's two rows were not read back. The language was back on
+English, the vendor read gave `[]`, the arm's entry was removed, and
+after the reload every provider read `false`. *Sync Now* was not pressed
+and `/ai` was not visited. The journey was first read on that tree, and
+has no second reading.
+
+Not read: a press on *Sync Now*; several receipts drained together; a
+real loss of connection and its return; a real provider, and a device's
+read; step 5's rows past the rules; a phone's width; and the journey in
+view, which is owed and would add the notice as drawn and how long it
+stays.
+
+**What stays in the specs, and why.**
+`offline-queue-processor.service.spec.ts`, under *a type the reader
+doubted*, holds the notice: the imported sentence followed by the type
+question where a landed row's type was doubted, as one info notice;
+the two joined by the language's own stop; how long it stays for the
+sentences it holds in each language; only the imported sentence where no
+landed row's type was doubted; nothing asked about a doubted row the
+ledger refused; *puts the question after the skipped count when a photo
+did not land*; and a notice for each of two receipts drained together,
+only the doubted one carrying the question.
+`import-review.utils.spec.ts`, under *countSentences*, holds the count
+the duration rests on. `offline-queue-processor.service.smoke.spec.ts`
+holds, on the emulators, a drained refund's one notice saying it landed
+and asking about its type, the row stored as income with no grades. The
+served catalogs' sentences through the app's real queue, processor and
+snackbar on one page, in three languages, are the journey's.
+
 ## Device journeys
 
-Six journeys driven on the iPhone simulator, an iPhone 17 on iOS 26.2, for
+Eight journeys driven on the iPhone simulator, an iPhone 17 on iOS 26.2, for
 what only WebKit on a phone shows: a finger's drag and tap in the upload
 list, a notice above a phone's tab bar, a dialog over the software
 keyboard, and, in the native build, a local notification, its tap, the
-on-device reader and a second scan handed to an open review. They are
-lettered rather than numbered.
+on-device reader, the text it recognises, a second scan handed to an open
+review and a long press on a card's flag. They are lettered rather than
+numbered.
 
 **D1 to D3 and D5, Mobile Safari against the emulators.** The emulators and
 `npm run start:emulators` as for any emulator journey
@@ -25322,10 +26000,18 @@ types no credential. It saves, confirms, imports and deletes nothing: a
 dialog is opened and cancelled, and each scan stops on its
 review card.
 
-**How a step is driven.** By finger: taps, long presses and touch paths, in
-the simulator's device points. A shot is the evidence: a step's reading is
-what its shot shows, beside, in D4, what the app's console logs from a
-relaunch, and, in D3, the emulators read over REST from a shell, as
+**D7 and D8, the native build, on production, saving nothing.** The same
+build by the same rules as D6's, a signed Debug build installed over the
+app, which is never uninstalled first. D7 is run with temporary log
+lines, before a parser rule is written for what the device returns; D8
+on the clean tree a branch ends on, with none. Both run in the language
+the app is found in.
+
+**How a step is driven.** By finger: taps, long presses and touch paths,
+in the simulator's device points. A shot is the evidence: a step's
+reading is what its shot shows, beside, in D4, what the app's console
+logs from a relaunch, in D7 and D8, what it logs through each scan, and,
+in D3, the emulators read over REST from a shell, as
 [Reading past the rules](#reading-past-the-rules) gives the calls.
 
 **What cannot be read there.** No Web Inspector is attached: no
@@ -25527,9 +26213,10 @@ the morning half reads it, and builds nothing.
    placed, and its dot reading `import.categoryFromDevice` as before, the
    catch-all here being *Other*. Shot: `d4-scan-jp-en.png`. Not passed on
    2026-11-27 for the total: the tendered 現金 ¥1,000 was read
-   ([the ledger's F41](ui-audit/ledger-2026-11.md#f41-the-on-device-read-of-the-japanese-fixture-takes-the-tendered-cash-for-its-total)).
-   And the device's sentence was not reached on either card: both stood on
-   the catch-all with the unplaced sentence
+   ([the ledger's F41](ui-audit/ledger-2026-11.md#f41-the-on-device-read-of-the-japanese-fixture-takes-the-tendered-cash-for-its-total)),
+   as D7 and D8 read it again.
+   And the device's sentence was not reached on either card that day: both
+   stood on the catch-all with the unplaced sentence
    ([The runs on record](#the-runs-on-record)).
    Then the language switched to ja, and to tc, with a scan in each.
    **Pass:** the device's sentence, `import.categoryFromDevice`, in that
@@ -25554,8 +26241,10 @@ own web view.
 
 **What it does not drive.** Whether a scan made a cloud request, which only
 a network log shows; the row's focus after the tap, which no Web Inspector
-reads; and, on 2026-11-27, step 4's words and step 6's device sentence, in
-ja and tc too ([The runs on record](#the-runs-on-record)).
+reads; a long press on a flag that stands inside a control, which
+[D8](#d8-the-final-build-read-again-and-a-long-press-on-a-flag) reads; and,
+on 2026-11-27, step 4's words and step 6's device sentence, in ja and tc too
+([The runs on record](#the-runs-on-record)).
 
 **Cleanup.** Step 8, and what the run leaves:
 [What a run may touch](#what-a-run-may-touch)'s row for D4.
@@ -25669,6 +26358,146 @@ whether a scan made a cloud request, which only a network log shows.
 
 **Cleanup.** Nothing to put back: [What a run may touch](#what-a-run-may-touch)'s
 row for D6 says what the two scans leave.
+
+### D7. What the device recognises
+
+**The native build on the iPhone simulator, signed in to production**,
+only on the owner's go-ahead, on the account already signed in there, and
+**saving nothing**
+([ADR 0286](ADR/0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md),
+[ADR 0287](ADR/0287-what-the-device-reads-from-the-japanese-receipt.md);
+#604, #464, #552). A review card shows what the parser made of a scan, and
+not how the device laid the text out or which lane read it. This journey
+takes the text itself, on a tree whose `receipt-text-parser.ts` and
+`native-receipt.service.ts` are `main`'s, before a rule is written for it.
+
+1. **Temporary lines.** On a clean tree at a noted commit, `console.warn`
+   lines under one mark of their own in `native-receipt.service.ts`, never
+   staged: in `structureOcrResult` the recognised text, its confidence and
+   its blocks; in `parseWithRegex` the parser's amount, its grade and
+   demotion, the direction, the currency, the date, each with its grade
+   where it has one, the parser's confidence and its product with the
+   recogniser's; in `parseWithAppleIntelligence` the model's answer and the
+   amount's grade. **Pass:** `git status --short` names that one file.
+2. **The build.** `npm run build:ios`, a signed Debug simulator build, and
+   `Info.plist` and `Package.resolved` reverted at once. Installed over the
+   app, which is never uninstalled first, and started with
+   `xcrun simctl launch --console-pty --terminate-running-process <udid> com.homeaccount.app`,
+   its output kept outside the repository. **Pass:** the app opens signed
+   in, and the console shows the answers of `VisionOCR isAvailable` and
+   `AppleIntelligence isAvailable`, which are noted.
+3. **The state before.** On Your Data, Import History's count and the
+   Transactions count. **Pass:** noted.
+4. **The scans**, each from the dashboard's **+** → **Scan Receipt** →
+   **Choose from library**, never over an open review: the `jp` picture
+   already in the library, the one D4 read; then, rendered afresh
+   ([model-probe/README.md](model-probe/README.md)) and added with
+   `xcrun simctl addmedia`, `jp`, `refund`, `refund-tender` and
+   `refund-euro`. In the picker, the picture and then the check at the top
+   right. The dialog's mode line is read before a photo is picked and again
+   before **Process with AI**. **Pass:** *Native Vision OCR* both times; on
+   any other line the dialog is closed and nothing is scanned.
+5. **What is read for each.** The marked lines, whole; the bridge's
+   `recognizeText` and `parseReceiptText` calls, and the second's answer or
+   error, which name the lane; and the card: the merchant, the amount with
+   its sign and code, the type, the category and each flag. **Pass:** the
+   lines are printed, the lane is named, and the card says what the lane
+   answered. Whether the reading is the receipt's own is recorded and is no
+   part of the pass. A first scan that prints no marked line stops the
+   session until its cause is found.
+6. **Out.** Each card left by the bottom bar's *Dashboard*. **Pass:** after
+   the last, the two counts as step 3 read them. A failed record left by a
+   scan that read nothing is named in the record and left for the owner to
+   delete.
+7. **The tree clean again.** The app terminated, the lines taken out, and
+   the captured console deleted once its marked lines are noted. **Pass:**
+   `git status --short` prints nothing, `HEAD` is the noted commit, and a
+   search for the mark in `src` and `ios/App/App/Plugins` finds nothing. A
+   build of the clean tree is installed over the top, `Info.plist` and
+   `Package.resolved` reverted after it too, so the app left on the
+   simulator carries no temporary line.
+
+**What stays in the specs, and why.** `receipt-text-parser.spec.ts` holds
+*reads the euro refund slip as the device returns it, every figure in
+spaced accounting parentheses, as a credit* and *reads the refund slip as
+the device returns it, and its tender line as a twin*, the second's text
+with each price beside its label, where the device returned the price
+column after the labels. What Vision returns for a picture, in which order
+and with which characters, no spec can read.
+
+**What it does not drive.** **Continue** and **Import**, by its rule; a
+photo of paper, each picture being a render; the add form's own scan; a
+model that answers, where the simulator reports one and cannot run it; and
+whether a scan made a cloud request, which only a network log shows.
+
+**Cleanup.** Steps 6 and 7, and what the run leaves:
+[What a run may touch](#what-a-run-may-touch)'s row for D7.
+
+### D8. The final build read again, and a long press on a flag
+
+**The native build on the iPhone simulator, signed in to production**,
+only on the owner's go-ahead, on the account already signed in there, and
+**saving nothing**
+([ADR 0286](ADR/0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md),
+[ADR 0287](ADR/0287-what-the-device-reads-from-the-japanese-receipt.md),
+[ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md);
+#604, #464, #552). The pictures of
+[D7](#d7-what-the-device-recognises), read on the tree a branch ends on,
+and the one gesture on a card's flag that
+[journey 223](#223-a-doubted-readings-sentence-by-keyboard) cannot make.
+The card's type, date and currency flags stand inside the buttons they
+mark. A finger held on one opens its sentence, and the lift, taken for a
+tap, could press the button under it.
+
+1. **The build and the state before.** D7's steps 2 and 3 on the clean
+   tree, with no temporary line. **Pass:** `git status --short` prints
+   nothing before the build and after the two files are reverted, and the
+   two counts are noted.
+2. **The scans**, by D7's step 4, its guard on the mode line before each,
+   the lane read from the bridge's own lines, the pictures those D7 left in
+   the library. A picture whose two copies D7 read alike is scanned once.
+   - `refund`. **Pass:** *HARBOUR SUPPLIES*, +$14.03 USD, Income with the
+     type flag.
+   - `refund-euro`. **Pass:** *HARBOUR SUPPLIES*, +€16.04 EUR, Income with
+     the type flag.
+   - `refund-tender`. Recorded as read.
+   - `jp`. A pass is セブン-イレブン, -¥538 JPY, an expense. No parser rule
+     has landed for the text the device returns, so any other card is
+     recorded, not passed.
+3. **A long press on a flag.** On the `refund` card, untouched since its
+   scan, a press held 1.5 s on the type flag's icon. **Pass:** after the
+   lift its sentence stands, *Double-check income or expense — the scan
+   could not tell a purchase from a refund for certain*, and the toggle
+   still reads Income, with its flag and the same amount. The same for a
+   press held 0.8 s. Then 1.5 s on the date button's flag. **Pass:** its
+   sentence stands, and no date picker opens.
+4. **A quick tap on the type flag.** **Pass:** the toggle flips to Expense
+   and the flag goes, the flag being part of its control. Then a press held
+   1.5 s on the toggle's word, outside any flag, is recorded: it says
+   whether the simulator takes the lift of so long a press for a tap, which
+   step 3's pass rests on.
+5. **Out.** D7's step 6. **Pass:** the two counts as step 1 read them. The
+   app terminated and the captured console deleted.
+
+**What stays in the specs, and why.**
+`open-flag-tooltip.directive.spec.ts`, under *under a finger held on the
+flag*, holds which lifts have their default prevented, *lets a quick tap on
+the flag through, the flag being part of its control: the lift keeps its
+default and the browser presses the control* among them, and
+`transaction-preview-table.component.spec.ts` and
+`transaction-form.component.spec.ts` hold one case each on their type
+flag. The Chrome the unit lanes run sends no click after a scripted touch,
+so no case can read that the control was not pressed: that is this
+journey's.
+
+**What it does not drive.** **Continue** and **Import**, by its rule; the
+currency button's flag, since these receipts print their currency; the add
+form's type flag; a real finger, each touch being the simulator's; whether
+the sentence is already up during the hold, since a shot is taken after the
+lift; and the keyboard's half, which is journey 223's.
+
+**Cleanup.** Nothing to put back: [What a run may touch](#what-a-run-may-touch)'s
+row for D8 says what the scans leave.
 
 ### The runs on record
 
@@ -25798,6 +26627,103 @@ tap; and the camera dialog's own photo tiles still carry *Move up* and
 default text size and 1.3 apart, the one reading being at the account's
 own size. A shot of the dialog was taken and is kept outside the
 repository.
+
+**2026-12-25, D7.** iPhone 17 simulator, iOS 26.2, a signed Debug build of
+`e068aae3`, whose `receipt-text-parser.ts` and `native-receipt.service.ts`
+were `main`'s at `5f51e8a4`, with the temporary lines in the second;
+`Info.plist` and `Package.resolved` reverted after it. Installed over the
+app, which was signed in, in English. Production, nothing saved, confirmed,
+imported, deleted or switched. At launch the bridge answered that Vision
+was available, with `ja-JP` among its languages, and that Apple
+Intelligence was.
+
+The mode line read *Native Vision OCR* before each pick and before each
+**Process with AI**. **The lane was the same in all five scans:** Vision
+recognised the text, the on-device model was called and failed to generate
+(`GenerationError error -1`), and the regex parser read the text. This
+simulator reports the model available and cannot generate with it.
+
+| Scan | What the device returned | The card |
+|---|---|---|
+| `jp`, the picture D4 read on 2026-11-27 | 20 blocks. The price column apart from its labels and after everything else, its six yen signs each read as a middle dot (`·538`); the cash and the change under the rule kept theirs (`現金 ¥1,000`, `お釣り ¥462`). The text is in [ADR 0287](ADR/0287-what-the-device-reads-from-the-japanese-receipt.md) | **Recorded, not passed as a reading.** セブン-イレブン, -¥1,000 JPY, the cash handed over where 合計 prints ¥538; Expense with no type flag; *Other*; no flag on the amount; the date flagged, *Dated Aug 14, 2026 — keep it?*. As on 2026-11-27 |
+| `jp`, rendered afresh | The same text, character for character | The same card |
+| `refund` | 12 blocks, the price column after the labels, each minus and dollar sign kept | *HARBOUR SUPPLIES*, +$14.03 USD, Income with the type flag, *Other Income*, the date flagged, no flag on the amount |
+| `refund-tender` | 13 blocks, as `refund` with `VISA $14.03` before the price column | *HARBOUR SUPPLIES*, -$14.03 USD, Expense with the type flag, *Other*, the date flagged, no flag on the amount |
+| `refund-euro` | 12 blocks, each figure in parentheses with one plain space before its euro sign, `(16,04 €)`, as printed | *HARBOUR SUPPLIES*, -€16.04 EUR, **Expense with no type flag**, *Other*, the date flagged, no flag on the amount: a refund filed as spending with nobody asked, #464's defect as a reader meets it |
+
+Import History's count and the Transactions count read the same before the
+first scan and after the last, and no scan left a failed record. Each card
+was left by the bottom bar's *Dashboard*. The lines were then taken out,
+`git status --short` and a search for their mark printed nothing, and the
+clean build of `e068aae3` was installed over the top. What cannot be put
+back: five analytics events, one a scan, each with a screen view beside it,
+and what the app's code writes by itself on any open
+([What a run may touch](#what-a-run-may-touch)), which was not read. Every
+native read was usable, so no scan called for a cloud request, which only a
+network log could confirm. Left on the simulator: four pictures added to its
+photo library, `jp`, `refund`, `refund-tender` and `refund-euro`.
+
+**2026-12-26, D8.** The same simulator and runtime, a signed Debug build of
+the clean tree at `c53d258c`, with no temporary line; `Info.plist` and
+`Package.resolved` reverted after it, and the tree clean before and after.
+Installed over the app, signed in, in English. The bridge answered at launch
+that Vision and Apple Intelligence were available, the mode line read
+*Native Vision OCR* before each pick and before each **Process with AI**,
+and all five scans took D7's lane: the model called and failing, the regex
+parser reading the text.
+
+| Scan | The card | Result |
+|---|---|---|
+| `jp`, the picture D4 and D7 read | セブン-イレブン, -¥1,000 JPY, Expense with no type flag, *Other*, no flag on the amount, the date flagged; the Notes field holding the text D7 took, the price column after the labels and its middle dots, read on the screen as far as `·499` | **Recorded, not passed.** The cash handed over, as D7 read it: no parser rule landed for this text ([ADR 0287](ADR/0287-what-the-device-reads-from-the-japanese-receipt.md)), and #604 stays open. The fresh render was not scanned again |
+| `refund`, twice, the second for the long press | *HARBOUR SUPPLIES*, +$14.03 USD, Income with the type flag, *Other Income*, the date flagged, no flag on the amount, the same card both times | Pass |
+| `refund-euro` | *HARBOUR SUPPLIES*, +€16.04 EUR, Income with the type flag, *Other Income*, the date flagged, no flag on the amount | Pass, where D7 read -€16.04, Expense and no type flag on `main`'s parser |
+| `refund-tender` | *HARBOUR SUPPLIES*, -$14.03 USD, Expense with the type flag, *Other*, the date flagged, no flag on the amount | Recorded, as D7 read it |
+
+**The long press on the type flag was not passed on that build.**
+
+| Card | Held | After the lift |
+|---|---|---|
+| `refund` | 4.8 s | The sentence stands; Income, flagged |
+| The same card, the sentence gone | 1.5 s | **Expense**, -$14.03, the flag gone, *Other*, no sentence |
+| `refund`, scanned again, its first touch | 1.5 s | **Expense**, -$14.03, the flag gone |
+| `refund-euro` | 3 s | The sentence stands; Income, flagged |
+
+So the lift of a 1.5 s press was taken for a tap and pressed the toggle,
+two of two, while one of 3 s or longer showed the sentence and left the
+toggle, two of two: the press made to read why the scan doubted its answer
+changed the answer. The flag stands inside the toggle on `main` too. Fixed
+by `d449c4c2`, *fix(import): a long press that opens a flag's sentence does
+not press its control*, its cases in `8998b8e3`: the lift that ends a touch
+held on a flag for at least the tooltip's own long-press delay has its
+default prevented, so no click follows it.
+
+**2026-12-26, D8's long press read again.** The same steps on the clean tree
+at `cb954145`, the build that carries the fix, and one scan, `refund`, the
+mode line read both times as before, in the same lane: the same card as
+before. The touches, in order, on that one card:
+
+| Touch | After the lift | Result |
+|---|---|---|
+| Held 1.5 s on the type flag, the card's first touch | The sentence over the card; Income, flagged; +$14.03 | Pass |
+| Held 0.8 s on the same flag | The same | Pass |
+| Held 1.5 s on the date button's flag | *This receipt is dated Sep 28, 2026, not today. A wrong day files it where you will not see it — keep it, or pick another day.*; no date picker; the date button unchanged | Pass |
+| A quick tap on the type flag | Expense, the flag gone, -$14.03, *Other* | Pass: a tap still presses the control |
+| Held 1.5 s on the toggle's word, outside any flag | Income again, with no flag, +$14.03, *Other Income* | Recorded. The simulator still takes the lift of a 1.5 s press for a tap, so the first reading is the fix's doing |
+
+In both sessions nothing was saved, confirmed, imported, deleted or
+switched; the type was flipped on unsaved cards alone, and each card was
+left by the bottom bar's *Dashboard*. Import History's count and the
+Transactions count read the same before and after each, no failed record was
+left, and no picture was added. The app was terminated after each. What
+cannot be put back: six analytics events, one a scan, the screen views
+beside them, and what the app's code writes by itself on any open
+([What a run may touch](#what-a-run-may-touch)), which was not read; the
+console showed the widget's snapshot written on the simulator too. No scan
+called for a cloud request, every native read being usable, which only a
+network log could confirm. Not read: the currency button's flag; the add
+form's type flag on the device; a real finger; and whether the sentence is
+already up during the hold, each shot of the second session being taken
+about 0.6 s after the lift.
 
 ## Evidence
 
@@ -25985,7 +26911,8 @@ navigation (`shareRefusal`, `consumeAll`, `navigateIfPending`), the wizard's
 drain (`consumeSharedFiles`), or the dropzone's `adopt`, its rows'
 previews and button names, its alert or its phone-width row; 110 how
 the device reads a receipt's text (`receipt-text-parser.ts`,
-`NativeReceiptService`'s grades) or what a device row's flag says
+`NativeReceiptService`'s grades, the amount's in
+`receipt-amount-grade.utils.ts`) or what a device row's flag says
 (`verificationTooltip`); 111 the upload area's controls, the host's click
 (`onZoneClick`) or the ring it draws (`frame-ring` in
 `src/theme/_a11y.scss`); 112 a photo's number, move or drop in a pick that
@@ -25999,12 +26926,14 @@ sentences join (`joinSentences`, `common.sentenceSeparator`) or a caller's
 translator; 117 how the device's parser picks its total
 (`tenderedDemotion`, `discountDemotion`, `countsThatMayBeTotal`,
 `settleSharedSigns` in `receipt-text-parser.ts`), how the device lane grades
-it (`agreedAmountGrade`, `disputedAmountGrade`), or the amount flag's place
-on the review card; 118 how the parser reads a date (`readDate`,
+it (`agreedAmountGrade`, `disputedAmountGrade`, `readTheSameTotal`,
+`modelAmountGrade` in `receipt-amount-grade.utils.ts`), or the amount flag's
+place on the review card; 118 how the parser reads a date (`readDate`,
 `yearLastRuns`, `takesInMoney`), a total with no currency mark
 (`unmarkedTotal`), an aside (`isAside`, `signPatterns`) or a direction
 beside one, how the device lane disputes a model on a receipt that prints a
-code and no sign (`printsACodeAndNoSign`), or the review list's fold; 119 a
+code and no sign (`printsACodeAndNoSign` in `receipt-amount-grade.utils.ts`),
+or the review list's fold; 119 a
 review sentence's grade source (`CategorySuggestionComponent.confidenceTooltip`,
 a row's `categorySource`, `applyCategorizations`); 120 the description sort's
 collation (`LocaleFormatService.compare`), a filter date's refusal
@@ -26084,9 +27013,13 @@ row's menu and the area's hover rules, a dialog's place over the keyboard
 (`visual-viewport.service.ts`, the dialog rules of `src/styles.scss`), the
 header's scroll reset or the drawer's first focus; and D6 the same three
 in the app's own web view, or a hand-off to the wizard
-(`join-import-results.ts`, the wizard's `NavigationEnd`). D1 to D3 and D5
-run from the emulators the emulator journeys use. D6 runs only on the
-owner's go-ahead, as D4 does, and saves nothing. D4 runs only on the owner's
+(`join-import-results.ts`, the wizard's `NavigationEnd`). D7 and D8 return
+for a change to the device's text parser (`receipt-text-parser.ts`), its
+lane (`native-receipt.service.ts`), the amount's grades
+(`receipt-amount-grade.utils.ts`), the review card's flags or the directive
+that opens their sentences (`open-flag-tooltip.directive.ts`). D1 to D3 and
+D5 run from the emulators the emulator journeys use. D6 to D8 run only on
+the owner's go-ahead, as D4 does, and save nothing. D4 runs only on the owner's
 go-ahead, since the native build signs in to production, and spans two days,
 or more where a missed reading is set up again for the next morning: its
 rule is made the day before the 09:00 reminder it reads.

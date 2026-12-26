@@ -1,5 +1,8 @@
 import { MultiImageExtractedTransaction } from '../services/gemini.service';
 import { modelTypeGrade, readTransactionType } from './receipt-extraction.utils';
+import { REVIEW_AMOUNT_CONFIDENCE } from '../../models';
+
+export { REVIEW_AMOUNT_CONFIDENCE };
 
 /**
  * Format receipt line items as "name — CURRENCY amount", one per line.
@@ -30,15 +33,6 @@ export function formatReceiptItemLines(
     })
     .join('\n');
 }
-
-/**
- * Amount confidence for a consolidated row whose amount is a guess (item sum,
- * because the model reported no printed total) or a suspect read (the reported
- * total disagrees wildly with the item sum). Sits under VERIFY_FIELD_THRESHOLD
- * (0.7) so the preview table's needs-verify chip fires; deliberately not
- * written to the row's `confidence`, which gates engine fallback at 0.4.
- */
-export const REVIEW_AMOUNT_CONFIDENCE = 0.5;
 
 /** A reported total more than 50% of the larger figure away from the item sum. */
 function totalDeviatesWildly(total: number, itemSum: number): boolean {

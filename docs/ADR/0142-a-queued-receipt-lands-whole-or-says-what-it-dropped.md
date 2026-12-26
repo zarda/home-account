@@ -176,6 +176,11 @@ happened: `settings.transactionsImported` when nothing was skipped, and
 {{skipped}} skipped"* — when something was. One snackbar either way, because
 this fires unattended: a second toast for the losses would arrive with nothing
 to click and no way to tell which receipt it belonged to.
+*Amended by
+[0290](0290-the-drains-notice-asks-about-a-type-its-reader-doubted.md):
+the one notice goes on to ask about a type the reader doubted on a row that
+landed, a second sentence that also has nothing to click and names no
+receipt.*
 
 ### The photo carries forward
 

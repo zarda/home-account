@@ -5,7 +5,7 @@ import { OfflineQueueService, QueuedImage, queueRowTxId } from './offline-queue.
 import { AuthService } from './auth.service';
 import { AIStrategyService } from './ai-strategy.service';
 import { INVALID_AMOUNT_ERROR, RECEIPT_ATTACH_FAILED, TransactionService } from './transaction.service';
-import { NotificationService } from './notification.service';
+import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from './notification.service';
 import { TranslationService } from './translation.service';
 import { ProcessedTransaction, ProcessingResult } from './ai-types';
 import { ReceiptAttempt, ReceiptAttemptService } from './receipt-attempt.service';
@@ -16,10 +16,11 @@ import { PwaService } from './pwa.service';
 import { VisionOcrService } from './vision-ocr.service';
 import { AppleIntelligenceService } from './apple-intelligence.service';
 import { NativeReceiptService } from './native-receipt.service';
+import { catalogTranslator } from './testing/catalog-translator';
 import { createCategory } from './testing/test-data';
 import { opaqueRowId } from '../utils/opaque-id.utils';
 import { defaultCategories } from '../utils/category-merge.utils';
-import { Category } from '../../models';
+import { Category, VERIFY_FIELD_THRESHOLD } from '../../models';
 
 /**
  * The two members of the category service the drain reads: the cache, and the
@@ -927,6 +928,176 @@ describe('OfflineQueueProcessorService', () => {
 
       const dto = transactions.addTransaction.calls.mostRecent().args[0];
       expect(+dto.date).toBe(+original);
+    });
+  });
+
+  describe('a type the reader doubted', () => {
+    const IMPORTED_ONE = '1 transaction imported';
+    const QUESTION = 'Double-check income or expense — the scan could not tell a purchase from a refund for certain';
+    const TWO_SENTENCES = { durationMs: NOTIFICATION_DURATION_MS.info + NOTICE_MS_PER_EXTRA_SENTENCE };
+    const THREE_SENTENCES = { durationMs: NOTIFICATION_DURATION_MS.info + 2 * NOTICE_MS_PER_EXTRA_SENTENCE };
+
+    function doubtedRefund(overrides: Partial<ProcessedTransaction> = {}): ProcessedTransaction {
+      return extracted({
+        description: 'Harbour Supplies', amount: 120.5, currency: 'USD', type: 'income',
+        source: 'native', categoryAttempted: false,
+        fieldConfidence: { amount: 0.8, date: 0.9, type: 0.5 },
+        ...overrides,
+      });
+    }
+
+    const noticeCount = (): number =>
+      notifications.info.calls.count() + notifications.success.calls.count();
+
+    beforeEach(() => {
+      translation.t.and.callFake(catalogTranslator('en', { strict: true }));
+    });
+
+    it('follows the imported notice with the type question when a landed row\'s type was doubted, as one info notice that stays up for its second sentence', async () => {
+      ai.processReceipt.and.resolveTo(processingResult([doubtedRefund()]));
+
+      dispatchImage('img_30');
+      await waitFor(() => noticeCount() > 0);
+
+      expect(notifications.info).toHaveBeenCalledOnceWith(`${IMPORTED_ONE}. ${QUESTION}`, TWO_SENTENCES);
+      expect(notifications.success).not.toHaveBeenCalled();
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(transactions.addTransaction).toHaveBeenCalledTimes(1);
+      expect('fieldConfidence' in transactions.addTransaction.calls.mostRecent().args[0]).toBeFalse();
+    });
+
+    for (const [locale, words, stays] of [
+      ['ja', '1件の取引をインポートしました。収入か支出かを確認してください。スキャンでは購入か返金か確定できませんでした', THREE_SENTENCES],
+      ['tc', '已匯入 1 筆交易。請再確認是收入還是支出，掃描無法確定這是消費還是退款', TWO_SENTENCES],
+    ] as const) {
+      it(`joins the two sentences with the language's own stop in ${locale}`, async () => {
+        translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+        ai.processReceipt.and.resolveTo(processingResult([doubtedRefund()]));
+
+        dispatchImage('img_31');
+        await waitFor(() => noticeCount() > 0);
+
+        expect(notifications.info).toHaveBeenCalledOnceWith(words, stays);
+      });
+    }
+
+    for (const [locale, sentences, durationMs] of [
+      ['en', 'two', 5000],
+      ['ja', 'three', 7000],
+      ['tc', 'two', 5000],
+    ] as const) {
+      it(`stays up ${durationMs} ms for the ${sentences} sentences the notice holds in ${locale}`, async () => {
+        translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+        ai.processReceipt.and.resolveTo(processingResult([doubtedRefund()]));
+
+        dispatchImage('img_38');
+        await waitFor(() => noticeCount() > 0);
+
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+        expect(notifications.info.calls.mostRecent().args[1]).toEqual({ durationMs });
+      });
+    }
+
+    it('counts the sentences of the whole notice in ja, the skipped count before the question included', async () => {
+      translation.t.and.callFake(catalogTranslator('ja', { strict: true }));
+      ai.processReceipt.and.resolveTo(processingResult([doubtedRefund()]));
+      let call = 0;
+      transactions.addTransaction.and.callFake(() =>
+        ++call === 1 ? Promise.reject(new Error(RECEIPT_ATTACH_FAILED)) : Promise.resolve('new-id'),
+      );
+
+      dispatchImage('img_39');
+      await waitFor(() => noticeCount() > 0);
+
+      expect(notifications.info).toHaveBeenCalledOnceWith(
+        '1件の取引をインポートしました（1件スキップ）。収入か支出かを確認してください。スキャンでは購入か返金か確定できませんでした',
+        { durationMs: 7000 },
+      );
+    });
+
+    it('says only that it imported when no landed row\'s type was doubted', async () => {
+      ai.processReceipt.and.resolveTo(processingResult([
+        extracted({ type: 'income', fieldConfidence: { amount: 0.8, date: 0.9, type: 0.9 } }),
+        extracted({ description: 'Kiosk', type: 'income', fieldConfidence: { type: VERIFY_FIELD_THRESHOLD } }),
+        extracted({ description: 'Bakery' }),
+      ]));
+
+      dispatchImage('img_32');
+      await waitFor(() => noticeCount() > 0);
+
+      expect(notifications.success).toHaveBeenCalledOnceWith('3 transactions imported');
+      expect(notifications.info).not.toHaveBeenCalled();
+    });
+
+    it('asks nothing about a doubted row the ledger refused', async () => {
+      ai.processReceipt.and.resolveTo(processingResult([
+        extracted(),
+        doubtedRefund({ amount: 0.4, currency: 'JPY' }),
+      ]));
+      transactions.addTransaction.and.callFake((dto) =>
+        dto.description === 'Harbour Supplies'
+          ? Promise.reject(new Error(INVALID_AMOUNT_ERROR))
+          : Promise.resolve('new-id'),
+      );
+
+      dispatchImage('img_33');
+      await waitFor(() => noticeCount() > 0);
+
+      expect(notifications.info).toHaveBeenCalledOnceWith(`${IMPORTED_ONE}, 1 skipped`);
+      expect(notifications.success).not.toHaveBeenCalled();
+    });
+
+    it('asks again on a replay that finds the doubted row already landed', async () => {
+      ai.processReceipt.and.resolveTo(processingResult([doubtedRefund()]));
+
+      dispatchImage('img_34');
+      await waitFor(() => noticeCount() === 1);
+      transactions.hasTransaction.and.resolveTo(true);
+      dispatchImage('img_34');
+      await waitFor(() => noticeCount() === 2);
+
+      expect(transactions.addTransaction).toHaveBeenCalledTimes(1);
+      expect(notifications.info.calls.allArgs()).toEqual([
+        [`${IMPORTED_ONE}. ${QUESTION}`, TWO_SENTENCES],
+        [`${IMPORTED_ONE}. ${QUESTION}`, TWO_SENTENCES],
+      ]);
+      expect(notifications.success).not.toHaveBeenCalled();
+    });
+
+    it('puts the question after the skipped count when a photo did not land', async () => {
+      ai.processReceipt.and.resolveTo(processingResult([doubtedRefund()]));
+      let call = 0;
+      transactions.addTransaction.and.callFake(() =>
+        ++call === 1 ? Promise.reject(new Error(RECEIPT_ATTACH_FAILED)) : Promise.resolve('new-id'),
+      );
+
+      dispatchImage('img_35');
+      await waitFor(() => noticeCount() > 0);
+
+      expect(transactions.addTransaction).toHaveBeenCalledTimes(2);
+      expect(notifications.info).toHaveBeenCalledOnceWith(
+        `${IMPORTED_ONE}, 1 skipped. ${QUESTION}`,
+        TWO_SENTENCES,
+      );
+      expect(notifications.success).not.toHaveBeenCalled();
+    });
+
+    it('raises a notice for each of two receipts drained together, and only the doubted one carries the question', async () => {
+      queue.peekQueuedImage.and.callFake(async (id: string) => queuedImage({ id, fileName: `${id}.jpg` }));
+      ai.processReceipt.and.callFake(async (file: File) =>
+        processingResult([file.name === 'img_36.jpg' ? doubtedRefund() : extracted()]),
+      );
+
+      dispatchImage('img_36');
+      dispatchImage('img_37');
+      await waitFor(() => noticeCount() === 2);
+
+      expect(queue.updateImageStatus.calls.allArgs()).toEqual(jasmine.arrayWithExactContents([
+        ['img_36', 'completed'],
+        ['img_37', 'completed'],
+      ]));
+      expect(notifications.info).toHaveBeenCalledOnceWith(`${IMPORTED_ONE}. ${QUESTION}`, TWO_SENTENCES);
+      expect(notifications.success).toHaveBeenCalledOnceWith(IMPORTED_ONE);
     });
   });
 

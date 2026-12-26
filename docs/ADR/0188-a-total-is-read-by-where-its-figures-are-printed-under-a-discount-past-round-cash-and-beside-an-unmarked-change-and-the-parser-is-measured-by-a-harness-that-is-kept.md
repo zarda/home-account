@@ -2,6 +2,8 @@
 
 **Status:** Accepted, implemented; amended by
 [0189](0189-a-price-is-no-part-of-a-date-a-total-with-no-currency-mark-is-read-on-a-sum-a-reading-past-an-aside-asks-its-type-and-a-receipt-that-prints-a-code-and-no-sign-disputes-the-model.md)
+and
+[0285](0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md)
 · **Date:** 2026-11-14 · **Issues:** #527, #528, #530
 
 Reference documentation lives in [../receipt-import.md](../receipt-import.md),
@@ -56,6 +58,17 @@ with no currency mark, labelled `'unmarked'` and last in the order of labels.
 The harness gains sixteen classes, a judgment of the date and two columns,
 so its seeded sets no longer print what they printed here, and the counts
 under The score stand for the classes of this record alone.
+
+**Amended by
+[0285](0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md).**
+The rules below stand, and the harness exits 1 where it did. It no longer
+grades the model lane with a copy of `agreedAmountGrade` and
+`disputedAmountGrade`: both live in
+`src/app/core/utils/receipt-amount-grade.utils.ts`, and the harness loads that
+file from source, the base ref's own where the ref holds one. A run also
+measures one fixed set of 40,000 receipts, its first line names the commit
+each side stood at, and its last line, on stdout, says how many of the newly
+silent receipts read right before.
 
 ## Context
 
@@ -407,6 +420,14 @@ Flagged costs are listed under Consequences.
 - It mirrors the model lane's two grade functions by hand. A change to
   `native-receipt.service.ts` that it does not follow is caught by nothing
   but its reader.
+  *Closed by
+  [0285](0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md):
+  the script holds no copy. The two functions live in
+  `src/app/core/utils/receipt-amount-grade.utils.ts`, and the harness loads
+  that file from source: the working tree's, and the base ref's own where the
+  ref holds one. An import that the file, or either model file under it, keeps
+  and the loader does not load is refused by name, and the self-test CI runs
+  plants one in each.*
 - Its counts are not 0186's and cannot be set beside them.
 
 ### The browser run

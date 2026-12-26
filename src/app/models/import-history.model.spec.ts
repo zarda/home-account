@@ -1,4 +1,4 @@
-import { VERIFY_FIELD_THRESHOLD, gradeNeedsVerification } from './import-history.model';
+import { REVIEW_AMOUNT_CONFIDENCE, VERIFY_FIELD_THRESHOLD, gradeNeedsVerification } from './import-history.model';
 
 describe('gradeNeedsVerification', () => {
   it('sends a grade under the bar to review and passes one at the bar', () => {
@@ -14,5 +14,12 @@ describe('gradeNeedsVerification', () => {
 
   it('reads an ungraded field as nobody\'s doubt', () => {
     expect(gradeNeedsVerification(undefined)).toBeFalse();
+  });
+});
+
+describe('REVIEW_AMOUNT_CONFIDENCE', () => {
+  it('holds the grade of an amount to check under the review bar', () => {
+    expect(REVIEW_AMOUNT_CONFIDENCE).toBeLessThan(VERIFY_FIELD_THRESHOLD);
+    expect(gradeNeedsVerification(REVIEW_AMOUNT_CONFIDENCE)).toBeTrue();
   });
 });

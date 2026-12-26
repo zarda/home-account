@@ -2,60 +2,123 @@
 /**
  * Reads the same generated receipts on two versions of the device's text
  * parser and counts what moved (#527, #528, #530, ADR 0188; #524, #525, #526,
- * #529, ADR 0189).
+ * #529, ADR 0189; #552).
  *
  * A change to `src/app/core/services/receipt-text-parser.ts` is held to one
  * rule before any other: no receipt may newly read silently, which is a wrong
- * amount graded at or over the review bar, a refund read as a purchase graded
- * 0, or a purchase read as a credit graded 0.5 or more (the stricter sense of
- * ADR 0186, as `silentStrictly` in receipt-text-parser.battery.spec.ts). The
- * battery holds that for the receipts someone wrote down. This holds it for
- * receipts nobody wrote down: classes built for the rules that have gone wrong
- * before, and seeded sets that mix them with the noise a real receipt prints.
+ * amount graded at or over the review bar, a refund read as a purchase with
+ * nothing asked about its type, or a purchase read as a credit sure enough to
+ * be filed as one (the stricter sense of ADR 0186: `silentStrictly` in
+ * receipt-text-parser.battery.spec.ts holds the two type grades, and `judge`
+ * here repeats them). The battery holds that for the receipts someone wrote
+ * down. This holds it for receipts nobody wrote down: classes built for the
+ * rules that have gone wrong before, seeded sets that mix them with the noise
+ * a real receipt prints, and one fixed set of the same kind whose receipts no
+ * later class changes.
  *
- *   node scripts/measure-receipt-parser.mjs --base origin/main
- *   node scripts/measure-receipt-parser.mjs --base origin/main --day-first
+ *   TZ=America/New_York node scripts/measure-receipt-parser.mjs --base origin/main
+ *   TZ=America/New_York node scripts/measure-receipt-parser.mjs --base origin/main --day-first
  *   TZ=Asia/Tokyo node scripts/measure-receipt-parser.mjs --base origin/main
+ *   TZ=Asia/Tokyo node scripts/measure-receipt-parser.mjs --base origin/main --day-first
  *
  * `--base <ref>` is the version to compare against (default `HEAD`); the other
- * side is the working tree. `--seed`, `--per-class`, `--sets` and `--size`
- * change how much is generated; the defaults are the ones the records quote.
+ * side is the working tree. A run's first line names both as they stood: the
+ * ref with the commit it named, and the commit the tree is at, with
+ * `modified` where `git status --porcelain` prints anything. A ref moves, so
+ * a record that quotes the line still says what was measured. `--seed`,
+ * `--per-class`, `--sets` and `--size` change how much is generated; the
+ * defaults are the ones the records quote. None of them reaches the fixed
+ * set, which every run measures whole.
  * `--day-first` reads an ambiguous date as the day before the month, the way a
- * device outside the US does. `--grades-before-0189` grades the base side's
- * model lane as it was graded before ADR 0189. The zone is the process's own,
- * so set `TZ`. The clock is held at noon on 30 October 2026, the battery's.
+ * device outside the US does. The zone is the process's own, so set `TZ`. The
+ * clock is held at noon on 30 October 2026, the battery's.
  *
- * Both versions are loaded from source text. The parser's one import is a
+ * Every version is loaded from source text: transpiled with the repository's
+ * own TypeScript and imported from a `data:` URL. The parser's one import is a
  * date helper whose own module reaches for the Firestore SDK, so the import
- * line is replaced by the helper's five lines and the result is transpiled
- * with the repository's own TypeScript.
+ * line is replaced by the helper's five lines. The model lane's amount grades,
+ * `src/app/core/utils/receipt-amount-grade.utils.ts`, are loaded the same way:
+ * each of that file's three imports, the parser and two model files, is
+ * replaced by the module it names, loaded from the same side. A module loaded
+ * so resolves no relative path, so an import the lane's file or either model
+ * file keeps once its types are gone, and this loader does not load, is
+ * refused by name.
+ *
+ * The seeded sets grow: each draws from every class the script holds, so a
+ * class added changes nearly all of their receipts, and their counts in one
+ * record cannot be set beside another's. The fixed set is what can: 40,000
+ * mixed receipts at a seed of its own, drawn from the class names written out
+ * in `FIXED`, so a class added joins the growing sets and never this one. It
+ * is pinned by a sha256 over every receipt's text, split text, amount, kind
+ * and figures. A run prints the digest's first twelve characters on its third
+ * line and its two rows, named fixed, after the last set, and refuses to
+ * measure where the set it generated gives another digest. The receipts are
+ * written with no clock, zone, locale or day order, so the digest is one for
+ * every run. It pins the receipts, not the ruler: two records' fixed rows
+ * compare where both print the same digest and `judge`, `sameAmount`, `count`
+ * and the review bar have not changed between them, and the model columns
+ * move with the lane besides. A new shape is a new class. An edit that moves
+ * a receipt of the fixed set is a re-pin, made on purpose in a commit that
+ * says so, and rows printed before it no longer compare with rows after.
  *
  * The exit code is 1 where a receipt newly reads silently in any class,
- * layout or set, and 0 otherwise. Right readings newly flagged, and right
- * readings that became wrong and flagged, are counted and printed, never
- * failed: they are costs for a record to state. So are the purchases whose
- * type is newly asked about, and, in the classes that print a date the class
- * knows, the dates read right, lost, and newly read wrong at or over the bar.
+ * layout or set, the fixed set among them, and 0 otherwise. The last line of
+ * a run says it in words, on stdout whatever the code, so a run kept by its
+ * stdout alone keeps it: `No receipt newly reads silently.`, or how many
+ * newly read silently in every row together and how many of those read right
+ * before, `N receipt(s) newly read silently, M of them right before.`, with
+ * `none` for M where it is 0. A receipt that read right before and newly
+ * reads silently is what no parser change is kept with. One that read wrong
+ * and flagged before has lost its flag: the run still exits 1, and a record
+ * may accept it by class, layout and count. Right readings newly flagged, and
+ * right readings that became wrong and flagged, are counted and printed,
+ * never failed: they are costs for a record to state. So are the purchases
+ * whose type is newly asked about, and, in the classes that print a date the
+ * class knows, the dates read right, lost, and newly read wrong at or over
+ * the bar.
  *
- * The model lane is counted the way NativeReceiptService grades it
- * (`agreedAmountGrade` and `disputedAmountGrade` in native-receipt.service.ts):
- * for every distinct figure a receipt prints, a model that answers that figure
- * keeps the parser's grade, is lifted to 0.8 or is disputed at 0.5. A wrong
- * answer left at 0.7 or more is a silent one.
+ * The model lane is counted by the lane's own `modelAmountGrade`, the function
+ * NativeReceiptService grades with: for every distinct figure a receipt
+ * prints, a model that answers that figure, and names no currency, is graded
+ * beside what the parser read. A wrong answer left at or over the review bar
+ * is a silent one. The base side is graded by the base ref's own copy of the
+ * lane's file, bound to its own parser and its own model files, where the ref
+ * holds one. Where it holds none, both sides are graded by the working
+ * tree's. The second line of a run says which. No grade of the lane is
+ * written in this script, and the review bar it judges both sides by is read
+ * from the working tree's `src/app/models/import-history.model.ts`.
  *
- * `--self-test` proves the generator repeats itself, the loader reads both a
- * git ref and the working tree, and the counting catches a planted
- * regression. CI's static lane runs it. The measurement itself is run by
- * hand, because that lane's checkout is one commit deep and holds no
- * version to compare against.
+ * `--self-test` proves the generator repeats itself, the loader reads the
+ * parser and the lane from a git ref and from the working tree, a lane edited
+ * at a ref grades by its own text, an import the loader does not load is
+ * refused by name, the counting catches a planted regression, the last line
+ * says how many of the newly silent read right before and carries the exit
+ * code, the first line names the commit each side stood at, and the fixed
+ * set is the one pinned: a class added leaves it as it was, one more draw in
+ * a class it holds moves it, and the rows of a run, which `everyRow` gathers,
+ * are refused on a set that moved and end with the fixed set's two. CI's
+ * static lane runs it. The measurement itself is run by hand, because that
+ * lane's checkout is one commit deep and holds no version to compare against.
  */
 
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
+const ts = createRequire(import.meta.url)('typescript');
+
 const SELF = 'scripts/measure-receipt-parser.mjs';
 const PARSER = 'src/app/core/services/receipt-text-parser.ts';
+const LANE = 'src/app/core/utils/receipt-amount-grade.utils.ts';
+const HISTORY_MODEL = 'src/app/models/import-history.model.ts';
+const CURRENCY_MODEL = 'src/app/models/currency.model.ts';
+/** What the lane's file imports, as it writes each, and the file that is. */
+const LANE_IMPORTS = {
+  '../services/receipt-text-parser': PARSER,
+  '../../models/import-history.model': HISTORY_MODEL,
+  '../../models/currency.model': CURRENCY_MODEL,
+};
 const DATE_IMPORT = "import { localDateFromParts } from '../utils/transaction-date.utils';";
 const DATE_HELPER = `function localDateFromParts(year: number, month: number, day: number): Date | null {
   const date = new Date(year, month, day);
@@ -65,11 +128,14 @@ const DATE_HELPER = `function localDateFromParts(year: number, month: number, da
   return date;
 }`;
 
-/** The review bar, and the grades the model lane hands out around it. */
-const VERIFY_FIELD_THRESHOLD = 0.7;
-const DEMOTION_FACTOR = 0.75;
-const MODEL_READ_GRADE = 0.8;
-const REVIEW_AMOUNT_CONFIDENCE = 0.5;
+/**
+ * The review bar every reading is judged by, on both sides: the app's own,
+ * read from the working tree's model file.
+ */
+const REVIEW_BAR = (await alone(HISTORY_MODEL, sourceInTree(HISTORY_MODEL))).module.VERIFY_FIELD_THRESHOLD;
+if (typeof REVIEW_BAR !== 'number') {
+  throw new Error(`${SELF}: ${HISTORY_MODEL} exports no VERIFY_FIELD_THRESHOLD number`);
+}
 
 const LAYOUTS = ['joined', 'split'];
 
@@ -105,27 +171,113 @@ const Intl = Object.create(globalThis.Intl, {
 `;
 }
 
-/** A parser from its TypeScript source, with the day order it should assume. */
-async function loadParser(source, dayFirst) {
+function transpiled(source) {
+  return ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+}
+
+function dataUrl(code) {
+  return `data:text/javascript;base64,${Buffer.from(code, 'utf8').toString('base64')}`;
+}
+
+/**
+ * A parser from its TypeScript source, with the day order it should assume:
+ * its reading function, and the address its module is loaded at, which is
+ * what a lane bound to this parser imports.
+ */
+async function parserModule(source, dayFirst) {
   if (!source.includes(DATE_IMPORT)) {
     throw new Error(`${SELF}: ${PARSER} no longer imports its date helper the way this loader replaces`);
   }
-  const require = createRequire(import.meta.url);
-  const ts = require('typescript');
-  const { outputText } = ts.transpileModule(source.replace(DATE_IMPORT, DATE_HELPER), {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  });
-  const code = shim(dayFirst) + outputText;
-  const module = await import(`data:text/javascript;base64,${Buffer.from(code, 'utf8').toString('base64')}`);
-  return module.parseReceiptOcrText;
+  const url = dataUrl(shim(dayFirst) + transpiled(source.replace(DATE_IMPORT, DATE_HELPER)));
+  return { url, parse: (await import(url)).parseReceiptOcrText };
 }
 
-function sourceAt(ref) {
-  return execFileSync('git', ['show', `${ref}:${PARSER}`], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+/** That parser's reading function, where nothing is bound to its module. */
+async function loadParser(source, dayFirst) {
+  return (await parserModule(source, dayFirst)).parse;
 }
 
-function sourceInTree() {
-  return readFileSync(new URL(`../${PARSER}`, import.meta.url), 'utf8');
+function sourceAt(ref, path = PARSER) {
+  return execFileSync('git', ['show', `${ref}:${path}`], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+}
+
+function sourceInTree(path = PARSER) {
+  return readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+}
+
+/** Whether a git ref holds a file at a path of the repository. */
+function heldAt(ref, path) {
+  const listed = execFileSync('git', ['ls-tree', '--full-tree', '--name-only', ref, '--', path], { encoding: 'utf8' });
+  return listed.trim() !== '';
+}
+
+/** Every module a transpiled file still imports or re-exports from. */
+function importsOf(code) {
+  return ts
+    .createSourceFile('module.js', code, ts.ScriptTarget.ES2022)
+    .statements.filter(
+      statement => (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) && statement.moduleSpecifier,
+    )
+    .map(statement => statement.moduleSpecifier.text);
+}
+
+/**
+ * A module from its TypeScript source, loaded alone: its address and what it
+ * exports. A module loaded from a `data:` URL resolves no relative path, so
+ * the only import it may keep once its types are gone is another module this
+ * loader has already loaded. Any other is refused here, naming the file and
+ * the import, before Node fails on it naming neither.
+ */
+async function alone(path, source) {
+  const code = transpiled(source);
+  const unloaded = importsOf(code).filter(name => !name.startsWith('data:'));
+  if (unloaded.length > 0) {
+    throw new Error(`${SELF}: ${path} imports ${unloaded.join(', ')}, which this loader does not load`);
+  }
+  const url = dataUrl(code);
+  return { url, module: await import(url) };
+}
+
+/**
+ * The model lane's amount grades from one side's source. `read` answers a
+ * path with that side's text of the file, and `parserUrl` is that side's
+ * loaded parser. Each import the lane's file is known to take is replaced,
+ * where the file takes it, by the module it names: the parser by the one
+ * already loaded, a model file by that side's own, loaded alone. Whatever
+ * else it imports is refused by name. `grade` is the lane's own
+ * `modelAmountGrade` for a model that answers `answer` and names no currency,
+ * so the two totals are compared at the parser's currency.
+ */
+async function loadLane(read, parserUrl) {
+  let source = read(LANE);
+  for (const [specifier, path] of Object.entries(LANE_IMPORTS)) {
+    const imported = `from '${specifier}'`;
+    if (source.includes(imported)) {
+      const url = path === PARSER ? parserUrl : (await alone(path, read(path))).url;
+      source = source.replaceAll(imported, () => `from '${url}'`);
+    }
+  }
+  const { module } = await alone(LANE, source);
+  if (typeof module.modelAmountGrade !== 'function') {
+    throw new Error(`${SELF}: ${LANE} exports no modelAmountGrade`);
+  }
+  return { module, grade: (result, answer, text) => module.modelAmountGrade(result, text, answer, '') };
+}
+
+/**
+ * The lane that grades what a git ref's parser read: the ref's own file,
+ * bound to its own parser and its own model files, where the ref holds one.
+ * Where it holds none, the working tree's lane as it is already loaded, with
+ * the tree's parser and model files behind it, so both sides are graded by
+ * one lane. `own` says which.
+ */
+async function laneAt(ref, parserUrl, treeLane, { held = heldAt, read = sourceAt } = {}) {
+  if (!held(ref, LANE)) {
+    return { ...treeLane, own: false };
+  }
+  return { ...(await loadLane(path => read(ref, path), parserUrl)), own: true };
 }
 
 /** A small seeded generator: the same seed prints the same receipts. */
@@ -775,11 +927,12 @@ const WRAPPED_FROM = /^[./-]\d/;
 /**
  * One receipt of a seeded set: any class, with the lines a real receipt
  * prints around its money, and now and then with every currency sign gone.
+ * The class is drawn from `names` and written by `table`: a growing set draws
+ * from every class the table holds, the fixed set from the names it froze.
  */
-function mixed(random) {
+function mixed(random, table = CLASSES, names = Object.keys(table)) {
   const w = writer(random);
-  const names = Object.keys(CLASSES);
-  const made = CLASSES[w.of(names)](w);
+  const made = table[w.of(names)](w);
   const lines = made.text.split('\n');
   for (let extra = w.int(0, 3); extra > 0; extra--) {
     const at = w.int(1, lines.length);
@@ -803,6 +956,102 @@ function split(text) {
     .join('\n');
 }
 
+/**
+ * The fixed set: one mixed set whose receipts are the same in every record
+ * that prints its digest. Its seed is its own, far from the default one, so
+ * no growing set of a run the records quote starts where it does and no
+ * receipt is counted twice. Its classes are a list written out, not the
+ * table's keys, so a class added to the script joins the growing sets and
+ * leaves this one as it was. `digest` is `fixedDigest` of the set as
+ * generated: any edit that moves one of its receipts (to a class it holds,
+ * the writer, a table a class draws from, the noise, the split or the seeded
+ * generator) fails the self-test by name. Such an edit is a re-pin, made on
+ * purpose in a commit that says so, and fixed rows printed before it no
+ * longer compare with those after.
+ */
+const FIXED = {
+  seed: 552,
+  size: 40000,
+  classes: [
+    'plain',
+    'refund',
+    'cash',
+    'cashRoundTotal',
+    'cashBareTotal',
+    'cashBareChange',
+    'discountMarked',
+    'discountUnmarked',
+    'totalAboveParts',
+    'totalAboveRoundParts',
+    'totalAboveRateBases',
+    'bareTotal',
+    'pricedLines',
+    'twoItems',
+    'spacedSign',
+    'totalThenDate',
+    'dateElsewhere',
+    'cardLineThenDate',
+    'wholePriceThenDate',
+    'yearFirstTwoDigits',
+    'wrappedDate',
+    'dateGluedByMark',
+    'dateGluedAfterSign',
+    'noDate',
+    'unmarkedTotal',
+    'balanceAfterTotal',
+    'asideRegular',
+    'asideInclTax',
+    'refundAside',
+    'codeOnly',
+    'noMarkAtAll',
+  ],
+  digest: '546a059ed91bdc01df7f092f7f67940f06cf5311e659fef810f3207c1db058bd',
+};
+
+/**
+ * The fixed set's receipts as `table` writes them today, or its first `size`.
+ * A class of the list that the table no longer holds is refused by name.
+ */
+function fixedSet(table = CLASSES, size = FIXED.size) {
+  const gone = FIXED.classes.filter(name => typeof table[name] !== 'function');
+  if (gone.length > 0) {
+    throw new Error(
+      `${SELF}: the fixed set holds ${gone.join(', ')}, no longer a class of the script. Restore it, or re-pin FIXED in a commit that says so`,
+    );
+  }
+  const random = mulberry32(FIXED.seed);
+  return Array.from({ length: size }, () => mixed(random, table, FIXED.classes));
+}
+
+/**
+ * What a list of receipts is pinned by: a sha256 over each one's text, its
+ * split text, the amount it was written to say, its kind and its figures, in
+ * order. It covers what is read and what the reading is held against, in both
+ * layouts, and nothing of the reading or the grading.
+ */
+function fixedDigest(receipts) {
+  const hash = createHash('sha256');
+  for (const made of receipts) {
+    hash.update(`${JSON.stringify([made.text, split(made.text), made.amount, made.kind, made.figures])}\n`);
+  }
+  return hash.digest('hex');
+}
+
+/**
+ * The receipts handed in, where they are the fixed set as pinned. Any others
+ * are refused, naming the digest they gave: rows named fixed are only ever
+ * counted on the pinned receipts.
+ */
+function pinned(receipts) {
+  const digest = fixedDigest(receipts);
+  if (digest !== FIXED.digest) {
+    throw new Error(
+      `${SELF}: the fixed set's digest is ${digest}, not the pinned ${FIXED.digest}. An edit moved one of its receipts: undo it, or re-pin FIXED.digest in a commit that says so`,
+    );
+  }
+  return receipts;
+}
+
 function sameAmount(a, b) {
   return Math.abs(a - b) < 0.005;
 }
@@ -810,7 +1059,7 @@ function sameAmount(a, b) {
 /** One reading against what the receipt was written to say. */
 function judge(result, made) {
   const wrongAmount = !sameAmount(result.amount, made.amount);
-  const flagged = result.amountConfidence < VERIFY_FIELD_THRESHOLD;
+  const flagged = result.amountConfidence < REVIEW_BAR;
   const silent =
     (wrongAmount && !flagged) ||
     (made.kind === 'refund' && result.direction === 'debit' && result.directionConfidence === 0) ||
@@ -844,26 +1093,6 @@ function judgeDate(result, made) {
   return right ? 'right' : 'wrong';
 }
 
-/**
- * The amount grade a model answering `answer` ends up with, as
- * NativeReceiptService grades it. `codeRule` is ADR 0189's: on a receipt that
- * prints a currency code and no sign, any total the parser read disputes a
- * model total that differs. `--grades-before-0189` leaves it off for the base
- * side, which shows what the rule itself moved.
- */
-function modelGrade(result, answer, text, codeRule = true) {
-  const demotedBesideCurrency =
-    result.amountDemotion !== undefined && result.amountConfidence >= VERIFY_FIELD_THRESHOLD * DEMOTION_FACTOR;
-  if (sameAmount(result.amount, answer)) {
-    const pickedByRule = demotedBesideCurrency && result.amountDemotion !== 'tender';
-    return pickedByRule ? result.amountConfidence : Math.max(result.amountConfidence, MODEL_READ_GRADE);
-  }
-  const codeOnly = codeRule && Boolean(result.currency) && !/\p{Sc}/u.test(text) && result.amount > 0;
-  return result.amountConfidence >= VERIFY_FIELD_THRESHOLD || demotedBesideCurrency || codeOnly
-    ? REVIEW_AMOUNT_CONFIDENCE
-    : MODEL_READ_GRADE;
-}
-
 function emptyTally() {
   return {
     receipts: 0,
@@ -892,8 +1121,10 @@ function emptyTally() {
  * Reads one receipt on both versions and adds what it shows to the tally. Of
  * the receipts newly read silently, those read right before are counted apart:
  * the rest were wrong and flagged, each a flag lost on a reading already wrong.
+ * `grades` holds the model lane of each side: what `before` read is graded by
+ * `grades.before` and what `after` read by `grades.after`.
  */
-function count(tally, made, text, before, after, baseCodeRule = true) {
+function count(tally, made, text, before, after, grades) {
   const was = before(text);
   const now = after(text);
   const judgedBefore = judge(was, made);
@@ -917,7 +1148,7 @@ function count(tally, made, text, before, after, baseCodeRule = true) {
     made.kind === 'purchase' && was.directionConfidence === 0 && now.direction === 'debit' && now.directionConfidence > 0,
   );
   if (judgedAfter.date !== undefined) {
-    const overBar = (judged, result) => judged.date === 'wrong' && result.dateConfidence >= VERIFY_FIELD_THRESHOLD;
+    const overBar = (judged, result) => judged.date === 'wrong' && result.dateConfidence >= REVIEW_BAR;
     tally.dated++;
     tally.dateRightBefore += Number(judgedBefore.date === 'right');
     tally.dateRightAfter += Number(judgedAfter.date === 'right');
@@ -926,25 +1157,25 @@ function count(tally, made, text, before, after, baseCodeRule = true) {
   }
   for (const answer of made.figures) {
     const right = sameAmount(answer, made.amount);
-    const gradeBefore = modelGrade(was, answer, text, baseCodeRule);
-    const gradeAfter = modelGrade(now, answer, text);
-    tally.modelWrongKeptBefore += Number(!right && gradeBefore >= VERIFY_FIELD_THRESHOLD);
-    tally.modelWrongKeptAfter += Number(!right && gradeAfter >= VERIFY_FIELD_THRESHOLD);
-    tally.modelRightFlaggedBefore += Number(right && gradeBefore < VERIFY_FIELD_THRESHOLD);
-    tally.modelRightFlaggedAfter += Number(right && gradeAfter < VERIFY_FIELD_THRESHOLD);
+    const gradeBefore = grades.before(was, answer, text);
+    const gradeAfter = grades.after(now, answer, text);
+    tally.modelWrongKeptBefore += Number(!right && gradeBefore >= REVIEW_BAR);
+    tally.modelWrongKeptAfter += Number(!right && gradeAfter >= REVIEW_BAR);
+    tally.modelRightFlaggedBefore += Number(right && gradeBefore < REVIEW_BAR);
+    tally.modelRightFlaggedAfter += Number(right && gradeAfter < REVIEW_BAR);
   }
 }
 
 /** Every class and every seeded set, in both layouts, on both versions. */
-function measure(before, after, { seed, perClass, sets, size, baseCodeRule = true }) {
+function measure(before, after, grades, { seed, perClass, sets, size }) {
   const rows = [];
   for (const [name, make] of Object.entries(CLASSES)) {
     const tallies = Object.fromEntries(LAYOUTS.map(layout => [layout, emptyTally()]));
     const random = mulberry32(seed);
     for (let index = 0; index < perClass; index++) {
       const made = make(writer(random));
-      count(tallies.joined, made, made.text, before, after, baseCodeRule);
-      count(tallies.split, made, split(made.text), before, after, baseCodeRule);
+      count(tallies.joined, made, made.text, before, after, grades);
+      count(tallies.split, made, split(made.text), before, after, grades);
     }
     rows.push(...LAYOUTS.map(layout => ({ name, layout, ...tallies[layout] })));
   }
@@ -953,12 +1184,39 @@ function measure(before, after, { seed, perClass, sets, size, baseCodeRule = tru
     const random = mulberry32(seed + set);
     for (let index = 0; index < size; index++) {
       const made = mixed(random);
-      count(tallies.joined, made, made.text, before, after, baseCodeRule);
-      count(tallies.split, made, split(made.text), before, after, baseCodeRule);
+      count(tallies.joined, made, made.text, before, after, grades);
+      count(tallies.split, made, split(made.text), before, after, grades);
     }
     rows.push(...LAYOUTS.map(layout => ({ name: `set ${set}`, layout, ...tallies[layout] })));
   }
   return rows;
+}
+
+/**
+ * The fixed set's two rows, joined and split, on both versions: every column
+ * a growing set's row has. It stands outside `measure` so that no option of a
+ * run reaches it, and so that the self-test's small measurements stay small.
+ * A run reaches it through `everyRow`, on the receipts `pinned` let through.
+ */
+function measureFixed(before, after, grades, receipts) {
+  const tallies = Object.fromEntries(LAYOUTS.map(layout => [layout, emptyTally()]));
+  for (const made of receipts) {
+    count(tallies.joined, made, made.text, before, after, grades);
+    count(tallies.split, made, split(made.text), before, after, grades);
+  }
+  return LAYOUTS.map(layout => ({ name: 'fixed', layout, ...tallies[layout] }));
+}
+
+/**
+ * Every row of a run, in the order it prints them: the classes, the growing
+ * sets, then the fixed set's two. The receipts handed in are refused before
+ * anything is read unless they are the pinned ones, so no row named fixed is
+ * counted on any others. It is the one way a run gets its rows, which is what
+ * lets the self-test hold a run to the pin and to the fixed rows.
+ */
+function everyRow(before, after, grades, settings, receipts) {
+  const fixed = pinned(receipts);
+  return [...measure(before, after, grades, settings), ...measureFixed(before, after, grades, fixed)];
 }
 
 function report(rows) {
@@ -977,7 +1235,7 @@ function report(rows) {
     ['type newly asked', row => row.typeNewlyAsked],
     ['date right', row => (row.dated > 0 ? `${row.dateRightBefore} → ${row.dateRightAfter}` : '')],
     ['date lost', row => (row.dated > 0 ? row.dateLost : '')],
-    ['date newly wrong ≥ 0.7', row => (row.dated > 0 ? row.dateNewlyWrongOverBar : '')],
+    [`date newly wrong ≥ ${REVIEW_BAR}`, row => (row.dated > 0 ? row.dateNewlyWrongOverBar : '')],
   ];
   const cells = [columns.map(([title]) => title), ...rows.map(row => columns.map(([, cell]) => String(cell(row))))];
   const widths = columns.map((_, index) => Math.max(...cells.map(line => line[index].length)));
@@ -989,6 +1247,44 @@ function report(rows) {
       console.log(`newly silent, ${row.name} ${row.layout}: ${example}`);
     }
   }
+}
+
+/**
+ * A run's last line and its exit code, from every row it printed. The code is
+ * 1 for any receipt newly read silently. The line says how many of them read
+ * right before, the sum of the column of that name: those are right readings
+ * made silent ones, which no parser rule is kept with, and the rest were wrong
+ * and flagged before, a flag lost that a record may accept by name.
+ */
+function verdict(rows) {
+  const sumOf = column => rows.reduce((total, row) => total + row[column], 0);
+  const newlySilent = sumOf('newlySilent');
+  if (newlySilent === 0) {
+    return { line: 'No receipt newly reads silently.', code: 0 };
+  }
+  const wereRight = sumOf('newlySilentWasRight');
+  return {
+    line: `${newlySilent} receipt(s) newly read silently, ${wereRight === 0 ? 'none' : wereRight} of them right before.`,
+    code: 1,
+  };
+}
+
+/** What a git command prints, without the line break at its end. */
+function git(...args) {
+  return execFileSync('git', args, { encoding: 'utf8' }).trimEnd();
+}
+
+/**
+ * What a run compared, for its first line: the base ref with the commit it
+ * named as the run was made, and the commit the working tree stands at, called
+ * modified where `git status --porcelain` prints anything, a file git does not
+ * track among it. A ref moves and a tree is edited, so a record that quotes
+ * the line names both sides as they were.
+ */
+function compared(base, ask = git) {
+  const commit = ref => ask('rev-parse', '--short', `${ref}^{commit}`);
+  const modified = ask('status', '--porcelain') === '' ? '' : ', modified';
+  return `${base} (${commit(base)}) against the working tree at ${commit('HEAD')}${modified}`;
 }
 
 function option(name, fallback) {
@@ -1004,22 +1300,28 @@ async function main() {
     perClass: Number(option('--per-class', '3000')),
     sets: Number(option('--sets', '6')),
     size: Number(option('--size', '40000')),
-    baseCodeRule: !process.argv.includes('--grades-before-0189'),
   };
-  const before = await loadParser(sourceAt(base), dayFirst);
-  const after = await loadParser(sourceInTree(), dayFirst);
+  const fixed = pinned(fixedSet());
+  const before = await parserModule(sourceAt(base), dayFirst);
+  const after = await parserModule(sourceInTree(), dayFirst);
+  const lane = await loadLane(sourceInTree, after.url);
+  const baseLane = await laneAt(base, before.url, lane);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  console.log(`${SELF}: ${compared(base)}, seed ${settings.seed}, ${zone}, ${dayFirst ? 'day' : 'month'} first`);
   console.log(
-    `${SELF}: ${base} against the working tree, seed ${settings.seed}, ${zone}, ${dayFirst ? 'day' : 'month'} first`,
+    baseLane.own
+      ? 'model lane: each side is graded by its own'
+      : `model lane: ${base} holds none, so both sides are graded by the working tree's`,
   );
-  const rows = measure(before, after, settings);
+  console.log(
+    `fixed set ${FIXED.digest.slice(0, 12)}: ${FIXED.classes.length} classes, seed ${FIXED.seed}, ${fixed.length} receipts`,
+  );
+  const grades = { before: baseLane.grade, after: lane.grade };
+  const rows = everyRow(before.parse, after.parse, grades, settings, fixed);
   report(rows);
-  const newlySilent = rows.reduce((total, row) => total + row.newlySilent, 0);
-  if (newlySilent > 0) {
-    console.error(`\n${newlySilent} receipt(s) newly read silently.`);
-    process.exit(1);
-  }
-  console.log('\nNo receipt newly reads silently.');
+  const { line, code } = verdict(rows);
+  console.log(`\n${line}`);
+  process.exitCode = code;
 }
 
 /** A parser small enough to read at a glance, for planting a regression. */
@@ -1029,8 +1331,23 @@ export function parseReceiptOcrText(text: string) {
   void localDateFromParts;
   const figures = [...text.matchAll(/\\d+(?:\\.\\d+)?/g)].map(match => Number(match[0]));
   const amount = ${pick};
-  return { amount, amountConfidence: 0.8, direction: 'debit', directionConfidence: 0, date: new Date() };
+  return { amount, amountConfidence: 0.8, currency: '', direction: 'debit', directionConfidence: 0, date: new Date() };
 }`;
+}
+
+/** What a loader says as it refuses, or nothing where it loads. */
+async function refusal(load) {
+  try {
+    await load();
+    return '';
+  } catch (error) {
+    return error.message;
+  }
+}
+
+/** A source file that takes a value from a module no loader here loads. */
+function withImport(source) {
+  return `import { planted } from './planted';\nexport const held = planted;\n${source}`;
 }
 
 async function selfTest() {
@@ -1069,12 +1386,17 @@ async function selfTest() {
   const reading = (amount, amountConfidence, extra = {}) => ({
     amount,
     amountConfidence,
+    currency: '',
     direction: 'debit',
     directionConfidence: 0,
     ...extra,
   });
   check('a wrong amount at the bar is silent', judge(reading(15, 0.8), made).silent);
   check('a wrong amount under the bar is not', !judge(reading(15, 0.6), made).silent);
+  const history = (await alone(HISTORY_MODEL, sourceInTree(HISTORY_MODEL))).module;
+  const bar = history.VERIFY_FIELD_THRESHOLD;
+  check("a wrong amount at the app's own bar is silent", judge(reading(15, bar), made).silent);
+  check('and one a hundredth under it is not', !judge(reading(15, bar - 0.01), made).silent);
   check('a right amount is not', !judge(reading(12.5, 0.8), made).silent);
   check(
     'a purchase read as a credit graded 0.5 is silent',
@@ -1095,74 +1417,297 @@ async function selfTest() {
   check('no date read is none', judge(on(2026, 3, 4, 0), printed).date === 'none');
   check('any date is wrong on a receipt that prints none', judge(on(2026, 3, 4), { ...made, date: null }).date === 'wrong');
 
+  const tree = await parserModule(sourceInTree(), false);
+  const head = await parserModule(sourceAt('HEAD'), false);
+  const lane = await loadLane(sourceInTree, tree.url);
+  const headLane = await laneAt('HEAD', head.url, lane);
+  const { grade } = lane;
+  const grades = { before: grade, after: grade };
+  const lifted = lane.module.MODEL_READ_GRADE;
+  const disputed = history.REVIEW_AMOUNT_CONFIDENCE;
+
   const asked = emptyTally();
-  count(asked, made, 'Shop', () => reading(12.5, 0.8), () => reading(12.5, 0.8, { directionConfidence: 0.3 }));
+  count(asked, made, 'Shop', () => reading(12.5, 0.8), () => reading(12.5, 0.8, { directionConfidence: 0.3 }), grades);
   check('a purchase whose type is newly asked about is counted', asked.typeNewlyAsked === 1 && asked.dated === 0);
   const lost = emptyTally();
-  count(lost, printed, 'Shop', () => on(2026, 3, 4), () => on(2025, 1, 1));
+  count(lost, printed, 'Shop', () => on(2026, 3, 4), () => on(2025, 1, 1), grades);
   check(
     'a date read right and then wrong at the bar is counted both ways',
     lost.dated === 1 && lost.dateRightBefore === 1 && lost.dateRightAfter === 0 && lost.dateLost === 1 && lost.dateNewlyWrongOverBar === 1,
     JSON.stringify(lost),
   );
+  const sided = emptyTally();
+  count(sided, made, 'Shop', () => reading(12.5, 0.8), () => reading(12.5, 0.8), { before: () => 0, after: () => 1 });
+  check(
+    "each side's answers are graded by its own lane",
+    sided.modelRightFlaggedBefore === 1 &&
+      sided.modelRightFlaggedAfter === 0 &&
+      sided.modelWrongKeptBefore === 0 &&
+      sided.modelWrongKeptAfter === 1,
+    JSON.stringify(sided),
+  );
 
-  check('a model agreeing with a plain reading is lifted', modelGrade(reading(12.5, 0.5), 12.5, 'Shop') === 0.8);
+  check('a model agreeing with a plain reading is lifted', grade(reading(12.5, 0.5), 12.5, 'Shop') === lifted);
   check(
     'a model agreeing with a rule pick keeps the parser grade',
-    modelGrade(reading(12.5, 0.6, { amountDemotion: 'aside' }), 12.5, 'Shop') === 0.6,
+    grade(reading(12.5, 0.6, { amountDemotion: 'aside' }), 12.5, 'Shop') === 0.6,
   );
   check(
     'a model agreeing with a tendered pick is lifted',
-    modelGrade(reading(12.5, 0.6, { amountDemotion: 'tender' }), 12.5, 'Shop') === 0.8,
+    grade(reading(12.5, 0.6, { amountDemotion: 'tender' }), 12.5, 'Shop') === lifted,
   );
-  check('a model disputing a confident reading is flagged', modelGrade(reading(12.5, 0.8), 15, 'Shop') === 0.5);
+  check('a model disputing a confident reading is flagged', grade(reading(12.5, 0.8), 15, 'Shop') === disputed);
   check(
     'a model disputing a rule pick is flagged',
-    modelGrade(reading(12.5, 0.6, { amountDemotion: 'count' }), 15, 'Shop') === 0.5,
+    grade(reading(12.5, 0.6, { amountDemotion: 'count' }), 15, 'Shop') === disputed,
   );
-  check('a model disputing a weak reading is lifted', modelGrade(reading(12.5, 0.3), 15, 'Shop\n12.50\n15.00') === 0.8);
+  check('a model disputing a weak reading is lifted', grade(reading(12.5, 0.3), 15, 'Shop\n12.50\n15.00') === lifted);
   const coded = reading(12.5, 0.5, { currency: 'EUR' });
-  check('but disputed on a receipt that prints a code and no sign', modelGrade(coded, 15, 'Shop\n14:32 EUR\n12,50') === 0.5);
-  check('and lifted there where the receipt prints a sign', modelGrade(coded, 15, 'Shop\n€ 12,50') === 0.8);
-  check('or where the rule is left off', modelGrade(coded, 15, 'Shop\n14:32 EUR\n12,50', false) === 0.8);
-  check('an agreement on such a receipt is lifted', modelGrade(coded, 12.5, 'Shop\n14:32 EUR\n12,50') === 0.8);
+  check('but disputed on a receipt that prints a code and no sign', grade(coded, 15, 'Shop\n14:32 EUR\n12,50') === disputed);
+  check('and lifted there where the receipt prints a sign', grade(coded, 15, 'Shop\n€ 12,50') === lifted);
+  check('an agreement on such a receipt is lifted', grade(coded, 12.5, 'Shop\n14:32 EUR\n12,50') === lifted);
+  check(
+    'a model that answers nothing above zero is graded 0',
+    grade(reading(12.5, 0.8), 0, 'Shop') === 0 && grade(reading(12.5, 0.8), -12.5, 'Shop') === 0,
+  );
+  const yen = reading(538, bar, { currency: 'JPY' });
+  check(
+    'a model a fraction of a yen off the parser read the same total',
+    grade(yen, 538.4, 'Shop\nTotal ¥538') === lifted && grade(yen, 539, 'Shop\nTotal ¥538') === disputed,
+    `${grade(yen, 538.4, 'Shop\nTotal ¥538')}, ${grade(yen, 539, 'Shop\nTotal ¥538')}`,
+  );
 
   const largest = await loadParser(fixtureSource('Math.max(0, ...figures)'), false);
   const first = await loadParser(fixtureSource('figures[0] ?? 0'), false);
   const settings = { seed: 3, perClass: 40, sets: 1, size: 200 };
-  const same = measure(largest, largest, settings);
+  const same = measure(largest, largest, grades, settings);
   check(
     'a version against itself moves nothing',
     same.every(row => row.newlySilent === 0 && row.rightToWrong === 0 && row.silentBefore === row.silentAfter),
   );
   const row = rows => rows.find(each => each.name === 'totalAboveParts' && each.layout === 'joined');
-  const planted = row(measure(largest, first, settings));
+  const regressed = measure(largest, first, grades, settings);
+  const planted = row(regressed);
   check('a planted regression is counted as newly silent', planted.newlySilent > 0, JSON.stringify(planted));
   check('all of them read right before', planted.newlySilentWasRight === planted.newlySilent);
   check('and as right readings gone wrong', planted.rightToWrong === planted.newlySilent);
-  const repaired = row(measure(first, largest, settings));
+  const repaired = row(measure(first, largest, grades, settings));
   check(
     'and its repair as wrong readings gone right',
     repaired.wrongToRight === planted.rightToWrong && repaired.newlySilent === 0,
   );
 
-  const inTree = await loadParser(sourceInTree(), false);
-  const atHead = await loadParser(sourceAt('HEAD'), false);
-  for (const [name, parse] of [
-    ['the working tree', inTree],
-    ['HEAD', atHead],
+  const unmoved = verdict(same);
+  check(
+    'a run that moves nothing says so and exits 0',
+    unmoved.code === 0 && unmoved.line === 'No receipt newly reads silently.',
+    JSON.stringify(unmoved),
+  );
+  const everyNewlySilent = regressed.reduce((total, each) => total + each.newlySilent, 0);
+  const failing = verdict(regressed);
+  check(
+    'a run with newly silent receipts says how many read right before and exits 1',
+    failing.code === 1 &&
+      everyNewlySilent > planted.newlySilent &&
+      failing.line === `${everyNewlySilent} receipt(s) newly read silently, ${everyNewlySilent} of them right before.`,
+    JSON.stringify(failing),
+  );
+  const flagLost = emptyTally();
+  count(flagLost, made, 'Shop', () => reading(15, bar - 0.01), () => reading(15, bar), grades);
+  const flagsLost = verdict([...same, flagLost]);
+  check(
+    'and says none of them did where each was wrong and flagged before',
+    flagsLost.code === 1 && flagsLost.line === '1 receipt(s) newly read silently, none of them right before.',
+    JSON.stringify(flagsLost),
+  );
+  const mixedRows = verdict([...regressed, flagLost]);
+  check(
+    'the two kinds are counted apart across every row',
+    mixedRows.code === 1 &&
+      mixedRows.line ===
+        `${everyNewlySilent + 1} receipt(s) newly read silently, ${everyNewlySilent} of them right before.`,
+    JSON.stringify(mixedRows),
+  );
+
+  const stood = status => (...asked) =>
+    ({
+      'status --porcelain': status,
+      'rev-parse --short origin/main^{commit}': '0a1b2c3d',
+      'rev-parse --short HEAD^{commit}': '4e5f6a7b',
+    })[asked.join(' ')];
+  check(
+    "a run's first line names the commit each side stood at",
+    compared('origin/main', stood('')) === 'origin/main (0a1b2c3d) against the working tree at 4e5f6a7b',
+    compared('origin/main', stood('')),
+  );
+  check(
+    'and says modified where git status prints anything',
+    compared('origin/main', stood('?? notes.txt')) === 'origin/main (0a1b2c3d) against the working tree at 4e5f6a7b, modified',
+    compared('origin/main', stood('?? notes.txt')),
+  );
+  const ownCommit = compared('HEAD');
+  check(
+    "the tree's own commit is read from git, the same on both sides",
+    /^HEAD \(([0-9a-f]{7,40})\) against the working tree at \1(, modified)?$/.test(ownCommit),
+    ownCommit,
+  );
+
+  const gone = await refusal(() => fixedSet(CLASSES, 1));
+  check('every class of the fixed set is still a class', FIXED.classes.length > 0 && gone === '', gone);
+  const short = Object.fromEntries(Object.entries(CLASSES).filter(([name]) => name !== FIXED.classes[0]));
+  const named = await refusal(() => fixedSet(short, 1));
+  check('and one that is gone is refused by name', named.includes(`holds ${FIXED.classes[0]},`), named || 'it was generated');
+  if (gone === '') {
+    const whole = fixedSet();
+    const unpinned = await refusal(() => pinned(whole));
+    check('the fixed set is the one pinned', whole.length === FIXED.size && unpinned === '', unpinned);
+    const added = { ...CLASSES, planted: w => receipt(w, [`Planted ${w.money(w.price())}`], 1) };
+    const isPlanted = each => each.text.includes('Planted');
+    const sample = fixedDigest(fixedSet(CLASSES, 2000));
+    check(
+      'a class added to the script leaves the fixed set as it was',
+      fixedDigest(fixedSet(added, 2000)) === sample && !fixedSet(added, 2000).some(isPlanted),
+    );
+    const growing = table => {
+      const random = mulberry32(7);
+      return Array.from({ length: 2000 }, () => mixed(random, table));
+    };
+    check(
+      'and joins the growing sets',
+      growing(added).some(isPlanted) &&
+        !growing(CLASSES).some(isPlanted) &&
+        fixedDigest(growing(added)) !== fixedDigest(growing(CLASSES)),
+    );
+    const drawsOnceMore = {
+      ...CLASSES,
+      plain: w => {
+        w.chance(0.5);
+        return CLASSES.plain(w);
+      },
+    };
+    const moved = fixedSet(drawsOnceMore);
+    const differing = moved.filter((each, index) => each.text !== whole[index].text).length;
+    check(
+      'a generator that draws once more moves the fixed set',
+      fixedDigest(fixedSet(drawsOnceMore, 2000)) !== sample && differing > 0,
+      `${differing} of ${moved.length} receipts moved`,
+    );
+    let readings = 0;
+    const counted = text => {
+      readings++;
+      return largest(text);
+    };
+    const growingOnly = { ...settings, perClass: 0 };
+    const refusedToMeasure = await refusal(() => everyRow(counted, counted, grades, growingOnly, moved));
+    check(
+      'and a run refuses to measure it, naming the digest it got and the pinned one',
+      fixedDigest(moved) !== FIXED.digest &&
+        refusedToMeasure.includes(fixedDigest(moved)) &&
+        refusedToMeasure.includes(FIXED.digest) &&
+        readings === 0,
+      `${refusedToMeasure || 'it measured'}, after ${readings} readings`,
+    );
+    const free = { before: () => 0, after: () => 0 };
+    const all = everyRow(largest, first, free, growingOnly, whole);
+    check(
+      "a run's rows end with the fixed set's two, after its last set, on every pinned receipt",
+      all.at(-LAYOUTS.length - 1).name === 'set 1' &&
+        all.slice(-LAYOUTS.length).every(
+          (each, index) =>
+            each.name === 'fixed' && each.layout === LAYOUTS[index] && each.receipts === FIXED.size && each.newlySilent > 0,
+        ),
+      JSON.stringify(all.slice(-LAYOUTS.length - 1).map(each => [each.name, each.layout, each.receipts, each.newlySilent])),
+    );
+    const fixedRows = measureFixed(largest, first, grades, fixedSet(CLASSES, 200));
+    const setRow = measure(largest, first, grades, { ...settings, perClass: 0 }).find(each => each.name === 'set 1');
+    check(
+      'the fixed set is counted in both layouts',
+      fixedRows.length === LAYOUTS.length &&
+        fixedRows.every(
+          (each, index) =>
+            each.name === 'fixed' &&
+            each.layout === LAYOUTS[index] &&
+            each.receipts === 200 &&
+            each.newlySilent > 0 &&
+            Object.keys(each).join() === Object.keys(setRow).join(),
+        ),
+      JSON.stringify(fixedRows),
+    );
+  }
+
+  const printedTotal = 'Shop\n2026-01-15\nTotal $12.50';
+  for (const [name, side, own] of [
+    ['the working tree', tree, lane],
+    ['HEAD', head, headLane],
   ]) {
-    const result = parse('Shop\n2026-01-15\nTotal $12.50');
+    const result = side.parse(printedTotal);
     check(`the parser loads from ${name}`, result.amount === 12.5 && result.amountConfidence === 0.8, JSON.stringify(result));
     check(
       `the clock is held for ${name}`,
-      parse('Shop\nTotal $1.00').date.getTime() === new Date(2026, 9, 30, 12).getTime(),
+      side.parse('Shop\nTotal $1.00').date.getTime() === new Date(2026, 9, 30, 12).getTime(),
+    );
+    const agreed = own.grade(result, 12.5, printedTotal);
+    const differed = own.grade(result, 15, printedTotal);
+    check(
+      `the lane loads from ${name}`,
+      agreed === own.module.agreedAmountGrade(result) &&
+        differed === own.module.disputedAmountGrade(result, printedTotal) &&
+        agreed !== differed,
+      `${agreed}, ${differed}`,
     );
   }
+  check('a ref that holds the lane is graded by its own', headLane.own && headLane.grade !== lane.grade);
   const ambiguous = 'Shop\n03/04/2026\nTotal $1.00';
   const dayFirst = await loadParser(sourceInTree(), true);
-  check('the month comes first by default', inTree(ambiguous).date.getMonth() === 2);
+  check('the month comes first by default', tree.parse(ambiguous).date.getMonth() === 2);
   check('and the day where asked', dayFirst(ambiguous).date.getMonth() === 3);
+
+  const without = await laneAt('HEAD', head.url, lane, { held: () => false });
+  check("a ref that holds no lane is graded by the working tree's", !without.own && without.grade === lane.grade);
+  const raised = (lifted + 1) / 2;
+  const edited = await laneAt('a ref', tree.url, lane, {
+    held: () => true,
+    read: (ref, path) =>
+      path === LANE
+        ? sourceInTree(LANE).replace(/(MODEL_READ_GRADE = )[\d.]+;/, (whole, name) => `${name}${raised};`)
+        : sourceInTree(path),
+  });
+  check(
+    'a lane edited at a ref grades by its own text',
+    edited.own && raised !== lifted && edited.grade(reading(12.5, 0.5), 12.5, 'Shop') === raised,
+    `${edited.grade(reading(12.5, 0.5), 12.5, 'Shop')} for ${raised}`,
+  );
+  const lowered = disputed / 2;
+  const atTheRef = {
+    [HISTORY_MODEL]: text => text.replace(/(REVIEW_AMOUNT_CONFIDENCE = )[\d.]+;/, (whole, name) => `${name}${lowered};`),
+    [CURRENCY_MODEL]: text => text.replace(/(DECIMAL_PLACE_OVERRIDES[^=]*= \{)/, (whole, opening) => `${opening} JPY: 2,`),
+  };
+  const remodelled = await laneAt('a ref', tree.url, lane, {
+    held: () => true,
+    read: (ref, path) => (atTheRef[path] ?? (text => text))(sourceInTree(path)),
+  });
+  check(
+    "and by the ref's own model files",
+    lowered !== disputed && remodelled.grade(reading(12.5, 0.8), 15, 'Shop') === lowered,
+    `${remodelled.grade(reading(12.5, 0.8), 15, 'Shop')} for ${lowered}`,
+  );
+  check(
+    'the one that rounds to a minor unit among them',
+    grade(yen, 538.4, 'Shop\nTotal ¥538') === lifted && remodelled.grade(yen, 538.4, 'Shop\nTotal ¥538') === lowered,
+    `${remodelled.grade(yen, 538.4, 'Shop\nTotal ¥538')} for ${lowered}`,
+  );
+  const less = await refusal(async () => {
+    const bare = await loadLane(path => {
+      if (path !== LANE) {
+        throw new Error(`read ${path}`);
+      }
+      return 'export function modelAmountGrade(text: { amountConfidence: number }) {\n  return text.amountConfidence;\n}';
+    }, tree.url);
+    if (bare.grade(reading(12.5, 0.3), 15, 'Shop') !== 0.3) {
+      throw new Error('graded by another lane');
+    }
+  });
+  check('a lane that imports less still loads, and no file it does not name is read', less === '', less);
 
   let refused = false;
   try {
@@ -1171,6 +1716,15 @@ async function selfTest() {
     refused = true;
   }
   check('a parser whose import moved is refused, not read wrongly', refused);
+  const reads = changed => path => (path === changed ? withImport(sourceInTree(path)) : sourceInTree(path));
+  for (const [name, path] of [
+    ['a lane that imports a module this loader does not load is refused by name', LANE],
+    ['and so is the model file that holds the bar', HISTORY_MODEL],
+    ['and the one that rounds to a minor unit', CURRENCY_MODEL],
+  ]) {
+    const message = await refusal(() => loadLane(reads(path), tree.url));
+    check(name, message.includes(`${path} imports ./planted`), message || 'it loaded');
+  }
 
   if (failed.length > 0) {
     console.error(`\n${failed.length} self-test failure(s) — the harness itself is broken.`);
