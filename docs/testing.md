@@ -355,6 +355,18 @@ to [ADR 0220](ADR/0220-a-link-to-a-section-names-it-with-section-and-the-page-br
 - **A first transaction and a first budget** on a new account: focus ends on
   the menu button of the row that holds the description typed, and on the
   new budget card's.
+- **A doubted type in the add form**, with the English catalog served: the
+  form is opened from the dashboard's empty state, as the first transaction's
+  is, and filled by a scan that spies answer, income with its type doubted.
+  The scan is started on the dialog's instance, with no scan engine
+  configured. Keyboard focus on the checked segment, given by the CDK's
+  `FocusMonitor`, opens the hidden flag's sentence in the catalog's words,
+  with no description added to the segment, and Escape closes the sentence,
+  is spent on it, and leaves the form open with focus where it was and the
+  flag still standing. The case does not read where the sentence stands:
+  *stands inside the form's scroll area with room above it left unused*, in
+  `transaction-form.component.spec.ts`, holds that
+  ([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md)).
 - **The phone header**, at a phone's breakpoint, on `/data`: a scroll takes
   the header off screen, laid out under a class of its own; keyboard focus
   on each of its three tooltipped buttons brings it back with the page
@@ -451,6 +463,28 @@ the real service answers `IMPORT_NOT_STARTED`; it does not show the
 router replacing the entry
 ([ADR 0274](ADR/0274-an-import-that-never-started-gives-the-entry-back-what-it-held-and-scans-over-the-wizards-own-rows-are-kept-together.md)).
 
+Four more cases there read what a scan or a share brings to the review.
+*an on-device scan of a refund slip whose total stands in accounting
+parentheses, a space after its sign, reaches the review card as income, with
+its type flagged and its amount not* and *an on-device scan whose date is
+printed before a time of hours and minutes reaches the review card on the
+day printed, 15 January 2026* carry two readings of the text parser through
+to the card
+([ADR 0286](ADR/0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md)).
+*a doubted date, a currency not read and a doubted type each open their
+sentence when the keyboard reaches their control on the review, and Escape
+and leaving close it* walks the card's three hidden flags, and reads that
+Escape leaves focus on the control and opens nothing (ADR 0288). *says once
+that shared files were lost when the sign-in navigation replaces the arrival
+that says so, held at its guard until the stash's count has answered, and
+still lists the earlier share* runs on a route of its own, whose guard holds
+the arrival until the sign-in navigation has been issued, and lets the
+stash's count answer only once the arrival stands at that guard. On the
+guardless route the other share cases use the arrival lands first, and the
+case would pass without the flag being carried. It makes the order of a cold
+load certain, so it shows that order and never the race itself
+([ADR 0289](ADR/0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md)).
+
 **Chrome drops a `history.replaceState` past the 200th in ten seconds,
 without a word.** No error is thrown and `history.state` keeps the last
 write that landed. A count made while the cases were written read 209
@@ -529,47 +563,110 @@ leaf's or its nearest titled ancestor's, so `/household/<id>` reads
 battery and the lists of rows read silently. Neither says what a change does
 to a receipt nobody wrote down. `scripts/measure-receipt-parser.mjs` does
 ([ADR 0188](ADR/0188-a-total-is-read-by-where-its-figures-are-printed-under-a-discount-past-round-cash-and-beside-an-unmarked-change-and-the-parser-is-measured-by-a-harness-that-is-kept.md),
-[ADR 0189](ADR/0189-a-price-is-no-part-of-a-date-a-total-with-no-currency-mark-is-read-on-a-sum-a-reading-past-an-aside-asks-its-type-and-a-receipt-that-prints-a-code-and-no-sign-disputes-the-model.md)):
+[ADR 0189](ADR/0189-a-price-is-no-part-of-a-date-a-total-with-no-currency-mark-is-read-on-a-sum-a-reading-past-an-aside-asks-its-type-and-a-receipt-that-prints-a-code-and-no-sign-disputes-the-model.md),
+[ADR 0285](ADR/0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md)):
 it generates seeded receipts, thirty-one classes built for the rules that
-have gone wrong before and six mixed sets of 40,000, and reads each on two
-versions of the parser, joined and split. Nine of the classes print a date
-the class knows, or none, and are judged on the date as well.
+have gone wrong before, six mixed sets of 40,000 and one fixed set of
+40,000, and reads each on two versions of the parser, joined and split. Nine
+of the classes print a date the class knows, or none, and are judged on the
+date as well.
 
 ```bash
-node scripts/measure-receipt-parser.mjs --base origin/main
-node scripts/measure-receipt-parser.mjs --base origin/main --day-first
+TZ=America/New_York node scripts/measure-receipt-parser.mjs --base origin/main
+TZ=America/New_York node scripts/measure-receipt-parser.mjs --base origin/main --day-first
 TZ=Asia/Tokyo node scripts/measure-receipt-parser.mjs --base origin/main
+TZ=Asia/Tokyo node scripts/measure-receipt-parser.mjs --base origin/main --day-first
 ```
 
 `--base` is the version to compare against, `HEAD` by default; the other side
-is the working tree. It prints, per class and layout, the receipts read
-silently before and after, those newly silent and how many of them read right
-before (the rest were wrong already and only lost a flag), the right readings
-newly flagged, right readings gone wrong and wrong ones gone right, the model
-lane's wrong answers kept and right answers flagged, the purchases whose type
-is newly asked about, and, where the class knows its date, the dates read
-right, lost, and newly read wrong at or over the bar. `--grades-before-0189`
-grades the base side's model lane as it was before a receipt that prints a
-code and no sign disputed the model, which shows what that rule moved. It
-exits 1 where any
-receipt newly reads silently: a wrong amount at or over the review bar, a
-refund read as a purchase graded 0, or a purchase read as a credit graded
-0.5 or more. The other columns are costs for the record that changes the
-parser to state.
+is the working tree. The first line names both by commit, and says
+`, modified` after the tree's where `git status --porcelain` prints anything,
+an untracked file included: a run made for a record is made on a clean tree,
+with its output written outside the repository. The run prints, per class and
+layout, the receipts read silently before and after, those newly silent and
+how many of them read right before (the rest were wrong already and only lost
+a flag), the right readings newly flagged, right readings gone wrong and
+wrong ones gone right, the model lane's wrong answers kept and right answers
+flagged, the purchases whose type is newly asked about, and, where the class
+knows its date, the dates read right, lost, and newly read wrong at or over
+the bar.
 
-It is run by hand, in both zones and both day orders, before a parser change
-is recorded. CI runs only `--self-test`, in a step of its own: the job's
-checkout is one commit deep and holds no version to compare against. The
-self-test proves the generator repeats itself, the loader reads the parser at
-`HEAD` and in the tree, and a planted regression is counted. The parser is
-loaded from source text with its one import replaced, so a second import
-added to `receipt-text-parser.ts` fails the loader, and the self-test, until
-the script follows it. The script mirrors the two grade functions of
-`native-receipt.service.ts` by hand; a change there is followed here by hand
-too. A set's noise prints no date later than the held clock and puts no line
-between the two halves of a wrapped date; a class added to the script joins
-the sets, so a record's set counts are comparable only with counts taken on
-the same classes.
+A receipt reads silently where a wrong amount is graded at or over the review
+bar, a refund is read as a purchase graded 0, or a purchase is read as a
+credit graded 0.5 or more. The last line sums the newly silent over every
+row, the fixed set's among them, and carries the exit code. It goes to stdout
+whatever the code:
+
+| Last line | Exit code |
+|---|---|
+| `No receipt newly reads silently.` | 0 |
+| `N receipt(s) newly read silently, none of them right before.` | 1 |
+| `N receipt(s) newly read silently, M of them right before.` | 1 |
+
+A receipt that read right before and newly reads silently is what no parser
+change is kept with. One that was wrong and flagged before has lost its flag,
+and a record may accept it by class, layout and count. The other columns are
+costs for the record that changes the parser to state. A run that refuses to
+measure (below) prints no row and no last line, and exits 1.
+
+**The model lane is graded by the lane's own module.**
+`src/app/core/utils/receipt-amount-grade.utils.ts` holds the device lane's
+amount grades, and `NativeReceiptService` and the script both call its
+`modelAmountGrade`; `receipt-amount-grade.utils.spec.ts` pins its branches.
+The script answers with every figure a receipt prints, as a model that names
+no currency. The tree's side is graded by the tree's copy of the module, and
+the base side by the base ref's, each bound to its own parser and model
+files; where the ref holds no such file, both sides are graded by the
+tree's, and a change to the lane does not show. The second line of a run
+says which. No grade of the lane is written in the script, and the review
+bar is read from the tree's `import-history.model.ts`. There is no option to
+leave a rule of the lane off for the base side: `--grades-before-0189`, which
+[ADR 0189](ADR/0189-a-price-is-no-part-of-a-date-a-total-with-no-currency-mark-is-read-on-a-sum-a-reading-past-an-aside-asks-its-type-and-a-receipt-that-prints-a-code-and-no-sign-disputes-the-model.md)
+names, is gone, and a run given it ignores it without a word.
+
+**The files the script reads must stay loadable alone.** It loads each from
+source text, where a relative import resolves to nothing. So the parser keeps
+its one import, which the script replaces; the grade module imports the parser,
+`import-history.model.ts` and `currency.model.ts`, each by its own path and
+never through a barrel; and those two model files take nothing but types from
+what they import. An import the script does not load is refused by name,
+`<path> imports <specifier>, which this loader does not load`, in the grade
+module or in either model file, and a second import in the parser fails the
+loader too. The self-test loads all of them from the tree, so CI's static
+lane fails until the script follows the import or the import goes.
+
+**One mixed set is fixed, so two records can be set beside each other.** The
+six sets draw from every class the script holds, so a class added changes
+their receipts, and their counts compare only with counts taken on the same
+classes. The fixed set is seed 552, 40,000 receipts, drawn from the
+thirty-one class names written out in `FIXED`; a class added joins the six
+and never this one. It takes none of `--seed`, `--per-class`, `--sets` and
+`--size`, so `--per-class 0 --sets 0` measures it alone. A sha256 over every
+receipt's text, split text, amount, kind and figures pins it. The third line
+of a run prints the digest's first twelve characters, `546a059ed91b`, and its
+two rows, named `fixed`, come after the last set. The digest is the same in
+every zone and day order.
+
+An edit that moves one receipt of the fixed set, in a class it holds, the
+writer, a table a class draws from, the noise, the split or the generator,
+fails the self-test, and a run refuses to measure, each naming the digest it
+got. Undo the edit, or re-pin `FIXED.digest` in a commit that says so: rows
+printed before that commit no longer compare with rows printed after. A new
+shape is a new class, and no class is added to the list. The digest pins the
+receipts and not the ruler: two records' fixed rows compare where both print
+the same digest and `judge`, `sameAmount`, `count` and the review bar have
+not changed between them, and the model columns move with the lane besides.
+
+The measurement is run by hand, in both zones and both day orders, before a
+parser change is recorded. CI runs only `--self-test`, in a step of its own:
+the job's checkout is one commit deep and holds no version to compare
+against. The self-test proves the generator repeats itself, the parser and
+the lane load from `HEAD` and from the tree, a ref's lane grades by its own
+text and model files, an import the script does not load is refused by name,
+a planted regression is counted, the fixed set is the one pinned, and the
+first and last lines and the exit code say what a run found. A set's noise
+prints no date later than the held clock and puts no line between the two
+halves of a wrapped date.
 
 A reading the harness cannot generate is still pinned by a spec: its classes
 never print a count that is twice a repeated price, and a pin was what caught
@@ -825,7 +922,7 @@ exclusion the config holds*).
 | `iconBox(icon)`, `iconSquare(token)`, `glyphBox(icon)`, `expectGlyphSquare(icon, size, name)`, `overflowOf(holder)`, `expectIconHeld(holder, icon, name, allowed?)`, `expectIconCentred(holder, icon, name)` | `icon-box.ts` | A glyph's size, and its place in what holds it, at any text size ([accessibility.md](accessibility.md#font-size-is-a-variable-not-a-class)). `iconBox` reads a `mat-icon`'s font size, its line box and its laid-out width and height, each rounded to a hundredth of a pixel, and `iconSquare` gives the four alike for an icon sized by a font-size token. `glyphBox` is `iconBox` with the icon's own padding taken off: Material pads a form field's suffix icon 12px a side, outside the `1em` its rule gives it, so `iconBox` reads 40px wide for a 16px glyph. `expectGlyphSquare` holds the four readings of `glyphBox` to `size`, each to a tenth of a pixel, and `name` says which glyph at which text size in the failure. `expectIconHeld` holds the glyph's box inside its holder's on every side, to half a pixel, and the holder's content to running no further past it than `allowed`, which is nothing unless the case read one: Material's icon button and its chip carry a touch target larger than themselves, and a field's wrapper holds such a button, so each overflows by a few px with its glyph well inside, and a case on one reads `overflowOf` at the default text size and passes it for the reading at Extra large. `expectIconCentred` holds the room before the glyph and after it alike, and above it and below it, to half a pixel. Two pitfalls. A rect snaps to a sixty-fourth of a pixel, so an 18px glyph at Extra large reads 23.39 and not 23.4: `expect(iconBox(icon)).toEqual(iconSquare('--text-lg'))` is exact to a hundredth and fails there, and a case compares with the figure, to a tenth, through `expectGlyphSquare`. And a table of sizes that multiplies prints a float in its case's title, `18 * 1.3` being `23.400000000000002`, so a row carries both figures written out (`size: 18, large: 23.4`). Twelve specs read a glyph this way, the bottom bar's two, the import review's and `phone-rows.smoke.spec.ts` among them ([ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md)). |
 | `afterTwoFrames()` | `frames.ts` | A wait for work that lands in a frame's rendering steps, after that frame's animation callbacks have run: a `ResizeObserver`'s report, and a render hook's focus fix-up. One `requestAnimationFrame` callback runs ahead of both and finds neither; the second frame's runs after the first frame has finished. The tab strip's spec, `budgets.overflow.spec.ts`, and the household plans section's spec and its budget dialog's read it, and the scroll region directive's spec waits with it for the size reports its host's attributes follow. |
 | `keepThePageWhereFound()` | `page-scroll.ts` | Called in a describe's body: a `beforeEach` records the page's scroll and an `afterEach` puts it back, both ways, so a case that scrolls the page leaves it where it found it rather than at its top (*The page a spec starts on*, below). `page-scroll.spec.ts` holds it. |
-| `pressKey(target, key, { repeat, legacyKeyCode })` | `key-press.ts` | A key as the browser delivers it to a focused control: a keydown that bubbles and can be cancelled, then the button's own click for the press its keypress or keyup makes, unless the keydown was cancelled, since a synthetic keydown presses nothing. `key` is Enter, Space, End or Home; End and Home only move, a key manager to its last item and its first, a scroll region to its end and its start, and press nothing. A synthetic keydown scrolls nothing either: what the browser would have scrolled is read from whether the keydown came back cancelled (*A spec's key reaches a handler, and scrolls nothing*, below). `repeat` is a held key's auto-repeat: a repeated Enter presses as the first one did, and a repeated Space presses nothing by itself, but arms the button it reaches for the keyup that ends the hold. It stops at the keydown, so it presses nothing for a repeated Space; a case that lets the key go sends its own keyup. `legacyKeyCode` puts on the keydown the `keyCode` Chrome sends with it (Enter 13, Space 32, End 35, Home 36), which Material and the CDK still read in places: a key manager moves on it, and a menu trigger notes from it that the keyboard opened its menu. It is off unless asked for, so a case written without it reads the keydown it always did. `key-press.spec.ts` pins all four keys both ways, and Home as a key that presses nothing and that whatever takes it on the way can cancel. The upload area's, the filter panel's, the review card's, the dashboard layout settings', the household members' and the focus hand-off's specs read it, the scroll region directive's and Monthly Comparison's read it for Home and End, and `delete-undo.smoke.spec.ts` deletes a row through its menu and the real confirm with it, `legacyKeyCode` on. |
+| `pressKey(target, key, { repeat, legacyKeyCode })` | `key-press.ts` | A key as the browser delivers it to a focused control: a keydown that bubbles and can be cancelled, then the button's own click for the press its keypress or keyup makes, unless the keydown was cancelled, since a synthetic keydown presses nothing. `key` is Enter, Space, End, Home, Escape or ArrowRight; End and Home only move, a key manager to its last item and its first, a scroll region to its end and its start, and press nothing. Escape and ArrowRight press nothing either: Escape is taken by whatever stands open over the control, and an arrow moves within a group. A synthetic keydown scrolls nothing either: what the browser would have scrolled is read from whether the keydown came back cancelled (*A spec's key reaches a handler, and scrolls nothing*, below). `repeat` is a held key's auto-repeat: a repeated Enter presses as the first one did, and a repeated Space presses nothing by itself, but arms the button it reaches for the keyup that ends the hold. It stops at the keydown, so it presses nothing for a repeated Space; a case that lets the key go sends its own keyup. `legacyKeyCode` puts on the keydown the `keyCode` Chrome sends with it (Enter 13, Escape 27, Space 32, End 35, Home 36, ArrowRight 39), which Material and the CDK still read in places: a key manager moves on it, a menu trigger notes from it that the keyboard opened its menu, an open tooltip closes on Escape's, and a button toggle group moves on an arrow's. It is off unless asked for, so a case written without it reads the keydown it always did, and an Escape or an arrow sent without it reaches neither the tooltip nor the group. `key-press.spec.ts` pins the codes of all six keys both ways, that End, Home, Escape and ArrowRight press nothing, and that whatever takes Home on the way can cancel it. The upload area's, the filter panel's, the review card's, the dashboard layout settings', the household members' and the focus hand-off's specs read it, the scroll region directive's and Monthly Comparison's read it for Home and End, the hidden flags' cases (`open-flag-tooltip.directive.spec.ts`, the review card's and the transaction form's specs, `import-wizard.smoke.spec.ts` and `routes-arrival.smoke.spec.ts`) close a flag's sentence with its Escape, `legacyKeyCode` on, and `delete-undo.smoke.spec.ts` deletes a row through its menu and the real confirm with it, `legacyKeyCode` on. |
 | `dragByHandle(fixture, dragged, over, during)`, `fileRowOf(root, name)`, `mouse(target, type, x, y)` | `drag-by-handle.ts` | A real drag of a photo by its handle onto the row that shows another file, the way a mouse makes one, on the upload area a fixture drew, alone or inside the wizard. The handle is scrolled into view, and the press lands on what a pointer at its middle hits, which must be the handle or inside it: a handle covered, cut off or deaf to the pointer throws, naming what the pointer would press. The press carries a button held and a click count, or CDK takes it for a screen reader's; the first move goes past CDK's 5px start threshold and the second holds the pointer in the middle of the row it is dragged over, where one render runs. A drag that did not start, with no preview lifted, throws before `during` runs. `during` runs once the pointer has been held past the 200ms glide of the rows CDK slides aside, so a row's drawn place is the one a user sees. The release always follows, and no render runs until the preview has gone, since the drop lands only once the dragged row has glided into its slot, a transition `provideNoMotion` does not reach. `fileRowOf` finds a listed row by its file name, never the slot or the preview a drag leaves; `mouse` is one mouse event with the left button held from its press until its release. The upload area's spec and `import-wizard.smoke.spec.ts` read it. `dragByTouch(fixture, dragged, over, during)` makes the same drag with a finger: the same handle, places, waits and refusals, its touch events built as CDK's own test fakes build theirs, the finger numbered 0, not the -1 CDK takes for a screen reader's. CDK tells a touch from a mouse by the event's type alone, so Karma's Chrome, with no touch screen, runs CDK's touch path, which takes the lifted finger for the release. It sets nothing on the page but the scroll that brings the handle into view, which the calling spec puts back. For 800ms after a touch drag starts, CDK ignores a mouse press on that row, so a `dragByHandle` on it waits that long. The upload area's spec reads it (*reorders photos by a touch drag on the handle, the CSV held still*), with a window `touchmove` listener that reads each move cancelled by CDK, so the page does not pan under the finger; a WebKit finger on a device is the iPhone simulator's run D1 in [e2e.md](e2e.md#d1-a-touch-drag-in-the-upload-list), where neither the page nor the list scrolled. |
 | `expectTapsWithin(button, px)` | `hit-target.ts` | A tap round a button smaller than the 40px floor landing on it all the same, through Material's 48px touch span or an `::after` the app lays round the box: `elementFromPoint` at the button's centre, `px / 2` either side of it on each axis and at the square's four corners must land on the button or inside it, so a neighbour laid over the span, an ancestor that clips it or a span taken away reads as a miss. It scrolls the button to the window's middle, and the calling describe calls `keepThePageWhereFound`. Each point must lie on the page, inside the window and off its scrollbars, which answer a point with nothing: Karma's 756 × 413 frame carries an 8px scrollbar, so a fixture that stands its button at the page's edge fails there, and takes the gutter its page gives it. The camera dialog's, the transaction form's, the transaction list's and the period selector's specs read it. |
 | `FakeMediaMatcher` | `fake-media-matcher.ts` | A viewport width standing in for the device, provided as the CDK's `MediaMatcher`, never in place of `BreakpointObserver`, whose own logic a smoke spec checks: width features answer from the width the spec sets, and a query with none (reduced motion, forced colours) goes to the real matcher. Five smoke specs that render a page at a width of their own read it, where four copies stood before. |
@@ -2221,10 +2318,10 @@ directive scrolls the host to that end itself and cancels the press.
   would have moved.
 
 A key the directive leaves alone is read the same way: its keydown comes
-back not cancelled, and `scrollLeft` stands where it stood. A key `pressKey`
-does not model, an arrow, a page key or one with a modifier held, is sent by
-the directive spec's own `keydown` helper, which dispatches the same kind of
-event with what the case puts on it. What the cases cannot show is that the
+back not cancelled, and `scrollLeft` stands where it stood. The keys those
+cases do not send through `pressKey`, the arrows, the page keys and any key
+with a modifier held, are sent by the directive spec's own `keydown` helper,
+which dispatches the same kind of event with what the case puts on it. What the cases cannot show is that the
 page stays where it is under a real key, that an arrow scrolls a focused
 region, or where a real Tab goes.
 

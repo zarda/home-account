@@ -7610,6 +7610,11 @@ type grade).
    **Cancel** the form — nothing is saved — then reload the page to drop the
    overrides.
 
+**What it does not drive.** The flags' sentence by keyboard: step 2 hovers.
+[Journey 223](#223-a-doubted-readings-sentence-by-keyboard) opens it by
+**Tab**, on rows handed over as step 1 hands these and on the form's
+checked segment.
+
 Four shots: the two flags, the category after the flip, the review at 375px,
 and the form's flag.
 
@@ -12672,8 +12677,9 @@ diagnostic-grade, and recorded as such.
   the account's has not loaded*.
 
 **What it does not drive.** A drain read on the device, which no browser
-has; and a review of the drained row, which has none (ADR 0185's Known
-gaps).
+has; a review of the drained row, which has none (ADR 0185's Known gaps);
+and the drain's notice, which asks about the row's type and which
+[journey 225](#225-the-drained-refunds-notice) reads.
 
 **Cleanup.** The queue is empty (step 2). The row goes with the emulators at
 the [teardown](#teardown).
@@ -13009,12 +13015,14 @@ then `sessionStorage.getItem('e2e.109.left')`.
 
 **What it does not drive.** The share target's POST, which the pane cannot
 send, so neither the worker's own stash write nor its redirect, nor its
-`error=1`, which journey 83's step 4 reads; the iOS Share Extension and its
-plugin, whose `pendingSharesChanged` step 4 stands in for; a share made
-signed out, which reaches the wizard through `ShareIntakeService`'s sign-in
-effect on the next load of any page; a share the busy guard leaves waiting,
-and one past the claim window (ADR 0186's Known gaps); and **Process with
-AI** on a shared photo, which needs a provider.
+`error=1`, which journey 83's step 4 reads with nothing waiting and
+[journey 224](#224-a-lost-share-says-so) beside an earlier share; the iOS
+Share Extension and its plugin, whose `pendingSharesChanged` step 4 stands
+in for; a share made signed out, which reaches the wizard through
+`ShareIntakeService`'s sign-in effect on the next load of any page; a share
+the busy guard leaves waiting, and one past the claim window (ADR 0186's
+Known gaps); and **Process with AI** on a shared photo, which needs a
+provider.
 
 **Cleanup.** Each load drained the stash, and steps 1, 4 and 5 read it
 empty. The language is back on English (steps 5 and 6), its switches the
@@ -25425,11 +25433,14 @@ figure for figure. The frame probe read 0, so this reading was not in
 view either. Step 2 and the cards of steps 4, 5 and 8 were not read
 again.
 
-Not read: a photo, and a device's own recogniser and model; the same
-texts on a tree before the two rules; the cards of steps 3, 6 and 7; the
-cards of steps 4, 5 and 8 in Japanese and Traditional Chinese; a phone's
-width; an import of any card; and the journey in view, which is owed and
-would add the flags as drawn.
+Not read: a photo, and a device's own recogniser and model, of which
+[D7](#d7-what-the-device-recognises) and
+[D8](#d8-the-final-build-read-again-and-a-long-press-on-a-flag) read the
+recogniser on rendered receipts in the iPhone simulator, where the model
+gave no answer; the same texts on a tree before the two rules; the cards of
+steps 3, 6 and 7; the cards of steps 4, 5 and 8 in Japanese and Traditional
+Chinese; a phone's width; an import of any card; and the journey in view,
+which is owed and would add the flags as drawn.
 
 **What stays in the specs, and why.** `receipt-text-parser.spec.ts`
 holds the parentheses read as a credit where the sign stands one space
@@ -25692,13 +25703,14 @@ The frame probe read 0, so this reading was not in view either. Steps 1
 to 3, 9 and 10 were not read again, and steps 11 and 12 were first read
 to a pass on that tree.
 
-Not read: the journey in view, which is owed and is what the journey is
-for, each sentence as the eye sees it and step 9's under a real scroll;
-a screen reader; touch, and a long press on a flag, which
-[D8](#d8-the-final-build-read-again-and-a-long-press-on-a-flag) reads on
-the review card in the iPhone simulator; the review at 375 and in dark;
-the form at 320 and text size 1.3, and in Japanese and Traditional
-Chinese; and the form's Expense segment with a flag of its own.
+Not read: the journey in view, which is owed and is what the journey is for,
+each sentence as the eye sees it and step 9's under a real scroll; a screen
+reader; touch, and a long press on a flag, which
+[D8](#d8-the-final-build-read-again-and-a-long-press-on-a-flag) reads on the
+review card's type and date flags in the iPhone simulator, and neither reads
+on the currency's flag, on the form's or under a real finger; the review at
+375 and in dark; the form at 320 and text size 1.3, and in Japanese and
+Traditional Chinese; and the form's Expense segment with a flag of its own.
 
 **What stays in the specs, and why.**
 `open-flag-tooltip.directive.spec.ts` holds the directive on hosts built
@@ -25711,7 +25723,8 @@ open; and, under *under a finger held on the flag*, the default of the
 lift that ends a long press prevented, *lets a quick tap on the flag
 through, the flag being part of its control: the lift keeps its default and
 the browser presses the control* and *does not carry a press on the flag
-over to a lift elsewhere in the control* among its cases.
+over to a lift elsewhere in the control* among its cases. The card's spec
+and the form's hold one such lift each, on their own type flag.
 `transaction-preview-table.component.spec.ts`, under *a hidden
 flag's sentence, opened by the control that holds it*, holds the card's
 three controls, *opens the currency sentence when a dismissed offer
@@ -26898,7 +26911,8 @@ navigation (`shareRefusal`, `consumeAll`, `navigateIfPending`), the wizard's
 drain (`consumeSharedFiles`), or the dropzone's `adopt`, its rows'
 previews and button names, its alert or its phone-width row; 110 how
 the device reads a receipt's text (`receipt-text-parser.ts`,
-`NativeReceiptService`'s grades) or what a device row's flag says
+`NativeReceiptService`'s grades, the amount's in
+`receipt-amount-grade.utils.ts`) or what a device row's flag says
 (`verificationTooltip`); 111 the upload area's controls, the host's click
 (`onZoneClick`) or the ring it draws (`frame-ring` in
 `src/theme/_a11y.scss`); 112 a photo's number, move or drop in a pick that
@@ -26912,12 +26926,14 @@ sentences join (`joinSentences`, `common.sentenceSeparator`) or a caller's
 translator; 117 how the device's parser picks its total
 (`tenderedDemotion`, `discountDemotion`, `countsThatMayBeTotal`,
 `settleSharedSigns` in `receipt-text-parser.ts`), how the device lane grades
-it (`agreedAmountGrade`, `disputedAmountGrade`), or the amount flag's place
-on the review card; 118 how the parser reads a date (`readDate`,
+it (`agreedAmountGrade`, `disputedAmountGrade`, `readTheSameTotal`,
+`modelAmountGrade` in `receipt-amount-grade.utils.ts`), or the amount flag's
+place on the review card; 118 how the parser reads a date (`readDate`,
 `yearLastRuns`, `takesInMoney`), a total with no currency mark
 (`unmarkedTotal`), an aside (`isAside`, `signPatterns`) or a direction
 beside one, how the device lane disputes a model on a receipt that prints a
-code and no sign (`printsACodeAndNoSign`), or the review list's fold; 119 a
+code and no sign (`printsACodeAndNoSign` in `receipt-amount-grade.utils.ts`),
+or the review list's fold; 119 a
 review sentence's grade source (`CategorySuggestionComponent.confidenceTooltip`,
 a row's `categorySource`, `applyCategorizations`); 120 the description sort's
 collation (`LocaleFormatService.compare`), a filter date's refusal

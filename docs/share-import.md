@@ -148,6 +148,25 @@ navigates to the wizard. Within the claim window nothing is lost in
 between; the account-deletion cascade's `shareStash` step erases the whole
 stash, both pipelines, as device-scoped cleanup.
 
+**That navigation carries a lost share's flag.** On a cold load the route's
+guard holds the worker's redirect while the session loads, looking again
+every 50 ms, and the stash's count, taken once a user is there, usually
+answers while it is still held. So the navigation replaces the redirect
+before the wizard has read it. Once the count has answered above
+zero, `navigateIfPending` reads the navigation still on its way
+(`router.currentNavigation()`): where its address holds `source=share` and
+`error=1`, it goes to the wizard with both, and the wizard says the share was
+lost and lists the earlier one. Any other navigation on its way, the wizard's
+own strip of the flags among them, hands on nothing, so the notice is said
+once. The settled address is not merged from, since it is still empty during
+a first navigation. The iOS pipeline has no worker and makes no such address,
+so nothing is carried there
+([ADR 0289](ADR/0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md)).
+Where the count answers late, after the wizard has drained the stash and
+stripped its URL, the wizard strips the flag again and drains the emptied
+stash
+([ADR 0186](ADR/0186-a-date-stops-at-a-currency-sign-and-a-line-break-a-total-read-past-an-aside-or-under-a-count-is-flagged-and-a-shared-file-lands-in-the-upload-area.md)).
+
 ## iOS (Share Extension)
 
 WKWebView has no service workers, so iOS gets a native pipeline:
@@ -198,6 +217,15 @@ on the dropzone and in the selection and names the ones the gate refused,
 and the next drains a second share into the wizard already open, beside the
 first. Journey 109 in [e2e.md](e2e.md) drives the same in a browser, from a
 stash written in the worker's row shape.
+The lost share's flag is held in `share-intake.service.spec.ts` (*carries the
+lost flag of a share arrival it replaces while that arrival is still on its
+way*, and over a real router with the redirect held at its guard), and on the
+emulators by *says once that shared files were lost when the sign-in
+navigation replaces the arrival that says so, held at its guard until the
+stash's count has answered, and still lists the earlier share*. Journey 224
+loads the worker's `error=1` address in a browser five times with an earlier
+share waiting; each load said the notice, where none of five did before the
+flag was carried. Neither reading was made in view.
 The Swift half — the extension's sidecar writer, the App Group store behind
 the plugin, and the OCR data-URL strip — is covered by
 `npm run test:ios` (`ios/App/AppTests/ShareSeamsTests.swift`, run in the
@@ -235,8 +263,8 @@ the list. **After any local Xcode build, revert `ios/App/App/Info.plist`**
   plugin's store are XCTested (`npm run test:ios`), but nothing enforces
   that suite — CI never builds iOS — and the provider loop ahead of the
   writer is still manual-only. No browser journey drives the POST or the
-  iOS extension and plugin lane either: journey 109 writes the stash in the
-  worker's row shape and drives everything after it.
+  iOS extension and plugin lane either: journeys 109 and 224 write the stash
+  in the worker's row shape and drive everything after it.
 - Android native share intents are out of scope; the installed PWA's
   `share_target` covers Android Chrome.
 - The extension accepts what the share sheet offers as images/files; the
@@ -247,9 +275,17 @@ the list. **After any local Xcode build, revert `ios/App/App/Info.plist`**
   only Photos-style shares transcode, and neither gate takes HEIC.
 - The share gate is stricter than the dropzone. A backup is refused at the
   share door by design, and its sentence sends the reader to pick it in the
-  upload area. A CSV typed `application/vnd.ms-excel` with no `.csv`
-  extension is refused there too, for its type, though a pick would take
-  it.
+  upload area. A file typed `application/vnd.ms-excel` with none of the
+  accepted extensions is refused there too, for its type, though a pick would
+  take it as a CSV. That is by decision: neither pipeline delivers a CSV so
+  typed without its `.csv`, since the manifest accepts `text/csv` and `.csv`
+  and the extension takes only an attachment that is an image, a PDF or
+  comma-separated text. What is typed so is a binary `.xls`, which the
+  importer would hand to its CSV reader. `share-intake.service.spec.ts`
+  pins it: *refuses a binary spreadsheet typed application/vnd.ms-excel for
+  its type, with or without an .xls extension*. The rest is read from the
+  manifest, the extension and the importer; no share was driven for it
+  ([ADR 0289](ADR/0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md)).
 - A share that waits is not said. One the busy guard defers (step 5) is
   stripped from the URL with nothing said, and drains on the next
   navigation that carries the flag: a later share, the next load, whose
@@ -267,14 +303,17 @@ the list. **After any local Xcode build, revert `ios/App/App/Info.plist`**
   was lost and asks for it again; the files themselves cannot be recovered.
   The window lasts until the browser re-fetches the worker, roughly one
   navigation.
-- The lost-share notice can be dropped. This is read from the code, not
-  driven. On a cold load, `ShareIntakeService`'s sign-in effect counts the
-  stash and navigates to `/import/file?source=share` when it holds rows.
-  That count can resolve after the wizard has drained the stash and
-  stripped its URL. The flag no longer comes back: the late navigation
-  reaches a wizard that listens to its query params, which strips the flag
-  again and drains the emptied stash, one drain at a time
-  ([ADR 0186](ADR/0186-a-date-stops-at-a-currency-sign-and-a-line-break-a-total-read-past-an-aside-or-under-a-count-is-flagged-and-a-shared-file-lands-in-the-upload-area.md)).
-  But the same navigation passes no `queryParamsHandling`, so when it
-  replaces the worker's redirect it drops `error=1`, and a share lost beside
-  an earlier one still waiting brings no notice.
+- A share lost while signed out brings no notice. The guard sends the
+  worker's redirect to `/login` and keeps no address, so after sign-in the
+  session goes to the wizard for an earlier share with `source=share` alone,
+  and with none waiting it is not sent there at all
+  ([ADR 0289](ADR/0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md)).
+- A share lost behind the app lock, beside an earlier one still waiting, can
+  bring none. The guard remembers the redirect's address and goes to `/lock`;
+  where it does so before the stash's count answers, there is no arrival left
+  to read the flag from, and the sign-in navigation's address, without it,
+  can take the remembered one's place. Where the count answers first the flag
+  is carried and remembered, and with no share waiting the remembered address
+  keeps its flag. This gap and the one above are read from the code, not
+  driven
+  ([ADR 0289](ADR/0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md)).

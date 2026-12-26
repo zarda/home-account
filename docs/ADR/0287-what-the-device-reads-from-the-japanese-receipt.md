@@ -449,6 +449,12 @@ the record of that flag's sentence.
 **What it could not put back.** Five analytics events, one a scan, and
 fourteen screen names. No picture was added.
 
+**A second session the same day**, on the build of `cb954145`, scanned
+`refund` once more for the long press
+[0288](0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md)
+records: the same lane after the same failed call, the same card, one more
+event and seven screen names, and nothing saved.
+
 ### What was not read
 
 - **The model lane.** The model gave no answer, on any scan of either

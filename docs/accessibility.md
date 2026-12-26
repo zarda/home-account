@@ -582,7 +582,9 @@ text, which holds its reason. The duplicate overrule reads one key with one
 set of parameters for its name and its tooltip; the amount flag and each
 category grade's dot carry a tooltip equal to their `aria-label`; and the
 date, currency and type flags sit on hidden icons inside the controls whose
-names carry their sentences. `transaction-preview-table.component.spec.ts`
+names carry their sentences, each opened by its control when the keyboard
+reaches it (*A control opens its hidden flag's sentence when the keyboard
+reaches it*, below). `transaction-preview-table.component.spec.ts`
 (*a tooltip a reader reaches on the card*) walks every tooltip on the card
 that a reader reaches and holds each to its control's whole name with an
 empty description, in en and ja, and *a chip that asks is named first by
@@ -781,8 +783,8 @@ axe rule reads it: a spinner is a graphical object, not text.
 npm run icon-labels:check
 ```
 
-`scripts/check-icon-labels.mjs` holds thirteen rules over every template,
-inline templates included, and its self-test has 574 cases. Every freeze
+`scripts/check-icon-labels.mjs` holds fourteen rules over every template,
+inline templates included, and its self-test has 598 cases. Every freeze
 list it keeps is empty:
 
 - a `mat-icon` carrying `role="img"` or a label also carries a literal
@@ -816,7 +818,8 @@ list it keeps is empty:
   carry `tabindex="0"`. An icon under an open `<ng-template>` is exempt — the
   wizard's seal icon is stamped into a step header that is already the
   `role="tab"` control and the tab stop — and so is a hidden icon inside a
-  control that takes focus and names itself, as both type flags are
+  control that takes focus and names itself, as both type flags are: the
+  fourteenth rule, below, holds that control to opening it
   ([ADR 0185](ADR/0185-a-refund-is-asked-about-at-every-door-and-a-category-follows-its-rows-side-there-and-back.md));
 - a control stamped once per item does not take its whole name from one
   catalog key with no parameters, bound or interpolated, which gives every
@@ -911,10 +914,10 @@ list it keeps is empty:
   their item now, and so do the ten more the text pass found when it
   landed and the household's six the exemption had hidden, so a new hit
   fails. The run reads *Checked the controls stamped once per item across
-  105 template(s): 0 take their name from a key with no parameters (0 by
+  107 template(s): 0 take their name from a key with no parameters (0 by
   their aria-label, 0 by their own text, 0 as a field by its mat-label), 0
-  frozen by name; 14 template(s) belong to a component another template
-  stamps once per item*, 14 where the fourth rule counts 20, since the five
+  frozen by name; 15 template(s) belong to a component another template
+  stamps once per item*, 15 where the fourth rule counts 20, since the five
   dashboard cards are
   lifted by their `@case`
   ([ADR 0187](ADR/0187-repeated-controls-name-their-item-the-upload-area-has-one-button-and-numbers-photos-among-photos-resting-text-is-a-token-sentences-end-in-the-readers-stop-and-a-spec-that-expects-nothing-fails.md),
@@ -983,11 +986,11 @@ list it keeps is empty:
   alone fails. Its freeze, `UNNAMED_FROZEN`, is empty and stays so: the
   slider and the switch it froze are named. The run reads *Checked 40
   checkbox, slide toggle, radio button and button toggle tag(s), 5 chip
-  option(s) and chip row(s), 357 button(s), link(s) and element(s) with a
-  control's role, and 1 slider(s) across 105 template(s): 256 take their
-  name from what they hold, 20 of them hold a control-flow block; 0 name
+  option(s) and chip row(s), 366 button(s), link(s) and element(s) with a
+  control's role, and 1 slider(s) across 107 template(s): 265 take their
+  name from what they hold, 22 of them hold a control-flow block; 0 name
   nothing in some state of their blocks or in all, 0 frozen by name*, the
-  20 being every such control that holds a block at any depth, whether or
+  22 being every such control that holds a block at any depth, whether or
   not words outside every block name it
   ([ADR 0192](ADR/0192-a-control-repeated-per-item-names-its-item-in-its-own-text-too-a-button-is-named-in-every-branch-and-an-unlabelled-switch-fails-the-axe-pass.md));
 - two controls that can render at once, in one template or in two
@@ -1033,9 +1036,9 @@ list it keeps is empty:
   *Close* do; a handler that reads a name the template declares, a second
   event binding, a route, a menu or stepper trigger, a copy, a `type` other
   than `button` or a two-way binding makes two actions. It has no freeze.
-  The run reads *Checked 285 control(s) rendered once and named by an
+  The run reads *Checked 293 control(s) rendered once and named by an
   aria-label or by their own text, or as a field by its mat-label, with a
-  key with no parameters across 105 template(s), each template read alone
+  key with no parameters across 107 template(s), each template read alone
   and with the components it stamps once: 0 share a key with a control that
   can show beside them (0 named by their own text, 0 beside one of another
   component on their page)*. Run over the tree as it stood before it read
@@ -1059,8 +1062,8 @@ list it keeps is empty:
   and a role bound in a template or a host, which the gate cannot evaluate,
   is refused (`scanBoundRoles`): nothing binds a role today. The run reads
   *Checked 12 single-choice group(s), toggle groups that may be single, radio
-  groups and elements with role="radiogroup", across 105 template(s), and
-  the host metadata of 111 component and directive source(s): 0 carry no
+  groups and elements with role="radiogroup", across 107 template(s), and
+  the host metadata of 114 component and directive source(s): 0 carry no
   name, and 0 role(s) are bound where the gate cannot read them*
   ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md),
   [ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md));
@@ -1098,7 +1101,7 @@ list it keeps is empty:
   everywhere, to point at the words the control shows. Its freeze,
   `LABEL_IN_NAME_FROZEN`, is empty. The run reads *Checked 42 name(s) of
   catalog keys set beside the catalog keys their control shows, 3 of them
-  given by a literal aria-labelledby and read where it points, across 105
+  given by a literal aria-labelledby and read where it points, across 107
   template(s), 46 pair(s) of a name's key and a shown key that can show
   together, each in en, ja, tc: 0 name(s) do not hold the words their
   control shows in some language, 0 hit(s) frozen by name*. Run over the
@@ -1120,7 +1123,7 @@ list it keeps is empty:
   reads no `#fileInput`, while `browse(fileInput)`, which hands it to a
   method, does; a reference with a value names a directive, not the input.
   Nothing is frozen. The run reads *Checked 7 input(s) with a literal
-  type="file" across 105 template(s), 7 of them declaring a reference: 0
+  type="file" across 107 template(s), 7 of them declaring a reference: 0
   time(s) an element around one reads its reference in a (click) or an
   on-click*
   ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md));
@@ -1130,7 +1133,21 @@ list it keeps is empty:
   holds no second focusable element (`scanFocusableSpinners`). Nothing is
   frozen. The run reads *Checked 15 spinner(s) inside a button, a link or a
   role="button" across 107 template(s): 0 of them take focus*
-  ([ADR 0281](ADR/0281-a-busy-buttons-spinner-takes-no-focus.md)).
+  ([ADR 0281](ADR/0281-a-busy-buttons-spinner-takes-no-focus.md));
+- a `mat-icon` with a tooltip, bound or literal, and a literal
+  `aria-hidden="true"`, in either quote, that stands inside a control stands
+  in one that carries `appOpenFlagTooltip`, the attribute of the directive
+  that opens the tooltip when the keyboard reaches the control
+  (`scanUnopenedFlags`). A control is what the sixth and ninth rules count as
+  one, a `mat-button-toggle` and an element with a control's literal role
+  among them, and only the innermost one around the icon counts: the
+  attribute on a control further out, or on an element that is no control,
+  opens nothing for the control the keyboard lands on. Only the whole
+  attribute counts, not a longer name or the name inside another attribute's
+  value. Nothing is frozen. The run reads *Checked 5 hidden tooltip icon(s)
+  inside a control across 107 template(s): 0 of them stand in a control that
+  does not open them*
+  ([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md)).
 
 It reads the markup, so it cannot tell a useful label from a useless one, nor
 whether the control a hidden indicator sits in really announces the state;
@@ -1191,9 +1208,16 @@ it, a bound `type`, an element HTML closes implicitly, or a `<` in a
 block's parameters. The thirteenth cannot see a spinner another component's
 template draws, as the shared `app-loading-spinner`, whose own spec holds its
 binding; one in an `<ng-template>` written outside the button that stamps it;
-a role bound or set by a host; or a `mat-progress-bar`. The script's header
-lists each limit, and for the eleventh, twelfth and thirteenth what to do
-about it.
+a role bound or set by a host; or a `mat-progress-bar`. The fourteenth
+cannot see a hidden flag inside no control; a bound `aria-hidden`; a tooltip
+icon with no `aria-hidden` attribute at all, which `MatIcon` hides itself; a
+second tooltip in one control, of which the directive opens the first; a
+component that carries the attribute and does not list the directive in its
+imports, which its spec holds when it renders the component with its own
+imports; a flag in an `<ng-template>` written outside the control that stamps
+it, which the directive does not find either; or a role bound or set by a
+host. The script's header lists each limit, and for the eleventh, twelfth,
+thirteenth and fourteenth what to do about it.
 
 ### A dialog is named by its title alone
 
@@ -2173,6 +2197,93 @@ template* pins a header that never left, on keyboard focus and on hover
 cases hold the slide). A browser read the class and the tooltips after the
 change, with its pane in view, once at 375px and once at 320px (*Known
 gaps*; [journey 172](e2e.md#172-the-phone-header)).
+
+## A control opens its hidden flag's sentence when the keyboard reaches it
+
+A reading the app asks its reader to check carries a flag, an
+`error_outline` icon whose tooltip says why. Five of those flags stand inside
+the control they mark: the review card's date, currency and type buttons, and
+the transaction form's two type segments. Each is a `mat-icon` with
+`aria-hidden="true"`, because the control's own name opens with the flag's
+sentence. Material opens a tooltip for a pointer over its own element and for
+keyboard focus of its own element, and a hidden icon takes no focus, so the
+sentence opened for a mouse and for a long press and never for a reader who
+came to the control by Tab.
+
+`OpenFlagTooltipDirective`, in
+`src/app/shared/directives/open-flag-tooltip.directive.ts`, is the attribute
+`appOpenFlagTooltip` on the control. It opens the tooltip of the flag inside
+the control when the keyboard reaches the control, and closes it when focus
+leaves. The tooltip stays on the icon
+([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md)).
+
+- **Whose focus opens it is told by `:focus-visible`**, on the focused
+  element, the control or one inside it, the test the phone header makes for
+  its own tooltips (above). A focus that draws no indicator, as a tap leaves
+  one, opens nothing. A focus that code moves after a key press draws one, and
+  the card has three: the date picker closed by Escape hands focus back to the
+  date button, a dismissed currency offer hands it to the currency button, and
+  a held *Continue* lands on the first date button left unanswered. Each opens
+  the sentence.
+- **Escape is MatTooltip's own.** The directive listens for no key. The open
+  tooltip takes the press, closes and stops it there, with focus still on the
+  control: no date picker opens, and the add form stays open. Focus that
+  moves from one element of a control to another inside it closes nothing.
+- **A flag that arrives while keyboard focus rests on its control is opened
+  too**, after the render that gives its tooltip its words. A flag that leaves
+  takes its sentence with it: Space on the card's type toggle answers the
+  flag, and so does an arrow key that checks the form's other segment.
+- **Nothing a screen reader reads changes.** No name moved, the control gains
+  no `aria-describedby`, no role and no tab stop, and the open tooltip's own
+  element is hidden. The name says the sentence once, as it did.
+- **The lift that ends a long press on a flag does not press its control.** On
+  a phone MatTooltip opens the sentence for a finger held on the icon, and the
+  browser takes the lift for a tap on the control round it: on the iPhone
+  simulator, with nothing to stop it, a press held 1.5 s on the type flag of a
+  scanned refund turned Income into Expense and took the flag away. The lift
+  of a touch that began on the flag's own icon and was held for at least
+  MatTooltip's long-press delay, 500 ms unless its default options name
+  another, has its default prevented where the browser allows it, and the
+  click is that default. A quick tap on the flag still presses the control,
+  and a long press anywhere else in the control is the control's own.
+- **The form's type flag asks for the place below its segment**
+  (`matTooltipPosition="below"`), where the card's three ask for the place
+  above. Material closes an open tooltip that is reported clipped by a scroll
+  container registered with the CDK, as the form's `mat-dialog-content` is. A
+  browser read that with no scan engine configured, where the toggle is the
+  first row of that area: a sentence above it crossed the top edge and shut
+  itself as it opened. With an engine the scan buttons or the queued photos
+  stand over the toggle, and a sentence above has room until the form is
+  scrolled and focus comes back up to the toggle. That it can shut itself
+  there too is read from Material's code, and was not seen.
+
+Pinned in `open-flag-tooltip.directive.spec.ts`, 25 cases on a button, a
+button toggle and a control that holds two buttons, twelve for the keyboard
+and thirteen for a finger held on the flag, and at the sites:
+
+- `transaction-preview-table.component.spec.ts`, under *a hidden flag's
+  sentence, opened by the control that holds it*, holds the card's three
+  controls, the dismissed offer's hand-off and the held *Continue*'s, and in
+  a describe of its own with Material's motion on, *opens the doubted date's
+  sentence again when the picker, closed by Escape, hands its focus back to
+  the date button*.
+- `transaction-form.component.spec.ts`, under *the type flag's sentence,
+  opened by the checked segment*, holds both segments, and the place below by
+  *stands inside the form's scroll area with room above it left unused:
+  Material closes an open tooltip that its scroll container clips*.
+  `transaction-form.suggestions.spec.ts` holds that the form as it ships
+  lists the directive.
+- On the emulators, `import-wizard.smoke.spec.ts` opens the card's three
+  sentences by keyboard on the review, and `routes-arrival.smoke.spec.ts` the
+  form's in its dialog, each closed by Escape.
+
+The fourteenth `icon-labels:check` rule holds the next hidden flag to a
+control that opens it (*Accessible names come from the catalog*). A browser
+pressed the real keys, out of view
+([journey 223](e2e.md#223-a-doubted-readings-sentence-by-keyboard)), and an
+iPhone simulator read the long press, before the lift was held and after
+(device journey D8 in [e2e.md](e2e.md#device-journeys)); what neither read is
+under *Known gaps*.
 
 ## A region that scrolls takes focus, a name and its keys
 
@@ -4123,7 +4234,7 @@ opacity* step.
   constant, or the strings of a concatenation after its first); and a spec's
   host template.
 
-The run reads *Checked 114 stylesheets and 106 templates, inline ones
+The run reads *Checked 117 stylesheets and 108 templates, inline ones
 included, for resting fades (1 recorded)*; its self-test has 153 cases. The
 five other gates that read stylesheets, `direction:check`, `grid:check`,
 `motion:check`, `colors:check` and `truncation:check`, now step over an
@@ -4534,6 +4645,18 @@ so 11 are left, four of them drag states.
   phone header comes back for keyboard focus, and its tooltips wait for it
   to rest*;
   [ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md)).
+- A hidden flag's sentence: `open-flag-tooltip.directive.spec.ts` holds the
+  directive, 25 cases: opened by a focus that draws an indicator and by no
+  other, closed by Escape and as focus leaves, a flag that arrives or leaves
+  under a resting focus, the control's name and its missing description, axe
+  with the sentence open, and the lift of a long press on the flag, whose
+  default is prevented, beside the lifts that keep theirs. The card's and the
+  form's specs hold the five sites. `key-press.spec.ts` holds `pressKey`'s
+  Escape and ArrowRight (*presses nothing on Escape or ArrowRight, and
+  carries their key codes only when asked: an open tooltip closes on the one,
+  a toggle group moves on the other*)
+  (*A control opens its hidden flag's sentence when the keyboard reaches it*;
+  [ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md)).
 - A region that scrolls: `scroll-region.directive.spec.ts` holds the
   directive on a probe, 21 cases. Thirteen are for the three attributes:
   given only while the host overflows, at the first render and after; a
@@ -4656,6 +4779,8 @@ the two pairs of insight headings that read alike
 And one more: the filters' *Custom* pickers that hung from hidden inputs
 and opened at the window's corner
 ([ADR 0242](ADR/0242-a-picker-opens-against-the-control-its-menu-hangs-from-on-the-filters-too.md)).
+And another: the sentence of a doubted type, which opened for a pointer only
+([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md)).
 
 ### The sweeps and the gates
 
@@ -4859,14 +4984,12 @@ and opened at the window's corner
   than ADR 0206: a keyboard reaches its sentence only through the accessible
   name, and a sighted keyboard user never opens the tooltip
   ([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
-- **A doubted type's tooltip opens for a pointer only.** The type flags on
-  the transaction form and the review card are hidden icons inside the
-  control the keyboard reaches, whose name speaks the flag's sentence, so a
-  screen reader hears it; but the tooltip that shows it belongs to the icon,
-  which takes no focus, so a sighted keyboard user sees the amber flag and
-  not its sentence. A tab stop inside the segment would nest a focusable
-  element in a button
-  ([ADR 0185](ADR/0185-a-refund-is-asked-about-at-every-door-and-a-category-follows-its-rows-side-there-and-back.md)).
+- **The import wizard's seal shows its sentence to no keyboard reader
+  either.** Its icon names itself, so a screen reader reads why a step is
+  sealed, and it is stamped into a step header, which is the tab stop, so its
+  tooltip opens for a pointer alone. Neither it nor the category dot is a
+  hidden icon inside a control, so `appOpenFlagTooltip` was not put to them
+  ([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md)).
 - **No native reader has read the new words.** The names of ADR 0199, the
   amount button's name with a signed figure in it, the legend's name and the
   twelve single-choice groups' names, beside ADR 0196's list; the undo
@@ -5016,6 +5139,48 @@ and opened at the window's corner
   scroll handling did not run and the header never left, which is no
   reading of the slide
   ([ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md)).
+- **An open flag's sentence can cover what stands above its control, and does
+  not follow a scroll of the page.** On the review card at 320 by 568 and text
+  size 1.3, in en, ja and tc, each sentence stood whole inside the window; the
+  date's covered part of the row's description and of its amount, the type's
+  part of the amount, and the currency's neither. The page scrolls inside
+  `.main-container`, which is not registered with the CDK, so by the code the
+  sentence stays where it opened while its control moves; no case scrolls
+  under one, and the browser's pane, out of view, did not scroll. The journey
+  is still owed in view. No arrival by keyboard was read in WebKit, where
+  whether `:focus-visible` matches after the three hand-offs is not known; the
+  specs place focus through the CDK's focus monitor and press no real Tab; and
+  the axe pass over an open sentence reads the control and not the sentence,
+  which is drawn in the overlay container
+  ([journey 223](e2e.md#223-a-doubted-readings-sentence-by-keyboard);
+  [ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md)).
+- **The form's type flag can still close its own sentence, at the bottom
+  edge.** The place below moves the edge it can cross from the top of the
+  form's scroll area to its foot. In one-off readings on the real template in
+  Karma, which no kept case repeats, with a scroll area 250px tall and one
+  photo queued above the toggle, a sentence below opened and closed itself in
+  six readings of six, where one above stayed open. By arithmetic that is a
+  window about 440 to 490px tall in English; no browser read it. An open
+  sentence stands over the amount field under the toggle. The form's amount
+  and date flags, which take focus themselves, still open above, and can meet
+  the top edge. One unit case holds the type flag's place, and not that its
+  sentence stays open there; the smoke case holds that the sentence opens, and
+  passes with either place
+  ([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md)).
+- **A long press on a flag was read on a simulator, not under a finger.** On
+  the card's type flag the sentence stood and the type was kept after a press
+  of 1.5 s and one of 0.8 s, and on the date's no picker opened. The currency
+  flag and the form's were not pressed there. On touch the sentence opens by a
+  long press on the icon itself and by nothing else: a press elsewhere is the
+  control's, and a tap leaves a focus with no indicator. No browser in the
+  lanes sends a click after a scripted touch, so the specs hold that the
+  lift's default is prevented, not that the control stays unpressed. The delay
+  is counted by the events' own clocks and not by MatTooltip's timer, so a
+  lift just past it, before that timer has fired, presses nothing and opens
+  nothing; and where MatTooltip takes no touch, on a platform the CDK reads as
+  neither iOS nor Android, a long press on a flag opens no sentence and
+  presses nothing
+  ([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md)).
 - **Real keys on a region that scrolls were read with the browser's pane
   out of view.** The cases focus the region by script or through the CDK's
   focus monitor and send keys of their own, which scroll nothing and move
