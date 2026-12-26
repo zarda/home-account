@@ -4,12 +4,15 @@ import assert from 'node:assert/strict';
 import {
   FALLBACK_FREE_LIMIT,
   FALLBACK_PREMIUM_LIMIT,
+  ProfileAtRecount,
   RC_FREE_TIER_RECEIPT_IMAGE_LIMIT,
   RC_PREMIUM_RECEIPT_IMAGE_LIMIT,
+  TIER_FIELD_PATH,
   TemplateParameters,
   TierLimits,
   limitForTier,
   limitsFromTemplate,
+  quotaAfterRecount,
   receiptOwnerOf,
   receiptPrefixFor,
 } from './receipt-quota';
@@ -148,4 +151,61 @@ void test('an unknown or absent tier gets the free limit', () => {
   for (const tier of [undefined, null, '', 'Premium', 'PREMIUM', 'gold', 1, true, {}]) {
     assert.equal(limitForTier(tier, limits), 200, String(tier));
   }
+});
+
+/** A profile as the recount reads it, and every field path it was asked for. */
+function profile(exists: boolean, tier?: unknown): { snapshot: ProfileAtRecount; read: string[] } {
+  const read: string[] = [];
+  return {
+    read,
+    snapshot: {
+      exists,
+      get: (fieldPath: string): unknown => {
+        read.push(fieldPath);
+        return fieldPath === TIER_FIELD_PATH ? tier : undefined;
+      },
+    },
+  };
+}
+
+void test("a profile is written its count against its tier's limit", () => {
+  const limits: TierLimits = { free: 200, premium: 0 };
+  assert.deepEqual(quotaAfterRecount(profile(true, 'free').snapshot, 3, limits), { count: 3, limit: 200 });
+  assert.deepEqual(quotaAfterRecount(profile(true).snapshot, 3, limits), { count: 3, limit: 200 });
+  assert.deepEqual(quotaAfterRecount(profile(true, 'premium').snapshot, 3, limits), { count: 3, limit: 0 });
+});
+
+void test('the tier is the one field read off a profile, whether or not it holds one', () => {
+  for (const tier of ['premium', 'free', undefined, null, '']) {
+    const stored = profile(true, tier);
+    quotaAfterRecount(stored.snapshot, 3, { free: 200, premium: 0 });
+    assert.deepEqual(stored.read, [TIER_FIELD_PATH], String(tier));
+  }
+});
+
+void test('an account with no profile is still counted while any object remains, at the free limit', () => {
+  const limits: TierLimits = { free: 200, premium: 0 };
+  assert.deepEqual(quotaAfterRecount(profile(false).snapshot, 1, limits), { count: 1, limit: 200 });
+  assert.deepEqual(quotaAfterRecount(profile(false).snapshot, 4500, limits), { count: 4500, limit: 200 });
+});
+
+void test("a missing profile's tier is never read", () => {
+  const missing = profile(false, 'premium');
+  assert.deepEqual(quotaAfterRecount(missing.snapshot, 2, { free: 200, premium: 0 }), { count: 2, limit: 200 });
+  assert.deepEqual(quotaAfterRecount(missing.snapshot, 0, { free: 200, premium: 0 }), null);
+  assert.deepEqual(missing.read, []);
+});
+
+void test('the free limit an account with no profile is held to follows the template', () => {
+  assert.deepEqual(quotaAfterRecount(profile(false).snapshot, 1, { free: 50, premium: 9 }), { count: 1, limit: 50 });
+});
+
+void test('no profile and nothing left removes the document', () => {
+  assert.equal(quotaAfterRecount(profile(false).snapshot, 0, { free: 200, premium: 0 }), null);
+});
+
+void test('a profile with nothing left keeps a document reading zero', () => {
+  const limits: TierLimits = { free: 200, premium: 0 };
+  assert.deepEqual(quotaAfterRecount(profile(true).snapshot, 0, limits), { count: 0, limit: 200 });
+  assert.deepEqual(quotaAfterRecount(profile(true, 'premium').snapshot, 0, limits), { count: 0, limit: 0 });
 });

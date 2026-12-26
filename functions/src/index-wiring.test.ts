@@ -5,6 +5,8 @@ import { deletedHousehold, deletedMember } from './household-ledger-cleanup-even
 import {
   onHouseholdDissolved,
   onHouseholdMemberDeleted,
+  onReceiptImageDeleted,
+  onReceiptImageFinalized,
   onTransactionDeleted,
   onTransactionUpdated,
 } from './index';
@@ -64,6 +66,32 @@ test('onTransactionDeleted fires on the delete of a transaction document, beside
   assert.deepEqual(endpoint.region, ['asia-east1']);
   assert.equal(endpoint.secretEnvironmentVariables, undefined);
 });
+
+/**
+ * The two recount triggers as they deploy. Each runs in the receipt bucket's
+ * own region, which Eventarc requires of a storage trigger, on that bucket
+ * alone, as one instance serving one event at a time, and is not retried: a
+ * recount that fails is corrected by the next object event.
+ */
+const RECEIPT_BUCKET = 'home-accounter.firebasestorage.app';
+
+for (const [name, recount, eventType] of [
+  ['onReceiptImageFinalized', onReceiptImageFinalized, 'google.cloud.storage.object.v1.finalized'],
+  ['onReceiptImageDeleted', onReceiptImageDeleted, 'google.cloud.storage.object.v1.deleted'],
+] as const) {
+  test(`${name} fires on its own object event in the receipt bucket, in the bucket's region, one event at a time, and is not retried`, () => {
+    const endpoint = recount.__endpoint;
+    const trigger = endpoint.eventTrigger;
+    assert.ok(trigger);
+    assert.equal(trigger.eventType, eventType);
+    assert.deepEqual(trigger.eventFilters, { bucket: RECEIPT_BUCKET });
+    assert.equal(trigger.retry, false);
+    assert.deepEqual(endpoint.region, ['us-west1']);
+    assert.equal(endpoint.concurrency, 1);
+    assert.equal(endpoint.maxInstances, 1);
+    assert.equal(endpoint.secretEnvironmentVariables, undefined);
+  });
+}
 
 /** The event each trigger's handler receives, as the SDK types it from the document path. */
 type MemberTriggerEvent = Parameters<typeof onHouseholdMemberDeleted.run>[0];

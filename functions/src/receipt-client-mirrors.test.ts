@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { receiptObjectPath, slotOfObject } from './receipt-reconcile-handler';
-import { receiptPrefixFor } from './receipt-quota';
+import { TIER_FIELD_PATH, receiptPrefixFor } from './receipt-quota';
 
 /**
  * The app names a transaction's receipt objects in its StorageService, and the
@@ -57,4 +57,37 @@ void test("the objects the receipt triggers delete are the ones the app's Storag
       );
     }
   }
+});
+
+/**
+ * The rules every client write of a profile passes through, read as source
+ * text for the reason the app's naming is: they cannot be imported from here.
+ */
+const FIRESTORE_RULES = resolve(__dirname, '..', '..', 'firestore.rules');
+
+/** One rules function, from its header to its closing brace. */
+function rulesFunction(source: string, name: string): string {
+  const match = new RegExp(`\\n    function ${name}\\(\\) \\{\\n[\\s\\S]*?\\n    \\}\\n`).exec(source);
+  assert.ok(match, `firestore.rules declares ${name}()`);
+  return match[0];
+}
+
+void test("the field the recount reads an account's tier from is one no client may write", () => {
+  const rules = readFileSync(FIRESTORE_RULES, 'utf8');
+  const [field] = TIER_FIELD_PATH.split('.');
+
+  assert.equal(TIER_FIELD_PATH, 'subscription.tier');
+  assert.ok(
+    rulesFunction(rules, 'userCreateValid').includes(`&& !('${field}' in d)\n`),
+    `a profile is created without ${field}`
+  );
+  assert.ok(
+    rulesFunction(rules, 'userUpdateValid').includes(`&& !touched('${field}')\n`),
+    `an update of a profile leaves ${field} untouched`
+  );
+  assert.match(
+    rules,
+    /\n {4}match \/users\/\{userId\} \{\n(?: {6}\/\/[^\n]*\n)* {6}allow read: if isOwner\(userId\);\n {6}allow create: if isOwner\(userId\) && userCreateValid\(\);\n {6}allow update: if isOwner\(userId\) && userUpdateValid\(\);\n/,
+    'a profile is created and updated only through those two functions'
+  );
 });
