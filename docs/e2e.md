@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 225.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 226.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -123,7 +123,9 @@ others in turn, after which the seeds are run again; and, for journeys
 read by the wizard and reviews handed to it, none imported, shared-file
 rows written to the origin's stash and taken by the wizard, scans
 answered from the page in a form closed unsaved, and the language and
-the text size switched and put back.
+the text size switched and put back; and, for journey 226, the account's
+tier asked for with the account's own token and refused, then written
+past the rules and removed, and two preferences switched and removed.
 None of them
 calls a function but journey 130, whose second half starts the functions
 emulator for the two receipt triggers it drives; and only 82, 89, 101, 103,
@@ -801,7 +803,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 225 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 226 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -901,7 +903,11 @@ the language and the text size and puts them back. Journey 224 writes
 one row a load to the origin's share stash, which the wizard takes into
 its upload area and never imports. Journey 225 queues six receipts and
 drains them into six rows, with the receipt photos the account's limit
-lets through, and switches the language and puts it back.
+lets through, and switches the language and puts it back. Journey 226
+writes the account's last sign-in time once with the account's own token,
+from outside the app's own code, asks for the tier four times the same
+way and is refused each time, writes the tier past the rules, saves the
+usage choice and the weekly recap, and removes the tier and both choices.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -1667,6 +1673,17 @@ and 225 were first read there. It met one defect that needed a change to
 the app, the add form's type flag opening its sentence where the form's
 scroll area clips it, which is fixed and under
 [journey 223](#223-a-doubted-readings-sentence-by-keyboard).
+
+Journey 226 runs in the same kind of session, on both seeds, as Alex
+alone, and calls no function. It reads
+[ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md):
+an account that asks for the premium tier itself is refused, and one the
+operator marked still saves. The change it reads is in `firestore.rules`
+and not in the bundle, so what tells its tree from an older one is the
+checkout the Firestore emulator was started from
+([Pre-flight](#pre-flight), check 4) and the refusal of its own step 2.
+It rests on the audit seed's 198 receipt photos for the line it reads on
+`/data`.
 
 Journey 203 rests on the seed's invite to *Trip fund* for its step 8 and
 spends it, so a second run of that step follows a second run of the
@@ -2922,7 +2939,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 225 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 226 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -3012,6 +3029,16 @@ trigger on an empty mail host (check 2).
    Wait for the log to say every emulator is ready. For a run that calls no
    function (above), the same command with `--only auth,firestore,storage`.
 
+   The Firestore and Storage emulators serve the rules files of the checkout
+   they were started from, and check 5 reads only the app server's. Where a
+   journey reads a rule, journey 226 for one, read the emulators' own
+   working directory the same way: the process listening on 8080, and the
+   one on 9199.
+
+   ```bash
+   lsof -a -p $(lsof -nP -iTCP:8080 -sTCP:LISTEN -t | head -1) -d cwd
+   ```
+
 5. **The app is served from the checkout under test.** `npm run
    start:emulators`, which serves on port 4300 — in a second terminal, or as a
    background job like the emulators — then check 1 above:
@@ -3044,7 +3071,7 @@ trigger on an empty mail host (check 2).
    emulator tokens. [The harness README](ui-audit/tools/README.md) lists
    what it seeds.
 
-   For journeys 125 to 132, 158 to 186 and 197 to 225, and for D3, the audit's seed
+   For journeys 125 to 132, 158 to 186 and 197 to 226, and for D3, the audit's seed
    follows, with the same file:
 
    ```bash
@@ -3451,7 +3478,8 @@ they put back; 111 and 112 read nothing there. Journey 123 reads back the
 rows it deletes and one row's receipt addresses, lists the Storage
 emulator's objects with the same owner token, and, in a run without
 journeys 92 and 95, writes a stored answer as journey 92 does; 121, 122 and
-124 read nothing there.
+124 read nothing there. Journey 215 writes the account's tier there and
+removes it with a stored choice, and 226 does the same with two.
 The seeded households are `chen-home` and `trip-fund`; one made in a journey
 is listed under its owner's index, `users/<uid>/households`. A copy's id is
 `<author-uid>_<row-id>`, and the seeded rows this month are `tx-hh-1` onwards
@@ -3880,6 +3908,7 @@ here. Both are gitignored.
 | 223 | A doubted reading's sentence, by keyboard (emulators; the hand-off, the offer and the form's scan diagnostic-grade) | A hidden flag's sentence opened by real keys on the review's date, currency and type buttons and on the form's checked segment, closed by Escape with focus kept, and open after three scripted arrivals; its box at 320 by 568 and text size 1.3 in three languages; the form's sentence standing inside its scroll area | in-pane only |
 | 224 | A lost share says so (emulators; the stash row diagnostic-grade) | A cold load of the share worker's lost-share address beside an earlier share, five times: the notice said once, the share listed, both flags off the address; a load after it saying nothing | in-pane only |
 | 225 | The drained refund's notice (emulators; the provider, the queueing, the `online` event and the quota diagnostic-grade) | One info notice that says a queued refund landed and asks about its type, in three languages, up for every sentence it holds; a purchase's notice saying only that it landed; the rows stored with no grade | in-pane only |
+| 226 | An account that asks for premium is refused (emulators; the account's request and the operator's mark diagnostic-grade) | The free plan's switch and receipt line unchanged after the account's own write of its tier is refused; the same pages after the operator's write, with two saves that land and leave the tier as it was | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -24813,8 +24842,11 @@ the served catalogs on one page are the journey's.
 statistics* stayed where the press had put it when its save failed; now
 it goes back to the stored choice. The seeded account is on the free
 tier, whose switch is disabled, so the profile's `subscription.tier` is
-written `premium` through the emulator's REST and the page reloaded: the
-open page did not follow the write without one. The refused save is the
+written `premium` through the emulator's REST, with the owner token, and
+the page reloaded: the open page did not follow the write without one.
+The account's own token is refused that write
+([journey 226](#226-an-account-that-asks-for-premium-is-refused)). The
+refused save is the
 account's `updateUserPreferences` replaced in the page by one that
 rejects the first call carrying `enableUsageAnalytics`.
 
@@ -24831,8 +24863,8 @@ rejects the first call carrying `enableUsageAnalytics`.
 4. **A save that lands.** Click it again. **Pass:** the switch is on, by
    `aria-checked` and in the picture; the stored value is `true`; no
    notice.
-5. **Put back.** Remove the tier and the stored choice by REST. **Pass:**
-   both read null.
+5. **Put back.** Remove the tier and the stored choice by REST, with the
+   owner token. **Pass:** both read null.
 
 The run of 2026-12-25, on the tree at `5d388b7f`, read the five steps as
 written, with the venue of journey 213: the window reported off screen,
@@ -25958,6 +25990,117 @@ holds, on the emulators, a drained refund's one notice saying it landed
 and asking about its type, the row stored as income with no grades. The
 served catalogs' sentences through the app's real queue, processor and
 snackbar on one page, in three languages, are the journey's.
+
+### 226. An account that asks for premium is refused
+
+**Emulators**, as Alex in English on `/settings` and `/data`, at the
+pane's own size, 1211 by 908 in the screenshot's frame; the account's own
+request in step 2 and the operator's mark in step 3 are
+**diagnostic-grade**
+([ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md),
+[receipt-quota.md](receipt-quota.md#how-the-limit-is-resolved),
+[analytics.md](analytics.md#consent)). An account could write
+`subscription.tier` on its own profile, which unlocks the usage switch
+and, through the quota's recount, lifts the receipt limit. Now the rules
+refuse it, and the tier is the operator's to write. The app has no
+control that asks for a tier, so the request is a client's other than
+the app: REST writes to the Firestore emulator, made from the page with
+the session's own token, which the same script reads from the stored
+session record and hands on to nothing else. The operator's mark is the
+owner token's write of
+[journey 215](#215-the-usage-switch-after-a-failed-save). The change is
+in `firestore.rules`, so the emulators must have been started from the
+tree under test ([Pre-flight](#pre-flight), check 4).
+
+1. **The free plan.** **Pass:** on `/settings`, *Share anonymous usage
+   statistics* is on and disabled, over *Included in the free plan and
+   always on. Premium accounts can turn it off.*; on `/data` the line
+   reads *198 of 200 receipt images used*.
+2. **The account asks for itself.** With its own token, write
+   `lastLoginAt`, a field the app writes at every start, and then
+   `subscription.tier` as `premium`. **Pass:** the first answers 200,
+   which says the token and the path are good, since a wrong account or
+   a lapsed token is refused with the same 403; the second answers 403;
+   the profile, read with the owner token, holds no `subscription` and
+   the control's time; and after a reload both pages read as step 1.
+   Asked for as the whole field, beside `lastLoginAt` in one write, and
+   as `free`, it is refused each time.
+3. **The operator marks it.** Write the tier with the owner token and
+   reload. **Pass:** the switch is enabled and off, no choice being
+   stored, and that sentence is gone; `/data` reads *198 receipt images
+   stored (unlimited)*; and the session is on the stored profile and not
+   the fallback one, so the start's own `lastLoginAt` write passed over
+   a profile that carries a tier.
+4. **Saves still land.** Click the switch, then *Show the weekly recap*.
+   **Pass:** each is on, by its `aria-checked`, with no notice; the
+   stored profile holds `enableUsageAnalytics` and `enableWeeklyRecap`
+   `true`, and the tier as the operator wrote it.
+5. **Put back.** Remove the tier and both choices with the owner token
+   and reload. **Pass:** all three read null, and both pages read as
+   step 1.
+
+The other half of ADR 0291, the count kept for an account with no
+profile, has no step. The recount is bound to the production bucket and
+never runs on the emulators
+([emulator-blind-spots.md](emulator-blind-spots.md#the-receipt-triggers-the-smoke-run-never-starts-557)),
+so the quota document here is the audit seed's, 198 of 200, and it does
+not move.
+
+The run of 2026-12-27, on the tree at `d7dc8bed`, read the five steps as
+written: the window reported off screen, so not read in view, and what is
+read is the DOM, the model, the emulator's own answers and the stored
+profile through the owner token. The frame probe read 1 after each press.
+At step 1 the switch read `aria-checked="true"` and disabled over the
+sentence, and `/data` read *198 of 200 receipt images used*. At step 2 the
+control answered 200 and the tier 403 `PERMISSION_DENIED` four times: by
+its dotted path, as the whole field, beside `lastLoginAt` in one write,
+and as `free`; the owner's read held no `subscription` and the control's
+time, and both pages read as step 1 after a reload. At step 3 the owner's
+write answered 200 and, after the reload, the switch was enabled and off
+with the sentence gone, `/data` read *198 receipt images stored
+(unlimited)*, and `profileDegraded` read `false`. At step 4 a real click
+on each switch left it at `aria-checked="true"` with no notice, and the
+stored profile held both choices `true` beside `{ tier: 'premium' }`. At
+step 5 the removal answered 200, all three read null, and both pages read
+as step 1. The console held four errors, the four refusals of step 2.
+
+A second reading the same day, on the tree at `4babe196`, whose rules and
+app are the first's, read all five steps again with the same answers. The
+bundle's 187 scripts named the demo project and none named the production
+one; the frame probe read 26 right after the load and 1 after the
+presses; the token read from the stored session record named Alex's own
+uid, with 2,392 s left; and two screenshots drew: the switch on with the
+tier marked, and on and disabled over the sentence with it removed. The
+session record was in the origin's `localStorage`, where the SDK had moved
+it out of IndexedDB, so that is where the script of step 2 has to look.
+Neither reading found anything to fix. Not in view. The commits after that
+tree change the functions workspace, the docs and the version number, none
+of which the journey loads.
+
+Not read: a phone's width; Japanese and Traditional Chinese; the app's
+first sign-in, which creates the profile; the same request through the
+Firebase SDK, which the rules suite makes; and the journey in view,
+which is owed and would add the switch's thumb as it moves.
+
+**What stays in the specs, and why.** `firestore-rules.smoke.spec.ts`,
+under *the account tier*, holds on the emulators the doors the rules
+shut: a profile created with a tier, premium or free; a tier set whole,
+by its dotted path, in a merge beside a preference and beside the
+`lastLoginAt` touch; the field written as null, on an update and on a
+create; a tier written by a transform; one commit that deletes the
+profile and creates it again with a tier; and, over a tier the operator
+set, a change, a removal and a whole-profile overwrite that drops it. It
+holds what stays open as well: the app's own writes on a profile that
+carries a tier, the removal of a pointer left from before among them, a
+whole profile written back with its tier unchanged, a profile whose tier
+is stored as something other than a map, and the delete of a profile
+that carries one. `auth.service.spec.ts` holds the keys of the profile
+the app builds at a first sign-in, and the functions tests the recount's
+decision, both of its triggers run against stand-ins, and the field it
+reads (`receipt-quota.test.ts`, `index-recount.test.ts`,
+`receipt-client-mirrors.test.ts`). The pages
+turning from the free plan's words to the premium ones over a reload,
+with real saves between and the tier left as it was, are the journey's.
 
 ## Device journeys
 
