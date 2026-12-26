@@ -550,6 +550,15 @@ describe('OpenFlagTooltipDirective', () => {
         expect(elsewhere.defaultPrevented).toBeFalse();
       });
 
+      it('does not carry a press that began elsewhere in the control over to a lift on the flag', () => {
+        create();
+
+        touch(words(), 'touchstart', 1000);
+        const onFlag = touch(flagIcon(), 'touchend', 1000 + 3 * LONG_PRESS);
+
+        expect(onFlag.defaultPrevented).toBeFalse();
+      });
+
       it('prevents nothing on a control that holds no flag, a long press on its plain glyph included', () => {
         create();
         fixture.componentInstance.flagged.set(false);
