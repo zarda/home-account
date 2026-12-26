@@ -362,6 +362,14 @@ page is put at its top again once it has rendered, and the drawer's first
 focus is the current page's link. That record says what each device
 reading found, and that F39's cause was not read.*
 
+*F41 was filed as #604 and is answered, not fixed, in the work of
+[0287](0287-what-the-device-reads-from-the-japanese-receipt.md):
+the text the device recognised and the lane that structured it were read on
+the simulator. The price column comes back apart from its labels with a middle
+dot for each of its yen signs, the regex lane structured every scan, and the
+parser reads the tendered cash from that text. No rule landed, and #604 stays
+open.*
+
 ### Consent for the walk and the journeys was asked once
 
 Before the walk the owner was asked once for what a run would otherwise ask
