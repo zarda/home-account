@@ -2051,11 +2051,18 @@ describe('firestore.rules (emulator smoke test)', () => {
       });
 
       it('rejects one commit that deletes the profile and creates it again with a tier', async () => {
-        const batch = writeBatch(firestore);
-        batch.delete(ref());
-        batch.set(ref(), { ...profile(), subscription: { tier: 'premium' } });
+        const deletedAndCreatedAgain = (created: ReturnType<typeof profile> & { subscription?: { tier: string } }) => {
+          const batch = writeBatch(firestore);
+          batch.delete(ref());
+          batch.set(ref(), created);
+          return batch.commit();
+        };
 
-        await expectDenied(batch.commit(), 'delete and create with a tier in one commit');
+        await expectAllowed(deletedAndCreatedAgain(profile()), 'delete and create in one commit, with no tier');
+        await expectDenied(
+          deletedAndCreatedAgain({ ...profile(), subscription: { tier: 'premium' } }),
+          'delete and create with a tier in one commit'
+        );
         expect(await storedSubscription()).toBeUndefined();
       });
 
@@ -2128,7 +2135,7 @@ describe('firestore.rules (emulator smoke test)', () => {
         expect(await storedSubscription()).toEqual(PREMIUM);
       });
 
-      it("accepts the app's own writes on a profile whose tier is stored as something other than a map", async () => {
+      it("accepts the app's own writes on a profile whose subscription is stored as something other than a map", async () => {
         await patchFieldsAsOwner(`users/${uid}`, { subscription: stringField('premium') });
 
         await expectAllowed(updateDoc(ref(), { lastLoginAt: Timestamp.now() }), 'lastLoginAt touch');
