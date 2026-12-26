@@ -827,6 +827,11 @@ build went otherwise:
   income on `other_income`, but nobody sees its flag, the grade never reaches
   a document, and the drain writes no success record, so its flags reach
   neither Import History nor `receipt_confirm`.
+  *Narrowed by
+  [0290](0290-the-drains-notice-asks-about-a-type-its-reader-doubted.md):
+  the receipt's notice now asks about a type the reader doubted on a row that
+  landed. It still writes unreviewed, with no grade, no success record and no
+  event.*
 - **A failed read-back sends no event.** The wizard reports from the record it
   read back; a confirm whose rows landed and whose read-back failed reports
   nothing.
