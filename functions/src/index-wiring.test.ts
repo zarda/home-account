@@ -67,18 +67,22 @@ test('onTransactionDeleted fires on the delete of a transaction document, beside
   assert.equal(endpoint.secretEnvironmentVariables, undefined);
 });
 
-/**
- * The two recount triggers as they deploy. Each runs in the receipt bucket's
- * own region, which Eventarc requires of a storage trigger, on that bucket
- * alone, as one instance serving one event at a time, and is not retried: a
- * recount that fails is corrected by the next object event.
- */
+/** The one bucket the app keeps receipt images in, and so the one both recount triggers are bound to. */
 const RECEIPT_BUCKET = 'home-accounter.firebasestorage.app';
 
-for (const [name, recount, eventType] of [
+/**
+ * The two recount triggers as they deploy, each beside the object event it
+ * fires on. Each runs in the receipt bucket's own region, which Eventarc
+ * requires of a storage trigger, on that bucket alone, as one instance
+ * serving one event at a time, and is not retried: a recount that fails is
+ * corrected by the next object event.
+ */
+const RECOUNT_TRIGGERS = [
   ['onReceiptImageFinalized', onReceiptImageFinalized, 'google.cloud.storage.object.v1.finalized'],
   ['onReceiptImageDeleted', onReceiptImageDeleted, 'google.cloud.storage.object.v1.deleted'],
-] as const) {
+] as const;
+
+for (const [name, recount, eventType] of RECOUNT_TRIGGERS) {
   test(`${name} fires on its own object event in the receipt bucket, in the bucket's region, one event at a time, and is not retried`, () => {
     const endpoint = recount.__endpoint;
     const trigger = endpoint.eventTrigger;

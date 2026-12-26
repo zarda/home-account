@@ -65,118 +65,214 @@ void test("the objects the receipt triggers delete are the ones the app's Storag
  */
 const FIRESTORE_RULES = resolve(__dirname, '..', '..', 'firestore.rules');
 
-/** One rules function, from its header to its closing brace. */
-function rulesFunction(source: string, name: string): string {
-  const match = new RegExp(`\\n    function ${name}\\(\\) \\{\\n[\\s\\S]*?\\n    \\}\\n`).exec(source);
-  assert.ok(match, `firestore.rules declares ${name}()`);
-  return match[0];
+/** Where the string opened at `at` closes; `at` itself where none opens there. */
+function stringEnd(source: string, at: number): number {
+  const quote = source[at];
+  if (quote !== "'" && quote !== '"') return at;
+  let end = at + 1;
+  while (end < source.length && source[end] !== quote) end += source[end] === '\\' ? 2 : 1;
+  return end;
 }
 
 /**
- * Rules source with its comments taken out, so that a clause switched off by
- * one is not read as standing. A quoted string is left as it is.
+ * Rules source with its comments taken out, line and block alike, so that a
+ * clause switched off by one is not read as standing. A string is left as it
+ * is, an apostrophe or two slashes inside it included.
  */
 function withoutComments(source: string): string {
   let code = '';
-  let quote: string | null = null;
   for (let at = 0; at < source.length; at++) {
-    const character = source[at];
-    if (quote) {
-      code += character;
-      if (character === quote) quote = null;
-    } else if (character === "'" || character === '"') {
-      quote = character;
-      code += character;
+    const end = stringEnd(source, at);
+    if (end !== at) {
+      code += source.slice(at, end + 1);
+      at = end;
     } else if (source.startsWith('//', at)) {
       const lineEnd = source.indexOf('\n', at);
       at = (lineEnd === -1 ? source.length : lineEnd) - 1;
+    } else if (source.startsWith('/*', at)) {
+      const close = source.indexOf('*/', at + 2);
+      at = (close === -1 ? source.length : close + 2) - 1;
     } else {
-      code += character;
+      code += source[at];
     }
   }
   return code;
 }
 
-/** The expression a rules function returns. */
-function returned(rulesFunctionSource: string): string {
-  const match = /\breturn\s([\s\S]*);\s*\}\s*$/.exec(withoutComments(rulesFunctionSource));
+/** Where the bracket opened at `open` closes, whatever kind it is and whatever a string between holds. */
+function closing(source: string, open: number): number {
+  let depth = 0;
+  for (let at = open; at < source.length; at++) {
+    at = stringEnd(source, at);
+    if ('([{'.includes(source[at])) depth++;
+    else if (')]}'.includes(source[at]) && --depth === 0) return at;
+  }
+  return assert.fail('a bracket in firestore.rules never closes');
+}
+
+/** Source on one line, each run of white space one space. */
+const oneLine = (source: string): string => source.replace(/\s+/g, ' ').trim();
+
+/**
+ * The body of the one rules function of that name. A second declaration, in
+ * whatever block, would answer for some rule in place of the first, so there
+ * must be one.
+ */
+function rulesFunction(rules: string, name: string): string {
+  const headers = [...rules.matchAll(new RegExp(`\\bfunction\\s+${name}\\s*\\(`, 'g'))];
+  assert.equal(headers.length, 1, `firestore.rules declares ${name}() once`);
+  const open = rules.indexOf('{', headers[0].index);
+  return rules.slice(open + 1, closing(rules, open));
+}
+
+/** The expression a rules function returns, whatever it binds first. */
+function returned(body: string): string {
+  const match = /\breturn\s([\s\S]*);\s*$/.exec(body);
   assert.ok(match, 'the rules function ends in one return');
   return match[1];
 }
 
 /**
  * The terms an expression joins with && outside every bracket, each on one
- * line. An || out there would let the whole pass without one of them, so it
- * fails here rather than be read as a term.
+ * line, in single quotes and out of any brackets that wrap the whole of it.
+ * An || or a ?: out there would let the whole pass without one of them, so
+ * either fails here rather than be read as part of a term.
  */
 function conjuncts(expression: string): string[] {
   const terms: string[] = [];
-  let term = '';
+  let from = 0;
   let depth = 0;
-  let quote: string | null = null;
   for (let at = 0; at < expression.length; at++) {
+    at = stringEnd(expression, at);
     const character = expression[at];
-    if (quote) {
-      if (character === quote) quote = null;
-    } else if (character === "'" || character === '"') {
-      quote = character;
-    } else if ('([{'.includes(character)) {
+    if ('([{'.includes(character)) {
       depth++;
     } else if (')]}'.includes(character)) {
       depth--;
-    } else if (depth === 0 && expression.startsWith('||', at)) {
-      assert.fail(`an || outside every bracket lets the rest pass unmet: ${expression}`);
+    } else if (depth === 0 && (character === '?' || expression.startsWith('||', at))) {
+      assert.fail(`an || or a ?: outside every bracket lets the rest pass unmet: ${oneLine(expression)}`);
     } else if (depth === 0 && expression.startsWith('&&', at)) {
-      terms.push(term);
-      term = '';
+      terms.push(expression.slice(from, at));
+      from = at + 2;
       at++;
-      continue;
     }
-    term += character;
   }
-  return [...terms, term].map(each => each.replace(/\s+/g, ' ').trim());
+  return [...terms, expression.slice(from)].map(term => {
+    let plain = oneLine(term);
+    while (plain.startsWith('(') && closing(plain, 0) === plain.length - 1) plain = plain.slice(1, -1).trim();
+    return plain.replace(/"/g, "'");
+  });
+}
+
+/** One match block of the rules. */
+interface MatchBlock {
+  /** Its path under the documents root, a segment an entry, the blocks around it included. */
+  path: string[];
+  /** Its own allow statements, each on one line. A nested block's are that block's. */
+  allows: string[];
+}
+
+/** The segments every rule's path starts with. */
+const DOCUMENTS_ROOT = ['databases', '{database}', 'documents'];
+
+/**
+ * A block's own allow statements: what is left of its body once every
+ * bracketed stretch inside it, a nested block or a function, is taken out.
+ */
+function ownAllows(body: string): string[] {
+  let own = '';
+  for (let at = 0; at < body.length; at++) {
+    const end = stringEnd(body, at);
+    if (end !== at) {
+      own += body.slice(at, end + 1);
+      at = end;
+    } else if (body[at] === '{') {
+      at = closing(body, at);
+    } else {
+      own += body[at];
+    }
+  }
+  return (own.match(/\ballow\b[^;]*;/g) ?? []).map(oneLine);
+}
+
+/** Every match block under the documents root, however it is indented or nested. */
+function matchBlocks(rules: string): MatchBlock[] {
+  const blocks = [...rules.matchAll(/\bmatch\s+((?:\/(?:\{[^{}]+\}|[^\s/{}]+))+)\s*\{/g)].map(header => {
+    const open = header.index + header[0].length - 1;
+    const close = closing(rules, open);
+    return {
+      open,
+      close,
+      segments: header[1].split('/').filter(Boolean),
+      allows: ownAllows(rules.slice(open + 1, close)),
+    };
+  });
+  assert.deepEqual(blocks[0]?.segments, DOCUMENTS_ROOT, 'firestore.rules opens on the documents root');
+
+  return blocks.map(block => ({
+    path: blocks
+      .filter(around => around.open <= block.open && block.close <= around.close)
+      .flatMap(around => around.segments)
+      .slice(DOCUMENTS_ROOT.length),
+    allows: block.allows,
+  }));
 }
 
 /**
- * Every allow of the profile's own match block, in order, comments apart. A
- * nested block's allows sit a level deeper and are not the profile's. A second
- * block matching a profile would grant beside this one, so there must be one.
+ * Whether a block at that path can match a profile, users/<any id>. A plain
+ * wildcard takes one segment. A recursive one takes whatever is left over,
+ * none included, which is version 2 of the rules language; the first line of
+ * firestore.rules is held to it below. `matched` is how much of the profile's
+ * two segments the path before this one has taken.
  */
-function profileAllows(source: string): string[] {
-  assert.equal(
-    (source.match(/\n {4}match \/users\/\{\w+\} \{\n/g) ?? []).length,
-    1,
-    'firestore.rules matches a profile in one block'
-  );
-  const block = /\n {4}match \/users\/\{userId\} \{\n([\s\S]*?)\n {4}\}\n/.exec(source);
-  assert.ok(block, "firestore.rules holds the profile's match block");
-  return withoutComments(block[1])
-    .split('\n')
-    .filter(line => /^ {6}allow\b/.test(line))
-    .map(line => line.trim());
+function reachesAProfile(path: string[], matched = 0): boolean {
+  if (path.length === 0) return matched === 2;
+  const [segment, ...rest] = path;
+  if (segment.includes('=**')) {
+    return [0, 1, 2].some(taken => matched + taken <= 2 && reachesAProfile(rest, matched + taken));
+  }
+  if (matched === 2) return false;
+  const fits = matched === 1 || segment.startsWith('{') || segment === 'users';
+  return fits && reachesAProfile(rest, matched + 1);
 }
 
 void test("the field the recount reads an account's tier from is one no client may write", () => {
-  const rules = readFileSync(FIRESTORE_RULES, 'utf8');
+  const rules = withoutComments(readFileSync(FIRESTORE_RULES, 'utf8').replace(/\r\n/g, '\n'));
   const [field] = TIER_FIELD_PATH.split('.');
+  const create = rulesFunction(rules, 'userCreateValid');
 
   assert.equal(TIER_FIELD_PATH, 'subscription.tier');
-  assert.ok(
-    conjuncts(returned(rulesFunction(rules, 'userCreateValid'))).includes(`!('${field}' in d)`),
-    `a profile is created without ${field}`
+  assert.match(rules, /^\s*rules_version = '2';/, 'the rules are read as version 2');
+  assert.equal(
+    oneLine(returned(rulesFunction(rules, 'touched'))),
+    'request.resource.data.diff(resource.data).affectedKeys().hasAny([field])',
+    'touched() asks whether the write adds, changes or removes the field'
   );
+  assert.equal(
+    oneLine(create.slice(0, create.search(/\breturn\s/))),
+    'let d = request.resource.data;',
+    'a create is judged on the document it would write'
+  );
+  assert.ok(conjuncts(returned(create)).includes(`!('${field}' in d)`), `a profile is created without ${field}`);
   assert.ok(
     conjuncts(returned(rulesFunction(rules, 'userUpdateValid'))).includes(`!touched('${field}')`),
     `an update of a profile leaves ${field} untouched`
   );
   assert.deepEqual(
-    profileAllows(rules),
+    matchBlocks(rules).filter(
+      block => reachesAProfile(block.path) && block.allows.some(allow => !/: if false;$/.test(allow))
+    ),
     [
-      'allow read: if isOwner(userId);',
-      'allow create: if isOwner(userId) && userCreateValid();',
-      'allow update: if isOwner(userId) && userUpdateValid();',
-      'allow delete: if isOwner(userId);',
+      {
+        path: ['users', '{userId}'],
+        allows: [
+          'allow read: if isOwner(userId);',
+          'allow create: if isOwner(userId) && userCreateValid();',
+          'allow update: if isOwner(userId) && userUpdateValid();',
+          'allow delete: if isOwner(userId);',
+        ],
+      },
     ],
-    'a profile is created and updated only through those two functions'
+    'one block alone can match a profile and grant, and its create and update go through those two functions'
   );
 });

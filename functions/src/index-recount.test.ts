@@ -54,7 +54,8 @@ let now = Date.UTC(2026, 11, 27);
  * functions logger, for one case, and return every call made of them, in
  * order. The bucket lists what sits under the prefix it is asked for, as the
  * storage client does; the database answers the profile's own path and no
- * other; a write is recorded whole, with the option it was given.
+ * other; a write is recorded whole, with the option it was given, and a log
+ * line with the error and the context handed to it.
  */
 function standIns(world: World): Call[] {
   const calls: Call[] = [];
@@ -105,11 +106,11 @@ function standIns(world: World): Call[] {
       },
     }),
   })) as unknown as typeof adminFirestore.getFirestore);
-  mock.method(functionsLogger, 'warn', (message: unknown) => {
-    calls.push(['warn', message]);
+  mock.method(functionsLogger, 'warn', (message: unknown, error: unknown) => {
+    calls.push(['warn', message, error]);
   });
-  mock.method(functionsLogger, 'error', (message: unknown) => {
-    calls.push(['error', message]);
+  mock.method(functionsLogger, 'error', (message: unknown, error: unknown, context: unknown) => {
+    calls.push(['error', message, error, context]);
   });
 
   return calls;
@@ -199,13 +200,13 @@ for (const [name, trigger] of [
   });
 }
 
-test('one read of the template serves five minutes of recounts, from either trigger, and the next reads it again', async () => {
+test('one read of the template serves an instance five minutes of recounts, and the next reads it again', async () => {
   const calls = standIns({ objects: [`${PREFIX}a`], profile: {} });
   const templateReads = () => calls.filter(([op]) => op === 'template').length;
 
   await onReceiptImageFinalized.run(objectEvent(`${PREFIX}a`));
   now += FIVE_MINUTES_MS - 1;
-  await onReceiptImageDeleted.run(objectEvent(`${PREFIX}a`));
+  await onReceiptImageFinalized.run(objectEvent(`${PREFIX}a`));
   assert.equal(templateReads(), 1);
 
   now += 1;
@@ -213,20 +214,19 @@ test('one read of the template serves five minutes of recounts, from either trig
   assert.equal(templateReads(), 2);
 });
 
-test('a template that cannot be read is warned of once, and the recount writes against the built-in limits', async () => {
-  const calls = standIns({
-    objects: [`${PREFIX}a`],
-    profile: {},
-    templateRefusal: new Error('no template published'),
-  });
+test('a template that cannot be read is warned of once, with its error, and the recount writes against the built-in limits', async () => {
+  const refusal = new Error('no template published');
+  const calls = standIns({ objects: [`${PREFIX}a`], profile: {}, templateRefusal: refusal });
 
   await onReceiptImageFinalized.run(objectEvent(`${PREFIX}a`));
-  await onReceiptImageDeleted.run(objectEvent(`${PREFIX}a`));
+  await onReceiptImageFinalized.run(objectEvent(`${PREFIX}a`));
 
-  assert.deepEqual(
-    calls.filter(([op]) => op === 'template' || op === 'warn'),
-    [['template'], ['warn', 'remote config template unavailable, using fallback limits']]
-  );
+  const said = calls.filter(([op]) => op === 'template' || op === 'warn');
+  assert.deepEqual(said, [
+    ['template'],
+    ['warn', 'remote config template unavailable, using fallback limits', refusal],
+  ]);
+  assert.equal(said[1][2], refusal);
   assert.deepEqual(calls.at(-1), [
     'set',
     QUOTA,
@@ -235,20 +235,16 @@ test('a template that cannot be read is warned of once, and the recount writes a
   ]);
 });
 
-test('a recount whose listing fails says so in the log, writes nothing and does not throw', async () => {
-  const calls = standIns({
-    objects: [`${PREFIX}a`],
-    profile: {},
-    listingRefusal: new Error('the listing timed out'),
-  });
+test('a recount whose listing fails logs the error with the account and the object, writes nothing and does not throw', async () => {
+  const refusal = new Error('the listing timed out');
+  const calls = standIns({ objects: [`${PREFIX}a`], profile: {}, listingRefusal: refusal });
 
   await onReceiptImageFinalized.run(objectEvent(`${PREFIX}a`));
 
-  assert.deepEqual(
-    calls.filter(([op]) => op !== 'template'),
-    [
-      ['list', BUCKET, { prefix: PREFIX }],
-      ['error', 'receipt quota recount failed'],
-    ]
-  );
+  const after = calls.filter(([op]) => op !== 'template');
+  assert.deepEqual(after, [
+    ['list', BUCKET, { prefix: PREFIX }],
+    ['error', 'receipt quota recount failed', refusal, { userId: UID, objectName: `${PREFIX}a` }],
+  ]);
+  assert.equal(after[1][2], refusal);
 });
