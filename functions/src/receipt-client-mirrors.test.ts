@@ -72,22 +72,111 @@ function rulesFunction(source: string, name: string): string {
   return match[0];
 }
 
+/**
+ * Rules source with its comments taken out, so that a clause switched off by
+ * one is not read as standing. A quoted string is left as it is.
+ */
+function withoutComments(source: string): string {
+  let code = '';
+  let quote: string | null = null;
+  for (let at = 0; at < source.length; at++) {
+    const character = source[at];
+    if (quote) {
+      code += character;
+      if (character === quote) quote = null;
+    } else if (character === "'" || character === '"') {
+      quote = character;
+      code += character;
+    } else if (source.startsWith('//', at)) {
+      const lineEnd = source.indexOf('\n', at);
+      at = (lineEnd === -1 ? source.length : lineEnd) - 1;
+    } else {
+      code += character;
+    }
+  }
+  return code;
+}
+
+/** The expression a rules function returns. */
+function returned(rulesFunctionSource: string): string {
+  const match = /\breturn\s([\s\S]*);\s*\}\s*$/.exec(withoutComments(rulesFunctionSource));
+  assert.ok(match, 'the rules function ends in one return');
+  return match[1];
+}
+
+/**
+ * The terms an expression joins with && outside every bracket, each on one
+ * line. An || out there would let the whole pass without one of them, so it
+ * fails here rather than be read as a term.
+ */
+function conjuncts(expression: string): string[] {
+  const terms: string[] = [];
+  let term = '';
+  let depth = 0;
+  let quote: string | null = null;
+  for (let at = 0; at < expression.length; at++) {
+    const character = expression[at];
+    if (quote) {
+      if (character === quote) quote = null;
+    } else if (character === "'" || character === '"') {
+      quote = character;
+    } else if ('([{'.includes(character)) {
+      depth++;
+    } else if (')]}'.includes(character)) {
+      depth--;
+    } else if (depth === 0 && expression.startsWith('||', at)) {
+      assert.fail(`an || outside every bracket lets the rest pass unmet: ${expression}`);
+    } else if (depth === 0 && expression.startsWith('&&', at)) {
+      terms.push(term);
+      term = '';
+      at++;
+      continue;
+    }
+    term += character;
+  }
+  return [...terms, term].map(each => each.replace(/\s+/g, ' ').trim());
+}
+
+/**
+ * Every allow of the profile's own match block, in order, comments apart. A
+ * nested block's allows sit a level deeper and are not the profile's. A second
+ * block matching a profile would grant beside this one, so there must be one.
+ */
+function profileAllows(source: string): string[] {
+  assert.equal(
+    (source.match(/\n {4}match \/users\/\{\w+\} \{\n/g) ?? []).length,
+    1,
+    'firestore.rules matches a profile in one block'
+  );
+  const block = /\n {4}match \/users\/\{userId\} \{\n([\s\S]*?)\n {4}\}\n/.exec(source);
+  assert.ok(block, "firestore.rules holds the profile's match block");
+  return withoutComments(block[1])
+    .split('\n')
+    .filter(line => /^ {6}allow\b/.test(line))
+    .map(line => line.trim());
+}
+
 void test("the field the recount reads an account's tier from is one no client may write", () => {
   const rules = readFileSync(FIRESTORE_RULES, 'utf8');
   const [field] = TIER_FIELD_PATH.split('.');
 
   assert.equal(TIER_FIELD_PATH, 'subscription.tier');
   assert.ok(
-    rulesFunction(rules, 'userCreateValid').includes(`&& !('${field}' in d)\n`),
+    conjuncts(returned(rulesFunction(rules, 'userCreateValid'))).includes(`!('${field}' in d)`),
     `a profile is created without ${field}`
   );
   assert.ok(
-    rulesFunction(rules, 'userUpdateValid').includes(`&& !touched('${field}')\n`),
+    conjuncts(returned(rulesFunction(rules, 'userUpdateValid'))).includes(`!touched('${field}')`),
     `an update of a profile leaves ${field} untouched`
   );
-  assert.match(
-    rules,
-    /\n {4}match \/users\/\{userId\} \{\n(?: {6}\/\/[^\n]*\n)* {6}allow read: if isOwner\(userId\);\n {6}allow create: if isOwner\(userId\) && userCreateValid\(\);\n {6}allow update: if isOwner\(userId\) && userUpdateValid\(\);\n/,
+  assert.deepEqual(
+    profileAllows(rules),
+    [
+      'allow read: if isOwner(userId);',
+      'allow create: if isOwner(userId) && userCreateValid();',
+      'allow update: if isOwner(userId) && userUpdateValid();',
+      'allow delete: if isOwner(userId);',
+    ],
     'a profile is created and updated only through those two functions'
   );
 });
