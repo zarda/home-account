@@ -19,6 +19,12 @@ export type SubscriptionTier = 'free' | 'premium';
  * FREE_TIER_RECEIPT_IMAGE_LIMIT receipt images; a paid premium upgrade
  * that lifts the limit will be offered in a future release, so billing
  * metadata (renewal, payment reference) will be added here when it lands.
+ *
+ * The app only reads this. The operator writes it, through the console or
+ * the Admin SDK, and firestore.rules refuses a client's write of it on a
+ * create and on an update: the receipt quota's recount takes the account's
+ * limit from the tier, so a tier an account could write would be a limit it
+ * set for itself. A profile deleted and created again carries none.
  */
 export interface UserSubscription {
   tier: SubscriptionTier;

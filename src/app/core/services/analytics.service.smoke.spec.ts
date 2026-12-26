@@ -26,7 +26,15 @@ import { ThemeService } from './theme.service';
 import { TranslationService } from './translation.service';
 import { AnalyticsSettingsComponent } from '../../features/settings/analytics-settings/analytics-settings.component';
 import { User, UserPreferences, usageAnalyticsEnabled } from '../../models';
-import { createTranslationStub, emulatorCustomToken, getDocumentAsOwner, provideNoMotion } from './testing';
+import {
+  createTranslationStub,
+  emulatorCustomToken,
+  getDocumentAsOwner,
+  mapField,
+  patchFieldsAsOwner,
+  provideNoMotion,
+  stringField,
+} from './testing';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
@@ -286,21 +294,33 @@ describe('Analytics opt-in (emulator smoke test)', () => {
   describe('the usage-analytics switch over a client that has shut down', () => {
     let ownApp: FirebaseApp | undefined;
 
+    /**
+     * Marks the account premium the way only the operator can. The tier is a
+     * field the rules refuse to every client, so it goes in through the
+     * emulator's owner path.
+     */
+    const markedPremiumByTheOperator = () =>
+      patchFieldsAsOwner(`users/${uid}`, { subscription: mapField({ tier: stringField('premium') }) });
+
+    /**
+     * Takes the tier off again. The suite's own setup overwrites the whole
+     * profile as the client, and the rules refuse that while a tier stands.
+     */
+    const tierRemovedByTheOperator = () => patchFieldsAsOwner(`users/${uid}`, { subscription: null });
+
     afterEach(async () => {
       TestBed.resetTestingModule();
       const closing = ownApp;
       ownApp = undefined;
       if (closing) await deleteApp(closing).catch(() => undefined);
+      await tierRemovedByTheOperator();
       await new Promise(resolve => setTimeout(resolve));
     });
 
     it('goes back to the stored choice when its save fails, and says so once', async () => {
       const profile = doc(firestore, `users/${uid}`);
-      await setDoc(
-        profile,
-        { subscription: { tier: 'premium' }, preferences: { enableUsageAnalytics: true } },
-        { merge: true }
-      );
+      await setDoc(profile, { preferences: { enableUsageAnalytics: true } }, { merge: true });
+      await markedPremiumByTheOperator();
 
       const client = initializeApp(
         { apiKey: 'demo-key', projectId: 'demo-home-account', appId: 'demo-app' },
