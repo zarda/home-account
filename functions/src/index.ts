@@ -277,7 +277,11 @@ async function resolveTierLimits(): Promise<TierLimits> {
  * The limits are resolved before the listing. Whenever their cache has
  * lapsed that is a call to another service, and anything slow between the
  * listing and the write is time in which the listing goes stale; with the
- * limits in hand, only the profile's read stands between the two.
+ * limits in hand, only the profile's read stands between the two. It is
+ * read last on purpose: an erasure deletes the profile after it has swept
+ * the receipt objects, and the later this read, the less often the last of
+ * those recounts finds the profile still standing and writes a zero that no
+ * later event removes.
  *
  * Failures log and never rethrow, for the same reason onFeedbackCreated's do:
  * a retry storm against a broken dependency would rewrite nothing the next
@@ -324,15 +328,14 @@ async function recountReceiptQuota(objectName: string | undefined): Promise<void
  * instance serving the Cloud Run default of 80 requests at once, so two
  * uploads would interleave their list-then-write inside one instance and the
  * older count could land last. Only concurrency: 1 makes an instance handle
- * one event at a time; the two options together give a single serialized
- * worker. Do not drop either.
+ * one event at a time; the two options together give each trigger a single
+ * serialized worker. Do not drop either.
  *
- * That is one worker for each trigger, two in all. A recount set off by an
- * upload and one set off by a delete can still cross, and the older figure
- * then stands until the account's next object event: a count too high, a
- * count too low, or, where an account with no profile deletes its last
- * object as it uploads another and the removal lands last, no document at
- * all.
+ * That is two workers in all. A recount set off by an upload and one set
+ * off by a delete can still cross, and the older figure then stands until
+ * the account's next object event: a count too high, a count too low, or,
+ * where an account with no profile deletes its last object as it uploads
+ * another and the removal lands last, no document at all.
  */
 export const onReceiptImageFinalized = onObjectFinalized(
   { bucket: RECEIPT_BUCKET, region: RECEIPT_BUCKET_REGION, concurrency: 1 },
