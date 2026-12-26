@@ -9,6 +9,10 @@ import {
   updateDoc,
   deleteDoc,
   deleteField,
+  arrayUnion,
+  increment,
+  serverTimestamp,
+  writeBatch,
   Firestore,
   Timestamp
 } from '@angular/fire/firestore';
@@ -2022,6 +2026,39 @@ describe('firestore.rules (emulator smoke test)', () => {
         );
       });
 
+      it('rejects a subscription written as null, on an update and on a create', async () => {
+        await expectDenied(updateDoc(ref(), { subscription: null }), 'null subscription on an update');
+
+        await deleteDoc(ref());
+
+        await expectDenied(
+          setDoc(ref(), { ...profile(), subscription: null }),
+          'profile create carrying a null subscription'
+        );
+      });
+
+      it('rejects a tier written by a transform', async () => {
+        await expectDenied(
+          updateDoc(ref(), { 'subscription.tier': arrayUnion('premium') }),
+          'arrayUnion on the tier'
+        );
+        await expectDenied(updateDoc(ref(), { 'subscription.tier': increment(1) }), 'increment on the tier');
+        await expectDenied(
+          updateDoc(ref(), { subscription: serverTimestamp() }),
+          'serverTimestamp as the subscription'
+        );
+        expect(await storedSubscription()).toBeUndefined();
+      });
+
+      it('rejects one commit that deletes the profile and creates it again with a tier', async () => {
+        const batch = writeBatch(firestore);
+        batch.delete(ref());
+        batch.set(ref(), { ...profile(), subscription: { tier: 'premium' } });
+
+        await expectDenied(batch.commit(), 'delete and create with a tier in one commit');
+        expect(await storedSubscription()).toBeUndefined();
+      });
+
       it('rejects a tier that rides with the lastLoginAt touch', async () => {
         await markedByTheOperator('free');
 
@@ -2077,6 +2114,17 @@ describe('firestore.rules (emulator smoke test)', () => {
         );
         await expectAllowed(updateDoc(ref(), { displayName: 'Smoke Two' }), 'displayName');
         await expectAllowed(updateDoc(ref(), { photoURL: 'https://example.test/smoke.png' }), 'photoURL');
+        expect(await storedSubscription()).toEqual(PREMIUM);
+      });
+
+      it('accepts the removal of a pointer left from before on a profile that carries a tier', async () => {
+        await markedByTheOperator('premium');
+        await patchFieldsAsOwner(`users/${uid}`, { householdId: stringField('left-over') });
+
+        await expectAllowed(
+          updateDoc(ref(), { householdId: deleteField() }),
+          'pointer removal beside a stored tier'
+        );
         expect(await storedSubscription()).toEqual(PREMIUM);
       });
 
