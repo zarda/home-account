@@ -412,11 +412,11 @@ Two checks worth running with it, both quick:
 - **A prefix too large to list stays as it stood.** The recount lists a whole
   prefix in one call, in a function with the platform's default 256 MB and
   60 s and no retry. One it cannot list leaves the document untouched,
-  missing included. Only a listing that is refused logs *receipt quota
-  recount failed*; a recount that runs out of memory or time is ended by the
-  platform, which leaves its own entry in the function's log, so that is
-  where to look for one. An account that used either way around the quota
-  before
+  missing included. A listing that is refused logs *receipt quota recount
+  failed*, as any step of the recount that throws does; a recount that runs
+  out of memory or time is ended by the platform and logs no line of its
+  own, so the platform's entry in the function's log is where to look for
+  one. An account that used either way around the quota before
   [ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md)
   could hold such a prefix. A count read in pages would close it, and is not
   written: it is new code on a path only production runs.

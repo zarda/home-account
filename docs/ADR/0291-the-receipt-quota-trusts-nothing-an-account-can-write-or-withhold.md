@@ -132,13 +132,16 @@ none. It can never gain one.
 **No other rule reaches the document.** The catch-all under
 `users/{userId}` matches two segments below it, and the file's last block
 denies. `receipt-client-mirrors.test.ts` reads every `match` block of the
-file at the path it stands at, the blocks around it included, and holds
-that one block alone can match a profile and grant anything, a block that
-ends in a recursive wildcard included, and that block to its four `allow`
-lines. So the profile's `create` and `update` pass through the two
-functions that carry the clauses. The case reads the file as text: it
-holds what the file says, and the emulator cases hold what the rules
-engine makes of it.
+file at its whole path from the service's root, however the path is
+spelled and whatever blocks stand around it, and every `allow` in it, with
+or without its semicolon. It holds that an `allow` which can reach a
+profile and grants a `create` or an `update` needs the function that
+carries the clause, as a term of its condition and not as a branch of one,
+and that none grants a `write`. A `match`, a function or an `allow` it
+cannot read fails the case rather than go unread. So the profile's
+`create` and `update` pass through the two functions that carry the
+clauses. The case reads the file as text: it holds what the file says, and
+the emulator cases hold what the rules engine makes of it.
 
 **A field named with the dot in it is not the tier.** The rules leave a
 profile's other top-level fields open, so a client can store one whose
@@ -217,11 +220,13 @@ own lines: *released rules firestore.rules to cloud.firestore*, and on a
 second run *latest version of firestore.rules already up to date*;
 *Successful update operation* for each of the two functions. That was
 2026-12-27, the rules at 01:38 and the functions at 01:40 (UTC+8), from
-the tree at `da190010`. Nothing else may be merged in between, since the
-pipeline would release `main`'s older copy over the fix. The merge's own
-deploy then has nothing to release for `firestore.rules`, which it finds
-already live, and releases the rest as it always does: the app, and
-`storage.rules`, which changes here in a comment.
+the tree at `da190010`; what was committed after it is one test of the
+functions workspace and the docs, and no line a function runs. Nothing
+else may be merged in between, since the pipeline would release `main`'s
+older copy over the fix. The merge's own deploy then has nothing to upload
+for `firestore.rules`, which it finds already live, and releases the rest
+as it always does: the app, and `storage.rules`, which changes here in a
+comment.
 
 The procedure is
 [../deploy.md](../deploy.md#a-fix-that-goes-live-before-it-is-public), for
@@ -270,10 +275,13 @@ the next fix of this kind.
   `receipt-client-mirrors.test.ts` reads `firestore.rules` as source, its
   comments taken out, line and block alike. It holds the first segment of
   `TIER_FIELD_PATH` to both clauses, each as a term of what its function
-  returns with no `||` and no `?:` beside it; `touched` to the comparison
-  it makes; each of the three functions to one declaration; and the file
-  to one block that can match a profile and grant, with its four `allow`
-  lines the four expected.
+  returns with no `||` and no `?:` beside it; `touched` to the one
+  comparison it makes, with nothing bound before it; each of the three
+  functions to one declaration, and the two validators to the document the
+  write would leave, with no binding named for the write or for the stored
+  document; every wildcard to another name than those two; and every
+  `allow` that can reach a profile and grants a `create` or an `update` to
+  the validator for it.
 - **The pages**: journey 226 in [../e2e.md](../e2e.md).
 
 Each guard and each branch was taken out in turn and its case seen to
@@ -282,6 +290,17 @@ against the functions tests; twenty-eight to the recount's wiring against
 its cases; twenty-eight edits that reopen the rule against the mirror
 case, beside thirteen harmless ones that must leave it passing; and four
 changes to the rules' clauses against the emulator cases.
+
+The mirror case was then run over a hundred and six more edits of the
+rules file, each also given to the rules compiler and evaluator the
+Firestore emulator carries, called directly, with seven writes of a
+profile. The compiler takes eighty-seven. Fifty of those change an answer:
+forty-nine fail the case, and the one that passes it refuses the app's own
+create and lets no tier through. Of the thirty-seven that change no
+answer, thirty-two pass. The five that fail are the clause spelled another
+way, twice; a binding named for the write or for the stored document,
+twice; and a grant on one profile's id, which the seven writes do not ask
+about.
 
 ## What was rejected
 
@@ -425,8 +444,14 @@ profile, has no step: the recount does not run on the emulators.
   two of them failed it. Rewritten to read terms and lines, it still
   passed over a second block that reaches a profile through a recursive
   wildcard, an `allow` at another indent, a `?:` after the last term and
-  `touched` itself rewritten. It reads the file's blocks by their brackets
-  and their paths now, and holds `touched` to its comparison.
+  `touched` itself rewritten. Read by their brackets and their paths, the
+  blocks still hid an `allow` with no semicolon, a `match` spelled without
+  its space, a block outside the documents root and a `let` inside
+  `touched` that gave `resource` another meaning, while a read split in
+  two or a delete tightened failed the case for nothing. It reads every
+  `match`, function and `allow` of the file now and fails on one it cannot
+  read, holds `touched` to its whole body, and asks of an `allow` only
+  what bears on the field.
 - **A sentence in three places was never true.** 0094 and `storage.rules`
   said an account that deletes all its receipts *goes back to having
   none*, and receipt-quota.md counted such an account among those the open
@@ -470,12 +495,12 @@ profile, has no step: the recount does not run on the emulators.
   as it uploads another, no document at all. For an erased account there
   is no next event.
 - **A prefix too large to list stays as it stood.** A recount that cannot
-  list writes nothing. Only a listing that is refused logs *receipt quota
-  recount failed*; one that runs the function out of its memory or its
-  time, 256 MB and 60 seconds by the platform's defaults, is ended there
-  and leaves the platform's own entry in the log. An account that used
-  either way before this record could hold such a prefix, and would stay
-  uncounted.
+  list writes nothing. A listing that is refused logs *receipt quota
+  recount failed*, as any step of the recount that throws does; one that
+  runs the function out of its memory or its time, 256 MB and 60 seconds
+  by the platform's defaults, is ended there, logs no line of its own and
+  leaves the platform's entry in the log. An account that used either way
+  before this record could hold such a prefix, and would stay uncounted.
 - **A burst can still outrun the recount**, from no document, which is
   0094's bootstrap gap, or from any count under the limit. Once the
   recount has written a figure at or over the limit, the rules refuse a
