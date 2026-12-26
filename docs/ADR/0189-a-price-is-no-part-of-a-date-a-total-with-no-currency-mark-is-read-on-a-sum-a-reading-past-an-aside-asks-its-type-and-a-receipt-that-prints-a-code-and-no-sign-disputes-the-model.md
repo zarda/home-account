@@ -1,6 +1,8 @@
 # 189. A price is no part of a date, a total with no currency mark is read on a sum, a reading past an aside asks its type, and a receipt that prints a code and no sign disputes the model
 
-**Status:** Accepted, implemented · **Date:** 2026-11-15 · **Issues:** #524, #525, #526, #529
+**Status:** Accepted, implemented; amended by
+[0285](0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md)
+· **Date:** 2026-11-15 · **Issues:** #524, #525, #526, #529
 
 Reference documentation lives in [../receipt-import.md](../receipt-import.md),
 [../testing.md](../testing.md) and [../e2e.md](../e2e.md).
@@ -42,6 +44,16 @@ columns. 0147's rule for a parser that does not trust its own reading gains
 one exception.
 
 Applies [0008](0008-universal-receipt-language-support.md) and [0145](0145-a-class-found-by-reading-becomes-a-gate.md).
+
+**Amended by
+[0285](0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md).**
+The rules below stand. The harness holds no mirror of the model lane any more,
+so none follows the code-only rule: it grades with the lane's own file.
+`--grades-before-0189` is gone, and the script ignores it without a word. The
+base side is graded by the base ref's own copy of the lane's file where the
+ref holds one, and by the working tree's where it holds none. No ref holds
+that file without the code-only rule, so the script cannot count again the
+9,694 this record counted before the rule.
 
 ## Context
 
@@ -470,8 +482,18 @@ Flagged costs are listed under Consequences.
 
 - As in 0188: generated receipts, four currencies, Latin labels, and a mirror
   of the model lane kept by hand.
+  *Narrowed by
+  [0285](0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md):
+  the mirror is gone, and the harness grades with the lane's own file. The
+  receipts are still generated, in four currencies and Latin labels.*
 - Adding classes changed the mixed sets, so the set counts here are not
   0188's and cannot be set beside them.
+  *Narrowed by
+  [0285](0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md):
+  a run also prints one fixed set of 40,000 receipts, pinned by a digest. Its
+  rows compare between records from 0285 on that print the same digest and
+  judge as 0285's runs did. The six sets still change with every class added,
+  and the set counts here and 0188's still cannot be set beside each other.*
 
 ### The browser run
 
