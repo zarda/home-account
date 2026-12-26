@@ -326,6 +326,12 @@ the expense tone. The raw `billsDueNet` and `net` are unchanged.
   `queryParamsHandling`, so when it replaces the worker's redirect it drops
   `error=1`. A share lost beside an earlier one still waiting then brings no
   notice.
+  *Closed by
+  [0289](0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md):
+  the navigation reads the one still on its way and, where that is a share's
+  arrival saying `error=1`, carries both flags. A share lost while signed out
+  still brings no notice, and one lost behind the app lock beside an earlier
+  share can still bring none.*
 - **The landmark smoke reads keys, not words.** The walkthrough serves no
   i18n, so "no two share a name" proves two different keys, not two
   different strings. The catalogs are held by `i18n:check` and the unit

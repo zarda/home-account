@@ -1568,11 +1568,22 @@ them and the follow-ups below, and lists what none of them takes up.
 - **The sign-in effect's navigation still drops `error=1`.** It passes no
   `queryParamsHandling`, so 0165's second share-flag gap stands: a share lost
   beside an earlier one still waiting brings no notice.
+  *Closed by
+  [0289](0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md):
+  the navigation carries the flag of the share arrival it replaces. A share
+  lost while signed out still brings no notice, and one lost behind the app
+  lock beside an earlier share can still bring none.*
 - **A raw HEIC** shared from the Files app is refused for its type, now with
   its name in the alert; neither gate takes HEIC.
 - **A backup is refused at the share door**, by design, and a CSV typed
   `application/vnd.ms-excel` with no `.csv` extension is refused there too,
   though a pick would take it.
+  *The CSV's half closed by
+  [0289](0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md),
+  by decision: read from the web manifest and the iOS extension, no share
+  pipeline hands over a CSV so typed without its `.csv`, and a file that does
+  arrive so typed is a binary spreadsheet; a case pins the refusal. The backup
+  stays refused by design.*
 - **A share the gate refused as too large is quoted the dropzone's limit.**
   The two are the same only because both read `IMPORT_FILE_MAX_BYTES` and
   the wizard sets no other `maxFileSize`.
