@@ -539,6 +539,25 @@ the recount scopes a listing to one owner and reads an object's owner is
 pinned by the functions tests (`receipt-quota.test.ts`); the recount itself
 runs on production alone.
 
+That holds for both of its branches. What a recount leaves for an account
+with a profile and for one with none is decided by a pure function,
+`quotaAfterRecount`, which those tests hold case by case, down to the one
+field it reads off the profile; `index-wiring.test.ts` holds the two
+endpoints as they deploy. The wiring between the two, which hands the
+function its listing and its profile and writes what it answers, calls the
+Admin SDK from the trigger's own body, with no deps to hand fakes through.
+`index-recount.test.ts` runs it all the same: for the length of a case it
+puts stand-ins in place of `getStorage`, `getFirestore` and
+`getRemoteConfig` on their own module objects, hands each trigger an object
+event, and holds every call made. That reaches `index.ts` because the
+workspace compiles to CommonJS, where an import is looked up on its module
+at each call. What no stand-in shows is the bucket: that an account with no
+profile is counted has never been watched happening against a real listing
+and a real document, and a check on the live app that an upload and a
+delete move the figure runs the profile's branch alone
+([ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md),
+[receipt-quota.md](receipt-quota.md#known-gaps)).
+
 ## The state that cannot be arranged (#432, #431)
 
 The blind spots above are about what the suite does not see. This one is
@@ -985,6 +1004,20 @@ The probe covers one account. Rules grant no collection-group read and no
 service-account credential is configured here, so nothing in this project can
 count such rows across every account — which is why the guarded form is load
 bearing rather than belt-and-braces.
+
+Refusing `subscription` to every client
+([ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md))
+had the same shape with the question turned around. The clause is the
+guarded form at its barest, `!touched('subscription')` with nothing after
+it, so a profile that already carries the field, in whatever shape, stays
+writable for everything else, and the rules suite's *the account tier*
+cases hold that on the emulators, a tier stored as a string included. What
+no local run can answer is who already carries a tier. The rule cannot tell
+one the operator set from one an account gave itself while the field was
+writable, and the question is about every account, which nothing here can
+read. So there was no probe before this rule shipped: it is answered in the
+console, by the operator, with a filter on `subscription.tier`
+([receipt-quota.md](receipt-quota.md#known-gaps)).
 
 ## A commit refused after the emulator's 2 s lock wait (#492)
 
@@ -1583,7 +1616,7 @@ close:
 | A callable's public invoker binding | a read-only IAM check before the first deploy and after it | [household.md](household.md#operator-runbook), [deploy.md](deploy.md) |
 | The receipt triggers are outside the smoke run | their handler and Admin deps over fakes in the functions tests, the object names held to the app's, the wiring held to the document and its retry; the real triggers with the functions emulator in a driven journey | `npm --prefix functions test`, [e2e.md](e2e.md) journey 130, above |
 | The receipt triggers against a real event, bucket and project: an event's `time` as its commit's, the generation each delete names, the functions' delete grant on the receipt bucket | nothing local: the fakes take the time as given and hold the generation, which the storage emulator ignores on a delete; the deployed project answers the grant after the first deploy that creates the triggers | `receipt-reconcile-handler.test.ts`, `receipt-reconcile-admin-deps.test.ts`, above |
-| The receipt quota's recount, bound to the production bucket | nothing local: the emulators' objects live in another bucket, so the recount never fires there; its owner and prefix reading in the functions tests | `receipt-quota.test.ts`, above |
+| The receipt quota's recount, bound to the production bucket | nothing local: the emulators' objects live in another bucket, so the recount never fires there; its owner and prefix reading, what it leaves for an account with a profile and with none, and its two endpoints in the functions tests; the wiring between them run against stand-ins for the Admin SDK's three clients, never against a bucket | `receipt-quota.test.ts`, `index-wiring.test.ts`, `index-recount.test.ts`, above |
 | The iOS App Group container and the widget extension: its sizes, its tap, its name in each language | `AppTests` for the decoder, the face every size draws, the hidden cards and the tap URL; `i18n:check`'s sixth scan for the name's string tables and their wiring; a signed simulator session for the rest, its file cross-checked against the app's own screens by hand and the run recorded | `WidgetSnapshotTests.swift`, [widget.md](widget.md#verifying-on-the-simulator) |
 | A stored shape no client write can produce | a unit fixture standing in for the value; the emulator seeds the nearest shape it can hold | `recurring.service.spec.ts`, `recurring.service.smoke.spec.ts` |
 | A document missing the field every read orders by | nothing, and nothing can — it is invisible until the form rewrites it | [ADR 0141](ADR/0141-a-recurring-rule-in-a-bad-state-is-repaired-where-its-data-allows-and-refused-where-it-does-not.md) |
@@ -1594,7 +1627,7 @@ close:
 | A switch named by nothing but Material's hidden, empty label | `button-name` without its `explicit-label` check in every pass; seven Settings switches read by name against the words they show; the AI page's switch in its own spec | `core/services/testing/axe.ts`, `app.smoke.spec.ts`, `ai-settings-page.component.spec.ts`, above |
 | A heading on a page or state the walkthrough does not reach: `/lock`, `/import/history` and `/search-history` with records in them, `/ai` with a provider set up, the insights tab with a card or a narrative | the outline cases of each component spec; the import history's outline on the emulators, in its own smoke spec; journeys 124 and 128 in a browser; for `/lock`, nothing: no spec runs a pass, a heading run or `accessibleName` on it | the component specs, `import-history.component.smoke.spec.ts`, [e2e.md](e2e.md) journeys 124 and 128, above |
 | Words on `/login` over a decorative gradient | the lead line's colour against its token in both schemes in the smoke, beside a pass that scores the sign-in button's words alone; the words over each gradient stop in the unit spec | `app.smoke.spec.ts`, `login.component.spec.ts`, above |
-| A tightened rule meeting data that already exists | a live owner-scoped read before the rule ships, and the clause written inside the `touched()` guard so a legacy row stays editable | above, [ADR 0146](ADR/0146-an-icon-that-carries-a-label-is-not-hidden-and-a-category-id-is-never-empty.md) |
+| A tightened rule meeting data that already exists | a live owner-scoped read before the rule ships, and the clause written inside the `touched()` guard so a legacy row stays editable; where the question spans every account, the operator's read in the console | above, [ADR 0146](ADR/0146-an-icon-that-carries-a-label-is-not-hidden-and-a-category-id-is-never-empty.md), [ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md) |
 | A commit refused after the emulator's 2 s lock wait | the smoke lanes run through a ticker that keeps the emulator's lock waiters awake; a case that holds a goal with a refused commit fails with the ticker off | `scripts/emulator-ticker.mjs`, `household-plans.service.smoke.spec.ts`, above |
 | An SDK assertion from a CPU-starved run | nothing: re-run on an idle machine; the signature (`c050` hanging the suite, or `ca9` then `b815`) tells it apart | above |
 | A Firestore that shuts down under a page; a refusal under a live read; the IndexedDB deletion that sets the shutdown off | `terminate` on a client the case owns, under the dashboard and the goals read; the refusal over fakes; the deletion in a browser step | `dashboard-shutdown.smoke.spec.ts`, `goal.service.smoke.spec.ts`, `dashboard.component.spec.ts`, [e2e.md](e2e.md) journey 123, above |
@@ -1633,6 +1666,17 @@ emulator cases first — accept and deny both sides — and then one case throug
 the service that owns the write, with the payload the service really builds.
 If the service's payload cannot satisfy the rule you wrote, the rule is wrong
 in a way only that case will ever show.
+
+**A case that needs a field no client may write?** Seed it through the
+emulator's owner route (`patchFieldsAsOwner`, `setDocumentAsOwner`) and
+take it off the same way when the case ends. A field the rules refuse on an
+update is refused to a whole-document overwrite too, so a suite whose setup
+rewrites the document as the client throws for every later case while the
+field stands, in whatever order they run. `analytics.service.smoke.spec.ts`
+had seeded its premium account by the very write
+[ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md)
+refuses; it now marks the account as the operator would and unmarks it in
+its `afterEach`.
 
 **A new predicate on a storage path?** Decide which branch production takes
 before writing the rule, because the emulator will tell you `create` whatever

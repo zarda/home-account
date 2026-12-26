@@ -32,9 +32,19 @@ premium account does not disable collection. Signed out is off regardless: no
 account means nothing to attribute to a tier, which is what keeps the app silent
 between start-up and the user document arriving.
 
-Changing tier or preference takes effect immediately; there is no reload. The
+Changing the preference takes effect immediately; there is no reload. The
 setting and `AnalyticsService` read the same signal, so the control cannot
 disagree with what is actually happening.
+
+The tier is the operator's field. It is written in the Firebase console or
+through the Admin SDK, and `firestore.rules` refuses an account's own write
+of `subscription` on a create and on an update, so the opt-out cannot be
+self-granted
+([ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md),
+[receipt-quota.md](receipt-quota.md#how-the-limit-is-resolved)). Until that
+record the entitlement was held by the page alone. A page reads its profile
+once, at sign-in, so a tier the operator writes reaches an open page at its
+next load ([e2e.md](e2e.md) journeys 215 and 226).
 
 **Regional caveat, unresolved.** Analytics storage needs freely-given consent
 under GDPR and ePrivacy. Collection that is a condition of the free plan is the

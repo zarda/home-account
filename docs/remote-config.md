@@ -88,9 +88,12 @@ serves until someone publishes the parameter.
 
 - **Secrets** (API keys, tokens): every client can read all parameters.
 - **Entitlements**: whether a user *is* premium lives on their Firestore
-  user document (`subscription.tier`), written only by a trusted backend
-  once billing exists. Remote Config decides what each tier *gets*
-  (limits, flags) — never which tier a user is.
+  user document (`subscription.tier`), which the rules refuse to every
+  client: the operator writes it by hand today, and a trusted backend will
+  once billing exists
+  ([receipt-quota.md](receipt-quota.md#how-the-limit-is-resolved)). Remote
+  Config decides what each tier *gets* (limits, flags) — never which tier a
+  user is.
 - **Security-critical enforcement**, unless something trusted reads the value
   too. A parameter read only by the client is a suggestion: every client can
   read all parameters, and a modified one can ignore any of them. The receipt

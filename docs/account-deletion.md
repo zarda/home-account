@@ -28,9 +28,11 @@ under which a household sees only the copies of the rows shared into it.
 One Firestore document is outside the cascade's reach:
 `users/{uid}/quota/receiptImages`, which the rules let no client write. The
 storage-triggered receipt-quota recount erases it instead, when a receipt
-object's delete reaches it after the user document is gone
-([receipt-quota.md](receipt-quota.md)). Nothing guarantees that one does
-(see *Known gaps*).
+object's delete reaches it after the user document is gone and it finds no
+object left to count
+([receipt-quota.md](receipt-quota.md#the-triggers),
+[ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md)).
+Nothing guarantees that one does (see *Known gaps*).
 
 ## The flow, from the user's side
 
@@ -209,8 +211,13 @@ broken run left behind.
   household — memberships are listed in the index, and the rules let a
   `householdId` left from the design of ADR 0152 (PRs #462 and #463) only be
   removed — so nothing about a membership holds the profile's delete back,
-  and deleting the profile and creating it again sheds nothing: the index,
-  and the member documents it is tied to, stay. An index entry may be
+  and deleting the profile and creating it again sheds no membership: the
+  index, and the member documents it is tied to, stay. It sheds no receipt
+  count either, which is kept for an account with no profile while its
+  receipt objects stand. What it does shed is a tier the operator set: a
+  profile is created without one
+  ([ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md)).
+  An index entry may be
   deleted only once its membership is over, which is why the household step
   ends each membership before its entry goes.
 
@@ -236,12 +243,21 @@ smoke`).
   catch it with, and only its inviter or a dissolve of that household
   removes it: neither household clean-up trigger reads the invites.
 - The receipt quota document, `users/{uid}/quota/receiptImages`, is erased
-  only by a recount that runs after the user document is gone, so it stays
-  behind, under a user document that no longer exists, in two cases: the
-  account deleted its last receipt before it was erased, so the erasure
-  deletes no object and triggers no recount; or every recount lands before
-  the user document step — they run in the function's own time — and the
-  last writes a count of zero.
+  only by a recount that runs after the user document is gone and finds no
+  receipt object left, so it stays behind, under a user document that no
+  longer exists, in three cases: the account deleted its last receipt before
+  it was erased, so the erasure deletes no object and triggers no recount;
+  or every recount lands before the user document step — they run in the
+  function's own time — and the last writes a count of zero; or a receipt
+  object outlived the erasure, one its sweep failed to delete or one no row
+  named, and a later recount keeps that object's count beside it. Before
+  [ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md)
+  the third case removed the document and left the object uncounted, which
+  is what let an account with no profile upload without limit. Nothing in
+  the app deletes such an object: it is the operator's to remove, and the
+  document goes with the last of them. The two recount triggers are
+  separate workers, so a recount of an upload made during the erasure can
+  also land last and leave its figure.
 - The invite callable's counter document for the account,
   `inviteQuotas/{uid}` — two counts and the times their windows opened — is
   not erased: no client may read or delete it, and it holds nothing but those
