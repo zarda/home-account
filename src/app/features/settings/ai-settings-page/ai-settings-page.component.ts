@@ -157,8 +157,12 @@ export class AiSettingsPageComponent implements OnInit {
     };
   }
 
-  /** The newest key write on its way for each provider, and what it leaves stored. */
-  private keyWrites: Partial<Record<LLMProvider, { value: string; refused: boolean }>> = {};
+  /**
+   * For each provider with key writes on their way: how many, and what the
+   * last of them to land left, under the account that wrote it. Dropped when
+   * none is out, so a later write is never compared with it.
+   */
+  private keyOverlaps: Partial<Record<LLMProvider, { out: number; landed?: { account: string | null; value: string } }>> = {};
 
   /**
    * Whether the stored keys were actually read. The fields are blank before
@@ -478,44 +482,51 @@ export class AiSettingsPageComponent implements OnInit {
    * clear leaves the key stored and its provider armed, so a field still
    * empty when the refusal lands shows that key again, with its clear button
    * to retry; one typed into meanwhile keeps the typing. A refused typed save
-   * never rewrites the field, even one emptied by hand since.
+   * never rewrites the field, even one emptied by hand since. A write refused
+   * once the account has changed reports nothing and leaves the field alone.
    *
    * A write that lands is confirmed only when it changed what is stored: the
    * fields save every time focus leaves them, so the stored key is read
    * before the write (after it the store already holds the new one) and
    * compared with the field trimmed, as the store trims it. A new or changed
    * key says it was saved, a stored key emptied says it was removed, and a
-   * field left as it was says nothing. A write that follows one still on its
-   * way is compared with what that one leaves instead, unless it was refused,
-   * so leaving the field twice confirms once. With the stored keys not known
-   * nothing shows what the write changed, and nothing is said. Nor is
-   * anything said of a write that lands once the account has changed, or
-   * with the stored keys no longer known: the notice would tell the next
-   * account of a key that is not theirs.
+   * field left as it was says nothing. While writes of one provider overlap,
+   * one that lands after another has is compared with what the last to land
+   * left; every other write is compared with what was stored when it was
+   * asked. So each change of the stored key is confirmed once, in whatever
+   * order the writes land or are refused. What the last to land left is
+   * remembered only while a write of the provider is out, and counts only
+   * under the same account: a write asked after that reads the stored key
+   * again. With the stored keys not known nothing shows what the write
+   * changed, and nothing is said. Nor is anything said of a write that lands
+   * once the account has changed, or with the stored keys no longer known:
+   * the notice would tell the next account of a key that is not theirs.
    */
   private async saveKey(provider: LLMProvider, value: string): Promise<void> {
     const known = this.providerKeys.keys();
     const account = this.authService.currentUser()?.id ?? null;
-    const earlier = this.keyWrites[provider];
-    const write = { value: value.trim(), refused: false };
-    this.keyWrites[provider] = write;
+    const written = value.trim();
+    const overlap = (this.keyOverlaps[provider] ??= { out: 0 });
+    overlap.out++;
     try {
       await this.strategyService.applyProviderKey(provider, value || undefined);
     } catch (error) {
-      write.refused = true;
       console.error('[AI Settings] API key not saved:', error);
+      if ((this.authService.currentUser()?.id ?? null) !== account) return;
       this.notifications.error(this.translationService.t('aiPage.keySaveFailed'));
       const field = this.keyFields()[provider];
       if (!value && !field()) field.set(this.providerKeys.keys()?.[provider] ?? '');
       return;
     } finally {
-      if (this.keyWrites[provider] === write) delete this.keyWrites[provider];
+      if (--overlap.out === 0) delete this.keyOverlaps[provider];
     }
-    if (!known || !this.providerKeys.keys()) return;
     if ((this.authService.currentUser()?.id ?? null) !== account) return;
-    const before = earlier && !earlier.refused ? earlier.value : known[provider] ?? '';
-    if (write.value === before) return;
-    const notice = write.value ? 'aiPage.keySaved' : 'aiPage.keyRemoved';
+    const landed = overlap.landed?.account === account ? overlap.landed : undefined;
+    overlap.landed = { account, value: written };
+    if (!known || !this.providerKeys.keys()) return;
+    const before = landed?.value ?? known[provider] ?? '';
+    if (written === before) return;
+    const notice = written ? 'aiPage.keySaved' : 'aiPage.keyRemoved';
     this.notifications.success(this.translationService.t(notice, { provider: this.providerName(provider) }));
   }
 
