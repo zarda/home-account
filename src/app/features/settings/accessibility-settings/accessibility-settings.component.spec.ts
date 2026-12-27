@@ -1,6 +1,8 @@
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSelect } from '@angular/material/select';
+import { MatButtonToggle } from '@angular/material/button-toggle';
+import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { By } from '@angular/platform-browser';
 
 import { AccessibilitySettingsComponent } from './accessibility-settings.component';
@@ -500,5 +502,65 @@ describe('AccessibilitySettingsComponent', () => {
         });
       }
     });
+  });
+
+  describe('a refused save of a look this device already shows', () => {
+    const MOMENTS = [
+      ['before the page has drawn the pick', false],
+      ['once the page has drawn the pick', true],
+    ] as const;
+
+    function holdSave(): () => void {
+      let refuse: (reason: Error) => void = () => undefined;
+      mockAuthService.updateUserPreferences.and.returnValue(new Promise<void>((_, reject) => (refuse = reject)));
+      return () => refuse(new Error('offline'));
+    }
+
+    async function settle(): Promise<void> {
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    for (const [moment, drawn] of MOMENTS) {
+      it(`leaves Font size as picked when the refusal arrives ${moment}`, async () => {
+        mockAccessibilityService.setFontScale.and.callFake(scale => fontScale.set(scale));
+        const refuse = holdSave();
+        const picked = fixture.debugElement
+          .queryAll(By.directive(MatButtonToggle))
+          .find(toggle => (toggle.componentInstance as MatButtonToggle).value === 1.3)!;
+
+        picked.nativeElement.querySelector('button').click();
+        if (drawn) fixture.detectChanges();
+        refuse();
+        await settle();
+
+        expect((picked.componentInstance as MatButtonToggle).checked).toBeTrue();
+        expect(notifications.error).toHaveBeenCalledTimes(1);
+      });
+
+      const switches = [
+        { name: 'High contrast', labelId: 'high-contrast-label' },
+        { name: 'Reduce motion', labelId: 'reduced-motion-label' },
+      ];
+      for (const { name, labelId } of switches) {
+        it(`leaves ${name} as picked when the refusal arrives ${moment}`, async () => {
+          mockAccessibilityService.setHighContrast.and.callFake(on => highContrast.set(on));
+          const refuse = holdSave();
+          const toggle = fixture.debugElement
+            .queryAll(By.directive(MatSlideToggle))
+            .find(candidate => candidate.nativeElement.querySelector(`#${labelId}`))!;
+
+          toggle.nativeElement.querySelector('button[role="switch"]').click();
+          if (drawn) fixture.detectChanges();
+          refuse();
+          await settle();
+
+          expect((toggle.componentInstance as MatSlideToggle).checked).toBeTrue();
+          expect(toggle.nativeElement.querySelector('button[role="switch"]').getAttribute('aria-checked')).toBe('true');
+          expect(notifications.error).toHaveBeenCalledTimes(1);
+        });
+      }
+    }
   });
 });

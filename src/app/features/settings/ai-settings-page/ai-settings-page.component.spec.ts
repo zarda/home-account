@@ -2662,4 +2662,128 @@ describe('AiSettingsPageComponent', () => {
       });
     }
   });
+
+  describe('a refused save, on the select itself', () => {
+    const MOMENTS = [
+      ['before the page has drawn the pick', false],
+      ['once the page has drawn the pick', true],
+    ] as const;
+    const PROVIDER_LABELS = [
+      'settings.receiptScanningProvider',
+      'settings.categorizationProvider',
+      'settings.insightsProvider',
+      'settings.searchProvider',
+      'settings.translationProvider',
+    ];
+
+    let page: ComponentFixture<AiSettingsPageComponent>;
+    let preferences: Record<string, unknown>;
+
+    const select = (label: string): MatSelect =>
+      page.debugElement
+        .queryAll(By.css('mat-form-field'))
+        .find(field => field.nativeElement.querySelector('mat-label')?.textContent?.trim() === label)!
+        .query(By.directive(MatSelect)).componentInstance as MatSelect;
+    const pick = (label: string, value: string): void =>
+      select(label).options.find(option => option.value === value)!._selectViaInteraction();
+
+    function accountHolds(patch: Record<string, unknown>): void {
+      preferences = { ...preferences, ...patch };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a partial user: the page reads only its preferences
+      authServiceMock.currentUser.and.returnValue({ preferences } as any);
+    }
+
+    /** The next save waits; one that lands is merged into the account as AuthService merges it, the patch's own objects with it. */
+    function holdSave(): { land: () => void; refuse: () => void } {
+      let land: () => void = () => undefined;
+      let refuse: () => void = () => undefined;
+      authServiceMock.updateUserPreferences.and.callFake(patch => new Promise<void>((resolve, reject) => {
+        land = () => {
+          accountHolds(patch as Record<string, unknown>);
+          resolve();
+        };
+        refuse = () => reject(new Error('offline'));
+      }));
+      return { land: () => land(), refuse: () => refuse() };
+    }
+
+    async function settle(): Promise<void> {
+      await new Promise(resolve => setTimeout(resolve));
+      page.detectChanges();
+      await page.whenStable();
+    }
+
+    beforeEach(async () => {
+      preferences = {};
+      accountHolds({
+        ragInsightsLevel: 'standard',
+        llmProviderPreferences: { ...DEFAULT_LLM_PROVIDER_PREFERENCES, translation: 'openai' },
+      });
+      cloudLLMProviderMock.isProviderAvailable.and.returnValue(true);
+      page = TestBed.createComponent(AiSettingsPageComponent);
+      page.detectChanges();
+      await settle();
+    });
+
+    for (const [moment, drawn] of MOMENTS) {
+      it(`puts only the provider select that changed back to the account's when the refusal arrives ${moment}`, async () => {
+        const first = holdSave();
+        pick('settings.categorizationProvider', 'openrouter');
+        first.land();
+        await settle();
+        const others = PROVIDER_LABELS.slice(0, 4).map(label => select(label).value);
+        const save = holdSave();
+        const stored = drawn ? 'openrouter' : 'openai';
+
+        pick('settings.translationProvider', 'claude');
+        if (drawn) {
+          await settle();
+          accountHolds({
+            llmProviderPreferences: {
+              ...(preferences['llmProviderPreferences'] as object), translation: stored,
+            },
+          });
+        }
+        save.refuse();
+        await settle();
+
+        const translation = select('settings.translationProvider');
+        expect(translation.value).withContext("the select's value").toBe(stored);
+        expect(translation.triggerValue)
+          .withContext('the words it shows')
+          .toContain(component.providerName(stored));
+        expect(PROVIDER_LABELS.slice(0, 4).map(label => select(label).value))
+          .withContext('the other four')
+          .toEqual(others);
+
+        holdSave();
+        pick('settings.searchProvider', 'claude');
+        expect(authServiceMock.updateUserPreferences.calls.mostRecent().args[0]).toEqual({
+          llmProviderPreferences: jasmine.objectContaining({
+            translation: stored, search: 'claude', categorization: 'openrouter',
+          }),
+        });
+      });
+
+      it(`puts the insights detail and its hint back to the account's when the refusal arrives ${moment}`, async () => {
+        const save = holdSave();
+        const stored = drawn ? 'light' : 'standard';
+
+        pick('aiPage.ragLevelLabel', 'deep');
+        if (drawn) {
+          await settle();
+          accountHolds({ ragInsightsLevel: stored });
+        }
+        save.refuse();
+        await settle();
+
+        const level = select('aiPage.ragLevelLabel');
+        expect(level.value).withContext("the select's value").toBe(stored);
+        expect(level.triggerValue).withContext('the words it shows').toBe(`aiPage.ragLevel_${stored}`);
+        expect(page.componentInstance.ragInsightsLevel()).toBe(stored);
+        expect((page.nativeElement as HTMLElement).querySelector('.rag-level-hint')?.textContent?.trim())
+          .toBe(`aiPage.ragLevelDescription_${stored}`);
+      });
+    }
+  });
 });

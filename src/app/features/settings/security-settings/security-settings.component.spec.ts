@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { MatSelect, MatSelectChange } from '@angular/material/select';
+import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { By } from '@angular/platform-browser';
 
 import { SecuritySettingsComponent } from './security-settings.component';
@@ -605,5 +606,127 @@ describe('SecuritySettingsComponent', () => {
         expect(names).withContext('the name rules of the shared pass').toEqual([]);
       });
     }
+  });
+
+  describe('a refused save, on the control itself', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const lock = (): MatSlideToggle =>
+      fixture.debugElement.query(By.css('mat-slide-toggle:not(.biometric-toggle)')).componentInstance as MatSlideToggle;
+    const lockButton = (): HTMLButtonElement =>
+      root().querySelector<HTMLButtonElement>('mat-slide-toggle:not(.biometric-toggle) button[role="switch"]')!;
+    const timeout = (): MatSelect =>
+      fixture.debugElement.query(By.directive(MatSelect)).componentInstance as MatSelect;
+    const pinForm = (): Element | null => root().querySelector('form.pin-setup');
+
+    const MOMENTS = [
+      ['before the page has drawn the pick', false],
+      ['once the page has drawn the pick', true],
+    ] as const;
+
+    function holdSave(): () => void {
+      let refuse: (reason: Error) => void = () => undefined;
+      authService.updateUserPreferences.and.returnValue(new Promise<void>((_, reject) => (refuse = reject)));
+      return () => refuse(new Error('offline'));
+    }
+
+    async function settle(): Promise<void> {
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    function recreate(): void {
+      fixture.destroy();
+      root().remove();
+      fixture = TestBed.createComponent(SecuritySettingsComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    }
+
+    for (const [moment, drawn] of MOMENTS) {
+      it(`turns the lock's switch back on when the refusal arrives ${moment}`, async () => {
+        const refuse = holdSave();
+
+        lockButton().click();
+        if (drawn) fixture.detectChanges();
+        refuse();
+        await settle();
+
+        expect(lock().checked).withContext('the switch').toBeTrue();
+        expect(lockButton().getAttribute('aria-checked')).toBe('true');
+        expect(component.enabled()).toBeTrue();
+        expect(pinForm()).withContext('no PIN form').toBeNull();
+      });
+
+      it(`turns the switch back off and opens no PIN form when turning the lock on is refused ${moment}`, async () => {
+        isEnabled.set(false);
+        method.set('none');
+        recreate();
+        const refuse = holdSave();
+
+        lockButton().click();
+        if (drawn) fixture.detectChanges();
+        refuse();
+        await settle();
+
+        expect(lock().checked).withContext('the switch').toBeFalse();
+        expect(lockButton().getAttribute('aria-checked')).toBe('false');
+        expect(component.enabled()).toBeFalse();
+        expect(component.isSettingPin()).toBeFalse();
+        expect(pinForm()).withContext('no PIN form').toBeNull();
+        expect(root().querySelector('.lock-warning')).withContext('no warning of a lock the account never took').toBeNull();
+      });
+
+      it(`puts the timeout back to the account's when the refusal arrives ${moment}`, async () => {
+        currentUser.set(userWith({ enableAppLock: true, appLockTimeoutMinutes: 5 }));
+        recreate();
+        const refuse = holdSave();
+        const stored = drawn ? 1 : 5;
+
+        timeout().options.find(option => option.value === 15)!._selectViaInteraction();
+        if (drawn) {
+          fixture.detectChanges();
+          currentUser.set(userWith({ enableAppLock: true, appLockTimeoutMinutes: stored }));
+        }
+        refuse();
+        await settle();
+
+        expect(timeout().value).withContext("the select's value").toBe(stored);
+        expect(timeout().triggerValue).withContext('the words it shows').toBe(component.timeoutLabel(stored));
+        expect(component.timeoutMinutes()).toBe(stored);
+      });
+
+      it(`says PIN removed and the failure in one notice, the switch back on, when the refusal arrives ${moment}`, async () => {
+        translation.t.and.callFake(catalogTranslator('en', { strict: true }));
+        recreate();
+        const refuse = holdSave();
+
+        Array.from(root().querySelectorAll<HTMLButtonElement>('.pin-actions button'))
+          .find(button => button.textContent?.trim() === 'Remove PIN')!
+          .click();
+        if (drawn) fixture.detectChanges();
+        refuse();
+        await settle();
+
+        expect(appLock.clearCredential).toHaveBeenCalledTimes(1);
+        expect(notifications.error).toHaveBeenCalledOnceWith(
+          `PIN removed. ${saveFailed('Require a PIN')}`, { durationMs: 7000 }
+        );
+        expect(notifications.success).not.toHaveBeenCalled();
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(lock().checked).withContext('the switch').toBeTrue();
+        expect(lockButton().getAttribute('aria-checked')).toBe('true');
+        expect(component.needsCredential()).toBeTrue();
+        expect(root().querySelector('.lock-warning[role="alert"]')?.textContent)
+          .toContain(catalogTranslator('en', { strict: true })('appLock.noCredentialWarning'));
+      });
+    }
+
+    it('says only that the PIN is removed when the account takes the change', async () => {
+      await component.removePin();
+
+      expect(notifications.success).toHaveBeenCalledOnceWith('appLock.pinRemoved');
+      expect(notifications.error).not.toHaveBeenCalled();
+    });
   });
 });
