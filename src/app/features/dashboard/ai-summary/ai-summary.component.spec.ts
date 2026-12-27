@@ -917,7 +917,7 @@ describe('AiSummaryComponent, through its own template', () => {
       retry.focus();
       retry.click();
       leaveOut({ goals: true, canRetry: false });
-      expect(document.activeElement).withContext('focus, while the retried read is out').toBe(document.body);
+      expect(document.activeElement).withContext('focus, while the retried read is out').toBe(el().querySelector('.title'));
 
       leaveOut({ goals: true, canRetry: true });
 
