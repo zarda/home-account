@@ -91,6 +91,10 @@ double.
 - **In the native app, gone:** no button. The alert goes on, on a line of
   its own, with `common.reopenApp`, *Close the app and open it again.*
 - **`showAction` false** is unchanged either way: the sentence alone.
+  *Amended by
+  [0296](0296-a-control-that-leaves-by-itself-hands-its-focus-on.md):
+  in the native app on a gone client that sentence is the landing too. It is
+  still drawn alone.*
 - **A client that goes while the state is up** swaps the button in place.
 
 The page's own sentence stays. A reader is still told which read failed,
@@ -254,12 +258,20 @@ that mends nothing.
   focused *Retry*.** The button under focus is removed and its
   replacement is another element, so focus falls to the document. The
   household notice does not, being one button.
+  *Closed by
+  [0296](0296-a-control-that-leaves-by-itself-hands-its-focus-on.md):
+  focus goes from *Retry* to the *Reload page* that takes its place. In the
+  native app it goes to the list's sentence, or to the totals' own group.*
 - **The list's alert in the native app reads two sentences with no stop
   between them:** *Couldn't load transactions Close the app and open it
   again.* The first has no terminal mark of its own.
 - **In the native app `app-load-failed` removes the button under focus**
   when the client goes while the state is up. The sentence becomes the
   landing, and nothing moves focus to it at that moment.
+  *Closed by
+  [0296](0296-a-control-that-leaves-by-itself-hands-its-focus-on.md):
+  the component hands focus to the sentence when the button that held it
+  leaves.*
 - **Writes on a gone client are not guarded,** and neither is any
   one-shot read but the page read and the count.
 - **A page that still shows what it had is told nothing** until a read of
