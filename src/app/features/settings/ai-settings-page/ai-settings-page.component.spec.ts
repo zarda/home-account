@@ -689,6 +689,57 @@ describe('AiSettingsPageComponent', () => {
         expect(notifications.info).not.toHaveBeenCalled();
       });
 
+      it('says a sync that broke off with nothing sent failed, alone, as an error', async () => {
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 0, failed: 0, brokeOff: true });
+
+        await component.syncQueue();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith('Failed to sync queue.');
+        expect(notifications.info).not.toHaveBeenCalled();
+      });
+
+      it('says what a sync sent before it broke off, then that it failed, in one error notice', async () => {
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0, brokeOff: true });
+
+        await component.syncQueue();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith(
+          'Reading 3 queued receipts. Failed to sync queue.', { durationMs: 7000 },
+        );
+        expect(notifications.info).not.toHaveBeenCalled();
+      });
+
+      it('says sent, out of tries and failed in that order, timed for all their sentences', async () => {
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 2, brokeOff: true });
+
+        await component.syncQueue();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith(
+          `Reading 3 queued receipts. ${outOfTries} Failed to sync queue.`, { durationMs: 11000 },
+        );
+        expect(notifications.info).not.toHaveBeenCalled();
+      });
+
+      it('raises no failure sentence for a sync that ran clean', async () => {
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0, brokeOff: false });
+
+        await component.syncQueue();
+
+        expect(notifications.info).toHaveBeenCalledOnceWith('Reading 3 queued receipts.');
+        expect(notifications.error).not.toHaveBeenCalled();
+      });
+
+      it('says the sync failed when turning Auto-sync on over a queue whose sync breaks off', async () => {
+        strategyServiceMock.preferences.and.returnValue({ autoSync: false });
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 0, failed: 0, brokeOff: true });
+        const localFixture = renderWithQueue(3, false);
+
+        localFixture.componentInstance.onAutoSyncChange(true);
+        await localFixture.whenStable();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith('Failed to sync queue.');
+      });
+
       it('says what it sent when turning Auto-sync on over a waiting queue', async () => {
         strategyServiceMock.preferences.and.returnValue({ autoSync: false });
         offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0, brokeOff: false });

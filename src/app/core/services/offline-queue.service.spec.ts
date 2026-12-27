@@ -390,6 +390,45 @@ describe('OfflineQueueService', () => {
       expect(handed).toEqual([id]);
     });
 
+    it('answers that it broke off, with nothing sent, when the queue cannot be read, and never rejects', async () => {
+      await service.queueImage(imageFile());
+      spyOn(console, 'error');
+      spyOn(service, 'getPendingImages').and.rejectWith(new Error('refused'));
+
+      await expectAsync(service.syncQueue()).toBeResolvedTo({ sent: 0, failed: 0, brokeOff: true });
+      expect(service.isSyncing()).toBeFalse();
+    });
+
+    it('answers that it broke off and hands over what it had marked, counted beside the ones out of tries', async () => {
+      const spent = await service.queueImage(imageFile('a.jpg'));
+      for (let i = 0; i < 3; i++) await service.updateImageStatus(spent, 'failed', 'e');
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      const marked = await service.queueImage(imageFile('b.jpg'));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await service.queueImage(imageFile('c.jpg'));
+      spyOn(console, 'error');
+      const update = service.updateImageStatus.bind(service);
+      let writes = 0;
+      spyOn(service, 'updateImageStatus').and.callFake((id, status, error) =>
+        ++writes > 2 ? Promise.reject(new Error('refused')) : update(id, status, error));
+      const handed: string[] = [];
+      const listener = (e: Event) => handed.push((e as CustomEvent<{ id: string }>).detail.id);
+      window.addEventListener('process-queued-image', listener);
+      try {
+        await expectAsync(service.syncQueue()).toBeResolvedTo({ sent: 1, failed: 1, brokeOff: true });
+      } finally {
+        window.removeEventListener('process-queued-image', listener);
+      }
+
+      expect(handed).toEqual([marked]);
+    });
+
+    it('does not say a sync that ran clean broke off', async () => {
+      await service.queueImage(imageFile());
+
+      expect(await service.syncQueue()).toEqual({ sent: 1, failed: 0, brokeOff: false });
+    });
+
     it('answers its counts, lowers its busy flags and lets the next sync run when the log write is refused', async () => {
       await service.queueImage(imageFile('a.jpg'));
       const put = IDBObjectStore.prototype.put;
