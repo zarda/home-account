@@ -22,6 +22,7 @@ import {
   BUSY_CONTROL_TIMEOUT_MS,
   expectBusyControl,
   accessibleName,
+  afterTwoFrames,
   catalogTranslator,
   channels,
   computedAs,
@@ -831,6 +832,91 @@ describe('AiSettingsPageComponent', () => {
 
       expect(offlineQueueServiceMock.clearAll).not.toHaveBeenCalled();
       expect(notifications.success).not.toHaveBeenCalled();
+    });
+
+    describe('a press that holds its own button', () => {
+      /** A page over a queue whose waiting receipts the returned signal counts, so a press can empty it. */
+      function renderWaiting(count: number): {
+        localFixture: ComponentFixture<AiSettingsPageComponent>;
+        waiting: WritableSignal<number>;
+      } {
+        const waiting = signal(count);
+        offlineQueueServiceMock.pendingCount.and.callFake(waiting);
+        offlineQueueServiceMock.waitingCount.and.callFake(waiting);
+        const localFixture = TestBed.createComponent(AiSettingsPageComponent);
+        localFixture.detectChanges();
+        return { localFixture, waiting };
+      }
+
+      /** Presses `button` and waits for a rendered frame, since Chrome takes focus off a disabled button only as it renders. */
+      async function press(
+        localFixture: ComponentFixture<AiSettingsPageComponent>,
+        button: HTMLButtonElement,
+      ): Promise<void> {
+        button.click();
+        await localFixture.whenStable();
+        localFixture.detectChanges();
+        await afterTwoFrames();
+      }
+
+      function expectHeld(button: HTMLButtonElement): void {
+        expect(button.getAttribute('aria-disabled')).withContext('aria-disabled').toBe('true');
+        expect(button.hasAttribute('disabled')).withContext('the native attribute').toBeFalse();
+      }
+
+      it('keeps focus on Sync Now when the sync leaves nothing waiting', async () => {
+        const { localFixture, waiting } = renderWaiting(3);
+        offlineQueueServiceMock.syncQueue.and.callFake(async () => {
+          waiting.set(0);
+          return { sent: 3, failed: 0, brokeOff: false };
+        });
+        const sync = findSyncButton(localFixture);
+        sync.focus();
+        expect(document.activeElement).withContext('before the press').toBe(sync);
+
+        await press(localFixture, sync);
+
+        expect(offlineQueueServiceMock.syncQueue).toHaveBeenCalledTimes(1);
+        expectHeld(sync);
+        expect(document.activeElement).withContext('after the press').toBe(sync);
+      });
+
+      it('keeps focus on Clear Queue when the clear leaves nothing queued', async () => {
+        const { localFixture, waiting } = renderWaiting(3);
+        offlineQueueServiceMock.clearAll.and.callFake(async () => waiting.set(0));
+        const clear = findClearButton(localFixture);
+        clear.focus();
+        expect(document.activeElement).withContext('before the press').toBe(clear);
+
+        await press(localFixture, clear);
+
+        expect(offlineQueueServiceMock.clearAll).toHaveBeenCalledTimes(1);
+        expectHeld(clear);
+        expect(document.activeElement).withContext('after the press').toBe(clear);
+      });
+
+      it('asks the queue for no sync and says nothing when a held Sync Now is pressed', async () => {
+        const { localFixture } = renderWaiting(0);
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0, brokeOff: false });
+        const sync = findSyncButton(localFixture);
+        expectHeld(sync);
+
+        await press(localFixture, sync);
+
+        expect(offlineQueueServiceMock.syncQueue).not.toHaveBeenCalled();
+        expectNoNotice();
+      });
+
+      it('clears nothing and says nothing when a held Clear Queue is pressed', async () => {
+        const { localFixture } = renderWaiting(0);
+        const clear = findClearButton(localFixture);
+        expectHeld(clear);
+
+        await press(localFixture, clear);
+
+        expect(offlineQueueServiceMock.clearAll).not.toHaveBeenCalled();
+        expectNoNotice();
+      });
     });
   });
 
