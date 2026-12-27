@@ -72,6 +72,11 @@ success, as a budget's is, and is its own announcement.
   newest write still out and what it leaves stored. A write that follows
   one still on its way is compared with what that one leaves, unless that
   one was refused, and not with the store.
+  *Amended by
+  [0298](0298-three-small-holds.md):
+  while writes overlap, a write is compared with what the last one to land
+  left, where the same account wrote it, and otherwise with the key stored
+  when it was asked.*
 - **Nothing while the keys are unknown.** Before the stored keys have been
   read nothing is written at all. With the keys not known, before the
   write or once it has landed, nothing shows what the write changed, and
@@ -228,8 +233,16 @@ finger's tap was not read.
   write 2 refused, and write 3 repeating write 1 sent before write 1 had
   landed, write 3 is compared with the store as it stood and says *saved*
   again.
+  *Closed by
+  [0298](0298-three-small-holds.md):
+  write 3 is compared with what write 1, the last to land, left, and says
+  nothing.*
 - **A refused write after an account change still raises its error.** Only
   the success is withheld.
+  *Closed by
+  [0298](0298-three-small-holds.md):
+  the error is withheld as well, and the field is left as it is. OpenRouter's
+  card, whose connect and disconnect go another way, still raises its own.*
 - ***View* still stays three seconds.** 0222's gap stands: nothing
   lengthens it.
 - **Not heard on a screen reader.**

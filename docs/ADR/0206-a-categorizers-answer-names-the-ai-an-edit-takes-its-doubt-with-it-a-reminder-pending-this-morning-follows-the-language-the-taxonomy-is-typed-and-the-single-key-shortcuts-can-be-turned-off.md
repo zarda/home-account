@@ -1068,6 +1068,11 @@ unpressed: read in both runs and judged in neither, it is left to the owner
 ### The rest
 
 - **Settings' `?panel=` is read once**, on arrival.
+  *Closed by
+  [0298](0298-three-small-holds.md):
+  Settings follows it while it is open, which this record had turned down. No
+  link reaches a mounted Settings with a panel to open, but Back and Forward
+  do.*
 - **Budgets' tab link leaves focus on the old tab**, as Reports' did
   (F13).
 - **The single-key switch made on another device** reaches this one at its
