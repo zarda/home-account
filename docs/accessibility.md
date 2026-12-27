@@ -745,6 +745,27 @@ literal `aria-hidden="true"`, because it sits inside a control whose own text
 already says what is happening, where a name would say it twice. The shared
 `LoadingSpinnerComponent` names itself with its `message`, or `common.loading`.
 
+**The shared spinner inside a control takes `[inControl]="true"`.** It draws
+its `message` under the arc, and a control takes its name from all it holds,
+so an arc named by the same words would say them twice. With `inControl` the
+arc carries a literal `aria-hidden="true"` and no `aria-label`, and the drawn
+words alone name the control; it needs a `message`, or the control is left
+with no words. Two controls use it: the transaction form's receipt preview,
+*Receipt image 2 of 2 Converting…* while it works, and `/data`'s import
+dropzone, *Processing file…*. A shared spinner outside a control keeps its
+name
+([ADR 0295](ADR/0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md)).
+
+**A spinner on a veil is drawn in white.** The receipt preview's spinner, and
+the one over a pending receipt while it is scanned, stand on a dark veil over
+the photo (`.scanning-overlay`, black at 0.6). The shared spinner's words are
+the muted text colour and its arc the primary one, which a veil over a white
+receipt leaves at about 1.3 and 1.1 to 1, so the veil sets the two values its
+content reads, `--text-muted` and
+`--mat-progress-spinner-active-indicator-color`, to white: 5.74 to 1 over a
+white photo, and more over any other. `transaction-form.component.spec.ts`
+holds both placements in both schemes.
+
 **A button whose label a spinner replaces keeps its name.** Hiding the spinner
 inside such a button would leave it with no name at all while it is busy, so
 it carries `aria-busy` and, only while busy, its idle label as `aria-label`
@@ -783,8 +804,8 @@ axe rule reads it: a spinner is a graphical object, not text.
 npm run icon-labels:check
 ```
 
-`scripts/check-icon-labels.mjs` holds fourteen rules over every template,
-inline templates included, and its self-test has 598 cases. Every freeze
+`scripts/check-icon-labels.mjs` holds fifteen rules over every template,
+inline templates included, and its self-test has 609 cases. Every freeze
 list it keeps is empty:
 
 - a `mat-icon` carrying `role="img"` or a label also carries a literal
@@ -1147,7 +1168,16 @@ list it keeps is empty:
   value. Nothing is frozen. The run reads *Checked 5 hidden tooltip icon(s)
   inside a control across 107 template(s): 0 of them stand in a control that
   does not open them*
-  ([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md)).
+  ([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md));
+- an `app-loading-spinner` inside a `<button>`, an `<a>` or an element with a
+  literal `role="button"`, at any depth, carries exactly
+  `[inControl]="true"` and a `message`, bound or literal, so the control says
+  its busy words once (`scanDoubleNamingSpinners`). `false`, another
+  expression, the literal `inControl` and `bind-inControl` fail, and so does
+  an empty literal `message`. Nothing is frozen. The run reads *Checked 2
+  shared spinner(s) inside a button, a link or a role="button" across 107
+  template(s): 0 of them lack [inControl]="true" or a message*
+  ([ADR 0295](ADR/0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md)).
 
 It reads the markup, so it cannot tell a useful label from a useless one, nor
 whether the control a hidden indicator sits in really announces the state;
@@ -1216,8 +1246,11 @@ component that carries the attribute and does not list the directive in its
 imports, which its spec holds when it renders the component with its own
 imports; a flag in an `<ng-template>` written outside the control that stamps
 it, which the directive does not find either; or a role bound or set by a
-host. The script's header lists each limit, and for the eleventh, twelfth,
-thirteenth and fourteenth what to do about it.
+host. The fifteenth cannot see a bound message that is empty when drawn; a
+shared spinner another component stamps inside the control, or one in an
+`<ng-template>` written outside it; or a control of any other kind, a role
+bound or set by a host among them. The script's header lists each limit, and
+for the last five what to do about it.
 
 ### A dialog is named by its title alone
 
@@ -1813,11 +1846,12 @@ had three such places
 Each goes through `focusWhenRendered` (`shared/utils/focus-when-rendered.ts`),
 the one helper for a hand-off made once a render has settled
 ([ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md)).
-Thirty-five components call it today: the upload area, the review card,
+Forty components call it today: the upload area, the review card,
 the household pages, the dashboard layout settings, a split's parts, the
 receipt viewer, the note translation lens and the transaction list, as
 before; the dashboard's card menu after a move, the dashboard after a hide
-and on the weekly recap, the transactions page's totals after Retry, the
+and on the weekly recap, the transactions page's totals through a
+calculation and a Retry, the
 list's select toggle after a run and the period chip's clear, which focused
 straight from a render hook until
 [ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md);
@@ -1826,7 +1860,9 @@ lists, in the PIN form and the lock screen, in the welcome and in the
 camera, and after the budget alert's close
 ([ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md));
 and since 26.12.192 the weekly recap's dismiss and Smart Search's *Past
-answers*, with two callers that are not components: `PageArrivalService`,
+answers*, and later the shell's stale line, Settings for the panel a
+`?panel=` opens, `app-load-failed` and Spending Patterns among others, with
+two callers that are not components: `PageArrivalService`,
 which focuses a page's heading on arrival, and `landOnSection`
 (`shared/utils/land-on-section.ts`), which brings a linked section into view
 and focuses it.
@@ -1949,6 +1985,17 @@ on 19 November 2026, deleted from the desktop menu, the phone's menu and the
 swipe door, and found focus on the menu button of the row now in its place
 each time, and on the row's own after Undo. The emulators cannot fail one
 page on demand, so the Retry landings are held by the unit cases alone.
+
+**An edge row's Retry leaves focus on the row beside it.** A Retry above or
+below the rows leaves as its page starts to load. When it held focus, and no
+delete is being followed, focus goes to the first row for the edge above and
+to the last for the edge below: the row's menu button, or its checkbox on a
+phone while rows are being chosen. If the page fails again focus goes back
+to that Retry; if it lands, or the press opened no fetch, focus stays on the
+row. A delete confirmed meanwhile decides instead. With no row listed the
+landings are the list's own Retry's. Pinned in
+`transaction-list.component.spec.ts` under *an edge row's Retry*
+([ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)).
 
 **Six more lists hand focus on after a delete.** A deleted budget, recurring
 rule or category hands focus to the menu button of the card or row now in
@@ -2331,7 +2378,12 @@ containers
   and measures. Overflow is more than a pixel of rounding (`ROUNDING_PX`):
   the scroll size and the client size are whole pixels, each rounded on its
   own, so content one pixel past the host reads as fitting and two pixels
-  past as overflowing. The name follows its id: when the id changes, a host
+  past as overflowing. `remeasure()` measures at once, for a caller that
+  hands focus to the host in the render that makes it overflow: Reports asks
+  for it after Monthly's own *Retry*, whose returning column can be what
+  makes the table scroll
+  ([ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)).
+  The name follows its id: when the id changes, a host
   that is a region is renamed and a host that fits is given nothing. The
   attributes are written on the element and the listeners added by hand in
   the render hook, outside the zone, so a size report, a blur or a key
@@ -2444,9 +2496,9 @@ stood and scroll the page behind it, the container having nothing to scroll
 downward. The arrows, the page keys and Space are still the browser's, the
 arrows by its own step, 40px a press when the audit logged them.
 
-Pinned in `scroll-region.directive.spec.ts`, 21 cases on a probe whose
+Pinned in `scroll-region.directive.spec.ts`, 22 cases on a probe whose
 heights and widths the case sets, so that geometry alone decides each one.
-Thirteen hold the attributes, among them *gives a host that fits no tab
+Fourteen hold the attributes, among them *gives a host that fits no tab
 stop, no role and no name, at its first render and once its sizes have been
 reported*, *follows a block that grows and shrinks inside a host whose own
 box stays as it was, with no node added or removed*, *reads content one
@@ -3023,6 +3075,15 @@ return having carried it, so `swapWithPhoto` stands the same guard itself
 (`dropRepeatsOfHeldKey`): a held Enter on a menu's item moves the photo
 once and opens the menu no second time.
 
+The camera dialog's remove works the same way. When focus stood in its
+photos (`.image-grid`) as the remove was pressed, and the render dropped it,
+focus goes to the remove of the photo that takes the place, else of the one
+before it, else to *Take Photo*. A tap that held none there moves none, and
+focus on another photo's arrow, or on the dialog's container, stays
+(`camera-capture.component.spec.ts`, *after a press that held no focus in
+the photos, as a tap on WebKit*;
+[ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)).
+
 Pinned in `file-dropzone.component.spec.ts` by "names each row's remove and
 menu buttons by the file's place and name", "renames a row's buttons when its
 file moves", the cases under *a photo row's menu* and *hover looks, where
@@ -3171,6 +3232,10 @@ Insights when its summary leaves goals or budgets out, and Monthly's
 sentence for last year's figures are the same component, so each is an
 alert with a described button
 ([ADR 0253](ADR/0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md)).
+The transaction list's own failed row, in place of the rows, is an alert
+whose *Retry* or *Reload page* is described by its sentence too; an edge
+row's button holds the sentence in its own words
+([ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)).
 
 **Once the client has shut down the button is *Reload page*, or there is
 none.** No read can answer then, so the button's name is *Reload page*,
@@ -3178,18 +3243,43 @@ still described by the sentence, and a press reloads. In the native app
 there is no page to reload: no button is drawn, and the alert goes on to
 say *Close the app and open it again.* The sentence is then the place a
 page's hand-off lands, `load-failed-landing`, with `tabindex="-1"`:
-focusable from code, out of the tab order. The household's failed notice
-is one button whose name changes under the reader, so focus on it stays;
-the transaction list's and its totals' rows swap one button for another
+focusable from code, out of the tab order. On the web `app-load-failed` and
+the household's notice are one button whose name changes under the reader,
+so focus on it stays; the transaction list's and its totals' rows and
+Spending Patterns' banner swap one button for another, and focus goes from
+*Retry* to the *Reload page* in its place. In the native app focus on a
+button that leaves goes to the sentence, or for the totals to their group.
+Focus anywhere else, or nowhere, is left
 ([page-states.md](page-states.md#a-client-that-shut-down),
-[ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md)).
+[ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md),
+[ADR 0296](ADR/0296-a-control-that-leaves-by-itself-hands-its-focus-on.md)).
+
+**A household read that fails by itself hands focus to its notice.** The
+notice takes the place of the member view or the setup, and the switcher
+leaves with it. Focus on a control in any of them goes to the notice's
+button, or its sentence where there is none; focus on the page's heading
+stays, and a first load that fails moves nothing
+([household.md](household.md#flows), ADR 0296).
+
+**The period totals are a named group.** In both placements they are a
+`role="group"` named *Period totals* (`transactions.totalsLabel`), whatever
+they show. Focus that pressed *Calculate totals* or their *Retry* stands on
+the group while the sweep is out, and goes to *Retry* when it fails, which
+is announced; a press that held no focus there moves none
+([period-totals.md](period-totals.md#retry),
+[ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)).
 
 **A card whose read is out shows a spinner, not an empty state.** Upcoming
-Bills draws one from the opening of its first read, and it and Budget
-Progress after a *Retry*, until the read answers. Each is named for what
-loads, *Loading upcoming bills…* (`dashboard.loadingUpcomingBills`) and
-*Loading budgets…* (`budget.loading`), in words drawn under it
-([ADR 0282](ADR/0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md)).
+Bills and Recent Transactions draw one from the opening of their first read,
+and they and Budget Progress after a *Retry*, until the read answers. Each
+is named for what loads, *Loading upcoming bills…*
+(`dashboard.loadingUpcomingBills`), *Loading recent transactions…*
+(`dashboard.loadingRecentTransactions`) and *Loading budgets…*
+(`budget.loading`), in words drawn under it. A recent read that ends refused
+or aborted lowers the spinner and shows the empty state, not the failed one;
+a period change never reopens that read, so it brings no spinner back
+([ADR 0282](ADR/0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md),
+[ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)).
 
 **Focus is handed on after Retry.** A press on *Retry* removes the button
 as the read opens. Once the read lands the page hands focus, through
@@ -3211,7 +3301,19 @@ hand it on too: Upcoming Bills to its first row, Budget Progress to
 next card's menu or *Customize*; the AI note to the card's refresh button,
 or its heading while refresh is disabled. Monthly's own *Retry* for last
 year's figures hands it to the table's scroll region or the tab's label,
-by the same rule ([dashboard.md](dashboard.md#failed-and-not-read)).
+by the same rule, the table measured with its returned column first
+([dashboard.md](dashboard.md#failed-and-not-read)).
+
+**On the dashboard focus stands on a heading while the retried read is
+out:** the card's own, or the page's for the period, each with
+`tabindex="-1"`, so a slow read leaves the reader a place in the page. When
+the read lands, focus goes on from there. Focus the reader has put anywhere
+else stays; focus they put on that same heading is moved on with the rest,
+since it cannot be told from focus *Retry* left there. This holds for all
+five headings, the four cards' and the page's. The page's takes focus
+without a scroll, since on a phone it can stand a screen above the figures
+that are being read again; a card's heading is right above its card
+([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)).
 
 **Offline is a status region that is always there.** The shell's
 `p.offline-line` carries `role="status"` and is in the page online and
@@ -3267,6 +3369,16 @@ a press does nothing, and its reason is a line of text beside it that the
 control names with `aria-describedby`. The line and the attribute are
 present only while the control is held ([ADR 0217](ADR/0217-an-action-with-nothing-to-act-on-is-disabled-with-its-reason-and-delete-all-stays-for-a-household-member.md),
 [data.md](data.md#actions-with-nothing-to-act-on)).
+
+**A press that holds its own button leaves focus on it.** The offline
+queue's *Sync Now* and *Clear Queue* on `/ai` have nothing to do once their
+own press has worked, and a button disabled under the focus drops it to the
+page. Both are `disabled` with `disabledInteractive` whenever they are
+held: the button stays in the tab order, says `aria-disabled`, and its
+handler returns first on a press. They carry no reason line; the card's
+figure and lines beside them say what waits
+([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md),
+[receipt-import.md](receipt-import.md)).
 
 **An empty state offers its action as a button.** Where an empty state
 used to give directions (*Create a rule under Budget → Recurring.*) it now
@@ -4658,8 +4770,9 @@ so 11 are left, four of them drag states.
   (*A control opens its hidden flag's sentence when the keyboard reaches it*;
   [ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md)).
 - A region that scrolls: `scroll-region.directive.spec.ts` holds the
-  directive on a probe, 21 cases. Thirteen are for the three attributes:
-  given only while the host overflows, at the first render and after; a
+  directive on a probe, 22 cases. Fourteen are for the three attributes:
+  given only while the host overflows, at the first render and after; the
+  measure asked for by hand; a
   block that leaves, grows or is added later; a host that grows and
   shrinks; the one pixel of rounding; axe's `scrollable-region-focusable`;
   the hold while focused; the name that follows its id; what is taken off
@@ -4729,9 +4842,11 @@ so 11 are left, four of them drag states.
   the Monthly tab by whether its table scrolls, and back on *Retry* when
   the read fails again; the same for the dashboard's three cards and for
   Monthly's comparison; and focus on *Reload page*, or on the sentence on
-  a device, when a retried read finds the client gone);
+  a device, when a retried read finds the client gone; and the dashboard's
+  headings while a retried read is out);
   `load-failed.component.spec.ts`, *once the client has shut down* (the
-  button's name, the device's alert and landing, axe);
+  button's name, the device's alert and landing, focus handed to the
+  sentence, axe);
   `offline-line.component.spec.ts` and `main-layout.component.spec.ts`
   (the region, empty online and filled offline, first in the scroller,
   and its words by route);
@@ -4781,6 +4896,16 @@ and opened at the window's corner
 ([ADR 0242](ADR/0242-a-picker-opens-against-the-control-its-menu-hangs-from-on-the-filters-too.md)).
 And another: the sentence of a doubted type, which opened for a pointer only
 ([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md)).
+And these: two busy controls that said their message twice
+([ADR 0295](ADR/0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md));
+focus that fell to the document when the client shut down under a focused
+*Retry*
+([ADR 0296](ADR/0296-a-control-that-leaves-by-itself-hands-its-focus-on.md));
+and focus after *Calculate totals*, on a recap link, after the camera
+dialog's remove, after an edge row's Retry and after Monthly's own Retry,
+with the totals that had no role or name and the list's Retry that its error
+did not describe
+([ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)).
 
 ### The sweeps and the gates
 
@@ -4872,11 +4997,6 @@ And another: the sentence of a doubted type, which opened for a pointer only
   for every node of the dialog; every pass now refuses such a skip, so it
   fails rather than reading clean, and `auditPlanDialog` runs from the
   page's top.
-- **Two busy controls say their message twice.** The transaction form's
-  receipt preview and `/data`'s import dropzone hold the shared spinner,
-  whose message is its `aria-label` and the words drawn under it, so the
-  control's name repeats it while busy
-  ([ADR 0281](ADR/0281-a-busy-buttons-spinner-takes-no-focus.md)).
 - **A few colour reads stay outside the shared helpers.** The private probes
   fold onto `computedAs` and `tokenValue`, and fourteen colour-and-ratio
   pairs onto `expectPainted`; thirteen more pairs are still read by hand,
@@ -5057,13 +5177,11 @@ And another: the sentence of a doubted type, which opened for a pointer only
   `keypress`**, which then presses the landing. The review card's editors
   were the instances found, and cancel their committing Enter now; no rule
   finds another.
-- **Three hand-offs were read and left.** *Calculate totals* only announces,
-  and focus falls to the page as the button goes; the recap's landing takes
-  no `onlyIfDropped`, so a reader who moved on during its load is pulled
-  back; and the totals slot and line, the landing after the totals' Retry,
-  carry no role or name, with Retry announcing just before it. None is
-  drafted in the audit ledger
-  ([ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)).
+- **A recap link followed from the shell's navigation, on a dashboard
+  already open, leaves focus there.** Focus outside the dashboard counts as
+  standing nowhere on the page, so the recap takes it only from the page's
+  heading or the document. Read in the code
+  ([ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)).
 - **What arrival and #576 leave.** Sign-in and the lock screen focus no
   heading on arrival; some screen readers say a page's name twice, once
   announced and once from the focused heading; a first transaction the
@@ -5264,13 +5382,8 @@ And another: the sentence of a doubted type, which opened for a pointer only
   spec opens traps focus only once its entrance ends, where the app's does
   as it renders, and leaves focus on the page once a menu's entry that
   opened it has gone, where the app's gives it to the menu's button.
-- **After a delete, an edge row's Retry drops focus with no delete being
-  followed.** A Retry above or below the rows, pressed with no delete
-  followed, drops focus to the page while its page loads, read in the code;
-  the list's own Retry, in place of the rows, is followed. That Retry is not
-  described by the error beside it, which is an alert, while an edge row's
-  Retry holds the error's words in its own text. The emulators cannot fail
-  one page on demand, so no smoke case or browser run drives these landings.
+- **An edge row's Retry with no row listed leaves focus on the page while
+  its page is out,** and hands it on once it lands (ADR 0297).
 - **A suggestion's remove pressed from the keyboard still drops focus.** The
   remove asks Firestore to delete the saved or recent search, and its row
   goes when the listener reports the delete, after the press has been
@@ -5440,14 +5553,11 @@ And another: the sentence of a doubted type, which opened for a pointer only
   [ADR 0154](ADR/0154-the-household-view-is-a-read-only-aggregate-on-its-own-page-and-the-road-to-shared-writes-is-written-down.md)
   found the iOS build's VoiceOver starting again from the top when focus
   falls to the document; if it does here, the remove's hand-off comes back
-  for a double-tap.
+  for a double-tap. The camera dialog's remove is the same: a press that
+  held no focus in its photos gets no landing (ADR 0297).
 - **The camera dialog's photo tiles keep their own *Move up* and *Move
   down* arrow buttons**, 40px each; the row menu is the upload area's
   alone (ADR 0261).
-- **The camera dialog's remove still hands focus on after any press**, a tap
-  included; its `removeImage` reads no held focus, and its JSDoc still says
-  the upload area's remove does the same. Unread on a device, and not
-  drafted for filing (ADR 0200).
 - **The list announces nothing.** The file list and its rows are plain
   `div`s with no list semantics, and nothing says how many files a pick
   listed; a pick that refuses some files shows its alert in the render that
@@ -5503,16 +5613,14 @@ And another: the sentence of a doubted type, which opened for a pointer only
   app.** The shell's line does not say which rows are old, and a refusal
   or an abort still says nothing
   ([ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
-- **Focus can fall to the document when the client shuts down under a
-  focused *Retry*:** on the transaction list's three failed rows and the
-  period totals' two, where *Reload page* is another button, and in the
-  native app on any `app-load-failed`, whose button is removed
-  ([ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md)).
+- **After *Retry*, focus stands on the document while the read is out on
+  the other pages' failed states:** Budgets, Goals, Recurring, the category
+  manager, Reports, Forecast, the two histories, the household and the
+  transaction list's first load
+  ([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)).
 - **The transaction list's alert in the native app runs two sentences
   together,** *Couldn't load transactions Close the app and open it
   again.*, the first having no stop of its own.
-- **Focus after Monthly's own Retry can land on the tab's label** when the
-  returning column is what makes the table scroll.
 - **`/search-history` after the last answer is deleted** hands focus to
   the empty state's region, not to its *Open Smart Search* button.
 - **The forms that hand their write to their page** (goal, recurring,

@@ -353,6 +353,16 @@ to [ADR 0220](ADR/0220-a-link-to-a-section-names-it-with-section-and-the-page-br
   holds the other half on the emulators, the rules' own
   `permission-denied` reaching the page as the notice
   ([ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
+- **A followed `?panel=`**, on `/settings`: *opens the panel each address
+  names as /settings moves from ?panel=categories to ?panel=dashboard under
+  the open page, and Back opens a Categories the reader had closed*. The
+  router makes the move, and Back is the test bed's location. A followed
+  change leaves the other panel as the reader has it, so the case closes
+  *Categories* by hand first: still open, it would pass with nothing
+  followed. The page is the same element throughout, so no new arrival set
+  the panels. That *Preferences* closes, and where focus goes, are
+  `settings.component.spec.ts`'s
+  ([ADR 0298](ADR/0298-three-small-holds.md)).
 - **Section links**, one case for each data hub row that names a section:
   the row's link is focused and clicked on `/data`, the address carries its
   `?section=`, the target ends up focused, and its top lies below the
@@ -896,7 +906,7 @@ Each job below had a copy in some spec, and each has one helper now
 [ADR 0187](ADR/0187-repeated-controls-name-their-item-the-upload-area-has-one-button-and-numbers-photos-among-photos-resting-text-is-a-token-sentences-end-in-the-readers-stop-and-a-spec-that-expects-nothing-fails.md),
 [ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md),
 [ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)).
-The first thirty rows reach a spec through the barrel's `index.ts`;
+The first thirty-two rows reach a spec through the barrel's `index.ts`;
 `silenceFirebaseWarnings` is imported from its own file, the page guard by
 the test main alone, `withEveryCardShown` lives beside the card it serves,
 and the last two are app code. A new case uses them; a local copy is a
@@ -915,6 +925,7 @@ exclusion the config holds*).
 | `headingsOutOfOrder(root)`, `expectHeadingsInOrder(root, where?)`, `pageHeadingsOutOfOrder(root)`, `expectPageHeadingsInOrder(root, where?)`, `headingOutline(root)` | `axe.ts` | `heading-order` alone over `root`, with a line that says so when it found no heading to order (*What the shared axe pass runs*, below); the import wizard's upload step reads it over its own markup. The page pair reads a root that stands for a whole page: the same lines, and one more, `heading-order: the page opens at h2, not h1`, when the first heading a reader reaches (drawn, not `visibility: hidden`, under no `inert` or `aria-hidden="true"` element, the first one `heading-order` itself orders) is not an `h1`. The walkthrough runs it on every page and Reports tab it opens, and the sign-in page's spec over its page. `headingOutline` lists every h1 to h6 under `root`, in order, reached or not, each as its tag and its trimmed text, `h2 Budget Progress`, so a spec holds the outline whole; it reads a heading's text, an icon's ligature included, not the name a reader moving by heading hears. The outline cases read it, the empty state's (`h3 No data`) among them, but for three specs that keep a reader of their own: the welcome's, which reads each heading by its accessible name, since its title's text carries its icon's ligature (ADR 0202), the household plans', which reads a heading's text without its icon or a member's initial, and the household members', which reads the last two headings as `H3:` and their text. |
 | `runRefusingSkips(context, options)`, `skippedOnError(results)`, `settleAnimations(doc)` | `axe.ts` | A pass that skipped no rule. axe files a rule that throws under `incomplete` with its error and runs on, so a pass read from its violations reads clean where the rule never ran. Every run in `axe.ts`, the shared pass, the contrast sweep and the heading runs, goes through `runRefusingSkips`, which throws `axe skipped <id> (<message>) on an error` instead, each rule `skippedOnError` finds named in turn; a case that runs axe with options of its own calls it too, as `monthly-comparison.component.spec.ts` does. `settleAnimations` jumps every running transition and finite animation to its end before a pass reads colours, and leaves an endless one running. `axe.spec.ts` holds the refusal (*refuses a pass in which axe skipped a rule on an error*; *refuses color-contrast thrown on a page pinned above the viewport*). |
 | `nestedInteractiveFindings(control)`, `expectNoNestedInteractive(control, label)`, `expectBusyControl(control, name, label)` | `axe.ts`; the last in `busy-control.ts` | A control read while it is busy. The first two run `nested-interactive` alone over one control, and refuse a control the rule never judged. `expectBusyControl` expects the accessible name, `aria-busy="true"` and a spinner with no `tabindex`, then runs that rule ([ADR 0281](ADR/0281-a-busy-buttons-spinner-takes-no-focus.md)). |
+| `describeSpinnerWhileOut({ waitsFor, words, host, draw })` | `spinner-while-out.ts` | A dashboard card's spinner while its read is out, called inside the card's own `describe`. It registers a describe of eight cases, *its spinner, while the read is out*: in en, ja and tc, the spinner named in the words drawn under it, and those words whole inside a 280px card at the largest text size; and nothing for axe to report over the loading card in either theme. `waitsFor` is what the titles say it waits for, `words` the caption in each catalog, `host` the card's element, read before each case, and `draw` renders the card with its read out through the translator it is handed. Budget Progress's, Upcoming Bills' and Recent Transactions' specs call it ([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)). |
 | `standOnThePage(host)`, `expectEachContrastScored(parts)`, `expectContrastScored(el, label)`, `contrastUnscored(parts)` | `axe.ts` | Contrast that was really scored (*Karma's frame is 413 px tall*, below). |
 | `tokenValue`, `computedAs`, `paintedVerdict`, `expectPainted`, `expectToken`, `PALETTES`, `inPalette`, `selectorsOf(list)` | `painted-contrast.ts` | A node held to a token as painted, in each palette (*Colour, as painted*, below). `expectToken` holds a value with no ratio to hold, an edge's colour say, to a token; `computedAs` reads what a raw value computes to. `selectorsOf` splits a selector list at its top-level commas and leaves `:is(a, b)` whole, for a case that looks a rule up in the CSSOM; the focus indicator's and the upload area's specs read it. |
 | `keepTheThemeWhereFound()` | `painted-contrast.ts` | Called first in a describe's body: its `beforeEach` records `<html>`'s app classes (the two theme classes, high contrast and reduced motion) and its font scale before any other hook of the describe runs, and its `afterEach` puts them back after every other one. For a describe whose module outlives its cases (`teardown: { destroyAfterEach: false }`) and builds `ThemeService` or `AccessibilityService`: each stamps on `<html>` what it resolves to, and a module kept alive never lets its injector go, so neither puts back what it found. Eighteen smoke specs call it, and `painted-contrast.spec.ts` holds it (*The page guard*, below). |
@@ -1126,7 +1137,7 @@ on an account change it did not start ([auth.md](auth.md#an-account-change-this-
 ADR 0163), from inside the auth-state listener, which fires whenever the SDK
 calls back, not when a spec chooses. So the reload sits behind a root token,
 `PAGE_RELOAD` (`core/services/page-reload.ts`), and **every TestBed that
-builds the real `AuthService` provides a double for it**. Seven suites do
+builds the real `AuthService` provides a double for it**. Eight suites do
 today:
 
 - `auth.service.spec.ts`: a `reload` spy in the outer providers, and `null`
@@ -1136,6 +1147,8 @@ today:
   factory, and its first account change reloads the run away;
 - `analytics.service.smoke.spec.ts`: an inert function, since it signs in
   once and never switches;
+- `security-settings.component.smoke.spec.ts`: an inert function, its one
+  case signing in once on a client of its own;
 - `degraded-profile-lock.smoke.spec.ts`: a spy in `configure()`. Each case
   signs its own client in before the TestBed builds anything, so the
   listener's first delivery is never an account change;
@@ -1150,7 +1163,7 @@ today:
   the real service.
 
 Every other suite provides an `AuthService` double and never builds the
-listener. An eighth that builds the real one must provide the token too.
+listener. A ninth that builds the real one must provide the token too.
 `page-reload.spec.ts` hands the factory a fake location, and never calls the
 function the root injector resolves.
 
@@ -1382,7 +1395,7 @@ client, and leaves the flag down over a `failed-precondition` of its own.
 FirestoreService, on a client that shut down*, the totals reaching
 *unavailable* at once.
 
-**On the emulators.** `failed-reads.smoke.spec.ts` has twelve cases, each
+**On the emulators.** `failed-reads.smoke.spec.ts` has fifteen cases, each
 on a client of its own that `afterEach` deletes, and each with a
 `PAGE_RELOAD` spy:
 
@@ -1419,6 +1432,19 @@ on a client of its own that `afterEach` deletes, and each with a
   same in *the line under the title while the page is unavailable*, four
   cases, two of them pins
   ([ADR 0275](ADR/0275-the-household-page-has-one-subtitle-when-its-memberships-failed-to-load.md)).
+- **Three on focus, when the control that held it leaves by itself**
+  ([ADR 0296](ADR/0296-a-control-that-leaves-by-itself-hands-its-focus-on.md)).
+  Each reads `document.activeElement` once the hand-off has rested. *hands
+  focus from the member view's email field to the notice's Reload page when
+  the client shuts down under the open household* terminates the client.
+  *hands focus from the member view's email field to the notice's Retry when
+  a stand-in stops the memberships listener of a running client* fails,
+  through `tapReads`, a listener that had answered. *hands focus from the
+  transaction list's Retry, its first page failed by a stand-in on getPage,
+  to the Reload page that takes its place when the client shuts down* fails
+  the page by a spy and terminates the client, which a listener the page
+  holds hears. The edge rows, the totals, Insights and a device's landings
+  are the unit specs'.
 - **Two refusals:** the budgets page left on its empty state, with no
   failed state, when the rules refuse its read; and *carries the rules' own
   permission-denied on a memberships index to the household page as the

@@ -127,8 +127,12 @@ tab body the link takes away, to the tab the link opens, and leave focus
 anywhere else where it is (#576, [accessibility.md](accessibility.md)).
 Settings expands the
 named panel and closes Preferences, because the accordion is `multi` and
-Preferences is long enough to push the requested panel below the fold; it
-reads `?panel=` once, on arrival, and leaves it in the URL.
+Preferences is long enough to push the requested panel below the fold. It
+follows `?panel=` while it is open, as Back and Forward change it, and leaves
+it in the URL, so a second link to the panel already named there is no
+navigation and opens nothing, even where the reader has closed that panel
+([ADR 0298](ADR/0298-three-small-holds.md),
+[routes.md](routes.md#panel)).
 
 A value naming no section opens the first one rather than nothing — `indexOf`
 returns -1 on a miss and a `MatTabGroup` handed -1 renders no tab at all, so a

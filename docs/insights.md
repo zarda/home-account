@@ -402,7 +402,9 @@ the stale mark*
 ([page-states.md](page-states.md#failed)) with the tab's own words: the
 sentence `insights.errorTitle`, *Could not load your insights*, in an
 alert, and a button reading `insights.retry`, *Try again*, which calls
-`refresh()`. It has no heading of its own; the offline, young-account and
+`refresh()`. The template holds one `app-load-failed` for this state and
+the two a shutdown gives it, below, so the button is the same one through
+the change. It has no heading of its own; the offline, young-account and
 empty-archive states beside it are still empty states with one.
 
 **After the client has shut down, a load fails at once and the tab offers
@@ -423,16 +425,24 @@ known gone, and the service reads it:
   *Reload page*. The button and its words are `app-load-failed`'s own on a
   gone client, `common.reloadPage`, and the press goes through
   `ClientGoneService.reload()` to `PAGE_RELOAD`
-  (`core/services/page-reload.ts`); the tab passes no label.
+  (`core/services/page-reload.ts`), over the label the tab passes. Focus on
+  *Try again* as the client goes stays on the button, now *Reload page*.
 - On a device that token is null, the app having no page to reload. The tab
   then draws `insights.clientGoneReopen`, *This page lost its connection to
-  your data. Close the app and open it again.*, with no button. An ordinary
-  failure there still offers *Try again*.
+  your data. Close the app and open it again.*, with no button: it passes
+  `showAction` false, since the message already says what the component
+  would add. Focus on *Try again* as the client goes is handed to that
+  sentence. An ordinary failure there still offers *Try again*.
 - **The banner's refresh, over cards that loaded before the shutdown,**
   reloads too (#638). A refresh there would open nothing and clear the
   cards, so once `ClientGoneService.gone` is true the banner's button is
   an icon button named *Reload page* (`common.reloadPage`) that reloads,
-  and on a device it is not drawn; the cards stay either way.
+  and on a device it is not drawn; the cards stay either way. These are two
+  buttons, so focus on the refresh as the client goes is handed to the
+  reload, or on a device to the banner's sentence, which takes
+  `tabindex="-1"` only then; focus anywhere else, or nowhere, is left
+  (`focusInPlaceOfRefresh`,
+  [ADR 0296](ADR/0296-a-control-that-leaves-by-itself-hands-its-focus-on.md)).
 
 Every other page's live read on a gone client ends at once too, at
 `FirestoreService`, and every failed state in the app now offers *Reload
@@ -445,7 +455,8 @@ it, in en, ja and tc, the banner's cases among them (*turns the banner's
 refresh into a reload on a tab that had loaded before the shutdown, since a
 refresh would only clear its cards* and, on a device, *draws no button in
 the banner of a tab that had loaded before the shutdown, and keeps its
-cards*); journey 143 in [e2e.md](e2e.md) reads the tab after a real
+cards*), and *when the client goes under a focused control* holds where
+focus goes; journey 143 in [e2e.md](e2e.md) reads the tab after a real
 shutdown
 ([ADR 0214](ADR/0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md)).
 

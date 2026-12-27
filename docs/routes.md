@@ -198,7 +198,10 @@ heading as usual. The pages that claim:
 
 A page that places focus later, after its own data has loaded, does not
 claim: it takes focus from the heading. The dashboard's `?recap=` works that
-way.
+way. Followed on a dashboard already open, it takes focus from the control
+focus stood on as the link was followed, or from the heading when focus stood
+on nothing there. Once the reader has moved focus it takes none
+([ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)).
 
 ### An arrived page opens at its top
 
@@ -239,7 +242,7 @@ the table says otherwise.
 |---|---|---|---|---|
 | `tab` | `/budgets` | `budgets`, `recurring`, `goals` (`BUDGET_TABS`) | yes | see below |
 | `tab` | `/reports` | `analysis`, `categories`, `monthly`, `insights`, `forecast` (`REPORT_TABS`) | yes | see below |
-| `panel` | `/settings` | `categories`, `dashboard` | no | the page's `h1` |
+| `panel` | `/settings` | `categories`, `dashboard`; followed while the page is open | no | the page's `h1`; see [below](#panel) for a change under the open page |
 | `section` | `/settings`, `/ai`, `/about`, `/transactions` | see [below](#section) | no | the section |
 | `bill` | `/dashboard` | a recurring rule's id | yes, with `recap` | the rule's row on Upcoming Bills |
 | `recap` | `/dashboard` | a week key | yes, with `bill` | the page's `h1`, then the weekly recap |
@@ -273,7 +276,24 @@ The links come from the data hub (*Budgets*, *Recurring rules*, *Goals*,
 Settings' accordion opens the named panel and closes Preferences, which is
 long enough to push it out of view. Any other value leaves the default shape,
 Preferences open. The value stays in the address, and focus is the arrival's,
-on the `h1`. The data hub's *Categories* row links `?panel=categories`.
+on the `h1`. The data hub's *Categories* row links `?panel=categories`, and
+the dashboard's *Customize dashboard* `?panel=dashboard`.
+
+The page follows the value while it is open
+([ADR 0298](ADR/0298-three-small-holds.md)). A change to a listed panel, as
+Back and Forward make one, opens that panel and closes Preferences, unless the
+address moved to also holds `?section=security-activity`, which stands in
+Preferences. The other listed panel is left as the reader has it, and an
+address that names no panel, or one the page does not list, moves nothing. The
+three panels' open states are signals bound both ways, so a panel the reader
+closed by hand is known to be closed and a later change opens it again. Focus
+inside the body of a Preferences that closes goes to the header of the panel
+that opened; focus anywhere else, Preferences' own header included, stays.
+
+Only a change of the value is followed, and the value is not stripped. So a
+second link to the panel already in the address opens nothing, even where the
+reader has closed that panel by hand. No link on Settings or in the shell
+names a panel, so none is met today.
 
 ### `section`
 
@@ -325,7 +345,9 @@ dashboard follows either while open and strips both.
   landed. That move is an arrival at Budgets.
 - **`recap`** makes no claim. The `h1` takes focus on arrival; once the
   recap has loaded, and when it shows the week the link names, focus moves to
-  the recap. Otherwise the heading keeps it.
+  the recap, unless the reader has moved it since the link was followed.
+  Otherwise the heading keeps it
+  ([ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)).
 
 ### `tx`, `action`, `date` and `showAll`
 
@@ -341,9 +363,12 @@ dashboard follows either while open and strips both.
   built and opens it where the page stands, the window being seeded by
   then. The `tx` the page was built with is
   still opened once, after the first window seed, on the first set of
-  filters the panel sends, and one that arrives later
-  and cannot be read raises `common.error`
+  filters the panel sends
   ([ADR 0222](ADR/0222-a-save-or-a-delete-that-lands-says-so-and-one-that-fails-says-that.md)).
+  A row whose read fails, for either, is said in an error notice,
+  `transactions.viewFailed`, *Couldn't open that transaction. Try again.*, up
+  for 7 s, being two sentences
+  ([ADR 0298](ADR/0298-three-small-holds.md)).
 
   A `tx` followed in place may name a row the list does not show
   ([ADR 0258](ADR/0258-view-reaches-its-row-through-the-filters-in-one-history-entry-and-one-form.md)).
@@ -369,13 +394,15 @@ dashboard follows either while open and strips both.
   the cleared filters waits for a set with no filter in it; any other set
   that reaches the page first means the filters have been changed since,
   and the id is let go, so no form opens later under filters the reader
-  chose. Neither of those notices nor `import.linkedTransactionGone` is
-  raised while a delete waits on its Undo, since a notice in the Undo's place
-  makes the delete real: the sentence is announced in the live region
-  instead. A row whose own confirmed delete is waiting or done counts as
-  gone, so no filter is cleared for it and no form opens. And once the page
+  chose. None of those notices, `import.linkedTransactionGone` and
+  `transactions.viewFailed` among them, is raised while a delete waits on its
+  Undo, since a notice in the Undo's place makes the delete real: the sentence
+  is announced in the live region instead, the failure's assertively, as an
+  error notice is. A row whose own confirmed delete is waiting or done counts
+  as gone, so no filter is cleared for it and no form opens. And once the page
   has been left, nothing is said and no form opens
-  ([ADR 0284](ADR/0284-five-small-holds.md)).
+  ([ADR 0284](ADR/0284-five-small-holds.md),
+  [ADR 0298](ADR/0298-three-small-holds.md)).
 
   View reads where the router stands when it is pressed. On
   `/transactions` its navigation replaces the entry and merges the query

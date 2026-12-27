@@ -1782,7 +1782,34 @@ spend one of its three retries
 mousedown blurs the key field is the press that has to reach the queue, and
 the wait above is what makes it safe. It is disabled while a drain runs, and
 the page refuses a second press that lands before that render, so a double
-click starts one drain and reports it once.
+click starts one drain and reports it once. A write to the queue's own log
+that the browser refuses costs that log entry alone: the drain goes on, and
+**Sync Now** comes back when it ends.
+
+What the page reports is what the press did, not how the receipts fared.
+`syncQueue()` answers `{ sent, failed, brokeOff }`: the entries handed to the
+reader, none of them read yet; the entries already out of tries, which no
+drain sends; and whether a read or a write of the queue threw and ended the
+sync part-way, with the two counts holding what it had done by then. It never
+rejects. One notice says it, an error unless *sent* stands alone, and up 2 s
+more for each sentence past its first
+([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)):
+
+| The press | The notice | Up for |
+|---|---|---|
+| sent some | `aiPage.queueSent`, *Reading 3 queued receipts.*, info | 3 s |
+| found some out of tries | `aiPage.queueOutOfTries`, *2 queued receipts couldn't be imported after 3 tries. Scan them again.*, error | 7 s |
+| both | the two joined, in that order, error | 9 s |
+| broke off with neither | `aiPage.queueSyncFailed`, *Failed to sync queue.*, error | 5 s |
+| broke off after either or both | what it did, as above, then *Failed to sync queue.*, error | 7 s after sent, 9 s after out of tries, 11 s after both |
+| none of the three: a drain already running, no connection, nobody signed in, nothing queued | none | |
+
+Turning *Auto-sync when online* on over a waiting queue runs the same method
+and says the same. A reconnect says nothing of its own. The receipts are
+handed over as the method's last act, after its last write to the queue, those
+marked before a sync broke off included, so the page's notice is up before
+any receipt can answer, and a receipt's notice takes its place, never the
+other way about.
 
 A date the reader doubted is resolved on the drain's own rule — the same
 `resolveImportDate` the review lanes use, run at the moment the row is written.
@@ -1794,8 +1821,9 @@ and the notice does not say it either, nor a doubted amount.
 A launch does not drain the queue by itself; what it does is sweep. Anything
 left marked *processing* — a tab closed mid-receipt, an app swiped away, a
 drain interrupted by the OS — is handed back as pending, at the cost of one of
-its retries. Without the sweep such a row is invisible to every counter and
-every retry, and the receipt is silently lost while its bytes sit in IndexedDB.
+its retries. Without the sweep such a row would stand as *being read* with
+nothing reading it, no drain would take it up again, and the receipt would be
+lost while its bytes sit in IndexedDB.
 
 **A drain that runs twice over the same image does not import it twice.** Each
 row is posted at an id derived from the queued image and the row's position in
@@ -1836,13 +1864,33 @@ fails the image, which goes back into the queue's retry budget: three
 attempts, after which it is no longer dispatched, and a retry writes only the
 rows that are missing. An image where nothing landed at all fails whatever
 refused it, so a receipt that produced no transaction is never reported as
-done. An item that has exhausted its retries stays in the queue and keeps
-counting towards the number shown on the AI settings page, which is what
-**Clear Queue** is for. That number is taken again whenever the signed-in
-account changes. The queue's database usually opens before the session is
-restored, when the count belongs to nobody, so after a reload the card read
-0 over a failed scan, with **Sync Now** and **Clear Queue** both disabled
-until something else wrote to the queue.
+done. An item that has exhausted its retries stays in the queue, counted on
+the AI settings page among those that couldn't be imported, which is what
+**Clear Queue** is for.
+
+**The card counts three states apart.** The figure over *pending items* on
+the *Offline Queue* card is what waits (`waitingCount`). Under it, each only
+while it is not zero, stand what the reader has now (`readingCount`,
+`aiPage.queueBeingRead`: *2 being read*) and what failed (`failedCount`,
+`aiPage.queueNotImported`: *1 couldn't be imported*). All three are set from
+one read of the signed-in account's entries. `pendingCount` is waiting and
+failed together, what a drain looks at, so it is what enables **Sync Now**
+and the drain on a reconnect: a queue of failed entries alone can still be
+sent, until their tries run out. **Clear Queue** is enabled by anything in
+the queue, a receipt being read included, so one whose read hangs has a way
+out
+([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)).
+A button with nothing to do is held, not removed from the keyboard's path:
+both carry `disabledInteractive`, so a press that leaves **Sync Now** with
+nothing waiting, or **Clear Queue** with an empty queue, keeps focus on the
+button, which then says `aria-disabled`. Material lets a press through to a
+button held this way, so `syncQueue()` and `clearQueue()` each return first
+when their button is held.
+The counts are taken again whenever the signed-in account changes. The
+queue's database usually opens before the session is restored, when the
+counts belong to nobody, so after a reload the card read 0 over a failed
+scan, with **Sync Now** and **Clear Queue** both disabled until something
+else wrote to the queue.
 
 One notice per receipt says how it went: *{n} transactions imported* when
 everything landed, and *{n} transactions imported, {m} skipped* when anything
@@ -1850,6 +1898,23 @@ did not. A row the ledger refused and a photo it refused are both "did not
 land", and the skipped figure is the two together — the drain runs unattended,
 so a second toast for the losses would arrive with nothing to click and no way
 to tell which receipt it belonged to.
+
+**A receipt that could not be imported says so.** The drain itself raises an
+error notice, on a reconnect as on a press, whatever page is open. While
+tries are left it is `import.queuedReceiptNotImported`: *A queued receipt
+couldn't be imported. It stays in the queue for another try.* On the failure
+that spends the last of the three (`MAX_RETRY_COUNT`, against the count the
+entry held before the try) it is `import.queuedReceiptGivenUp`: *A queued
+receipt couldn't be imported after 3 tries. Scan it again.* Each is up for
+7 s, being two sentences. It says *imported* and not *read* because one path
+takes a read that found nothing, a read that threw, and rows the ledger
+refused after a good read. It is raised only when the failed mark landed, so
+not for an entry **Clear Queue** took while it was being read, nor for one
+handed back as pending, which has failed at nothing. And it is raised only
+to the receipt's owner: the account is asked about again once the mark is
+recorded, and after a sign-out or another account's sign-in during the read
+the entry is marked failed, its try charged, and nothing said
+([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)).
 
 **The notice asks about a type its reader doubted.** Where a row that landed
 carries a type grade under the 0.7 bar, the imported sentence is followed by the
@@ -1864,9 +1929,8 @@ info notice and stays up 3 s and 2 s more for each sentence past its first,
 counted in the joined text (`countSentences`): 5 s in English and Traditional
 Chinese, and 7 s in Japanese, where the question is two sentences. It names no
 row and has nothing to press but *Close*; of several receipts drained together
-each raises its own notice in the place of the one before, and on **Sync Now**
-the page's own notice can take its place, so a question can be gone before it is
-read; and a replay of a landed receipt asks again
+each raises its own notice in the place of the one before, so a question can be
+gone before it is read; and a replay of a landed receipt asks again
 ([ADR 0290](ADR/0290-the-drains-notice-asks-about-a-type-its-reader-doubted.md)).
 
 **A queued receipt keeps its photo.** The drain plans the attachment the way
@@ -1884,9 +1948,10 @@ database version this tab closes its handle and cannot reopen at the old one,
 and every read and write after that would otherwise no-op in silence. The AI
 settings page carries the note *The queue was closed so another tab could
 update it. Reload this page to see it again.* beside the queue figures and
-disables **Sync Now** while it stands. A status write is no longer swallowed
-either: recording an outcome answers whether it was written, and the queue
-names the image and the status it dropped, with the drain's warning beside it.
+holds **Sync Now** and **Clear Queue** while it stands. A status write is no
+longer swallowed either: recording an outcome answers whether it was written,
+and the queue names the image and the status it dropped, with the drain's
+warning beside it.
 
 ## What still bounds coverage
 
@@ -1926,6 +1991,13 @@ names the image and the status it dropped, with the drain's warning beside it.
   written unattended and corrected in the ledger afterwards, like any other
   transaction. Of what the reader doubted, only the type is said, in the
   receipt's notice, which does not name the row.
+- **Several receipts drained together show one notice at a time.** Each
+  notice replaces the one before, a failure's as well as a success's, so of
+  three failures only the last may be read; the card's count is what stays. A
+  drain's notice also takes the place of a waiting delete's *Undo*, which
+  makes that delete real. And a receipt that failed after some of its rows
+  landed says the same sentence as one of which nothing did
+  ([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)).
 - **The drain's skipped figure is a count, not a list.** The notice says how
   many rows and photos did not land, never which, and it is not replay-stable:
   a later pass cannot see a photo an earlier pass dropped, so it reports one

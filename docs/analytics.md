@@ -314,8 +314,11 @@ Notes:
   or refused there would leave the toggle looking as if it had worked while
   collection, after a reload, stayed off or came on.
 - A save that fails puts the toggle back to the stored choice and says so
-  once, with `common.error`, so it never shows a choice the account does not
-  hold. `analytics-settings.component.spec.ts` holds it (*puts the switch
+  once, with `settings.saveFailed` filled with the switch's own label
+  (`analytics.enable`): *Couldn't save “Share anonymous usage statistics” to
+  your account.* So it never shows a choice the account does not hold
+  ([ADR 0293](ADR/0293-a-failed-save-names-its-setting-and-a-control-only-the-account-holds-goes-back.md)).
+  `analytics-settings.component.spec.ts` holds it (*puts the switch
   back on when the opt-out cannot be saved*), and the smoke spec over a
   client that has shut down (*goes back to the stored choice when its save
   fails, and says so once*)
