@@ -1727,6 +1727,187 @@ describe('AiSettingsPageComponent', () => {
 
             expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
           });
+
+          /** Holds every write open until the case lands or refuses it, in the order they were asked. */
+          function holdWrites(): { land: () => void; refuse: () => void }[] {
+            const answers: { land: () => void; refuse: () => void }[] = [];
+            strategyServiceMock.applyProviderKey.and.callFake((_, apiKey) => new Promise<void>((resolve, reject) => {
+              answers.push({
+                land: () => {
+                  const next = { ...providerKeysStored() };
+                  if (apiKey) next[provider] = apiKey;
+                  else delete next[provider];
+                  providerKeysStored.set(next);
+                  resolve();
+                },
+                refuse: () => reject(new Error('permission-denied')),
+              });
+            }));
+            return answers;
+          }
+
+          it('says one save once over three writes, the second refused, the first landing before the third is asked', async () => {
+            const answers = holdWrites();
+            spyOn(console, 'error');
+            field().set('new-key');
+
+            const first = blur();
+            const second = blur();
+            answers[1].refuse();
+            await second;
+            answers[0].land();
+            await first;
+            const third = blur();
+            answers[2].land();
+            await third;
+
+            expect(notifications.error).toHaveBeenCalledTimes(1);
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
+          it('says one save once over three writes, the second refused, the first landing after the third is asked', async () => {
+            const answers = holdWrites();
+            spyOn(console, 'error');
+            field().set('new-key');
+
+            const first = blur();
+            const second = blur();
+            answers[1].refuse();
+            await second;
+            const third = blur();
+            answers[0].land();
+            await first;
+            answers[2].land();
+            await third;
+
+            expect(notifications.error).toHaveBeenCalledTimes(1);
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
+          it('says one save once over three writes, the second refused, the third landing before the first', async () => {
+            const answers = holdWrites();
+            spyOn(console, 'error');
+            field().set('new-key');
+
+            const first = blur();
+            const second = blur();
+            answers[1].refuse();
+            await second;
+            const third = blur();
+            answers[2].land();
+            await third;
+            answers[0].land();
+            await first;
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
+          it('says one save once when the same new value is written twice and the second lands first', async () => {
+            const answers = holdWrites();
+            field().set('new-key');
+
+            const first = blur();
+            const second = blur();
+            answers[1].land();
+            await second;
+            answers[0].land();
+            await first;
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
+          it('says one save once when a value reverted to the stored one lands before the write it reverts', async () => {
+            const answers = holdWrites();
+            providerKeysStored.set({ [provider]: 'stored-key' });
+            field().set('new-key');
+            const first = blur();
+            field().set('stored-key');
+            const second = blur();
+
+            answers[1].land();
+            await second;
+            answers[0].land();
+            await first;
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
+          it('forgets what an overlap left once no write is out, so a key changed elsewhere and saved over says so', async () => {
+            const answers = holdWrites();
+            field().set('new-key');
+            const first = blur();
+            const second = blur();
+            answers[0].land();
+            answers[1].land();
+            await Promise.all([first, second]);
+            notifications.success.calls.reset();
+
+            const unchanged = blur();
+            answers[2].land();
+            await unchanged;
+
+            expect(notifications.success).not.toHaveBeenCalled();
+
+            providerKeysStored.set({ [provider]: 'written-elsewhere' });
+            const changed = blur();
+            answers[3].land();
+            await changed;
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
+          it('compares one account\'s save with nothing another account\'s write left, though that write\'s overlap is still open', async () => {
+            signedInAs('user-a');
+            const answers = holdWrites();
+            field().set('shared-key');
+            const first = blur();
+            field().set('another-key');
+            void blur();
+            answers[0].land();
+            await first;
+            notifications.success.calls.reset();
+
+            signedInAs('user-b');
+            providerKeysStored.set({});
+            field().set('shared-key');
+            const theirs = blur();
+            answers[2].land();
+            await theirs;
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
+          it('raises no error for a save refused after the account has changed', async () => {
+            signedInAs('user-a');
+            const answers = holdWrites();
+            spyOn(console, 'error');
+            field().set('new-key');
+
+            const saved = blur();
+            signedInAs('user-b');
+            answers[0].refuse();
+            await saved;
+
+            expect(notifications.error).not.toHaveBeenCalled();
+            expect(notifications.success).not.toHaveBeenCalled();
+          });
+
+          it('leaves the field as the next account has it when a clear is refused after the account has changed', async () => {
+            signedInAs('user-a');
+            const answers = holdWrites();
+            spyOn(console, 'error');
+            providerKeysStored.set({ [provider]: 'stored-key' });
+            field().set('stored-key');
+
+            clear();
+            signedInAs('user-b');
+            providerKeysStored.set({ [provider]: 'the-next-accounts-key' });
+            answers[0].refuse();
+            await settle();
+
+            expect(field()()).toBe('');
+            expect(notifications.error).not.toHaveBeenCalled();
+          });
         });
       }
 
