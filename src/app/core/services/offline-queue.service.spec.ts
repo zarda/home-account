@@ -212,12 +212,12 @@ describe('OfflineQueueService', () => {
     it('does nothing while offline', async () => {
       pwa.isOnline.and.returnValue(false);
       const result = await service.syncQueue();
-      expect(result).toEqual({ success: 0, failed: 0 });
+      expect(result).toEqual({ sent: 0, failed: 0 });
     });
 
     it('reports completion with no pending items', async () => {
       const result = await service.syncQueue();
-      expect(result).toEqual({ success: 0, failed: 0 });
+      expect(result).toEqual({ sent: 0, failed: 0 });
       expect(service.lastSyncTime()).not.toBeNull();
     });
 
@@ -231,7 +231,7 @@ describe('OfflineQueueService', () => {
       const result = await service.syncQueue();
 
       window.removeEventListener('process-queued-image', imageListener);
-      expect(result.success).toBe(2);
+      expect(result.sent).toBe(2);
       expect(imageEvents.length).toBe(2);
       expect(service.isSyncing()).toBeFalse();
     });
@@ -444,7 +444,7 @@ describe('OfflineQueueService', () => {
       userId.set(null);
       const result = await service.syncQueue();
 
-      expect(result).toEqual({ success: 0, failed: 0 });
+      expect(result).toEqual({ sent: 0, failed: 0 });
       expect(dispatched).not.toHaveBeenCalled();
     });
 

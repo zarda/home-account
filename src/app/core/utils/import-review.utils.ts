@@ -464,7 +464,8 @@ const SENTENCE_END = /[。！？]|[.!?](?=\s|$)/;
  * callers:
  * - the import wizard's notice for a confirm round;
  * - the offline queue's notice for a drained receipt whose type its reader
- *   doubted.
+ *   doubted;
+ * - the AI settings page's notice for what a Sync Now sent.
  */
 export function countSentences(text: string): number {
   return text.split(SENTENCE_END).filter(sentence => !!sentence.trim()).length;

@@ -106,7 +106,7 @@ describe('AiSettingsPageComponent', () => {
     offlineQueueServiceMock.pendingCount.and.returnValue(0);
     offlineQueueServiceMock.closedForUpgrade.and.returnValue(false);
     offlineQueueServiceMock.isSyncing.and.returnValue(false);
-    offlineQueueServiceMock.syncQueue.and.returnValue(Promise.resolve({ success: 0, failed: 0 }));
+    offlineQueueServiceMock.syncQueue.and.returnValue(Promise.resolve({ sent: 0, failed: 0 }));
     offlineQueueServiceMock.clearAll.and.returnValue(Promise.resolve());
 
     cloudLLMProviderMock = jasmine.createSpyObj('CloudLLMProviderService', [
@@ -442,9 +442,10 @@ describe('AiSettingsPageComponent', () => {
 
   describe('queue operations', () => {
     it('should sync queue', async () => {
+      offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 1, failed: 0 });
       await component.syncQueue();
       expect(offlineQueueServiceMock.syncQueue).toHaveBeenCalled();
-      expect(notifications.success).toHaveBeenCalledWith('aiPage.queueSynced');
+      expect(notifications.info).toHaveBeenCalledWith('aiPage.queueSent');
     });
 
     it('should clear queue', async () => {
@@ -476,6 +477,12 @@ describe('AiSettingsPageComponent', () => {
       const localFixture = TestBed.createComponent(AiSettingsPageComponent);
       localFixture.detectChanges();
       return localFixture;
+    }
+
+    function expectNoNotice(): void {
+      expect(notifications.success).not.toHaveBeenCalled();
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(notifications.error).not.toHaveBeenCalled();
     }
 
     function findSyncButton(localFixture: ComponentFixture<AiSettingsPageComponent>): HTMLButtonElement {
@@ -533,18 +540,19 @@ describe('AiSettingsPageComponent', () => {
     it('does not report a sync it did not run while one is already running', async () => {
       const syncing = signal(true);
       offlineQueueServiceMock.isSyncing.and.callFake(syncing);
+      offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0 });
       const page = renderWithQueue(3, false).componentInstance;
 
       await page.syncQueue();
 
       expect(offlineQueueServiceMock.syncQueue).not.toHaveBeenCalled();
-      expect(notifications.success).not.toHaveBeenCalled();
+      expectNoNotice();
 
       syncing.set(false);
       await page.syncQueue();
 
       expect(offlineQueueServiceMock.syncQueue).toHaveBeenCalledTimes(1);
-      expect(notifications.success).toHaveBeenCalledOnceWith('aiPage.queueSynced');
+      expect(notifications.info).toHaveBeenCalledOnceWith('aiPage.queueSent');
     });
 
     describe('as the Auto-sync switch is turned', () => {
@@ -563,13 +571,14 @@ describe('AiSettingsPageComponent', () => {
       }
 
       it('drains the waiting receipts once when it is turned on online, and says so', async () => {
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0 });
         const localFixture = renderSwitchedOff(3);
 
         await pressSwitch(localFixture);
 
         expect(strategyServiceMock.updatePreferences).toHaveBeenCalledOnceWith({ autoSync: true });
         expect(offlineQueueServiceMock.syncQueue).toHaveBeenCalledTimes(1);
-        expect(notifications.success).toHaveBeenCalledOnceWith('aiPage.queueSynced');
+        expect(notifications.info).toHaveBeenCalledOnceWith('aiPage.queueSent');
       });
 
       const holds: [string, () => ComponentFixture<AiSettingsPageComponent>][] = [
@@ -592,7 +601,7 @@ describe('AiSettingsPageComponent', () => {
 
           expect(strategyServiceMock.updatePreferences).toHaveBeenCalledOnceWith({ autoSync: true });
           expect(offlineQueueServiceMock.syncQueue).not.toHaveBeenCalled();
-          expect(notifications.success).not.toHaveBeenCalled();
+          expectNoNotice();
         });
       }
 
@@ -606,6 +615,7 @@ describe('AiSettingsPageComponent', () => {
       });
 
       it('leaves Sync Now working while it is off', async () => {
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0 });
         const localFixture = renderSwitchedOff(3);
         const sync = findSyncButton(localFixture);
         expect(sync.disabled).toBeFalse();
@@ -614,7 +624,7 @@ describe('AiSettingsPageComponent', () => {
         await localFixture.whenStable();
 
         expect(offlineQueueServiceMock.syncQueue).toHaveBeenCalledTimes(1);
-        expect(notifications.success).toHaveBeenCalledOnceWith('aiPage.queueSynced');
+        expect(notifications.info).toHaveBeenCalledOnceWith('aiPage.queueSent');
       });
     });
 

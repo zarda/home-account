@@ -15,7 +15,7 @@ import { MatSelectModule } from '@angular/material/select';
 
 import { AIStrategyService } from '../../../core/services/ai-strategy.service';
 import { PwaService } from '../../../core/services/pwa.service';
-import { OfflineQueueService } from '../../../core/services/offline-queue.service';
+import { MAX_RETRY_COUNT, OfflineQueueService } from '../../../core/services/offline-queue.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { CloudLLMProviderService } from '../../../core/services/cloud-llm-provider.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -34,11 +34,13 @@ import {
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { LLM_PROVIDERS } from '../../../core/config/llm-providers';
-import { NotificationService } from '../../../core/services/notification.service';
+import {
+  NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService,
+} from '../../../core/services/notification.service';
 import { CategoryMemoryService } from '../../../core/services/category-memory.service';
 import { TagMemoryService } from '../../../core/services/tag-memory.service';
 import { PageArrivalService } from '../../../core/services/page-arrival.service';
-import { queuedReceiptLine } from '../../../core/utils/import-review.utils';
+import { countSentences, joinSentences, queuedReceiptLine } from '../../../core/utils/import-review.utils';
 import { sectionFromParam } from '../../../core/utils/tab-query-param.utils';
 import { landOnSection } from '../../../shared/utils/land-on-section';
 
@@ -736,16 +738,15 @@ export class AiSettingsPageComponent implements OnInit {
   }
 
   /**
-   * Drains the offline queue and says so. A drain already running returns here
-   * first: the disabled button is not the guard, since a second press landing
-   * before the render that disables it still reaches this method.
+   * Drains the offline queue and says what it sent. A drain already running
+   * returns here first: the disabled button is not the guard, since a second
+   * press landing before the render that disables it still reaches this method.
    */
   async syncQueue(): Promise<void> {
     if (this.queueSyncing()) return;
 
     try {
-      await this.offlineQueue.syncQueue();
-      this.showToast('aiPage.queueSynced');
+      this.reportSync(await this.offlineQueue.syncQueue());
     } catch {
       const message = this.translationService.t('aiPage.queueSyncFailed');
       this.notifications.error(message);
@@ -761,6 +762,32 @@ export class AiSettingsPageComponent implements OnInit {
     } catch {
       const message = this.translationService.t('aiPage.queueClearFailed');
       this.notifications.error(message);
+    }
+  }
+
+  /**
+   * One notice for what a sync did: how many receipts went to the reader, how
+   * many were already out of tries, or both joined, as an error whenever any
+   * was out of tries. A sync that did neither raises nothing. A notice of more
+   * than one sentence stays up `NOTICE_MS_PER_EXTRA_SENTENCE` longer for each
+   * past the first.
+   */
+  private reportSync({ sent, failed }: { sent: number; failed: number }): void {
+    const t = (key: string, params?: Record<string, string | number>): string =>
+      this.translationService.t(key, params);
+    const reading = sent > 0 ? t('aiPage.queueSent', { count: sent }) : '';
+    const spent = failed > 0 ? t('aiPage.queueOutOfTries', { count: failed, tries: MAX_RETRY_COUNT }) : '';
+    const message = joinSentences(t, reading, spent);
+    if (!message) return;
+
+    const tone = failed > 0 ? 'error' : 'info';
+    const extra = countSentences(message) - 1;
+    if (extra > 0) {
+      this.notifications[tone](message, {
+        durationMs: NOTIFICATION_DURATION_MS[tone] + extra * NOTICE_MS_PER_EXTRA_SENTENCE,
+      });
+    } else {
+      this.notifications[tone](message);
     }
   }
 

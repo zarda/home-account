@@ -89,7 +89,8 @@ export const DB_NAME = 'homeaccount-offline-queue';
  * `blocking`/`blocked` at other open tabs, both of which are handled below.
  */
 const DB_VERSION = 3;
-const MAX_RETRY_COUNT = 3;
+/** How many tries a queued image gets; no sync hands over one that has used them. */
+export const MAX_RETRY_COUNT = 3;
 
 /**
  * The ledger id of the row at `index` among those read off a queued image.
@@ -465,10 +466,18 @@ export class OfflineQueueService implements OnDestroy {
 
   /**
    * Sync all pending items when online, whether Auto-sync is on or off.
+   *
+   * `sent` counts the entries marked `processing` and handed to the reader,
+   * none of which has been read yet; `failed` counts those found already out
+   * of tries. The hand-over is the last thing the method does, after its last
+   * queue write and with no `await` between it and the return, so a caller's
+   * sentence about the sync is up before any receipt can answer and replace
+   * it. An entry marked before the sync broke off is handed over too, since
+   * nothing else would read it before the next launch.
    */
-  async syncQueue(): Promise<{ success: number; failed: number }> {
+  async syncQueue(): Promise<{ sent: number; failed: number }> {
     if (this.syncInProgress || !this.pwaService.isOnline() || !this.currentUserId()) {
-      return { success: 0, failed: 0 };
+      return { sent: 0, failed: 0 };
     }
 
     this.syncInProgress = true;
@@ -477,7 +486,7 @@ export class OfflineQueueService implements OnDestroy {
 
     await this.logSync('sync_started');
 
-    let success = 0;
+    const handOver: string[] = [];
     let failed = 0;
 
     try {
@@ -487,7 +496,7 @@ export class OfflineQueueService implements OnDestroy {
       if (total === 0) {
         this._lastSyncTime.set(Date.now());
         await this.logSync('sync_completed', undefined, 'No pending items');
-        return { success: 0, failed: 0 };
+        return { sent: 0, failed: 0 };
       }
 
       let processed = 0;
@@ -499,8 +508,7 @@ export class OfflineQueueService implements OnDestroy {
           await this.logSync('item_failed', image.id, 'Max retries exceeded');
         } else {
           await this.updateImageStatus(image.id, 'processing');
-          window.dispatchEvent(new CustomEvent('process-queued-image', { detail: { id: image.id } }));
-          success++;
+          handOver.push(image.id);
           await this.logSync('item_processed', image.id, 'Image dispatched for processing');
         }
 
@@ -509,7 +517,7 @@ export class OfflineQueueService implements OnDestroy {
       }
 
       this._lastSyncTime.set(Date.now());
-      await this.logSync('sync_completed', undefined, `Success: ${success}, Failed: ${failed}`);
+      await this.logSync('sync_completed', undefined, `Sent: ${handOver.length}, Failed: ${failed}`);
     } catch (error) {
       console.error('[OfflineQueue] Sync failed:', error);
       await this.logSync('sync_failed', undefined, 
@@ -518,10 +526,15 @@ export class OfflineQueueService implements OnDestroy {
       this.syncInProgress = false;
       this._isSyncing.set(false);
       this._syncProgress.set(0);
-      await this.updatePendingCount();
+      await this.updatePendingCount().catch(error => {
+        console.error('[OfflineQueue] Failed to recount pending items:', error);
+      });
     }
 
-    return { success, failed };
+    for (const id of handOver) {
+      window.dispatchEvent(new CustomEvent('process-queued-image', { detail: { id } }));
+    }
+    return { sent: handOver.length, failed };
   }
 
   /**
@@ -650,7 +663,9 @@ export class OfflineQueueService implements OnDestroy {
   }
 
   /**
-   * Log sync activity.
+   * Log sync activity. A write that fails drops the entry: the log is a
+   * record of the work, and must neither hold a sync's busy flags up nor
+   * reject a sync the reconnect handler calls bare.
    */
   private async logSync(
     action: SyncLogEntry['action'],
@@ -669,7 +684,11 @@ export class OfflineQueueService implements OnDestroy {
       details,
     };
 
-    await this.db.put('sync-log', entry);
+    try {
+      await this.db.put('sync-log', entry);
+    } catch (error) {
+      console.error('[OfflineQueue] Failed to write the sync log:', error);
+    }
   }
 
   /**

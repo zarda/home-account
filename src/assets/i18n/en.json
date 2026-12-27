@@ -1736,7 +1736,14 @@
     "syncNow": "Sync Now",
     "clearQueue": "Clear Queue",
     "storageInfo": "Storage",
-    "queueSynced": "Queue synced successfully",
+    "queueSent": {
+      "one": "Reading {{count}} queued receipt.",
+      "other": "Reading {{count}} queued receipts."
+    },
+    "queueOutOfTries": {
+      "one": "{{count}} queued receipt couldn't be imported after {{tries}} tries. Scan it again.",
+      "other": "{{count}} queued receipts couldn't be imported after {{tries}} tries. Scan them again."
+    },
     "queueCleared": "Queue cleared",
     "queueSyncFailed": "Failed to sync queue",
     "queueClearFailed": "Failed to clear queue",
