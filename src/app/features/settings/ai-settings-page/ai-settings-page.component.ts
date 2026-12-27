@@ -809,18 +809,23 @@ export class AiSettingsPageComponent implements OnInit {
   }
 
   /**
-   * Drains the offline queue and says what it sent. A drain already running
-   * returns here first: the disabled button is not the guard, since a second
-   * press landing before the render that disables it still reaches this method.
+   * Drains the offline queue and says what it sent. Where Sync Now has nothing
+   * to do it returns first: the held button is not the guard, since it keeps
+   * focus by staying pressable, and a press on it still reaches this method.
    */
   async syncQueue(): Promise<void> {
-    if (this.queueSyncing()) return;
+    if (!this.canSyncNow()) return;
 
     this.reportSync(await this.offlineQueue.syncQueue());
   }
 
+  /**
+   * Empties the offline queue and says so. With nothing queued, or the queue
+   * no longer this tab's, it returns first: the held button keeps focus by
+   * staying pressable, and a press on it still reaches this method.
+   */
   async clearQueue(): Promise<void> {
-    if (this.queueClosed()) return;
+    if (this.queueClosed() || !this.hasQueuedEntries()) return;
 
     try {
       await this.offlineQueue.clearAll();

@@ -525,14 +525,16 @@
           <mat-card-actions class="queue-actions">
             <button mat-button
                     (click)="syncQueue()"
-                    [disabled]="!canSyncNow()">
+                    [disabled]="!canSyncNow()"
+                    disabledInteractive>
               <mat-icon>sync</mat-icon>
               {{ 'aiPage.syncNow' | translate }}
             </button>
             <button mat-button
                     color="warn"
                     (click)="clearQueue()"
-                    [disabled]="!hasQueuedEntries() || queueClosed()">
+                    [disabled]="!hasQueuedEntries() || queueClosed()"
+                    disabledInteractive>
               <mat-icon>delete_sweep</mat-icon>
               {{ 'aiPage.clearQueue' | translate }}
             </button>

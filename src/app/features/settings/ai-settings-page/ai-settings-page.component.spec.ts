@@ -453,26 +453,26 @@ describe('AiSettingsPageComponent', () => {
   describe('queue operations', () => {
     it('should sync queue', async () => {
       offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 1, failed: 0, brokeOff: false });
-      await component.syncQueue();
+      await renderWithQueue(3, false).componentInstance.syncQueue();
       expect(offlineQueueServiceMock.syncQueue).toHaveBeenCalled();
       expect(notifications.info).toHaveBeenCalledWith('aiPage.queueSent');
     });
 
     it('should clear queue', async () => {
-      await component.clearQueue();
+      await renderWithQueue(3, false).componentInstance.clearQueue();
       expect(offlineQueueServiceMock.clearAll).toHaveBeenCalled();
       expect(notifications.success).toHaveBeenCalledWith('aiPage.queueCleared');
     });
 
     it('should announce sync failures assertively with a translated message', async () => {
       offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 0, failed: 0, brokeOff: true });
-      await component.syncQueue();
+      await renderWithQueue(3, false).componentInstance.syncQueue();
       expect(notifications.error).toHaveBeenCalledWith('aiPage.queueSyncFailed');
     });
 
     it('should announce clear failures assertively with a translated message', async () => {
       offlineQueueServiceMock.clearAll.and.returnValue(Promise.reject(new Error('offline')));
-      await component.clearQueue();
+      await renderWithQueue(3, false).componentInstance.clearQueue();
       expect(notifications.error).toHaveBeenCalledWith('aiPage.queueClearFailed');
     });
 
@@ -514,13 +514,13 @@ describe('AiSettingsPageComponent', () => {
       const localFixture = renderWithQueue(3, true);
       const note: HTMLElement | null = localFixture.nativeElement.querySelector('.queue-note');
       expect(note?.textContent).toContain('aiPage.queueClosedReload');
-      expect(findSyncButton(localFixture).disabled).toBeTrue();
+      expect(findSyncButton(localFixture).getAttribute('aria-disabled')).toBe('true');
     });
 
     it('shows no note and leaves Sync enabled while the queue is open', () => {
       const localFixture = renderWithQueue(3, false);
       expect(localFixture.nativeElement.querySelector('.queue-note')).toBeNull();
-      expect(findSyncButton(localFixture).disabled).toBeFalse();
+      expect(findSyncButton(localFixture).getAttribute('aria-disabled')).not.toBe('true');
     });
 
     it('leaves Sync enabled while a key save is still in flight', async () => {
@@ -534,9 +534,9 @@ describe('AiSettingsPageComponent', () => {
 
         expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledWith('gemini', undefined);
         f.detectChanges();
-        expect(findSyncButton(f).disabled)
+        expect(findSyncButton(f).getAttribute('aria-disabled'))
           .withContext('Sync, read after detectChanges: a zone-mode fixture detects nothing by itself, and the template from before the save would pass')
-          .toBeFalse();
+          .not.toBe('true');
       } finally {
         release();
       }
@@ -545,7 +545,7 @@ describe('AiSettingsPageComponent', () => {
     it('disables Sync while a sync is already running', () => {
       offlineQueueServiceMock.isSyncing.and.returnValue(true);
       const localFixture = renderWithQueue(3, false);
-      expect(findSyncButton(localFixture).disabled).toBeTrue();
+      expect(findSyncButton(localFixture).getAttribute('aria-disabled')).toBe('true');
     });
 
     it('does not report a sync it did not run while one is already running', async () => {
@@ -629,7 +629,7 @@ describe('AiSettingsPageComponent', () => {
         offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0, brokeOff: false });
         const localFixture = renderSwitchedOff(3);
         const sync = findSyncButton(localFixture);
-        expect(sync.disabled).toBeFalse();
+        expect(sync.getAttribute('aria-disabled')).not.toBe('true');
 
         sync.click();
         await localFixture.whenStable();
@@ -654,7 +654,7 @@ describe('AiSettingsPageComponent', () => {
         it(`says how many receipts were sent: ${words}`, async () => {
           offlineQueueServiceMock.syncQueue.and.resolveTo({ sent, failed: 0, brokeOff: false });
 
-          await component.syncQueue();
+          await renderWithQueue(3, false).componentInstance.syncQueue();
 
           expect(notifications.info).toHaveBeenCalledOnceWith(words);
           expect(notifications.success).not.toHaveBeenCalled();
@@ -663,7 +663,7 @@ describe('AiSettingsPageComponent', () => {
       }
 
       it('raises no notice of any kind when nothing was sent and nothing is out of tries', async () => {
-        await component.syncQueue();
+        await renderWithQueue(3, false).componentInstance.syncQueue();
 
         expect(offlineQueueServiceMock.syncQueue).toHaveBeenCalledTimes(1);
         expectNoNotice();
@@ -672,7 +672,7 @@ describe('AiSettingsPageComponent', () => {
       it('says the out-of-tries sentences alone as an error, timed for both', async () => {
         offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 0, failed: 2, brokeOff: false });
 
-        await component.syncQueue();
+        await renderWithQueue(3, false).componentInstance.syncQueue();
 
         expect(notifications.error).toHaveBeenCalledOnceWith(outOfTries, { durationMs: 7000 });
         expect(notifications.info).not.toHaveBeenCalled();
@@ -681,7 +681,7 @@ describe('AiSettingsPageComponent', () => {
       it('joins both in one error notice timed for its three sentences', async () => {
         offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 2, brokeOff: false });
 
-        await component.syncQueue();
+        await renderWithQueue(3, false).componentInstance.syncQueue();
 
         expect(notifications.error).toHaveBeenCalledOnceWith(
           `Reading 3 queued receipts. ${outOfTries}`, { durationMs: 9000 },
@@ -692,7 +692,7 @@ describe('AiSettingsPageComponent', () => {
       it('says a sync that broke off with nothing sent failed, alone, as an error', async () => {
         offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 0, failed: 0, brokeOff: true });
 
-        await component.syncQueue();
+        await renderWithQueue(3, false).componentInstance.syncQueue();
 
         expect(notifications.error).toHaveBeenCalledOnceWith('Failed to sync queue.');
         expect(notifications.info).not.toHaveBeenCalled();
@@ -701,7 +701,7 @@ describe('AiSettingsPageComponent', () => {
       it('says what a sync sent before it broke off, then that it failed, in one error notice', async () => {
         offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0, brokeOff: true });
 
-        await component.syncQueue();
+        await renderWithQueue(3, false).componentInstance.syncQueue();
 
         expect(notifications.error).toHaveBeenCalledOnceWith(
           'Reading 3 queued receipts. Failed to sync queue.', { durationMs: 7000 },
@@ -712,7 +712,7 @@ describe('AiSettingsPageComponent', () => {
       it('says sent, out of tries and failed in that order, timed for all their sentences', async () => {
         offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 2, brokeOff: true });
 
-        await component.syncQueue();
+        await renderWithQueue(3, false).componentInstance.syncQueue();
 
         expect(notifications.error).toHaveBeenCalledOnceWith(
           `Reading 3 queued receipts. ${outOfTries} Failed to sync queue.`, { durationMs: 11000 },
@@ -723,7 +723,7 @@ describe('AiSettingsPageComponent', () => {
       it('raises no failure sentence for a sync that ran clean', async () => {
         offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0, brokeOff: false });
 
-        await component.syncQueue();
+        await renderWithQueue(3, false).componentInstance.syncQueue();
 
         expect(notifications.info).toHaveBeenCalledOnceWith('Reading 3 queued receipts.');
         expect(notifications.error).not.toHaveBeenCalled();
@@ -800,28 +800,28 @@ describe('AiSettingsPageComponent', () => {
       }
 
       it('leaves Sync Now enabled with only failed entries (pin)', () => {
-        expect(findSyncButton(renderCounts({ failed: 1 })).disabled).toBeFalse();
+        expect(findSyncButton(renderCounts({ failed: 1 })).getAttribute('aria-disabled')).not.toBe('true');
       });
 
       it('leaves Clear Queue enabled with only a receipt being read, so a read that hangs has a way out', () => {
         const localFixture = renderCounts({ reading: 1 });
-        expect(findClearButton(localFixture).disabled).toBeFalse();
-        expect(findSyncButton(localFixture).disabled).toBeTrue();
+        expect(findClearButton(localFixture).getAttribute('aria-disabled')).not.toBe('true');
+        expect(findSyncButton(localFixture).getAttribute('aria-disabled')).toBe('true');
       });
 
       it('disables Clear Queue over an empty queue', () => {
-        expect(findClearButton(renderCounts({})).disabled).toBeTrue();
+        expect(findClearButton(renderCounts({})).getAttribute('aria-disabled')).toBe('true');
       });
     });
 
     it('disables Clear when the queue closed for an upgrade', () => {
       const localFixture = renderWithQueue(3, true);
-      expect(findClearButton(localFixture).disabled).toBeTrue();
+      expect(findClearButton(localFixture).getAttribute('aria-disabled')).toBe('true');
     });
 
     it('leaves Clear enabled while the queue is open', () => {
       const localFixture = renderWithQueue(3, false);
-      expect(findClearButton(localFixture).disabled).toBeFalse();
+      expect(findClearButton(localFixture).getAttribute('aria-disabled')).not.toBe('true');
     });
 
     it('does not report a queue it cannot reach as cleared', async () => {
