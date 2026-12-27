@@ -352,6 +352,11 @@ connection.
   be replaced. Which of the two is left standing was not read. The drain
   on reconnect raises the drain's notices alone, and it is the path
   journey 225 reads.
+  *Narrowed by
+  [0292](0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md):
+  the page's notice says what was sent, and always goes up before any
+  receipt's, so it cannot replace the question. A receipt's notice still takes
+  the place of the page's.*
 - **The question names no row and gives no count.** A receipt of several
   rows says that a type wants a second look, not which row's or how many.
 - **Its notice has nothing to press but *Close*.** Nothing in it leads to
