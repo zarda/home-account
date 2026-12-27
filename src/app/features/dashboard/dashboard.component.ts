@@ -1071,9 +1071,11 @@ export class DashboardComponent implements OnInit {
    * read (ADR 0082); the stripped URL comes back through here and does
    * nothing. A followed bill link claims the arrival, so the page heading does
    * not take focus from the row. A recap link makes no claim: it places focus
-   * only once the recap has loaded and shows, so the heading takes focus first
-   * and the recap takes it from the heading, and when the recap does not show
-   * (another week, switched off, a failed load) the heading keeps it.
+   * only once the recap has loaded and shows, so on an arrival the heading
+   * takes focus first and the recap takes it from the heading, and when the
+   * recap does not show (another week, switched off, a failed load) the
+   * heading keeps it. Where focus stands is read here, before the load, so the
+   * landing can tell focus the reader has moved since from focus left alone.
    */
   private followLink(params: ParamMap): void {
     if (!params.has('bill') && !params.has('recap')) return;
@@ -1099,7 +1101,13 @@ export class DashboardComponent implements OnInit {
       this.requestedBill = bill;
       this.bindRequestedBill();
     }
-    if (week) void this.focusRecap(week);
+    if (week) void this.focusRecap(week, this.heldOnPage());
+  }
+
+  /** The element of the page focus stands on, if it stands on one. */
+  private heldOnPage(): Element | null {
+    const active = document.activeElement;
+    return active && this.focus.host.contains(active) ? active : null;
   }
 
   private bindRequestedBill(): void {
@@ -1178,13 +1186,20 @@ export class DashboardComponent implements OnInit {
   /**
    * The card's own load is the same single-flight composition, so this waits
    * for it rather than starting another. A link to another week, or to a week
-   * the card does not show, has nothing to bring into view. The link does not
-   * claim the arrival, so this focus is only ever taken from the page heading.
+   * the card does not show, has nothing to bring into view.
+   *
+   * The recap takes focus only from `held`, where it stood on the page as the
+   * link was followed, or, when it stood nowhere on the page, from the page
+   * heading an arrival focuses; and from the document, where focus is dropped.
+   * Anywhere else the reader has moved it during the load, it stays.
    */
-  private async focusRecap(week: string): Promise<void> {
+  private async focusRecap(week: string, held: Element | null): Promise<void> {
     await this.recap.load();
     if (this.recap.weekKey() !== week || !this.recap.visible()) return;
-    focusWhenRendered(this.focus, 'app-weekly-recap [role="region"]');
+    focusWhenRendered(this.focus, 'app-weekly-recap [role="region"]', {
+      onlyIfDropped: true,
+      from: held ?? this.focus.host.querySelector('h1.page-title'),
+    });
   }
 
   /**

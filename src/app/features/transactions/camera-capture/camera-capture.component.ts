@@ -255,13 +255,17 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
   /**
    * The remove pressed goes with its photo, and a focused button taken out of
    * the page drops focus to the page itself; the last photo's remove takes
-   * every photo's controls with it. So focus goes on to the remove of the
-   * photo that takes this one's place, else of the photo before it, and to
-   * Take Photo, back with the empty capture area, once no photo is left: the
-   * upload area's remove hands focus on the same way, and a click hands it on
-   * as Enter does.
+   * every photo's controls with it. So when focus stood in the photos as the
+   * remove was pressed, it goes on to the remove of the photo that takes this
+   * one's place, else of the photo before it, and to Take Photo, back with the
+   * empty capture area, once no photo is left, as the upload area's remove
+   * hands it on. Whether it did is read before the list changes, and the
+   * landing is made only if the render finds focus dropped: focus on a control
+   * still shown stays. A tap on WebKit, or a click in Safari, presses the
+   * remove without focusing it, so nothing moves.
    */
   removeImage(imageId: string): void {
+    const held = this.focus.host.querySelector('.image-grid')?.contains(document.activeElement) ?? false;
     const listed = this.capturedImages();
     const at = listed.findIndex(img => img.id === imageId);
     const neighbour = at < 0 ? undefined : (listed[at + 1] ?? listed[at - 1]);
@@ -272,13 +276,13 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
       }
       return images.filter(img => img.id !== imageId);
     });
-    if (at < 0) return;
+    if (at < 0 || !held) return;
 
     const landing = neighbour ? this.capturedImages().indexOf(neighbour) : -1;
     focusWhenRendered(this.focus, [
       ...(landing >= 0 ? [`[data-photo="${landing}"] .remove-btn`] : []),
       '.capture-button',
-    ]);
+    ], { onlyIfDropped: true });
   }
 
   moveImageUp(index: number): void {
