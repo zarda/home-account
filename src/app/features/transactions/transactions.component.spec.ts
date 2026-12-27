@@ -2800,6 +2800,51 @@ describe('TransactionsComponent, through its own template', () => {
           expect(totalsLine()?.querySelector('.period-totals-reopen')?.textContent?.trim()).toBe('common.reopenApp');
         });
 
+        for (const device of [false, true]) {
+          const where = device ? 'on a device' : 'on the web';
+          const replacement = device ? 'the totals themselves' : 'Reload page';
+
+          it(`hands focus from Retry to ${replacement} when the client goes under it, ${where}`, () => {
+            renderUnavailableOver(device);
+            const retry = retryButton()!;
+            retry.focus();
+            expect(document.activeElement).withContext('focus, on Retry').toBe(retry);
+
+            clientGoes();
+            tickInZone();
+
+            expect(retry.isConnected).withContext('Retry, still drawn').toBeFalse();
+            const landing = device ? totalsLine() : retryButton();
+            expect(landing).withContext(replacement).not.toBeNull();
+            expect(document.activeElement).withContext(`focus, on ${replacement}`).toBe(landing);
+          });
+
+          it(`leaves focus put elsewhere where it is when the client goes, ${where}`, () => {
+            renderUnavailableOver(device);
+            const elsewhere = document.body.appendChild(document.createElement('button'));
+            try {
+              elsewhere.focus();
+
+              clientGoes();
+              tickInZone();
+
+              expect(document.activeElement).withContext('focus, where the reader put it').toBe(elsewhere);
+            } finally {
+              elsewhere.remove();
+            }
+          });
+
+          it(`moves no focus when the client goes with focus nowhere, ${where}`, () => {
+            renderUnavailableOver(device);
+            expect(document.activeElement).withContext('focus before').toBe(document.body);
+
+            clientGoes();
+            tickInZone();
+
+            expect(document.activeElement).withContext('focus after').toBe(document.body);
+          });
+        }
+
         for (const [locale, word, sentence] of [
           ['en', 'Reload page', 'Close the app and open it again.'],
           ['ja', 'ページを再読み込み', 'アプリを閉じて、もう一度開いてください。'],

@@ -2181,6 +2181,63 @@ describe("TransactionListComponent a first load that failed: its words said at o
       });
     }
 
+    for (const [device, landing] of [[false, 'button'], [true, '[role="alert"]']] as const) {
+      const where = device ? 'on a device' : 'on the web';
+      const replacement = device ? 'the sentence' : 'Reload page';
+
+      for (const [error, rowSelector] of [
+        ['initial', '.initial-error'],
+        ['prev', '.edge-row:not(.initial-error)'],
+        ['next', '.edge-row:not(.initial-error)'],
+      ] as const) {
+        const rows = error === 'initial' ? [] : [banana, apple];
+        const inRow = (selector: string) => host.querySelector<HTMLElement>(`${rowSelector} ${selector}`);
+
+        /** The list with this row failed, drawn over a client that runs. */
+        async function renderFailed(): Promise<void> {
+          onDevice = device;
+          windowSource.loadError.set(error);
+          await render(false, rows);
+        }
+
+        it(`hands focus from the ${error} row's Retry to ${replacement} when the client goes under it, ${where}`, async () => {
+          await renderFailed();
+          const retry = inRow('button')!;
+          retry.focus();
+          expect(document.activeElement).withContext('focus, on Retry').toBe(retry);
+
+          clientGoes();
+
+          expect(retry.isConnected).withContext('Retry, still drawn').toBeFalse();
+          expect(inRow(landing)).withContext(replacement).not.toBeNull();
+          expect(document.activeElement).withContext(`focus, on ${replacement}`).toBe(inRow(landing));
+        });
+
+        it(`leaves focus put elsewhere where it is when the client goes with the ${error} row up, ${where}`, async () => {
+          await renderFailed();
+          const elsewhere = document.body.appendChild(document.createElement('button'));
+          try {
+            elsewhere.focus();
+
+            clientGoes();
+
+            expect(document.activeElement).withContext('focus, where the reader put it').toBe(elsewhere);
+          } finally {
+            elsewhere.remove();
+          }
+        });
+
+        it(`moves no focus when the client goes with the ${error} row up and focus nowhere, ${where}`, async () => {
+          await renderFailed();
+          expect(document.activeElement).withContext('focus before').toBe(document.body);
+
+          clientGoes();
+
+          expect(document.activeElement).withContext('focus after').toBe(document.body);
+        });
+      }
+    }
+
     it("keeps an edge row's Reload page inside a 240px row at text size 1.3: en", async () => {
       const face = "Verdana, 'DejaVu Sans', sans-serif";
       document.documentElement.style.setProperty('--app-font-scale', '1.3');

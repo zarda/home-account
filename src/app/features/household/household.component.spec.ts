@@ -668,6 +668,51 @@ describe('HouseholdComponent', () => {
         expect(client.reload).not.toHaveBeenCalled();
       });
 
+      it('hands focus from the button that leaves to the sentence on a device when the client goes under it', async () => {
+        client.canReload = false;
+        renderUnavailable();
+        const retry = button()!;
+        retry.focus();
+        expect(document.activeElement).withContext('focus, on Retry').toBe(retry);
+
+        clientGoes();
+        await settleFocus();
+
+        expect(button()).toBeNull();
+        expect(document.activeElement).withContext('focus, on the sentence').toBe(said());
+      });
+
+      for (const device of [false, true]) {
+        const where = device ? 'on a device' : 'on the web';
+
+        it(`leaves focus put elsewhere where it is when the client goes, ${where}`, async () => {
+          client.canReload = !device;
+          renderUnavailable();
+          const elsewhere = document.body.appendChild(document.createElement('button'));
+          try {
+            elsewhere.focus();
+
+            clientGoes();
+            await settleFocus();
+
+            expect(document.activeElement).toBe(elsewhere);
+          } finally {
+            elsewhere.remove();
+          }
+        });
+
+        it(`moves no focus when the client goes with focus nowhere, ${where}`, async () => {
+          client.canReload = !device;
+          renderUnavailable();
+          expect(document.activeElement).withContext('focus before').toBe(document.body);
+
+          clientGoes();
+          await settleFocus();
+
+          expect(document.activeElement).withContext('focus after').toBe(document.body);
+        });
+      }
+
       for (const [locale, word, sentence] of [
         ['en', 'Reload page', "Your household couldn't be loaded. Close the app and open it again."],
         ['ja', 'ページを再読み込み', '世帯を読み込めませんでした。 アプリを閉じて、もう一度開いてください。'],

@@ -699,6 +699,119 @@ describe('InsightsTabComponent, through its own template, its five feature child
     });
   });
 
+  describe('when the client goes under a focused control', () => {
+    const failed = () => el().querySelector<HTMLElement>('app-load-failed');
+    const sentence = () => failed()?.querySelector<HTMLElement>('[role="alert"]') ?? null;
+    const failedButton = () => failed()?.querySelector<HTMLButtonElement>('button') ?? null;
+    const bannerButton = () => el().querySelector<HTMLButtonElement>('.window-banner .refresh-button');
+    const bannerSentence = () => el().querySelector<HTMLElement>('.window-banner span');
+
+    /** The tab over a read that failed, or over cards that loaded, on a client that runs. */
+    function renderOver(state: 'failed' | 'banner', device: boolean): void {
+      if (device) TestBed.overrideProvider(PAGE_RELOAD, { useValue: null });
+      if (state === 'banner') {
+        render(historyRows());
+        return;
+      }
+      transactions.getTransactionsInRange.and.returnValue(throwError(() => new Error('offline')));
+      fixture = TestBed.createComponent(InsightsTabComponent);
+      fixture.componentRef.setInput('period', windowPeriod);
+      fixture.componentRef.setInput('currency', 'USD');
+      fixture.detectChanges();
+    }
+
+    function clientGoesUnder(): void {
+      clientGoes();
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    it('keeps the failed state and its button through the change on the web, so focus stays and it reads Reload page', () => {
+      renderOver('failed', false);
+      const state = failed();
+      const button = failedButton()!;
+      expect(sentence()?.textContent?.trim()).toBe('insights.errorTitle');
+      button.focus();
+
+      clientGoesUnder();
+
+      expect(failed()).withContext('the failed state is the one that was there').toBe(state);
+      expect(failedButton()).withContext('the button is the one that was there').toBe(button);
+      expect(document.activeElement).withContext('focus stays on it').toBe(button);
+      expect(button.textContent).toContain('common.reloadPage');
+      expect(sentence()?.textContent?.trim()).toBe('insights.clientGoneTitle');
+    });
+
+    it('hands focus from the failed state\'s button to its sentence on a device, which says to open the app again once', () => {
+      renderOver('failed', true);
+      const state = failed();
+      failedButton()!.focus();
+      expect(document.activeElement).withContext('focus, on the retry').toBe(failedButton());
+
+      clientGoesUnder();
+
+      expect(failed()).withContext('the failed state is the one that was there').toBe(state);
+      expect(failedButton()).toBeNull();
+      expect(sentence()?.textContent?.trim()).toBe('insights.clientGoneReopen');
+      expect(document.activeElement).withContext('focus, on the sentence').toBe(sentence());
+    });
+
+    it("hands focus from the banner's refresh to its reload on the web", () => {
+      renderOver('banner', false);
+      const refresh = bannerButton()!;
+      refresh.focus();
+      expect(document.activeElement).withContext('focus, on the refresh').toBe(refresh);
+
+      clientGoesUnder();
+
+      expect(refresh.isConnected).withContext('the refresh, still drawn').toBeFalse();
+      expect(bannerButton()?.getAttribute('aria-label')).toBe('common.reloadPage');
+      expect(document.activeElement).withContext('focus, on the reload').toBe(bannerButton());
+    });
+
+    it("hands focus from the banner's refresh to the banner's sentence on a device, focusable from code only then", () => {
+      renderOver('banner', true);
+      expect(bannerSentence()?.hasAttribute('tabindex')).withContext('tabindex while the client runs').toBeFalse();
+      bannerButton()!.focus();
+      expect(document.activeElement).withContext('focus, on the refresh').toBe(bannerButton());
+
+      clientGoesUnder();
+
+      expect(bannerButton()).toBeNull();
+      expect(bannerSentence()?.getAttribute('tabindex')).toBe('-1');
+      expect(document.activeElement).withContext('focus, on the sentence').toBe(bannerSentence());
+    });
+
+    for (const state of ['failed', 'banner'] as const) {
+      for (const device of [false, true]) {
+        const where = `with the ${state === 'failed' ? 'failed state' : 'banner'} up, ${device ? 'on a device' : 'on the web'}`;
+
+        it(`leaves focus put elsewhere where it is, ${where}`, () => {
+          renderOver(state, device);
+          const elsewhere = document.body.appendChild(document.createElement('button'));
+          try {
+            elsewhere.focus();
+
+            clientGoesUnder();
+
+            expect(document.activeElement).toBe(elsewhere);
+          } finally {
+            elsewhere.remove();
+          }
+        });
+
+        it(`moves no focus where it stood nowhere, ${where}`, () => {
+          renderOver(state, device);
+          expect(document.activeElement).withContext('focus before').toBe(document.body);
+
+          clientGoesUnder();
+
+          expect(document.activeElement).withContext('focus after').toBe(document.body);
+        });
+      }
+    }
+  });
+
   it('says offline rather than "no data" on a cold cache', () => {
     online.set(false);
     render([]);

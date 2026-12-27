@@ -348,6 +348,77 @@ describe('LoadFailedComponent', () => {
       });
     });
 
+    describe('on a device, under focus', () => {
+      /** The state over a client that runs, its button focused. */
+      function createFocused(): ComponentFixture<LoadFailedComponent> {
+        configure('en', true);
+        const fixture = create();
+        buttonOf(fixture)!.focus();
+        expect(document.activeElement).withContext('focus, on Retry').toBe(buttonOf(fixture));
+        return fixture;
+      }
+
+      it('hands focus from the button that leaves to the sentence', () => {
+        const fixture = createFocused();
+
+        clientGoes(fixture);
+        TestBed.tick();
+
+        expect(buttonOf(fixture)).toBeNull();
+        expect(document.activeElement).withContext('focus, on the sentence').toBe(alertOf(fixture));
+      });
+
+      it('hands it to the sentence as well where the page takes its action away in the same turn', () => {
+        const fixture = createFocused();
+
+        fixture.componentRef.setInput('showAction', false);
+        clientGoes(fixture);
+        TestBed.tick();
+
+        expect(buttonOf(fixture)).toBeNull();
+        expect(reopenOf(fixture)).withContext("the component's own reopen words").toBeNull();
+        expect(document.activeElement).withContext('focus, on the sentence').toBe(alertOf(fixture));
+      });
+
+      it('hands it on within the state whose button held it, and leaves another one on the page alone', () => {
+        const fixture = createFocused();
+        const other = create('Another read failed');
+        buttonOf(fixture)!.focus();
+
+        clientGoes(other, fixture);
+        TestBed.tick();
+
+        expect(document.activeElement).toBe(alertOf(fixture));
+      });
+
+      it('leaves focus put elsewhere where it is', () => {
+        configure('en', true);
+        const fixture = create();
+        const elsewhere = document.body.appendChild(document.createElement('button'));
+        try {
+          elsewhere.focus();
+
+          clientGoes(fixture);
+          TestBed.tick();
+
+          expect(document.activeElement).toBe(elsewhere);
+        } finally {
+          elsewhere.remove();
+        }
+      });
+
+      it('moves no focus where it stood nowhere', () => {
+        configure('en', true);
+        const fixture = create();
+        expect(document.activeElement).withContext('focus before').toBe(document.body);
+
+        clientGoes(fixture);
+        TestBed.tick();
+
+        expect(document.activeElement).withContext('focus after').toBe(document.body);
+      });
+    });
+
     for (const device of [false, true]) {
       const where = device ? 'on a device' : 'on the web';
       for (const locale of ['en', 'ja', 'tc'] as const) {
