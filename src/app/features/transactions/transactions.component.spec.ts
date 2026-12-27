@@ -26,7 +26,11 @@ import { CategoryService } from '../../core/services/category.service';
 import { CurrencyService } from '../../core/services/currency.service';
 import { LocaleFormatService } from '../../core/services/locale-format.service';
 import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../core/services/translation.service';
-import { NOTIFICATION_DURATION_MS, NotificationService } from '../../core/services/notification.service';
+import {
+  NOTICE_MS_PER_EXTRA_SENTENCE,
+  NOTIFICATION_DURATION_MS,
+  NotificationService,
+} from '../../core/services/notification.service';
 import { UNDO_WINDOW_MS } from '../../core/services/pending-delete.service';
 import { ANNOUNCEMENT_GAP_MS, AnnouncerService } from '../../core/services/announcer.service';
 import { QuickAddService } from '../../core/services/quick-add.service';
@@ -550,6 +554,29 @@ describe('TransactionsComponent', () => {
       expect(notifications.error).toHaveBeenCalledWith('transactions.viewFailed', { durationMs: NOTIFICATION_DURATION_MS.error });
       expect(dialog.open).not.toHaveBeenCalled();
     }));
+
+    for (const [locale, words] of [
+      ['en', "Couldn't open that transaction. Try again."],
+      ['ja', 'その取引を開けませんでした。もう一度お試しください。'],
+      ['tc', '無法開啟該筆交易。請再試一次。'],
+    ] as [SupportedLocale, string][]) {
+      it(`reads "${words}" in ${locale} for a tx that cannot be read, up long enough for its two sentences`, fakeAsync(() => {
+        (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(
+          catalogTranslator(locale, { strict: true })
+        );
+        transactionService.getTransactionOnce.and.rejectWith(new Error('offline'));
+        const fixture = build();
+        fixture.detectChanges();
+
+        queryParams$.next({ tx: 'tx-err' });
+        tick();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith(words, {
+          durationMs: NOTIFICATION_DURATION_MS.error + NOTICE_MS_PER_EXTRA_SENTENCE,
+        });
+        expect(announcer.announce).withContext('the notice is what announces it').not.toHaveBeenCalled();
+      }));
+    }
 
     it('widens to all dates when arriving with a tx target', () => {
       routeSnapshotParams = { tx: 'tx-9' };
@@ -1377,6 +1404,29 @@ describe('TransactionsComponent', () => {
         expect(notifications.info).not.toHaveBeenCalled();
 
         tick(UNDO_WINDOW_MS);
+      }));
+
+      it('says assertively that a row could not be read, raising no notice, so the delete can still be undone', fakeAsync(() => {
+        transactionService.getTransactionOnce.and.rejectWith(new Error('offline'));
+        standingUnder({});
+        void page.onDeleteTransaction(coffee, list);
+        list.deleteUndone.calls.reset();
+
+        queryParams$.next({ tx: 'tx-err' });
+        tick();
+
+        expect(announcer.announce).toHaveBeenCalledOnceWith('transactions.viewFailed', 'assertive');
+        expect(notifications.error).not.toHaveBeenCalled();
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(notices.length).withContext('the Undo notice, the only one').toBe(1);
+        expect(notices[0].dismissCalls).withContext('the Undo notice, still up').toBe(0);
+
+        notices[0].press();
+        flushMicrotasks();
+        expect(list.deleteUndone).toHaveBeenCalledOnceWith('coffee');
+
+        tick(UNDO_WINDOW_MS);
+        expect(transactionService.deleteTransaction).not.toHaveBeenCalled();
       }));
 
       it('shows the notice that the transaction is gone, and announces nothing beside it, once the delete has been undone', fakeAsync(() => {
