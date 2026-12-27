@@ -26,7 +26,7 @@ import { CategoryService } from '../../core/services/category.service';
 import { CurrencyService } from '../../core/services/currency.service';
 import { LocaleFormatService } from '../../core/services/locale-format.service';
 import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../core/services/translation.service';
-import { NotificationService } from '../../core/services/notification.service';
+import { NOTIFICATION_DURATION_MS, NotificationService } from '../../core/services/notification.service';
 import { UNDO_WINDOW_MS } from '../../core/services/pending-delete.service';
 import { ANNOUNCEMENT_GAP_MS, AnnouncerService } from '../../core/services/announcer.service';
 import { QuickAddService } from '../../core/services/quick-add.service';
@@ -448,7 +448,7 @@ describe('TransactionsComponent', () => {
       expect(windowSource.requestScrollTo).not.toHaveBeenCalled();
     }));
 
-    it('toasts a generic error when the linked-transaction fetch rejects', fakeAsync(() => {
+    it('says the transaction could not be opened when the linked-transaction fetch rejects', fakeAsync(() => {
       transactionService.getTransactionOnce.and.rejectWith(new Error('offline'));
       routeSnapshotParams = { tx: 'tx-err' };
 
@@ -457,7 +457,7 @@ describe('TransactionsComponent', () => {
       fixture.componentInstance.onFiltersChanged({});
       tick();
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith('transactions.viewFailed', { durationMs: NOTIFICATION_DURATION_MS.error });
       expect(dialog.open).not.toHaveBeenCalled();
     }));
 
@@ -547,7 +547,7 @@ describe('TransactionsComponent', () => {
       queryParams$.next({ tx: 'tx-err' });
       tick();
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith('transactions.viewFailed', { durationMs: NOTIFICATION_DURATION_MS.error });
       expect(dialog.open).not.toHaveBeenCalled();
     }));
 
@@ -1404,7 +1404,7 @@ describe('TransactionsComponent', () => {
       page.onFiltersChanged({});
       tick();
 
-      expect(notifications.error).toHaveBeenCalledOnceWith('common.error');
+      expect(notifications.error).toHaveBeenCalledOnceWith('transactions.viewFailed', { durationMs: NOTIFICATION_DURATION_MS.error });
       expect(dialog.open).not.toHaveBeenCalled();
     }));
 

@@ -52,9 +52,10 @@ export const NOTIFICATION_DURATION_MS: Readonly<Record<NotificationTone, number>
  * confirm round, the camera's for a queued capture while Auto-sync is off,
  * the offline queue's for a drained receipt whose type its reader doubted
  * and for one it could not import,
- * the AI settings page's for what a Sync Now sent, and the security settings'
- * for a PIN removed while the account refused to turn the lock off. The
- * wizard, the queue and the two settings pages count the sentences in the text
+ * the AI settings page's for what a Sync Now sent, the security settings'
+ * for a PIN removed while the account refused to turn the lock off, and the
+ * transactions page's for a View that could not be read. The wizard, the
+ * queue, the two settings pages and the transactions page count the sentences in the text
  * they raise (`countSentences`, core/utils/import-review.utils.ts), since one
  * catalog entry can hold two; the camera's notice is two sentences in every
  * language and adds this once.

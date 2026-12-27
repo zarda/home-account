@@ -35,6 +35,7 @@ import { PendingFiltersService } from '../../core/services/pending-filters.servi
 import { Transaction, TransactionFilters, Category, baseCurrencyOf } from '../../models';
 import { injectIsMobileViewport } from '../../core/layout/viewport';
 import { parseDayKey, yearWindow } from '../../core/utils/transaction-date.utils';
+import { countSentences } from '../../core/utils/import-review.utils';
 import { quotedTransactionName } from '../../core/utils/transaction-display.utils';
 import { applyClientTransactionFilters, matchesTransactionWhere, onlyDatesSet } from '../../core/utils/transaction-query.utils';
 import { pinLeadingMinus, snapDisplayZero } from '../../core/utils/money-display.utils';
@@ -49,7 +50,11 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-rendered';
 import { TranslationService } from '../../core/services/translation.service';
-import { NotificationService } from '../../core/services/notification.service';
+import {
+  NOTICE_MS_PER_EXTRA_SENTENCE,
+  NOTIFICATION_DURATION_MS,
+  NotificationService,
+} from '../../core/services/notification.service';
 import { AnnouncerService } from '../../core/services/announcer.service';
 import { PendingDeleteService } from '../../core/services/pending-delete.service';
 import { dialogSize } from '../../core/config/dialog.config';
@@ -791,10 +796,22 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     this.announcer.announce(text);
   }
 
-  /** Says that a read View needed has failed, unless the page has been left. */
+  /**
+   * Says that a read View needed has failed, unless the page has been left: in
+   * an error notice, or, while a delete waits on its Undo (deleteAwaitsUndo),
+   * to the live region alone, for the reason sayForView does, and assertively,
+   * as an error notice is announced.
+   */
   private sayViewFailed(): void {
     if (this.destroyRef.destroyed) return;
-    this.notifications.error(this.translationService.t('common.error'));
+    const text = this.translationService.t('transactions.viewFailed');
+    if (this.deleteAwaitsUndo()) {
+      this.announcer.announce(text, 'assertive');
+      return;
+    }
+    this.notifications.error(text, {
+      durationMs: NOTIFICATION_DURATION_MS.error + (countSentences(text) - 1) * NOTICE_MS_PER_EXTRA_SENTENCE,
+    });
   }
 
   /** Whether the window lists the row, the filters the client applies counted. */

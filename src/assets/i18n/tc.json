@@ -297,6 +297,7 @@
     "saved": "已儲存{{description}}。",
     "filtersClearedToShow": "已清除篩選條件，以顯示{{description}}。",
     "datesWidenedToShow": "已取消日期範圍，以顯示{{description}}。",
+    "viewFailed": "無法開啟該筆交易。請再試一次。",
     "savedActionOpens": "按「{{action}}」即可開啟。",
     "deleted": "已刪除{{description}}。",
     "deletedWithUndoFor": "已刪除{{description}}。{{length}}內仍可按「{{action}}」取消刪除。",
