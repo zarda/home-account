@@ -628,6 +628,68 @@ describe('AiSettingsPageComponent', () => {
       });
     });
 
+    describe('saying what a sync sent', () => {
+      beforeEach(() => {
+        spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator('en', { strict: true }));
+      });
+
+      const outOfTries = "2 queued receipts couldn't be imported after 3 tries. Scan them again.";
+
+      const counts: [number, string][] = [
+        [1, 'Reading 1 queued receipt.'],
+        [3, 'Reading 3 queued receipts.'],
+      ];
+      for (const [sent, words] of counts) {
+        it(`says how many receipts were sent: ${words}`, async () => {
+          offlineQueueServiceMock.syncQueue.and.resolveTo({ sent, failed: 0 });
+
+          await component.syncQueue();
+
+          expect(notifications.info).toHaveBeenCalledOnceWith(words);
+          expect(notifications.success).not.toHaveBeenCalled();
+          expect(notifications.error).not.toHaveBeenCalled();
+        });
+      }
+
+      it('raises no notice of any kind when nothing was sent and nothing is out of tries', async () => {
+        await component.syncQueue();
+
+        expect(offlineQueueServiceMock.syncQueue).toHaveBeenCalledTimes(1);
+        expectNoNotice();
+      });
+
+      it('says the out-of-tries sentences alone as an error, timed for both', async () => {
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 0, failed: 2 });
+
+        await component.syncQueue();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith(outOfTries, { durationMs: 7000 });
+        expect(notifications.info).not.toHaveBeenCalled();
+      });
+
+      it('joins both in one error notice timed for its three sentences', async () => {
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 2 });
+
+        await component.syncQueue();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith(
+          `Reading 3 queued receipts. ${outOfTries}`, { durationMs: 9000 },
+        );
+        expect(notifications.info).not.toHaveBeenCalled();
+      });
+
+      it('says what it sent when turning Auto-sync on over a waiting queue', async () => {
+        strategyServiceMock.preferences.and.returnValue({ autoSync: false });
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0 });
+        const localFixture = renderWithQueue(3, false);
+
+        localFixture.componentInstance.onAutoSyncChange(true);
+        await localFixture.whenStable();
+
+        expect(notifications.info).toHaveBeenCalledOnceWith('Reading 3 queued receipts.');
+      });
+    });
+
     it('disables Clear when the queue closed for an upgrade', () => {
       const localFixture = renderWithQueue(3, true);
       expect(findClearButton(localFixture).disabled).toBeTrue();

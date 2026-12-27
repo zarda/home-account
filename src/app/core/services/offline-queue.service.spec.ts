@@ -315,6 +315,100 @@ describe('OfflineQueueService', () => {
       const result = await service.syncQueue();
       expect(result.failed).toBeGreaterThanOrEqual(1);
     });
+
+    it('answers sent for each receipt handed over and failed for each already out of tries', async () => {
+      await service.queueImage(imageFile('a.jpg'));
+      await service.queueImage(imageFile('b.jpg'));
+      const spent = await service.queueImage(imageFile('c.jpg'));
+      for (let i = 0; i < 3; i++) await service.updateImageStatus(spent, 'failed', 'e');
+
+      expect(await service.syncQueue()).toEqual({ sent: 2, failed: 1 });
+    });
+
+    it('hands receipts over only after its last queue write, so no receipt answers before the sync does', async () => {
+      await service.queueImage(imageFile('a.jpg'));
+      await service.queueImage(imageFile('b.jpg'));
+      const order: string[] = [];
+      const put = IDBObjectStore.prototype.put;
+      spyOn(IDBObjectStore.prototype, 'put').and.callFake(function (this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
+        order.push('write');
+        return put.call(this, value, key);
+      });
+      const listener = () => order.push('hand-over');
+      window.addEventListener('process-queued-image', listener);
+      try {
+        await service.syncQueue();
+      } finally {
+        window.removeEventListener('process-queued-image', listener);
+      }
+
+      expect(order.filter(step => step === 'write').length).toBeGreaterThan(0);
+      expect(order.slice(-2)).toEqual(['hand-over', 'hand-over']);
+      expect(order.slice(0, -2)).not.toContain('hand-over');
+    });
+
+    it('still hands over the receipts it had marked when a later one cannot be written', async () => {
+      await service.queueImage(imageFile('a.jpg'));
+      await service.queueImage(imageFile('b.jpg'));
+      spyOn(console, 'error');
+      const update = service.updateImageStatus.bind(service);
+      const marked: string[] = [];
+      spyOn(service, 'updateImageStatus').and.callFake((id, status, error) => {
+        if (marked.length > 0) return Promise.reject(new Error('refused'));
+        marked.push(id);
+        return update(id, status, error);
+      });
+      const handed: string[] = [];
+      const listener = (e: Event) => handed.push((e as CustomEvent<{ id: string }>).detail.id);
+      window.addEventListener('process-queued-image', listener);
+      try {
+        expect(await service.syncQueue()).toEqual({ sent: 1, failed: 0 });
+      } finally {
+        window.removeEventListener('process-queued-image', listener);
+      }
+
+      expect(handed).toEqual(marked);
+    });
+
+    it('still hands over when the closing recount is refused, so no receipt is left marked and unread', async () => {
+      const id = await service.queueImage(imageFile());
+      spyOn(console, 'error');
+      const counter = service as unknown as { updatePendingCount(): Promise<void> };
+      const recount = counter.updatePendingCount.bind(service);
+      let recounts = 0;
+      spyOn(counter, 'updatePendingCount').and.callFake(() =>
+        ++recounts === 1 ? recount() : Promise.reject(new Error('refused')));
+      const handed: string[] = [];
+      const listener = (e: Event) => handed.push((e as CustomEvent<{ id: string }>).detail.id);
+      window.addEventListener('process-queued-image', listener);
+      try {
+        expect(await service.syncQueue()).toEqual({ sent: 1, failed: 0 });
+      } finally {
+        window.removeEventListener('process-queued-image', listener);
+      }
+
+      expect(handed).toEqual([id]);
+    });
+
+    it('answers its counts, lowers its busy flags and lets the next sync run when the log write is refused', async () => {
+      await service.queueImage(imageFile('a.jpg'));
+      const put = IDBObjectStore.prototype.put;
+      spyOn(IDBObjectStore.prototype, 'put').and.callFake(function (this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
+        if (this.name === 'sync-log') throw new DOMException('refused', 'QuotaExceededError');
+        return put.call(this, value, key);
+      });
+      const consoleErrorSpy = spyOn(console, 'error');
+
+      await expectAsync(service.syncQueue()).toBeResolvedTo({ sent: 1, failed: 0 });
+      expect(service.isSyncing()).toBeFalse();
+      expect(service.syncProgress()).toBe(0);
+
+      await service.queueImage(imageFile('b.jpg'));
+      await expectAsync(service.syncQueue()).toBeResolvedTo({ sent: 1, failed: 0 });
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        '[OfflineQueue] Failed to write the sync log:', jasmine.anything(),
+      );
+    });
   });
 
   describe('stats and logs', () => {
