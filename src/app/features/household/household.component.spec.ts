@@ -909,6 +909,164 @@ describe('HouseholdComponent', () => {
         expect(document.activeElement).toBe(button());
       });
 
+      it("hands focus from a control in the member view to the notice's retry when the read fails by itself", async () => {
+        showMember(HOUSEHOLD);
+        const leave = element().querySelector<HTMLButtonElement>('.stub-leave')!;
+        leave.focus();
+        expect(document.activeElement).withContext('focus before').toBe(leave);
+
+        failMemberships();
+        await settleFocus();
+
+        expect(leave.isConnected).withContext('the control left with its view').toBeFalse();
+        expect(button()).not.toBeNull();
+        expect(document.activeElement).toBe(button());
+      });
+
+      it("hands focus from a control in the setup to the notice's retry when the read fails by itself", async () => {
+        status.set('none');
+        render();
+        const create = element().querySelector<HTMLButtonElement>('.stub-create')!;
+        create.focus();
+        expect(document.activeElement).withContext('focus before').toBe(create);
+
+        failMemberships();
+        await settleFocus();
+
+        expect(create.isConnected).withContext('the control left with its view').toBeFalse();
+        expect(button()).not.toBeNull();
+        expect(document.activeElement).toBe(button());
+      });
+
+      it("hands focus from the switcher, which leaves with the view, to the notice's retry when the read fails by itself", async () => {
+        showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+        const select = switcher()!;
+        select.focus();
+        expect(document.activeElement).withContext('focus before').toBe(select);
+
+        failMemberships();
+        await settleFocus();
+
+        expect(select.isConnected).withContext('the switcher left').toBeFalse();
+        expect(button()).not.toBeNull();
+        expect(document.activeElement).toBe(button());
+      });
+
+      it("hands focus to the notice's sentence on a device whose client has shut down, where there is no button", async () => {
+        client.canReload = false;
+        showMember(HOUSEHOLD);
+        clientGoes();
+        element().querySelector<HTMLButtonElement>('.stub-leave')?.focus();
+
+        failMemberships();
+        await settleFocus();
+
+        expect(button()).toBeNull();
+        expect(document.activeElement).toBe(said());
+      });
+
+      it('leaves focus on the page heading, which stays, when the read fails by itself', async () => {
+        showMember(HOUSEHOLD);
+        const title = element().querySelector<HTMLElement>('h1')!;
+        title.focus();
+        expect(document.activeElement).withContext('focus before').toBe(title);
+
+        failMemberships();
+        await settleFocus();
+
+        expect(button()).not.toBeNull();
+        expect(document.activeElement).toBe(title);
+      });
+
+      it('leaves focus outside the page, or nowhere, as it is when the read fails by itself', async () => {
+        const elsewhere = document.body.appendChild(document.createElement('button'));
+        try {
+          showMember(HOUSEHOLD);
+          elsewhere.focus();
+          failMemberships();
+          await settleFocus();
+          expect(button()).not.toBeNull();
+          expect(document.activeElement).withContext('focus outside the page').toBe(elsewhere);
+
+          membershipsFailed.set(false);
+          showMember(HOUSEHOLD);
+          elsewhere.blur();
+          expect(document.activeElement).withContext('focus nowhere').toBe(document.body);
+          failMemberships();
+          await settleFocus();
+          expect(button()).not.toBeNull();
+          expect(document.activeElement).withContext('focus still nowhere').toBe(document.body);
+        } finally {
+          elsewhere.remove();
+        }
+      });
+
+      it('moves nothing when the first load is what fails', async () => {
+        expect(document.activeElement).withContext('focus before').toBe(document.body);
+
+        failMemberships();
+        await settleFocus();
+
+        expect(button()).not.toBeNull();
+        expect(document.activeElement).toBe(document.body);
+      });
+
+      it('lands once on the retry that came back, when the retry of a read that failed by itself fails again', async () => {
+        retryStartsClean();
+        showMember(HOUSEHOLD);
+        element().querySelector<HTMLButtonElement>('.stub-leave')?.focus();
+        failMemberships();
+        await settleFocus();
+        expect(document.activeElement).withContext('the first failure, handed on').toBe(button());
+
+        button()?.click();
+        await settleFocus();
+        expect(button()).withContext('the notice went with the retry').toBeNull();
+        const focused = spyOn(HTMLElement.prototype, 'focus').and.callThrough();
+
+        failMemberships();
+        await settleFocus();
+        await settleFocus();
+
+        expect(focused.calls.all().map(call => call.object as HTMLElement)).toEqual([button()!]);
+        expect(document.activeElement).toBe(button());
+        expect(pageFocus().awaited()).toBeNull();
+      });
+
+      it('hands focus on when the read fails after a leave that landed on another household', async () => {
+        showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+        element().querySelector<HTMLButtonElement>('.stub-leave')?.focus();
+        pageFocus().afterSwapTo('none');
+        memberships.set([membership(HOUSEHOLD, { ended: true }), membership(FLAT)]);
+        selected.set(FLAT.id);
+        household.set(null);
+        status.set('loading');
+        await settleFocus();
+        arrive(FLAT);
+        await settleFocus();
+        expect(document.activeElement).withContext('the leave, landed').toBe(overviewTitle());
+
+        failMemberships();
+        await settleFocus();
+
+        expect(button()).not.toBeNull();
+        expect(document.activeElement).toBe(button());
+      });
+
+      it('hands focus on when the read fails while a leave still waits for its swap', async () => {
+        showMember(HOUSEHOLD);
+        element().querySelector<HTMLButtonElement>('.stub-leave')?.focus();
+        pageFocus().afterSwapTo('none');
+        await settleFocus();
+        expect(pageFocus().awaited()).withContext('the swap still waited for').not.toBeNull();
+
+        failMemberships();
+        await settleFocus();
+
+        expect(button()).not.toBeNull();
+        expect(document.activeElement).toBe(button());
+      });
+
       it('reads Reload page on a client that shut down, which reloads and reconnects nothing', () => {
         failMemberships();
         render();
