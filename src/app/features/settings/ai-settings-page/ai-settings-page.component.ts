@@ -205,6 +205,14 @@ export class AiSettingsPageComponent implements OnInit {
   useNativeOCR = computed(() => this.strategyService.useNativeOCR());
   platform = computed(() => this.strategyService.platform());
   pendingQueueCount = computed(() => this.offlineQueue.pendingCount());
+  waitingCount = computed(() => this.offlineQueue.waitingCount());
+  readingCount = computed(() => this.offlineQueue.readingCount());
+  failedCount = computed(() => this.offlineQueue.failedCount());
+  /**
+   * Anything Clear Queue would delete. A receipt being read counts: one whose
+   * read hangs has no other way out of the queue for the session.
+   */
+  hasQueuedEntries = computed(() => this.waitingCount() + this.readingCount() + this.failedCount() > 0);
   /**
    * Another tab closed this tab's connection to open a newer schema; nothing
    * here can reopen it, so every write from here on is dropped and only the

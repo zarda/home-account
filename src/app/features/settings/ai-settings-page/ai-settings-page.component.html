@@ -498,8 +498,14 @@
 
           <mat-card-content>
             <div class="queue-display">
-              <span class="queue-count">{{ pendingQueueCount() }}</span>
+              <span class="queue-count">{{ waitingCount() }}</span>
               <span class="queue-label">{{ 'aiPage.pendingItems' | translate }}</span>
+              @if (readingCount() > 0) {
+                <p class="queue-state">{{ 'aiPage.queueBeingRead' | translate: { count: readingCount() } }}</p>
+              }
+              @if (failedCount() > 0) {
+                <p class="queue-state">{{ 'aiPage.queueNotImported' | translate: { count: failedCount() } }}</p>
+              }
             </div>
             @if (queueClosed()) {
               <p class="queue-note">{{ 'aiPage.queueClosedReload' | translate }}</p>
@@ -526,7 +532,7 @@
             <button mat-button
                     color="warn"
                     (click)="clearQueue()"
-                    [disabled]="pendingQueueCount() === 0 || queueClosed()">
+                    [disabled]="!hasQueuedEntries() || queueClosed()">
               <mat-icon>delete_sweep</mat-icon>
               {{ 'aiPage.clearQueue' | translate }}
             </button>

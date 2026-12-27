@@ -9530,8 +9530,9 @@ shape such a refusal leaves.
   cold start is filed as no provider too. *waits for the account's
   providers before it opens the attempt or hands the photo on* holds the
   order, and the drain smoke's *a failed drain leaves the
-  card's count at 1, and a reload counts it again once signed in* starts
-  with the keys not loaded and reads `no_provider` against the emulator.
+  queue's pending count at 1, and a reload counts it again once signed in*
+  starts with the keys not loaded and reads `no_provider` against the
+  emulator.
 
 **Cleanup.** The language is back on English (step 4). The two records go
 with the emulators at the [teardown](#teardown).

@@ -140,7 +140,9 @@ export class OfflineQueueService implements OnDestroy {
    * newer version, which this tab cannot reopen.
    */
   private _isReady = signal<boolean>(false);
-  private _pendingCount = signal<number>(0);
+  private _waitingCount = signal<number>(0);
+  private _readingCount = signal<number>(0);
+  private _failedCount = signal<number>(0);
   private _isSyncing = signal<boolean>(false);
   private _lastSyncTime = signal<number | null>(null);
   private _syncProgress = signal<number>(0);
@@ -152,11 +154,16 @@ export class OfflineQueueService implements OnDestroy {
    * marked `processing`.
    */
   isReady = computed(() => this._isReady());
-  pendingCount = computed(() => this._pendingCount());
+  /** What a drain looks at: the entries waiting and the entries that failed. */
+  pendingCount = computed(() => this._waitingCount() + this._failedCount());
+  waitingCount = this._waitingCount.asReadonly();
+  /** The entries handed to the reader and not yet answered for. */
+  readingCount = this._readingCount.asReadonly();
+  failedCount = this._failedCount.asReadonly();
   isSyncing = computed(() => this._isSyncing());
   lastSyncTime = computed(() => this._lastSyncTime());
   syncProgress = computed(() => this._syncProgress());
-  hasPendingItems = computed(() => this._pendingCount() > 0);
+  hasPendingItems = computed(() => this.pendingCount() > 0);
   /** Set once `blocking` closes the handle; nothing in this tab reopens it. */
   closedForUpgrade = computed(() => this._closedForUpgrade());
 
@@ -647,19 +654,16 @@ export class OfflineQueueService implements OnDestroy {
   }
 
   /**
-   * Update pending count signal.
+   * Recounts the signed-in account's entries by status, all three counts off
+   * one read, so no entry is counted twice or missed between two of them.
    */
   private async updatePendingCount(): Promise<void> {
-    if (!this.db) {
-      this._pendingCount.set(0);
-      return;
-    }
+    const images = this.db ? this.ownedBy(await this.db.getAll('pending-images')) : [];
+    const counted = (status: QueueStatus) => images.filter(i => i.status === status).length;
 
-    const images = this.ownedBy(await this.db.getAll('pending-images'));
-
-    this._pendingCount.set(
-      images.filter(i => i.status === 'pending' || i.status === 'failed').length
-    );
+    this._waitingCount.set(counted('pending'));
+    this._readingCount.set(counted('processing'));
+    this._failedCount.set(counted('failed'));
   }
 
   /**

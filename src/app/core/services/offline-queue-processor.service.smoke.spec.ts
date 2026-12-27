@@ -346,7 +346,7 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     expect((await matching()).length).toBe(1);
   }, 45000);
 
-  it('a failed drain leaves the card\'s count at 1, and a reload counts it again once signed in', async () => {
+  it('a failed drain leaves the queue\'s pending count at 1, and a reload counts it again once signed in', async () => {
     /**
      * The real key service; the venue holds no secrets document, so the keys
      * read as none set. The bring-up the drain waits for is what reads them

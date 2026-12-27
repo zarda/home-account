@@ -395,8 +395,9 @@
 
 .queue-display {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px;
+  gap: 4px 8px;
   margin-bottom: 16px;
 
   .queue-count {
@@ -405,9 +406,15 @@
     color: var(--mat-sys-primary);
   }
 
-  .queue-label {
+  .queue-label,
+  .queue-state {
     font-size: var(--text-sm);
     color: var(--mat-sys-on-surface-variant);
+  }
+
+  .queue-state {
+    flex-basis: 100%;
+    margin: 0;
   }
 }
 

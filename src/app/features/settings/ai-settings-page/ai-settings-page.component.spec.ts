@@ -98,12 +98,18 @@ describe('AiSettingsPageComponent', () => {
 
     offlineQueueServiceMock = jasmine.createSpyObj('OfflineQueueService', [
       'pendingCount',
+      'waitingCount',
+      'readingCount',
+      'failedCount',
       'closedForUpgrade',
       'isSyncing',
       'syncQueue',
       'clearAll',
     ]);
     offlineQueueServiceMock.pendingCount.and.returnValue(0);
+    offlineQueueServiceMock.waitingCount.and.returnValue(0);
+    offlineQueueServiceMock.readingCount.and.returnValue(0);
+    offlineQueueServiceMock.failedCount.and.returnValue(0);
     offlineQueueServiceMock.closedForUpgrade.and.returnValue(false);
     offlineQueueServiceMock.isSyncing.and.returnValue(false);
     offlineQueueServiceMock.syncQueue.and.returnValue(Promise.resolve({ sent: 0, failed: 0 }));
@@ -473,6 +479,7 @@ describe('AiSettingsPageComponent', () => {
      */
     function renderWithQueue(pendingCount: number, closedForUpgrade: boolean): ComponentFixture<AiSettingsPageComponent> {
       offlineQueueServiceMock.pendingCount.and.returnValue(pendingCount);
+      offlineQueueServiceMock.waitingCount.and.returnValue(pendingCount);
       offlineQueueServiceMock.closedForUpgrade.and.returnValue(closedForUpgrade);
       const localFixture = TestBed.createComponent(AiSettingsPageComponent);
       localFixture.detectChanges();

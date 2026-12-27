@@ -66,12 +66,18 @@ function pageProviders(): Provider[] {
 
   const offlineQueueServiceMock = jasmine.createSpyObj('OfflineQueueService', [
     'pendingCount',
+    'waitingCount',
+    'readingCount',
+    'failedCount',
     'closedForUpgrade',
     'isSyncing',
     'syncQueue',
     'clearAll',
   ]);
   offlineQueueServiceMock.pendingCount.and.returnValue(0);
+  offlineQueueServiceMock.waitingCount.and.returnValue(0);
+  offlineQueueServiceMock.readingCount.and.returnValue(0);
+  offlineQueueServiceMock.failedCount.and.returnValue(0);
   offlineQueueServiceMock.closedForUpgrade.and.returnValue(false);
   offlineQueueServiceMock.isSyncing.and.returnValue(false);
 
