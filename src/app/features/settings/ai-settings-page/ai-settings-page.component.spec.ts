@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, EnvironmentInjector, WritableSignal, createComponent, signal } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
-import { MatSelectChange } from '@angular/material/select';
+import { MatSelect, MatSelectChange } from '@angular/material/select';
+import { By } from '@angular/platform-browser';
 import { RouterTestingModule } from '@angular/router/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 
@@ -2629,5 +2630,36 @@ describe('AiSettingsPageComponent', () => {
         expect(document.activeElement).withContext(key).not.toBe(headingOf(opened, key));
       }
     });
+  });
+
+  describe('a failed save, in the words of the select that was changed', () => {
+    const SELECTS = [
+      'Receipt Scanning',
+      'Categorization',
+      'Insights & Summaries',
+      'Smart Search',
+      'Note Translation',
+      'Detail level',
+    ];
+
+    for (const label of SELECTS) {
+      it(`names ${label}`, async () => {
+        spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator('en', { strict: true }));
+        cloudLLMProviderMock.isProviderAvailable.and.returnValue(true);
+        authServiceMock.updateUserPreferences.and.rejectWith(new Error('offline'));
+        const page = TestBed.createComponent(AiSettingsPageComponent);
+        page.detectChanges();
+        const field = page.debugElement
+          .queryAll(By.css('mat-form-field'))
+          .find(candidate => candidate.nativeElement.querySelector('mat-label')?.textContent?.trim() === label);
+        expect(field).withContext(`a field labelled ${label}`).toBeDefined();
+        const select = field!.query(By.directive(MatSelect)).componentInstance as MatSelect;
+
+        select.selectionChange.emit(new MatSelectChange(select, label === 'Detail level' ? 'light' : 'claude'));
+        await page.whenStable();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith(saveFailed(label));
+      });
+    }
   });
 });

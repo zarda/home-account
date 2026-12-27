@@ -409,4 +409,32 @@ describe('ProfileSettingsComponent', () => {
       expect(component.displayName()).toBe('Test User');
     });
   });
+
+  describe('a failed save, in the words of its control', () => {
+    beforeEach(() => {
+      mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('offline')));
+      mockTranslationService.t.and.callFake(catalogTranslator('en', { strict: true }));
+    });
+
+    it('names Date Format', async () => {
+      component.dateFormat = 'DD/MM/YYYY';
+      await component.onDateFormatChange(selected('DD/MM/YYYY'));
+
+      expect(notifications.error).toHaveBeenCalledOnceWith(saveFailed('Date Format'));
+    });
+
+    it('names Theme', async () => {
+      component.theme = 'dark';
+      await component.onThemeChange();
+
+      expect(notifications.error).toHaveBeenCalledOnceWith(saveFailed('Theme'));
+    });
+
+    it('names Language', async () => {
+      component.language = 'tc';
+      await component.onLanguageChange();
+
+      expect(notifications.error).toHaveBeenCalledOnceWith(saveFailed('Language'));
+    });
+  });
 });

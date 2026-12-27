@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { MatSelect, MatSelectChange } from '@angular/material/select';
+import { By } from '@angular/platform-browser';
 
 import { SecuritySettingsComponent } from './security-settings.component';
 import { AppLockMethod, AppLockService } from '../../../core/services/app-lock.service';
@@ -21,6 +23,8 @@ import {
   summarizeViolations,
   tokenValue,
 } from '../../../core/services/testing';
+
+const saveFailed = (setting: string): string => `Couldn't save “${setting}” to your account.`;
 
 describe('SecuritySettingsComponent', () => {
   let fixture: ComponentFixture<SecuritySettingsComponent>;
@@ -94,6 +98,40 @@ describe('SecuritySettingsComponent', () => {
     fixture = TestBed.createComponent(SecuritySettingsComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  describe('a failed save, in the words of its control', () => {
+    beforeEach(() => {
+      authService.updateUserPreferences.and.rejectWith(new Error('offline'));
+      translation.t.and.callFake(catalogTranslator('en', { strict: true }));
+    });
+
+    it('names Require a PIN when the switch cannot be saved', async () => {
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLElement>('mat-slide-toggle:not(.biometric-toggle) button[role="switch"]')!
+        .click();
+      await fixture.whenStable();
+
+      expect(authService.updateUserPreferences).toHaveBeenCalledOnceWith({ enableAppLock: false });
+      expect(notifications.error).toHaveBeenCalledOnceWith(saveFailed('Require a PIN'));
+    });
+
+    it('names Lock after when the timeout cannot be saved', async () => {
+      const select = fixture.debugElement.query(By.directive(MatSelect)).componentInstance as MatSelect;
+
+      select.selectionChange.emit(new MatSelectChange(select, 15));
+      await fixture.whenStable();
+
+      expect(authService.updateUserPreferences).toHaveBeenCalledOnceWith({ appLockTimeoutMinutes: 15 });
+      expect(notifications.error).toHaveBeenCalledOnceWith(saveFailed('Lock after'));
+    });
+
+    it('names Require a PIN when Remove PIN cannot turn the lock off on the account', async () => {
+      await component.removePin();
+
+      expect(authService.updateUserPreferences).toHaveBeenCalledOnceWith({ enableAppLock: false });
+      expect(notifications.error).toHaveBeenCalledOnceWith(saveFailed('Require a PIN'));
+    });
   });
 
   it('heads its section as an h2', () => {
