@@ -53,10 +53,10 @@ import { SwitchOnChoiceDirective } from './switch-on-choice.directive';
 type HouseholdView = 'setup' | 'member' | 'unavailable' | 'notLoaded' | 'loading';
 
 /**
- * Where focus lands when an action swaps what the page shows: the first
- * heading of the view that came in, or the retry that came back (the
- * failed notice's sentence, where the client has shut down in the native app
- * and there is no button). The notice
+ * Where focus lands when an action, or a read that fails by itself, swaps
+ * what the page shows: the first heading of the view that came in, or the
+ * failed notice's retry (its sentence, where the client has shut down in the
+ * native app and there is no button). The notice
  * that a household is not loaded here has nothing to act on and announces
  * itself, so focus stays where it is (the switcher, after a switch) and the
  * swap waits for the household's own view once the connection brings it.
@@ -250,6 +250,8 @@ export class HouseholdComponent implements OnInit {
   private lastSelected: string | null | undefined = undefined;
   /** The household this page selected in place of one whose loss it saw. */
   private replacement: string | null = null;
+  /** The view last seen, to tell which one a notice came in place of. Undefined before the first. */
+  private lastView: HouseholdView | undefined = undefined;
   /** The losses already moved on from. */
   private lossesSeen: ReadonlySet<string> = new Set();
 
@@ -317,6 +319,11 @@ export class HouseholdComponent implements OnInit {
 
     effect(() => {
       if (this.client.gone() && !this.client.canReload) untracked(() => this.focusSentenceInPlaceOfRetry());
+    });
+
+    effect(() => {
+      const view = this.view();
+      untracked(() => this.focusNoticeInPlaceOf(view));
     });
   }
 
@@ -507,6 +514,26 @@ export class HouseholdComponent implements OnInit {
     const active = host.ownerDocument.activeElement;
     if (!active || active !== host.querySelector('.household-retry')) return;
     focusWhenRendered(this.focus, '.household-unavailable .load-failed-landing', { onlyIfDropped: true });
+  }
+
+  /**
+   * A read that fails by itself takes the member view or the setup away, and
+   * a failed memberships read the switcher in the same render. Focus on a
+   * control that leaves goes to the notice, as it does after an action.
+   * Where focus stands is read before that render: focus outside the page,
+   * or nowhere, moves nothing, and focus on what stays, such as the page
+   * heading, is not dropped and stays too. A first load that fails replaces
+   * neither view, and nor does a retry, whose swap goes through the wait and
+   * is landed by land().
+   */
+  private focusNoticeInPlaceOf(view: HouseholdView): void {
+    const left = this.lastView;
+    this.lastView = view;
+    const landing = SWAP_LANDINGS.unavailable;
+    if (view !== 'unavailable' || (left !== 'member' && left !== 'setup') || !landing) return;
+    const { host } = this.focus;
+    if (!host.contains(host.ownerDocument.activeElement)) return;
+    focusWhenRendered(this.focus, landing, { onlyIfDropped: true });
   }
 
   /**
