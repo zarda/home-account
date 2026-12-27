@@ -11,7 +11,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
+import { MatSelectChange, MatSelectModule } from '@angular/material/select';
 
 import { AIStrategyService } from '../../../core/services/ai-strategy.service';
 import { PwaService } from '../../../core/services/pwa.service';
@@ -52,6 +52,15 @@ const AI_SECTION_HEADINGS: Record<(typeof AI_SECTIONS)[number], string> = {
   'category-memory': '#category-memory-title',
   'tag-memory': '#tag-memory-title',
   'api-keys': '#cloud-ai-providers-title',
+};
+
+/** The label each provider select draws, by the preference it writes. */
+const PROVIDER_PREFERENCE_LABELS: Record<keyof LLMProviderPreferences, string> = {
+  receiptScanning: 'settings.receiptScanningProvider',
+  categorization: 'settings.categorizationProvider',
+  insights: 'settings.insightsProvider',
+  search: 'settings.searchProvider',
+  translation: 'settings.translationProvider',
 };
 
 /**
@@ -377,12 +386,16 @@ export class AiSettingsPageComponent implements OnInit {
     this.keysLoaded.set(true);
   }
 
-  async onRagLevelChange(level: RagInsightsLevel): Promise<void> {
+  async onRagLevelChange(event: MatSelectChange): Promise<void> {
+    const level: RagInsightsLevel = event.value;
     if (!RAG_INSIGHTS_LEVELS.includes(level)) {
       return;
     }
     this.ragInsightsLevel.set(level);
-    await this.savePreference({ ragInsightsLevel: level, enableRagInsights: level !== 'off' });
+    await this.savePreference(
+      { ragInsightsLevel: level, enableRagInsights: level !== 'off' },
+      'aiPage.ragLevelLabel',
+    );
   }
 
   /** Check if provider is available */
@@ -704,18 +717,26 @@ export class AiSettingsPageComponent implements OnInit {
 
   /**
    * Writes the whole provider-preference map, which the selects edit in place,
-   * to the account's preferences; a refused write shows the generic error.
+   * to the account's preferences; a refused write names the select `key` belongs to.
    */
-  async onProviderPreferenceChange(): Promise<void> {
-    await this.savePreference({ llmProviderPreferences: this.llmProviderPreferences });
+  async onProviderPreferenceChange(key: keyof LLMProviderPreferences, event: MatSelectChange): Promise<void> {
+    this.llmProviderPreferences[key] = event.value;
+    await this.savePreference(
+      { llmProviderPreferences: this.llmProviderPreferences },
+      PROVIDER_PREFERENCE_LABELS[key],
+    );
   }
 
-  private async savePreference(pref: Record<string, unknown>): Promise<void> {
+  /** Whether the account saved the preference; a failure has already been shown, naming the control by `labelKey`. */
+  private async savePreference(pref: Record<string, unknown>, labelKey: string): Promise<boolean> {
     try {
       await this.authService.updateUserPreferences(pref);
+      return true;
     } catch {
-      const message = this.translationService.t('common.error');
-      this.notifications.error(message);
+      this.notifications.error(
+        this.translationService.t('settings.saveFailed', { setting: this.translationService.t(labelKey) })
+      );
+      return false;
     }
   }
 

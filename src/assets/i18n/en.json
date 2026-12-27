@@ -864,6 +864,7 @@
     "reminderNotificationsDescription": "Get a notification when a bill is coming up or a budget is close to its limit. Each device is set up separately.",
     "reminderNotificationsEnable": "Send reminders",
     "reminderNotificationsPermissionDenied": "Notifications are blocked. This switch cannot ask again — allow notifications in your browser or device settings first.",
+    "saveFailed": "Couldn't save “{{setting}}” to your account.",
     "weeklyRecap": "Weekly recap",
     "weeklyRecapDescription": "A look back at what last week cost, shown on your dashboard each new week until you close it. On iOS, a notification on Monday morning tells you it is ready.",
     "weeklyRecapEnable": "Show the weekly recap",

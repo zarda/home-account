@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
+import { MatSelectChange, MatSelectModule } from '@angular/material/select';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 
@@ -138,13 +138,13 @@ export class ProfileSettingsComponent {
       await this.authService.updateUserProfile({ displayName: trimmed });
     } catch {
       this.displayName.set(current);
-      const message = this.translationService.t('common.error');
-      this.notifications.error(message);
+      this.reportSaveFailure('settings.displayName');
     }
   }
 
-  async onCurrencyChange(): Promise<void> {
-    const saved = await this.savePreference({ baseCurrency: this.baseCurrency });
+  async onCurrencyChange(event: MatSelectChange): Promise<void> {
+    this.baseCurrency = event.value;
+    const saved = await this.savePreference({ baseCurrency: this.baseCurrency }, 'settings.currency');
     if (!saved) return;
 
     this.analytics.trackSettingsChange({ setting: 'currency' });
@@ -161,13 +161,14 @@ export class ProfileSettingsComponent {
     }
   }
 
-  async onDateFormatChange(): Promise<void> {
-    await this.savePreference({ dateFormat: this.dateFormat });
+  async onDateFormatChange(event: MatSelectChange): Promise<void> {
+    this.dateFormat = event.value;
+    await this.savePreference({ dateFormat: this.dateFormat }, 'settings.dateFormat');
   }
 
   async onThemeChange(): Promise<void> {
     this.themeService.setTheme(this.theme);
-    await this.savePreference({ theme: this.theme });
+    await this.savePreference({ theme: this.theme }, 'settings.theme');
     this.analytics.trackSettingsChange({ setting: 'theme' });
   }
 
@@ -179,18 +180,24 @@ export class ProfileSettingsComponent {
    */
   async onLanguageChange(): Promise<void> {
     await this.translationService.setLocale(this.language);
-    await this.savePreference({ language: this.language });
+    await this.savePreference({ language: this.language }, 'settings.language');
     this.analytics.trackSettingsChange({ setting: 'language' });
   }
 
-  private async savePreference(pref: Record<string, unknown>): Promise<boolean> {
+  /** Whether the account saved the preference; a failure has already been shown, naming the control by `labelKey`. */
+  private async savePreference(pref: Record<string, unknown>, labelKey: string): Promise<boolean> {
     try {
       await this.authService.updateUserPreferences(pref);
       return true;
     } catch {
-      const message = this.translationService.t('common.error');
-      this.notifications.error(message);
+      this.reportSaveFailure(labelKey);
       return false;
     }
+  }
+
+  private reportSaveFailure(labelKey: string): void {
+    this.notifications.error(
+      this.translationService.t('settings.saveFailed', { setting: this.translationService.t(labelKey) })
+    );
   }
 }

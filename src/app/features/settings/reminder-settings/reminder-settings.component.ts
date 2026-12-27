@@ -61,7 +61,9 @@ export class ReminderSettingsComponent {
       await this.authService.updateUserPreferences({ enableReminders: enabled });
       return true;
     } catch {
-      this.notifications.error(this.translation.t('common.error'));
+      this.notifications.error(
+        this.translation.t('settings.saveFailed', { setting: this.translation.t('settings.reminderNotificationsEnable') })
+      );
       this.revert(event);
       return false;
     }

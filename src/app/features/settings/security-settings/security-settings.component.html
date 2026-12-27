@@ -5,7 +5,7 @@
   <div class="setting-row" role="group" aria-labelledby="app-lock-label">
     <mat-slide-toggle
       [checked]="enabled()"
-      (change)="onEnabledChange($event.checked)"
+      (change)="onEnabledChange($event)"
     >
       {{ 'appLock.enable' | translate }}
     </mat-slide-toggle>
@@ -23,7 +23,7 @@
       <mat-label>{{ 'appLock.timeoutLabel' | translate }}</mat-label>
       <mat-select
         [value]="timeoutMinutes()"
-        (selectionChange)="onTimeoutChange($event.value)"
+        (selectionChange)="onTimeoutChange($event)"
       >
         @for (minutes of timeoutOptions; track minutes) {
           <mat-option [value]="minutes">{{ timeoutLabel(minutes) }}</mat-option>

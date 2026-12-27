@@ -28,6 +28,8 @@ import {
   tokenValue,
 } from '../../../core/services/testing';
 
+const saveFailed = (setting: string): string => `Couldn't save “${setting}” to your account.`;
+
 describe('AccessibilitySettingsComponent', () => {
   let fixture: ComponentFixture<AccessibilitySettingsComponent>;
   let component: AccessibilitySettingsComponent;
@@ -152,11 +154,12 @@ describe('AccessibilitySettingsComponent', () => {
     });
 
     it('shows an error toast when persistence fails', async () => {
+      translate = catalogTranslator('en', { strict: true });
       mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('offline')));
 
       await component.onFontScaleChange(1.15);
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('Font size'));
     });
   });
 
@@ -181,11 +184,12 @@ describe('AccessibilitySettingsComponent', () => {
     });
 
     it('shows an error toast when persistence fails', async () => {
+      translate = catalogTranslator('en', { strict: true });
       mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('offline')));
 
       await component.onHighContrastChange(true);
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('High contrast'));
     });
   });
 
@@ -210,11 +214,12 @@ describe('AccessibilitySettingsComponent', () => {
     });
 
     it('shows an error toast when persistence fails', async () => {
+      translate = catalogTranslator('en', { strict: true });
       mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('offline')));
 
       await component.onReducedMotionChange(true);
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('Reduce motion'));
     });
   });
 
@@ -331,6 +336,7 @@ describe('AccessibilitySettingsComponent', () => {
       const shown = () => root.querySelector('.undo-window-field .mat-mdc-select-value')?.textContent?.trim();
       const select = fixture.debugElement.query(By.directive(MatSelect)).componentInstance as MatSelect;
       expect(shown()).withContext('the length the account holds').toBe('2 minutes');
+      translate = catalogTranslator('en', { strict: true });
       mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('offline')));
 
       root.querySelector<HTMLElement>('.undo-window-field .mat-mdc-select-trigger')!.click();
@@ -344,7 +350,7 @@ describe('AccessibilitySettingsComponent', () => {
       await fixture.whenStable();
 
       expect(mockAuthService.updateUserPreferences).toHaveBeenCalledOnceWith({ undoWindowSeconds: 30 });
-      expect(notifications.error).toHaveBeenCalledOnceWith(catalogTranslator('en', { strict: true })('common.error'));
+      expect(notifications.error).toHaveBeenCalledOnceWith(saveFailed('Time to undo a delete'));
       expect(shown())
         .withContext('a binding whose length never moved writes nothing, so only the select itself can be set back')
         .toBe('2 minutes');
@@ -385,6 +391,7 @@ describe('AccessibilitySettingsComponent', () => {
     });
 
     it('shows what the account holds, and says so when the save fails', async () => {
+      translate = catalogTranslator('en', { strict: true });
       currentUser.set(userWith({ characterShortcuts: false }));
       fixture.detectChanges();
       expect(shortcutsSwitch()!.getAttribute('aria-checked')).withContext('turned off on the account').toBe('false');
@@ -393,7 +400,7 @@ describe('AccessibilitySettingsComponent', () => {
       await flip();
 
       expect(mockAuthService.updateUserPreferences).toHaveBeenCalledOnceWith({ characterShortcuts: true });
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('Single-key shortcuts'));
 
       fixture.detectChanges();
       await fixture.whenStable();
@@ -406,6 +413,7 @@ describe('AccessibilitySettingsComponent', () => {
     });
 
     it('puts the switch back when the save fails before the page has drawn the flip', async () => {
+      translate = catalogTranslator('en', { strict: true });
       currentUser.set(userWith({ characterShortcuts: false }));
       fixture.detectChanges();
       mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('no authenticated user')));
@@ -414,7 +422,7 @@ describe('AccessibilitySettingsComponent', () => {
       await fixture.whenStable();
       fixture.detectChanges();
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('Single-key shortcuts'));
       expect(shortcutsSwitch()!.getAttribute('aria-checked'))
         .withContext('a binding that ends where it began writes nothing, so only the switch itself can be set back')
         .toBe('false');

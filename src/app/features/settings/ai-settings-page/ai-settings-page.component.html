@@ -390,7 +390,7 @@
             <div class="provider-preferences-grid">
               <mat-form-field appearance="outline">
                 <mat-label>{{ 'settings.receiptScanningProvider' | translate }}</mat-label>
-                <mat-select [(ngModel)]="llmProviderPreferences.receiptScanning" (selectionChange)="onProviderPreferenceChange()">
+                <mat-select [(ngModel)]="llmProviderPreferences.receiptScanning" (selectionChange)="onProviderPreferenceChange('receiptScanning', $event)">
                   @for (provider of allProviders; track provider.value) {
                     <mat-option [value]="provider.value" [disabled]="!isProviderAvailable(provider.value)">
                       {{ provider.label }}
@@ -404,7 +404,7 @@
 
               <mat-form-field appearance="outline">
                 <mat-label>{{ 'settings.categorizationProvider' | translate }}</mat-label>
-                <mat-select [(ngModel)]="llmProviderPreferences.categorization" (selectionChange)="onProviderPreferenceChange()">
+                <mat-select [(ngModel)]="llmProviderPreferences.categorization" (selectionChange)="onProviderPreferenceChange('categorization', $event)">
                   @for (provider of allProviders; track provider.value) {
                     <mat-option [value]="provider.value" [disabled]="!isProviderAvailable(provider.value)">
                       {{ provider.label }}
@@ -418,7 +418,7 @@
 
               <mat-form-field appearance="outline">
                 <mat-label>{{ 'settings.insightsProvider' | translate }}</mat-label>
-                <mat-select [(ngModel)]="llmProviderPreferences.insights" (selectionChange)="onProviderPreferenceChange()">
+                <mat-select [(ngModel)]="llmProviderPreferences.insights" (selectionChange)="onProviderPreferenceChange('insights', $event)">
                   @for (provider of allProviders; track provider.value) {
                     <mat-option [value]="provider.value" [disabled]="!isProviderAvailable(provider.value)">
                       {{ provider.label }}
@@ -432,7 +432,7 @@
 
               <mat-form-field appearance="outline">
                 <mat-label>{{ 'settings.searchProvider' | translate }}</mat-label>
-                <mat-select [(ngModel)]="llmProviderPreferences.search" (selectionChange)="onProviderPreferenceChange()">
+                <mat-select [(ngModel)]="llmProviderPreferences.search" (selectionChange)="onProviderPreferenceChange('search', $event)">
                   @for (provider of allProviders; track provider.value) {
                     <mat-option [value]="provider.value" [disabled]="!isProviderAvailable(provider.value)">
                       {{ provider.label }}
@@ -446,7 +446,7 @@
 
               <mat-form-field appearance="outline">
                 <mat-label>{{ 'settings.translationProvider' | translate }}</mat-label>
-                <mat-select [(ngModel)]="llmProviderPreferences.translation" (selectionChange)="onProviderPreferenceChange()">
+                <mat-select [(ngModel)]="llmProviderPreferences.translation" (selectionChange)="onProviderPreferenceChange('translation', $event)">
                   @for (provider of allProviders; track provider.value) {
                     <mat-option [value]="provider.value" [disabled]="!isProviderAvailable(provider.value)">
                       {{ provider.label }}
@@ -476,7 +476,7 @@
             <p class="rag-setting-description">{{ 'aiPage.ragInsightsDescription' | translate }}</p>
             <mat-form-field appearance="outline" class="rag-level-field" subscriptSizing="dynamic">
               <mat-label>{{ 'aiPage.ragLevelLabel' | translate }}</mat-label>
-              <mat-select [value]="ragInsightsLevel()" (selectionChange)="onRagLevelChange($event.value)">
+              <mat-select [value]="ragInsightsLevel()" (selectionChange)="onRagLevelChange($event)">
                 @for (level of ragLevels; track level) {
                   <mat-option [value]="level">{{ 'aiPage.ragLevel_' + level | translate }}</mat-option>
                 }

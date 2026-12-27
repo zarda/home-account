@@ -48,7 +48,9 @@ export class AnalyticsSettingsComponent {
         enableUsageAnalytics: event.checked,
       });
     } catch {
-      this.notifications.error(this.translation.t('common.error'));
+      this.notifications.error(
+        this.translation.t('settings.saveFailed', { setting: this.translation.t('analytics.enable') })
+      );
       this.revert(event);
     }
   }

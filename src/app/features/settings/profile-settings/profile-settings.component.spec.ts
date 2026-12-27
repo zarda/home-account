@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA, Signal, WritableSignal, signal } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatSelect } from '@angular/material/select';
+import { MatSelect, MatSelectChange } from '@angular/material/select';
 import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 
@@ -19,10 +19,14 @@ import { ReminderService } from '../../../core/services/reminder.service';
 import { WeeklyRecapService } from '../../../core/services/weekly-recap.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { RateSource } from '../../../models';
-import { accessibleName, headingOutline, provideNoMotion, tokenValue } from '../../../core/services/testing';
+import { catalogTranslator, accessibleName, headingOutline, provideNoMotion, tokenValue } from '../../../core/services/testing';
 import en from '../../../../assets/i18n/en.json';
 import ja from '../../../../assets/i18n/ja.json';
 import tc from '../../../../assets/i18n/tc.json';
+
+const saveFailed = (setting: string): string => `Couldn't save “${setting}” to your account.`;
+
+const selected = (value: string): MatSelectChange => ({ value }) as MatSelectChange;
 
 describe('ProfileSettingsComponent', () => {
   let component: ProfileSettingsComponent;
@@ -312,14 +316,14 @@ describe('ProfileSettingsComponent', () => {
   describe('preference changes', () => {
     it('should save currency preference on change', async () => {
       component.baseCurrency = 'EUR';
-      await component.onCurrencyChange();
+      await component.onCurrencyChange(selected(component.baseCurrency));
 
       expect(mockAuthService.updateUserPreferences).toHaveBeenCalled();
     });
 
     it('should resnapshot stored transaction amounts against the new base currency', async () => {
       component.baseCurrency = 'TWD';
-      await component.onCurrencyChange();
+      await component.onCurrencyChange(selected(component.baseCurrency));
 
       expect(mockTransactionService.resnapshotBaseCurrency).toHaveBeenCalledWith('TWD');
       expect(notifications.success).toHaveBeenCalledWith('settings.amountsRecalculated');
@@ -328,7 +332,7 @@ describe('ProfileSettingsComponent', () => {
     it('should notify when resnapshotting fails', async () => {
       mockTransactionService.resnapshotBaseCurrency.and.returnValue(Promise.reject(new Error('offline')));
       component.baseCurrency = 'TWD';
-      await component.onCurrencyChange();
+      await component.onCurrencyChange(selected(component.baseCurrency));
 
       expect(notifications.error).toHaveBeenCalledWith('settings.amountsRecalculateFailed');
     });
@@ -342,7 +346,7 @@ describe('ProfileSettingsComponent', () => {
 
     it('should save date format preference on change', async () => {
       component.dateFormat = 'DD/MM/YYYY';
-      await component.onDateFormatChange();
+      await component.onDateFormatChange(selected(component.dateFormat));
 
       expect(mockAuthService.updateUserPreferences).toHaveBeenCalled();
     });
@@ -356,15 +360,16 @@ describe('ProfileSettingsComponent', () => {
     });
 
     it('should announce the error assertively when saving fails', async () => {
+      mockTranslationService.t.and.callFake(catalogTranslator('en', { strict: true }));
       mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('fail')));
-      await component.onCurrencyChange();
+      await component.onCurrencyChange(selected(component.baseCurrency));
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('Currency'));
     });
 
     it('should not resnapshot amounts when the preference save fails', async () => {
       mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('fail')));
-      await component.onCurrencyChange();
+      await component.onCurrencyChange(selected(component.baseCurrency));
 
       expect(mockTransactionService.resnapshotBaseCurrency).not.toHaveBeenCalled();
     });
@@ -395,11 +400,12 @@ describe('ProfileSettingsComponent', () => {
     });
 
     it('should show error notification and revert when save fails', async () => {
+      mockTranslationService.t.and.callFake(catalogTranslator('en', { strict: true }));
       mockAuthService.updateUserProfile.and.returnValue(Promise.reject(new Error('fail')));
       component.displayName.set('New Name');
       await component.onDisplayNameChange();
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('Display Name'));
       expect(component.displayName()).toBe('Test User');
     });
   });

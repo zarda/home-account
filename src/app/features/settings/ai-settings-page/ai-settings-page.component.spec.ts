@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, EnvironmentInjector, WritableSignal, createComponent, signal } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
+import { MatSelectChange } from '@angular/material/select';
 import { RouterTestingModule } from '@angular/router/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 
@@ -52,6 +53,8 @@ import { PageArrivalService } from '../../../core/services/page-arrival.service'
   template: '<mat-card><mat-card-header><h3 mat-card-title>A plain card</h3></mat-card-header></mat-card>',
 })
 class PlainCardHostComponent {}
+
+const saveFailed = (setting: string): string => `Couldn't save “${setting}” to your account.`;
 
 describe('AiSettingsPageComponent', () => {
   let component: AiSettingsPageComponent;
@@ -303,7 +306,7 @@ describe('AiSettingsPageComponent', () => {
     });
 
     it('dual-writes the level and the legacy boolean on change', async () => {
-      await component.onRagLevelChange('light');
+      await component.onRagLevelChange({ value: 'light' } as MatSelectChange);
 
       expect(component.ragInsightsLevel()).toBe('light');
       expect(authServiceMock.updateUserPreferences).toHaveBeenCalledWith(
@@ -311,14 +314,14 @@ describe('AiSettingsPageComponent', () => {
     });
 
     it('maps off to a disabled legacy boolean', async () => {
-      await component.onRagLevelChange('off');
+      await component.onRagLevelChange({ value: 'off' } as MatSelectChange);
 
       expect(authServiceMock.updateUserPreferences).toHaveBeenCalledWith(
         jasmine.objectContaining({ ragInsightsLevel: 'off', enableRagInsights: false }));
     });
 
     it('ignores unknown levels without saving', async () => {
-      await component.onRagLevelChange('bogus' as never);
+      await component.onRagLevelChange({ value: 'bogus' } as MatSelectChange);
 
       expect(authServiceMock.updateUserPreferences).not.toHaveBeenCalled();
       expect(component.ragInsightsLevel()).toBe('off');
@@ -1811,7 +1814,7 @@ describe('AiSettingsPageComponent', () => {
     it('saves the chosen translation provider', async () => {
       component.llmProviderPreferences.translation = 'claude';
 
-      await component.onProviderPreferenceChange();
+      await component.onProviderPreferenceChange('translation', { value: 'claude' } as MatSelectChange);
 
       expect(authServiceMock.updateUserPreferences).toHaveBeenCalledWith({
         llmProviderPreferences: jasmine.objectContaining({ translation: 'claude' }),
@@ -2356,11 +2359,12 @@ describe('AiSettingsPageComponent', () => {
 
   describe('saving a preference', () => {
     it('surfaces a rejected preference write rather than failing silently', async () => {
+      spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator('en', { strict: true }));
       authServiceMock.updateUserPreferences.and.rejectWith(new Error('offline'));
 
-      await component.onProviderPreferenceChange();
+      await component.onProviderPreferenceChange('translation', { value: 'claude' } as MatSelectChange);
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('Note Translation'));
     });
   });
 

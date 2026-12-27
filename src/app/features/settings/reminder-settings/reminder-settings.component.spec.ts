@@ -21,6 +21,8 @@ import {
   tokenValue,
 } from '../../../core/services/testing';
 
+const saveFailed = (setting: string): string => `Couldn't save “${setting}” to your account.`;
+
 describe('ReminderSettingsComponent', () => {
   let fixture: ComponentFixture<ReminderSettingsComponent>;
   let component: ReminderSettingsComponent;
@@ -236,9 +238,10 @@ describe('ReminderSettingsComponent', () => {
     });
 
     it('should report the failure and leave the stored value showing', async () => {
+      translate = catalogTranslator('en', { strict: true });
       await flip(true);
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('Send reminders'));
       expect(component.enabled()).toBeFalse();
       expect(switchEl().getAttribute('aria-checked')).toBe('false');
     });

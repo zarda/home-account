@@ -7,8 +7,8 @@ import { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSelectChange, MatSelectModule } from '@angular/material/select';
+import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 
 import { AppLockService } from '../../../core/services/app-lock.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -155,22 +155,24 @@ export class SecuritySettingsComponent {
     focusWhenRendered(this.focus, '.pin-actions button[mat-stroked-button]');
     if (this.enabled()) {
       this.enabled.set(false);
-      await this.persist({ enableAppLock: false });
+      await this.persist({ enableAppLock: false }, 'appLock.enable');
     }
     this.notifications.success(this.translation.t('appLock.pinRemoved'));
   }
 
-  async onEnabledChange(enabled: boolean): Promise<void> {
+  async onEnabledChange(event: MatSlideToggleChange): Promise<void> {
+    const enabled = event.checked;
     this.enabled.set(enabled);
-    await this.persist({ enableAppLock: enabled });
+    await this.persist({ enableAppLock: enabled }, 'appLock.enable');
     if (enabled && !this.hasCredential()) {
       this.openPinForm();
     }
   }
 
-  async onTimeoutChange(minutes: number): Promise<void> {
+  async onTimeoutChange(event: MatSelectChange): Promise<void> {
+    const minutes: number = event.value;
     this.timeoutMinutes.set(minutes);
-    await this.persist({ appLockTimeoutMinutes: minutes });
+    await this.persist({ appLockTimeoutMinutes: minutes }, 'appLock.timeoutLabel');
   }
 
   /** Device-only shortcut: no account preference to write, unlike the toggles above. */
@@ -178,11 +180,16 @@ export class SecuritySettingsComponent {
     this.appLock.setBiometricOptIn(on);
   }
 
-  private async persist(patch: Record<string, unknown>): Promise<void> {
+  /** Whether the account saved the patch; a failure has already been shown, naming the control by `labelKey`. */
+  private async persist(patch: Record<string, unknown>, labelKey: string): Promise<boolean> {
     try {
       await this.authService.updateUserPreferences(patch);
+      return true;
     } catch {
-      this.notifications.error(this.translation.t('common.error'));
+      this.notifications.error(
+        this.translation.t('settings.saveFailed', { setting: this.translation.t(labelKey) })
+      );
+      return false;
     }
   }
 
