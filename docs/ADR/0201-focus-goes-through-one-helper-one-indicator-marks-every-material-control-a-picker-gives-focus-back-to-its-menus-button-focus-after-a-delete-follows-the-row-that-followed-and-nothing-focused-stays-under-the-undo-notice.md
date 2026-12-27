@@ -903,10 +903,20 @@ and the calendar button still named *Select Month* with *Oct 2026* chosen
   back; and the totals slot and line, the landing after the totals' Retry,
   carry no role or name, with Retry announcing just before it. None is
   drafted in the audit ledger.
+  *Closed by
+  [0297](0297-five-landings-0201-and-0253-left.md):
+  *Calculate totals* leaves focus on the totals, and on their *Retry* if it
+  fails; the recap takes focus only from the document, the page's heading or
+  the control the link was followed from; and the totals are a group named
+  *Period totals*.*
 - **The camera dialog's remove hands focus on after any press**, a WebKit
   tap included: `removeImage` reads no held focus, and its JSDoc still says
   the upload area's remove does the same, which has been false since
   `d8edc799`. ADR 0200 records it beside the upload area's remove.
+  *Closed by
+  [0297](0297-five-landings-0201-and-0253-left.md):
+  it hands focus on only where the dialog's photos held it, and its JSDoc says
+  what it does.*
 - **The phone header's release for focus a tap or the drawer hands back
   was read only through a mouse click, or not at all**, and
   diagnostic-grade; its hold through a scroll rests on Karma, since in the
@@ -972,10 +982,19 @@ and the calendar button still named *Select Month* with *Oct 2026* chosen
   being followed, drops focus to the page** while its page loads, read in the
   code. The list's own Retry, in place of the rows, has been followed since
   `87df5e64`.
+  *Closed by
+  [0297](0297-five-landings-0201-and-0253-left.md):
+  focus goes to the row beside that edge while the page loads, and back to
+  *Retry* if it fails again. With no row listed it still stands on the page
+  until the read lands.*
 - **The list's own Retry, in place of the rows, is not described by the
   error beside it.** That error is an alert since `87df5e64`, but the Retry
   focus lands on carries no `aria-describedby`; an edge row's Retry holds the
   error's words in its own text.
+  *Closed by
+  [0297](0297-five-landings-0201-and-0253-left.md):
+  the button in place of the rows points at the sentence beside it with
+  `aria-describedby`.*
 - **The emulators cannot fail one window page on demand**, so no smoke case
   or browser run drives these landings; the unit cases hold them.
 

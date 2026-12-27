@@ -354,6 +354,12 @@ export class ScrollRegionDirective {
   the container's one child. A new use gives such content an element
   child of its own size.
 
+*Extended by
+[0297](0297-five-landings-0201-and-0253-left.md):
+the directive has a public `remeasure()`, which measures at once by the same
+rule, for a caller that hands focus on in the render its content changed in.
+What wakes it by itself is as it was.*
+
 ### A region that stops overflowing while it holds focus keeps its stop until focus leaves
 
 Read in the scratch case first: with the `tabindex` taken off a focused
