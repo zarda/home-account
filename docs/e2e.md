@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 226.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 235.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -125,7 +125,14 @@ rows written to the origin's stash and taken by the wizard, scans
 answered from the page in a form closed unsaved, and the language and
 the text size switched and put back; and, for journey 226, the account's
 tier asked for with the account's own token and refused, then written
-past the rules and removed, and two preferences switched and removed.
+past the rules and removed, and two preferences switched and removed;
+and, for journeys 227 to 235, receipts queued and cleared, one of them
+drained into an income row with its photo, the account's tier written
+past the rules and removed, a PIN set and removed, the lock, the
+single-key shortcuts, the weekly recap, the theme, the language and the
+text size switched and put back, one row deleted and undone, a made-up
+Gemini key saved and removed, and the origin's Firestore database
+deleted in the browser.
 None of them
 calls a function but journey 130, whose second half starts the functions
 emulator for the two receipt triggers it drives; and only 82, 89, 101, 103,
@@ -803,7 +810,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 226 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 235 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -908,6 +915,17 @@ writes the account's last sign-in time once with the account's own token,
 from outside the app's own code, asks for the tier four times the same
 way and is refused each time, writes the tier past the rules, saves the
 usage choice and the weekly recap, and removes the tier and both choices.
+Journey 227 queues receipts for a reader that answers from the page,
+drains one of them into an income row with its photo, clears the rest,
+and switches the language and the text size and puts them back. Journey
+228 writes the tier past the rules and removes it, sets a PIN and removes
+it, and switches the lock and the single-key shortcuts and puts them
+back; every other save in it is refused before any request. Journey 230
+switches the theme and puts it back. Journey 231 deletes the origin's
+Firestore database in the browser. Journey 233 switches the weekly recap
+on and off again. Journey 235 deletes one row and undoes it, and saves a
+made-up Gemini key and removes it. Journeys 229, 232 and 234 write
+nothing.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -1684,6 +1702,31 @@ checkout the Firestore emulator was started from
 ([Pre-flight](#pre-flight), check 4) and the refusal of its own step 2.
 It rests on the audit seed's 198 receipt photos for the line it reads on
 `/data`.
+
+Journeys 227 to 235 run in the same kind of session, on both seeds with
+the audit seed's flag, as Alex alone, and call no function. They read
+[ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)
+to [ADR 0298](ADR/0298-three-small-holds.md): what *Sync Now* and a queued
+receipt say (227), a failed save's words and the controls that go back
+(228), focus while a dashboard *Retry*'s read is out (229), a busy
+control's name (230), focus when the client shuts down under a *Retry*
+(231) or a household read fails by itself (232), three landings (233), the
+totals and the list's edges (234), and a failed *View*, a followed
+`?panel=` and a key's notice (235). Every failed read, held answer and
+refused save in them is a stand-in in the page, named in its journey, and
+the one key typed is a made-up string. They were read twice on 2026-12-27,
+both times with the window reported off screen for the whole of it
+([In a hidden pane](#in-a-hidden-pane)); the reading in view is owed. The
+first reading met three defects that needed a change to the app, each fixed
+and read again: *Sync Now* and *Clear Queue* dropping focus when their own
+press disabled them, under
+[journey 227](#227-sync-now-says-what-it-sent), the period's *Retry* taking
+a short page to its top, under
+[journey 229](#229-focus-while-a-dashboard-retrys-read-is-out), and the busy
+receipt preview's words and arc lost on its veil, under
+[journey 230](#230-a-busy-control-says-its-words-once). The second reading,
+on the tree at `e4d04980` with the three fixes in it, is the one each
+journey records.
 
 Journey 203 rests on the seed's invite to *Trip fund* for its step 8 and
 spends it, so a second run of that step follows a second run of the
@@ -2939,7 +2982,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 226 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 235 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -3071,7 +3114,7 @@ trigger on an empty mail host (check 2).
    emulator tokens. [The harness README](ui-audit/tools/README.md) lists
    what it seeds.
 
-   For journeys 125 to 132, 158 to 186 and 197 to 226, and for D3, the audit's seed
+   For journeys 125 to 132, 158 to 186 and 197 to 235, and for D3, the audit's seed
    follows, with the same file:
 
    ```bash
@@ -3087,8 +3130,8 @@ trigger on an empty mail host (check 2).
    `robin`. Its two feedback entries are what the feedback trigger runs on
    wherever the functions emulator runs (check 2).
 
-   For journeys 166 to 186 and 197 to 220 the audit's seed takes one flag after
-   the file:
+   For journeys 166 to 186, 197 to 220 and 227 to 235 the audit's seed takes
+   one flag after the file:
 
    ```bash
    node docs/ui-audit/tools/seed-audit.mjs <scratch>/sessions.json --detected-recurring
@@ -3479,7 +3522,8 @@ rows it deletes and one row's receipt addresses, lists the Storage
 emulator's objects with the same owner token, and, in a run without
 journeys 92 and 95, writes a stored answer as journey 92 does; 121, 122 and
 124 read nothing there. Journey 215 writes the account's tier there and
-removes it with a stored choice, and 226 does the same with two.
+removes it with a stored choice, 226 does the same with two, and 228
+writes the tier there and removes it.
 The seeded households are `chen-home` and `trip-fund`; one made in a journey
 is listed under its owner's index, `users/<uid>/households`. A copy's id is
 `<author-uid>_<row-id>`, and the seeded rows this month are `tx-hh-1` onwards
@@ -3781,7 +3825,7 @@ here. Both are gitignored.
 | 96 | The Claude list (emulators) | Claude Sonnet 5.5 in a real model select beside one Recommended, and one switch on a fresh origin storing every model id, with no request to a vendor | `96-claude-list.png` |
 | 97 | The page's own sign-out during a bring-up (emulators) | The header's real Sign Out, landing on `/login` with no reload while a bring-up is held at OpenAI's import, and that import, released only after the reset, arming nothing for the account that left | `97-signed-out.png` |
 | 98 | An unknown category in Japanese (emulators) | A category no catalog holds named 不明 where a Japanese reader meets it: the dashboard's legend and its spoken name, the Recurring tab, both report tabs and the donut, the three CSVs from Reports, and the data page's own CSV read back through its real preview | `98-legend-unknown-ja.png`, `98-recurring-unknown-ja.png`, `98-breakdown-unknown-ja.png`, `98-csv-preview-ja.png` |
-| 99 | A key saved while Sync Now drains (emulators) | A real press of Sync Now during a held key save leaving the scan processing, its retries unspent, until the save lands; a double press raising one notice for one sync; and a refused save's own sentence in Japanese and in English | `99-history-no-provider-ja.png`, `99-key-save-refused-ja.png`, `99-key-save-refused-en.png` |
+| 99 | A key saved while Sync Now drains (emulators) | A real press of Sync Now during a held key save leaving the scan processing, its retries unspent, until the save lands; a double press raising the page's notice once for one sync; and a refused save's own sentence in Japanese and in English | `99-history-no-provider-ja.png`, `99-key-save-refused-ja.png`, `99-key-save-refused-en.png` |
 | 100 | The filters read All (emulators) | The five filter selects reading *All*, floated and whole, in a real layout in English and Japanese, a choice and *All* putting the list back, and the resting labels inside their boxes at 1024px and at a real 375px | `100-filters-all-en.png`, `100-filters-375.png`, `100-filters-all-ja.png` |
 | 101 | The datepicker and the bottom bar in the account's language (emulators) | A Japanese account read in an English browser: both filter dates, their toggles and the open calendar in the account's words and date format, a switch of language or format re-rendering them with no reload and through the same adapter, a typed date read in each order, quick add following a switch made with it open, a household goal's dialog refusing a day that does not exist and a recurring rule's cleared start holding Save, and the dashboard tab on one line in a real 375px bar | `101-filters-ja.png`, `101-calendar-ja.png`, `101-quick-add-tc.png`, `101-bottom-bar-375.png` |
 | 102 | Material's words and the reports' amounts (emulators) | The import wizard's finished step and the sortable headers' description spoken by the catalog in Japanese, and a yen row and a dollar total in the reports written by the account's formatter in Japanese and in Traditional Chinese | `102-stepper-ja.png`, `102-category-panel-ja.png` |
@@ -3909,6 +3953,15 @@ here. Both are gitignored.
 | 224 | A lost share says so (emulators; the stash row diagnostic-grade) | A cold load of the share worker's lost-share address beside an earlier share, five times: the notice said once, the share listed, both flags off the address; a load after it saying nothing | in-pane only |
 | 225 | The drained refund's notice (emulators; the provider, the queueing, the `online` event and the quota diagnostic-grade) | One info notice that says a queued refund landed and asks about its type, in three languages, up for every sentence it holds; a purchase's notice saying only that it landed; the rows stored with no grade | in-pane only |
 | 226 | An account that asks for premium is refused (emulators; the account's request and the operator's mark diagnostic-grade) | The free plan's switch and receipt line unchanged after the account's own write of its tier is refused; the same pages after the operator's write, with two saves that land and leave the tier as it was | in-pane only |
+| 227 | Sync Now says what it sent (emulators; the reader's answers, the failed queue read and the `online` event diagnostic-grade) | The page's one notice for each sync, then each receipt's own; the card's figure and its two lines through a landing, three tries, a clear and a reconnect, and at 320px in three languages; focus kept on the two buttons a press holds | in-pane only |
+| 228 | A failed save names its setting (emulators; the refused saves and the provider selects diagnostic-grade) | Each control's own words in its notice; the controls that go back and the looks that stay; *Remove PIN*'s two sentences in one notice; the next save that lands applying the account's look | in-pane only |
+| 229 | Focus while a dashboard Retry's read is out (emulators; the held and failed reads and the provider diagnostic-grade) | Focus on the card's heading, or the page's for the period, while each retried read is out, then on its landing; focus the reader moved left alone; *Recent Transactions*' named spinner until its first answer | in-pane only |
+| 230 | A busy control says its words once (emulators; every busy state diagnostic-grade) | The dropzone's and the receipt preview's names in the accessibility tree, the arc hidden; the arc's contrast in light and dark; the words and the arc on the receipt photo's dark veil | in-pane only |
+| 231 | The client goes under a focused Retry (emulators; the failed reads and every shutdown but one diagnostic-grade) | Focus on the *Reload page* that takes a *Retry*'s place in the list, at its edge, in the totals at two widths and on Insights; focus elsewhere left alone; a database really deleted, and the reload | in-pane only |
+| 232 | A household read that fails by itself (emulators; the refusal diagnostic-grade) | Focus handed from the member view and from the switcher to the notice's *Retry*, and left alone on the page's heading or nowhere | in-pane only |
+| 233 | Three landings (emulators; the reads, the held recap, the photos and the dispatched clicks diagnostic-grade) | The comparison's *Retry* landing on the table its column makes scroll; a recap link taking focus only from where it found it; the camera dialog's remove by key and by a press that held no focus | in-pane only |
+| 234 | The totals and the list's edges (emulators; the reads and the count diagnostic-grade) | The totals as a named group that holds focus through a calculation, landed and failed; an edge's *Retry* leaving focus on the row beside it; the list's own *Retry* described by its error | in-pane only |
+| 235 | Three small holds (emulators; the refused read, the router's moves and the held key writes diagnostic-grade) | A failed *View* in its own words, heard under a waiting *Undo*; Settings following `?panel=` through Back and Forward, with focus; one key's saved notice said once over three writes | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -5671,7 +5724,9 @@ runs the same drain by hand.
 
 **Pass — the row arrives with its photo.** One notice: *1 transaction
 imported* — the partial copy, *1 transaction imported, 1 skipped*, is what a
-refused row or a dropped photo would read instead. On `/transactions` at
+refused row or a dropped photo would read instead. Where **Sync Now** ran
+the drain, the page's own notice comes before it, *Reading 1 queued
+receipt.* On `/transactions` at
 desktop width, where the receipt icon lives in the table the list swaps to at
 `min-width: 768px`, the new row carries `.receipt-icon-button`, and opening it
 shows the photograph that was queued. The drain used to write the row bare:
@@ -5679,8 +5734,9 @@ the ledger refused receipt files together with a caller-chosen id, and every
 row a drain writes is written at an id of its own.
 
 **Pass — the queue's own record.** On `/ai` the drained entry reads
-`completed`, which is what is new here; the card counts only what is pending
-or failed, so its own figure is the restore's evidence rather than this step's.
+`completed`, which is what is new here; the card counts only what waits, what
+is being read and what could not be imported, each apart, so it is the
+restore's evidence rather than this step's.
 
 **The restore.** Delete the row through the list, which takes the stored
 receipt object with it, then clear the completed entry from the AI settings
@@ -5692,9 +5748,9 @@ delete real as the list's page goes, or wait for the notice to go first;
 never by a reload or a typed address inside the window, which can leave
 the delete to the next start, finished a moment after the load
 ([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
-That page's **Clear Queue** control is disabled while nothing is
-pending, so the completed record goes through the queue's own seam from the
-page's console:
+That page's **Clear Queue** control is held while nothing waits, is being
+read or could not be imported, so the completed record goes through the
+queue's own seam from the page's console:
 
 ```js
 await ng.getComponent(document.querySelector('app-ai-settings-page'))
@@ -5770,18 +5826,21 @@ page.offlineQueue._closedForUpgrade.set(true);
 ng.applyChanges(page);
 [document.querySelector('.queue-note')?.textContent.trim(),
   [...document.querySelectorAll('mat-card-actions button')]
-    .map(b => [b.textContent.trim(), b.disabled])];
+    .map(b => [b.textContent.trim(), b.getAttribute('aria-disabled')])];
 ```
 
 **Pass — the note.** The card carries *The queue was closed so another tab
 could update it. Reload this page to see it again.* under its pending figure,
-and **Sync Now** is disabled: nothing this tab does can reopen the handle, so
-offering the drain would be offering a no-op. Before this branch the close was
+and **Sync Now** is held, `aria-disabled="true"`: nothing this tab does can
+reopen the handle, so offering the drain would be offering a no-op. The
+button has since been held this way and not disabled, so that a press
+cannot drop focus ([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)),
+and the probe reads that attribute. Before this branch the close was
 a `console.warn` and nothing else — every read and write after it, the status
 writes that record a drain's outcome included, did nothing in silence.
 
-**Read the disabled control where it means something.** An empty queue and a
-missing connection disable that same button, so on an idle queue its state
+**Read the held control where it means something.** An empty queue and a
+missing connection hold that same button, so on an idle queue its state
 proves nothing. Drive it with something pending and the connection up: with
 journey 36's receipt queued, bring the signal back with
 `await page.pwaService.refreshOnlineStatus()` rather than the `online` event —
@@ -5800,7 +5859,7 @@ ng.applyChanges(page);
 **Pass — it reverts.** The note is gone and **Sync Now** is governed by the
 pending count and the connection alone again.
 
-One shot: the note beside the queue's figures, with the disabled control
+One shot: the note beside the queue's figures, with the held control
 under it.
 
 ### 39. The backup file carries what erasure takes
@@ -9161,10 +9220,13 @@ posting's is keyed by a salt only its rule holds
 90's entry; otherwise the next pre-flight's clean does (check 8). The
 second run of 2026-10-10 found the card reading 0 over a failed entry after
 a reload, with **Sync Now** and **Clear Queue** disabled, until the count
-was taken again by hand. The count now follows the signed-in account, so the
-card reads 1 and **Clear Queue** works (*fix(ui): the offline queue card
-counts what is waiting after a reload*). The claimed postings, the share and
-its copy go with the emulators at the [teardown](#teardown).
+was taken again by hand. The count now follows the signed-in account, so
+**Clear Queue** works (*fix(ui): the offline queue card counts what is
+waiting after a reload*); the card reads 0 over *1 couldn't be imported*, the
+failed entry on a line of its own as
+[journey 227](#227-sync-now-says-what-it-sent) reads it. The claimed
+postings, the share and its copy go with the emulators at the
+[teardown](#teardown).
 
 Two shots: the shared posting's chip, and its copy on Chen home's page.
 
@@ -10963,15 +11025,21 @@ click.
    (*Receipt*) and the size, with no *Cloud* chip: the drain failed online
    with no provider, and was filed `no_provider`, as journey 88's step 2
    reads journey 87's. Shot: `99-history-no-provider-ja.png`.
-4. **Sync Now pressed twice.** Load `/ai`. The entry is failed and still
-   counted, so **今すぐ同期** is enabled. Arm the notice log on
+4. **Sync Now pressed twice.** Load `/ai`. The entry is failed with tries
+   left, 「1件は取り込めませんでした」 on the card, so **今すぐ同期** is enabled.
+   Arm the notice log on
    `app-ai-settings-page` ([In a hidden pane](#in-a-hidden-pane)), and
-   press it with one double click: two presses before the render that
-   disables the button. A second, separate click would find it disabled
-   already. Then read `window.e2eNotices` and step 2's read, in separate
-   evaluations until they stop changing. **Pass:** one notice, `success`,
-   *キューの同期が完了しました* (*Queue synced successfully*), and the entry
-   `failed` with `retryCount` 2: one sync, one retry.
+   press it with one double click: two presses, the second while the first
+   sync runs. The button is held then, `aria-disabled`, and still takes a
+   press, which the page's `syncQueue` returns from at once. Then read
+   `window.e2eNotices` and step 2's read, in separate
+   evaluations until they stop changing. **Pass:** the page's notice once,
+   `info`, *キューの領収書1件を読み取っています。* (*Reading 1 queued receipt.*,
+   `aiPage.queueSent`), then the receipt's own once, `error`,
+   *キューの領収書を取り込めませんでした。もう一度試せるよう、キューに残ります。*
+   (*A queued receipt couldn't be imported. It stays in the queue for another
+   try.*), both as [journey 227](#227-sync-now-says-what-it-sent) reads them,
+   and the entry `failed` with `retryCount` 2: one sync, one retry.
 
    **What the first run found.** The first run met this before it reached
    this journey, in its sweep of `/ai`, on journey 87's failed entry before
@@ -21623,7 +21691,8 @@ and *0 bills due in the next 7 days*.
    *Retry*. **Pass:** the card draws a small spinner named *Loading
    upcoming bills…* in the failed state's place, and the recap still has no
    line on bills. The button has left the page, and focus is on the
-   document.
+   card's heading, *Upcoming Bills*, as
+   [journey 229](#229-focus-while-a-dashboard-retrys-read-is-out) reads it.
 3. **Failed again.** Fail the held read. **Pass:** the sentence and
    *Retry* are back, and focus is on *Retry*.
 4. **Landed.** Press Enter again and release the read. **Pass:** the
@@ -21636,7 +21705,7 @@ and *0 bills due in the next 7 days*.
    drawn. The recap has no line on budgets and keeps *0 bills due in the
    next 7 days*. The dashboard's `widgetHeld()` reads `true`.
 6. **Its Retry.** As steps 2 to 4. **Pass:** held, a spinner named
-   *Loading budgets…* under the heading, focus on the document; failed again,
+   *Loading budgets…* under the heading, focus on that heading; failed again,
    focus on *Retry*; landed, six budgets, focus on the card's *Manage*
    link, the alert back, *Subscriptions: budget exceeded (2548% used) +1
    more budget alert*, and the recap's *2 budgets over their thresholds*.
@@ -21660,9 +21729,9 @@ and *0 bills due in the next 7 days*.
    leave them out.* with a *Retry* described by it, above the summary;
    the prompt the provider was sent has no *Savings goals status:* part.
    Enter on *Retry*, the read held: the sentence stays, its button gone,
-   focus on the document. Released: the sentence leaves, a new summary is
-   asked for whose prompt carries *Savings goals status:*, and focus is
-   on the card's heading, *AI Insights*. The two summaries were cached
+   focus on the card's heading, *AI Insights*. Released: the sentence
+   leaves, a new summary is asked for whose prompt carries *Savings goals
+   status:*, and focus is still on the heading. The two summaries were cached
    under keys that differ in `leaves-goals` and `leaves-nothing`. No
    request left for a vendor.
 
@@ -21670,8 +21739,12 @@ Not read: the AI note for the budgets and for both, and the note in
 Japanese and Traditional Chinese; a *Retry* that is refused; and the
 period's *Retry* opening the cards' reads, which is not on screen while
 the period has loaded. `ai-summary.component.spec.ts`,
-`dashboard.component.spec.ts` and `failed-reads.spec.ts` hold them. Focus
-waits on the document while a *Retry* is out, as built. In the run step 2's
+`dashboard.component.spec.ts` and `failed-reads.spec.ts` hold them. In the
+run focus waited on the document while a *Retry* was out; it has since stood
+on the card's heading
+([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)),
+read in [journey 229](#229-focus-while-a-dashboard-retrys-read-is-out). In
+the run, too, step 2's
 and step 6's spinners were both named *Loading…*; they are named for what
 loads since *fix(dashboard): Upcoming Bills draws its spinner until its
 first answer, and the two cards' spinners say what is loading*, read in
@@ -23485,10 +23558,10 @@ is switched through the account's own preference and put back.
    `/household`.
 6. **On `/household/chen-home`, refused on the listener.** Load the
    address, put focus on the member view's *Rename*, and end the listener
-   with the refusal. **Pass:** the same box with *Retry* alone; the
-   address is still `/household/chen-home`. Focus *Retry* and press a
-   real Enter. **Pass:** the member view under the same address,
-   `history.length` unchanged.
+   with the refusal. **Pass:** the same box with *Retry* alone, and focus
+   on *Retry*, handed on from the view that left; the address is still
+   `/household/chen-home`. Press a real Enter. **Pass:** the member view
+   under the same address, `history.length` unchanged.
 7. **A set-up the viewer opened.** Choose *Start or join another
    household* in the switcher by keys, then refuse on the listener.
    **Pass:** the box, and no set-up form behind it; *Retry* brings the
@@ -23520,8 +23593,12 @@ on the user menu's button. The box measured 720 of 720px by 64 in each
 language. In step 2 focus was on the page's heading before the refusal
 and stayed there; in step 6 it was inside the member view, fell to the
 body when that view left, and was still there a frame later: the landing
-on *Retry* belongs to an action that swapped the view, and a failure
-that arrives on its own has none. In step 9 the observer saw seven
+on *Retry* belonged to an action that swapped the view, and a failure
+that arrived on its own had none. Focus has since been handed to *Retry*
+when such a failure takes the view from under it
+([ADR 0296](ADR/0296-a-control-that-leaves-by-itself-hands-its-focus-on.md),
+[journey 232](#232-a-household-read-that-fails-by-itself)), which step 6
+now reads. In step 9 the observer saw seven
 batches, none with the box and none with the set-up form; no listener
 ending was heard and the session was never asked, which is what
 [ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)
@@ -24765,18 +24842,22 @@ takes a receipt and marks it failed with `AI_CLOUD_UNAVAILABLE`: what is
 read is the hand-out and the queue's count, not a receipt read.
 
 1. **Before.** **Pass:** the card counts 0; the switch is on, named
-   *Auto-sync when online*; *Sync Now* and *Clear Queue* are disabled.
+   *Auto-sync when online*; *Sync Now* and *Clear Queue* are held,
+   `aria-disabled="true"`.
 2. **One queued.** Give the queue the PNG. **Pass:** the card counts 1,
    the entry `pending`, and both buttons are enabled.
 3. **Off, and a reconnect.** Click the switch, then dispatch `online`.
    **Pass:** `aria-checked` `false` and the preferences' `autoSync`
    `false`; 1.5 s after the event nothing was handed out, the card still counts 1,
    the entry is still `pending`, and no notice stands.
-4. ***Sync Now*.** Click it. **Pass:** that one receipt is handed out,
-   once, and the switch stays off.
+4. ***Sync Now*.** Click it. **Pass:** the notice reads *Reading 1 queued
+   receipt.*; that one receipt is handed out, once, and the switch stays
+   off. Once it fails, the card's figure is 0 over *1 couldn't be imported*,
+   as [journey 227](#227-sync-now-says-what-it-sent) reads it.
 5. **Turned on with one waiting.** Queue a second PNG and click the
    switch. **Pass:** `aria-checked` `true`, and one drain at once hands
-   out what waits; the stored `autoSync` is `true`.
+   out the new receipt and the failed one, *Reading 2 queued receipts.*; the
+   stored `autoSync` is `true`.
 6. **What the page says, in three languages.** Set the app's online
    signal false, `PwaService`'s `_isOnline.set(false)`, and turn the
    switch through the page's own handler, `onAutoSyncChange`. **Pass:**
@@ -24804,7 +24885,10 @@ failed one of step 4 with the new one, since a drain retries a failed
 entry; their retry counts then read 2 and 1. Found, not fixed: *Queue
 synced successfully* was shown in steps 4 and 5 though every entry then
 failed to be read, and the card counts a failed entry among those
-pending.
+pending. *Sync Now* has since said how many receipts it sent, and the card
+counted the failed ones on a line of their own
+([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)),
+read in [journey 227](#227-sync-now-says-what-it-sent).
 
 A second reading the same day, on the tree at `6c8a5fd9`, read steps 2
 to 5 with one PNG. Queued, the card counted 1; the switch clicked off,
@@ -24858,9 +24942,11 @@ rejects the first call carrying `enableUsageAnalytics`.
    enabled and off, no choice being stored, and that sentence is gone.
 3. **A save that is refused.** Lay the stand-in and click the switch.
    **Pass:** one save was asked for, `enableUsageAnalytics` `true`, and
-   refused; one error notice; the switch is off again, by its
-   `aria-checked` and in the picture; nothing is stored; and focus is
-   still on the switch.
+   refused; one error notice, *Couldn't save “Share anonymous usage
+   statistics” to your account.*, as
+   [journey 228](#228-a-failed-save-names-its-setting) reads it; the switch
+   is off again, by its `aria-checked` and in the picture; nothing is
+   stored; and focus is still on the switch.
 4. **A save that lands.** Click it again. **Pass:** the switch is on, by
    `aria-checked` and in the picture; the stored value is `true`; no
    notice.
@@ -24878,7 +24964,9 @@ through; they name the owner's since
 [ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md),
 whose rules refuse the other. Found, not fixed: the notice of
 a failed save is the bare word *Error*, and so is what the live region
-says.
+says. The notice has since named the control whose save failed
+([ADR 0293](ADR/0293-a-failed-save-names-its-setting-and-a-control-only-the-account-holds-goes-back.md)),
+read in [journey 228](#228-a-failed-save-names-its-setting).
 
 A second reading the same day, on the tree at `6c8a5fd9`, read steps 2
 to 5. With the tier written and the save refused once, a real click left
@@ -25004,7 +25092,8 @@ of these buttons are disabled while busy.
    test buttons keep their names, disabled, their spinners 18 by 18; on
    `/data` the import dropzone, a `role="button"`, goes from `aria-busy`
    `"false"` to `"true"` with *Processing file…* under a spinner of 40 by
-   40 with that name.
+   40 that is `aria-hidden="true"`, so the words name the dropzone once, as
+   [journey 230](#230-a-busy-control-says-its-words-once) reads it.
 5. **`/login`, last and signed out.** **Pass:** its one button reads
    *Loading…*, disabled, `aria-busy` `"true"`, its spinner 20 by 20 with
    no `tabindex`; released, *Sign in with Google*, enabled, `aria-busy`
@@ -25119,8 +25208,9 @@ the account's own preferences.
 5. **Budget Progress, failed and then retried.** Arrive with the read
    failing, then click *Retry* with it held. **Pass:** *Couldn't load
    budgets* with *Retry*; then a spinner named *Loading budgets…*, the
-   words under it inside the card; released, the six budgets, and focus
-   on *Manage*.
+   words under it inside the card, and focus on the card's heading, as
+   [journey 229](#229-focus-while-a-dashboard-retrys-read-is-out) reads it;
+   released, the six budgets, and focus on *Manage*.
 
 The run of 2026-12-25, on the tree at `5d388b7f`, read the five steps as
 written, with the venue of journey 213: the window reported off screen,
@@ -25132,7 +25222,10 @@ In step 1 the recap was for Dec 14 to 20, 2026. In step 4 the card stood
 from 16 to 296 across and the words from 81 to 231 in English, 59 to 253
 at 1.3, 49 to 263 in Japanese and 85 to 227 in Traditional Chinese.
 Found, not fixed: after *Retry* on Budget Progress focus falls to the
-body while the read is out, as journey 181 reads it.
+body while the read is out, as journey 181 reads it. It has since stood on
+the card's heading for that time
+([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)),
+read in [journey 229](#229-focus-while-a-dashboard-retrys-read-is-out).
 
 A second reading the same day, on the tree at `6c8a5fd9`, read steps 1
 to 3 at 1024. The read held, the card read *Loading upcoming bills…* on
@@ -26108,6 +26201,867 @@ reads (`receipt-quota.test.ts`, `index-recount.test.ts`,
 `receipt-client-mirrors.test.ts`). The pages
 turning from the free plan's words to the premium ones over a reload,
 with real saves between and the tier left as it was, are the journey's.
+
+### 227. Sync Now says what it sent
+
+**Emulators**, as Alex on `/ai`, in English at 1024 by 768, with the card
+read again at 320 by 800 and text size 1.3 in three languages; the reader's
+answers, the queue read that fails and the `online` event are
+**diagnostic-grade**
+([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md),
+[receipt-import.md](receipt-import.md), [pwa.md](pwa.md), #693). *Sync Now*
+said the queue had synced before one receipt was read, a receipt that failed
+said nothing, and the *Offline Queue* card counted it among its *pending
+items*. Now the button says how many it sent, each receipt says how it
+ended, and the card counts what waits, what is being read and what could not
+be imported apart. The receipts are 40 by 40 PNGs given to the queue's own
+`queueImage` from the page. The stand-ins are laid on the root services:
+`AIStrategyService.cloudProvidersReady` answers `true`, and its
+`processReceipt` holds each read until the run answers it, by a rejection
+with `AI_CLOUD_UNAVAILABLE`, by an empty result or by one income row; for
+step 9 `OfflineQueueService.getPendingImages` rejects once; and for step 12
+`online` is dispatched by hand. A wrapper on `NotificationService`'s
+`success`, `info` and `error` logs each notice and calls through, and a
+listener on `process-queued-image` only logs.
+
+1. **Before.** **Pass:** the figure is 0 over *pending items*, with no line
+   under it; the switch is on; *Sync Now* and *Clear Queue* are held,
+   `aria-disabled="true"`.
+2. **Three queued.** **Pass:** the figure is 3, no line, and both buttons
+   can be pressed.
+3. ***Sync Now*.** Click it. **Pass:** one notice, an info one, *Reading 3
+   queued receipts.*, and no receipt's before it; three handed out and
+   three reads open; the figure is 0 over *3 being read*; *Sync Now* is held
+   and *Clear Queue* is not.
+4. **Three ends.** Reject the first read, let the second land an income row
+   of 227.01, *e2e-227 landed*, and answer the third with no row. **Pass:**
+   the first raises an error notice for 7000 ms, *A queued receipt couldn't
+   be imported. It stays in the queue for another try.*, over *2 being read*
+   and *1 couldn't be imported*, with *Sync Now* free again; the second
+   raises *1 transaction imported* and leaves *1 being read* and *1 couldn't
+   be imported*; the third raises the first's sentence and leaves *2
+   couldn't be imported* alone. The entries read `failed` with one try,
+   `completed`, and `failed` with one try, its error *No transaction could
+   be read from this receipt*.
+5. **Until the tries run out.** Click *Sync Now*, reject both reads, and do
+   it once more. **Pass:** each press says *Reading 2 queued receipts.*;
+   the second try raises step 4's sentence for each receipt; the third
+   raises, for each, *A queued receipt couldn't be imported after 3 tries.
+   Scan it again.*, an error for 7000 ms. The entries read `failed` with
+   three tries.
+6. **Nothing left to send.** Click *Sync Now* again. **Pass:** nothing is
+   handed out; one error notice for 7000 ms, *2 queued receipts couldn't be
+   imported after 3 tries. Scan them again.*, and the assertive live region
+   holds the same words.
+7. **Three states at once.** Queue a fourth and click *Sync Now*, its read
+   held, then queue a fifth. **Pass:** one error notice of three sentences
+   for 9000 ms, *Reading 1 queued receipt. 2 queued receipts couldn't be
+   imported after 3 tries. Scan them again.*; the figure is 1, over *1 being
+   read* and *2 couldn't be imported*, inside the card.
+8. **The same card at 320 by 800 and text size 1.3.** **Pass:** in English
+   as step 7; in Japanese 「件の保留中」, 「1件を読み取り中」 and
+   「2件は取り込めませんでした」; in Traditional Chinese 「個待處理項目」,
+   「1 張讀取中」 and 「2 張無法匯入」. Every part, the switch's row and the
+   two buttons included, stands inside the card with none of its words cut,
+   and the page does not scroll sideways.
+9. **A sync that breaks off.** Make the queue's read reject once and click
+   *Sync Now*. **Pass:** nothing is handed out; one error notice, *Failed to
+   sync queue.*; the card is unchanged, and the service's `isSyncing` is
+   `false`, so the next sync can run.
+10. ***Clear Queue* over all three states.** Click it, then reject the read
+    that was held. **Pass:** *Queue cleared*; the figure is 0 with no line,
+    and both buttons are held; the late rejection raises no notice.
+11. **The switch over a waiting receipt.** Click *Auto-sync when online*
+    off, queue one, click it on, then reject the read. **Pass:** off, no
+    notice, the stored `autoSync` `false` and the figure 1; on, *Reading 1
+    queued receipt.*, the receipt handed out once, `autoSync` `true` and
+    focus still on the switch; rejected, step 4's sentence and *1 couldn't
+    be imported*.
+12. **A reconnect.** Dispatch `online`, then reject the read. **Pass:** the
+    failed entry is handed out again and the page raises no notice; the
+    receipt raises step 4's, its second try of three.
+13. **Focus on *Sync Now*.** With receipts waiting, focus *Sync Now* and
+    press a real Enter. **Pass:** nothing is left waiting, so the button is
+    held: it keeps focus, carries `aria-disabled="true"` and no `disabled`,
+    and stays in the tab order; a second Enter hands nothing out and raises
+    no notice.
+14. **Focus on *Clear Queue*.** Focus it and press a real Enter. **Pass:**
+    *Queue cleared*, and the button held as step 13's, with focus on it; a
+    second Enter does nothing and raises no notice.
+
+The run of 2026-12-27, on the tree at `e4d04980`, read the fourteen steps as
+written. The window reported off screen, so not read in view: the frame
+probe gave no more than 1 frame in 400 ms as the reading began, and 1 when
+the nine journeys were done. What is read is the DOM, the model, the queue's
+own entries and the logged notices. A first reading the same day, before the
+fix below, read steps 1 to 12 and took one screenshot, in a moment when the
+probe gave 26 frames, which showed the notice and *3 being read*. The
+providers' readiness, every read's answer, step 9's failure and step 12's
+event are stand-ins. Real clicks: *Sync Now*, *Clear Queue*, the switch both
+times and the welcome's *Skip*; real keys: the Enters of steps 13 and 14.
+The language and the text size were put back.
+At 1024 the card stood from 280 to 628 across, and at 320 from 16 to 296. In
+step 5 the second receipt's notice took the first's place on screen, as
+[ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)
+says it does. The run left one income row on Alex's account, *e2e-227
+landed* of 2026-06-15, with its receipt photo.
+
+**Found and fixed: a press that dropped focus.** In that first reading
+*Sync Now* in step 3 and *Clear Queue* in step 10 disabled themselves under
+the press, and focus fell to the body. *fix(ai): Sync Now and Clear Queue
+keep focus when a press holds them* leaves each button in the tab order,
+held by `aria-disabled`; steps 13 and 14 are written for it, and steps 1, 3
+and 10 name the held state it gives, where the first reading found the
+buttons disabled. Steps 13 and 14, read on the fixed page with real keys:
+over two queued receipts, Enter on *Sync Now* raised *Reading 2 queued
+receipts.*, the card read 0 over *2 being read*, and the button stood held,
+`aria-disabled="true"` with no `disabled` and a `tabindex` of 0, with focus
+on it; a second Enter handed nothing more out and raised no notice. Enter
+on *Clear Queue* raised *Queue cleared*, the button stood held the same way
+with focus on it, a second Enter raised nothing, and the two held reads,
+refused after it, said nothing.
+
+Not read: a real provider; a real loss of connection and its return; a try
+charged by the launch's own sweep; one notice taking another's place as
+painted; and a screen reader.
+
+**What stays in the specs, and why.** `offline-queue.service.spec.ts` holds
+what a sync answers, the hand-over after its last write, a refused log
+write, and, under *waiting, being read and failed, counted apart*, the three
+counts; `offline-queue-processor.service.spec.ts`, under *a receipt that
+could not be imported*, the receipt's sentence for each way of failing, in
+three languages, and the entries it stays silent on;
+`ai-settings-page.component.spec.ts`, under *saying what a sync sent*, every
+join of the page's three sentences with its tone and time, and, under *a
+press that holds its own button*, focus kept on each of the two buttons and
+a press on each held one that asks for nothing and says nothing;
+`ai-settings-page.overflow.spec.ts` the card
+at 320px and the largest text. `offline-queue-processor.service.smoke.spec.ts`
+holds, on the emulators, three refused tries of one receipt and one drain
+that lands one receipt and fails another. None of them presses the button
+over the real queue: the page's notice followed by each receipt's own, the
+card moving through its three states under them, and focus after a real key
+are the journey's.
+
+### 228. A failed save names its setting
+
+**Emulators**, as Alex at 1024 by 768 on `/ai` and then `/settings`, in
+English, then in Traditional Chinese and Japanese; the refused saves are
+**diagnostic-grade**
+([ADR 0293](ADR/0293-a-failed-save-names-its-setting-and-a-control-only-the-account-holds-goes-back.md),
+[ai-models.md](ai-models.md), [app-lock.md](app-lock.md), #693). A setting
+that could not be saved said *Error*, and some controls stayed on a pick
+nothing in the app followed. Now the notice names the control in its own
+words, a control whose value only the account holds goes back, and a look
+this device already shows stays. The refusal is
+`AuthService.updateUserPreferences` and `updateUserProfile` replaced on the
+root service by ones that log the patch and reject while a flag is up, and
+call through otherwise. Two more stand-ins draw what the venue does not: on
+`/ai` the Claude and OpenAI services' `available` is set `true`, as
+[journey 96](#96-the-claude-list) sets Claude's, so that the five provider
+selects are drawn with no client built and no request made; and
+`ReminderService.requestPermission` answers `true`. The account's tier is
+set to `premium` as
+[journey 215](#215-the-usage-switch-after-a-failed-save) sets it. A wrapper
+on `NotificationService` logs each notice and calls through.
+
+1. **A provider select, on `/ai`.** With saves refused, pick *Anthropic
+   Claude* in *Receipt Scanning*. **Pass:** one error notice, *Couldn't save
+   “Receipt Scanning” to your account.*; the select reads *Google Gemini*
+   again and the other four have not moved; focus is on the select.
+2. ***Detail level*.** Pick *Standard*. **Pass:** the notice names *Detail
+   level*; the select reads *Off* over *No transaction details are shared;
+   insights stay generic.*; focus is on the select.
+3. **The switches that go back, on `/settings`.** Press *Share anonymous
+   usage statistics*, *Show the weekly recap*, *Send reminders*, *Require a
+   PIN* with no PIN set, and *Single-key shortcuts*, which is on. **Pass:**
+   each notice names its own switch and none says *Error*; the first four
+   are off again and the last is on again; no PIN form opens, and focus is
+   still on *Require a PIN* after its press.
+4. **Two looks that stay.** Press *Reduce motion* and *High contrast*.
+   **Pass:** each is named in its notice and stays on, with
+   `reduced-motion` and `high-contrast` on the root.
+5. **The selects that go back.** Pick *EUR* in *Currency*, *DD/MM/YYYY* in
+   *Date Format* and 30 seconds in *Time to undo a delete*. **Pass:** each
+   is named; they read *$ US Dollar (USD)*, *MM/DD/YYYY* over *Example:
+   12/31/2024*, and 10 seconds again.
+6. **The other looks, in the language picked.** Pick 繁體中文 in *Language*,
+   then the dark theme and the large text. **Pass:** the page turns
+   Traditional Chinese and says so in it, 「無法將「語言」儲存到帳戶。」; then
+   「無法將「主題」儲存到帳戶。」 with `dark-theme` on the root, and
+   「無法將「文字大小」儲存到帳戶。」 with a root font of 18.4px. Each control
+   stays on its pick, and the account still holds `en`, light and 1.
+7. ***Display Name*.** Type another name and press a real Tab. **Pass:**
+   「無法將「顯示名稱」儲存到帳戶。」, and the field reads *Alex Chen* again.
+8. **The next save that lands.** Let saves through and press *Single-key
+   shortcuts*. **Pass:** the account's own look is applied again: light, a
+   root font of 16px, and the page in English. *Font size* reads *Default*
+   and *High contrast* off. *Theme*, *Language* and *Reduce motion* still
+   show the picks of steps 4 and 6, a known gap, below.
+9. **A PIN set, and *Lock after*.** Press *Require a PIN* on, let it land,
+   and type a test PIN of six digits twice, then Enter. With saves refused
+   again, pick 15 minutes in *Lock after*, then press *Require a PIN* off.
+   **Pass:** the form opens under the warning that no PIN is set; *PIN
+   saved*, with focus on *Change PIN*; *Lock after* is named, reads *5
+   minutes* again and keeps focus; *Require a PIN* is named and on again,
+   with *Lock after* still drawn.
+10. ***Remove PIN*, its save refused.** **Pass:** one error notice for 7000
+    ms, *PIN removed. Couldn't save “Require a PIN” to your account.*; the
+    switch is on over *No PIN is set on this device, so the app will not
+    lock. Set one below.*; no PIN form; focus is on *Set a PIN*.
+11. **In Japanese.** Pick 日本語 in *Language*, then press the usage switch,
+    both refused. **Pass:** 「「言語」をアカウントに保存できませんでした。」 and
+    「「匿名の利用状況を共有する」をアカウントに保存できませんでした。」.
+12. **Put back.** Let saves through, and press *Require a PIN* off and
+    *Single-key shortcuts* on. **Pass:** both land, and the account holds
+    `en`, light, text size 1, `enableAppLock` `false` and
+    `characterShortcuts` `true`. Then remove the tier by REST with the
+    owner token, as step 5 of
+    [journey 215](#215-the-usage-switch-after-a-failed-save) does.
+
+The run of 2026-12-27, on the tree at `e4d04980`, read the twelve steps
+as written, with the venue of
+[journey 227](#227-sync-now-says-what-it-sent): the window reported off
+screen, so not read in view, and what is read is the DOM, the model, the
+logged patches and notices, and the stored profile. Every refusal is a
+stand-in that rejects before any request. Every pick and press is real:
+clicks, the arrow and Enter in an open select, typed text and Tab. In all,
+21 saves were refused, two on `/ai` and nineteen on `/settings`, and no
+notice held the word *Error*. In step 1 the
+refused patch named `claude` for receipt scanning alone and `gemini` for the
+rest; in step 2 it held `enableRagInsights` `true` and `ragInsightsLevel`
+`standard`. In step 10 the notice carried the error's own class,
+`snackbar-error`.
+
+Found, not fixed: after a refused save, the next save that lands applies the
+account's look again while three controls go on showing the pick. In step 8
+*Theme* read dark, *Language* read 繁體中文 and *Reduce motion* was on, over a
+page that was light, English and moving; *Font size* and *High contrast*
+followed the account.
+[ADR 0293](ADR/0293-a-failed-save-names-its-setting-and-a-control-only-the-account-holds-goes-back.md)
+lists it among its known gaps.
+
+Not read: a save the server itself refuses; two picks on one control with
+the first refused late; the notice as painted; and what a screen reader says
+of the notice and of the no-PIN warning together.
+
+**What stays in the specs, and why.** `security-settings.component.spec.ts`,
+`profile-settings.component.spec.ts` and `ai-settings-page.component.spec.ts`
+hold each control's words, and, under *a refused save, on the control
+itself*, the put-back of the lock's switch and its timeout, the currency,
+the date format, a provider select and the insights detail at two moments,
+with the refusal before the page has drawn the pick and after;
+`accessibility-settings.component.spec.ts` the undo time and the single-key
+switch going back to what the account holds, and, under *a refused save of
+a look this device already shows*, the looks that stay; the specs of the
+usage, reminder and recap panels their own switch. On
+the emulators, `security-settings.component.smoke.spec.ts` and
+`analytics.service.smoke.spec.ts` hold the lock's switch and the usage
+switch back at the stored choice over a client that has shut down. The words
+as the catalogs give them in three languages, one refusal after another on
+one page, and the save that lands after them are the journey's.
+
+### 229. Focus while a dashboard Retry's read is out
+
+**Emulators**, as Alex in English on `/dashboard` at 1024 by 768; the held
+and the failed reads are **diagnostic-grade**
+([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md),
+[dashboard.md](dashboard.md), [page-states.md](page-states.md), #693). A
+press of *Retry* on a card, or on the period's figures, dropped focus to the
+body until the read landed, and *Recent Transactions* said *No transactions
+yet* while its first read was out. Now focus stands on the card's heading,
+or the page's for the period, and then goes on to where it always went; and
+*Recent Transactions* draws a named spinner until its first answer. The
+stand-in is the tap of [journeys 181](#181-the-dashboards-cards) to 187 on
+`FirestoreService.subscribeToCollection`, written out before journey 181 and
+put in the same way: on a full load of `/about`, the dashboard then opened
+by the header's router. Its rules here are `/recurring`, `/budgets`,
+`/goals`, `/transactions` with a limit of 5 for the recent rows, and
+`/transactions` with a date floor at the month's start for the period; each
+refuses, holds or passes, and a held read is let through with `release()` or
+failed with `fail()`. For steps 6 and 7 Claude's `available` is set `true`
+as [journey 96](#96-the-claude-list) sets it, and
+`CloudLLMProviderService.generateSpendingSummary` and `getFinancialAdvice`
+answer from the page and log what they were given.
+
+1. ***Upcoming Bills*, its read refused on arrival.** Focus *Retry* and
+   press a real Enter, the read held. **Pass:** focus is on the card's `h2`,
+   *Upcoming Bills*, `tabindex="-1"` and `:focus-visible` with a solid 2px
+   outline; the card draws the spinner named *Loading upcoming bills…* with
+   those words under it. Fail the read. **Pass:** *Couldn't load upcoming
+   bills*, and focus on *Retry*. Enter again, held, then released.
+   **Pass:** the heading, then the bills of January 1, 2027, focus on the
+   first row, *Netflix*.
+2. ***Budget Progress*, the same.** **Pass:** held, focus on its `h2` over
+   *Loading budgets…*; failed again, on *Retry*. Enter again and, with the
+   read held, press a real Tab, which reaches *Manage*; release. **Pass:**
+   six budgets, focus still on *Manage*.
+3. ***Recent Transactions*, its first read held**, on a fresh load, the
+   period answered. **Pass:** the totals are drawn, and the card draws the
+   spinner named *Loading recent transactions…* with the words under it,
+   never *No transactions yet* and no *Add transaction*.
+4. **That read failed, and its *Retry*.** **Pass:** *Couldn't load recent
+   transactions* in a `role="alert"` element, with *Retry*. Enter, held:
+   focus on the card's `h2`, the spinner and its words again, never the
+   empty state. Failed again: focus on *Retry*. Enter, held and released:
+   the heading, then the rows, focus on the first row's button.
+5. **Focus the reader moved.** On *Upcoming Bills*, refused on this load
+   too, press Enter on *Retry*, held, then a real Tab, which reaches the
+   card's link, *View All Upcoming Bills*; release. **Pass:** the bills are
+   drawn and focus is still on the link, not on *Netflix*.
+6. **The goals' note on *AI Insights*.** With the goals refused and the
+   provider answering from the page. **Pass:** *Goals couldn't be loaded, so
+   these insights leave them out.* with *Retry*, over a summary asked with
+   no goals.
+7. **Its *Retry*.** Enter, held. **Pass:** focus on the card's `h2`, *AI
+   Insights*, the sentence still there and its button gone; failed again,
+   focus on *Retry*; Enter, held and released, the heading, then the note
+   gone, a second summary asked with 3 goals, and focus still on the
+   heading.
+8. **The period's figures**, refused on a fresh load. **Pass:** *Couldn't
+   load this period's figures* with *Retry* under the period selector, and
+   focus on the page's `h1`. Enter on *Retry*, held: focus on the `h1`,
+   *Dashboard*, with the same outline, over the spinner *Loading dashboard
+   data…*. Failed again: focus on *Retry*. Enter, held and released: the
+   `h1`, then the figures, focus on the period chosen, *This Month*.
+
+The run of 2026-12-27, on the tree at `e4d04980`, read the eight steps
+as written over three loads, with the venue of
+[journey 227](#227-sync-now-says-what-it-sent): the window reported off
+screen, so not read in view, and what is read is the DOM, where focus
+stands, and the outline as computed on each heading. Every held, failed and
+refused read is a stand-in, and so are the provider's answers of steps 6 and
+7; no request left for a vendor. Real keys: Enter on each *Retry*, focused
+from the console, and both Tabs. On the first and the third load focus was
+on the `h1` as the page arrived. *Manage* is also where *Budget Progress*'s
+own landing goes, so step 2 does not tell focus the reader moved from focus
+the page moved; step 5 is read for that.
+
+**Found and fixed: the period's *Retry* took a short page to its top.** A
+first reading the same day took step 8's first press alone at 375 by 560
+with the weekly recap drawn. The failed state stood 828px down the page,
+under the recap; the press put focus on the `h1` and the page went to its
+top, so the spinner was out of view while the read was out. The period's
+landing on the heading now passes `preventScroll`, in *fix(dashboard): focus
+stands on the card's heading while a retried read is out*; a card's does
+not, its heading standing right above it. Read again on the fixed page, the
+same way: *Retry* stood 864px down, and focus on it brought the page 603px
+down. With the read held after a real Enter, focus was on the `h1`, out of
+view, and the page stood 455px down, at the end of a page the spinner had
+made shorter, with the spinner in view. Released, focus was on *This Month*
+and the page at its top: the landing after the read still scrolls, which
+[ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)
+lists among its known gaps.
+
+Not read: the outline as painted; the cards at 375 wide; the dark theme;
+Japanese and Traditional Chinese; and a bills read that answers as it is
+subscribed to.
+
+**What stays in the specs, and why.** `failed-reads.spec.ts` holds, for each
+of the five *Retry* buttons, the heading while the read is out, the landing
+after it, a second failure, focus the reader moved and a press that held
+none; the read that answers as it is opened; and the outline inside the
+card. `dashboard.component.spec.ts`, under *Recent Transactions until its
+first answer (real card)*, holds every opening and ending of that read, and
+`recent-transactions.component.spec.ts` the spinner's words in three
+languages inside a 280px card. No emulator case presses a dashboard *Retry*.
+The cards beside each other over the seed's rows, each retried by a real key
+and one left by a real Tab, are the journey's.
+
+### 230. A busy control says its words once
+
+**Emulators**, as Alex in English at 1024 by 768, on `/data` and then on
+`/transactions?tx=audit-py-00-hardware`, whose *Edit Transaction* holds five
+stored receipts; every busy state is **diagnostic-grade**
+([ADR 0295](ADR/0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md),
+[accessibility.md](accessibility.md#a-progress-indicator-is-named-or-hidden-inside-the-control-that-names-it),
+#693). The import dropzone and the receipt preview button draw the shared
+spinner inside themselves, whose arc carried the words drawn under it, so
+each control's name said them twice. Now the arc is hidden from assistive
+technology and the drawn words name the control once. The busy states are
+set by hand on each component: `DataManagementComponent`'s
+`isImporting.set(true)`; `TransactionFormComponent`'s `busyStoredSlot`, set
+to the first stored receipt's slot; and, for step 4, the same form's
+`isScanning` over a pending receipt. No file is read and nothing is
+converted. The theme is set through the account's own preference and put
+back. Names are read from the browser's accessibility tree.
+
+1. **The dropzone.** **Pass:** at rest, `aria-busy` `"false"`, over *Click
+   to upload CSV or JSON file* and *Supports bank exports and backup files*;
+   busy, `aria-busy` `"true"` and a button named *Processing file…*, the
+   words once; its arc carries `aria-hidden="true"`, with no `aria-label`
+   and no `tabindex`; and the words are drawn once, under it.
+2. **The dropzone's arc, in light and in dark.** **Pass:** the stroke is at
+   least 3:1 against the dropzone's fill in each.
+3. **The receipt preview.** Make the first of the five busy. **Pass:**
+   `aria-busy` `"true"` on that button alone, named *Receipt image 1 of 5
+   Converting…*, the photo's own words and then the busy words once; its
+   arc as step 1's.
+4. **The veil's words and arc.** Over a white photo, read the words and the
+   arc on the dark veil, `.scanning-overlay`, in both places that draw it:
+   the busy preview of step 3 and a pending receipt while it is scanned,
+   *Analyzing receipt…*. **Pass:** in each, the words are at least 4.5:1 and
+   the arc at least 3:1 against the veil as it stands over the photo.
+
+The run of 2026-12-27, on the tree at `e4d04980`, read the four steps as
+written, with the venue of
+[journey 227](#227-sync-now-says-what-it-sent): the window reported off
+screen, so not read in view, and what is read is the accessibility tree, the
+DOM and computed colours. Every busy state is a stand-in; nothing was
+pressed. In step 2 the arc read `rgb(67, 85, 185)`
+on `rgb(249, 250, 251)` in light, 6.2 to 1, and `rgb(186, 195, 255)` on
+`rgb(36, 36, 36)` in dark, 9.12 to 1.
+
+**Found and fixed: words the veil hid.** A first reading the same day, of
+steps 1 to 3 and with a screenshot of the preview, found the busy preview's
+words in the muted text colour, `rgb(75, 85, 99)`, and its arc in
+the primary one, `rgb(67, 85, 185)`, on a veil of black at 0.6. Over a white
+receipt the veil comes to `rgb(102, 102, 102)`, so the words stood at about
+1.3 to 1 and the arc at about 1.1 to 1, and in the screenshot the words
+barely showed. The form's style meant a white label, but it named a `span`,
+and the shared spinner draws its words in a `p` with a colour of its own;
+the pending receipt's veil draws the same spinner under the same style.
+*fix(transactions): the scanning veil's words and arc read against it* draws
+both in white on the veil. Step 4 is written for it. Read on the fixed page
+then, and again in the run above: in the busy
+preview, *Converting…*, and over a white pending receipt being scanned,
+*Analyzing receipt…*, the words and the arc are `rgb(255, 255, 255)` on a
+veil that comes to `rgb(102, 102, 102)`, 5.74 to 1 each, in light and in
+dark; a second screenshot of the preview, taken at the first of those two
+readings, shows both plainly. The pending
+receipt was a white picture placed in the form's own list with its scan
+flag set, the receipt section drawn by marking Claude available as
+[journey 96](#96-the-claude-list) does: stand-ins, put back, and the
+form closed unsaved.
+
+Not read: Japanese and Traditional Chinese, whose busy words did not change;
+375 wide; the arc turning; and what a screen reader says.
+
+**What stays in the specs, and why.** `loading-spinner.component.spec.ts`
+holds the spinner's two forms, its arc hidden inside a control and named
+outside one; `data-management.component.spec.ts` and
+`transaction-form.component.spec.ts` each control's name with the words
+once, its hidden arc, and the busy control under axe, and, under *the
+scanning veil over a white receipt photo*, the words and the arc against
+the veil in both placements and both schemes.
+`npm run icon-labels:check` fails a shared spinner in a
+button, a link or a `role="button"` that lacks `[inControl]="true"` or a
+message. The names as the browser itself computes them on the two pages,
+and the arc against each theme's real fill, are the journey's.
+
+### 231. The client goes under a focused Retry
+
+**Emulators**, as Alex in English on `/transactions` and
+`/reports?tab=insights` at 1024 by 768, with two cases at 375 by 812; the
+failed reads, and the shutdown in every step but the last, are
+**diagnostic-grade**
+([ADR 0296](ADR/0296-a-control-that-leaves-by-itself-hands-its-focus-on.md),
+[page-states.md](page-states.md#a-client-that-shut-down),
+[insights.md](insights.md), #675). When the app's local database goes, a
+failed state's *Retry* gives way to *Reload page* with nobody pressing
+anything, and focus on that *Retry* fell to the document. Now it goes to
+what took the button's place, and focus standing anywhere else is left
+alone. The reads are failed by the tap of
+[journeys 181](#181-the-dashboards-cards) to 187, extended to
+`FirestoreService.getPage` and `countDocuments`, which answer once: a rule
+refuses such a read with `unavailable`, holds it until `release()` or
+`fail()`, or answers a count of the run's own. Its rules are the list's
+first page, a limit of 50; a later page, a limit of 25 after a row; the
+totals' own pages, a limit of 200; and the count. The service tries a failed
+page three times, so a page fails here when every try has. It is put in on a
+full load of `/about` and the page opened by the header's router. A hidden
+pane tells no `IntersectionObserver`, so the list is asked for its next page
+by its own `maybeFetch()`, called once its scroller stands at its end. The
+shutdown is `ClientGoneService.mark()`, as in step 5 of
+[journey 202](#202-a-failed-memberships-read); it stands for the session, so
+each step is a fresh load. In every step the control is focused first and
+the client marked gone after.
+
+1. **The list's first load.** The first page refused: *Couldn't load
+   transactions* in a `role="alert"` element, with *Retry*. Focus it, then
+   mark the client gone. **Pass:** *Reload page* stands in its place,
+   described by the same sentence, and focus is on it.
+2. **An edge row.** On `?showAll=true`, a page below the rows refused, its
+   *Retry* focused. **Pass:** the row reads *Couldn't load transactions*
+   with *Reload page*, and focus is on that button.
+3. **The totals, in the header.** A calculation failed as step 6 of
+   [journey 234](#234-the-totals-and-the-lists-edges) fails it, its *Retry*
+   focused. **Pass:** *Totals unavailable* with *Reload page*, and focus on
+   it.
+4. **The totals, on the phone's line**, at 375 by 812, the count refused.
+   **Pass:** the line reads the period's dates, *Totals unavailable* and
+   *Reload page*; focus is on that button, inside the group named *Period
+   totals*; the page does not scroll sideways.
+5. **Focus placed elsewhere**, at 375, on the *Month* filter. **Pass:** the
+   line reads *Reload page*, and focus is still on *Month*.
+6. **Insights, its read failed.** *Could not load your insights* with *Try
+   again*, focused. **Pass:** the same button element, still focused, now
+   reads *Reload page* and is described by *This page lost its connection to
+   your data. Reload to carry on.*; there is one failed state, and nothing
+   asks for the app to be opened again.
+7. **Insights, its cards drawn.** Everything read; the banner's refresh,
+   named *Try again*, focused. **Pass:** another button, *Reload page*,
+   stands in its place with focus on it, and the cards are still drawn.
+8. **A client that really shut down.** With no call to `mark()`: the list's
+   first page refused and its *Retry* focused, delete the origin's Firestore
+   database in IndexedDB from the page. **Pass:** the client is marked gone
+   in the same document, and *Reload page* stands with focus on it. Press a
+   real Enter. **Pass:** the page loads anew, a navigation of type `reload`
+   and a new `performance.timeOrigin`; the rows are drawn, Alex is still
+   signed in, and the database is there again.
+
+The run of 2026-12-27, on the tree at `e4d04980`, read the eight steps
+as written, with the venue of
+[journey 227](#227-sync-now-says-what-it-sent): the window reported off
+screen, so not read in view, and what is read is the DOM and where focus
+stands. Every failed read is a stand-in, and so is the shutdown of steps 1
+to 7. Steps 2 and 3 were read on the loads of
+[journey 234](#234-the-totals-and-the-lists-edges), after its real Enters;
+the one real key of this journey's own is step 8's Enter, and focus was
+placed from the console.
+In step 2 the rows were a list of 150 read 50 and then 25 at a time. In step
+4 the line read *12/01/2026 – 12/31/2026* and its group was 326px wide. In
+step 7 the banner read *Based on Jun 2026 – Nov 2026 · 68 transactions* over
+seven cards. In step 8 the request to delete the database
+`firestore/[DEFAULT]/demo-home-account/main` answered *blocked* after 20 ms
+and was done after 26, and the reload drew 17 rows.
+
+Not read: the native app, where there is no page to reload and the sentence
+takes focus; the household notice on a device; the phone's line through a
+calculation; an edge row above the rows; and Japanese and Traditional
+Chinese.
+
+**What stays in the specs, and why.** `load-failed.component.spec.ts`, under
+*on a device, under focus*, holds the sentence as the landing where no
+button is drawn; `transaction-list.component.spec.ts`, under *once the
+client has shut down*, the first load's row and both edges, on the web and
+on a device; `transactions.component.spec.ts`, under *Retry on unavailable
+totals*, both placements; `insights-tab.component.spec.ts`, under *when the
+client goes under a focused control*, the failed state and the banner; and
+each of them focus put elsewhere, or nowhere, left as it is.
+`failed-reads.smoke.spec.ts` holds, on the emulators, the household's email
+field and the list's *Retry* under a client really shut down. The database
+deleted under a focused *Retry* on the running page, and the reload its own
+button makes, are the journey's.
+
+### 232. A household read that fails by itself
+
+**Emulators**, as Alex, the owner of *Chen home*, in English at 1024 by 768
+on `/household`; the refusal is **diagnostic-grade**
+([ADR 0296](ADR/0296-a-control-that-leaves-by-itself-hands-its-focus-on.md),
+[household.md](household.md), [page-states.md](page-states.md), #685). When
+the read of an account's households failed under an open household, the
+member view left for a notice and took focus on any of its controls with it,
+as [journey 203](#203-a-refused-memberships-read) found in its step 6. Now
+that focus goes to the notice's *Retry*, and focus the change did not drop
+is left alone. The refusal is journey 203's on the listener: the household
+service's own `indexListenerFailed`, called with
+`{ code: 'permission-denied', name: 'FirebaseError' }` and a message while
+its listeners stand.
+
+1. **Focus in the member view.** Focus *New budget*, then refuse. **Pass:**
+   the box reads *Your households couldn't be loaded.* with *Retry*, the
+   only button in the page; no switcher; the view is `unavailable`; and
+   focus is on *Retry*.
+2. ***Retry*.** Press a real Enter. **Pass:** the member view, and focus on
+   its heading, `h2#household-overview-title`.
+3. **Focus on the switcher**, which stands outside the view. Focus its
+   select, *Chen home*, and refuse. **Pass:** the switcher leaves with the
+   view, and focus is on *Retry*. A real Enter brings both back.
+4. **Focus on the page's heading.** Focus the `h1`, *Household*, and refuse.
+   **Pass:** the box, and focus still on the heading, which does not leave.
+5. **Focus nowhere.** *Retry*, then leave focus on the body, and refuse.
+   **Pass:** the box, and focus still on the body.
+
+The run of 2026-12-27, on the tree at `e4d04980`, read the five steps as
+written, with the venue of
+[journey 227](#227-sync-now-says-what-it-sent): the window reported off
+screen, so not read in view, and what is read is the DOM, the view and where
+focus stands. The refusal is a stand-in in every step. Each Enter on *Retry*
+is a real key; focus was placed from the console before each refusal. In
+step 3 the select is the header's `mat-select.household-switcher-select`.
+
+Not read: a failure after a leave that landed on another household; the
+set-up view; the native app's sentence; and Japanese and Traditional
+Chinese.
+
+**What stays in the specs, and why.** `household.component.spec.ts`, under
+*with the memberships read failed*, holds the landing from the member view,
+the set-up and the switcher, the sentence on a device whose client has shut
+down, focus on the heading or nowhere, a first load that fails, a failure
+after a leave, and one landing when the retry fails again.
+`failed-reads.smoke.spec.ts` holds, on the emulators, the member view's
+email field handing its focus to *Retry* when a listener that had answered
+is stopped, over a session that is a double. The seeded household with its
+switcher in the header, a signed-in session, and real keys on *Retry*
+between one refusal and the next are the journey's.
+
+### 233. Three landings
+
+**Emulators**, as Alex in English: `/reports?tab=monthly` at 680, 920 and
+1024 by 768, `/dashboard`, and the camera dialog; the failed and held reads,
+the held recap, the photos and the dispatched clicks are **diagnostic-grade**
+([ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md),
+[accessibility.md](accessibility.md), [weekly-recap.md](weekly-recap.md),
+[receipt-import.md](receipt-import.md), #675, #621). Three hand-offs of
+focus are read. The comparison's *Retry* could land on the tab's label
+though the table beside it scrolled; a recap link pulled focus back from
+wherever the reader had gone while the recap loaded; and the camera dialog's
+remove moved focus after a tap that had held none. Now each moves focus only
+if the change dropped it or left it where the action began. The comparison's
+read of the year before is failed by the `lastYear` rule of
+[journeys 181](#181-the-dashboards-cards) to 187, on arrival, then held and
+released. The recap is switched on through the account's own preference,
+and off again when the journey ends, and is that of Dec 14 to 20, 2026, key
+`2026-12-14`; its load,
+`WeeklyRecapService.load`, is replaced by one that waits for the run, and
+its link is followed on the open dashboard by the page's own router. The
+camera dialog is opened by `QuickAddService.openScanReceipt`, the road the
+onboarding card and the shortcut take, and its three photos are small PNGs
+drawn in the page and set in the dialog's own `capturedImages`, since the
+pane has no camera. A click dispatched on a photo's remove stands for a
+browser that does not focus the button it is tapped on.
+
+1. **The comparison at 680, where the returning column makes the table
+   scroll.** **Pass:** beside *Couldn't load last year's figures to compare
+   with* the table fits, five columns, its container with no `role` and no
+   `tabindex`. Focus *Retry*, press a real Enter, and release the read.
+   **Pass:** *Spending vs last year* is back, the table is wider than its
+   container, and the container is a region named *Monthly Details*,
+   `tabindex="0"`, with focus on it.
+2. **The same at 920 and at 1024**, where the table fits with the column.
+   **Pass:** focus is on the *Monthly* tab's label.
+3. **A recap link on arrival.** Load `/dashboard?recap=2026-12-14`.
+   **Pass:** the parameter leaves the address, and focus is on the recap, a
+   region named *Weekly recap*, `tabindex="-1"`.
+4. **Focus moved while the recap loads.** Focus *Recent Transactions*' *View
+   All*, follow the link with the load held, press a real Tab, and release.
+   **Pass:** focus is still where the Tab put it, on *More actions for
+   Recent Transactions*.
+5. **Focus left where it stood, and focus nowhere.** The same with no Tab,
+   and then with focus on the body. **Pass:** focus is on the recap each
+   time.
+6. **A link to another week.** Follow `?recap=2026-11-02` with focus on the
+   page's `h1`. **Pass:** the heading keeps focus.
+7. **The camera dialog's remove, by key.** With three photos, focus *Remove
+   image 2* and press a real Enter; press it again, and once more.
+   **Pass:** the first and third photos are left and focus is on the remove
+   of the one that took the place, *Remove image 2*; then one is left, focus
+   on *Remove image 1*; then none, focus on *Take Photo*.
+8. **The remove, by a press that held no focus.** With three photos again
+   and focus on the dialog's *Close*, dispatch a click on *Remove image 2*;
+   then with focus on the dialog's container, on *Remove image 1*.
+   **Pass:** each photo goes, and focus stays on *Close*, and then on the
+   container.
+9. **The last photo.** Focus its remove and dispatch a click on it.
+   **Pass:** no photo is left, and focus is on *Take Photo*.
+
+The run of 2026-12-27, on the tree at `e4d04980`, read the nine steps as
+written, with the venue of
+[journey 227](#227-sync-now-says-what-it-sent): the window reported off
+screen, so not read in view, and what is read is the DOM, boxes and where
+focus stands. Real keys: Enter on the comparison's *Retry* and on each
+remove of step 7, and step 4's Tab. The clicks of steps 8 and 9 were
+dispatched, the links were followed by the router, and the held load and the
+photos are stand-ins. In step 1 the table read 544 wide in a container of
+544 without the column and 566 in 544 with it, and the region showed a solid
+2px outline as computed. That width was found in a first reading the same
+day, by measuring the least the table takes with the column. In step 2 the container
+was 784 wide at 920 and 616 at 1024.
+
+Found, not fixed: while the read of the comparison's *Retry* is out, focus
+is on the body, as [journey 184](#184-last-years-figures) reads it.
+[ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)
+names that limit for the *Retry* of the pages other than the dashboard.
+
+Not read: a real tap in WebKit; a photo dragged to another place; *Retake*;
+a recap link followed with focus in the shell's navigation; and Japanese and
+Traditional Chinese.
+
+**What stays in the specs, and why.** `failed-reads.spec.ts` holds the
+comparison's landing on the table, on the tab's label and back on *Retry*,
+over a table whose least width the case takes off, and
+`scroll-region.directive.spec.ts` the measuring at once;
+`dashboard.component.spec.ts`, under *from where focus stood when the link
+was followed*, the recap's landing from the heading, the page and a control,
+and focus the reader moved; `camera-capture.component.spec.ts`, under *after
+a press that held no focus in the photos, as a tap on WebKit*, the press
+that moves nothing. No emulator case drives any of the three. The table at a
+width the app really gives, the link followed on the open dashboard, and the
+remove inside Material's own dialog are the journey's.
+
+### 234. The totals and the list's edges
+
+**Emulators**, as Alex in English on `/transactions` at 1024 by 768; the
+failed and held reads and the count are **diagnostic-grade**
+([ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md),
+[period-totals.md](period-totals.md), [accessibility.md](accessibility.md),
+#621). *Calculate totals* dropped focus to the page, and said nothing when
+the calculation failed; a *Retry* above or below the rows dropped focus too.
+Now the totals are a named group that holds focus while a calculation is
+out, and an edge's *Retry* leaves focus on the row beside it. The reads are
+failed, held and counted by the stand-in of
+[journey 231](#231-the-client-goes-under-a-focused-retry), and the list is
+asked for its next page as that journey asks it. The totals pass their cap
+because the count rule answers 999999, and a failed page is one whose every
+try failed.
+
+1. **The list's own *Retry*.** The first page refused. **Pass:** the button
+   is named *Retry loading transactions* and is described by the sentence
+   beside it, *Couldn't load transactions*.
+2. **An edge's *Retry*, held and failed again.** On `?showAll=true`, the
+   page after row 75 refused: *Couldn't load transactions* with *Retry*
+   below the rows. Focus it and press a real Enter, the page held. **Pass:**
+   a spinner row in the edge's place, and focus on the last row's menu
+   button. Fail it. **Pass:** focus is on the edge's *Retry* again.
+3. **The same, landed.** Press Enter and release. **Pass:** 100 rows, no
+   edge row, and focus still on the menu button of the row that was last.
+4. **Over the cap.** *Month* chosen, the count answered past it. **Pass:**
+   the header's slot is a `role="group"` named *Period totals*,
+   `tabindex="-1"`, that holds *Calculate totals*; the live region says how
+   many transactions are shown, that the totals are not calculated for this
+   many, and which button calculates them.
+5. ***Calculate totals*, landed.** Focus it and press a real Enter, the
+   pages held. **Pass:** a placeholder in the group, and focus on the group,
+   `:focus-visible` with a solid 2px outline. Release. **Pass:** the
+   figures, said politely, and focus still on the group.
+6. ***Calculate totals*, failed.** Choose *Week* and then *Month*, so that
+   the slot holds the button again, press Enter, and fail every try.
+   **Pass:** *Totals unavailable* in the slot and said politely, and focus
+   on *Retry*, named *Retry loading totals*.
+7. **The totals' *Retry*.** Press Enter, held. **Pass:** focus on the group.
+   Fail every try: focus on *Retry* again. Pressed again and released: the
+   figures, said, and focus on the group.
+
+The run of 2026-12-27, on the tree at `e4d04980`, read the seven steps
+as written, on the loads of journey 231 and with the venue of
+[journey 227](#227-sync-now-says-what-it-sent): the window reported off
+screen, so not read in view, and what is read is the DOM, the live region
+and where focus stands. Every failed or held read is a stand-in, and so is
+the count. Real: Enter on each button, focused from the console, and the
+clicks on *Week* and *Month*. In steps 2 and 3 the row was *CVS pharmacy* of May 6, its
+button *More actions for CVS pharmacy*. In step 4 the live region counted 17
+transactions. In step 5 the figures were *Total Expenses* $850,456.60 and
+*Net Balance* $5,926,761.90. Each failed calculation was the
+service's three tries, every one failed; step 7 was read whole with *Month*
+chosen.
+
+Not read: the phone's line through a calculation; an edge above the rows; a
+width changed while a calculation is out; the outline as painted; and
+Japanese and Traditional Chinese.
+
+**What stays in the specs, and why.** `transactions.component.spec.ts`,
+under *focus through a calculation of the totals*, holds both placements,
+the group's name in three languages, a press that held no focus, focus
+moved while the calculation is out and one that something newer supersedes;
+`period-totals.service.spec.ts` what `calculate()` answers for each end;
+`transaction-list.component.spec.ts`, under *an edge row's Retry*, both
+edges, the desktop table and the phone's rows, a list being chosen from, a
+list with no row and a delete in between, and beside them the description of
+the list's own *Retry*. No emulator case presses *Calculate totals* or
+retries an edge. The calculation over the seed's real rows, and the edge's
+page landing among the rows of a real list, are the journey's.
+
+### 235. Three small holds
+
+**Emulators**, as Alex in English at 1024 by 768 on `/transactions`,
+`/settings` and `/ai?section=api-keys`; the refused read of step 1, the
+router's moves and the held key writes are **diagnostic-grade**
+([ADR 0298](ADR/0298-three-small-holds.md), [routes.md](routes.md),
+[data.md](data.md), [ai-models.md](ai-models.md), #693, #621, #678). A
+*View* whose read failed said *Error* and ended a waiting delete's *Undo*;
+Settings read `?panel=` once, so Back and Forward moved the address and not
+the page; and a key written three times could be called saved twice. Now a
+failed *View* has its own words and leaves the *Undo* standing, the page
+follows its address, and one change of a key is confirmed once. For steps 1
+and 2 `FirestoreService.getDocument` is wrapped so that a transaction's read
+rejects with `permission-denied`, and *View* is sent as the page's own
+`?tx=` by the router, as in [journey 219](#219-five-small-holds); the delete
+is by clicks dispatched on the row's menu, *Delete* and the confirm's
+*Delete*; and a `MutationObserver` on every live region logs what is said.
+In steps 5 to 7 the router moves the address, since no link makes those
+moves. For step 8 `ProviderKeyService.setKey` is replaced by one that holds
+each write until the run answers it, and a wrapper on the page's
+`NotificationService` logs each notice. The key is a made-up string, and
+nothing is sent to a vendor.
+
+1. **A failed *View*, no *Undo* waiting**, *Month* chosen. Send
+   `?tx=tx-hh-6`. **Pass:** one error notice, *Couldn't open that
+   transaction. Try again.*, said once and assertively, and never the word
+   *Error*; no form opens, and the parameter leaves the address.
+2. **A failed *View* under a waiting *Undo*.** Delete *Parking garage*, and
+   inside its window send `?tx=audit-streaming-1`. **Pass:** *Deleted
+   Parking garage* with its *Undo* still stands, with no error notice and no
+   form, and the live region says step 1's sentence assertively. Press
+   *Undo*. **Pass:** *Restored Parking garage* is said and the row is listed
+   again.
+3. **A panel closed by hand.** Load `/settings?panel=categories`. **Pass:**
+   *Categories* is open, *Preferences* and *Dashboard* closed. Press a real
+   Enter on the *Categories* header. **Pass:** it closes and the address
+   stays.
+4. **Back and Forward.** Press a real Enter on the sidebar's *Settings*,
+   then go Back, then Forward. **Pass:** the address is `/settings` on the
+   same page and no panel moves; Back names the panel again and *Categories*
+   opens; Forward moves nothing.
+5. **The address moved under the open page.** Send `?panel=dashboard`.
+   **Pass:** *Dashboard* opens, *Categories* stays open as the reader has
+   it, and *Preferences* stays closed.
+6. **Focus as *Preferences* closes.** Open *Preferences* by hand, put focus
+   on a field in it, and send `?panel=categories`. **Pass:** *Preferences*
+   closes and focus is on the *Categories* header. Open *Preferences*
+   again, put focus on its own header, and send `?panel=dashboard`.
+   **Pass:** it closes and keeps focus.
+7. **A value that names no panel, and the security link.** Send
+   `?panel=nope`. **Pass:** nothing moves. With *Preferences* open and
+   *Categories* closed by hand, send
+   `?panel=categories&section=security-activity`. **Pass:** *Categories*
+   opens and *Preferences* stays open.
+8. **Three writes of one key.** Type in the Gemini field and leave it three
+   times, by real Tab and Shift+Tab, each write held. Let the first land,
+   refuse the second with `permission-denied`, and let the third land.
+   **Pass:** *Gemini API key saved*; then an error notice, *Could not save
+   the API key. Try again.*, the field keeping what was typed; then nothing
+   more.
+9. **The key removed.** Press a real Enter on *Remove the Gemini API key*,
+   then load the page again. **Pass:** *Gemini API key removed* and the
+   field empty; after the load, the field empty and no key stored.
+
+The run of 2026-12-27, on the tree at `e4d04980`, read the nine steps
+as written, with the venue of
+[journey 227](#227-sync-now-says-what-it-sent): the window reported off
+screen, so not read in view, and what is read is the DOM, the live regions,
+the logged notices and where focus stands. The frame probe gave 1 frame in
+400 ms at the end. Real: the Enters of steps 3, 4 and 9, and the typing, Tab
+and Shift+Tab of step 8; so are the clicks that open *Preferences* in steps
+6 and 7 and the Enter that closes *Categories* in step 7. The deletes of
+step 2 were dispatched clicks, the moves of steps 5 to 7 the router's, and
+the refused read and the held writes are stand-ins. In step 2 the *Undo*
+notice was read 2.2 s after the delete, and after the *Undo* the list held
+its 17 rows again. In step 6 the *Categories* header carried Material's own
+class for focus set from code, `cdk-program-focused`, and no outline. In
+step 9 the remove's write was held like the three before it, and let
+through.
+
+Not read: *View* from a saved transaction's own notice on another page; a
+delete carried out after a failed *View*; a second link to the panel already
+in the address, which opens nothing, a gap
+[ADR 0298](ADR/0298-three-small-holds.md) names; a write refused after the
+account has changed; the OpenAI and Claude cards; and Japanese and
+Traditional Chinese.
+
+**What stays in the specs, and why.** `transactions.component.spec.ts` holds
+the failed *View*'s words in three languages with the notice's time, and,
+under *while a delete's Undo waits*, the sentence said with no notice;
+`settings.component.spec.ts`, under *?panel= changing under the open page
+(real template)*, each move of the address and each place focus may stand;
+`ai-settings-page.component.spec.ts`, under *a typed key says when it is
+saved or removed*, the overlapping writes in each order they may land, on
+the three cards, and a refusal after the account has changed.
+`routes-arrival.smoke.spec.ts` holds, on the emulators, the followed panel
+and a Back that opens a *Categories* closed by hand, over a session that is
+a double. The *Undo* pressed after a failed *View* beside a real router, the
+browser's own Back over the signed-in page, and a key typed and left by real
+keys are the journey's.
 
 ## Device journeys
 
