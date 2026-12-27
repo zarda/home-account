@@ -86,6 +86,20 @@ const MAX_AUTO_FETCHES = 10;
 const HIGHLIGHT_MS = 2000;
 const TABLE_COLUMNS = ['date', 'category', 'description', 'amount', 'actions'];
 
+/** Counts the lists made, so each one's failed-load sentence has an id of its own. */
+let made = 0;
+
+/**
+ * An edge row's Retry being followed: the edge whose page it loads again, and the row beside that
+ * edge, which focus was handed to; no row when none was listed. `window` is the window's rows as
+ * Retry was pressed: a page that lands publishes a new array, even one that adds no row.
+ */
+interface EdgeRetry {
+  readonly edge: 'prev' | 'next';
+  readonly beside?: string;
+  readonly window: readonly Transaction[];
+}
+
 /** Where a row stands in the list: its index, and the ids of the rows right after and right before it. */
 interface RowPlace {
   index: number;
@@ -214,6 +228,23 @@ export class TransactionListComponent {
    * fill, until a row, the empty state or a failed page shows.
    */
   private readonly retriedAt = signal<number | null>(null);
+
+  /**
+   * The Retry pressed in the edge row above or below the rows while it held
+   * focus, until the page it asked for has landed or failed again; null
+   * otherwise. A page the list starts by itself once the retried one has
+   * landed is not followed, though it starts before the list is drawn again.
+   * With no row listed it stays set, as retriedAt does, while the
+   * list fills past a search, tag or amount.
+   */
+  private readonly edgeRetried = signal<EdgeRetry | null>(null);
+
+  /**
+   * The id of the sentence that says the list's load failed, unique to this
+   * instance: the Retry or Reload page beside it is described by it. An edge
+   * row's button says the sentence in its own words and needs no description.
+   */
+  protected readonly initialErrorId = `transaction-list-error-${++made}`;
 
   /** The account's live households, which the row menus offer to share into. */
   readonly shareTargets = toSignal(this.rowSharing.targets(), { initialValue: [] });
@@ -419,6 +450,24 @@ export class TransactionListComponent {
     });
 
     effect(() => {
+      const retried = this.edgeRetried();
+      if (!retried) return;
+      const failed = this.windowSource.loadError();
+      const landed = this.windowSource.window() !== retried.window;
+      if (failed === null) {
+        const waiting = retried.beside === undefined
+          ? this.sortedTransactions().length === 0 && !this.showEmptyState()
+          : !landed && this.windowSource.fetchingEdge() !== null;
+        if (waiting) return;
+      }
+      untracked(() => {
+        this.edgeRetried.set(null);
+        if (retried.beside === undefined) this.focusAfterRetry();
+        else if (!landed && failed === retried.edge) this.focusEdgeRetryAgain(retried.beside);
+      });
+    });
+
+    effect(() => {
       const deleted = this.deletedRow();
       if (!deleted) return;
       const rows = this.sortedTransactions();
@@ -450,14 +499,58 @@ export class TransactionListComponent {
   /**
    * Retry, above the rows, below them or in place of them. The list's own,
    * in place of every row, is followed until its load lands or fails
-   * (retriedAt), unless a delete is being followed, whose hand-off already
-   * waits through that load.
+   * (retriedAt). One above or below the rows that held focus hands it to the
+   * row beside it as it leaves (focusBesideEdge) and is followed until its
+   * page lands or fails (edgeRetried); a press that opened no fetch has no
+   * page to follow. While a delete is being followed neither is, since its
+   * hand-off already waits through that load.
    */
   onRetry(): void {
-    if (this.windowSource.loadError() === 'initial' && this.deletedRow() === null) {
-      this.retriedAt.set(this.windowSource.resetSeq());
-    }
+    const failed = this.windowSource.loadError();
+    const following = this.deletedRow() !== null;
+    const held = this.edgeRetryHeldFocus();
+    const window = this.windowSource.window();
+    if (failed === 'initial' && !following) this.retriedAt.set(this.windowSource.resetSeq());
     void this.windowSource.retry();
+    if ((failed !== 'prev' && failed !== 'next') || following || !held) return;
+    const beside = this.sortedTransactions().at(failed === 'prev' ? 0 : -1)?.id;
+    this.focusBesideEdge(beside);
+    if (this.windowSource.fetchingEdge() !== null) this.edgeRetried.set({ edge: failed, beside, window });
+  }
+
+  /** Whether focus is on the button of the edge row above or below the rows. */
+  private edgeRetryHeldFocus(): boolean {
+    const host = this.host.nativeElement;
+    const active = host.ownerDocument.activeElement;
+    return host.contains(active) && !!active?.closest('.edge-row:not(.initial-error) button');
+  }
+
+  /**
+   * An edge row's Retry leaves as its page starts to load and takes focus
+   * with it, so focus stands on the row beside that edge meanwhile: the
+   * first row for the edge above, the last for the edge below. With no row
+   * listed, the landings are those of the list's own Retry.
+   */
+  private focusBesideEdge(beside: string | undefined): void {
+    if (beside === undefined) {
+      this.focusAfterRetry();
+      return;
+    }
+    focusWhenRendered(this.focus, this.landingsOf(beside), { onlyIfDropped: true });
+  }
+
+  /**
+   * The page an edge row's Retry asked for failed again: focus goes back to
+   * that Retry, off the row it was handed to while the page was out or from
+   * the document. Focus the reader has put anywhere else stays there. The
+   * row's landings are tried one by one, in the order focus was handed to
+   * them: on a desktop a row being chosen holds its checkbox ahead of its menu
+   * button, and one selector for both would find the checkbox.
+   */
+  private focusEdgeRetryAgain(beside: string): void {
+    const host = this.host.nativeElement;
+    const from = this.landingsOf(beside).map(landing => host.querySelector(landing)).find(found => found !== null);
+    focusWhenRendered(this.focus, '.edge-row:not(.initial-error) .load-failed-landing', { onlyIfDropped: true, from });
   }
 
   /**
@@ -472,10 +565,9 @@ export class TransactionListComponent {
    */
   private focusAfterRetry(): void {
     const first = this.sortedTransactions()[0]?.id;
-    const checkbox = first === undefined ? [] : [`[data-tx-id="${CSS.escape(first)}"] .row-select input`];
     focusWhenRendered(
       this.focus,
-      [...this.menuButtonsOf(first), ...checkbox, 'app-empty-state button', '.initial-error .load-failed-landing', '.edge-row .load-failed-landing'],
+      [...this.landingsOf(first), 'app-empty-state button', '.initial-error .load-failed-landing', '.edge-row .load-failed-landing'],
       { onlyIfDropped: true }
     );
   }
@@ -862,7 +954,8 @@ export class TransactionListComponent {
    * confirmed, the row is followed until it leaves the list, which the page
    * makes it do at once, so focus can be handed on then (focusAfterDelete);
    * where it stands is read as the confirm closes, and where it stood as the
-   * confirm opened stands in for a row that went while it was open. If it
+   * confirm opened stands in for a row that went while it was open. An edge
+   * row's Retry pressed before it is followed no more. If it
    * comes back (its Undo, or a delete that failed), the page says so
    * (deleteUndone, deleteFailed).
    *
@@ -898,6 +991,7 @@ export class TransactionListComponent {
     dialogRef.afterClosed().subscribe(confirmed => {
       if (!confirmed) return;
       const place = placeOf(transaction.id, this.sortedTransactions()) ?? opened ?? { index: -1 };
+      this.edgeRetried.set(null);
       this.deletedRow.set({ id: transaction.id, ...place });
       this.delete.emit(transaction);
     });
@@ -959,8 +1053,7 @@ export class TransactionListComponent {
     this.windowSource.requestScrollTo(id);
     const leaving = this.host.nativeElement.ownerDocument.activeElement
       ?.closest('.mat-mdc-snack-bar-container[mat-exit]');
-    const checkbox = `[data-tx-id="${CSS.escape(id)}"] .row-select input`;
-    focusWhenRendered(this.focus, [...this.menuButtonsOf(id), checkbox], { onlyIfDropped: true, from: leaving ?? null });
+    focusWhenRendered(this.focus, this.landingsOf(id), { onlyIfDropped: true, from: leaving ?? null });
   }
 
   /**
@@ -1048,6 +1141,15 @@ export class TransactionListComponent {
     if (id === undefined) return [];
     const scope = `[data-tx-id="${CSS.escape(id)}"]`;
     return [`${scope} .action-btn`, `${scope} .row-menu-btn`];
+  }
+
+  /**
+   * Where focus can stand on the row with this id: its menu button or, on the
+   * phone view while rows are being chosen and it has none, its checkbox.
+   */
+  private landingsOf(id: string | undefined): string[] {
+    if (id === undefined) return [];
+    return [...this.menuButtonsOf(id), `[data-tx-id="${CSS.escape(id)}"] .row-select input`];
   }
 
   /**
