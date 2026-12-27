@@ -98,6 +98,10 @@ and is drawn under it, as the AI summary's card does.
 
 A name with no drawn words was the other choice. The words tell a reader
 who sees the card what a reader who hears it is told.
+*Extended by
+[0294](0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md):
+Recent Transactions draws such a spinner too, *Loading recent transactions…*,
+from the opening of its read to its first answer.*
 
 ### A first read that is refused ends in the empty state
 
@@ -201,6 +205,11 @@ shown under a held read. Not in view either.
   button leaves with the failed state, and focus is handed on when the read
   lands (0253). It was read on Budget Progress and is older than this
   record. It goes to a follow-up issue.
+  *Closed by
+  [0294](0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md):
+  focus stands on the card's heading while the read is out, or on the page's
+  for the period, and then goes on to where it always went. The other pages'
+  *Retry* still drops focus while the read is out.*
 - **The recap's budgets line does not wait for a first answer.**
   `budgetsNotRead` is still raised by a failure alone, so while the first
   budgets read is out the recap can say that every budget is on track. Read
@@ -214,3 +223,7 @@ shown under a held read. Not in view either.
   heard.
 - **The two cards' spinner cases are near copies of each other**, each with
   its own width setup. A shared helper would hold both.
+  *Closed by
+  [0294](0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md):
+  `describeSpinnerWhileOut` holds the cases of both, and of Recent
+  Transactions' spinner.*
