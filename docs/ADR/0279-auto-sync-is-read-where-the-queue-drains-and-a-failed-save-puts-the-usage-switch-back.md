@@ -122,6 +122,11 @@ for a reconnect that does nothing.
 fails it raises the error notice as before and sets
 `event.source.checked = this.enabled()`, as `ReminderSettingsComponent`
 does.
+*Extended by
+[0293](0293-a-failed-save-names-its-setting-and-a-control-only-the-account-holds-goes-back.md):
+the app lock's switch and timeout, the base currency, the date format, the
+five provider selects and the insights-detail select go back to the stored
+value too. A look already applied on the device stays as picked.*
 
 ### Where it is held
 
@@ -236,6 +241,10 @@ The first three go to a follow-up issue.
   imported stand on lines of their own.*
 - **A failed save of the usage switch says only *Error*** (`common.error`),
   as the reminder and recap switches do.
+  *Closed by
+  [0293](0293-a-failed-save-names-its-setting-and-a-control-only-the-account-holds-goes-back.md):
+  the three name themselves in the notice, as does every other preference
+  Settings' panels save.*
 - **A switch changed in another tab reaches this one at its next load.**
   The preferences are read from the device once, as the app starts.
 - **When the reachability probe restores the connection, nothing drains.**
