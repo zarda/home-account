@@ -2965,6 +2965,183 @@ describe('TransactionsComponent, through its own template', () => {
     });
   }
 
+  for (const placement of ['desktop', 'phone'] as const) {
+    describe(`focus through a calculation of the totals (${placement})`, () => {
+      const phone = placement === 'phone';
+      const group = () =>
+        el().querySelector(phone ? '.period-totals-line' : '.period-totals-slot') as HTMLElement;
+      const retryButton = () =>
+        el().querySelector(phone ? '.period-totals-retry-link' : '.period-totals-retry') as HTMLButtonElement;
+      const calculateButton = () =>
+        el().querySelector(phone ? '.period-totals-calc-link' : '.period-totals-calc') as HTMLButtonElement;
+      const announced = () =>
+        (TestBed.inject(AnnouncerService) as jasmine.SpyObj<AnnouncerService>).announce;
+      const tickInZone = () => TestBed.inject(NgZone).run(() => TestBed.tick());
+
+      afterEach(() => (document.activeElement as HTMLElement | null)?.blur());
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`is a group named by the catalog whatever it shows, in ${locale}`, () => {
+          TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+          render();
+          mobile(phone);
+          totals.totals.set({ expense: 120, income: 400, balance: 280 } as TypeTotals);
+          const name = { en: 'Period totals', ja: '期間の合計', tc: '期間總計' }[locale];
+
+          for (const status of [
+            { kind: 'computing' }, { kind: 'ready' }, { kind: 'unavailable' }, { kind: 'over-cap', serverCount: 1200 },
+          ] as PeriodTotalsStatus[]) {
+            totals.status.set(status);
+            fixture.detectChanges();
+
+            expect(group().getAttribute('role')).withContext(`role, ${status.kind}`).toBe('group');
+            expect(accessibleName(group())).withContext(`name, ${status.kind}`).toBe(name);
+          }
+        });
+      }
+
+      for (const { ask, method, from, button } of [
+        {
+          ask: 'Calculate totals',
+          method: 'calculate',
+          from: { kind: 'over-cap', serverCount: 1200 },
+          button: calculateButton,
+        },
+        { ask: 'Retry', method: 'retry', from: { kind: 'unavailable' }, button: retryButton },
+      ] as const) {
+        describe(`${ask} pressed`, () => {
+          let resolveSweep: (settled: boolean) => void;
+
+          beforeEach(() => {
+            render();
+            totals.status.set(from);
+            mobile(phone);
+            totals[method].and.callFake(() => {
+              totals.status.set({ kind: 'computing' });
+              return new Promise<boolean>(resolve => (resolveSweep = resolve));
+            });
+          });
+
+          function press(held: boolean): void {
+            if (held) button().focus();
+            button().click();
+            tickInZone();
+            expect(button()).withContext('the pressed button, gone while the sweep is out').toBeNull();
+          }
+
+          async function settle(kind: 'ready' | 'unavailable' | 'over-cap', current = true): Promise<void> {
+            if (kind === 'ready') {
+              totals.totals.set({ expense: 120, income: 400, balance: 280 } as TypeTotals);
+            }
+            totals.status.set(kind === 'over-cap' ? { kind, serverCount: 1200 } : { kind });
+            resolveSweep(current);
+            await new Promise(resolve => setTimeout(resolve));
+          }
+
+          it('keeps focus on the group while the sweep is out and after it lands', async () => {
+            press(true);
+            expect(document.activeElement).withContext('while the sweep is out').toBe(group());
+
+            await settle('ready');
+            tickInZone();
+
+            expect(document.activeElement).withContext('after it lands').toBe(group());
+            expect(announced()).toHaveBeenCalledOnceWith(
+              'transactions.totalsAnnouncement:{"spent":"USD 120","net":"USD 280"}', 'polite', 'replace'
+            );
+          });
+
+          it('announces a sweep that fails and moves focus from the group to Retry', async () => {
+            press(true);
+            await settle('unavailable');
+            tickInZone();
+
+            expect(announced()).toHaveBeenCalledOnceWith('transactions.totalsUnavailable', 'polite', 'replace');
+            expect(retryButton()).not.toBeNull();
+            expect(document.activeElement).toBe(retryButton());
+          });
+
+          it('leaves focus moved elsewhere while the sweep was out, landed or failed', async () => {
+            const elsewhere = document.body.appendChild(document.createElement('button'));
+            try {
+              for (const kind of ['ready', 'unavailable'] as const) {
+                totals.status.set(from);
+                tickInZone();
+                press(true);
+                elsewhere.focus();
+                await settle(kind);
+                tickInZone();
+
+                expect(document.activeElement).withContext(kind).toBe(elsewhere);
+              }
+            } finally {
+              elsewhere.remove();
+            }
+          });
+
+          it('moves no focus at any point for a press that held none in the totals', async () => {
+            for (const kind of ['ready', 'unavailable'] as const) {
+              totals.status.set(from);
+              tickInZone();
+              press(false);
+              expect(document.activeElement).withContext(`${kind}, while the sweep is out`).toBe(document.body);
+
+              await settle(kind);
+              tickInZone();
+
+              expect(document.activeElement).withContext(`${kind}, settled`).toBe(document.body);
+            }
+            expect(announced()).withContext('both settled lines, still announced').toHaveBeenCalledTimes(2);
+          });
+
+          it('stays on the group and says nothing when something newer superseded the sweep', async () => {
+            press(true);
+            await settle('unavailable', false);
+            tickInZone();
+
+            expect(announced()).not.toHaveBeenCalled();
+            expect(document.activeElement).toBe(group());
+          });
+
+          it('lands in the other placement when the width changed while the sweep was out', async () => {
+            press(true);
+            mobile(!phone);
+            await settle('ready');
+            tickInZone();
+
+            expect(document.activeElement)
+              .toBe(el().querySelector(phone ? '.period-totals-slot' : '.period-totals-line'));
+          });
+
+          it('moves and announces nothing once the page is left mid-sweep', async () => {
+            press(true);
+            fixture.destroy();
+            const left = document.activeElement;
+            const focus = spyOn(HTMLElement.prototype, 'focus').and.callThrough();
+            await settle('unavailable');
+            tickInZone();
+
+            expect(announced()).not.toHaveBeenCalled();
+            expect(focus).not.toHaveBeenCalled();
+            expect(document.activeElement).toBe(left);
+          });
+
+          if (method === 'retry') {
+            it('stays on the group when the recount lands over the cap', async () => {
+              press(true);
+              await settle('over-cap');
+              tickInZone();
+
+              expect(announced())
+                .toHaveBeenCalledOnceWith('transactions.totalsOverCapAnnouncement', 'polite', 'replace');
+              expect(document.activeElement).toBe(group());
+            });
+          }
+        });
+      }
+    });
+  }
+
   it('says the totals are still unavailable when the recount fails again', async () => {
     render();
     totals.status.set({ kind: 'unavailable' });

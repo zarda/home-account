@@ -170,6 +170,39 @@ describe('PeriodTotalsService', () => {
     await expectAsync(service.calculate()).toBeResolvedTo(false);
   });
 
+  it('resolves calculate() true when its sweep fails, settling unavailable', async () => {
+    seedTransactions([{ amount: 10 }]);
+    spyOn(mockFirestore, 'countDocuments').and.resolveTo(AUTO_SWEEP_LIMIT + 1);
+    spyOn(mockFirestore, 'getPage').and.rejectWith(new Error('transient'));
+    await service.reset({});
+
+    await expectAsync(service.calculate()).toBeResolvedTo(true);
+
+    expect(service.status().kind).toBe('unavailable');
+  });
+
+  it('resolves calculate() false when a reset supersedes its sweep, whatever the newer one settles to', async () => {
+    seedTransactions([{ amount: 10 }]);
+    const count = spyOn(mockFirestore, 'countDocuments').and.resolveTo(AUTO_SWEEP_LIMIT + 1);
+    for (const settled of ['ready', 'unavailable'] as const) {
+      count.and.resolveTo(AUTO_SWEEP_LIMIT + 1);
+      await service.reset({ type: 'expense' });
+      let resolveCount!: (value: number) => void;
+      count.and.returnValues(
+        new Promise<number>(resolve => (resolveCount = resolve)),
+        settled === 'ready' ? Promise.resolve(1) : Promise.reject(new Error('offline'))
+      );
+
+      const calculated = service.calculate();
+      await service.reset({ type: 'income' });
+      expect(service.status().kind).toBe(settled);
+
+      resolveCount(1);
+      await expectAsync(calculated).withContext(`superseded by one that ends ${settled}`).toBeResolvedTo(false);
+      expect(service.status().kind).toBe(settled);
+    }
+  });
+
   it('reports unavailable when the count fails, without paging', async () => {
     seedTransactions([{ amount: 10 }]);
     spyOn(mockFirestore, 'countDocuments').and.rejectWith(new Error('offline'));
