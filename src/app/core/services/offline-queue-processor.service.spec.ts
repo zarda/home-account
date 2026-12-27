@@ -392,6 +392,9 @@ describe('OfflineQueueProcessorService', () => {
         'INVALID_TRANSACTION_AMOUNT',
       );
       expect(notifications.success).not.toHaveBeenCalled();
+      expect(notifications.error).toHaveBeenCalledOnceWith(
+        'import.queuedReceiptNotImported', { durationMs: NOTIFICATION_DURATION_MS.error },
+      );
     });
 
     it('fails a partial batch on a transient failure so the queue can retry the rows that did not land', async () => {
@@ -408,6 +411,9 @@ describe('OfflineQueueProcessorService', () => {
 
       expect(queue.updateImageStatus).toHaveBeenCalledWith('img_6', 'failed', 'Firestore down');
       expect(notifications.success).not.toHaveBeenCalled();
+      expect(notifications.error).toHaveBeenCalledOnceWith(
+        'import.queuedReceiptNotImported', { durationMs: NOTIFICATION_DURATION_MS.error },
+      );
     });
 
     it('attaches the photo when the reader placed the row on no image at all', async () => {
@@ -563,6 +569,9 @@ describe('OfflineQueueProcessorService', () => {
       expect(queue.updateImageStatus).toHaveBeenCalledWith('img_19', 'failed', 'Firestore down');
       expect(notifications.info).not.toHaveBeenCalled();
       expect(notifications.success).not.toHaveBeenCalled();
+      expect(notifications.error).toHaveBeenCalledOnceWith(
+        'import.queuedReceiptNotImported', { durationMs: NOTIFICATION_DURATION_MS.error },
+      );
     });
 
     it('completes the image and reports the rows an unreadable amount kept out', async () => {
@@ -606,6 +615,9 @@ describe('OfflineQueueProcessorService', () => {
       expect(queue.updateImageStatus).toHaveBeenCalledWith('img_14', 'failed', 'Firestore down');
       expect(notifications.info).not.toHaveBeenCalled();
       expect(notifications.success).not.toHaveBeenCalled();
+      expect(notifications.error).toHaveBeenCalledOnceWith(
+        'import.queuedReceiptNotImported', { durationMs: NOTIFICATION_DURATION_MS.error },
+      );
     });
 
     it('re-refuses a skipped row on a later pass without storing it', async () => {

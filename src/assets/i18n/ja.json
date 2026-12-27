@@ -1542,6 +1542,8 @@
     "fileTypeUnsupported": "{{name}} は対応していないファイル形式です",
     "fileEmpty": "{{name}} は空のファイルです",
     "shareBackup": "{{name}} はバックアップです。ここで選んで取り込んでください",
+    "queuedReceiptNotImported": "キューの領収書を取り込めませんでした。もう一度試せるよう、キューに残ります。",
+    "queuedReceiptGivenUp": "キューの領収書は{{tries}}回試しても取り込めませんでした。もう一度スキャンしてください。",
     "errorQueueWritePartial": "一部の画像を後で処理するために保存できませんでした。保存できた画像は端末に残っており、オンラインに戻ると処理されます。",
     "errorInvalidKey": "AIのAPIキーが無効か期限切れです。設定 → AI処理 で更新してください。",
     "errorAnswerIncomplete": "レシートを読み終える前に出力の上限に達しました。もう一度、または写真の枚数を減らしてお試しください。",

@@ -463,8 +463,8 @@ const SENTENCE_END = /[。！？]|[.!?](?=\s|$)/;
  * and `import.importPhotosFailed` two in en and ja and one in tc. The
  * callers:
  * - the import wizard's notice for a confirm round;
- * - the offline queue's notice for a drained receipt whose type its reader
- *   doubted;
+ * - the offline queue's notices for a drained receipt whose type its reader
+ *   doubted and for one it could not import;
  * - the AI settings page's notice for what a Sync Now sent.
  */
 export function countSentences(text: string): number {

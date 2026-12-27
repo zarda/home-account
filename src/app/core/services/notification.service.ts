@@ -50,7 +50,8 @@ export const NOTIFICATION_DURATION_MS: Readonly<Record<NotificationTone, number>
  * How much longer a notice stays up for each sentence past its first, since a
  * tone's own duration is sized for one: the import wizard's notice for a
  * confirm round, the camera's for a queued capture while Auto-sync is off,
- * the offline queue's for a drained receipt whose type its reader doubted,
+ * the offline queue's for a drained receipt whose type its reader doubted
+ * and for one it could not import,
  * and the AI settings page's for what a Sync Now sent. The wizard, the queue
  * and the settings page count the sentences in the text they
  * raise (`countSentences`, core/utils/import-review.utils.ts), since one

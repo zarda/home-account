@@ -1686,6 +1686,8 @@
     "fileTypeUnsupported": "{{name}} is not a supported file type",
     "fileEmpty": "{{name}} is empty",
     "shareBackup": "{{name}} is a backup: pick it here to import it",
+    "queuedReceiptNotImported": "A queued receipt couldn't be imported. It stays in the queue for another try.",
+    "queuedReceiptGivenUp": "A queued receipt couldn't be imported after {{tries}} tries. Scan it again.",
     "errorQueueWritePartial": "Some images could not be saved for later. The ones that were saved are on your device and will be processed when you are back online.",
     "errorInvalidKey": "Your AI API key is invalid or expired. Update it in Settings → AI Processing.",
     "errorAnswerIncomplete": "The reader ran out of room before it finished this receipt. Try again, or with fewer photos at a time.",

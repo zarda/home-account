@@ -1,5 +1,10 @@
 import { Injectable, inject, OnDestroy } from '@angular/core';
-import { OfflineQueueService, queuedImageFile, queueRowTxId } from './offline-queue.service';
+import {
+  MAX_RETRY_COUNT,
+  OfflineQueueService,
+  queuedImageFile,
+  queueRowTxId,
+} from './offline-queue.service';
 import { AIStrategyService } from './ai-strategy.service';
 import {
   INVALID_AMOUNT_ERROR,
@@ -7,7 +12,12 @@ import {
   RECEIPT_IMAGE_LIMIT_ERROR,
   TransactionService,
 } from './transaction.service';
-import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from './notification.service';
+import {
+  NOTICE_MS_PER_EXTRA_SENTENCE,
+  NOTIFICATION_DURATION_MS,
+  NotificationService,
+  NotificationTone,
+} from './notification.service';
 import { TranslationService } from './translation.service';
 import { AuthService } from './auth.service';
 import { ReceiptAttemptService } from './receipt-attempt.service';
@@ -28,9 +38,10 @@ import { baseCurrencyOf, ImagePositionMetadata } from '../../models';
  * strategy and the rows it yields are written to the ledger. The item's queue
  * status then comes from the real outcome — `completed` once every row that
  * can ever land is in the ledger, and `failed` (which increments its retry
- * count) while anything is still worth another attempt. Draining is
- * replayable: the same image processed twice writes its rows once, so an item
- * reclaimed after a crash can simply be run again.
+ * count) while anything is still worth another attempt, and the failure is
+ * said in a notice. Draining is replayable: the same image processed twice
+ * writes its rows once, so an item reclaimed after a crash can simply be run
+ * again.
  *
  * It is instantiated eagerly at startup (via provideAppInitializer in
  * app.config.ts) so its listener is attached before any sync fires.
@@ -78,8 +89,8 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * for one would sit unread until the user happened to go looking. The
    * snackbar is how they find out, and the rows are editable like any other.
    *
-   * Each receipt raises one notice: how many transactions it produced, with
-   * the count it lost when a row or a photo did not land. When the reader
+   * Each receipt that lands raises one notice: how many transactions it
+   * produced, with the count it lost when a row or a photo did not land. When the reader
    * doubted the type of a row that landed, a refund it could not tell from a
    * purchase, the notice goes on to ask, in the sentence the review card and
    * the form use for the same doubt (`import.verifyType`). Nobody was asked
@@ -92,14 +103,31 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * or three. It names no row and carries nothing to press; several
    * receipts drained together each raise their own notice and each replaces
    * the one before, so a question can be gone before it is read.
+   *
+   * A receipt that could not be imported raises one error notice instead: a
+   * read that found nothing, a read that threw, or rows the ledger did not
+   * take after a good read. It says the receipt stays for another try, or,
+   * on the failure that spends the last of `MAX_RETRY_COUNT` (by the count
+   * the entry held when it was peeked), to scan it again. It is raised only
+   * when the `failed` mark landed, so never for an entry removed mid-read or
+   * on a closed queue, and nothing is said for an entry that was never
+   * peeked or that is handed back as `pending`. Nor is it raised once the
+   * entry's owner is no longer the account signed in, as after a sign-out or
+   * a switch of account while the read was out: the entry is marked `failed`
+   * all the same, and the notice would tell whoever is on the page of a
+   * receipt that is not theirs.
    */
   private async processQueuedImage(id: string): Promise<void> {
+    let owner: string | undefined;
+    let triesBefore: number | undefined;
     try {
       const queued = await this.queue.peekQueuedImage(id);
       if (!queued) {
         this.warnIfDropped(id, await this.queue.updateImageStatus(id, 'failed', 'Image not found in queue'));
         return;
       }
+      owner = queued.userId;
+      triesBefore = queued.retryCount;
       if (queued.userId !== this.authService.userId()) {
         await this.queue.updateImageStatus(id, 'pending');
         return;
@@ -117,7 +145,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
         const result = await this.aiStrategy.processReceipt(file);
         if (result.transactions.length === 0) {
           attempt.failed('nothing_extracted');
-          this.warnIfDropped(id, await this.queue.updateImageStatus(id, 'failed', 'No transaction could be read from this receipt'));
+          await this.markNotImported(id, 'No transaction could be read from this receipt', owner, triesBefore);
           return;
         }
 
@@ -136,10 +164,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
           : t('settings.transactionsImported', { count: landed });
         if (typesFlagged > 0) {
           const message = joinSentences(t, imported, t('import.verifyType'));
-          this.notifications.info(message, {
-            durationMs:
-              NOTIFICATION_DURATION_MS.info + Math.max(0, countSentences(message) - 1) * NOTICE_MS_PER_EXTRA_SENTENCE,
-          });
+          this.notifications.info(message, { durationMs: this.noticeDurationMs('info', message) });
         } else if (skipped > 0) {
           this.notifications.info(imported);
         } else {
@@ -150,8 +175,35 @@ export class OfflineQueueProcessorService implements OnDestroy {
         throw error;
       }
     } catch (error) {
-      this.warnIfDropped(id, await this.queue.updateImageStatus(id, 'failed', this.errorMessage(error)));
+      await this.markNotImported(id, this.errorMessage(error), owner, triesBefore);
     }
+  }
+
+  /**
+   * Mark the entry `failed` and, when the mark landed on an entry that had been
+   * peeked, say so to its owner. `owner` is the account that queued it and
+   * `triesBefore` the retry count it held before this try, both `undefined`
+   * when it never was peeked. The owner is compared with the account signed in
+   * once the mark is recorded: with another there, or none, the mark stands
+   * and nothing is said.
+   */
+  private async markNotImported(
+    id: string,
+    reason: string,
+    owner: string | undefined,
+    triesBefore: number | undefined,
+  ): Promise<void> {
+    const recorded = await this.queue.updateImageStatus(id, 'failed', reason);
+    this.warnIfDropped(id, recorded);
+    if (!recorded || triesBefore === undefined || owner !== this.authService.userId()) return;
+    const message = triesBefore + 1 >= MAX_RETRY_COUNT
+      ? this.translation.t('import.queuedReceiptGivenUp', { tries: MAX_RETRY_COUNT })
+      : this.translation.t('import.queuedReceiptNotImported');
+    this.notifications.error(message, { durationMs: this.noticeDurationMs('error', message) });
+  }
+
+  private noticeDurationMs(tone: NotificationTone, message: string): number {
+    return NOTIFICATION_DURATION_MS[tone] + Math.max(0, countSentences(message) - 1) * NOTICE_MS_PER_EXTRA_SENTENCE;
   }
 
   /**
