@@ -4183,6 +4183,19 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     expect(first.getAttribute('aria-busy')).withContext('the other receipt').not.toBe('true');
   }, BUSY_CONTROL_TIMEOUT_MS);
 
+  it("hides the converting receipt's arc from assistive technology, and the busy receipt passes axe", async () => {
+    render({ mode: 'edit', transaction: createTransaction({ description: 'Coffee' }) });
+    component.storedReceipts.set([{ url: ONE_PIXEL, slot: 2 }]);
+    component.busyStoredSlot.set(2);
+    fixture.detectChanges();
+    const receipt = el().querySelector('button.receipt-preview') as HTMLElement;
+    const arc = receipt.querySelector('mat-spinner') as HTMLElement;
+
+    expect(arc.getAttribute('aria-hidden')).toBe('true');
+    expect(arc.getAttribute('aria-label')).toBeNull();
+    expect(summarizeViolations(await runAxe(receipt))).toEqual([]);
+  }, BUSY_CONTROL_TIMEOUT_MS);
+
   it("draws the submit's spinner so it stands out of the button's fill, in both schemes", () => {
     render();
     component.isSubmitting.set(true);

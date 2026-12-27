@@ -14,7 +14,9 @@ import {
   paintedBackground,
   paintedColor,
   ratio,
+  runAxe,
   settleAnimations,
+  summarizeViolations,
   textLines,
   tokenValue,
   withTheme,
@@ -1202,6 +1204,17 @@ describe('DataManagementComponent, through its own template', () => {
     fixture.detectChanges();
 
     await expectBusyControl(dropzone, 'settings.processingFile', 'the dropzone');
+  }, BUSY_CONTROL_TIMEOUT_MS);
+
+  it("hides the reading dropzone's arc from assistive technology, and the busy dropzone passes axe", async () => {
+    component.isImporting.set(true);
+    fixture.detectChanges();
+    const dropzone = el().querySelector('.import-dropzone') as HTMLElement;
+    const arc = dropzone.querySelector('mat-spinner') as HTMLElement;
+
+    expect(arc.getAttribute('aria-hidden')).toBe('true');
+    expect(arc.getAttribute('aria-label')).toBeNull();
+    expect(summarizeViolations(await runAxe(dropzone))).toEqual([]);
   }, BUSY_CONTROL_TIMEOUT_MS);
 
   describe('the backup upload area, pressed or clicked', () => {

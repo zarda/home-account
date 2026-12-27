@@ -57,6 +57,25 @@ describe('LoadingSpinnerComponent', () => {
     );
   });
 
+  it('inside a control hides its arc from assistive technology and names nothing on it, so the drawn words alone name the control', () => {
+    fixture.componentRef.setInput('inControl', true);
+    fixture.componentRef.setInput('size', 'sm');
+    fixture.componentRef.setInput('message', 'settings.processingFile');
+    fixture.detectChanges();
+
+    const arcs = fixture.nativeElement.querySelectorAll('mat-spinner') as NodeListOf<HTMLElement>;
+    expect(arcs.length).toBe(1);
+    expect(arcs[0].getAttribute('aria-hidden')).toBe('true');
+    expect(arcs[0].getAttribute('aria-label')).toBeNull();
+    expect(arcs[0].getAttribute('tabindex')).toBeNull();
+    expect(arcs[0].style.width).toBe('24px');
+    expect(fixture.nativeElement.querySelector('.spinner-message').textContent.trim()).toBe('settings.processingFile');
+  });
+
+  it('outside a control leaves its arc in the accessibility tree', () => {
+    expect(fixture.nativeElement.querySelector('mat-spinner').getAttribute('aria-hidden')).toBeNull();
+  });
+
   it('takes no focus, so a control it stands in holds no second one, its name and its drawn words kept', () => {
     fixture.componentRef.setInput('message', 'settings.processingFile');
     fixture.detectChanges();
