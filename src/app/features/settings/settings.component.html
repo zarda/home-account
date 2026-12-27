@@ -25,7 +25,7 @@
   </div>
 
   <mat-accordion class="settings-accordion" multi>
-    <mat-expansion-panel [expanded]="preferencesExpanded">
+    <mat-expansion-panel #preferences [(expanded)]="preferencesExpanded">
       <mat-expansion-panel-header>
         <mat-panel-title>
           <mat-icon class="section-icon">tune</mat-icon>
@@ -38,7 +38,7 @@
       <app-profile-settings />
     </mat-expansion-panel>
 
-    <mat-expansion-panel [expanded]="dashboardExpanded">
+    <mat-expansion-panel class="dashboard-panel" [(expanded)]="dashboardExpanded">
       <mat-expansion-panel-header>
         <mat-panel-title>
           <mat-icon class="section-icon">dashboard_customize</mat-icon>
@@ -62,7 +62,7 @@
       <mat-icon class="link-card-arrow">chevron_right</mat-icon>
     </a>
 
-    <mat-expansion-panel [expanded]="categoriesExpanded">
+    <mat-expansion-panel class="categories-panel" [(expanded)]="categoriesExpanded">
       <mat-expansion-panel-header>
         <mat-panel-title>
           <mat-icon class="section-icon">category</mat-icon>

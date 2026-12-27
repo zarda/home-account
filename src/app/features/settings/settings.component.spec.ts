@@ -6,8 +6,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, Router, RouterLink, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, ParamMap, Router, RouterLink, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject, of } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 
 import { SettingsComponent } from './settings.component';
@@ -321,8 +321,8 @@ describe('SettingsComponent', () => {
     it('opens preferences by default', () => {
       const component = fixture.componentInstance;
 
-      expect(component.preferencesExpanded).toBe(true);
-      expect(component.categoriesExpanded).toBe(false);
+      expect(component.preferencesExpanded()).toBe(true);
+      expect(component.categoriesExpanded()).toBe(false);
     });
   });
 
@@ -545,10 +545,7 @@ describe('SettingsComponent', () => {
           provideNoPendingDelete(),
           { provide: MatDialog, useValue: mockDialog },
           { provide: TranslationService, useValue: mockTranslationService },
-          {
-            provide: ActivatedRoute,
-            useValue: { snapshot: { queryParamMap: convertToParamMap(panel ? { panel } : {}) } }
-          },
+          { provide: ActivatedRoute, useValue: routeAt(panel ? { panel } : {}) },
           provideNoMotion()
         ],
         schemas: [NO_ERRORS_SCHEMA]
@@ -564,35 +561,35 @@ describe('SettingsComponent', () => {
     it('opens the categories panel when the hub links at it', async () => {
       const component = await build('categories');
 
-      expect(component.categoriesExpanded).toBe(true);
+      expect(component.categoriesExpanded()).toBe(true);
     });
 
     it('closes preferences so the requested panel lands near the top', async () => {
       const component = await build('categories');
 
-      expect(component.preferencesExpanded).toBe(false);
+      expect(component.preferencesExpanded()).toBe(false);
     });
 
     it('opens the dashboard panel and closes preferences when the dashboard links at it', async () => {
       const component = await build('dashboard');
 
-      expect(component.dashboardExpanded).toBe(true);
-      expect(component.preferencesExpanded).toBe(false);
-      expect(component.categoriesExpanded).toBe(false);
+      expect(component.dashboardExpanded()).toBe(true);
+      expect(component.preferencesExpanded()).toBe(false);
+      expect(component.categoriesExpanded()).toBe(false);
     });
 
     it('leaves the dashboard panel closed when the link asks for categories', async () => {
       const component = await build('categories');
 
-      expect(component.dashboardExpanded).toBe(false);
+      expect(component.dashboardExpanded()).toBe(false);
     });
 
     it('falls back to the default shape for a panel it does not have', async () => {
       const component = await build('nonsense');
 
-      expect(component.preferencesExpanded).toBe(true);
-      expect(component.categoriesExpanded).toBe(false);
-      expect(component.dashboardExpanded).toBe(false);
+      expect(component.preferencesExpanded()).toBe(true);
+      expect(component.categoriesExpanded()).toBe(false);
+      expect(component.dashboardExpanded()).toBe(false);
     });
   });
 
@@ -621,7 +618,7 @@ describe('SettingsComponent', () => {
           { provide: LocaleFormatService, useValue: {} },
           { provide: AccessibilityService, useValue: { reducedMotion: signal(false) } },
           { provide: PageArrivalService, useValue: { claim } },
-          { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(params) } } },
+          { provide: ActivatedRoute, useValue: routeAt(params) },
           provideNoMotion()
         ],
         schemas: [NO_ERRORS_SCHEMA]
@@ -683,7 +680,7 @@ describe('SettingsComponent', () => {
     it('opens Preferences even when the link also asks for the categories panel', async () => {
       fixture = await build({ panel: 'categories', section: 'security-activity' });
 
-      expect(fixture.componentInstance.preferencesExpanded).toBe(true);
+      expect(fixture.componentInstance.preferencesExpanded()).toBe(true);
       expect(preferencesOpen(fixture)).toBe(true);
       expect(document.activeElement).toBe(heading(fixture));
     });
@@ -691,15 +688,21 @@ describe('SettingsComponent', () => {
     it('opens the default shape, claims nothing and lands nowhere for a section it does not have', async () => {
       fixture = await build({ section: 'nonsense' });
 
-      expect(fixture.componentInstance.preferencesExpanded).toBe(true);
-      expect(fixture.componentInstance.categoriesExpanded).toBe(false);
-      expect(fixture.componentInstance.dashboardExpanded).toBe(false);
+      expect(fixture.componentInstance.preferencesExpanded()).toBe(true);
+      expect(fixture.componentInstance.categoriesExpanded()).toBe(false);
+      expect(fixture.componentInstance.dashboardExpanded()).toBe(false);
       expect(claim).not.toHaveBeenCalled();
       expect(scroll).not.toHaveBeenCalled();
       expect(document.activeElement).not.toBe(heading(fixture));
     });
   });
 });
+
+/** The route as the page reads it at `params`: the snapshot it arrived with and the parameter stream. */
+function routeAt(params: Record<string, string>) {
+  const queryParamMap = new BehaviorSubject<ParamMap>(convertToParamMap(params));
+  return { snapshot: { queryParamMap: queryParamMap.value }, queryParamMap };
+}
 
 /** Preferences' body cut down to the card a `?section=` link lands in. */
 @Component({
