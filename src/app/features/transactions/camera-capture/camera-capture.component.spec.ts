@@ -1147,6 +1147,64 @@ describe('CameraCaptureComponent processing overlay', () => {
       expect(document.activeElement).withContext('focus, on Take Photo').toBe(takePhoto);
       expect(focusedName()).toBe(t('import.takePhoto'));
     });
+
+    describe('after a press that held no focus in the photos, as a tap on WebKit', () => {
+      function tapRemove(photo: number): void {
+        const remove = controlsOf(photo)[2];
+        expect(remove).withContext('the remove tapped').toBeTruthy();
+        remove?.click();
+        fixture.detectChanges();
+        TestBed.tick();
+      }
+
+      beforeEach(() => (document.activeElement as HTMLElement | null)?.blur());
+
+      for (const { title, ids, photo, left } of [
+        { title: 'the first of two', ids: ['a', 'b'], photo: 0, left: ['b'] },
+        { title: 'the last of two', ids: ['a', 'b'], photo: 1, left: ['a'] },
+        { title: 'the only photo', ids: ['a'], photo: 0, left: [] },
+      ]) {
+        it(`leaves focus on the page itself when ${title} is removed`, () => {
+          photos(ids);
+          expect(document.activeElement).withContext('precondition: focus on the page').toBe(document.body);
+
+          tapRemove(photo);
+
+          expect(order()).withContext('the photos left').toEqual(left);
+          expect(document.activeElement).toBe(document.body);
+        });
+      }
+
+      it("leaves focus standing on the dialog's container", () => {
+        photos(['a', 'b']);
+        const container = document.createElement('div');
+        container.tabIndex = -1;
+        host().before(container);
+        container.appendChild(host());
+        container.focus();
+        expect(document.activeElement).withContext('precondition: focus on the container').toBe(container);
+
+        tapRemove(0);
+
+        expect(order()).withContext('the photos, a removed').toEqual(['b']);
+        expect(document.activeElement).toBe(container);
+        container.remove();
+      });
+    });
+
+    it("leaves focus on another photo's arrow, which held it through the press and was not dropped", () => {
+      photos(['a', 'b', 'c']);
+      const down = controlsOf(0)[1];
+      down?.focus();
+      expect(document.activeElement).withContext("precondition: focus on a's Move down").toBe(down ?? null);
+
+      controlsOf(1)[2]?.click();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(order()).withContext('the photos, b removed').toEqual(['a', 'c']);
+      expect(document.activeElement).toBe(down ?? null);
+    });
   });
 
   it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {

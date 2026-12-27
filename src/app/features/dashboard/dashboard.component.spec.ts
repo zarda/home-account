@@ -1710,6 +1710,106 @@ describe('DashboardComponent', () => {
         expect(router.navigate).toHaveBeenCalledOnceWith(...strip());
       });
 
+      describe('from where focus stood when the link was followed', () => {
+        function place<T extends HTMLElement>(fixture: ComponentFixture<DashboardComponent>, element: T): T {
+          (fixture.nativeElement as HTMLElement).appendChild(element);
+          return element;
+        }
+
+        function placeHeading(fixture: ComponentFixture<DashboardComponent>): HTMLHeadingElement {
+          const heading = document.createElement('h1');
+          heading.className = 'page-title';
+          heading.tabIndex = -1;
+          return place(fixture, heading);
+        }
+
+        function placeControl(fixture: ComponentFixture<DashboardComponent>): HTMLButtonElement {
+          return place(fixture, document.createElement('button'));
+        }
+
+        function holdLoad(): () => void {
+          let land!: () => void;
+          recap.load.and.returnValue(new Promise<void>(resolve => (land = resolve)));
+          recap.visible.set(true);
+          return () => land();
+        }
+
+        beforeEach(() => (document.activeElement as HTMLElement | null)?.blur());
+
+        it('lands on the recap from the page heading, which an arrival focuses while the recap loads', async () => {
+          const land = holdLoad();
+          open({ recap: '2026-09-21' });
+          const fixture = render();
+          const heading = placeHeading(fixture);
+          heading.focus();
+          expect(document.activeElement).withContext('precondition: focus on the heading').toBe(heading);
+
+          land();
+          await settle(fixture);
+
+          expect(document.activeElement).toBe(region);
+        });
+
+        it('lands on the recap from the page itself', async () => {
+          const land = holdLoad();
+          open({ recap: '2026-09-21' });
+          const fixture = render();
+          placeHeading(fixture);
+          expect(document.activeElement).withContext('precondition: focus on the page itself').toBe(document.body);
+
+          land();
+          await settle(fixture);
+
+          expect(document.activeElement).toBe(region);
+        });
+
+        it('lands on the recap from the control focus stood on when a link was followed on an open dashboard', async () => {
+          const land = holdLoad();
+          const fixture = render();
+          placeHeading(fixture);
+          const control = placeControl(fixture);
+          control.focus();
+          expect(document.activeElement).withContext('precondition: focus on the control').toBe(control);
+
+          open({ recap: '2026-09-21' });
+          land();
+          await settle(fixture);
+
+          expect(document.activeElement).toBe(region);
+        });
+
+        it('leaves focus the reader moved from the heading after the link was followed', async () => {
+          const land = holdLoad();
+          open({ recap: '2026-09-21' });
+          const fixture = render();
+          const heading = placeHeading(fixture);
+          const control = placeControl(fixture);
+          heading.focus();
+          control.focus();
+
+          land();
+          await settle(fixture);
+
+          expect(document.activeElement).toBe(control);
+        });
+
+        it('leaves focus the reader moved off the control it stood on as the link was followed', async () => {
+          const land = holdLoad();
+          const fixture = render();
+          placeHeading(fixture);
+          const held = placeControl(fixture);
+          const next = placeControl(fixture);
+          held.focus();
+
+          open({ recap: '2026-09-21' });
+          next.focus();
+          land();
+          await settle(fixture);
+
+          expect(document.activeElement).toBe(next);
+        });
+      });
+
       it('focuses nothing for a link to another week', async () => {
         recap.visible.set(true);
         open({ recap: '2026-09-14' });
