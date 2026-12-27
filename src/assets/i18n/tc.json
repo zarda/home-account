@@ -240,6 +240,7 @@
     "deleteNamed": "刪除{{description}}",
     "resultCountAnnouncement": "顯示 {{count}} 筆交易",
     "resultWithTotalsAnnouncement": "{{countText}}。{{totalsText}}",
+    "totalsLabel": "期間總計",
     "totalsAnnouncement": "總支出 {{spent}}，淨餘額 {{net}}。",
     "totalsAnnouncementSingle": "{{label}} {{value}}。",
     "totalsOverCapAnnouncement": "結果較多，尚未計算總計 — 請使用「計算總計」按鈕。",

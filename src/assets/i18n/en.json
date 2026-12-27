@@ -246,6 +246,7 @@
       "other": "{{count}} transactions shown"
     },
     "resultWithTotalsAnnouncement": "{{countText}}. {{totalsText}}",
+    "totalsLabel": "Period totals",
     "totalsAnnouncement": "Total expenses {{spent}}, net balance {{net}}.",
     "totalsAnnouncementSingle": "{{label}} {{value}}.",
     "totalsOverCapAnnouncement": "Totals not calculated for this many results — use the Calculate totals button.",

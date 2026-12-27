@@ -240,6 +240,7 @@
     "deleteNamed": "{{description}}を削除",
     "resultCountAnnouncement": "{{count}}件の取引を表示しています",
     "resultWithTotalsAnnouncement": "{{countText}}。{{totalsText}}",
+    "totalsLabel": "期間の合計",
     "totalsAnnouncement": "総支出は{{spent}}、純残高は{{net}}です。",
     "totalsAnnouncementSingle": "{{label}}は{{value}}です。",
     "totalsOverCapAnnouncement": "結果が多いため合計は未計算です。「合計を計算」ボタンを使用してください。",
