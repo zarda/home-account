@@ -20,6 +20,8 @@ import {
   tokenValue,
 } from '../../../core/services/testing';
 
+const saveFailed = (setting: string): string => `Couldn't save “${setting}” to your account.`;
+
 describe('AnalyticsSettingsComponent', () => {
   let fixture: ComponentFixture<AnalyticsSettingsComponent>;
   let component: AnalyticsSettingsComponent;
@@ -171,15 +173,17 @@ describe('AnalyticsSettingsComponent', () => {
     });
 
     it('should report a failed save and keep showing the stored value', async () => {
+      translate = catalogTranslator('en', { strict: true });
       mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('offline')));
 
       await press();
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('Share anonymous usage statistics'));
       expect(switchEl().getAttribute('aria-checked')).toBe('false');
     });
 
     it('puts the switch back on when the opt-out cannot be saved', async () => {
+      translate = catalogTranslator('en', { strict: true });
       currentUser.set(userWith({ enableUsageAnalytics: true }, 'premium'));
       mockAuthService.updateUserPreferences.and.callFake(() => Promise.reject(new Error('offline')));
 
@@ -189,7 +193,7 @@ describe('AnalyticsSettingsComponent', () => {
         enableUsageAnalytics: false,
       });
       expect(switchEl().getAttribute('aria-checked')).toBe('true');
-      expect(notifications.error).toHaveBeenCalledOnceWith('common.error');
+      expect(notifications.error).toHaveBeenCalledOnceWith(saveFailed('Share anonymous usage statistics'));
     });
 
     it('leaves the switch where the press put it when the save succeeds', async () => {

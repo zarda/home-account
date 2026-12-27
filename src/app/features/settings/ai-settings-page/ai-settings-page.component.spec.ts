@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, EnvironmentInjector, WritableSignal, createComponent, signal } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
+import { MatSelect, MatSelectChange } from '@angular/material/select';
+import { By } from '@angular/platform-browser';
 import { RouterTestingModule } from '@angular/router/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 
@@ -20,6 +22,7 @@ import {
   BUSY_CONTROL_TIMEOUT_MS,
   expectBusyControl,
   accessibleName,
+  afterTwoFrames,
   catalogTranslator,
   channels,
   computedAs,
@@ -52,6 +55,8 @@ import { PageArrivalService } from '../../../core/services/page-arrival.service'
   template: '<mat-card><mat-card-header><h3 mat-card-title>A plain card</h3></mat-card-header></mat-card>',
 })
 class PlainCardHostComponent {}
+
+const saveFailed = (setting: string): string => `Couldn't save “${setting}” to your account.`;
 
 describe('AiSettingsPageComponent', () => {
   let component: AiSettingsPageComponent;
@@ -98,15 +103,21 @@ describe('AiSettingsPageComponent', () => {
 
     offlineQueueServiceMock = jasmine.createSpyObj('OfflineQueueService', [
       'pendingCount',
+      'waitingCount',
+      'readingCount',
+      'failedCount',
       'closedForUpgrade',
       'isSyncing',
       'syncQueue',
       'clearAll',
     ]);
     offlineQueueServiceMock.pendingCount.and.returnValue(0);
+    offlineQueueServiceMock.waitingCount.and.returnValue(0);
+    offlineQueueServiceMock.readingCount.and.returnValue(0);
+    offlineQueueServiceMock.failedCount.and.returnValue(0);
     offlineQueueServiceMock.closedForUpgrade.and.returnValue(false);
     offlineQueueServiceMock.isSyncing.and.returnValue(false);
-    offlineQueueServiceMock.syncQueue.and.returnValue(Promise.resolve({ success: 0, failed: 0 }));
+    offlineQueueServiceMock.syncQueue.and.returnValue(Promise.resolve({ sent: 0, failed: 0, brokeOff: false }));
     offlineQueueServiceMock.clearAll.and.returnValue(Promise.resolve());
 
     cloudLLMProviderMock = jasmine.createSpyObj('CloudLLMProviderService', [
@@ -297,7 +308,7 @@ describe('AiSettingsPageComponent', () => {
     });
 
     it('dual-writes the level and the legacy boolean on change', async () => {
-      await component.onRagLevelChange('light');
+      await component.onRagLevelChange({ value: 'light' } as MatSelectChange);
 
       expect(component.ragInsightsLevel()).toBe('light');
       expect(authServiceMock.updateUserPreferences).toHaveBeenCalledWith(
@@ -305,14 +316,14 @@ describe('AiSettingsPageComponent', () => {
     });
 
     it('maps off to a disabled legacy boolean', async () => {
-      await component.onRagLevelChange('off');
+      await component.onRagLevelChange({ value: 'off' } as MatSelectChange);
 
       expect(authServiceMock.updateUserPreferences).toHaveBeenCalledWith(
         jasmine.objectContaining({ ragInsightsLevel: 'off', enableRagInsights: false }));
     });
 
     it('ignores unknown levels without saving', async () => {
-      await component.onRagLevelChange('bogus' as never);
+      await component.onRagLevelChange({ value: 'bogus' } as MatSelectChange);
 
       expect(authServiceMock.updateUserPreferences).not.toHaveBeenCalled();
       expect(component.ragInsightsLevel()).toBe('off');
@@ -442,26 +453,27 @@ describe('AiSettingsPageComponent', () => {
 
   describe('queue operations', () => {
     it('should sync queue', async () => {
-      await component.syncQueue();
+      offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 1, failed: 0, brokeOff: false });
+      await renderWithQueue(3, false).componentInstance.syncQueue();
       expect(offlineQueueServiceMock.syncQueue).toHaveBeenCalled();
-      expect(notifications.success).toHaveBeenCalledWith('aiPage.queueSynced');
+      expect(notifications.info).toHaveBeenCalledWith('aiPage.queueSent');
     });
 
     it('should clear queue', async () => {
-      await component.clearQueue();
+      await renderWithQueue(3, false).componentInstance.clearQueue();
       expect(offlineQueueServiceMock.clearAll).toHaveBeenCalled();
       expect(notifications.success).toHaveBeenCalledWith('aiPage.queueCleared');
     });
 
     it('should announce sync failures assertively with a translated message', async () => {
-      offlineQueueServiceMock.syncQueue.and.returnValue(Promise.reject(new Error('offline')));
-      await component.syncQueue();
+      offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 0, failed: 0, brokeOff: true });
+      await renderWithQueue(3, false).componentInstance.syncQueue();
       expect(notifications.error).toHaveBeenCalledWith('aiPage.queueSyncFailed');
     });
 
     it('should announce clear failures assertively with a translated message', async () => {
       offlineQueueServiceMock.clearAll.and.returnValue(Promise.reject(new Error('offline')));
-      await component.clearQueue();
+      await renderWithQueue(3, false).componentInstance.clearQueue();
       expect(notifications.error).toHaveBeenCalledWith('aiPage.queueClearFailed');
     });
 
@@ -472,10 +484,17 @@ describe('AiSettingsPageComponent', () => {
      */
     function renderWithQueue(pendingCount: number, closedForUpgrade: boolean): ComponentFixture<AiSettingsPageComponent> {
       offlineQueueServiceMock.pendingCount.and.returnValue(pendingCount);
+      offlineQueueServiceMock.waitingCount.and.returnValue(pendingCount);
       offlineQueueServiceMock.closedForUpgrade.and.returnValue(closedForUpgrade);
       const localFixture = TestBed.createComponent(AiSettingsPageComponent);
       localFixture.detectChanges();
       return localFixture;
+    }
+
+    function expectNoNotice(): void {
+      expect(notifications.success).not.toHaveBeenCalled();
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(notifications.error).not.toHaveBeenCalled();
     }
 
     function findSyncButton(localFixture: ComponentFixture<AiSettingsPageComponent>): HTMLButtonElement {
@@ -496,13 +515,13 @@ describe('AiSettingsPageComponent', () => {
       const localFixture = renderWithQueue(3, true);
       const note: HTMLElement | null = localFixture.nativeElement.querySelector('.queue-note');
       expect(note?.textContent).toContain('aiPage.queueClosedReload');
-      expect(findSyncButton(localFixture).disabled).toBeTrue();
+      expect(findSyncButton(localFixture).getAttribute('aria-disabled')).toBe('true');
     });
 
     it('shows no note and leaves Sync enabled while the queue is open', () => {
       const localFixture = renderWithQueue(3, false);
       expect(localFixture.nativeElement.querySelector('.queue-note')).toBeNull();
-      expect(findSyncButton(localFixture).disabled).toBeFalse();
+      expect(findSyncButton(localFixture).getAttribute('aria-disabled')).not.toBe('true');
     });
 
     it('leaves Sync enabled while a key save is still in flight', async () => {
@@ -516,9 +535,9 @@ describe('AiSettingsPageComponent', () => {
 
         expect(strategyServiceMock.applyProviderKey).toHaveBeenCalledWith('gemini', undefined);
         f.detectChanges();
-        expect(findSyncButton(f).disabled)
+        expect(findSyncButton(f).getAttribute('aria-disabled'))
           .withContext('Sync, read after detectChanges: a zone-mode fixture detects nothing by itself, and the template from before the save would pass')
-          .toBeFalse();
+          .not.toBe('true');
       } finally {
         release();
       }
@@ -527,24 +546,25 @@ describe('AiSettingsPageComponent', () => {
     it('disables Sync while a sync is already running', () => {
       offlineQueueServiceMock.isSyncing.and.returnValue(true);
       const localFixture = renderWithQueue(3, false);
-      expect(findSyncButton(localFixture).disabled).toBeTrue();
+      expect(findSyncButton(localFixture).getAttribute('aria-disabled')).toBe('true');
     });
 
     it('does not report a sync it did not run while one is already running', async () => {
       const syncing = signal(true);
       offlineQueueServiceMock.isSyncing.and.callFake(syncing);
+      offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0, brokeOff: false });
       const page = renderWithQueue(3, false).componentInstance;
 
       await page.syncQueue();
 
       expect(offlineQueueServiceMock.syncQueue).not.toHaveBeenCalled();
-      expect(notifications.success).not.toHaveBeenCalled();
+      expectNoNotice();
 
       syncing.set(false);
       await page.syncQueue();
 
       expect(offlineQueueServiceMock.syncQueue).toHaveBeenCalledTimes(1);
-      expect(notifications.success).toHaveBeenCalledOnceWith('aiPage.queueSynced');
+      expect(notifications.info).toHaveBeenCalledOnceWith('aiPage.queueSent');
     });
 
     describe('as the Auto-sync switch is turned', () => {
@@ -563,13 +583,14 @@ describe('AiSettingsPageComponent', () => {
       }
 
       it('drains the waiting receipts once when it is turned on online, and says so', async () => {
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0, brokeOff: false });
         const localFixture = renderSwitchedOff(3);
 
         await pressSwitch(localFixture);
 
         expect(strategyServiceMock.updatePreferences).toHaveBeenCalledOnceWith({ autoSync: true });
         expect(offlineQueueServiceMock.syncQueue).toHaveBeenCalledTimes(1);
-        expect(notifications.success).toHaveBeenCalledOnceWith('aiPage.queueSynced');
+        expect(notifications.info).toHaveBeenCalledOnceWith('aiPage.queueSent');
       });
 
       const holds: [string, () => ComponentFixture<AiSettingsPageComponent>][] = [
@@ -592,7 +613,7 @@ describe('AiSettingsPageComponent', () => {
 
           expect(strategyServiceMock.updatePreferences).toHaveBeenCalledOnceWith({ autoSync: true });
           expect(offlineQueueServiceMock.syncQueue).not.toHaveBeenCalled();
-          expect(notifications.success).not.toHaveBeenCalled();
+          expectNoNotice();
         });
       }
 
@@ -606,26 +627,202 @@ describe('AiSettingsPageComponent', () => {
       });
 
       it('leaves Sync Now working while it is off', async () => {
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0, brokeOff: false });
         const localFixture = renderSwitchedOff(3);
         const sync = findSyncButton(localFixture);
-        expect(sync.disabled).toBeFalse();
+        expect(sync.getAttribute('aria-disabled')).not.toBe('true');
 
         sync.click();
         await localFixture.whenStable();
 
         expect(offlineQueueServiceMock.syncQueue).toHaveBeenCalledTimes(1);
-        expect(notifications.success).toHaveBeenCalledOnceWith('aiPage.queueSynced');
+        expect(notifications.info).toHaveBeenCalledOnceWith('aiPage.queueSent');
+      });
+    });
+
+    describe('saying what a sync sent', () => {
+      beforeEach(() => {
+        spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator('en', { strict: true }));
+      });
+
+      const outOfTries = "2 queued receipts couldn't be imported after 3 tries. Scan them again.";
+
+      const counts: [number, string][] = [
+        [1, 'Reading 1 queued receipt.'],
+        [3, 'Reading 3 queued receipts.'],
+      ];
+      for (const [sent, words] of counts) {
+        it(`says how many receipts were sent: ${words}`, async () => {
+          offlineQueueServiceMock.syncQueue.and.resolveTo({ sent, failed: 0, brokeOff: false });
+
+          await renderWithQueue(3, false).componentInstance.syncQueue();
+
+          expect(notifications.info).toHaveBeenCalledOnceWith(words);
+          expect(notifications.success).not.toHaveBeenCalled();
+          expect(notifications.error).not.toHaveBeenCalled();
+        });
+      }
+
+      it('raises no notice of any kind when nothing was sent and nothing is out of tries', async () => {
+        await renderWithQueue(3, false).componentInstance.syncQueue();
+
+        expect(offlineQueueServiceMock.syncQueue).toHaveBeenCalledTimes(1);
+        expectNoNotice();
+      });
+
+      it('says the out-of-tries sentences alone as an error, timed for both', async () => {
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 0, failed: 2, brokeOff: false });
+
+        await renderWithQueue(3, false).componentInstance.syncQueue();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith(outOfTries, { durationMs: 7000 });
+        expect(notifications.info).not.toHaveBeenCalled();
+      });
+
+      it('joins both in one error notice timed for its three sentences', async () => {
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 2, brokeOff: false });
+
+        await renderWithQueue(3, false).componentInstance.syncQueue();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith(
+          `Reading 3 queued receipts. ${outOfTries}`, { durationMs: 9000 },
+        );
+        expect(notifications.info).not.toHaveBeenCalled();
+      });
+
+      it('says a sync that broke off with nothing sent failed, alone, as an error', async () => {
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 0, failed: 0, brokeOff: true });
+
+        await renderWithQueue(3, false).componentInstance.syncQueue();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith('Failed to sync queue.');
+        expect(notifications.info).not.toHaveBeenCalled();
+      });
+
+      it('says what a sync sent before it broke off, then that it failed, in one error notice', async () => {
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0, brokeOff: true });
+
+        await renderWithQueue(3, false).componentInstance.syncQueue();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith(
+          'Reading 3 queued receipts. Failed to sync queue.', { durationMs: 7000 },
+        );
+        expect(notifications.info).not.toHaveBeenCalled();
+      });
+
+      it('says sent, out of tries and failed in that order, timed for all their sentences', async () => {
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 2, brokeOff: true });
+
+        await renderWithQueue(3, false).componentInstance.syncQueue();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith(
+          `Reading 3 queued receipts. ${outOfTries} Failed to sync queue.`, { durationMs: 11000 },
+        );
+        expect(notifications.info).not.toHaveBeenCalled();
+      });
+
+      it('raises no failure sentence for a sync that ran clean', async () => {
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0, brokeOff: false });
+
+        await renderWithQueue(3, false).componentInstance.syncQueue();
+
+        expect(notifications.info).toHaveBeenCalledOnceWith('Reading 3 queued receipts.');
+        expect(notifications.error).not.toHaveBeenCalled();
+      });
+
+      it('says the sync failed when turning Auto-sync on over a queue whose sync breaks off', async () => {
+        strategyServiceMock.preferences.and.returnValue({ autoSync: false });
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 0, failed: 0, brokeOff: true });
+        const localFixture = renderWithQueue(3, false);
+
+        localFixture.componentInstance.onAutoSyncChange(true);
+        await localFixture.whenStable();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith('Failed to sync queue.');
+      });
+
+      it('says what it sent when turning Auto-sync on over a waiting queue', async () => {
+        strategyServiceMock.preferences.and.returnValue({ autoSync: false });
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0, brokeOff: false });
+        const localFixture = renderWithQueue(3, false);
+
+        localFixture.componentInstance.onAutoSyncChange(true);
+        await localFixture.whenStable();
+
+        expect(notifications.info).toHaveBeenCalledOnceWith('Reading 3 queued receipts.');
+      });
+    });
+
+    describe('the card\'s counts', () => {
+      interface QueueCounts {
+        waiting?: number;
+        reading?: number;
+        failed?: number;
+      }
+
+      /** A fresh page over a queue standing at `counts`, `pendingCount` being waiting and failed. */
+      function renderCounts({ waiting = 0, reading = 0, failed = 0 }: QueueCounts): ComponentFixture<AiSettingsPageComponent> {
+        offlineQueueServiceMock.pendingCount.and.returnValue(waiting + failed);
+        offlineQueueServiceMock.waitingCount.and.returnValue(waiting);
+        offlineQueueServiceMock.readingCount.and.returnValue(reading);
+        offlineQueueServiceMock.failedCount.and.returnValue(failed);
+        const localFixture = TestBed.createComponent(AiSettingsPageComponent);
+        localFixture.detectChanges();
+        return localFixture;
+      }
+
+      function queueWords(localFixture: ComponentFixture<AiSettingsPageComponent>): { figure: string; lines: string[] } {
+        const page = localFixture.nativeElement as HTMLElement;
+        return {
+          figure: page.querySelector('.queue-count')!.textContent!.trim(),
+          lines: Array.from(page.querySelectorAll('.queue-state'), line => line.textContent!.trim()),
+        };
+      }
+
+      const words = {
+        en: { reading: '2 being read', failed: "1 couldn't be imported" },
+        ja: { reading: '2件を読み取り中', failed: '1件は取り込めませんでした' },
+        tc: { reading: '2 張讀取中', failed: '1 張無法匯入' },
+      } as const;
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`counts what waits in the figure, and draws being read and couldn't be imported only while there are any, in ${locale}`, () => {
+          const translation = TestBed.inject(TranslationService);
+          spyOn(translation, 't').and.callFake(catalogTranslator(locale, { strict: true }));
+          translation.currentLocale.set(locale);
+          const { reading, failed } = words[locale];
+
+          expect(queueWords(renderCounts({ waiting: 3 }))).toEqual({ figure: '3', lines: [] });
+          expect(queueWords(renderCounts({ waiting: 3, reading: 2 }))).toEqual({ figure: '3', lines: [reading] });
+          expect(queueWords(renderCounts({ failed: 1 }))).toEqual({ figure: '0', lines: [failed] });
+          expect(queueWords(renderCounts({ waiting: 3, reading: 2, failed: 1 })))
+            .toEqual({ figure: '3', lines: [reading, failed] });
+        });
+      }
+
+      it('leaves Sync Now enabled with only failed entries (pin)', () => {
+        expect(findSyncButton(renderCounts({ failed: 1 })).getAttribute('aria-disabled')).not.toBe('true');
+      });
+
+      it('leaves Clear Queue enabled with only a receipt being read, so a read that hangs has a way out', () => {
+        const localFixture = renderCounts({ reading: 1 });
+        expect(findClearButton(localFixture).getAttribute('aria-disabled')).not.toBe('true');
+        expect(findSyncButton(localFixture).getAttribute('aria-disabled')).toBe('true');
+      });
+
+      it('disables Clear Queue over an empty queue', () => {
+        expect(findClearButton(renderCounts({})).getAttribute('aria-disabled')).toBe('true');
       });
     });
 
     it('disables Clear when the queue closed for an upgrade', () => {
       const localFixture = renderWithQueue(3, true);
-      expect(findClearButton(localFixture).disabled).toBeTrue();
+      expect(findClearButton(localFixture).getAttribute('aria-disabled')).toBe('true');
     });
 
     it('leaves Clear enabled while the queue is open', () => {
       const localFixture = renderWithQueue(3, false);
-      expect(findClearButton(localFixture).disabled).toBeFalse();
+      expect(findClearButton(localFixture).getAttribute('aria-disabled')).not.toBe('true');
     });
 
     it('does not report a queue it cannot reach as cleared', async () => {
@@ -635,6 +832,91 @@ describe('AiSettingsPageComponent', () => {
 
       expect(offlineQueueServiceMock.clearAll).not.toHaveBeenCalled();
       expect(notifications.success).not.toHaveBeenCalled();
+    });
+
+    describe('a press that holds its own button', () => {
+      /** A page over a queue whose waiting receipts the returned signal counts, so a press can empty it. */
+      function renderWaiting(count: number): {
+        localFixture: ComponentFixture<AiSettingsPageComponent>;
+        waiting: WritableSignal<number>;
+      } {
+        const waiting = signal(count);
+        offlineQueueServiceMock.pendingCount.and.callFake(waiting);
+        offlineQueueServiceMock.waitingCount.and.callFake(waiting);
+        const localFixture = TestBed.createComponent(AiSettingsPageComponent);
+        localFixture.detectChanges();
+        return { localFixture, waiting };
+      }
+
+      /** Presses `button` and waits for a rendered frame, since Chrome takes focus off a disabled button only as it renders. */
+      async function press(
+        localFixture: ComponentFixture<AiSettingsPageComponent>,
+        button: HTMLButtonElement,
+      ): Promise<void> {
+        button.click();
+        await localFixture.whenStable();
+        localFixture.detectChanges();
+        await afterTwoFrames();
+      }
+
+      function expectHeld(button: HTMLButtonElement): void {
+        expect(button.getAttribute('aria-disabled')).withContext('aria-disabled').toBe('true');
+        expect(button.hasAttribute('disabled')).withContext('the native attribute').toBeFalse();
+      }
+
+      it('keeps focus on Sync Now when the sync leaves nothing waiting', async () => {
+        const { localFixture, waiting } = renderWaiting(3);
+        offlineQueueServiceMock.syncQueue.and.callFake(async () => {
+          waiting.set(0);
+          return { sent: 3, failed: 0, brokeOff: false };
+        });
+        const sync = findSyncButton(localFixture);
+        sync.focus();
+        expect(document.activeElement).withContext('before the press').toBe(sync);
+
+        await press(localFixture, sync);
+
+        expect(offlineQueueServiceMock.syncQueue).toHaveBeenCalledTimes(1);
+        expectHeld(sync);
+        expect(document.activeElement).withContext('after the press').toBe(sync);
+      });
+
+      it('keeps focus on Clear Queue when the clear leaves nothing queued', async () => {
+        const { localFixture, waiting } = renderWaiting(3);
+        offlineQueueServiceMock.clearAll.and.callFake(async () => waiting.set(0));
+        const clear = findClearButton(localFixture);
+        clear.focus();
+        expect(document.activeElement).withContext('before the press').toBe(clear);
+
+        await press(localFixture, clear);
+
+        expect(offlineQueueServiceMock.clearAll).toHaveBeenCalledTimes(1);
+        expectHeld(clear);
+        expect(document.activeElement).withContext('after the press').toBe(clear);
+      });
+
+      it('asks the queue for no sync and says nothing when a held Sync Now is pressed', async () => {
+        const { localFixture } = renderWaiting(0);
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0, brokeOff: false });
+        const sync = findSyncButton(localFixture);
+        expectHeld(sync);
+
+        await press(localFixture, sync);
+
+        expect(offlineQueueServiceMock.syncQueue).not.toHaveBeenCalled();
+        expectNoNotice();
+      });
+
+      it('clears nothing and says nothing when a held Clear Queue is pressed', async () => {
+        const { localFixture } = renderWaiting(0);
+        const clear = findClearButton(localFixture);
+        expectHeld(clear);
+
+        await press(localFixture, clear);
+
+        expect(offlineQueueServiceMock.clearAll).not.toHaveBeenCalled();
+        expectNoNotice();
+      });
     });
   });
 
@@ -1582,6 +1864,187 @@ describe('AiSettingsPageComponent', () => {
 
             expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
           });
+
+          /** Holds every write open until the case lands or refuses it, in the order they were asked. */
+          function holdWrites(): { land: () => void; refuse: () => void }[] {
+            const answers: { land: () => void; refuse: () => void }[] = [];
+            strategyServiceMock.applyProviderKey.and.callFake((_, apiKey) => new Promise<void>((resolve, reject) => {
+              answers.push({
+                land: () => {
+                  const next = { ...providerKeysStored() };
+                  if (apiKey) next[provider] = apiKey;
+                  else delete next[provider];
+                  providerKeysStored.set(next);
+                  resolve();
+                },
+                refuse: () => reject(new Error('permission-denied')),
+              });
+            }));
+            return answers;
+          }
+
+          it('says one save once over three writes, the second refused, the first landing before the third is asked', async () => {
+            const answers = holdWrites();
+            spyOn(console, 'error');
+            field().set('new-key');
+
+            const first = blur();
+            const second = blur();
+            answers[1].refuse();
+            await second;
+            answers[0].land();
+            await first;
+            const third = blur();
+            answers[2].land();
+            await third;
+
+            expect(notifications.error).toHaveBeenCalledTimes(1);
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
+          it('says one save once over three writes, the second refused, the first landing after the third is asked', async () => {
+            const answers = holdWrites();
+            spyOn(console, 'error');
+            field().set('new-key');
+
+            const first = blur();
+            const second = blur();
+            answers[1].refuse();
+            await second;
+            const third = blur();
+            answers[0].land();
+            await first;
+            answers[2].land();
+            await third;
+
+            expect(notifications.error).toHaveBeenCalledTimes(1);
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
+          it('says one save once over three writes, the second refused, the third landing before the first', async () => {
+            const answers = holdWrites();
+            spyOn(console, 'error');
+            field().set('new-key');
+
+            const first = blur();
+            const second = blur();
+            answers[1].refuse();
+            await second;
+            const third = blur();
+            answers[2].land();
+            await third;
+            answers[0].land();
+            await first;
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
+          it('says one save once when the same new value is written twice and the second lands first', async () => {
+            const answers = holdWrites();
+            field().set('new-key');
+
+            const first = blur();
+            const second = blur();
+            answers[1].land();
+            await second;
+            answers[0].land();
+            await first;
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
+          it('says one save once when a value reverted to the stored one lands before the write it reverts', async () => {
+            const answers = holdWrites();
+            providerKeysStored.set({ [provider]: 'stored-key' });
+            field().set('new-key');
+            const first = blur();
+            field().set('stored-key');
+            const second = blur();
+
+            answers[1].land();
+            await second;
+            answers[0].land();
+            await first;
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
+          it('forgets what an overlap left once no write is out, so a key changed elsewhere and saved over says so', async () => {
+            const answers = holdWrites();
+            field().set('new-key');
+            const first = blur();
+            const second = blur();
+            answers[0].land();
+            answers[1].land();
+            await Promise.all([first, second]);
+            notifications.success.calls.reset();
+
+            const unchanged = blur();
+            answers[2].land();
+            await unchanged;
+
+            expect(notifications.success).not.toHaveBeenCalled();
+
+            providerKeysStored.set({ [provider]: 'written-elsewhere' });
+            const changed = blur();
+            answers[3].land();
+            await changed;
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
+          it('compares one account\'s save with nothing another account\'s write left, though that write\'s overlap is still open', async () => {
+            signedInAs('user-a');
+            const answers = holdWrites();
+            field().set('shared-key');
+            const first = blur();
+            field().set('another-key');
+            void blur();
+            answers[0].land();
+            await first;
+            notifications.success.calls.reset();
+
+            signedInAs('user-b');
+            providerKeysStored.set({});
+            field().set('shared-key');
+            const theirs = blur();
+            answers[2].land();
+            await theirs;
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
+          it('raises no error for a save refused after the account has changed', async () => {
+            signedInAs('user-a');
+            const answers = holdWrites();
+            spyOn(console, 'error');
+            field().set('new-key');
+
+            const saved = blur();
+            signedInAs('user-b');
+            answers[0].refuse();
+            await saved;
+
+            expect(notifications.error).not.toHaveBeenCalled();
+            expect(notifications.success).not.toHaveBeenCalled();
+          });
+
+          it('leaves the field as the next account has it when a clear is refused after the account has changed', async () => {
+            signedInAs('user-a');
+            const answers = holdWrites();
+            spyOn(console, 'error');
+            providerKeysStored.set({ [provider]: 'stored-key' });
+            field().set('stored-key');
+
+            clear();
+            signedInAs('user-b');
+            providerKeysStored.set({ [provider]: 'the-next-accounts-key' });
+            answers[0].refuse();
+            await settle();
+
+            expect(field()()).toBe('');
+            expect(notifications.error).not.toHaveBeenCalled();
+          });
         });
       }
 
@@ -1670,7 +2133,7 @@ describe('AiSettingsPageComponent', () => {
     it('saves the chosen translation provider', async () => {
       component.llmProviderPreferences.translation = 'claude';
 
-      await component.onProviderPreferenceChange();
+      await component.onProviderPreferenceChange('translation', { value: 'claude' } as MatSelectChange);
 
       expect(authServiceMock.updateUserPreferences).toHaveBeenCalledWith({
         llmProviderPreferences: jasmine.objectContaining({ translation: 'claude' }),
@@ -2215,11 +2678,12 @@ describe('AiSettingsPageComponent', () => {
 
   describe('saving a preference', () => {
     it('surfaces a rejected preference write rather than failing silently', async () => {
+      spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator('en', { strict: true }));
       authServiceMock.updateUserPreferences.and.rejectWith(new Error('offline'));
 
-      await component.onProviderPreferenceChange();
+      await component.onProviderPreferenceChange('translation', { value: 'claude', source: {} } as MatSelectChange);
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('Note Translation'));
     });
   });
 
@@ -2484,5 +2948,160 @@ describe('AiSettingsPageComponent', () => {
         expect(document.activeElement).withContext(key).not.toBe(headingOf(opened, key));
       }
     });
+  });
+
+  describe('a failed save, in the words of the select that was changed', () => {
+    const SELECTS = [
+      'Receipt Scanning',
+      'Categorization',
+      'Insights & Summaries',
+      'Smart Search',
+      'Note Translation',
+      'Detail level',
+    ];
+
+    for (const label of SELECTS) {
+      it(`names ${label}`, async () => {
+        spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator('en', { strict: true }));
+        cloudLLMProviderMock.isProviderAvailable.and.returnValue(true);
+        authServiceMock.updateUserPreferences.and.rejectWith(new Error('offline'));
+        const page = TestBed.createComponent(AiSettingsPageComponent);
+        page.detectChanges();
+        const field = page.debugElement
+          .queryAll(By.css('mat-form-field'))
+          .find(candidate => candidate.nativeElement.querySelector('mat-label')?.textContent?.trim() === label);
+        expect(field).withContext(`a field labelled ${label}`).toBeDefined();
+        const select = field!.query(By.directive(MatSelect)).componentInstance as MatSelect;
+
+        select.selectionChange.emit(new MatSelectChange(select, label === 'Detail level' ? 'light' : 'claude'));
+        await page.whenStable();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith(saveFailed(label));
+      });
+    }
+  });
+
+  describe('a refused save, on the select itself', () => {
+    const MOMENTS = [
+      ['before the page has drawn the pick', false],
+      ['once the page has drawn the pick', true],
+    ] as const;
+    const PROVIDER_LABELS = [
+      'settings.receiptScanningProvider',
+      'settings.categorizationProvider',
+      'settings.insightsProvider',
+      'settings.searchProvider',
+      'settings.translationProvider',
+    ];
+
+    let page: ComponentFixture<AiSettingsPageComponent>;
+    let preferences: Record<string, unknown>;
+
+    const select = (label: string): MatSelect =>
+      page.debugElement
+        .queryAll(By.css('mat-form-field'))
+        .find(field => field.nativeElement.querySelector('mat-label')?.textContent?.trim() === label)!
+        .query(By.directive(MatSelect)).componentInstance as MatSelect;
+    const pick = (label: string, value: string): void =>
+      select(label).options.find(option => option.value === value)!._selectViaInteraction();
+
+    function accountHolds(patch: Record<string, unknown>): void {
+      preferences = { ...preferences, ...patch };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a partial user: the page reads only its preferences
+      authServiceMock.currentUser.and.returnValue({ preferences } as any);
+    }
+
+    /** The next save waits; one that lands is merged into the account as AuthService merges it, the patch's own objects with it. */
+    function holdSave(): { land: () => void; refuse: () => void } {
+      let land: () => void = () => undefined;
+      let refuse: () => void = () => undefined;
+      authServiceMock.updateUserPreferences.and.callFake(patch => new Promise<void>((resolve, reject) => {
+        land = () => {
+          accountHolds(patch as Record<string, unknown>);
+          resolve();
+        };
+        refuse = () => reject(new Error('offline'));
+      }));
+      return { land: () => land(), refuse: () => refuse() };
+    }
+
+    async function settle(): Promise<void> {
+      await new Promise(resolve => setTimeout(resolve));
+      page.detectChanges();
+      await page.whenStable();
+    }
+
+    beforeEach(async () => {
+      preferences = {};
+      accountHolds({
+        ragInsightsLevel: 'standard',
+        llmProviderPreferences: { ...DEFAULT_LLM_PROVIDER_PREFERENCES, translation: 'openai' },
+      });
+      cloudLLMProviderMock.isProviderAvailable.and.returnValue(true);
+      page = TestBed.createComponent(AiSettingsPageComponent);
+      page.detectChanges();
+      await settle();
+    });
+
+    for (const [moment, drawn] of MOMENTS) {
+      it(`puts only the provider select that changed back to the account's when the refusal arrives ${moment}`, async () => {
+        const first = holdSave();
+        pick('settings.categorizationProvider', 'openrouter');
+        first.land();
+        await settle();
+        const others = PROVIDER_LABELS.slice(0, 4).map(label => select(label).value);
+        const save = holdSave();
+        const stored = drawn ? 'openrouter' : 'openai';
+
+        pick('settings.translationProvider', 'claude');
+        if (drawn) {
+          await settle();
+          accountHolds({
+            llmProviderPreferences: {
+              ...(preferences['llmProviderPreferences'] as object), translation: stored,
+            },
+          });
+        }
+        save.refuse();
+        await settle();
+
+        const translation = select('settings.translationProvider');
+        expect(translation.value).withContext("the select's value").toBe(stored);
+        expect(translation.triggerValue)
+          .withContext('the words it shows')
+          .toContain(component.providerName(stored));
+        expect(PROVIDER_LABELS.slice(0, 4).map(label => select(label).value))
+          .withContext('the other four')
+          .toEqual(others);
+
+        holdSave();
+        pick('settings.searchProvider', 'claude');
+        expect(authServiceMock.updateUserPreferences.calls.mostRecent().args[0]).toEqual({
+          llmProviderPreferences: jasmine.objectContaining({
+            translation: stored, search: 'claude', categorization: 'openrouter',
+          }),
+        });
+      });
+
+      it(`puts the insights detail and its hint back to the account's when the refusal arrives ${moment}`, async () => {
+        const save = holdSave();
+        const stored = drawn ? 'light' : 'standard';
+
+        pick('aiPage.ragLevelLabel', 'deep');
+        if (drawn) {
+          await settle();
+          accountHolds({ ragInsightsLevel: stored });
+        }
+        save.refuse();
+        await settle();
+
+        const level = select('aiPage.ragLevelLabel');
+        expect(level.value).withContext("the select's value").toBe(stored);
+        expect(level.triggerValue).withContext('the words it shows').toBe(`aiPage.ragLevel_${stored}`);
+        expect(page.componentInstance.ragInsightsLevel()).toBe(stored);
+        expect((page.nativeElement as HTMLElement).querySelector('.rag-level-hint')?.textContent?.trim())
+          .toBe(`aiPage.ragLevelDescription_${stored}`);
+      });
+    }
   });
 });

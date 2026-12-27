@@ -221,7 +221,11 @@ the account has news for ([one-shot-reads.md](one-shot-reads.md)). So:
 key of the week it announces, fixed when it is booked. The dashboard takes
 `?recap` off the URL as it reads it, waits for the recap's load (the same
 single-flight load the card makes), and focuses the card's region when the
-card shows that week. A link to another week, or to a week the card does not
+card shows that week and the reader has not moved focus since the link was
+followed. It takes focus only from the page itself or from where it stood on
+the dashboard as the link was followed, the page's heading when it stood on
+nothing there; focus the reader has put anywhere else stays
+([ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)). A link to another week, or to a week the card does not
 show, is only taken off the URL. The region carries `tabindex="-1"` so it can
 take that focus ([dashboard.md](dashboard.md#links-from-a-notification-bill-and-recap),
 [reminders.md](reminders.md#where-a-tap-lands)).

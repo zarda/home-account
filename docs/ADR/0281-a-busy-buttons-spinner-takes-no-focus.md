@@ -234,6 +234,11 @@ light, 6.48 to 1, and `rgb(8, 33, 138)` on `rgb(186, 195, 255)` in dark,
   of most pages and cards, and would change what is read on each; no screen
   reader was at hand to hear the difference. The two cases pin the name as
   it reads, and the line goes to a follow-up issue.
+  *Closed by
+  [0295](0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md):
+  a spinner told that it stands in a control hides its arc, and the drawn
+  words name the control once. A spinner outside a control is named as it
+  was.*
 - **The gate does not read a spinner another component stamps** inside a
   control. The shared spinner is one, held by its own case.
 - **The gate does not read `mat-progress-bar`.** Material gives it the same

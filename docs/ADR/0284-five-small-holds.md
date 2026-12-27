@@ -80,6 +80,10 @@ was announced, and the region then says something about another
 transaction. A sighted reader sees the filters go and the form open, and is
 told in no words why. The other choice, a notice that waits for the
 *Undo* to end, would say it up to two minutes late.
+*Extended by
+[0298](0298-three-small-holds.md):
+a *View* whose read fails has the second voice too, announced as an error is,
+where this record's other sentences are polite.*
 
 **A row that waits on its own *Undo* counts as gone.** *View* on it used to
 open its form over a row being deleted. The page's hidden set is asked for
@@ -307,6 +311,11 @@ under a waiting *Undo* and the goal form's header were not read again.
   last look. Narrow, and as it was.
 - **A read that fails still raises an error notice**, which ends a waiting
   delete (0203). Only a page that was left is spared it.
+  *Closed by
+  [0298](0298-three-small-holds.md):
+  while an *Undo* waits the failure is said to the live region alone, and the
+  delete can still be undone. With none waiting it is an error notice in words
+  of its own.*
 - **A dropped date leaves a band under a one-line name**, since it clears
   the buttons and not the name: about 9px at text size 1.3, and by
   estimate about 16px at 1.

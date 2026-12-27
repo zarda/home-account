@@ -61,7 +61,9 @@ export class WeeklyRecapSettingsComponent {
       await this.authService.updateUserPreferences({ enableWeeklyRecap: enabled });
       return true;
     } catch {
-      this.notifications.error(this.translation.t('common.error'));
+      this.notifications.error(
+        this.translation.t('settings.saveFailed', { setting: this.translation.t('settings.weeklyRecapEnable') })
+      );
       this.revert(event);
       return false;
     }

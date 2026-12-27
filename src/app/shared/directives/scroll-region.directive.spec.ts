@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FocusMonitor } from '@angular/cdk/a11y';
+import { By } from '@angular/platform-browser';
 
 import { ScrollRegionDirective } from './scroll-region.directive';
 import {
@@ -289,6 +290,23 @@ describe('ScrollRegionDirective', () => {
     probe.titleId.set('probe-title');
     fixture.detectChanges();
     expect(given(host)).withContext('a host that fits, given an id').toEqual(NOTHING);
+  });
+
+  it('measures at once when asked to: a host come to overflow is given the three at once, and one come to fit has them taken, with no report waited for', () => {
+    const host = render(100, [40, 40]);
+    const directive = fixture.debugElement.query(By.directive(ScrollRegionDirective)).injector.get(ScrollRegionDirective);
+
+    probe.blocks.set([40, 40, 40]);
+    fixture.detectChanges();
+    expect(given(host)).withContext('grown, before any report').toEqual(NOTHING);
+    directive.remeasure();
+    expect(given(host)).withContext('grown, asked to measure').toEqual(A_REGION);
+
+    probe.blocks.set([40, 40]);
+    fixture.detectChanges();
+    expect(given(host)).withContext('shrunk, before any report').toEqual(A_REGION);
+    directive.remeasure();
+    expect(given(host)).withContext('shrunk, asked to measure').toEqual(NOTHING);
   });
 
   it('stops watching sizes and nodes, and listening for keys and for focus leaving, when it is destroyed', () => {

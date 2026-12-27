@@ -36,3 +36,4 @@ export * from './pattern-pixels';
 export * from './dialog-actions';
 export * from './button-glyph';
 export * from './component-sheet';
+export * from './spinner-while-out';

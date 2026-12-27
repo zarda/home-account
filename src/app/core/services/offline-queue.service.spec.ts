@@ -212,12 +212,12 @@ describe('OfflineQueueService', () => {
     it('does nothing while offline', async () => {
       pwa.isOnline.and.returnValue(false);
       const result = await service.syncQueue();
-      expect(result).toEqual({ success: 0, failed: 0 });
+      expect(result).toEqual({ sent: 0, failed: 0, brokeOff: false });
     });
 
     it('reports completion with no pending items', async () => {
       const result = await service.syncQueue();
-      expect(result).toEqual({ success: 0, failed: 0 });
+      expect(result).toEqual({ sent: 0, failed: 0, brokeOff: false });
       expect(service.lastSyncTime()).not.toBeNull();
     });
 
@@ -231,7 +231,7 @@ describe('OfflineQueueService', () => {
       const result = await service.syncQueue();
 
       window.removeEventListener('process-queued-image', imageListener);
-      expect(result.success).toBe(2);
+      expect(result.sent).toBe(2);
       expect(imageEvents.length).toBe(2);
       expect(service.isSyncing()).toBeFalse();
     });
@@ -314,6 +314,139 @@ describe('OfflineQueueService', () => {
       for (let i = 0; i < 3; i++) await service.updateImageStatus(id, 'failed', 'e');
       const result = await service.syncQueue();
       expect(result.failed).toBeGreaterThanOrEqual(1);
+    });
+
+    it('answers sent for each receipt handed over and failed for each already out of tries', async () => {
+      await service.queueImage(imageFile('a.jpg'));
+      await service.queueImage(imageFile('b.jpg'));
+      const spent = await service.queueImage(imageFile('c.jpg'));
+      for (let i = 0; i < 3; i++) await service.updateImageStatus(spent, 'failed', 'e');
+
+      expect(await service.syncQueue()).toEqual({ sent: 2, failed: 1, brokeOff: false });
+    });
+
+    it('hands receipts over only after its last queue write, so no receipt answers before the sync does', async () => {
+      await service.queueImage(imageFile('a.jpg'));
+      await service.queueImage(imageFile('b.jpg'));
+      const order: string[] = [];
+      const put = IDBObjectStore.prototype.put;
+      spyOn(IDBObjectStore.prototype, 'put').and.callFake(function (this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
+        order.push('write');
+        return put.call(this, value, key);
+      });
+      const listener = () => order.push('hand-over');
+      window.addEventListener('process-queued-image', listener);
+      try {
+        await service.syncQueue();
+      } finally {
+        window.removeEventListener('process-queued-image', listener);
+      }
+
+      expect(order.filter(step => step === 'write').length).toBeGreaterThan(0);
+      expect(order.slice(-2)).toEqual(['hand-over', 'hand-over']);
+      expect(order.slice(0, -2)).not.toContain('hand-over');
+    });
+
+    it('still hands over the receipts it had marked when a later one cannot be written', async () => {
+      await service.queueImage(imageFile('a.jpg'));
+      await service.queueImage(imageFile('b.jpg'));
+      spyOn(console, 'error');
+      const update = service.updateImageStatus.bind(service);
+      const marked: string[] = [];
+      spyOn(service, 'updateImageStatus').and.callFake((id, status, error) => {
+        if (marked.length > 0) return Promise.reject(new Error('refused'));
+        marked.push(id);
+        return update(id, status, error);
+      });
+      const handed: string[] = [];
+      const listener = (e: Event) => handed.push((e as CustomEvent<{ id: string }>).detail.id);
+      window.addEventListener('process-queued-image', listener);
+      try {
+        expect(await service.syncQueue()).toEqual({ sent: 1, failed: 0, brokeOff: true });
+      } finally {
+        window.removeEventListener('process-queued-image', listener);
+      }
+
+      expect(handed).toEqual(marked);
+    });
+
+    it('still hands over when the closing recount is refused, so no receipt is left marked and unread', async () => {
+      const id = await service.queueImage(imageFile());
+      spyOn(console, 'error');
+      const counter = service as unknown as { updatePendingCount(): Promise<void> };
+      const recount = counter.updatePendingCount.bind(service);
+      let recounts = 0;
+      spyOn(counter, 'updatePendingCount').and.callFake(() =>
+        ++recounts === 1 ? recount() : Promise.reject(new Error('refused')));
+      const handed: string[] = [];
+      const listener = (e: Event) => handed.push((e as CustomEvent<{ id: string }>).detail.id);
+      window.addEventListener('process-queued-image', listener);
+      try {
+        expect(await service.syncQueue()).toEqual({ sent: 1, failed: 0, brokeOff: false });
+      } finally {
+        window.removeEventListener('process-queued-image', listener);
+      }
+
+      expect(handed).toEqual([id]);
+    });
+
+    it('answers that it broke off, with nothing sent, when the queue cannot be read, and never rejects', async () => {
+      await service.queueImage(imageFile());
+      spyOn(console, 'error');
+      spyOn(service, 'getPendingImages').and.rejectWith(new Error('refused'));
+
+      await expectAsync(service.syncQueue()).toBeResolvedTo({ sent: 0, failed: 0, brokeOff: true });
+      expect(service.isSyncing()).toBeFalse();
+    });
+
+    it('answers that it broke off and hands over what it had marked, counted beside the ones out of tries', async () => {
+      const spent = await service.queueImage(imageFile('a.jpg'));
+      for (let i = 0; i < 3; i++) await service.updateImageStatus(spent, 'failed', 'e');
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      const marked = await service.queueImage(imageFile('b.jpg'));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await service.queueImage(imageFile('c.jpg'));
+      spyOn(console, 'error');
+      const update = service.updateImageStatus.bind(service);
+      let writes = 0;
+      spyOn(service, 'updateImageStatus').and.callFake((id, status, error) =>
+        ++writes > 2 ? Promise.reject(new Error('refused')) : update(id, status, error));
+      const handed: string[] = [];
+      const listener = (e: Event) => handed.push((e as CustomEvent<{ id: string }>).detail.id);
+      window.addEventListener('process-queued-image', listener);
+      try {
+        await expectAsync(service.syncQueue()).toBeResolvedTo({ sent: 1, failed: 1, brokeOff: true });
+      } finally {
+        window.removeEventListener('process-queued-image', listener);
+      }
+
+      expect(handed).toEqual([marked]);
+    });
+
+    it('does not say a sync that ran clean broke off', async () => {
+      await service.queueImage(imageFile());
+
+      expect(await service.syncQueue()).toEqual({ sent: 1, failed: 0, brokeOff: false });
+    });
+
+    it('answers its counts, lowers its busy flags and lets the next sync run when the log write is refused', async () => {
+      await service.queueImage(imageFile('a.jpg'));
+      const put = IDBObjectStore.prototype.put;
+      spyOn(IDBObjectStore.prototype, 'put').and.callFake(function (this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
+        if (this.name === 'sync-log') throw new DOMException('refused', 'QuotaExceededError');
+        return put.call(this, value, key);
+      });
+      const consoleErrorSpy = spyOn(console, 'error');
+
+      await expectAsync(service.syncQueue()).toBeResolvedTo({ sent: 1, failed: 0, brokeOff: false });
+      expect(service.isSyncing()).toBeFalse();
+      expect(service.syncProgress()).toBe(0);
+
+      await service.queueImage(imageFile('b.jpg'));
+      await expectAsync(service.syncQueue()).toBeResolvedTo({ sent: 1, failed: 0, brokeOff: false });
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        '[OfflineQueue] Failed to write the sync log:', jasmine.anything(),
+      );
     });
   });
 
@@ -444,7 +577,7 @@ describe('OfflineQueueService', () => {
       userId.set(null);
       const result = await service.syncQueue();
 
-      expect(result).toEqual({ success: 0, failed: 0 });
+      expect(result).toEqual({ sent: 0, failed: 0, brokeOff: false });
       expect(dispatched).not.toHaveBeenCalled();
     });
 
@@ -617,6 +750,78 @@ describe('OfflineQueueService', () => {
 
       expect(service.pendingCount()).toBe(0);
       expect(consoleErrorSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('waiting, being read and failed, counted apart', () => {
+    function counts(): { waiting: number; reading: number; failed: number; pending: number } {
+      return {
+        waiting: service.waitingCount(),
+        reading: service.readingCount(),
+        failed: service.failedCount(),
+        pending: service.pendingCount(),
+      };
+    }
+
+    async function signIn(account: string | null, expected: number): Promise<void> {
+      userId.set(account);
+      TestBed.tick();
+      await waitFor(
+        () => service.waitingCount() + service.readingCount() + service.failedCount() === expected, 1000,
+      ).catch(() => undefined);
+    }
+
+    it('follows an entry through a queue, a hand-over, a failure and a landing', async () => {
+      const first = await service.queueImage(imageFile('a.jpg'));
+      const second = await service.queueImage(imageFile('b.jpg'));
+      expect(counts()).toEqual({ waiting: 2, reading: 0, failed: 0, pending: 2 });
+
+      await service.syncQueue();
+      expect(counts()).toEqual({ waiting: 0, reading: 2, failed: 0, pending: 0 });
+
+      await service.updateImageStatus(first, 'failed', 'boom');
+      expect(counts()).toEqual({ waiting: 0, reading: 1, failed: 1, pending: 1 });
+
+      await service.updateImageStatus(second, 'completed');
+      await service.removeImage(second);
+      expect(counts()).toEqual({ waiting: 0, reading: 0, failed: 1, pending: 1 });
+
+      await service.queueImage(imageFile('c.jpg'));
+      expect(counts()).toEqual({ waiting: 1, reading: 0, failed: 1, pending: 2 });
+    });
+
+    it('counts all three for the account that signs in after the database opened', async () => {
+      const unread = await service.queueImage(imageFile('a.jpg'));
+      await service.updateImageStatus(unread, 'failed', 'boom');
+      await service.queueImage(imageFile('b.jpg'));
+
+      userId.set(null);
+      service = await relaunch();
+      expect(counts()).toEqual({ waiting: 0, reading: 0, failed: 0, pending: 0 });
+
+      await signIn('user-a', 2);
+      expect(counts()).toEqual({ waiting: 1, reading: 0, failed: 1, pending: 2 });
+    });
+
+    it('counts a receipt being read for its own account only', async () => {
+      const id = await service.queueImage(imageFile('a.jpg'));
+      await service.updateImageStatus(id, 'processing');
+
+      await signIn('user-b', 0);
+      expect(service.readingCount()).toBe(0);
+
+      await signIn('user-a', 1);
+      expect(service.readingCount()).toBe(1);
+    });
+
+    it('clears a receipt being read with the rest of the queue (pin)', async () => {
+      const id = await service.queueImage(imageFile('a.jpg'));
+      await service.updateImageStatus(id, 'processing');
+
+      await service.clearAll();
+
+      expect(await service.peekQueuedImage(id)).toBeUndefined();
+      expect(counts()).toEqual({ waiting: 0, reading: 0, failed: 0, pending: 0 });
     });
   });
 

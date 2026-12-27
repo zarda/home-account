@@ -95,6 +95,7 @@
   <div class="edge-row initial-error">
     <span
       role="alert"
+      [id]="initialErrorId"
       [class.load-failed-landing]="client.gone() && !client.canReload"
       [attr.tabindex]="client.gone() && !client.canReload ? -1 : null"
     >
@@ -108,13 +109,20 @@
         mat-stroked-button
         class="load-failed-landing"
         [attr.aria-label]="'transactions.retryList' | translate"
+        [attr.aria-describedby]="initialErrorId"
         (click)="onRetry()"
       >
         <mat-icon>refresh</mat-icon>
         {{ 'common.retry' | translate }}
       </button>
     } @else if (client.canReload) {
-      <button type="button" mat-stroked-button class="load-failed-landing" (click)="reloadPage.emit()">
+      <button
+        type="button"
+        mat-stroked-button
+        class="load-failed-landing"
+        [attr.aria-describedby]="initialErrorId"
+        (click)="reloadPage.emit()"
+      >
         <mat-icon>refresh</mat-icon>
         {{ 'common.reloadPage' | translate }}
       </button>

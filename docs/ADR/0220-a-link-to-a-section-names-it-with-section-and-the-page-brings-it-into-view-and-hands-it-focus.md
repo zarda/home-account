@@ -213,6 +213,10 @@ One run on 2026-12-07 against the emulators (journey 150 in
   strip `?tab=` and follow it while open; Settings reads `?panel=` once and
   opens a panel without moving focus there. A link to a tab or a panel
   lands on the page's heading, not on the tab or the panel.
+  *Settings' half closed by
+  [0298](0298-three-small-holds.md):
+  Settings follows `?panel=` while it is open. The rest stands: a panel's link
+  is no landing, and on arrival focus is the page heading's.*
 - **Saved searches have no section of their own.** They are reached only
   through the search field's suggestions.
 - **A section further than one screen down a long page scrolls for a

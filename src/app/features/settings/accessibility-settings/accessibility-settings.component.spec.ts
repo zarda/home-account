@@ -1,6 +1,8 @@
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSelect } from '@angular/material/select';
+import { MatButtonToggle } from '@angular/material/button-toggle';
+import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { By } from '@angular/platform-browser';
 
 import { AccessibilitySettingsComponent } from './accessibility-settings.component';
@@ -27,6 +29,8 @@ import {
   summarizeViolations,
   tokenValue,
 } from '../../../core/services/testing';
+
+const saveFailed = (setting: string): string => `Couldn't save “${setting}” to your account.`;
 
 describe('AccessibilitySettingsComponent', () => {
   let fixture: ComponentFixture<AccessibilitySettingsComponent>;
@@ -152,11 +156,12 @@ describe('AccessibilitySettingsComponent', () => {
     });
 
     it('shows an error toast when persistence fails', async () => {
+      translate = catalogTranslator('en', { strict: true });
       mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('offline')));
 
       await component.onFontScaleChange(1.15);
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('Font size'));
     });
   });
 
@@ -181,11 +186,12 @@ describe('AccessibilitySettingsComponent', () => {
     });
 
     it('shows an error toast when persistence fails', async () => {
+      translate = catalogTranslator('en', { strict: true });
       mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('offline')));
 
       await component.onHighContrastChange(true);
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('High contrast'));
     });
   });
 
@@ -210,11 +216,12 @@ describe('AccessibilitySettingsComponent', () => {
     });
 
     it('shows an error toast when persistence fails', async () => {
+      translate = catalogTranslator('en', { strict: true });
       mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('offline')));
 
       await component.onReducedMotionChange(true);
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('Reduce motion'));
     });
   });
 
@@ -331,6 +338,7 @@ describe('AccessibilitySettingsComponent', () => {
       const shown = () => root.querySelector('.undo-window-field .mat-mdc-select-value')?.textContent?.trim();
       const select = fixture.debugElement.query(By.directive(MatSelect)).componentInstance as MatSelect;
       expect(shown()).withContext('the length the account holds').toBe('2 minutes');
+      translate = catalogTranslator('en', { strict: true });
       mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('offline')));
 
       root.querySelector<HTMLElement>('.undo-window-field .mat-mdc-select-trigger')!.click();
@@ -344,7 +352,7 @@ describe('AccessibilitySettingsComponent', () => {
       await fixture.whenStable();
 
       expect(mockAuthService.updateUserPreferences).toHaveBeenCalledOnceWith({ undoWindowSeconds: 30 });
-      expect(notifications.error).toHaveBeenCalledOnceWith(catalogTranslator('en', { strict: true })('common.error'));
+      expect(notifications.error).toHaveBeenCalledOnceWith(saveFailed('Time to undo a delete'));
       expect(shown())
         .withContext('a binding whose length never moved writes nothing, so only the select itself can be set back')
         .toBe('2 minutes');
@@ -385,6 +393,7 @@ describe('AccessibilitySettingsComponent', () => {
     });
 
     it('shows what the account holds, and says so when the save fails', async () => {
+      translate = catalogTranslator('en', { strict: true });
       currentUser.set(userWith({ characterShortcuts: false }));
       fixture.detectChanges();
       expect(shortcutsSwitch()!.getAttribute('aria-checked')).withContext('turned off on the account').toBe('false');
@@ -393,7 +402,7 @@ describe('AccessibilitySettingsComponent', () => {
       await flip();
 
       expect(mockAuthService.updateUserPreferences).toHaveBeenCalledOnceWith({ characterShortcuts: true });
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('Single-key shortcuts'));
 
       fixture.detectChanges();
       await fixture.whenStable();
@@ -406,6 +415,7 @@ describe('AccessibilitySettingsComponent', () => {
     });
 
     it('puts the switch back when the save fails before the page has drawn the flip', async () => {
+      translate = catalogTranslator('en', { strict: true });
       currentUser.set(userWith({ characterShortcuts: false }));
       fixture.detectChanges();
       mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('no authenticated user')));
@@ -414,7 +424,7 @@ describe('AccessibilitySettingsComponent', () => {
       await fixture.whenStable();
       fixture.detectChanges();
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('Single-key shortcuts'));
       expect(shortcutsSwitch()!.getAttribute('aria-checked'))
         .withContext('a binding that ends where it began writes nothing, so only the switch itself can be set back')
         .toBe('false');
@@ -492,5 +502,65 @@ describe('AccessibilitySettingsComponent', () => {
         });
       }
     });
+  });
+
+  describe('a refused save of a look this device already shows', () => {
+    const MOMENTS = [
+      ['before the page has drawn the pick', false],
+      ['once the page has drawn the pick', true],
+    ] as const;
+
+    function holdSave(): () => void {
+      let refuse: (reason: Error) => void = () => undefined;
+      mockAuthService.updateUserPreferences.and.returnValue(new Promise<void>((_, reject) => (refuse = reject)));
+      return () => refuse(new Error('offline'));
+    }
+
+    async function settle(): Promise<void> {
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    for (const [moment, drawn] of MOMENTS) {
+      it(`leaves Font size as picked when the refusal arrives ${moment}`, async () => {
+        mockAccessibilityService.setFontScale.and.callFake(scale => fontScale.set(scale));
+        const refuse = holdSave();
+        const picked = fixture.debugElement
+          .queryAll(By.directive(MatButtonToggle))
+          .find(toggle => (toggle.componentInstance as MatButtonToggle).value === 1.3)!;
+
+        picked.nativeElement.querySelector('button').click();
+        if (drawn) fixture.detectChanges();
+        refuse();
+        await settle();
+
+        expect((picked.componentInstance as MatButtonToggle).checked).toBeTrue();
+        expect(notifications.error).toHaveBeenCalledTimes(1);
+      });
+
+      const switches = [
+        { name: 'High contrast', labelId: 'high-contrast-label' },
+        { name: 'Reduce motion', labelId: 'reduced-motion-label' },
+      ];
+      for (const { name, labelId } of switches) {
+        it(`leaves ${name} as picked when the refusal arrives ${moment}`, async () => {
+          mockAccessibilityService.setHighContrast.and.callFake(on => highContrast.set(on));
+          const refuse = holdSave();
+          const toggle = fixture.debugElement
+            .queryAll(By.directive(MatSlideToggle))
+            .find(candidate => candidate.nativeElement.querySelector(`#${labelId}`))!;
+
+          toggle.nativeElement.querySelector('button[role="switch"]').click();
+          if (drawn) fixture.detectChanges();
+          refuse();
+          await settle();
+
+          expect((toggle.componentInstance as MatSlideToggle).checked).toBeTrue();
+          expect(toggle.nativeElement.querySelector('button[role="switch"]').getAttribute('aria-checked')).toBe('true');
+          expect(notifications.error).toHaveBeenCalledTimes(1);
+        });
+      }
+    }
   });
 });

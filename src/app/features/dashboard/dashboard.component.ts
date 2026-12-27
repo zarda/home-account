@@ -92,6 +92,18 @@ import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-r
  */
 const UPCOMING_WINDOW_DAYS = 14;
 
+/**
+ * The heading focus stands on while the read a Retry opened is out: the
+ * card's own, or the page's for the period, whose spinner replaces everything
+ * under the recap.
+ */
+const RETRY_HEADINGS = {
+  period: 'h1.page-title',
+  recent: 'app-recent-transactions .card-title',
+  bills: 'app-upcoming-bills .card-title',
+  budgets: 'app-budget-progress h2',
+} as const;
+
 @Component({
   selector: 'app-dashboard',
   standalone: true,
@@ -184,6 +196,14 @@ export class DashboardComponent implements OnInit {
    * clears it.
    */
   readonly recentReadFailed = signal(false);
+
+  /**
+   * Whether a read of the recent rows is out that nothing has answered yet. It
+   * is up from each opening of the read to its first answer, to its error,
+   * whatever the code, or to the card being hidden, so the card draws its
+   * spinner where "No transactions yet" would stand.
+   */
+  readonly recentFirstReadOut = signal(false);
 
   /**
    * Whether the rules read behind Upcoming Bills stands failed (#637): it
@@ -619,6 +639,7 @@ export class DashboardComponent implements OnInit {
         this.recentSub = undefined;
         this.recentTransactions.set([]);
         this.recentReadFailed.set(false);
+        this.recentFirstReadOut.set(false);
         return;
       }
       untracked(() => this.loadRecentTransactions());
@@ -749,9 +770,10 @@ export class DashboardComponent implements OnInit {
    * change runs them, and with them each of the recent rows', the bills',
    * the budgets' and the goals' reads that stands failed: one Retry mends
    * everything the page failed to read. Focus follows the period's read
-   * alone.
+   * alone: it stands on the page's heading while that read is out.
    */
   retryPeriod(): void {
+    this.holdFocusOn('period');
     if (this.recentReadFailed()) this.loadRecentTransactions();
     if (this.billsReadFailed()) this.loadUpcomingSchedule();
     if (this.budgetsReadFailed()) this.loadBudgets();
@@ -764,11 +786,14 @@ export class DashboardComponent implements OnInit {
    * from the card's own Retry; does nothing while the read is not wanted.
    */
   retryBills(): void {
-    if (this.upcomingWanted()) this.loadUpcomingSchedule(true);
+    if (!this.upcomingWanted()) return;
+    this.holdFocusOn('bills');
+    this.loadUpcomingSchedule(true);
   }
 
   /** Opens the budgets read again, on a new listener, from Budget Progress's own Retry. */
   retryBudgets(): void {
+    this.holdFocusOn('budgets');
     this.loadBudgets(true);
   }
 
@@ -832,8 +857,8 @@ export class DashboardComponent implements OnInit {
   }
 
   /**
-   * Once the read Budget Progress's Retry opened has landed, focus, dropped
-   * as the Retry left the card, goes to the Retry again if the read failed
+   * Once the read Budget Progress's Retry opened has landed, focus, held on
+   * the card's heading meanwhile, goes to the Retry again if the read failed
    * again, else to the card's Manage link, the one control its rows stand
    * under. An answer with no budget takes the card off the page: focus then
    * goes on as it does from a card that was hidden, to the next card's menu
@@ -843,16 +868,12 @@ export class DashboardComponent implements OnInit {
   private focusAfterBudgetsRetry(): void {
     const order = this.layout().order;
     const later = this.menuCards().filter(id => order.indexOf(id) > order.indexOf('budgets'));
-    focusWhenRendered(
-      this.focus,
-      [
-        'app-budget-progress .load-failed-landing',
-        'app-budget-progress .view-all-link',
-        ...later.map(id => `.dashboard-grid > .area-${id} .card-menu-trigger`),
-        '.customize-link',
-      ],
-      { onlyIfDropped: true }
-    );
+    this.handFocusOnFrom('budgets', [
+      'app-budget-progress .load-failed-landing',
+      'app-budget-progress .view-all-link',
+      ...later.map(id => `.dashboard-grid > .area-${id} .card-menu-trigger`),
+      '.customize-link',
+    ]);
   }
 
   /**
@@ -883,53 +904,90 @@ export class DashboardComponent implements OnInit {
 
   /** Opens the recent rows' read again, on a new listener, from the card's own Retry. */
   retryRecent(): void {
+    this.holdFocusOn('recent');
     this.loadRecentTransactions(true);
   }
 
   /**
-   * Once the read a Retry opened has landed, focus, dropped as the Retry
-   * left the page, goes to the Retry again if the read failed again. Over
+   * Stands focus on the heading of what a Retry reads again, as the button
+   * leaves the page with focus on it, until the read lands and hands focus
+   * on (handFocusOnFrom). Called before the read is opened: one that answers
+   * as it is subscribed to queues both landings for one render, and they run
+   * in the order they were queued. Focus the reader holds anywhere else
+   * stays there.
+   *
+   * A card's heading stands right above what the Retry reads again, and the
+   * browser scrolls to it as to any focus. The period's is the page's own,
+   * which a phone with the weekly recap drawn has a screen or more above the
+   * failed state: scrolling to it would take the spinner out of view while
+   * the read is out, and a second failure would scroll back down to Retry. So
+   * for the period the page stays where it was read.
+   */
+  private holdFocusOn(read: keyof typeof RETRY_HEADINGS): void {
+    focusWhenRendered(this.focus, RETRY_HEADINGS[read], {
+      onlyIfDropped: true,
+      preventScroll: read === 'period',
+    });
+  }
+
+  /**
+   * Hands focus to the first of `landings` once the read a Retry opened has
+   * landed, from the heading it stood on meanwhile (holdFocusOn) or from the
+   * document, should the heading have left the page. Focus the reader has put
+   * anywhere else stays there.
+   */
+  private handFocusOnFrom(read: keyof typeof RETRY_HEADINGS, landings: readonly string[]): void {
+    focusWhenRendered(this.focus, landings, {
+      onlyIfDropped: true,
+      from: this.host.nativeElement.querySelector(RETRY_HEADINGS[read]),
+    });
+  }
+
+  /**
+   * Once the read a Retry opened has landed, focus, held on the page's
+   * heading meanwhile, goes to the Retry again if the read failed again. Over
    * the totals it goes to the first control among them, should they come to
    * hold one; else to the chosen period in the selector, or to its picker
    * for a month or a year chosen there. Focus the reader has put anywhere
-   * else stays there.
+   * else stays there, but on the page's heading itself: that cannot be told
+   * from focus the Retry left on it, and is moved on as well.
    */
   private focusAfterRetry(): void {
-    focusWhenRendered(
-      this.focus,
-      [
-        'app-financial-summary :is(button, a[href], [tabindex="0"]):not([disabled])',
-        '.period-load-failed .load-failed-landing',
-        'app-period-selector .mat-button-toggle-checked button',
-        'app-period-selector .picker-btn',
-      ],
-      { onlyIfDropped: true }
-    );
+    this.handFocusOnFrom('period', [
+      'app-financial-summary :is(button, a[href], [tabindex="0"]):not([disabled])',
+      '.period-load-failed .load-failed-landing',
+      'app-period-selector .mat-button-toggle-checked button',
+      'app-period-selector .picker-btn',
+    ]);
   }
 
   /**
    * The latest rows, whatever the selected period. A stop of the read before
    * its first answer that is a failure (readFailed) is owned up to in the
    * card (recentReadFailed); a refusal or an abort is not, and a stop after
-   * an answer leaves the rows as they stood. `retried` marks the read the
-   * card's Retry opened, whose landing hands focus on.
+   * an answer leaves the rows as they stood. The service can answer as it is
+   * subscribed to, so `recentFirstReadOut` is raised before that. `retried`
+   * marks the read the card's Retry opened, whose landing hands focus on.
    */
   private loadRecentTransactions(retried = false): void {
     let answered = false;
     const stopped = listenerStopped('Dashboard', 'recent transactions');
     this.recentReadFailed.set(false);
     this.recentSub?.unsubscribe();
+    this.recentFirstReadOut.set(true);
     this.recentSub = this.transactionService.getRecentTransactions(5)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (transactions) => {
           const first = !answered;
           answered = true;
+          this.recentFirstReadOut.set(false);
           this.recentTransactions.set(transactions);
           if (first && retried) this.focusAfterRecentRetry();
         },
         error: (error: unknown) => {
           stopped(error);
+          this.recentFirstReadOut.set(false);
           this.recentReadFailed.set(!answered && readFailed(error));
           if (!answered && retried) this.focusAfterRecentRetry();
         },
@@ -937,21 +995,17 @@ export class DashboardComponent implements OnInit {
   }
 
   /**
-   * Once the read the card's Retry opened has landed, focus, dropped as the
-   * Retry left the card, goes to the first row's button; with no row, to the
-   * empty state's button; and to the Retry again if the read failed again.
-   * Focus the reader has put anywhere else stays there.
+   * Once the read the card's Retry opened has landed, focus, held on the
+   * card's heading meanwhile, goes to the first row's button; with no row,
+   * to the empty state's button; and to the Retry again if the read failed
+   * again. Focus the reader has put anywhere else stays there.
    */
   private focusAfterRecentRetry(): void {
-    focusWhenRendered(
-      this.focus,
-      [
-        'app-recent-transactions app-transaction-row .row-activate',
-        'app-recent-transactions app-empty-state button',
-        'app-recent-transactions .load-failed-landing',
-      ],
-      { onlyIfDropped: true }
-    );
+    this.handFocusOnFrom('recent', [
+      'app-recent-transactions app-transaction-row .row-activate',
+      'app-recent-transactions app-empty-state button',
+      'app-recent-transactions .load-failed-landing',
+    ]);
   }
 
   /**
@@ -996,22 +1050,18 @@ export class DashboardComponent implements OnInit {
   }
 
   /**
-   * Once the read Upcoming Bills' Retry opened has landed, focus, dropped as
-   * the Retry left the card, goes to the Retry again if the read failed
+   * Once the read Upcoming Bills' Retry opened has landed, focus, held on
+   * the card's heading meanwhile, goes to the Retry again if the read failed
    * again; else to the first row, which takes focus from code as a bill
    * link's row does; with no row, to the empty state's button. Focus the
    * reader has put anywhere else stays there.
    */
   private focusAfterBillsRetry(): void {
-    focusWhenRendered(
-      this.focus,
-      [
-        'app-upcoming-bills .load-failed-landing',
-        'app-upcoming-bills .bill-row',
-        'app-upcoming-bills app-empty-state button',
-      ],
-      { onlyIfDropped: true }
-    );
+    this.handFocusOnFrom('bills', [
+      'app-upcoming-bills .load-failed-landing',
+      'app-upcoming-bills .bill-row',
+      'app-upcoming-bills app-empty-state button',
+    ]);
   }
 
   /**
@@ -1021,9 +1071,11 @@ export class DashboardComponent implements OnInit {
    * read (ADR 0082); the stripped URL comes back through here and does
    * nothing. A followed bill link claims the arrival, so the page heading does
    * not take focus from the row. A recap link makes no claim: it places focus
-   * only once the recap has loaded and shows, so the heading takes focus first
-   * and the recap takes it from the heading, and when the recap does not show
-   * (another week, switched off, a failed load) the heading keeps it.
+   * only once the recap has loaded and shows, so on an arrival the heading
+   * takes focus first and the recap takes it from the heading, and when the
+   * recap does not show (another week, switched off, a failed load) the
+   * heading keeps it. Where focus stands is read here, before the load, so the
+   * landing can tell focus the reader has moved since from focus left alone.
    */
   private followLink(params: ParamMap): void {
     if (!params.has('bill') && !params.has('recap')) return;
@@ -1049,7 +1101,13 @@ export class DashboardComponent implements OnInit {
       this.requestedBill = bill;
       this.bindRequestedBill();
     }
-    if (week) void this.focusRecap(week);
+    if (week) void this.focusRecap(week, this.heldOnPage());
+  }
+
+  /** The element of the page focus stands on, if it stands on one. */
+  private heldOnPage(): Element | null {
+    const active = document.activeElement;
+    return active && this.focus.host.contains(active) ? active : null;
   }
 
   private bindRequestedBill(): void {
@@ -1128,13 +1186,20 @@ export class DashboardComponent implements OnInit {
   /**
    * The card's own load is the same single-flight composition, so this waits
    * for it rather than starting another. A link to another week, or to a week
-   * the card does not show, has nothing to bring into view. The link does not
-   * claim the arrival, so this focus is only ever taken from the page heading.
+   * the card does not show, has nothing to bring into view.
+   *
+   * The recap takes focus only from `held`, where it stood on the page as the
+   * link was followed, or, when it stood nowhere on the page, from the page
+   * heading an arrival focuses; and from the document, where focus is dropped.
+   * Anywhere else the reader has moved it during the load, it stays.
    */
-  private async focusRecap(week: string): Promise<void> {
+  private async focusRecap(week: string, held: Element | null): Promise<void> {
     await this.recap.load();
     if (this.recap.weekKey() !== week || !this.recap.visible()) return;
-    focusWhenRendered(this.focus, 'app-weekly-recap [role="region"]');
+    focusWhenRendered(this.focus, 'app-weekly-recap [role="region"]', {
+      onlyIfDropped: true,
+      from: held ?? this.focus.host.querySelector('h1.page-title'),
+    });
   }
 
   /**

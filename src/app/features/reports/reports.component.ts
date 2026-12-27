@@ -7,6 +7,7 @@ import {
   Injector,
   OnDestroy,
   OnInit,
+  afterNextRender,
   computed,
   inject,
   signal,
@@ -155,6 +156,9 @@ export class ReportsComponent implements OnInit, OnDestroy {
   private tabStripElement = viewChild(MatTabGroup, { read: ElementRef<HTMLElement> });
 
   private document = inject(DOCUMENT);
+
+  /** The Monthly tab's comparison, once its tab has been drawn. */
+  private monthlyComparison = viewChild(MonthlyComparisonComponent);
 
   /** 0ms under prefers-reduced-motion (tab slide bypasses the CSS switch). */
   readonly tabAnimationDuration = this.accessibility.tabAnimationDuration;
@@ -497,8 +501,15 @@ export class ReportsComponent implements OnInit, OnDestroy {
    * Monthly tab's label. A read that failed again draws the Retry again, and
    * focus goes back to it. Focus the reader has put anywhere else stays
    * there.
+   *
+   * The column the read brings back can be what makes the table scroll, and
+   * the region measures itself only as sizes are reported, a frame later. So
+   * it is measured in a render hook registered ahead of the hand-off's: hooks
+   * of one phase run in the order they were registered.
    */
   private focusAfterPriorYearRetry(): void {
+    if (this.focus.destroyRef.destroyed) return;
+    afterNextRender(() => this.monthlyComparison()?.remeasureTable(), { injector: this.focus.injector });
     focusWhenRendered(
       this.focus,
       [

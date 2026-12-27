@@ -89,7 +89,8 @@ export const DB_NAME = 'homeaccount-offline-queue';
  * `blocking`/`blocked` at other open tabs, both of which are handled below.
  */
 const DB_VERSION = 3;
-const MAX_RETRY_COUNT = 3;
+/** How many tries a queued image gets; no sync hands over one that has used them. */
+export const MAX_RETRY_COUNT = 3;
 
 /**
  * The ledger id of the row at `index` among those read off a queued image.
@@ -139,7 +140,9 @@ export class OfflineQueueService implements OnDestroy {
    * newer version, which this tab cannot reopen.
    */
   private _isReady = signal<boolean>(false);
-  private _pendingCount = signal<number>(0);
+  private _waitingCount = signal<number>(0);
+  private _readingCount = signal<number>(0);
+  private _failedCount = signal<number>(0);
   private _isSyncing = signal<boolean>(false);
   private _lastSyncTime = signal<number | null>(null);
   private _syncProgress = signal<number>(0);
@@ -151,11 +154,16 @@ export class OfflineQueueService implements OnDestroy {
    * marked `processing`.
    */
   isReady = computed(() => this._isReady());
-  pendingCount = computed(() => this._pendingCount());
+  /** What a drain looks at: the entries waiting and the entries that failed. */
+  pendingCount = computed(() => this._waitingCount() + this._failedCount());
+  waitingCount = this._waitingCount.asReadonly();
+  /** The entries handed to the reader and not yet answered for. */
+  readingCount = this._readingCount.asReadonly();
+  failedCount = this._failedCount.asReadonly();
   isSyncing = computed(() => this._isSyncing());
   lastSyncTime = computed(() => this._lastSyncTime());
   syncProgress = computed(() => this._syncProgress());
-  hasPendingItems = computed(() => this._pendingCount() > 0);
+  hasPendingItems = computed(() => this.pendingCount() > 0);
   /** Set once `blocking` closes the handle; nothing in this tab reopens it. */
   closedForUpgrade = computed(() => this._closedForUpgrade());
 
@@ -465,10 +473,22 @@ export class OfflineQueueService implements OnDestroy {
 
   /**
    * Sync all pending items when online, whether Auto-sync is on or off.
+   *
+   * `sent` counts the entries marked `processing` and handed to the reader,
+   * none of which has been read yet; `failed` counts those found already out
+   * of tries. The hand-over is the last thing the method does, after its last
+   * queue write and with no `await` between it and the return, so a caller's
+   * sentence about the sync is up before any receipt can answer and replace
+   * it. An entry marked before the sync broke off is handed over too, since
+   * nothing else would read it before the next launch.
+   *
+   * `brokeOff` is true when a queue read or write threw and ended the sync
+   * before every entry was gone through; the counts hold what it had done by
+   * then. The call never rejects, so this is the only way a caller learns of it.
    */
-  async syncQueue(): Promise<{ success: number; failed: number }> {
+  async syncQueue(): Promise<{ sent: number; failed: number; brokeOff: boolean }> {
     if (this.syncInProgress || !this.pwaService.isOnline() || !this.currentUserId()) {
-      return { success: 0, failed: 0 };
+      return { sent: 0, failed: 0, brokeOff: false };
     }
 
     this.syncInProgress = true;
@@ -477,8 +497,9 @@ export class OfflineQueueService implements OnDestroy {
 
     await this.logSync('sync_started');
 
-    let success = 0;
+    const handOver: string[] = [];
     let failed = 0;
+    let brokeOff = false;
 
     try {
       const pendingImages = await this.getPendingImages();
@@ -487,7 +508,7 @@ export class OfflineQueueService implements OnDestroy {
       if (total === 0) {
         this._lastSyncTime.set(Date.now());
         await this.logSync('sync_completed', undefined, 'No pending items');
-        return { success: 0, failed: 0 };
+        return { sent: 0, failed: 0, brokeOff: false };
       }
 
       let processed = 0;
@@ -499,8 +520,7 @@ export class OfflineQueueService implements OnDestroy {
           await this.logSync('item_failed', image.id, 'Max retries exceeded');
         } else {
           await this.updateImageStatus(image.id, 'processing');
-          window.dispatchEvent(new CustomEvent('process-queued-image', { detail: { id: image.id } }));
-          success++;
+          handOver.push(image.id);
           await this.logSync('item_processed', image.id, 'Image dispatched for processing');
         }
 
@@ -509,8 +529,9 @@ export class OfflineQueueService implements OnDestroy {
       }
 
       this._lastSyncTime.set(Date.now());
-      await this.logSync('sync_completed', undefined, `Success: ${success}, Failed: ${failed}`);
+      await this.logSync('sync_completed', undefined, `Sent: ${handOver.length}, Failed: ${failed}`);
     } catch (error) {
+      brokeOff = true;
       console.error('[OfflineQueue] Sync failed:', error);
       await this.logSync('sync_failed', undefined, 
         error instanceof Error ? error.message : 'Unknown error');
@@ -518,10 +539,15 @@ export class OfflineQueueService implements OnDestroy {
       this.syncInProgress = false;
       this._isSyncing.set(false);
       this._syncProgress.set(0);
-      await this.updatePendingCount();
+      await this.updatePendingCount().catch(error => {
+        console.error('[OfflineQueue] Failed to recount pending items:', error);
+      });
     }
 
-    return { success, failed };
+    for (const id of handOver) {
+      window.dispatchEvent(new CustomEvent('process-queued-image', { detail: { id } }));
+    }
+    return { sent: handOver.length, failed, brokeOff };
   }
 
   /**
@@ -634,23 +660,22 @@ export class OfflineQueueService implements OnDestroy {
   }
 
   /**
-   * Update pending count signal.
+   * Recounts the signed-in account's entries by status, all three counts off
+   * one read, so no entry is counted twice or missed between two of them.
    */
   private async updatePendingCount(): Promise<void> {
-    if (!this.db) {
-      this._pendingCount.set(0);
-      return;
-    }
+    const images = this.db ? this.ownedBy(await this.db.getAll('pending-images')) : [];
+    const counted = (status: QueueStatus) => images.filter(i => i.status === status).length;
 
-    const images = this.ownedBy(await this.db.getAll('pending-images'));
-
-    this._pendingCount.set(
-      images.filter(i => i.status === 'pending' || i.status === 'failed').length
-    );
+    this._waitingCount.set(counted('pending'));
+    this._readingCount.set(counted('processing'));
+    this._failedCount.set(counted('failed'));
   }
 
   /**
-   * Log sync activity.
+   * Log sync activity. A write that fails drops the entry: the log is a
+   * record of the work, and must neither hold a sync's busy flags up nor
+   * reject a sync the reconnect handler calls bare.
    */
   private async logSync(
     action: SyncLogEntry['action'],
@@ -669,7 +694,11 @@ export class OfflineQueueService implements OnDestroy {
       details,
     };
 
-    await this.db.put('sync-log', entry);
+    try {
+      await this.db.put('sync-log', entry);
+    } catch (error) {
+      console.error('[OfflineQueue] Failed to write the sync log:', error);
+    }
   }
 
   /**

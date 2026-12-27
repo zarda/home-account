@@ -560,13 +560,23 @@ another, and focus goes to the first heading of the view that came in; after
 has shut down, the failed notice's one button reads *Reload page* and
 reloads, its words changing under focus that rests on it; in the native app
 there is no button, the alert goes on to say *Close the app and open it
-again.*, and a retry that finds the client gone lands on that sentence
+again.*, and a retry that finds the client gone lands on that sentence, as
+does focus on the button as the client goes
 ([page-states.md](page-states.md#a-client-that-shut-down),
-[ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md)).
+[ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md),
+[ADR 0296](ADR/0296-a-control-that-leaves-by-itself-hands-its-focus-on.md)).
 A budget or goal made moves
 focus to its card's heading, one deleted to *Budgets and goals*, and a
-contribution deleted to its goal's heading. A first load, or a change made on
-another device, moves nothing. *Show more* keeps focus and says how many
+contribution deleted to its goal's heading. A memberships read that fails by
+itself takes the member view or the setup, and the switcher with it, off the
+page for the notice, and focus on a control in any of them goes to the
+notice's button, or on a device whose client has shut down to its sentence
+(`focusNoticeInPlaceOf`,
+[ADR 0296](ADR/0296-a-control-that-leaves-by-itself-hands-its-focus-on.md)).
+Focus on the page's heading, which stays, is left, and so is focus outside
+the page or nowhere. A first load moves nothing, one that fails included,
+and nor does a change made on another device, unless it ends in such a
+failed read. *Show more* keeps focus and says how many
 rows are shown and that the new ones are above it; the press that shows the
 last of them moves focus to the first row it revealed.
 
@@ -1416,7 +1426,11 @@ the first sign.
   the share controls. Each section's hand-off of focus is held to leave
   focus where the viewer moved it meanwhile, and an Enter held through a
   member's removal to ask about no one else, and the landing after a lost
-  household to leave focus a render hook moved in the same tick. Each of
+  household to leave focus a render hook moved in the same tick. A
+  memberships read that fails by itself is held to hand focus to the notice
+  from the member view, the setup and the switcher, and to leave it on the
+  page's heading (*leaves focus on the page heading, which stays, when the
+  read fails by itself*). Each of
   the six per-item buttons is held to its name in en, ja and tc, and the
   switcher's open panel paints every choice's name and the owner's role at
   AA, at rest, active and chosen, in the four palettes. The switcher is

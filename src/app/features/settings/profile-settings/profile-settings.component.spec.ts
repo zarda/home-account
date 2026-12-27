@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA, Signal, WritableSignal, signal } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatSelect } from '@angular/material/select';
+import { MatSelect, MatSelectChange } from '@angular/material/select';
+import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
 import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 
@@ -19,10 +20,14 @@ import { ReminderService } from '../../../core/services/reminder.service';
 import { WeeklyRecapService } from '../../../core/services/weekly-recap.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { RateSource } from '../../../models';
-import { accessibleName, headingOutline, provideNoMotion, tokenValue } from '../../../core/services/testing';
+import { catalogTranslator, accessibleName, headingOutline, provideNoMotion, tokenValue } from '../../../core/services/testing';
 import en from '../../../../assets/i18n/en.json';
 import ja from '../../../../assets/i18n/ja.json';
 import tc from '../../../../assets/i18n/tc.json';
+
+const saveFailed = (setting: string): string => `Couldn't save “${setting}” to your account.`;
+
+const selected = (value: string): MatSelectChange => ({ value, source: {} }) as MatSelectChange;
 
 describe('ProfileSettingsComponent', () => {
   let component: ProfileSettingsComponent;
@@ -312,14 +317,14 @@ describe('ProfileSettingsComponent', () => {
   describe('preference changes', () => {
     it('should save currency preference on change', async () => {
       component.baseCurrency = 'EUR';
-      await component.onCurrencyChange();
+      await component.onCurrencyChange(selected(component.baseCurrency));
 
       expect(mockAuthService.updateUserPreferences).toHaveBeenCalled();
     });
 
     it('should resnapshot stored transaction amounts against the new base currency', async () => {
       component.baseCurrency = 'TWD';
-      await component.onCurrencyChange();
+      await component.onCurrencyChange(selected(component.baseCurrency));
 
       expect(mockTransactionService.resnapshotBaseCurrency).toHaveBeenCalledWith('TWD');
       expect(notifications.success).toHaveBeenCalledWith('settings.amountsRecalculated');
@@ -328,7 +333,7 @@ describe('ProfileSettingsComponent', () => {
     it('should notify when resnapshotting fails', async () => {
       mockTransactionService.resnapshotBaseCurrency.and.returnValue(Promise.reject(new Error('offline')));
       component.baseCurrency = 'TWD';
-      await component.onCurrencyChange();
+      await component.onCurrencyChange(selected(component.baseCurrency));
 
       expect(notifications.error).toHaveBeenCalledWith('settings.amountsRecalculateFailed');
     });
@@ -342,7 +347,7 @@ describe('ProfileSettingsComponent', () => {
 
     it('should save date format preference on change', async () => {
       component.dateFormat = 'DD/MM/YYYY';
-      await component.onDateFormatChange();
+      await component.onDateFormatChange(selected(component.dateFormat));
 
       expect(mockAuthService.updateUserPreferences).toHaveBeenCalled();
     });
@@ -356,15 +361,16 @@ describe('ProfileSettingsComponent', () => {
     });
 
     it('should announce the error assertively when saving fails', async () => {
+      mockTranslationService.t.and.callFake(catalogTranslator('en', { strict: true }));
       mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('fail')));
-      await component.onCurrencyChange();
+      await component.onCurrencyChange(selected(component.baseCurrency));
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('Currency'));
     });
 
     it('should not resnapshot amounts when the preference save fails', async () => {
       mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('fail')));
-      await component.onCurrencyChange();
+      await component.onCurrencyChange(selected(component.baseCurrency));
 
       expect(mockTransactionService.resnapshotBaseCurrency).not.toHaveBeenCalled();
     });
@@ -395,12 +401,164 @@ describe('ProfileSettingsComponent', () => {
     });
 
     it('should show error notification and revert when save fails', async () => {
+      mockTranslationService.t.and.callFake(catalogTranslator('en', { strict: true }));
       mockAuthService.updateUserProfile.and.returnValue(Promise.reject(new Error('fail')));
       component.displayName.set('New Name');
       await component.onDisplayNameChange();
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('Display Name'));
       expect(component.displayName()).toBe('Test User');
+    });
+  });
+
+  describe('a failed save, in the words of its control', () => {
+    beforeEach(() => {
+      mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('offline')));
+      mockTranslationService.t.and.callFake(catalogTranslator('en', { strict: true }));
+    });
+
+    it('names Date Format', async () => {
+      component.dateFormat = 'DD/MM/YYYY';
+      await component.onDateFormatChange(selected('DD/MM/YYYY'));
+
+      expect(notifications.error).toHaveBeenCalledOnceWith(saveFailed('Date Format'));
+    });
+
+    it('names Theme', async () => {
+      component.theme = 'dark';
+      await component.onThemeChange();
+
+      expect(notifications.error).toHaveBeenCalledOnceWith(saveFailed('Theme'));
+    });
+
+    it('names Language', async () => {
+      component.language = 'tc';
+      await component.onLanguageChange();
+
+      expect(notifications.error).toHaveBeenCalledOnceWith(saveFailed('Language'));
+    });
+  });
+
+  describe('a refused save, on the control itself', () => {
+    const MOMENTS = [
+      ['before the page has drawn the pick', false],
+      ['once the page has drawn the pick', true],
+    ] as const;
+
+    const field = (label: string) =>
+      fixture.debugElement
+        .queryAll(By.css('mat-form-field'))
+        .find(candidate => candidate.nativeElement.querySelector('mat-label')?.textContent?.trim() === label)!;
+    const select = (label: string): MatSelect =>
+      field(label).query(By.directive(MatSelect)).componentInstance as MatSelect;
+    const pick = (label: string, value: string): void =>
+      select(label).options.find(option => option.value === value)!._selectViaInteraction();
+
+    function accountHolds(preferences: Partial<typeof mockUser.preferences>): void {
+      (mockAuthService.currentUser as unknown as WritableSignal<unknown>)
+        .set({ ...mockUser, preferences: { ...mockUser.preferences, ...preferences } });
+    }
+
+    function holdSave(): { land: () => void; refuse: () => void } {
+      let land: () => void = () => undefined;
+      let refuse: () => void = () => undefined;
+      mockAuthService.updateUserPreferences.and.returnValue(new Promise<void>((resolve, reject) => {
+        land = resolve;
+        refuse = () => reject(new Error('offline'));
+      }));
+      return { land, refuse };
+    }
+
+    async function settle(): Promise<void> {
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    beforeEach(settle);
+
+    for (const [moment, drawn] of MOMENTS) {
+      it(`puts Currency back to the account's when the refusal arrives ${moment}`, async () => {
+        const save = holdSave();
+        const stored = drawn ? 'JPY' : 'USD';
+
+        pick('settings.currency', 'TWD');
+        if (drawn) {
+          await settle();
+          accountHolds({ baseCurrency: stored });
+        }
+        save.refuse();
+        await settle();
+
+        expect(select('settings.currency').value).withContext("the select's value").toBe(stored);
+        expect(select('settings.currency').triggerValue).withContext('the words it shows').toContain(`(${stored})`);
+        expect(component.baseCurrency).toBe(stored);
+        expect(mockTransactionService.resnapshotBaseCurrency).not.toHaveBeenCalled();
+      });
+
+      it(`puts Date Format and its example back to the account's when the refusal arrives ${moment}`, async () => {
+        const save = holdSave();
+        const stored = drawn ? 'YYYY-MM-DD' : 'MM/DD/YYYY';
+        const example = drawn ? '2024-12-31' : '12/31/2024';
+
+        pick('settings.dateFormat', 'DD/MM/YYYY');
+        if (drawn) {
+          await settle();
+          accountHolds({ dateFormat: stored });
+        }
+        save.refuse();
+        await settle();
+
+        expect(select('settings.dateFormat').value).withContext("the select's value").toBe(stored);
+        expect(select('settings.dateFormat').triggerValue).withContext('the words it shows').toBe(stored);
+        expect(component.dateFormat).toBe(stored);
+        expect(field('settings.dateFormat').nativeElement.querySelector('mat-hint').textContent).toContain(example);
+      });
+
+      it(`leaves Theme as picked when the refusal arrives ${moment}`, async () => {
+        const save = holdSave();
+        const dark = fixture.debugElement
+          .queryAll(By.directive(MatButtonToggle))
+          .find(toggle => toggle.nativeElement.closest('.theme-toggle') && toggle.componentInstance.value === 'dark')!;
+
+        dark.nativeElement.querySelector('button').click();
+        if (drawn) await settle();
+        save.refuse();
+        await settle();
+
+        const group = fixture.debugElement
+          .queryAll(By.directive(MatButtonToggleGroup))
+          .find(candidate => candidate.nativeElement.classList.contains('theme-toggle'))!;
+        expect(group.injector.get(MatButtonToggleGroup).value).toBe('dark');
+        expect((dark.componentInstance as MatButtonToggle).checked).toBeTrue();
+        expect(component.theme).toBe('dark');
+      });
+
+      it(`leaves Language as picked when the refusal arrives ${moment}`, async () => {
+        const save = holdSave();
+
+        pick('settings.language', 'tc');
+        if (drawn) await settle();
+        save.refuse();
+        await settle();
+
+        expect(select('settings.language').value).toBe('tc');
+        expect(component.language).toBe('tc');
+      });
+    }
+
+    it('recalculates into the currency that was saved when an earlier pick is refused after it', async () => {
+      const first = holdSave();
+      pick('settings.currency', 'TWD');
+      const second = holdSave();
+      pick('settings.currency', 'JPY');
+
+      first.refuse();
+      await settle();
+      second.land();
+      await settle();
+
+      expect(mockTransactionService.resnapshotBaseCurrency).toHaveBeenCalledOnceWith('JPY');
     });
   });
 });

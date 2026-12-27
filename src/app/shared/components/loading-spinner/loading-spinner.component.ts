@@ -15,12 +15,21 @@ import { TranslatePipe } from '../../pipes/translate.pipe';
       [class.py-4]="size === 'sm'"
       [class.py-16]="size === 'lg'"
     >
-      <mat-spinner
-        [diameter]="diameter"
-        [strokeWidth]="strokeWidth"
-        [attr.tabindex]="null"
-        [attr.aria-label]="message || ('common.loading' | translate)"
-      ></mat-spinner>
+      @if (inControl) {
+        <mat-spinner
+          [diameter]="diameter"
+          [strokeWidth]="strokeWidth"
+          [attr.tabindex]="null"
+          aria-hidden="true"
+        ></mat-spinner>
+      } @else {
+        <mat-spinner
+          [diameter]="diameter"
+          [strokeWidth]="strokeWidth"
+          [attr.tabindex]="null"
+          [attr.aria-label]="message || ('common.loading' | translate)"
+        ></mat-spinner>
+      }
       @if (message) {
         <p class="mt-4 text-sm spinner-message">{{ message }}</p>
       }
@@ -37,6 +46,13 @@ import { TranslatePipe } from '../../pipes/translate.pipe';
 export class LoadingSpinnerComponent {
   @Input() size: 'sm' | 'md' | 'lg' = 'md';
   @Input() message?: string;
+  /**
+   * Set where the spinner stands inside a button, a link or a `role="button"`,
+   * whose name takes what it holds: the arc is then hidden from assistive
+   * technology and the drawn `message` alone names the control, once. Give it
+   * with a `message`, or the control is left with no words.
+   */
+  @Input() inControl = false;
 
   get diameter(): number {
     switch (this.size) {

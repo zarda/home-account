@@ -195,7 +195,8 @@ merge over the defaults gives it the default one.
 
 `autoSync` is the one of the six that names no model. The offline queue
 reads it as the connection comes back and drains only while it is on, and
-turning it on with receipts waiting drains them at once
+turning it on with receipts waiting drains them at once and says what
+the sync did
 ([receipt-import.md](receipt-import.md#offline-capture-and-the-queue),
 [ADR 0279](ADR/0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md)).
 
@@ -239,10 +240,11 @@ trims it:
 | a stored key emptied, by hand, by the clear button, or left as spaces alone | `aiPage.keyRemoved`, *{{provider}} API key removed* |
 | the field as it was, or differing only by a space after the key | none |
 | an empty field with no key stored | none |
-| a second blur while the first write is still on its way | none: it is compared with what the first write leaves, unless that one was refused |
+| several writes of one provider's key that overlap | one for each change of the stored key, in whatever order the writes land or are refused: a write that lands after another has is compared with what the last to land left ([ADR 0298](ADR/0298-three-small-holds.md)) |
 | the stored keys not known, before the write or once it has landed | none: nothing shows what the write changed |
 | the write landing once the account has changed | none: the notice would tell the next account of a key that is not theirs |
 | a refused write | `aiPage.keySaveFailed` alone |
+| a write refused once the account has changed | none, and the field is left as it is: either would reach the next account |
 
 `{{provider}}` is the provider's name as its card shows it. The notices are
 success notices, announced once by the service like any other

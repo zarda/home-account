@@ -285,6 +285,10 @@ blocks.
 
 The fifth rule's own header now says that the fourteenth holds the hidden
 icon it assumes.
+*Extended by
+[0295](0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md):
+the gate has a fifteenth rule, which fails a shared loading spinner inside a
+control unless it carries `[inControl]="true"` and a `message`.*
 
 What the rule cannot see, as its header lists it, with what to do about
 each:

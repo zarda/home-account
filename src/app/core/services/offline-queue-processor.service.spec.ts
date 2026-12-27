@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Signal, WritableSignal, signal } from '@angular/core';
 import { OfflineQueueProcessorService } from './offline-queue-processor.service';
-import { OfflineQueueService, QueuedImage, queueRowTxId } from './offline-queue.service';
+import { MAX_RETRY_COUNT, OfflineQueueService, QueuedImage, queueRowTxId } from './offline-queue.service';
 import { AuthService } from './auth.service';
 import { AIStrategyService } from './ai-strategy.service';
 import { INVALID_AMOUNT_ERROR, RECEIPT_ATTACH_FAILED, TransactionService } from './transaction.service';
@@ -392,6 +392,9 @@ describe('OfflineQueueProcessorService', () => {
         'INVALID_TRANSACTION_AMOUNT',
       );
       expect(notifications.success).not.toHaveBeenCalled();
+      expect(notifications.error).toHaveBeenCalledOnceWith(
+        'import.queuedReceiptNotImported', { durationMs: NOTIFICATION_DURATION_MS.error },
+      );
     });
 
     it('fails a partial batch on a transient failure so the queue can retry the rows that did not land', async () => {
@@ -408,6 +411,9 @@ describe('OfflineQueueProcessorService', () => {
 
       expect(queue.updateImageStatus).toHaveBeenCalledWith('img_6', 'failed', 'Firestore down');
       expect(notifications.success).not.toHaveBeenCalled();
+      expect(notifications.error).toHaveBeenCalledOnceWith(
+        'import.queuedReceiptNotImported', { durationMs: NOTIFICATION_DURATION_MS.error },
+      );
     });
 
     it('attaches the photo when the reader placed the row on no image at all', async () => {
@@ -563,6 +569,9 @@ describe('OfflineQueueProcessorService', () => {
       expect(queue.updateImageStatus).toHaveBeenCalledWith('img_19', 'failed', 'Firestore down');
       expect(notifications.info).not.toHaveBeenCalled();
       expect(notifications.success).not.toHaveBeenCalled();
+      expect(notifications.error).toHaveBeenCalledOnceWith(
+        'import.queuedReceiptNotImported', { durationMs: NOTIFICATION_DURATION_MS.error },
+      );
     });
 
     it('completes the image and reports the rows an unreadable amount kept out', async () => {
@@ -606,6 +615,9 @@ describe('OfflineQueueProcessorService', () => {
       expect(queue.updateImageStatus).toHaveBeenCalledWith('img_14', 'failed', 'Firestore down');
       expect(notifications.info).not.toHaveBeenCalled();
       expect(notifications.success).not.toHaveBeenCalled();
+      expect(notifications.error).toHaveBeenCalledOnceWith(
+        'import.queuedReceiptNotImported', { durationMs: NOTIFICATION_DURATION_MS.error },
+      );
     });
 
     it('re-refuses a skipped row on a later pass without storing it', async () => {
@@ -1098,6 +1110,168 @@ describe('OfflineQueueProcessorService', () => {
       ]));
       expect(notifications.info).toHaveBeenCalledOnceWith(`${IMPORTED_ONE}. ${QUESTION}`, TWO_SENTENCES);
       expect(notifications.success).toHaveBeenCalledOnceWith(IMPORTED_ONE);
+    });
+  });
+
+  describe('a receipt that could not be imported', () => {
+    const NOT_IMPORTED = 'A queued receipt couldn\'t be imported. It stays in the queue for another try.';
+    const GIVEN_UP = `A queued receipt couldn't be imported after ${MAX_RETRY_COUNT} tries. Scan it again.`;
+    const TWO_SENTENCES = { durationMs: NOTIFICATION_DURATION_MS.error + NOTICE_MS_PER_EXTRA_SENTENCE };
+
+    const failures: readonly [string, () => void][] = [
+      ['nothing could be read off it', () => ai.processReceipt.and.resolveTo(processingResult([]))],
+      ['the read throws', () => ai.processReceipt.and.rejectWith(new Error('AI unavailable'))],
+      ['the ledger refuses the rows of a good read', () => {
+        ai.processReceipt.and.resolveTo(processingResult([extracted()]));
+        transactions.addTransaction.and.rejectWith(new Error('Firestore down'));
+      }],
+    ];
+
+    const settle = () => new Promise((r) => setTimeout(r, 25));
+
+    beforeEach(() => {
+      translation.t.and.callFake(catalogTranslator('en', { strict: true }));
+    });
+
+    for (const [when, arrange] of failures) {
+      it(`says so in an error notice that stays up for its second sentence when ${when}`, async () => {
+        arrange();
+
+        dispatchImage('img_40');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error).toHaveBeenCalledOnceWith(NOT_IMPORTED, TWO_SENTENCES);
+        expect(notifications.success).not.toHaveBeenCalled();
+        expect(notifications.info).not.toHaveBeenCalled();
+      });
+
+      it(`says to scan it again on the failure that spends the last try, when ${when}`, async () => {
+        queue.peekQueuedImage.and.resolveTo(queuedImage({ retryCount: MAX_RETRY_COUNT - 1 }));
+        arrange();
+
+        dispatchImage('img_41');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error).toHaveBeenCalledOnceWith(GIVEN_UP, TWO_SENTENCES);
+      });
+
+      it(`says nothing when the failed mark did not land and ${when}`, async () => {
+        queue.updateImageStatus.and.resolveTo(false);
+        spyOn(console, 'warn');
+        arrange();
+
+        dispatchImage('img_42');
+        await waitFor(() => queue.updateImageStatus.calls.any());
+        await settle();
+
+        expect(queue.updateImageStatus.calls.mostRecent().args[1]).toBe('failed');
+        expect(notifications.error).not.toHaveBeenCalled();
+      });
+    }
+
+    it('still says it stays for another try on the failure before the last', async () => {
+      queue.peekQueuedImage.and.resolveTo(queuedImage({ retryCount: MAX_RETRY_COUNT - 2 }));
+      ai.processReceipt.and.resolveTo(processingResult([]));
+
+      dispatchImage('img_43');
+      await waitFor(() => notifications.error.calls.any());
+
+      expect(notifications.error).toHaveBeenCalledOnceWith(NOT_IMPORTED, TWO_SENTENCES);
+    });
+
+    for (const [locale, words] of [
+      ['ja', 'キューの領収書を取り込めませんでした。もう一度試せるよう、キューに残ります。'],
+      ['tc', '佇列中的收據無法匯入。它會留在佇列中，等待再試一次。'],
+    ] as const) {
+      it(`says so in ${locale}, up for its second sentence`, async () => {
+        translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+        ai.processReceipt.and.resolveTo(processingResult([]));
+
+        dispatchImage('img_44');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error).toHaveBeenCalledOnceWith(words, TWO_SENTENCES);
+      });
+    }
+
+    for (const [locale, words] of [
+      ['ja', 'キューの領収書は3回試しても取り込めませんでした。もう一度スキャンしてください。'],
+      ['tc', '佇列中的收據試了 3 次仍無法匯入。請重新掃描。'],
+    ] as const) {
+      it(`names the try count in ${locale} on the last try`, async () => {
+        translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+        queue.peekQueuedImage.and.resolveTo(queuedImage({ retryCount: MAX_RETRY_COUNT - 1 }));
+        ai.processReceipt.and.resolveTo(processingResult([]));
+
+        dispatchImage('img_45');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error).toHaveBeenCalledOnceWith(words, TWO_SENTENCES);
+      });
+    }
+
+    const silent: readonly [string, () => void][] = [
+      ['is not in the queue', () => queue.peekQueuedImage.and.resolveTo(undefined)],
+      ['could not be read out of the queue', () => queue.peekQueuedImage.and.rejectWith(new Error('IDB down'))],
+      ['is another account\'s', () => queue.peekQueuedImage.and.resolveTo(queuedImage({ userId: 'user-b' }))],
+      ['waits for providers that are not up', () => ai.cloudProvidersReady.and.resolveTo(false)],
+    ];
+
+    for (const [which, arrange] of silent) {
+      it(`says nothing for an entry that ${which}`, async () => {
+        arrange();
+
+        dispatchImage('img_46');
+        await waitFor(() => queue.updateImageStatus.calls.any());
+        await settle();
+
+        expect(notifications.error).not.toHaveBeenCalled();
+      });
+    }
+
+    const gone: readonly [string, string | null][] = [
+      ['its owner signed out', null],
+      ['another account signed in', 'user-b'],
+    ];
+    const unread: readonly [string, () => ProcessingResult][] = [
+      ['throws', () => { throw new Error('AI unavailable'); }],
+      ['finds nothing', () => processingResult([])],
+    ];
+
+    for (const [who, account] of gone) {
+      for (const [how, answer] of unread) {
+        it(`marks the entry failed and says nothing when ${who} while the read was out and the read ${how}`, async () => {
+          let land!: () => void;
+          const held = new Promise<void>((resolve) => { land = resolve; });
+          ai.processReceipt.and.returnValue(held.then(answer));
+
+          dispatchImage('img_49');
+          await waitFor(() => ai.processReceipt.calls.any());
+          userId.set(account);
+          land();
+          await waitFor(() => queue.updateImageStatus.calls.any());
+          await settle();
+
+          expect(queue.updateImageStatus).toHaveBeenCalledOnceWith('img_49', 'failed', jasmine.any(String));
+          expect(notifications.error).not.toHaveBeenCalled();
+          expect(notifications.info).not.toHaveBeenCalled();
+          expect(notifications.success).not.toHaveBeenCalled();
+        });
+      }
+    }
+
+    it('leaves a receipt that lands beside one that fails to raise its own notice', async () => {
+      queue.peekQueuedImage.and.callFake(async (id: string) => queuedImage({ id, fileName: `${id}.jpg` }));
+      ai.processReceipt.and.callFake(async (file: File) =>
+        processingResult(file.name === 'img_47.jpg' ? [] : [extracted()]),
+      );
+
+      dispatchImage('img_47');
+      dispatchImage('img_48');
+      await waitFor(() => notifications.error.calls.any() && notifications.success.calls.any());
+
+      expect(notifications.error).toHaveBeenCalledOnceWith(NOT_IMPORTED, TWO_SENTENCES);
+      expect(notifications.success).toHaveBeenCalledOnceWith('1 transaction imported');
     });
   });
 

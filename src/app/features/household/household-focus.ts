@@ -73,8 +73,12 @@ export type HouseholdSwap =
  * stays: it names the household it waits for, or the setup, and focus moves
  * from the switcher to the view that came in.
  *
- * Only an action, a switch, or the page's own notice that access was lost,
- * sets it: a first load, or a change made on another device, moves nothing.
+ * Four things set a landing. An action, a switch, and the page's own notice
+ * that access was lost set it here, as a swap to wait for. The fourth, a read
+ * that fails by itself, waits for nothing: the page sees its notice replace
+ * the member view or the setup, and hands on the focus that change dropped
+ * without a swap here (HouseholdComponent). A first load, or a change made on
+ * another device, moves nothing.
  */
 @Injectable()
 export class HouseholdPageFocus {

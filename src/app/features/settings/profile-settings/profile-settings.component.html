@@ -10,7 +10,7 @@
     <div class="setting-item">
       <mat-form-field appearance="outline">
         <mat-label>{{ 'settings.currency' | translate }}</mat-label>
-        <mat-select [(ngModel)]="baseCurrency" (selectionChange)="onCurrencyChange()">
+        <mat-select [(ngModel)]="baseCurrency" (selectionChange)="onCurrencyChange($event)">
           @for (currency of currencies; track currency.code) {
             <mat-option [value]="currency.code">
               {{ currency.symbol }} {{ currency.nameKey | translate }} ({{ currency.code }})
@@ -25,7 +25,7 @@
     <div class="setting-item">
       <mat-form-field appearance="outline">
         <mat-label>{{ 'settings.dateFormat' | translate }}</mat-label>
-        <mat-select [(ngModel)]="dateFormat" (selectionChange)="onDateFormatChange()">
+        <mat-select [(ngModel)]="dateFormat" (selectionChange)="onDateFormatChange($event)">
           @for (format of dateFormats; track format.value) {
             <mat-option [value]="format.value">{{ format.labelKey ? (format.labelKey | translate) : format.label }}</mat-option>
           }

@@ -23,6 +23,8 @@ import { WeeklyRecapComponent } from './weekly-recap/weekly-recap.component';
 import { BudgetProgressComponent } from './budget-progress/budget-progress.component';
 import { AiSummaryComponent } from './ai-summary/ai-summary.component';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner/loading-spinner.component';
+import { TransactionRowComponent } from '../../shared/components/transaction-row/transaction-row.component';
+import { RowSharingService } from '../../core/services/row-sharing.service';
 import { TransactionService } from '../../core/services/transaction.service';
 import { BudgetService } from '../../core/services/budget.service';
 import { GoalService } from '../../core/services/goal.service';
@@ -1706,6 +1708,106 @@ describe('DashboardComponent', () => {
 
         expect(document.activeElement).not.toBe(region);
         expect(router.navigate).toHaveBeenCalledOnceWith(...strip());
+      });
+
+      describe('from where focus stood when the link was followed', () => {
+        function place<T extends HTMLElement>(fixture: ComponentFixture<DashboardComponent>, element: T): T {
+          (fixture.nativeElement as HTMLElement).appendChild(element);
+          return element;
+        }
+
+        function placeHeading(fixture: ComponentFixture<DashboardComponent>): HTMLHeadingElement {
+          const heading = document.createElement('h1');
+          heading.className = 'page-title';
+          heading.tabIndex = -1;
+          return place(fixture, heading);
+        }
+
+        function placeControl(fixture: ComponentFixture<DashboardComponent>): HTMLButtonElement {
+          return place(fixture, document.createElement('button'));
+        }
+
+        function holdLoad(): () => void {
+          let land!: () => void;
+          recap.load.and.returnValue(new Promise<void>(resolve => (land = resolve)));
+          recap.visible.set(true);
+          return () => land();
+        }
+
+        beforeEach(() => (document.activeElement as HTMLElement | null)?.blur());
+
+        it('lands on the recap from the page heading, which an arrival focuses while the recap loads', async () => {
+          const land = holdLoad();
+          open({ recap: '2026-09-21' });
+          const fixture = render();
+          const heading = placeHeading(fixture);
+          heading.focus();
+          expect(document.activeElement).withContext('precondition: focus on the heading').toBe(heading);
+
+          land();
+          await settle(fixture);
+
+          expect(document.activeElement).toBe(region);
+        });
+
+        it('lands on the recap from the page itself', async () => {
+          const land = holdLoad();
+          open({ recap: '2026-09-21' });
+          const fixture = render();
+          placeHeading(fixture);
+          expect(document.activeElement).withContext('precondition: focus on the page itself').toBe(document.body);
+
+          land();
+          await settle(fixture);
+
+          expect(document.activeElement).toBe(region);
+        });
+
+        it('lands on the recap from the control focus stood on when a link was followed on an open dashboard', async () => {
+          const land = holdLoad();
+          const fixture = render();
+          placeHeading(fixture);
+          const control = placeControl(fixture);
+          control.focus();
+          expect(document.activeElement).withContext('precondition: focus on the control').toBe(control);
+
+          open({ recap: '2026-09-21' });
+          land();
+          await settle(fixture);
+
+          expect(document.activeElement).toBe(region);
+        });
+
+        it('leaves focus the reader moved from the heading after the link was followed', async () => {
+          const land = holdLoad();
+          open({ recap: '2026-09-21' });
+          const fixture = render();
+          const heading = placeHeading(fixture);
+          const control = placeControl(fixture);
+          heading.focus();
+          control.focus();
+
+          land();
+          await settle(fixture);
+
+          expect(document.activeElement).toBe(control);
+        });
+
+        it('leaves focus the reader moved off the control it stood on as the link was followed', async () => {
+          const land = holdLoad();
+          const fixture = render();
+          placeHeading(fixture);
+          const held = placeControl(fixture);
+          const next = placeControl(fixture);
+          held.focus();
+
+          open({ recap: '2026-09-21' });
+          next.focus();
+          land();
+          await settle(fixture);
+
+          expect(document.activeElement).toBe(next);
+        });
       });
 
       it('focuses nothing for a link to another week', async () => {
@@ -3669,6 +3771,215 @@ describe('DashboardComponent', () => {
       fixture.detectChanges();
 
       expect(rows()).withContext('rows, once it answered').toEqual(['Rent', 'Gym']);
+    });
+  });
+
+  describe('Recent Transactions until its first answer (real card)', () => {
+    let fixture: ComponentFixture<DashboardComponent>;
+
+    const card = (): HTMLElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('app-recent-transactions')!;
+    const rows = (): number => card().querySelectorAll('app-transaction-row').length;
+    const failure = (code: string) => Object.assign(new Error(`Firestore ${code}`), { code });
+    const coffee = (): Transaction[] => [createTransaction({ id: 't1' })];
+
+    beforeEach(async () => {
+      setPreferences({});
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [DashboardComponent],
+        providers: [
+          provideNoMotion(),
+          provideNativeDateAdapter(),
+          provideRouter([]),
+          { provide: TransactionService, useValue: transactionService },
+          { provide: BudgetService, useValue: budgetService },
+          { provide: GoalService, useValue: goalService },
+          { provide: CategoryService, useValue: categoryService },
+          { provide: RecurringService, useValue: recurringService },
+          { provide: InsightSnapshotService, useValue: insightSnapshotService },
+          { provide: CurrencyService, useValue: currencyService },
+          { provide: AuthService, useValue: authService },
+          { provide: TranslationService, useValue: translation },
+          { provide: MatSnackBar, useValue: snackBar },
+          { provide: AnnouncerService, useValue: announcer },
+          { provide: WidgetSnapshotService, useValue: widgetSnapshots },
+          { provide: CloudLLMProviderService, useValue: cloudLLM },
+          { provide: WeeklyRecapService, useValue: recap },
+          { provide: RowSharingService, useValue: { targets: () => of([]) } },
+        ],
+      })
+        .overrideComponent(RecentTransactionsComponent, {
+          remove: { imports: [TransactionRowComponent] },
+          add: { schemas: [NO_ERRORS_SCHEMA] },
+        })
+        .overrideComponent(DashboardComponent, {
+          remove: {
+            imports: [
+              FinancialSummaryComponent,
+              SpendingChartComponent,
+              UpcomingBillsComponent,
+              BudgetProgressComponent,
+              AiSummaryComponent,
+              BudgetAlertBannerComponent,
+              WeeklyRecapComponent,
+            ],
+          },
+          add: { schemas: [NO_ERRORS_SCHEMA] },
+        })
+        .compileComponents();
+    });
+
+    function render(): void {
+      fixture = build();
+      fixture.detectChanges();
+    }
+
+    function expectSpinner(): void {
+      expect(card().querySelector('mat-spinner')?.getAttribute('aria-label'))
+        .withContext("the card's spinner")
+        .toBe('dashboard.loadingRecentTransactions');
+      expect(card().querySelector('app-empty-state')).withContext('the empty state').toBeNull();
+      expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+      expect(rows()).withContext('rows').toBe(0);
+    }
+
+    function expectNoSpinner(): void {
+      expect(card().querySelector('app-loading-spinner')).withContext("the card's spinner").toBeNull();
+    }
+
+    it('draws the spinner, never the empty state, from the opening of the read to its first answer', () => {
+      const read = trackSubjects(transactionService.getRecentTransactions);
+      render();
+      expectSpinner();
+
+      read[0].next(coffee());
+      fixture.detectChanges();
+
+      expectNoSpinner();
+      expect(rows()).withContext('rows, once answered').toBe(1);
+    });
+
+    it('says there are no transactions yet once the first answer is empty', () => {
+      const read = trackSubjects(transactionService.getRecentTransactions);
+      render();
+
+      read[0].next([]);
+      fixture.detectChanges();
+
+      expectNoSpinner();
+      expect(card().querySelector('app-empty-state')).withContext('the empty state').not.toBeNull();
+    });
+
+    it('leaves no spinner up when the read answers as it is opened', () => {
+      render();
+
+      expectNoSpinner();
+      expect(card().querySelector('app-empty-state')).withContext('the empty state').not.toBeNull();
+    });
+
+    it("draws the failed state, not the spinner, when the read is unavailable before it answers, and the spinner again once the card's Retry is pressed", () => {
+      const read = trackSubjects(transactionService.getRecentTransactions);
+      spyOn(console, 'warn');
+      render();
+
+      read[0].error(failure('unavailable'));
+      fixture.detectChanges();
+
+      expectNoSpinner();
+      expect(card().querySelector('app-load-failed')).withContext('the failed state').not.toBeNull();
+
+      card().querySelector<HTMLElement>('.load-failed-retry')!.click();
+      fixture.detectChanges();
+
+      expect(read.length).withContext('listeners opened').toBe(2);
+      expectSpinner();
+
+      read[1].next(coffee());
+      fixture.detectChanges();
+
+      expectNoSpinner();
+      expect(rows()).withContext('rows, once answered').toBe(1);
+    });
+
+    for (const code of ['aborted', 'permission-denied']) {
+      it(`leaves no spinner up when the read ends ${code} before it answers`, () => {
+        const read = trackSubjects(transactionService.getRecentTransactions);
+        render();
+        expectSpinner();
+
+        read[0].error(failure(code));
+        fixture.detectChanges();
+
+        expectNoSpinner();
+        expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+      });
+    }
+
+    it("draws the spinner again when the period's Retry reopens the read that failed", () => {
+      const read = trackSubjects(transactionService.getRecentTransactions);
+      spyOn(console, 'warn');
+      render();
+      read[0].error(failure('unavailable'));
+      fixture.detectChanges();
+
+      fixture.componentInstance.retryPeriod();
+      fixture.detectChanges();
+
+      expect(read.length).withContext('listeners opened').toBe(2);
+      expectSpinner();
+    });
+
+    it('keeps the spinner through a period change while the read is out, and raises none for one after its answer', () => {
+      const read = trackSubjects(transactionService.getRecentTransactions);
+      render();
+
+      fixture.componentInstance.onPeriodSelection(
+        selection('custom', new Date(2025, 3, 1), new Date(2025, 3, 30, 23, 59, 59)));
+      fixture.detectChanges();
+      expectSpinner();
+
+      read[0].next(coffee());
+      fixture.detectChanges();
+      fixture.componentInstance.onPeriodSelection(defaultPeriodSelection());
+      fixture.detectChanges();
+
+      expect(read.length).withContext('listeners opened').toBe(1);
+      expectNoSpinner();
+      expect(rows()).withContext('rows, after the period change').toBe(1);
+    });
+
+    it('draws the spinner until the reopened read answers when the card is hidden and shown again', () => {
+      const read = trackSubjects(transactionService.getRecentTransactions);
+      render();
+      read[0].next(coffee());
+      fixture.detectChanges();
+
+      setPreferences(hiding('recent'));
+      fixture.detectChanges();
+      expect(card()).withContext('the card, hidden').toBeNull();
+      setPreferences({});
+      fixture.detectChanges();
+
+      expect(read.length).withContext('listeners opened').toBe(2);
+      expectSpinner();
+
+      read[1].next(coffee());
+      fixture.detectChanges();
+
+      expectNoSpinner();
+      expect(rows()).withContext('rows, once answered').toBe(1);
+    });
+
+    it('lowers the spinner when the card is hidden while its first read is still out', () => {
+      trackSubjects(transactionService.getRecentTransactions);
+      render();
+      expect(fixture.componentInstance.recentFirstReadOut()).withContext('out, while shown').toBeTrue();
+
+      setPreferences(hiding('recent'));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.recentFirstReadOut()).withContext('out, once hidden').toBeFalse();
     });
   });
 });

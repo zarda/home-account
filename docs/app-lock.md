@@ -319,6 +319,29 @@ like a replacement is one people turn on and then cannot get past.
 The toggle writes the device flag and bumps the credential version; nothing
 reaches the account document.
 
+### A save the account refuses
+
+*Require a PIN* and *Lock after* are account preferences, and
+`AppLockService` reads both from the profile, so neither control may go on
+showing a value the account never took. A refused save raises
+`settings.saveFailed` with the control's own words, *Couldn't save “Require a
+PIN” to your account.* or *Couldn't save “Lock after” to your account.*, and
+puts the control back to what the profile holds as the refusal arrives. The
+handler writes the switch or the select itself as well as the signal behind
+it, since a refusal that lands before the page has drawn the pick leaves the
+binding nothing to change. A refused *Require a PIN* opens no PIN form.
+
+*Remove PIN* clears the device first, so the PIN is gone whatever the account
+answers. When the account refuses to turn the lock off, one error notice says
+both, *PIN removed. Couldn't save “Require a PIN” to your account.*, up for
+7 s; *PIN removed* alone is said only once the save has landed. The switch
+goes back on, since the account still asks for a lock, over the page's
+warning that no PIN is set on this device and the app will not lock, which is
+what a reload would show. Held in `security-settings.component.spec.ts` under
+*a failed save, in the words of its control* and *a refused save, on the
+control itself*
+([ADR 0293](ADR/0293-a-failed-save-names-its-setting-and-a-control-only-the-account-holds-goes-back.md)).
+
 ## The PIN form in Settings
 
 **Set a PIN** and **Change PIN** open two fields, *New PIN* and *Confirm
@@ -376,7 +399,9 @@ simulator:
    start the clock (below).
 
 Restore afterwards: *Remove PIN* clears the record and the opt-in on the
-device and switches `enableAppLock` back off on the account.
+device and switches `enableAppLock` back off on the account. If the notice
+says the setting could not be saved, the switch is back on: turn it off once
+the account can be reached.
 
 ## Known gaps
 
@@ -398,6 +423,11 @@ device and switches `enableAppLock` back off on the account.
 - **Settings shows the fallback's switch.** On a degraded session *Require a
   PIN* reads off even while the lock is engaged, as every other control on
   the page shows the fallback's value.
+- **Two overlapping picks on one control can leave it on the older value.**
+  When an earlier pick is refused while a later one is still out, *Require a
+  PIN* or *Lock after* goes back to the stored value, and nothing moves it
+  when the later save lands, until the page is opened again
+  ([ADR 0293](ADR/0293-a-failed-save-names-its-setting-and-a-control-only-the-account-holds-goes-back.md)).
 - **A lock screen whose PIN was removed in another tab stays.** *Remove PIN*
   in an unlocked tab clears the record, and a tab sitting on `/lock` hears
   it: its lock falls, but nothing navigates, and its PIN field can no longer

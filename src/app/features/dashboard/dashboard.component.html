@@ -101,6 +101,7 @@
                 [transactions]="recentTransactions()"
                 [categories]="categoriesMap()"
                 [loadFailed]="recentReadFailed()"
+                [loading]="recentFirstReadOut()"
                 (retry)="retryRecent()"
               >
                 <app-dashboard-card-menu

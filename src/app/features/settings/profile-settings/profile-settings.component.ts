@@ -1,10 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
+import { MatSelectChange, MatSelectModule } from '@angular/material/select';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 
@@ -76,6 +76,7 @@ export class ProfileSettingsComponent {
   private themeService = inject(ThemeService);
   private analytics = inject(AnalyticsService);
   private transactionService = inject(TransactionService);
+  private changeDetector = inject(ChangeDetectorRef);
 
   currencies = SUPPORTED_CURRENCIES;
 
@@ -87,8 +88,8 @@ export class ProfileSettingsComponent {
 
   /**
    * The base-currency select's value, read from the account when the page is
-   * built; saving a new one also rewrites each stored transaction's
-   * base-currency amount.
+   * built and again when a save is refused; saving a new one also rewrites
+   * each stored transaction's base-currency amount.
    */
   baseCurrency = baseCurrencyOf(this.authService.currentUser());
   theme: ThemePreference = this.authService.currentUser()?.preferences?.theme || 'system';
@@ -138,19 +139,33 @@ export class ProfileSettingsComponent {
       await this.authService.updateUserProfile({ displayName: trimmed });
     } catch {
       this.displayName.set(current);
-      const message = this.translationService.t('common.error');
-      this.notifications.error(message);
+      this.reportSaveFailure('settings.displayName');
     }
   }
 
-  async onCurrencyChange(): Promise<void> {
-    const saved = await this.savePreference({ baseCurrency: this.baseCurrency });
-    if (!saved) return;
+  /**
+   * A save the account refuses puts the select back to the base currency the
+   * profile holds, which every conversion reads, and recalculates nothing. The
+   * select is set as well as the field: a refusal that arrives before the page
+   * has drawn the pick leaves the binding where it began, so it writes nothing.
+   * A save that lands recalculates into the currency it saved, not into the
+   * field, which the refusal of an earlier pick may have moved since.
+   */
+  async onCurrencyChange(event: MatSelectChange): Promise<void> {
+    const picked: string = event.value;
+    this.baseCurrency = picked;
+    const saved = await this.savePreference({ baseCurrency: picked }, 'settings.currency');
+    if (!saved) {
+      this.baseCurrency = baseCurrencyOf(this.authService.currentUser());
+      event.source.value = this.baseCurrency;
+      this.changeDetector.markForCheck();
+      return;
+    }
 
     this.analytics.trackSettingsChange({ setting: 'currency' });
 
     try {
-      await this.transactionService.resnapshotBaseCurrency(this.baseCurrency);
+      await this.transactionService.resnapshotBaseCurrency(picked);
       this.notifications.success(
         this.translationService.t('settings.amountsRecalculated')
       );
@@ -161,13 +176,24 @@ export class ProfileSettingsComponent {
     }
   }
 
-  async onDateFormatChange(): Promise<void> {
-    await this.savePreference({ dateFormat: this.dateFormat });
+  /**
+   * A save the account refuses puts the select, and the example under it, back
+   * to the format the profile holds, which DateFormatService reads to write
+   * and read every date. The select is set as well as the field, as the
+   * currency's is.
+   */
+  async onDateFormatChange(event: MatSelectChange): Promise<void> {
+    this.dateFormat = event.value;
+    if (!(await this.savePreference({ dateFormat: this.dateFormat }, 'settings.dateFormat'))) {
+      this.dateFormat = this.dateFormatService.preference();
+      event.source.value = this.dateFormat;
+      this.changeDetector.markForCheck();
+    }
   }
 
   async onThemeChange(): Promise<void> {
     this.themeService.setTheme(this.theme);
-    await this.savePreference({ theme: this.theme });
+    await this.savePreference({ theme: this.theme }, 'settings.theme');
     this.analytics.trackSettingsChange({ setting: 'theme' });
   }
 
@@ -179,18 +205,24 @@ export class ProfileSettingsComponent {
    */
   async onLanguageChange(): Promise<void> {
     await this.translationService.setLocale(this.language);
-    await this.savePreference({ language: this.language });
+    await this.savePreference({ language: this.language }, 'settings.language');
     this.analytics.trackSettingsChange({ setting: 'language' });
   }
 
-  private async savePreference(pref: Record<string, unknown>): Promise<boolean> {
+  /** Whether the account saved the preference; a failure has already been shown, naming the control by `labelKey`. */
+  private async savePreference(pref: Record<string, unknown>, labelKey: string): Promise<boolean> {
     try {
       await this.authService.updateUserPreferences(pref);
       return true;
     } catch {
-      const message = this.translationService.t('common.error');
-      this.notifications.error(message);
+      this.reportSaveFailure(labelKey);
       return false;
     }
+  }
+
+  private reportSaveFailure(labelKey: string): void {
+    this.notifications.error(
+      this.translationService.t('settings.saveFailed', { setting: this.translationService.t(labelKey) })
+    );
   }
 }

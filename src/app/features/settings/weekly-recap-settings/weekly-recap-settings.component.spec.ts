@@ -23,6 +23,8 @@ import {
   tokenValue,
 } from '../../../core/services/testing';
 
+const saveFailed = (setting: string): string => `Couldn't save “${setting}” to your account.`;
+
 describe('WeeklyRecapSettingsComponent', () => {
   let fixture: ComponentFixture<WeeklyRecapSettingsComponent>;
   let component: WeeklyRecapSettingsComponent;
@@ -225,9 +227,10 @@ describe('WeeklyRecapSettingsComponent', () => {
     });
 
     it('should report the failure and leave the stored value showing', async () => {
+      translate = catalogTranslator('en', { strict: true });
       await flip(true);
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith(saveFailed('Show the weekly recap'));
       expect(toggle().checked).toBeFalse();
       expect(switchEl().getAttribute('aria-checked')).toBe('false');
     });

@@ -74,6 +74,11 @@ targets Safari 17 and up. No iOS 15 run is made until #559 settles the floor
 | `unavailable` | count or sweep failed after retries | "Totals unavailable" as visible text in the reading order, and a **Retry** button beside it |
 | `over-cap` | server count exceeds 1000 | a real "Calculate totals" `<button>` |
 
+In both placements the totals are a `role="group"` named
+`transactions.totalsLabel`, *Period totals* (期間の合計, 期間總計), whatever
+they show, with `tabindex="-1"`: focusable from code, and no tab stop
+([ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)).
+
 `NT$0` therefore always means the filtered set is genuinely empty — the
 zero-count answer is exact and costs no page reads.
 
@@ -101,21 +106,39 @@ runs:
   unavailable again, and false when a newer reset, refresh or calculate has
   superseded it.
 
-`TransactionsComponent.onRetryTotals()` acts only on true, and only while
-the page is still there. It announces the settled line (see the contract
-below), so a recount that fails again says *Totals unavailable* again. Then
-it hands focus to the totals line, `.period-totals-slot` on desktop or
-`.period-totals-line` on the phone, both `tabindex="-1"`, through the app's
-one `focusWhenRendered` with `onlyIfDropped`, which looks once the line has
-rendered. The pressed Retry leaves with the state it sat in, so without this
-focus would drop to the document. Focus moves only when it has dropped
-there, so a viewer who went elsewhere while the recount was out stays where
-they went, and an Enter or Space held through the hand-off presses nothing
-on the line until the key comes up
-([ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)).
+`calculate()` answers the same way: true once its sweep settles, ready or
+unavailable, and false when something newer has superseded it. A caller
+reads `status` for which.
 
-Calculate does not move focus. Its button also leaves with its state, and
-focus falls to the document when it does.
+**Focus through a Retry or a Calculate.** The pressed button leaves with the
+state it sat in. `onRetryTotals()` and `onCalculateTotals()` share one path,
+`TransactionsComponent.followTotals()`:
+
+1. It reads whether focus stands in the totals, before the sweep opens.
+2. If it does, focus goes to the totals' group, `.period-totals-slot` on
+   desktop or `.period-totals-line` on the phone, and stands there while the
+   sweep is out.
+3. Once the sweep settles it announces the settled line (see the contract
+   below), so one that fails says *Totals unavailable*, each time.
+4. If it settled unavailable, focus goes from the group to the Retry now
+   drawn. Otherwise it stays on the group.
+
+A press that held no focus in the totals, as a click in a browser that does
+not focus the button it presses, moves none at any step. A viewer who went
+elsewhere while the sweep was out stays where they went. A superseded sweep,
+or a page left before it settles, says and moves nothing more. Each move
+goes through the app's one `focusWhenRendered` with `onlyIfDropped`, so an
+Enter or Space held through it presses nothing on the line until the key
+comes up
+([ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md),
+[ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)).
+
+**When the client shuts down under a focused Retry,** focus goes to the
+*Reload page* that takes its place, or in the native app, where there is no
+button, to the group. Focus anywhere else is left
+(`focusInPlaceOfRetryTotals`,
+[page-states.md](page-states.md#a-client-that-shut-down),
+[ADR 0296](ADR/0296-a-control-that-leaves-by-itself-hands-its-focus-on.md)).
 
 **The phone's two links are words in the line.** Their box is the text's,
 about 21px tall, and each reaches the 40px tap floor through an `::after`
@@ -217,8 +240,8 @@ The page's existing result-count live region announces **one combined
 message per reset** — count plus totals — once the sweep for that reset
 settles, whichever of the two lands first. Later refolds do not re-announce.
 Over-cap and unavailable announce their state in place of figures; the
-explicit Calculate announces the totals when its sweep lands, and a Retry
-announces the line its recount settled on. All of them are current state,
+explicit Calculate and a Retry each announce the line their sweep settled
+on, a failed one included. All of them are current state,
 which the next filter or sort change makes stale, so all are announced in
 `'replace'` mode: a run of changes does not queue a backlog of
 figures a later change has already replaced
@@ -233,7 +256,10 @@ spoken through `transactions.negativeAmount`.
 | cap, guards, rates gate, single client-filter pass, refold-vs-reread | `period-totals.service.spec.ts` |
 | Retry declines unless unavailable, recounts under the same filters, keeps the consent, loses to a newer reset | `period-totals.service.spec.ts` (`describe('retry')`) |
 | figure fork, signed zero, window independence, announcement contract | `transactions.component.spec.ts` |
-| Retry in both placements: rendered, announced once, focus to the totals line or left where the viewer put it, silent when superseded; a recount that fails again says so; a page gone before it lands neither announces nor throws; a held Enter's repeats pressing nothing on the line | `transactions.component.spec.ts` (the `Retry on unavailable totals` describes, desktop and phone, and the cases after them, "cancels a held Enter's repeats on the totals line it focused" among them) |
+| `calculate()` resolves true when its sweep fails and false when superseded | `period-totals.service.spec.ts` ("resolves calculate() true when its sweep fails, settling unavailable" and "resolves calculate() false when a reset supersedes its sweep, whatever the newer one settles to") |
+| the group's name in en, ja and tc, and focus through a Calculate and a Retry: on the group while the sweep is out, to Retry when it fails, left where the viewer put it, and never moved for a press that held none | `transactions.component.spec.ts` (the `focus through a calculation of the totals` describes, desktop and phone) |
+| focus from Retry to Reload page, or on a device to the group, when the client goes under it | `transactions.component.spec.ts` (the `Retry on unavailable totals` describes) |
+| Retry in both placements: rendered, announced once, focus on the totals line or left where the viewer put it, silent when superseded; a recount that fails again says so; a page gone before it lands neither announces nor throws; a held Enter's repeats pressing nothing on the line | `transactions.component.spec.ts` (the `Retry on unavailable totals` describes, desktop and phone, and the cases after them, "cancels a held Enter's repeats on the totals line it focused" among them) |
 | the phone's Retry and Calculate links reach 40px without growing the line | `transactions.component.spec.ts` ("gives the phone's … a 40 px tap target without growing the line") |
 | the phone's line starts no line with a dot, at 320px in en, ja and tc, and keeps the whole focus outline and tap overhang of an action at either end | `transactions.component.spec.ts` (`describe("the phone's totals line, wrapped")`); each case brings its line inside the window before it hit-tests, and one dot case and the outline cases run again with 3000px of page above the fixture |
 | the fold leaves an excluded row out at zero reads, takes it back once the set clears, and passes over an id no swept row carries | `period-totals.service.spec.ts` (`describe('exclude')`) |

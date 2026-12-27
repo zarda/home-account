@@ -348,6 +348,10 @@ an `aborted`.
   the returning column is what makes the table scroll: the container is
   made a scroll region by an observer of its size, which can run after the
   render that focus is handed on in.
+  *Closed by
+  [0297](0297-five-landings-0201-and-0253-left.md):
+  the table is measured in the render its column returns in, ahead of the
+  hand-off, so focus finds it where it scrolls. The order of landings stands.*
 - **The budgets fingerprint can cost one generation on a cold load.**
   When the period's rows arrive before the budgets, a summary is written,
   and written again once the budgets arrive.

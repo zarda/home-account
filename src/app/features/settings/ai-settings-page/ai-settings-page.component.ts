@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, WritableSignal, computed, inject, signal,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, Injector, OnInit, WritableSignal, computed, inject, signal,
 } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -11,11 +11,11 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
+import { MatSelectChange, MatSelectModule } from '@angular/material/select';
 
 import { AIStrategyService } from '../../../core/services/ai-strategy.service';
 import { PwaService } from '../../../core/services/pwa.service';
-import { OfflineQueueService } from '../../../core/services/offline-queue.service';
+import { MAX_RETRY_COUNT, OfflineQueueService } from '../../../core/services/offline-queue.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { CloudLLMProviderService } from '../../../core/services/cloud-llm-provider.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -34,11 +34,13 @@ import {
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { LLM_PROVIDERS } from '../../../core/config/llm-providers';
-import { NotificationService } from '../../../core/services/notification.service';
+import {
+  NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService,
+} from '../../../core/services/notification.service';
 import { CategoryMemoryService } from '../../../core/services/category-memory.service';
 import { TagMemoryService } from '../../../core/services/tag-memory.service';
 import { PageArrivalService } from '../../../core/services/page-arrival.service';
-import { queuedReceiptLine } from '../../../core/utils/import-review.utils';
+import { countSentences, joinSentences, queuedReceiptLine } from '../../../core/utils/import-review.utils';
 import { sectionFromParam } from '../../../core/utils/tab-query-param.utils';
 import { landOnSection } from '../../../shared/utils/land-on-section';
 
@@ -50,6 +52,15 @@ const AI_SECTION_HEADINGS: Record<(typeof AI_SECTIONS)[number], string> = {
   'category-memory': '#category-memory-title',
   'tag-memory': '#tag-memory-title',
   'api-keys': '#cloud-ai-providers-title',
+};
+
+/** The label each provider select draws, by the preference it writes. */
+const PROVIDER_PREFERENCE_LABELS: Record<keyof LLMProviderPreferences, string> = {
+  receiptScanning: 'settings.receiptScanningProvider',
+  categorization: 'settings.categorizationProvider',
+  insights: 'settings.insightsProvider',
+  search: 'settings.searchProvider',
+  translation: 'settings.translationProvider',
 };
 
 /**
@@ -94,6 +105,7 @@ export class AiSettingsPageComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private arrival = inject(PageArrivalService);
+  private changeDetector = inject(ChangeDetectorRef);
   private readonly focus: FocusContext = {
     host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
     injector: inject(Injector),
@@ -145,8 +157,12 @@ export class AiSettingsPageComponent implements OnInit {
     };
   }
 
-  /** The newest key write on its way for each provider, and what it leaves stored. */
-  private keyWrites: Partial<Record<LLMProvider, { value: string; refused: boolean }>> = {};
+  /**
+   * For each provider with key writes on their way: how many, and what the
+   * last of them to land left, under the account that wrote it. Dropped when
+   * none is out, so a later write is never compared with it.
+   */
+  private keyOverlaps: Partial<Record<LLMProvider, { out: number; landed?: { account: string | null; value: string } }>> = {};
 
   /**
    * Whether the stored keys were actually read. The fields are blank before
@@ -203,6 +219,14 @@ export class AiSettingsPageComponent implements OnInit {
   useNativeOCR = computed(() => this.strategyService.useNativeOCR());
   platform = computed(() => this.strategyService.platform());
   pendingQueueCount = computed(() => this.offlineQueue.pendingCount());
+  waitingCount = computed(() => this.offlineQueue.waitingCount());
+  readingCount = computed(() => this.offlineQueue.readingCount());
+  failedCount = computed(() => this.offlineQueue.failedCount());
+  /**
+   * Anything Clear Queue would delete. A receipt being read counts: one whose
+   * read hangs has no other way out of the queue for the session.
+   */
+  hasQueuedEntries = computed(() => this.waitingCount() + this.readingCount() + this.failedCount() > 0);
   /**
    * Another tab closed this tab's connection to open a newer schema; nothing
    * here can reopen it, so every write from here on is dropped and only the
@@ -337,18 +361,25 @@ export class AiSettingsPageComponent implements OnInit {
   }
 
   /**
-   * Fills the form from the account's preferences and the stored keys. The
-   * provider preferences are laid over the defaults, since a map stored before
-   * a field existed lacks it; the remembered counts load unawaited, since they
-   * are display-only and must not hold back the key fields.
+   * The account's provider preferences as CloudLLMProviderService reads them to
+   * pick who serves each feature: a copy laid over the defaults, since a map
+   * stored before a field existed lacks it.
+   */
+  private storedProviderPreferences(): LLMProviderPreferences {
+    return {
+      ...DEFAULT_LLM_PROVIDER_PREFERENCES,
+      ...this.authService.currentUser()?.preferences?.llmProviderPreferences,
+    };
+  }
+
+  /**
+   * Fills the form from the account's preferences and the stored keys; the
+   * remembered counts load unawaited, since they are display-only and must not
+   * hold back the key fields.
    */
   private async loadApiKeys(): Promise<void> {
-    const user = this.authService.currentUser();
-    this.llmProviderPreferences = {
-      ...DEFAULT_LLM_PROVIDER_PREFERENCES,
-      ...user?.preferences?.llmProviderPreferences,
-    };
-    this.ragInsightsLevel.set(effectiveRagLevel(user?.preferences));
+    this.llmProviderPreferences = this.storedProviderPreferences();
+    this.ragInsightsLevel.set(effectiveRagLevel(this.authService.currentUser()?.preferences));
 
     void this.categoryMemory.ensureLoaded();
     void this.tagMemory.ensureLoaded();
@@ -367,12 +398,28 @@ export class AiSettingsPageComponent implements OnInit {
     this.keysLoaded.set(true);
   }
 
-  async onRagLevelChange(level: RagInsightsLevel): Promise<void> {
+  /**
+   * Saves the insights detail picked. A save the account refuses puts the
+   * select, and the hint under it, back to the level the profile holds, which
+   * the dashboard's insights read. The select is set as well as the signal: a
+   * refusal that arrives before the page has drawn the pick leaves `[value]`
+   * where it began, so the binding writes nothing.
+   */
+  async onRagLevelChange(event: MatSelectChange): Promise<void> {
+    const level: RagInsightsLevel = event.value;
     if (!RAG_INSIGHTS_LEVELS.includes(level)) {
       return;
     }
     this.ragInsightsLevel.set(level);
-    await this.savePreference({ ragInsightsLevel: level, enableRagInsights: level !== 'off' });
+    const saved = await this.savePreference(
+      { ragInsightsLevel: level, enableRagInsights: level !== 'off' },
+      'aiPage.ragLevelLabel',
+    );
+    if (!saved) {
+      const stored = effectiveRagLevel(this.authService.currentUser()?.preferences);
+      this.ragInsightsLevel.set(stored);
+      event.source.value = stored;
+    }
   }
 
   /** Check if provider is available */
@@ -435,44 +482,51 @@ export class AiSettingsPageComponent implements OnInit {
    * clear leaves the key stored and its provider armed, so a field still
    * empty when the refusal lands shows that key again, with its clear button
    * to retry; one typed into meanwhile keeps the typing. A refused typed save
-   * never rewrites the field, even one emptied by hand since.
+   * never rewrites the field, even one emptied by hand since. A write refused
+   * once the account has changed reports nothing and leaves the field alone.
    *
    * A write that lands is confirmed only when it changed what is stored: the
    * fields save every time focus leaves them, so the stored key is read
    * before the write (after it the store already holds the new one) and
    * compared with the field trimmed, as the store trims it. A new or changed
    * key says it was saved, a stored key emptied says it was removed, and a
-   * field left as it was says nothing. A write that follows one still on its
-   * way is compared with what that one leaves instead, unless it was refused,
-   * so leaving the field twice confirms once. With the stored keys not known
-   * nothing shows what the write changed, and nothing is said. Nor is
-   * anything said of a write that lands once the account has changed, or
-   * with the stored keys no longer known: the notice would tell the next
-   * account of a key that is not theirs.
+   * field left as it was says nothing. While writes of one provider overlap,
+   * one that lands after another has is compared with what the last to land
+   * left; every other write is compared with what was stored when it was
+   * asked. So each change of the stored key is confirmed once, in whatever
+   * order the writes land or are refused. What the last to land left is
+   * remembered only while a write of the provider is out, and counts only
+   * under the same account: a write asked after that reads the stored key
+   * again. With the stored keys not known nothing shows what the write
+   * changed, and nothing is said. Nor is anything said of a write that lands
+   * once the account has changed, or with the stored keys no longer known:
+   * the notice would tell the next account of a key that is not theirs.
    */
   private async saveKey(provider: LLMProvider, value: string): Promise<void> {
     const known = this.providerKeys.keys();
     const account = this.authService.currentUser()?.id ?? null;
-    const earlier = this.keyWrites[provider];
-    const write = { value: value.trim(), refused: false };
-    this.keyWrites[provider] = write;
+    const written = value.trim();
+    const overlap = (this.keyOverlaps[provider] ??= { out: 0 });
+    overlap.out++;
     try {
       await this.strategyService.applyProviderKey(provider, value || undefined);
     } catch (error) {
-      write.refused = true;
       console.error('[AI Settings] API key not saved:', error);
+      if ((this.authService.currentUser()?.id ?? null) !== account) return;
       this.notifications.error(this.translationService.t('aiPage.keySaveFailed'));
       const field = this.keyFields()[provider];
       if (!value && !field()) field.set(this.providerKeys.keys()?.[provider] ?? '');
       return;
     } finally {
-      if (this.keyWrites[provider] === write) delete this.keyWrites[provider];
+      if (--overlap.out === 0) delete this.keyOverlaps[provider];
     }
-    if (!known || !this.providerKeys.keys()) return;
     if ((this.authService.currentUser()?.id ?? null) !== account) return;
-    const before = earlier && !earlier.refused ? earlier.value : known[provider] ?? '';
-    if (write.value === before) return;
-    const notice = write.value ? 'aiPage.keySaved' : 'aiPage.keyRemoved';
+    const landed = overlap.landed?.account === account ? overlap.landed : undefined;
+    overlap.landed = { account, value: written };
+    if (!known || !this.providerKeys.keys()) return;
+    const before = landed?.value ?? known[provider] ?? '';
+    if (written === before) return;
+    const notice = written ? 'aiPage.keySaved' : 'aiPage.keyRemoved';
     this.notifications.success(this.translationService.t(notice, { provider: this.providerName(provider) }));
   }
 
@@ -694,18 +748,37 @@ export class AiSettingsPageComponent implements OnInit {
 
   /**
    * Writes the whole provider-preference map, which the selects edit in place,
-   * to the account's preferences; a refused write shows the generic error.
+   * to the account's preferences; a refused write names the select `key`
+   * belongs to and puts that one select back to the provider the profile holds,
+   * which CloudLLMProviderService reads, leaving the other four as they show.
+   * The account is handed a copy of the map: AuthService keeps what a landed
+   * save passed it, and a later pick would otherwise write into the profile
+   * itself before anything had saved it.
    */
-  async onProviderPreferenceChange(): Promise<void> {
-    await this.savePreference({ llmProviderPreferences: this.llmProviderPreferences });
+  async onProviderPreferenceChange(key: keyof LLMProviderPreferences, event: MatSelectChange): Promise<void> {
+    this.llmProviderPreferences[key] = event.value;
+    const saved = await this.savePreference(
+      { llmProviderPreferences: { ...this.llmProviderPreferences } },
+      PROVIDER_PREFERENCE_LABELS[key],
+    );
+    if (!saved) {
+      const stored = this.storedProviderPreferences()[key];
+      this.llmProviderPreferences[key] = stored;
+      event.source.value = stored;
+      this.changeDetector.markForCheck();
+    }
   }
 
-  private async savePreference(pref: Record<string, unknown>): Promise<void> {
+  /** Whether the account saved the preference; a failure has already been shown, naming the control by `labelKey`. */
+  private async savePreference(pref: Record<string, unknown>, labelKey: string): Promise<boolean> {
     try {
       await this.authService.updateUserPreferences(pref);
+      return true;
     } catch {
-      const message = this.translationService.t('common.error');
-      this.notifications.error(message);
+      this.notifications.error(
+        this.translationService.t('settings.saveFailed', { setting: this.translationService.t(labelKey) })
+      );
+      return false;
     }
   }
 
@@ -736,24 +809,23 @@ export class AiSettingsPageComponent implements OnInit {
   }
 
   /**
-   * Drains the offline queue and says so. A drain already running returns here
-   * first: the disabled button is not the guard, since a second press landing
-   * before the render that disables it still reaches this method.
+   * Drains the offline queue and says what it sent. Where Sync Now has nothing
+   * to do it returns first: the held button is not the guard, since it keeps
+   * focus by staying pressable, and a press on it still reaches this method.
    */
   async syncQueue(): Promise<void> {
-    if (this.queueSyncing()) return;
+    if (!this.canSyncNow()) return;
 
-    try {
-      await this.offlineQueue.syncQueue();
-      this.showToast('aiPage.queueSynced');
-    } catch {
-      const message = this.translationService.t('aiPage.queueSyncFailed');
-      this.notifications.error(message);
-    }
+    this.reportSync(await this.offlineQueue.syncQueue());
   }
 
+  /**
+   * Empties the offline queue and says so. With nothing queued, or the queue
+   * no longer this tab's, it returns first: the held button keeps focus by
+   * staying pressable, and a press on it still reaches this method.
+   */
   async clearQueue(): Promise<void> {
-    if (this.queueClosed()) return;
+    if (this.queueClosed() || !this.hasQueuedEntries()) return;
 
     try {
       await this.offlineQueue.clearAll();
@@ -761,6 +833,33 @@ export class AiSettingsPageComponent implements OnInit {
     } catch {
       const message = this.translationService.t('aiPage.queueClearFailed');
       this.notifications.error(message);
+    }
+  }
+
+  /**
+   * One notice for what a sync did, in up to three sentences: how many receipts
+   * went to the reader, how many were already out of tries, and that the sync
+   * broke off. It is an error unless the first stands alone. A sync with none
+   * of the three raises nothing. A notice of more than one sentence stays up
+   * `NOTICE_MS_PER_EXTRA_SENTENCE` longer for each past the first.
+   */
+  private reportSync({ sent, failed, brokeOff }: { sent: number; failed: number; brokeOff: boolean }): void {
+    const t = (key: string, params?: Record<string, string | number>): string =>
+      this.translationService.t(key, params);
+    const reading = sent > 0 ? t('aiPage.queueSent', { count: sent }) : '';
+    const spent = failed > 0 ? t('aiPage.queueOutOfTries', { count: failed, tries: MAX_RETRY_COUNT }) : '';
+    const broken = brokeOff ? t('aiPage.queueSyncFailed') : '';
+    const message = joinSentences(t, joinSentences(t, reading, spent), broken);
+    if (!message) return;
+
+    const tone = failed > 0 || brokeOff ? 'error' : 'info';
+    const extra = countSentences(message) - 1;
+    if (extra > 0) {
+      this.notifications[tone](message, {
+        durationMs: NOTIFICATION_DURATION_MS[tone] + extra * NOTICE_MS_PER_EXTRA_SENTENCE,
+      });
+    } else {
+      this.notifications[tone](message);
     }
   }
 

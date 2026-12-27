@@ -46,7 +46,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
-import { focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
+import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 
 /** What a summary was written without, because the page could not read it. */
 type LeftOut = 'goals' | 'budgets' | 'goalsAndBudgets';
@@ -57,6 +57,9 @@ const LEFT_OUT_SENTENCES: Record<LeftOut, string> = {
   budgets: 'ai.budgetsLeftOut',
   goalsAndBudgets: 'ai.goalsAndBudgetsLeftOut',
 };
+
+/** The card's heading, which takes focus from code. */
+const TITLE = '.title';
 
 @Component({
   selector: 'app-ai-summary',
@@ -87,6 +90,11 @@ export class AiSummaryComponent {
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private injector = inject(Injector);
   private destroyRef = inject(DestroyRef);
+  private readonly focus: FocusContext = {
+    host: this.host.nativeElement,
+    injector: this.injector,
+    destroyRef: this.destroyRef,
+  };
 
   /**
    * The period's transactions the summary describes; under three, the card says there is too
@@ -237,9 +245,9 @@ export class AiSummaryComponent {
       untracked(() => {
         this.awaitingRetry.set(false);
         focusWhenRendered(
-          { host: this.host.nativeElement, injector: this.injector, destroyRef: this.destroyRef },
-          ['.left-out-note .load-failed-landing', '.refresh-btn:not(:disabled)', '.title'],
-          { onlyIfDropped: true }
+          this.focus,
+          ['.left-out-note .load-failed-landing', '.refresh-btn:not(:disabled)', TITLE],
+          { onlyIfDropped: true, from: this.host.nativeElement.querySelector(TITLE) }
         );
       });
     });
@@ -247,13 +255,16 @@ export class AiSummaryComponent {
 
   /**
    * The note's Retry. The button leaves the card while the reads it reopened
-   * are out, and focus with it. Once they have landed, focus that was dropped
-   * goes to the Retry again if one failed again; else, the note gone, to the
-   * card's first control, refresh, or to its heading while refresh is
-   * disabled over a summary being written again. Focus the reader has put
-   * anywhere else stays there.
+   * are out, and focus, dropped with it, stands on the card's heading until
+   * they have landed: that landing is armed before the reads open, so it
+   * comes first should they answer at once. Focus then goes on to the Retry
+   * again if one failed again; else, the note gone, to the card's first
+   * control, refresh, or stays on the heading while refresh is disabled over
+   * a summary being written again. Focus the reader has put anywhere else
+   * stays there.
    */
   retryLeftOutReads(): void {
+    focusWhenRendered(this.focus, TITLE, { onlyIfDropped: true });
     this.retryLeftOut.emit();
     this.awaitingRetry.set(true);
   }

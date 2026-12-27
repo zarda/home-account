@@ -19,6 +19,7 @@ import {
   accessibleName,
   catalogTranslator,
   createUser,
+  describeSpinnerWhileOut,
   expectEdgeFirmInHighContrast,
   expectOneRule,
   expectPainted,
@@ -223,6 +224,62 @@ describe('RecentTransactionsComponent', () => {
         expect(alert?.textContent?.trim()).toBe(WORDS[locale]);
       });
     }
+  });
+
+  describe('while its read is out', () => {
+    const coffee = { id: 't1', description: 'Coffee', amount: 5, currency: 'USD', type: 'expense', categoryId: 'c1', date: Timestamp.now() } as Transaction;
+    const card = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    it('draws no spinner unless it is told the read is out', () => {
+      expect(card().querySelector('app-loading-spinner')).toBeNull();
+    });
+
+    it('draws a small named spinner, and neither the empty state nor the failed one, while loading', () => {
+      fixture.componentRef.setInput('loading', true);
+      fixture.detectChanges();
+
+      const spinner = card().querySelector('app-loading-spinner mat-spinner');
+      expect(spinner).withContext('the spinner').not.toBeNull();
+      expect(spinner!.getAttribute('aria-label')).withContext("the spinner's name").toBe('dashboard.loadingRecentTransactions');
+      expect(spinner!.getBoundingClientRect().width).withContext("the spinner's width").toBe(24);
+      expect(card().querySelector('app-empty-state')).withContext('the empty state').toBeNull();
+      expect(card().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+      expect(headingOutline(card())).toEqual(['h2 dashboard.recentTransactions']);
+      expect(card().querySelector('.view-all-link')).withContext('View All').not.toBeNull();
+    });
+
+    it('draws no list, though it was also given rows', () => {
+      fixture.componentRef.setInput('transactions', [coffee]);
+      fixture.componentRef.setInput('loading', true);
+      fixture.detectChanges();
+
+      expect(card().querySelector('app-loading-spinner')).withContext('the spinner').not.toBeNull();
+      expect(card().querySelector('app-transaction-row')).withContext('a row').toBeNull();
+    });
+
+    it('says the read failed, not that it is out, when told both', () => {
+      fixture.componentRef.setInput('loadFailed', true);
+      fixture.componentRef.setInput('loading', true);
+      fixture.detectChanges();
+
+      expect(card().querySelector('app-load-failed')).withContext('the failed state').not.toBeNull();
+      expect(card().querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
+    });
+  });
+
+  describeSpinnerWhileOut({
+    waitsFor: 'the recent transactions',
+    words: {
+      en: 'Loading recent transactions…',
+      ja: '最近の取引を読み込み中…',
+      tc: '載入最近交易中…',
+    },
+    host: () => fixture.nativeElement as HTMLElement,
+    draw: say => {
+      (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(say);
+      fixture.componentRef.setInput('loading', true);
+      fixture.detectChanges();
+    },
   });
 
   it('titles the card one level under the page, and its empty state one under the title', () => {

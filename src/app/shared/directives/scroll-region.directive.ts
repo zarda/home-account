@@ -42,6 +42,12 @@ const ROUNDING_PX = 1;
  * Writing the three attributes changes no size and no child, so neither
  * observer is woken by its own work.
  *
+ * The size observer reports only with a frame. The child-list observer needs
+ * none, but it watches the host's own children alone, so a column that comes
+ * back inside the table does not wake it. A caller that has to read the
+ * answer in the render its content changed in, as a hand-off of focus to the
+ * region does, asks for the measurement itself (`remeasure`).
+ *
  * A host that stops overflowing while it holds focus keeps all three until
  * focus leaves it. Without its `tabindex` a box that no longer scrolls
  * cannot hold focus, and the browser drops focus to the page at once: the
@@ -83,6 +89,14 @@ export class ScrollRegionDirective {
       const id = this.appScrollRegion();
       if (this.region) this.host.setAttribute('aria-labelledby', id);
     });
+  }
+
+  /**
+   * Measures at once, by the same rule as every other measurement, for a
+   * caller that cannot wait for an observer to report.
+   */
+  remeasure(): void {
+    this.measure();
   }
 
   private overflowsDownward(): boolean {

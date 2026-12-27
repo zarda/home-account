@@ -158,15 +158,16 @@ export class PeriodTotalsService {
   }
 
   /**
-   * The explicit over-cap ask. Resolves true iff this sweep landed (not
-   * superseded) — the caller announces totals only on true.
+   * The explicit over-cap ask. Resolves true iff this sweep settled (ready or
+   * unavailable) without being superseded; the caller announces the settled
+   * line only on true, as for `retry()`.
    */
   async calculate(): Promise<boolean> {
     if (this.status().kind !== 'over-cap') return false;
     const gen = ++this.generation;
     this.manualSweepArmed = true;
     await this.recompute(gen, this.whereKeyOf(), false);
-    return gen === this.generation && this.status().kind === 'ready';
+    return gen === this.generation;
   }
 
   /**

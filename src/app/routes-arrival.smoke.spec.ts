@@ -16,6 +16,8 @@
  * On a phone the header a scroll took off screen stays laid out under a
  * class of its own, comes back for keyboard focus inside it, and opens the
  * focused button's tooltip below the button once it rests (#620, #619).
+ * The settings page stays open while its address moves between ?panel=
+ * values, and opens the panel each names, Back's included.
  * A page opened from a scrolled one opens at the top of the content's own
  * scroller (#602), and the phone's drawer puts its first focus on the link
  * of the page it opened on, or on the sidebar's nav where no link owns the
@@ -649,6 +651,48 @@ describe('the route table: the guard on every move, titles, arrivals and section
         .toEqual([[name, 'polite', 'queue']]);
       expect(document.activeElement === opener).withContext(`focus, given back to the dialog's opener: ${focused()}`).toBeFalse();
       expect(document.activeElement).withContext(`focus, still on the heading once things settle: ${focused()}`).toBe(heading());
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    'opens the panel each address names as /settings moves from ?panel=categories to ?panel=dashboard under the open page, and Back opens a Categories the reader had closed',
+    async () => {
+      configure(await bringOnline('settings-panel'));
+      const router = TestBed.inject(Router);
+      const shell = await open('/settings?panel=categories', 'app-settings .categories-panel');
+      const settings = shell.querySelector('app-settings');
+      const PANELS = {
+        preferences: 'mat-expansion-panel:not(.dashboard-panel):not(.categories-panel)',
+        dashboard: '.dashboard-panel',
+        categories: '.categories-panel'
+      } as const;
+      const header = (panel: keyof typeof PANELS): HTMLElement | null =>
+        shell.querySelector<HTMLElement>(`app-settings .settings-accordion > ${PANELS[panel]} > mat-expansion-panel-header`);
+      const openPanels = (): string[] =>
+        (Object.keys(PANELS) as (keyof typeof PANELS)[]).filter(panel => header(panel)?.getAttribute('aria-expanded') === 'true');
+      const settle = async (label: string, expected: string[]): Promise<void> => {
+        await waitFor(label, () => openPanels().join() === expected.join(), 5000).catch(() => undefined);
+        expect(openPanels()).withContext(`${label}, at ${router.url}: the panels whose header reads expanded`).toEqual(expected);
+      };
+      expect(Object.keys(PANELS).filter(panel => !header(panel as keyof typeof PANELS)))
+        .withContext('panels with no header found')
+        .toEqual([]);
+      await settle('the arrival', ['categories']);
+
+      router.setUpLocationChangeListener();
+      await harness!.navigateByUrl('/settings?panel=dashboard');
+      await settle('the move to the other panel, the first left as it was', ['dashboard', 'categories']);
+
+      header('categories')!.click();
+      await settle('Categories closed by hand', ['dashboard']);
+
+      TestBed.inject(Location).back();
+      await waitFor('Back, to the first address', () => router.url === '/settings?panel=categories', 15000, () => `router at ${router.url}`);
+      await settle('Back', ['dashboard', 'categories']);
+      expect(shell.querySelector('app-settings'))
+        .withContext('the settings page, the one first opened, so no arrival set its panels again')
+        .toBe(settings);
     },
     CASE_TIMEOUT
   );

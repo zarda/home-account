@@ -181,6 +181,11 @@ to click and no way to tell which receipt it belonged to.
 the one notice goes on to ask about a type the reader doubted on a row that
 landed, a second sentence that also has nothing to click and names no
 receipt.*
+*Amended by
+[0292](0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md):
+a receipt that could not be imported raises a notice as well, where the drain
+said nothing of it. There is still one notice a receipt, with nothing to click
+but *Close* and no receipt named.*
 
 ### The photo carries forward
 
@@ -425,6 +430,12 @@ trigger for that case.
   towards the queue figures on the AI settings page — the only screen that
   says so. Nothing on the wizard, where the capture was taken, mentions it
   again.
+  *Narrowed by
+  [0292](0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md):
+  the failure that spends the last try raises a notice wherever the reader is,
+  once, and *Sync Now* says how many receipts are out of tries. The notice
+  names no receipt, and a reconnect still does not say how many are out of
+  tries.*
 - **The skipped figure is a count, not a list, and it is not replay-stable.**
   0060's `receiptsSkipped` gap in a harder form: a later pass skips a row it
   finds in the ledger without knowing an earlier pass dropped that row's

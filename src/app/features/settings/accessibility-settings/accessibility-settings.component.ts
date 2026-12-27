@@ -74,19 +74,19 @@ export class AccessibilitySettingsComponent {
 
   async onFontScaleChange(scale: number): Promise<void> {
     this.accessibility.setFontScale(scale);
-    await this.persist({ fontScale: scale });
+    await this.persist({ fontScale: scale }, 'settings.fontScale');
     this.analytics.trackSettingsChange({ setting: 'font_scale' });
   }
 
   async onHighContrastChange(enabled: boolean): Promise<void> {
     this.accessibility.setHighContrast(enabled);
-    await this.persist({ highContrast: enabled });
+    await this.persist({ highContrast: enabled }, 'settings.highContrast');
     this.analytics.trackSettingsChange({ setting: 'high_contrast' });
   }
 
   async onReducedMotionChange(enabled: boolean): Promise<void> {
     this.accessibility.setReducedMotion(enabled);
-    await this.persist({ reducedMotion: enabled });
+    await this.persist({ reducedMotion: enabled }, 'settings.reducedMotion');
     this.analytics.trackSettingsChange({ setting: 'reduced_motion' });
   }
 
@@ -105,7 +105,7 @@ export class AccessibilitySettingsComponent {
   async onCharacterShortcutsChange(event: MatSlideToggleChange): Promise<void> {
     const enabled = event.checked;
     this.keyboardShortcuts.setCharacterShortcuts(enabled);
-    if (!(await this.persist({ characterShortcuts: enabled }))) {
+    if (!(await this.persist({ characterShortcuts: enabled }, 'settings.characterShortcuts'))) {
       this.keyboardShortcuts.setCharacterShortcuts(!enabled);
       event.source.checked = this.characterShortcuts();
     }
@@ -124,20 +124,22 @@ export class AccessibilitySettingsComponent {
    * detection finds it equal to the value it last wrote and skips the select.
    */
   async onUndoWindowChange(event: MatSelectChange): Promise<void> {
-    if (!(await this.persist({ undoWindowSeconds: event.value }))) {
+    if (!(await this.persist({ undoWindowSeconds: event.value }, 'settings.undoWindow'))) {
       event.source.value = this.undoWindowSeconds();
       return;
     }
     this.analytics.trackSettingsChange({ setting: 'undo_window' });
   }
 
-  /** Whether the account saved the patch; a failure has already been shown. */
-  private async persist(patch: Record<string, unknown>): Promise<boolean> {
+  /** Whether the account saved the patch; a failure has already been shown, naming the control by `labelKey`. */
+  private async persist(patch: Record<string, unknown>, labelKey: string): Promise<boolean> {
     try {
       await this.authService.updateUserPreferences(patch);
       return true;
     } catch {
-      this.notifications.error(this.translation.t('common.error'));
+      this.notifications.error(
+        this.translation.t('settings.saveFailed', { setting: this.translation.t(labelKey) })
+      );
       return false;
     }
   }

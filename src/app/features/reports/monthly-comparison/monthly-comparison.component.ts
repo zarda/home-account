@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Input, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -74,6 +74,9 @@ export class MonthlyComparisonComponent {
   private chartTheme = inject(ChartThemeService);
   private breakpointObserver = inject(BreakpointObserver);
   private quickAdd = inject(QuickAddService);
+
+  /** Monthly Details' table container, while it is drawn. */
+  private readonly tableRegion = viewChild(ScrollRegionDirective);
 
   @Input() set transactions(value: Transaction[]) {
     this._transactions.set(value);
@@ -429,6 +432,15 @@ export class MonthlyComparisonComponent {
   });
 
   hasData = computed(() => this._transactions().length > 0);
+
+  /**
+   * Measures Monthly Details' container again at once, so that a render which
+   * changed the table's columns leaves it a scroll region, or not, before
+   * anything looks for one. Does nothing while no table is drawn.
+   */
+  remeasureTable(): void {
+    this.tableRegion()?.remeasure();
+  }
 
   /** Opens the add form from the empty state, through the app's one quick-add seam. */
   addTransaction(): void {

@@ -1906,6 +1906,7 @@ describe("TransactionListComponent a first load that failed: its words said at o
   let windowSource: ReturnType<typeof createMockWindowSource>;
   let reload: jasmine.Spy;
   let onDevice: boolean;
+  let households: Record<string, unknown>[];
 
   const banana = createTransaction({ id: 'a', amount: 30, description: 'Banana' });
   const apple = createTransaction({ id: 'b', amount: 10, description: 'Apple' });
@@ -1930,7 +1931,7 @@ describe("TransactionListComponent a first load that failed: its words said at o
         { provide: TranslationService, useValue: createTranslationStub() },
         { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
         { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
-        { provide: FirestoreService, useValue: NO_HOUSEHOLDS },
+        { provide: FirestoreService, useValue: { subscribeToCollection: () => of(households) } },
         { provide: PAGE_RELOAD, useValue: onDevice ? null : reload },
         provideNoMotion(),
       ],
@@ -1987,6 +1988,7 @@ describe("TransactionListComponent a first load that failed: its words said at o
   beforeEach(() => {
     reload = jasmine.createSpy('reload');
     onDevice = false;
+    households = [];
     windowSource = createMockWindowSource();
     windowSource.reachedEnd.set(false);
     windowSource.loadError.set('initial');
@@ -2114,6 +2116,262 @@ describe("TransactionListComponent a first load that failed: its words said at o
     }
   });
 
+  for (const [shown, gone] of [['Retry', false], ['Reload page', true]] as const) {
+    it(`describes the list's ${shown} by the sentence that says the load failed`, async () => {
+      await render(false);
+      if (gone) TestBed.inject(ClientGoneService).mark();
+      fixture.detectChanges();
+
+      const button = host.querySelector<HTMLButtonElement>('.initial-error button');
+      const alert = host.querySelector<HTMLElement>('.initial-error [role="alert"]');
+      const described = button?.getAttribute('aria-describedby');
+      expect(described).withContext(`the id ${shown} is described by`).toBeTruthy();
+      expect(document.getElementById(described ?? '')).withContext('the element that id names').toBe(alert);
+      expect(alert?.textContent?.trim()).withContext('its words').toBe('transactions.loadMoreError');
+      expect(button?.getAttribute('aria-label')).withContext('its own name').toBe(gone ? null : 'transactions.retryList');
+    });
+  }
+
+  it('gives the sentence of each list on the page an id of its own', async () => {
+    await render(false);
+    const second = TestBed.createComponent(TransactionListComponent);
+    second.detectChanges();
+
+    const other = (second.nativeElement as HTMLElement).querySelector('.initial-error [role="alert"]')?.id;
+    expect(other).withContext("the second list's sentence id").toBeTruthy();
+    expect(other).not.toBe(host.querySelector('.initial-error [role="alert"]')?.id);
+  });
+
+  describe("an edge row's Retry", () => {
+    const rows = [banana, apple, cherry];
+    const joined = Timestamp.fromMillis(1_000);
+    const edgeButton = () => host.querySelector<HTMLButtonElement>('.edge-row:not(.initial-error) button');
+    const inRowOf = (id: string, selector: string) => host.querySelector<HTMLElement>(`[data-tx-id="${id}"] ${selector}`);
+
+    /** The list over `listed`, its page at `edge` failed. */
+    async function renderFailed(edge: 'prev' | 'next', listed: readonly Transaction[] = rows, desktop = false): Promise<void> {
+      windowSource.reachedStart.set(edge !== 'prev');
+      windowSource.reachedEnd.set(edge !== 'next');
+      windowSource.loadError.set(edge);
+      windowSource.retry.and.callFake(async () => {
+        windowSource.loadError.set(null);
+        windowSource.fetchingEdge.set(edge);
+      });
+      await render(desktop, listed);
+    }
+
+    /** Presses the edge row's Retry, focused first as a press focuses it, unless `held` is false. */
+    function press(held = true): void {
+      const retry = edgeButton();
+      expect(retry).withContext("the edge row's Retry").not.toBeNull();
+      if (held) retry!.focus();
+      retry!.click();
+      fixture.detectChanges();
+      TestBed.tick();
+      expect(retry!.isConnected).withContext('Retry, still drawn once pressed').toBeFalse();
+    }
+
+    /** The page that is out fails, as the window records it. */
+    function fail(edge: 'prev' | 'next'): void {
+      windowSource.loadError.set(edge);
+      windowSource.fetchingEdge.set(null);
+      fixture.detectChanges();
+      TestBed.tick();
+    }
+
+    /** The page that is out lands, and the list is handed `listed`. */
+    function land(listed: readonly Transaction[]): void {
+      windowSource.fetchingEdge.set(null);
+      show(listed);
+    }
+
+    for (const [edge, beside, place] of [['prev', 'a', 'first'], ['next', 'c', 'last']] as const) {
+      for (const [view, desktop, menu] of [['phone', false, '.row-menu-btn'], ['desktop', true, '.action-btn']] as const) {
+        it(`keeps focus on the ${place} row's menu button while the ${edge} page is out, on the ${view} view`, async () => {
+          await renderFailed(edge, rows, desktop);
+
+          press();
+
+          expect(document.activeElement).withContext(`focus, on the ${place} row's menu button`).toBe(inRowOf(beside, menu));
+        });
+      }
+
+      it(`gives focus back to Retry each time the ${edge} page fails again`, async () => {
+        await renderFailed(edge);
+
+        for (const attempt of ['second', 'third']) {
+          press();
+          expect(document.activeElement).withContext(`focus during the ${attempt} attempt`).toBe(inRowOf(beside, '.row-menu-btn'));
+
+          fail(edge);
+
+          expect(edgeButton()).withContext('Retry, back').not.toBeNull();
+          expect(document.activeElement).withContext(`focus once the ${attempt} attempt failed`).toBe(edgeButton());
+        }
+      });
+
+      it(`leaves focus on the row once the ${edge} page lands, and through a later failure there`, async () => {
+        await renderFailed(edge);
+        press();
+        const more = createTransaction({ id: 'z', amount: 5, description: 'Date' });
+
+        land(edge === 'prev' ? [more, ...rows] : [...rows, more]);
+        expect(document.activeElement).withContext('focus once the page landed').toBe(inRowOf(beside, '.row-menu-btn'));
+
+        windowSource.fetchingEdge.set(edge);
+        fixture.detectChanges();
+        fail(edge);
+        expect(document.activeElement)
+          .withContext('focus once a page the reader did not retry failed')
+          .toBe(inRowOf(beside, '.row-menu-btn'));
+      });
+
+      it(`lands on the ${place} row's checkbox while rows are being chosen on a phone, and returns from it`, async () => {
+        households = [{ id: 'h1', name: 'Home', role: 'owner', since: joined, joinedAt: joined }];
+        await renderFailed(edge);
+        fixture.componentInstance.toggleSelectMode();
+        fixture.detectChanges();
+
+        press();
+        const box = inRowOf(beside, '.row-select input');
+        expect(box).withContext("the row's checkbox").not.toBeNull();
+        expect(document.activeElement).withContext("focus, on the row's checkbox").toBe(box);
+
+        fail(edge);
+        expect(document.activeElement).withContext('focus once the page failed again').toBe(edgeButton());
+      });
+    }
+
+    for (const [edge, beside] of [['prev', 'a'], ['next', 'c']] as const) {
+      it(`gives focus back to Retry when the ${edge} page fails again on a desktop, where a row being chosen holds a checkbox ahead of its menu button`, async () => {
+        households = [{ id: 'h1', name: 'Home', role: 'owner', since: joined, joinedAt: joined }];
+        await renderFailed(edge, rows, true);
+        fixture.componentInstance.toggleSelectMode();
+        fixture.detectChanges();
+
+        press();
+        expect(inRowOf(beside, '.row-select input')).withContext("the row's checkbox").not.toBeNull();
+        expect(document.activeElement).withContext("focus, on the row's menu button").toBe(inRowOf(beside, '.action-btn'));
+
+        fail(edge);
+        expect(edgeButton()).withContext('Retry, back').not.toBeNull();
+        expect(document.activeElement).withContext('focus once the page failed again').toBe(edgeButton());
+      });
+    }
+
+    it('leaves focus on the row when the retried page landed and the page after it, begun before the list was drawn again, fails', async () => {
+      await renderFailed('next');
+      press();
+      const more = createTransaction({ id: 'z', amount: 5, description: 'Date' });
+
+      windowSource.window.set([...rows, more]);
+      windowSource.fetchingEdge.set('next');
+      show([...rows, more]);
+      fail('next');
+
+      expect(edgeButton()).withContext("the later page's Retry").not.toBeNull();
+      expect(document.activeElement).withContext('focus, still on the row').toBe(inRowOf('c', '.row-menu-btn'));
+    });
+
+    it('with no row listed, waits for the first row the page or the fill after it lists', async () => {
+      await renderFailed('next', []);
+      press();
+      expect(document.activeElement).withContext('focus while the page is out').toBe(document.body);
+
+      land([]);
+      expect(document.activeElement).withContext('focus while the list has neither a row nor an empty state').toBe(document.body);
+
+      windowSource.fetchingEdge.set('next');
+      show([cherry, apple]);
+      expect(document.activeElement).withContext('focus, on the first row').toBe(inRowOf('c', '.row-menu-btn'));
+    });
+
+    it("with no row listed, hands focus to the empty state's button when the page ends the list", async () => {
+      await renderFailed('next', []);
+      press();
+
+      windowSource.reachedEnd.set(true);
+      land([]);
+
+      const add = host.querySelector<HTMLElement>('app-empty-state button');
+      expect(add).withContext("the empty state's button").not.toBeNull();
+      expect(document.activeElement).toBe(add);
+    });
+
+    it('with no row listed, gives focus back to Retry when the page fails again', async () => {
+      await renderFailed('next', []);
+      press();
+
+      fail('next');
+
+      expect(edgeButton()).withContext('Retry, back').not.toBeNull();
+      expect(document.activeElement).toBe(edgeButton());
+    });
+
+    it('leaves focus on the row after a press that opens no fetch, and through a later failure there', async () => {
+      await renderFailed('next');
+      windowSource.retry.and.callFake(async () => windowSource.loadError.set(null));
+
+      press();
+      expect(document.activeElement).withContext('focus after the press').toBe(inRowOf('c', '.row-menu-btn'));
+
+      fail('next');
+      expect(document.activeElement).withContext('focus once a later page failed').toBe(inRowOf('c', '.row-menu-btn'));
+    });
+
+    it('leaves focus the reader moved to another row while the page was out where it is', async () => {
+      await renderFailed('next');
+      press();
+      const moved = inRowOf('a', '.row-menu-btn')!;
+      moved.focus();
+
+      fail('next');
+
+      expect(document.activeElement).toBe(moved);
+    });
+
+    it('moves no focus for a press that did not hold it, then or when the page fails again', async () => {
+      await renderFailed('next');
+
+      press(false);
+      expect(document.activeElement).withContext('focus while the page is out').toBe(document.body);
+
+      fail('next');
+      expect(document.activeElement).withContext('focus once the page failed again').toBe(document.body);
+    });
+
+    /** Confirms `row`'s delete, which the list then follows until the row leaves. */
+    function confirmDeleteOf(row: Transaction): void {
+      const dialog = TestBed.inject(MatDialog) as jasmine.SpyObj<MatDialog>;
+      dialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+      fixture.componentInstance.confirmDelete(row);
+    }
+
+    it("leaves focus to a delete already being followed, whose row's neighbour it reaches", async () => {
+      await renderFailed('next');
+      confirmDeleteOf(banana);
+
+      press();
+      show([apple, cherry]);
+      expect(document.activeElement).withContext('focus once the row left').toBe(inRowOf('b', '.row-menu-btn'));
+
+      fail('next');
+      expect(document.activeElement).withContext('focus once the page failed again').toBe(inRowOf('b', '.row-menu-btn'));
+    });
+
+    it('leaves focus where a delete confirmed while the page was out put it, when the page fails again', async () => {
+      await renderFailed('next');
+      press();
+      inRowOf('b', '.row-menu-btn')!.focus();
+      confirmDeleteOf(apple);
+      show([banana, cherry]);
+      expect(document.activeElement).withContext('focus once the row left').toBe(inRowOf('c', '.row-menu-btn'));
+
+      fail('next');
+      expect(document.activeElement).withContext('focus once the page failed again').toBe(inRowOf('c', '.row-menu-btn'));
+    });
+  });
+
   describe('once the client has shut down', () => {
     /** The client shuts down, as FirestoreService records it, and the list is drawn again. */
     function clientGoes(): void {
@@ -2179,6 +2437,63 @@ describe("TransactionListComponent a first load that failed: its words said at o
         expect(asked).toHaveBeenCalledTimes(1);
         expect(windowSource.retry).not.toHaveBeenCalled();
       });
+    }
+
+    for (const [device, landing] of [[false, 'button'], [true, '[role="alert"]']] as const) {
+      const where = device ? 'on a device' : 'on the web';
+      const replacement = device ? 'the sentence' : 'Reload page';
+
+      for (const [error, rowSelector] of [
+        ['initial', '.initial-error'],
+        ['prev', '.edge-row:not(.initial-error)'],
+        ['next', '.edge-row:not(.initial-error)'],
+      ] as const) {
+        const rows = error === 'initial' ? [] : [banana, apple];
+        const inRow = (selector: string) => host.querySelector<HTMLElement>(`${rowSelector} ${selector}`);
+
+        /** The list with this row failed, drawn over a client that runs. */
+        async function renderFailed(): Promise<void> {
+          onDevice = device;
+          windowSource.loadError.set(error);
+          await render(false, rows);
+        }
+
+        it(`hands focus from the ${error} row's Retry to ${replacement} when the client goes under it, ${where}`, async () => {
+          await renderFailed();
+          const retry = inRow('button')!;
+          retry.focus();
+          expect(document.activeElement).withContext('focus, on Retry').toBe(retry);
+
+          clientGoes();
+
+          expect(retry.isConnected).withContext('Retry, still drawn').toBeFalse();
+          expect(inRow(landing)).withContext(replacement).not.toBeNull();
+          expect(document.activeElement).withContext(`focus, on ${replacement}`).toBe(inRow(landing));
+        });
+
+        it(`leaves focus put elsewhere where it is when the client goes with the ${error} row up, ${where}`, async () => {
+          await renderFailed();
+          const elsewhere = document.body.appendChild(document.createElement('button'));
+          try {
+            elsewhere.focus();
+
+            clientGoes();
+
+            expect(document.activeElement).withContext('focus, where the reader put it').toBe(elsewhere);
+          } finally {
+            elsewhere.remove();
+          }
+        });
+
+        it(`moves no focus when the client goes with the ${error} row up and focus nowhere, ${where}`, async () => {
+          await renderFailed();
+          expect(document.activeElement).withContext('focus before').toBe(document.body);
+
+          clientGoes();
+
+          expect(document.activeElement).withContext('focus after').toBe(document.body);
+        });
+      }
     }
 
     it("keeps an edge row's Reload page inside a 240px row at text size 1.3: en", async () => {

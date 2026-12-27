@@ -10,6 +10,7 @@ import { dayKey } from '../../../core/utils/transaction-date.utils';
 import { RowSharingService } from '../../../core/services/row-sharing.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
+import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { TransactionRowComponent } from '../../../shared/components/transaction-row/transaction-row.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
@@ -22,6 +23,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
     MatIconModule,
     EmptyStateComponent,
     LoadFailedComponent,
+    LoadingSpinnerComponent,
     TransactionRowComponent,
     TranslatePipe
   ],
@@ -40,6 +42,13 @@ export class RecentTransactionsComponent {
    * no transaction.
    */
   loadFailed = input(false);
+  /**
+   * True while the read of the rows is out and none has answered, the first
+   * one or a Retry's: the card draws a small spinner that says the recent
+   * transactions are loading, since it has nothing read to call empty.
+   * `loadFailed` is drawn over it.
+   */
+  loading = input(false);
   /** Retry was pressed: the page opens the read of the rows again. */
   retry = output<void>();
 

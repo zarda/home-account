@@ -140,7 +140,7 @@
       />
       <div class="import-dropzone" role="button" tabindex="0" [attr.aria-busy]="isImporting()" (click)="fileInput.click()" (keydown.enter)="fileInput.click()" (keydown.space)="$event.preventDefault(); fileInput.click()">
         @if (isImporting()) {
-          <app-loading-spinner [message]="'settings.processingFile' | translate" />
+          <app-loading-spinner [inControl]="true" [message]="'settings.processingFile' | translate" />
         } @else {
           <mat-icon>cloud_upload</mat-icon>
           <span class="dropzone-text">{{ 'settings.uploadPrompt' | translate }}</span>

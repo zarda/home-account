@@ -956,6 +956,11 @@ a decision of its own.
   (`tabindex="-1"`), so a tap may leave focus on it, where a read of focus in
   the dialog alone would still hand it on; the dropped-focus guard is the one
   that would hold. Unread on a device, and not drafted for filing.
+  *Closed by
+  [0297](0297-five-landings-0201-and-0253-left.md):
+  the remove reads whether the photos held focus, not the dialog, and hands it
+  on only then and only where it was dropped. The JSDoc says so. It is still
+  unread on a device.*
 - **The list announces nothing.** The file list and its rows are plain
   `div`s with no list semantics, and nothing says how many files a pick
   listed; a pick that refuses some files shows its alert in the render that

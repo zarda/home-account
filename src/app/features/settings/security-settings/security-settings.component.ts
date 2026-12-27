@@ -7,14 +7,17 @@ import { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSelectChange, MatSelectModule } from '@angular/material/select';
+import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 
 import { AppLockService } from '../../../core/services/app-lock.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { BiometricAuthService } from '../../../core/services/biometric-auth.service';
-import { NotificationService } from '../../../core/services/notification.service';
+import {
+  NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService,
+} from '../../../core/services/notification.service';
 import { TranslationService } from '../../../core/services/translation.service';
+import { countSentences, joinSentences } from '../../../core/utils/import-review.utils';
 import { PIN_LENGTH, isValidPin } from '../../../core/utils/pin-hash.utils';
 import { APP_LOCK_TIMEOUT_MINUTES, effectiveAppLockTimeoutMinutes } from '../../../models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
@@ -149,28 +152,65 @@ export class SecuritySettingsComponent {
     }
   }
 
-  /** Remove PIN goes with the PIN it removes, so focus goes to Set a PIN beside it. */
+  /**
+   * Remove PIN goes with the PIN it removes, so focus goes to Set a PIN beside
+   * it. The PIN leaves this device whatever the account answers. An account
+   * that refuses to turn the lock off still asks for one, which AppLockService
+   * reads from the profile, so the switch goes back on over the page's no-PIN
+   * warning and one notice says both: the PIN is gone, the setting was not
+   * saved. `[checked]` alone puts the switch back, as nothing but the binding
+   * had moved it.
+   */
   async removePin(): Promise<void> {
     this.appLock.clearCredential();
     focusWhenRendered(this.focus, '.pin-actions button[mat-stroked-button]');
     if (this.enabled()) {
       this.enabled.set(false);
-      await this.persist({ enableAppLock: false });
+      const saved = await this.persist(
+        { enableAppLock: false }, 'appLock.enable', failure => this.reportPinRemovedUnsaved(failure)
+      );
+      if (!saved) {
+        this.enabled.set(this.appLock.isEnabled());
+        return;
+      }
     }
     this.notifications.success(this.translation.t('appLock.pinRemoved'));
   }
 
-  async onEnabledChange(enabled: boolean): Promise<void> {
+  /**
+   * A save the account refuses puts the switch back to what the profile holds,
+   * which AppLockService reads to decide whether to lock, and opens no PIN
+   * form. The switch itself is set as well as the signal: a refusal that
+   * arrives before the page has drawn the flip leaves `[checked]` where it
+   * began, so the binding writes nothing.
+   */
+  async onEnabledChange(event: MatSlideToggleChange): Promise<void> {
+    const enabled = event.checked;
     this.enabled.set(enabled);
-    await this.persist({ enableAppLock: enabled });
+    if (!(await this.persist({ enableAppLock: enabled }, 'appLock.enable'))) {
+      const stored = this.appLock.isEnabled();
+      this.enabled.set(stored);
+      event.source.checked = stored;
+      return;
+    }
     if (enabled && !this.hasCredential()) {
       this.openPinForm();
     }
   }
 
-  async onTimeoutChange(minutes: number): Promise<void> {
+  /**
+   * A save the account refuses puts the select back to the timeout the profile
+   * holds, which AppLockService reads to decide when to lock again. The select
+   * is set as well as the signal, as the switch above is.
+   */
+  async onTimeoutChange(event: MatSelectChange): Promise<void> {
+    const minutes: number = event.value;
     this.timeoutMinutes.set(minutes);
-    await this.persist({ appLockTimeoutMinutes: minutes });
+    if (!(await this.persist({ appLockTimeoutMinutes: minutes }, 'appLock.timeoutLabel'))) {
+      const stored = effectiveAppLockTimeoutMinutes(this.authService.currentUser()?.preferences);
+      this.timeoutMinutes.set(stored);
+      event.source.value = stored;
+    }
   }
 
   /** Device-only shortcut: no account preference to write, unlike the toggles above. */
@@ -178,12 +218,37 @@ export class SecuritySettingsComponent {
     this.appLock.setBiometricOptIn(on);
   }
 
-  private async persist(patch: Record<string, unknown>): Promise<void> {
+  /**
+   * Whether the account saved the patch. A failure is shown before this
+   * answers, as the sentence naming the control by `labelKey`, which `report`
+   * may word into a longer notice.
+   */
+  private async persist(
+    patch: Record<string, unknown>,
+    labelKey: string,
+    report: (failure: string) => void = failure => this.notifications.error(failure),
+  ): Promise<boolean> {
     try {
       await this.authService.updateUserPreferences(patch);
+      return true;
     } catch {
-      this.notifications.error(this.translation.t('common.error'));
+      report(this.translation.t('settings.saveFailed', { setting: this.translation.t(labelKey) }));
+      return false;
     }
+  }
+
+  /**
+   * One error notice for a removed PIN the account did not hear of, so that
+   * neither sentence replaces the other, up for as long as its two sentences
+   * take to read.
+   */
+  private reportPinRemovedUnsaved(failure: string): void {
+    const t = (key: string, params?: Record<string, string | number>): string =>
+      this.translation.t(key, params);
+    const message = joinSentences(t, t('appLock.pinRemoved'), failure);
+    this.notifications.error(message, {
+      durationMs: NOTIFICATION_DURATION_MS.error + (countSentences(message) - 1) * NOTICE_MS_PER_EXTRA_SENTENCE,
+    });
   }
 
   timeoutLabel(minutes: number): string {

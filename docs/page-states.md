@@ -9,7 +9,7 @@ or one pattern, one set of words and one rule for when it shows, so a
 failed read never looks like an empty account, an empty account is never
 told to adjust its filters, and rows that went stale do not read as live.
 
-Why each rule is the rule, and what was turned down, is in eight records:
+Why each rule is the rule, and what was turned down, is in eleven records:
 [ADR 0214](ADR/0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md)
 (failed reads and a client that shut down),
 [ADR 0215](ADR/0215-the-shell-says-offline-once-and-a-save-that-waits-says-so-and-may-be-closed.md)
@@ -23,10 +23,17 @@ Why each rule is the rule, and what was turned down, is in eight records:
 [ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)
 (the stale mark),
 [ADR 0253](ADR/0253-a-card-a-tab-and-a-comparison-say-what-they-could-not-read.md)
-(the dashboard's cards, Forecast's loading state and Monthly's comparison)
-and
+(the dashboard's cards, Forecast's loading state and Monthly's comparison),
 [ADR 0254](ADR/0254-the-shell-promises-a-saved-change-only-where-one-can-be-saved.md)
-(the offline line on a page that saves nothing offline). How a live read
+(the offline line on a page that saves nothing offline),
+[ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)
+(focus while a retried read is out on the dashboard, and Recent
+Transactions' loading state),
+[ADR 0296](ADR/0296-a-control-that-leaves-by-itself-hands-its-focus-on.md)
+(focus when a control leaves by itself) and
+[ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)
+(focus after the comparison's, the totals' and the list's edge rows'
+*Retry*). How a live read
 ends quietly is
 [one-shot-reads.md](one-shot-reads.md) and
 [dashboard.md](dashboard.md#when-a-read-fails); the first-run welcome is
@@ -85,6 +92,12 @@ i18n:check` fails a catalog value that holds three dots
 ([i18n.md](i18n.md#how-a-string-gets-checked-260)). No spinner stands in a live
 region.
 
+Inside a button, a link or a `role="button"` the spinner also takes
+`[inControl]="true"`, which hides the arc from a screen reader so the drawn
+words name the control once
+([accessibility.md](accessibility.md#a-progress-indicator-is-named-or-hidden-inside-the-control-that-names-it),
+[ADR 0295](ADR/0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md)).
+
 A page that shows a shared list keeps the spinner off while that list
 already holds rows: `/search-history` draws it only while
 `history.answers()` is empty.
@@ -97,11 +110,14 @@ until the new answer lands ([forecast.md](forecast.md#the-tabs-states)).
 
 **A card whose read is out** draws a small spinner with its message under
 it: the dashboard's Upcoming Bills (`dashboard.loadingUpcomingBills`,
-*Loading upcoming bills…*) from the opening of its first read, and it and
-Budget Progress (`budget.loading`) while a *Retry* they or the period opened
-has not answered
+*Loading upcoming bills…*) and Recent Transactions
+(`dashboard.loadingRecentTransactions`, *Loading recent transactions…*) from
+the opening of their first read, and both and Budget Progress
+(`budget.loading`) while a *Retry* they or the period opened has not
+answered
 ([dashboard.md](dashboard.md#failed-and-not-read),
-[ADR 0282](ADR/0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md)).
+[ADR 0282](ADR/0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md),
+[ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)).
 
 ## Empty
 
@@ -249,7 +265,10 @@ spending chart and the insights card out
 
 `retry()` clears the state, lets go of the old subscription and runs the
 load again with `retried` set. *Retry* leaves the page as the read opens,
-so once that read lands the page hands focus on with `focusWhenRendered`
+and on most pages focus stands on the document until the read lands; the
+dashboard, the totals and the list's edge rows give it a place meanwhile
+([below](#where-focus-stands-while-a-retried-read-is-out)). Once the read
+lands the page hands focus on with `focusWhenRendered`
 and `onlyIfDropped`: to the first loaded control, else the empty state's
 button, else `.load-failed-landing` when the read failed again: *Retry*,
 or what stands in its place once the client has shut down.
@@ -300,6 +319,31 @@ tab's label on Retry in a page the table fits, where its container is no tab
 stop and the body has no control*, in one 1100px wide
 ([ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md)).
 
+Monthly's own *Retry* for last year's figures lands on *Retry* if the read
+failed again, else on the table where it scrolls, else on the tab's label.
+The column that read brings back can be what makes the table scroll, so
+`focusAfterPriorYearRetry` has the table measured in the same render, ahead
+of the hand-off (`ScrollRegionDirective.remeasure()`), and focus lands on
+the table there too
+([ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)).
+
+#### Where focus stands while a retried read is out
+
+| *Retry* on | While the read is out | Once it lands |
+|---|---|---|
+| the dashboard's period, and its cards | the page's heading for the period, taken without a scroll, the card's own for a card | the landings in [dashboard.md](dashboard.md#failed-and-not-read) |
+| the period totals on `/transactions` | the totals' group, named *Period totals* | the group, or *Retry* when it failed again ([period-totals.md](period-totals.md#retry)) |
+| an edge row of the transaction list | the row beside it, the first for the edge above and the last for the edge below: its menu button, or its checkbox on a phone while rows are being chosen | the same row, or that *Retry* when it failed again |
+| every other page | the document | the page's own hand-off, above |
+
+The first three move focus only when the press held it, and make the second
+move `from:` where focus stood, or `onlyIfDropped` would leave it there.
+Focus the reader puts elsewhere meanwhile stays. With no row listed, an edge
+row's *Retry* hands on as the list's own does: the first row to be listed,
+the empty state's button, or *Retry* again
+([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md),
+[ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)).
+
 ### A client that shut down
 
 Clearing the site's storage under an open page shuts the Firestore client
@@ -328,8 +372,10 @@ that goes while the state is up swaps the button in place.
 
 **`.load-failed-landing`** is where a page's focus hand-off ends. It is on
 the button while there is one. In the native app on a gone client it is on
-the sentence, which then carries `tabindex="-1"`: focusable from code and
-out of the tab order. Name `.load-failed-landing` in a hand-off, never
+the sentence, with an action or without, which then carries
+`tabindex="-1"`: focusable from code and out of the tab order. A state with
+`showAction` false has no landing on the web, nor while the client runs.
+Name `.load-failed-landing` in a hand-off, never
 `.load-failed-retry`.
 
 **A failed row that is not the component** reads `ClientGoneService` and
@@ -345,10 +391,25 @@ makes the same swap:
 
 The list emits `reloadPage` and its page calls `ClientGoneService.reload()`.
 The household notice is one button whose words and press follow the
-client, so focus on it stays when the client goes. The list's and the
-totals' rows draw *Retry* and *Reload page* as two buttons, one or the
-other, and focus resting on *Retry* falls to the document when the client
-goes under it.
+client. The list's and the totals' rows and the Spending Patterns banner
+draw the two as two buttons, one or the other.
+
+**When the client goes under a focused button,** focus goes to what took the
+button's place
+([ADR 0296](ADR/0296-a-control-that-leaves-by-itself-hands-its-focus-on.md)):
+
+| Surface | On the web | In the native app |
+|---|---|---|
+| `app-load-failed`, Spending Patterns' failed state included | stays: it is the same button | its sentence |
+| The transaction list's first-load row and its edge rows | the row's *Reload page* | the row's sentence |
+| The period totals, desktop and phone | their *Reload page* | the totals' group |
+| `/household`'s notice | stays: it is the same button | its sentence |
+| Spending Patterns' banner | its *Reload page* | the banner's sentence |
+
+Where focus stands is read as the change is first seen, before the render
+that takes the button away, and the move is made with `onlyIfDropped`, so
+focus anywhere else, or nowhere, is left. A page that uses `app-load-failed`
+adds nothing.
 
 **`/household` reaches its notice when the memberships read fails too.**
 The notice belongs to `HouseholdService`'s status `unavailable`, which
@@ -373,6 +434,10 @@ general one, `household.subtitle`, however the read failed; it kept the
 member's line, with no household named, when the failure followed an
 answer
 ([ADR 0275](ADR/0275-the-household-page-has-one-subtitle-when-its-memberships-failed-to-load.md)).
+When that read fails by itself under a control the notice takes away, the
+switcher's included, focus goes to the notice's landing
+([household.md](household.md#flows),
+[ADR 0296](ADR/0296-a-control-that-leaves-by-itself-hands-its-focus-on.md)).
 
 The Spending Patterns tab keeps fuller sentences for a tab that failed on
 a gone client, `insights.clientGoneTitle` and `insights.clientGoneReopen`
@@ -401,13 +466,13 @@ Not guarded on a gone client: every write, and every one-shot read but
 | Spending Patterns, client gone | `insights.clientGoneTitle`, action `common.reloadPage` | *This page lost its connection to your data. Reload to carry on.*, *Reload page* | `InsightsService.needsReload` | in place of the cards |
 | Spending Patterns, client gone, on a device | `insights.clientGoneReopen`, no action | *This page lost its connection to your data. Close the app and open it again.* | the same, with `PAGE_RELOAD` null | in place of the cards |
 | The dashboard's totals | `dashboard.loadFailed` | *Couldn't load this period's figures* | `error` | where the totals stand; chart and insights not drawn |
-| The dashboard's Recent Transactions | `dashboard.recentLoadFailed` | *Couldn't load recent transactions* | `error` | in the card, in place of rows and empty state |
+| The dashboard's Recent Transactions | `dashboard.recentLoadFailed` | *Couldn't load recent transactions* | `error` | in the card, in place of rows and empty state; a spinner while its first read or a *Retry* is out |
 | The dashboard's Upcoming Bills | `dashboard.upcomingLoadFailed` | *Couldn't load upcoming bills* | `complete`, as `billsReadFailed` | in the card, in place of rows, empty state and the note of older ones; a spinner while its first read or a *Retry* is out |
 | The dashboard's Budget Progress | `budget.loadFailed` | *Couldn't load budgets* | `error`, as `budgetsReadFailed` | in the card, which keeps its place in the grid, while no budget is held; a spinner while a *Retry* is out |
 | The dashboard's AI Insights, as a note | `ai.goalsLeftOut`, `ai.budgetsLeftOut`, `ai.goalsAndBudgetsLeftOut` | *Goals couldn't be loaded, so these insights leave them out.* and its two twins | `goalsNotRead`, `budgetsNotRead` | above the summary, which is still written; `app-load-failed.left-out-note`, its *Retry* drawn while a left-out read stands failed |
 | `/import/history` | `import.historyLoadFailed` | *Couldn't load import history* | `error` | in place of the empty state |
 | `/search-history` | `aiSearch.historyLoadFailed` | *Couldn't load saved answers* | `complete` | while the shared list is empty |
-| The transaction list | `transactions.loadMoreError`, button named `transactions.retryList` | *Couldn't load transactions* | its own, `windowSource.loadError()` | its own row, not the component |
+| The transaction list | `transactions.loadMoreError`, button named `transactions.retryList` | *Couldn't load transactions* | its own, `windowSource.loadError()` | its own row, not the component; in place of the rows, *Retry* or *Reload page* is described by the sentence, and an edge row's button holds it in its own words |
 | `/household` | `household.unavailable` | *Your household couldn't be loaded.* | its own | its own row, not the component; once the memberships have answered and the household's own read failed |
 | `/household`, the memberships read | `household.membershipsUnavailable` | *Your households couldn't be loaded.* | its own, `HouseholdService.membershipsFailed` | the same row, in place of the set-up form and of a household already shown ([above](#a-client-that-shut-down)) |
 
@@ -624,7 +689,8 @@ read, and is then described by `settings.deleteAllHouseholdOnly`
       the service's `lastStopFailed`; cleared as each load starts.
 - [ ] **A client that shut down.** Nothing, with `app-load-failed`. A
       failed row of the page's own reads `ClientGoneService`: *Reload
-      page* on the web, the reopen words and no button in the native app.
+      page* on the web, the reopen words and no button in the native app,
+      and focus handed from the button that leaves to what took its place.
 - [ ] **Stale.** Nothing in the page. A new live read is wrapped in
       `StaleReadsService.hold` in its service.
 - [ ] **The template branch** stands after the spinner and before the
@@ -637,7 +703,10 @@ read, and is then described by `settings.deleteAllHouseholdOnly`
       `retried` set.
 - [ ] **Focus after Retry** through `focusWhenRendered` with
       `onlyIfDropped`: the first loaded control, the empty state's button,
-      then `.load-failed-landing`.
+      then `.load-failed-landing`. A dashboard card also stands focus on its
+      heading while the read is out: `tabindex="-1"`, an entry in
+      `RETRY_HEADINGS`, `holdFocusOn` before the read opens, and the
+      landings through `handFocusOnFrom`.
 - [ ] **A card that reads for itself,** beside a list other readers count:
       keep *failed* and *not read* apart, so a *Retry* held open draws a
       spinner and nothing reads the empty list as none
@@ -663,9 +732,10 @@ read, and is then described by `settings.deleteAllHouseholdOnly`
 
 | File | Holds |
 |---|---|
-| `src/app/failed-reads.spec.ts` | every surface mounted over its real service and a listener that fails: the failed state, silence over a refusal and an abort, rows kept after an answer, Retry and focus, *Reload page* and the device's sentence when a retried read finds the client gone, a shared list's rows, a period or horizon change, Monthly's comparison with last year, and the dashboard's Retry buttons, its three cards, its recap and what it publishes to the widget |
+| `src/app/failed-reads.spec.ts` | every surface mounted over its real service and a listener that fails: the failed state, silence over a refusal and an abort, rows kept after an answer, Retry and focus, the dashboard's headings while a retried read is out, *Reload page* and the device's sentence when a retried read finds the client gone, a shared list's rows, a period or horizon change, Monthly's comparison with last year, and the dashboard's Retry buttons, its three cards, its recap and what it publishes to the widget |
 | `src/app/core/services/testing/failing-listener.ts` | `failingListener()`, the stand-in a spec hands to `subscribeToCollection`: it emits rows as it opens if given any, `emit` delivers a later snapshot and `fail` an error inside the Angular zone ([testing.md](testing.md#a-read-that-fails-at-its-listener)) |
-| `src/app/shared/components/load-failed/load-failed.component.spec.ts` | the component: alert, description, output, labels, layout; *once the client has shut down*, the reload, the device's sentence and the landing |
+| `src/app/shared/components/load-failed/load-failed.component.spec.ts` | the component: alert, description, output, labels, layout; *once the client has shut down*, the reload, the device's sentence, the landing, and focus handed from the button to the sentence on a device |
+| `transaction-list.component.spec.ts`, `transactions.component.spec.ts`, `household.component.spec.ts`, `insights-tab.component.spec.ts` | their own failed rows: the button that reloads, and focus when the client goes under it; the list's under *an edge row's Retry*, focus while a page is out |
 | `src/app/core/services/client-gone.service.spec.ts` | the flag, true for good, and the reload on the web and on a device |
 | `src/app/core/services/stale-reads.service.spec.ts` | the hold: what passes through, what is marked, the refresh, its bound |
 | the nine services' specs, *a read held through a late stop*, over `core/services/testing/held-read.ts` | each held read kept open through a late failure, warned of once, marked, and cleared by a refresh's answer |

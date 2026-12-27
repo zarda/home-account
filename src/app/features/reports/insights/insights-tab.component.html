@@ -2,17 +2,12 @@
   @if (isLoading()) {
     <app-loading-spinner [message]="'insights.computing' | translate" />
   } @else if (hasFailed()) {
-    @if (!needsReload()) {
-      <app-load-failed
-        [message]="'insights.errorTitle' | translate"
-        [actionLabel]="'insights.retry' | translate"
-        (retry)="refresh()"
-      />
-    } @else if (canReload) {
-      <app-load-failed [message]="'insights.clientGoneTitle' | translate" />
-    } @else {
-      <app-load-failed [message]="'insights.clientGoneReopen' | translate" [showAction]="false" />
-    }
+    <app-load-failed
+      [message]="(!needsReload() ? 'insights.errorTitle' : canReload ? 'insights.clientGoneTitle' : 'insights.clientGoneReopen') | translate"
+      [actionLabel]="'insights.retry' | translate"
+      [showAction]="!needsReload() || canReload"
+      (retry)="refresh()"
+    />
   } @else if (isOfflineWithoutData()) {
     <app-empty-state
       [headingLevel]="2"
@@ -24,7 +19,10 @@
     @if (windowLabel()) {
       <div class="window-banner">
         <mat-icon>date_range</mat-icon>
-        <span>
+        <span
+          [class.load-failed-landing]="clientGone() && !canReload"
+          [attr.tabindex]="clientGone() && !canReload ? -1 : null"
+        >
           {{ 'insights.basedOn' | translate:{
             range: windowLabel(),
             count: transactionCount()

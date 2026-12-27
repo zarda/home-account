@@ -35,6 +35,7 @@ import { PendingFiltersService } from '../../core/services/pending-filters.servi
 import { Transaction, TransactionFilters, Category, baseCurrencyOf } from '../../models';
 import { injectIsMobileViewport } from '../../core/layout/viewport';
 import { parseDayKey, yearWindow } from '../../core/utils/transaction-date.utils';
+import { countSentences } from '../../core/utils/import-review.utils';
 import { quotedTransactionName } from '../../core/utils/transaction-display.utils';
 import { applyClientTransactionFilters, matchesTransactionWhere, onlyDatesSet } from '../../core/utils/transaction-query.utils';
 import { pinLeadingMinus, snapDisplayZero } from '../../core/utils/money-display.utils';
@@ -49,7 +50,11 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-rendered';
 import { TranslationService } from '../../core/services/translation.service';
-import { NotificationService } from '../../core/services/notification.service';
+import {
+  NOTICE_MS_PER_EXTRA_SENTENCE,
+  NOTIFICATION_DURATION_MS,
+  NotificationService,
+} from '../../core/services/notification.service';
 import { AnnouncerService } from '../../core/services/announcer.service';
 import { PendingDeleteService } from '../../core/services/pending-delete.service';
 import { dialogSize } from '../../core/config/dialog.config';
@@ -58,6 +63,11 @@ import { sectionFromParam } from '../../core/utils/tab-query-param.utils';
 
 /** The sections a `?section=` link can land on, which the data hub's rows name. */
 export const TRANSACTIONS_SECTIONS = ['saved-searches'] as const;
+
+/** The group that holds the period totals: the header's slot, or the phone's line. One is drawn at a time. */
+const TOTALS_GROUP = '.period-totals-slot, .period-totals-line';
+/** The unavailable totals' *Retry*, or the *Reload page* drawn in its place once the client is gone. */
+const TOTALS_RETRY = '.period-totals-retry, .period-totals-retry-link';
 
 /** One header money figure: a catalog label over a formatted amount. */
 export interface HeaderFigure {
@@ -382,6 +392,10 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     });
 
     effect(() => {
+      if (this.client.gone()) untracked(() => this.focusInPlaceOfRetryTotals());
+    });
+
+    effect(() => {
       const pending = this.pendingFilters.pending();
       if (!pending) return;
       untracked(() => {
@@ -555,14 +569,52 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   }
 
   async onCalculateTotals(): Promise<void> {
-    if (!(await this.periodTotals.calculate())) return;
-    this.announcer.announce(this.totalsAnnouncementText(), 'polite', 'replace');
+    await this.followTotals(() => this.periodTotals.calculate());
   }
 
   async onRetryTotals(): Promise<void> {
-    if (!(await this.periodTotals.retry()) || this.destroyRef.destroyed) return;
+    await this.followTotals(() => this.periodTotals.retry());
+  }
+
+  /**
+   * Runs a sweep the totals' own button asked for, and announces the line it
+   * settles on. The button leaves as the sweep opens, so focus that stood in
+   * the totals is read before then: it goes to the group that holds them for
+   * as long as the sweep is out, and stays there once it settles, unless it
+   * ends unavailable, which hands it to the *Retry* drawn then. Focus the
+   * reader moved elsewhere meanwhile stays, and a press that held none in the
+   * totals moves none. A superseded sweep, or a page left before it settles,
+   * says and moves nothing.
+   */
+  private async followTotals(sweep: () => Promise<boolean>): Promise<void> {
+    const held = !!this.totalsGroup()?.contains(this.focus.host.ownerDocument.activeElement);
+    if (held) focusWhenRendered(this.focus, TOTALS_GROUP, { onlyIfDropped: true });
+    if (!(await sweep()) || this.destroyRef.destroyed) return;
     this.announcer.announce(this.totalsAnnouncementText(), 'polite', 'replace');
-    focusWhenRendered(this.focus, '.period-totals-slot, .period-totals-line', { onlyIfDropped: true });
+    if (!held) return;
+    const failed = this.totalsState() === 'unavailable';
+    focusWhenRendered(this.focus, failed ? [TOTALS_RETRY, TOTALS_GROUP] : TOTALS_GROUP, {
+      onlyIfDropped: true,
+      from: failed ? this.totalsGroup() : null,
+    });
+  }
+
+  private totalsGroup(): HTMLElement | null {
+    return this.focus.host.querySelector<HTMLElement>(TOTALS_GROUP);
+  }
+
+  /**
+   * The client shutting down takes the totals' Retry away, and focus on it
+   * goes to the *Reload page* in its place, or on a device, which draws none,
+   * to the totals themselves, as a recount's does. Where focus stands is read
+   * before the button goes: focus on anything else stays. One placement is
+   * drawn at a time, so the button found is the one that held focus.
+   */
+  private focusInPlaceOfRetryTotals(): void {
+    const { host } = this.focus;
+    const active = host.ownerDocument.activeElement;
+    if (!active || active !== host.querySelector(TOTALS_RETRY)) return;
+    focusWhenRendered(this.focus, [TOTALS_RETRY, TOTALS_GROUP], { onlyIfDropped: true });
   }
 
   /**
@@ -744,10 +796,22 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     this.announcer.announce(text);
   }
 
-  /** Says that a read View needed has failed, unless the page has been left. */
+  /**
+   * Says that a read View needed has failed, unless the page has been left: in
+   * an error notice, or, while a delete waits on its Undo (deleteAwaitsUndo),
+   * to the live region alone, for the reason sayForView does, and assertively,
+   * as an error notice is announced.
+   */
   private sayViewFailed(): void {
     if (this.destroyRef.destroyed) return;
-    this.notifications.error(this.translationService.t('common.error'));
+    const text = this.translationService.t('transactions.viewFailed');
+    if (this.deleteAwaitsUndo()) {
+      this.announcer.announce(text, 'assertive');
+      return;
+    }
+    this.notifications.error(text, {
+      durationMs: NOTIFICATION_DURATION_MS.error + (countSentences(text) - 1) * NOTICE_MS_PER_EXTRA_SENTENCE,
+    });
   }
 
   /** Whether the window lists the row, the filters the client applies counted. */

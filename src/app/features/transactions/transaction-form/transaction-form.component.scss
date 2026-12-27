@@ -74,12 +74,10 @@
     align-items: center;
     justify-content: center;
     gap: 12px;
+    font-weight: 500;
+    --text-muted: white;
+    --mat-progress-spinner-active-indicator-color: var(--text-muted);
     @apply bg-black/60;
-
-    span {
-      @apply text-white;
-      font-weight: 500;
-    }
   }
   // colors:allow-end
 }

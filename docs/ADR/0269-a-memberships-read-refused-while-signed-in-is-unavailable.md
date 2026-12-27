@@ -222,6 +222,10 @@ as *Why a sign-out cannot show the row* says of the ordinary course.
 One thing met on the way: a refusal that takes the member view from
 under a focused control leaves focus on the body. The landing on *Retry*
 is an action's; a failure that arrives on its own has none.
+*Taken up by
+[0296](0296-a-control-that-leaves-by-itself-hands-its-focus-on.md):
+focus the refusal drops goes to the notice's *Retry*, or to what stands in for
+it. Focus standing anywhere else is left as it is.*
 
 Not read: a refusal made by the emulator's rules, a refusal that reaches
 the listener after a sign-out, *Reload page* under a refusal, and the

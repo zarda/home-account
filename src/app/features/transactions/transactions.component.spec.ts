@@ -26,7 +26,11 @@ import { CategoryService } from '../../core/services/category.service';
 import { CurrencyService } from '../../core/services/currency.service';
 import { LocaleFormatService } from '../../core/services/locale-format.service';
 import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../core/services/translation.service';
-import { NotificationService } from '../../core/services/notification.service';
+import {
+  NOTICE_MS_PER_EXTRA_SENTENCE,
+  NOTIFICATION_DURATION_MS,
+  NotificationService,
+} from '../../core/services/notification.service';
 import { UNDO_WINDOW_MS } from '../../core/services/pending-delete.service';
 import { ANNOUNCEMENT_GAP_MS, AnnouncerService } from '../../core/services/announcer.service';
 import { QuickAddService } from '../../core/services/quick-add.service';
@@ -448,7 +452,7 @@ describe('TransactionsComponent', () => {
       expect(windowSource.requestScrollTo).not.toHaveBeenCalled();
     }));
 
-    it('toasts a generic error when the linked-transaction fetch rejects', fakeAsync(() => {
+    it('says the transaction could not be opened when the linked-transaction fetch rejects', fakeAsync(() => {
       transactionService.getTransactionOnce.and.rejectWith(new Error('offline'));
       routeSnapshotParams = { tx: 'tx-err' };
 
@@ -457,7 +461,7 @@ describe('TransactionsComponent', () => {
       fixture.componentInstance.onFiltersChanged({});
       tick();
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith('transactions.viewFailed', { durationMs: NOTIFICATION_DURATION_MS.error });
       expect(dialog.open).not.toHaveBeenCalled();
     }));
 
@@ -547,9 +551,32 @@ describe('TransactionsComponent', () => {
       queryParams$.next({ tx: 'tx-err' });
       tick();
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error).toHaveBeenCalledWith('transactions.viewFailed', { durationMs: NOTIFICATION_DURATION_MS.error });
       expect(dialog.open).not.toHaveBeenCalled();
     }));
+
+    for (const [locale, words] of [
+      ['en', "Couldn't open that transaction. Try again."],
+      ['ja', 'その取引を開けませんでした。もう一度お試しください。'],
+      ['tc', '無法開啟該筆交易。請再試一次。'],
+    ] as [SupportedLocale, string][]) {
+      it(`reads "${words}" in ${locale} for a tx that cannot be read, up long enough for its two sentences`, fakeAsync(() => {
+        (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(
+          catalogTranslator(locale, { strict: true })
+        );
+        transactionService.getTransactionOnce.and.rejectWith(new Error('offline'));
+        const fixture = build();
+        fixture.detectChanges();
+
+        queryParams$.next({ tx: 'tx-err' });
+        tick();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith(words, {
+          durationMs: NOTIFICATION_DURATION_MS.error + NOTICE_MS_PER_EXTRA_SENTENCE,
+        });
+        expect(announcer.announce).withContext('the notice is what announces it').not.toHaveBeenCalled();
+      }));
+    }
 
     it('widens to all dates when arriving with a tx target', () => {
       routeSnapshotParams = { tx: 'tx-9' };
@@ -1379,6 +1406,29 @@ describe('TransactionsComponent', () => {
         tick(UNDO_WINDOW_MS);
       }));
 
+      it('says assertively that a row could not be read, raising no notice, so the delete can still be undone', fakeAsync(() => {
+        transactionService.getTransactionOnce.and.rejectWith(new Error('offline'));
+        standingUnder({});
+        void page.onDeleteTransaction(coffee, list);
+        list.deleteUndone.calls.reset();
+
+        queryParams$.next({ tx: 'tx-err' });
+        tick();
+
+        expect(announcer.announce).toHaveBeenCalledOnceWith('transactions.viewFailed', 'assertive');
+        expect(notifications.error).not.toHaveBeenCalled();
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(notices.length).withContext('the Undo notice, the only one').toBe(1);
+        expect(notices[0].dismissCalls).withContext('the Undo notice, still up').toBe(0);
+
+        notices[0].press();
+        flushMicrotasks();
+        expect(list.deleteUndone).toHaveBeenCalledOnceWith('coffee');
+
+        tick(UNDO_WINDOW_MS);
+        expect(transactionService.deleteTransaction).not.toHaveBeenCalled();
+      }));
+
       it('shows the notice that the transaction is gone, and announces nothing beside it, once the delete has been undone', fakeAsync(() => {
         transactionService.getTransactionOnce.and.resolveTo(null);
         standingUnder({});
@@ -1404,7 +1454,7 @@ describe('TransactionsComponent', () => {
       page.onFiltersChanged({});
       tick();
 
-      expect(notifications.error).toHaveBeenCalledOnceWith('common.error');
+      expect(notifications.error).toHaveBeenCalledOnceWith('transactions.viewFailed', { durationMs: NOTIFICATION_DURATION_MS.error });
       expect(dialog.open).not.toHaveBeenCalled();
     }));
 
@@ -2800,6 +2850,51 @@ describe('TransactionsComponent, through its own template', () => {
           expect(totalsLine()?.querySelector('.period-totals-reopen')?.textContent?.trim()).toBe('common.reopenApp');
         });
 
+        for (const device of [false, true]) {
+          const where = device ? 'on a device' : 'on the web';
+          const replacement = device ? 'the totals themselves' : 'Reload page';
+
+          it(`hands focus from Retry to ${replacement} when the client goes under it, ${where}`, () => {
+            renderUnavailableOver(device);
+            const retry = retryButton()!;
+            retry.focus();
+            expect(document.activeElement).withContext('focus, on Retry').toBe(retry);
+
+            clientGoes();
+            tickInZone();
+
+            expect(retry.isConnected).withContext('Retry, still drawn').toBeFalse();
+            const landing = device ? totalsLine() : retryButton();
+            expect(landing).withContext(replacement).not.toBeNull();
+            expect(document.activeElement).withContext(`focus, on ${replacement}`).toBe(landing);
+          });
+
+          it(`leaves focus put elsewhere where it is when the client goes, ${where}`, () => {
+            renderUnavailableOver(device);
+            const elsewhere = document.body.appendChild(document.createElement('button'));
+            try {
+              elsewhere.focus();
+
+              clientGoes();
+              tickInZone();
+
+              expect(document.activeElement).withContext('focus, where the reader put it').toBe(elsewhere);
+            } finally {
+              elsewhere.remove();
+            }
+          });
+
+          it(`moves no focus when the client goes with focus nowhere, ${where}`, () => {
+            renderUnavailableOver(device);
+            expect(document.activeElement).withContext('focus before').toBe(document.body);
+
+            clientGoes();
+            tickInZone();
+
+            expect(document.activeElement).withContext('focus after').toBe(document.body);
+          });
+        }
+
         for (const [locale, word, sentence] of [
           ['en', 'Reload page', 'Close the app and open it again.'],
           ['ja', 'ページを再読み込み', 'アプリを閉じて、もう一度開いてください。'],
@@ -2915,6 +3010,183 @@ describe('TransactionsComponent, through its own template', () => {
           expect(name)
             .withContext("the list's Retry, which can stand on the page beside it, reads transactions.retryList")
             .not.toBe(words('transactions.retryList'));
+        });
+      }
+    });
+  }
+
+  for (const placement of ['desktop', 'phone'] as const) {
+    describe(`focus through a calculation of the totals (${placement})`, () => {
+      const phone = placement === 'phone';
+      const group = () =>
+        el().querySelector(phone ? '.period-totals-line' : '.period-totals-slot') as HTMLElement;
+      const retryButton = () =>
+        el().querySelector(phone ? '.period-totals-retry-link' : '.period-totals-retry') as HTMLButtonElement;
+      const calculateButton = () =>
+        el().querySelector(phone ? '.period-totals-calc-link' : '.period-totals-calc') as HTMLButtonElement;
+      const announced = () =>
+        (TestBed.inject(AnnouncerService) as jasmine.SpyObj<AnnouncerService>).announce;
+      const tickInZone = () => TestBed.inject(NgZone).run(() => TestBed.tick());
+
+      afterEach(() => (document.activeElement as HTMLElement | null)?.blur());
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`is a group named by the catalog whatever it shows, in ${locale}`, () => {
+          TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+          render();
+          mobile(phone);
+          totals.totals.set({ expense: 120, income: 400, balance: 280 } as TypeTotals);
+          const name = { en: 'Period totals', ja: '期間の合計', tc: '期間總計' }[locale];
+
+          for (const status of [
+            { kind: 'computing' }, { kind: 'ready' }, { kind: 'unavailable' }, { kind: 'over-cap', serverCount: 1200 },
+          ] as PeriodTotalsStatus[]) {
+            totals.status.set(status);
+            fixture.detectChanges();
+
+            expect(group().getAttribute('role')).withContext(`role, ${status.kind}`).toBe('group');
+            expect(accessibleName(group())).withContext(`name, ${status.kind}`).toBe(name);
+          }
+        });
+      }
+
+      for (const { ask, method, from, button } of [
+        {
+          ask: 'Calculate totals',
+          method: 'calculate',
+          from: { kind: 'over-cap', serverCount: 1200 },
+          button: calculateButton,
+        },
+        { ask: 'Retry', method: 'retry', from: { kind: 'unavailable' }, button: retryButton },
+      ] as const) {
+        describe(`${ask} pressed`, () => {
+          let resolveSweep: (settled: boolean) => void;
+
+          beforeEach(() => {
+            render();
+            totals.status.set(from);
+            mobile(phone);
+            totals[method].and.callFake(() => {
+              totals.status.set({ kind: 'computing' });
+              return new Promise<boolean>(resolve => (resolveSweep = resolve));
+            });
+          });
+
+          function press(held: boolean): void {
+            if (held) button().focus();
+            button().click();
+            tickInZone();
+            expect(button()).withContext('the pressed button, gone while the sweep is out').toBeNull();
+          }
+
+          async function settle(kind: 'ready' | 'unavailable' | 'over-cap', current = true): Promise<void> {
+            if (kind === 'ready') {
+              totals.totals.set({ expense: 120, income: 400, balance: 280 } as TypeTotals);
+            }
+            totals.status.set(kind === 'over-cap' ? { kind, serverCount: 1200 } : { kind });
+            resolveSweep(current);
+            await new Promise(resolve => setTimeout(resolve));
+          }
+
+          it('keeps focus on the group while the sweep is out and after it lands', async () => {
+            press(true);
+            expect(document.activeElement).withContext('while the sweep is out').toBe(group());
+
+            await settle('ready');
+            tickInZone();
+
+            expect(document.activeElement).withContext('after it lands').toBe(group());
+            expect(announced()).toHaveBeenCalledOnceWith(
+              'transactions.totalsAnnouncement:{"spent":"USD 120","net":"USD 280"}', 'polite', 'replace'
+            );
+          });
+
+          it('announces a sweep that fails and moves focus from the group to Retry', async () => {
+            press(true);
+            await settle('unavailable');
+            tickInZone();
+
+            expect(announced()).toHaveBeenCalledOnceWith('transactions.totalsUnavailable', 'polite', 'replace');
+            expect(retryButton()).not.toBeNull();
+            expect(document.activeElement).toBe(retryButton());
+          });
+
+          it('leaves focus moved elsewhere while the sweep was out, landed or failed', async () => {
+            const elsewhere = document.body.appendChild(document.createElement('button'));
+            try {
+              for (const kind of ['ready', 'unavailable'] as const) {
+                totals.status.set(from);
+                tickInZone();
+                press(true);
+                elsewhere.focus();
+                await settle(kind);
+                tickInZone();
+
+                expect(document.activeElement).withContext(kind).toBe(elsewhere);
+              }
+            } finally {
+              elsewhere.remove();
+            }
+          });
+
+          it('moves no focus at any point for a press that held none in the totals', async () => {
+            for (const kind of ['ready', 'unavailable'] as const) {
+              totals.status.set(from);
+              tickInZone();
+              press(false);
+              expect(document.activeElement).withContext(`${kind}, while the sweep is out`).toBe(document.body);
+
+              await settle(kind);
+              tickInZone();
+
+              expect(document.activeElement).withContext(`${kind}, settled`).toBe(document.body);
+            }
+            expect(announced()).withContext('both settled lines, still announced').toHaveBeenCalledTimes(2);
+          });
+
+          it('stays on the group and says nothing when something newer superseded the sweep', async () => {
+            press(true);
+            await settle('unavailable', false);
+            tickInZone();
+
+            expect(announced()).not.toHaveBeenCalled();
+            expect(document.activeElement).toBe(group());
+          });
+
+          it('lands in the other placement when the width changed while the sweep was out', async () => {
+            press(true);
+            mobile(!phone);
+            await settle('ready');
+            tickInZone();
+
+            expect(document.activeElement)
+              .toBe(el().querySelector(phone ? '.period-totals-slot' : '.period-totals-line'));
+          });
+
+          it('moves and announces nothing once the page is left mid-sweep', async () => {
+            press(true);
+            fixture.destroy();
+            const left = document.activeElement;
+            const focus = spyOn(HTMLElement.prototype, 'focus').and.callThrough();
+            await settle('unavailable');
+            tickInZone();
+
+            expect(announced()).not.toHaveBeenCalled();
+            expect(focus).not.toHaveBeenCalled();
+            expect(document.activeElement).toBe(left);
+          });
+
+          if (method === 'retry') {
+            it('stays on the group when the recount lands over the cap', async () => {
+              press(true);
+              await settle('over-cap');
+              tickInZone();
+
+              expect(announced())
+                .toHaveBeenCalledOnceWith('transactions.totalsOverCapAnnouncement', 'polite', 'replace');
+              expect(document.activeElement).toBe(group());
+            });
+          }
         });
       }
     });

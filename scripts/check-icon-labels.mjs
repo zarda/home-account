@@ -1116,11 +1116,12 @@
  *   - **`mat-progress-bar` is not read**: Material gives it the same
  *     `tabindex="-1"`, and no control in this tree holds one.
  *   - **`app-loading-spinner` is not read.** The shared spinner binds
- *     `[attr.tabindex]="null"` on the `mat-spinner` in its own template
+ *     `[attr.tabindex]="null"` on each `mat-spinner` in its own template
  *     (src/app/shared/components/loading-spinner/loading-spinner.component.ts),
- *     so a control may hold it as it is. That template is read, but no
- *     control stands in it, so this rule passes it with the binding or
- *     without; the component's spec is what holds the binding.
+ *     so it takes no focus in a control; what a control must still give it is
+ *     the fifteenth rule's, below. That template is read, but no control
+ *     stands in it, so this rule passes it with the binding or without; the
+ *     component's spec is what holds the binding.
  *
  * What it cannot see, each limit with what to do about it:
  *
@@ -1189,6 +1190,35 @@
  *   - **A role that is bound or set by a host** is not read as a control, as
  *     the thirteenth rule does not read one. Write the role literally, which
  *     the tenth rule asks of a bound one.
+ *
+ * A fifteenth rule keeps a shared spinner in a control from saying its words
+ * twice. `app-loading-spinner` names its arc with its `message` and draws the
+ * same words under it, and a control takes its name from all it holds, so the
+ * receipt preview and `/data`'s dropzone each said their busy words twice.
+ * With `[inControl]="true"` the component hides the arc from assistive
+ * technology, and the drawn words alone name the control. The rule: an
+ * `app-loading-spinner` inside a `<button>`, an `<a>` or an element with a
+ * literal `role="button"`, at any depth, carries exactly `[inControl]="true"`
+ * and a `message`, bound or literal (readControlSharedSpinners,
+ * scanDoubleNamingSpinners). The controls and the walk are the thirteenth
+ * rule's.
+ *
+ *   - **Only that binding passes.** `false`, another expression, the literal
+ *     `inControl` and `bind-inControl` are hits: the gate cannot say the arc
+ *     is hidden.
+ *   - **A message is needed.** With the arc hidden, the drawn `message` is
+ *     all the spinner gives the control's name.
+ *   - **A spinner outside any control is not this rule's**: its arc keeps its
+ *     name.
+ *
+ * What it cannot see, each limit with what to do about it:
+ *
+ *   - **A bound message that is empty when drawn** passes. Bind a catalog key
+ *     through `translate`.
+ *   - **A shared spinner another component stamps** inside a control, or one
+ *     in an `<ng-template>` outside the control that stamps it, is not read,
+ *     as the thirteenth rule does not read one. Give it the binding where it
+ *     is written, with a case in that component's spec.
  *
  * Reference documentation lives in docs/accessibility.md.
  */
@@ -4403,17 +4433,14 @@ const holdsNoFocus = (name, attributes) =>
   attributes.some(({ name: attr, value }) => attr.toLowerCase() === 'role' && value?.trim().toLowerCase() === 'button');
 
 /**
- * The spinners of one template that stand in a control, as the thirteenth
- * rule reads them: each `mat-spinner` or `mat-progress-spinner` with a
- * control open around it (holdsNoFocus), as `{ line, tag, control, at,
- * focusable }`, `line` its opening tag's, `control` and `at` the innermost
- * control's tag and line, and `focusable` true unless the spinner binds
- * `tabindex` to `null` as an attribute (TABINDEX_BINDING). The tags are walked
- * as readFileInputs walks them.
+ * The elements of one template that have a control open around them
+ * (holdsNoFocus), as `{ name, attributes, line, control, at }`, `name` and
+ * `line` the element's, `control` and `at` the innermost control's tag and
+ * line. The tags are walked as readFileInputs walks them.
  */
-function readControlSpinners(source) {
+function readInsideControls(source) {
   const masked = maskComments(source);
-  const spinners = [];
+  const inside = [];
   const open = [];
   ANY_TAG.lastIndex = 0;
   let match;
@@ -4427,19 +4454,72 @@ function readControlSpinners(source) {
     }
     const attributes = attributesOf(attrs);
     const control = open.findLast((element) => element.control);
-    if (SPINNER_TAGS.has(name) && control !== undefined) {
-      spinners.push({
+    if (control !== undefined) {
+      inside.push({
+        name,
+        attributes,
         line: lineOf(masked, match.index),
-        tag: name,
         control: control.name,
         at: lineOf(masked, control.index),
-        focusable: !attributes.some(({ name: attr, value }) => TABINDEX_BINDING.has(attr) && value?.trim() === 'null'),
       });
     }
     if (/\/\s*$/.test(attrs) || VOID_ELEMENTS.has(name)) continue;
     open.push({ name, index: match.index, control: holdsNoFocus(name, attributes) });
   }
-  return spinners;
+  return inside;
+}
+
+/**
+ * The spinners of one template that stand in a control, as the thirteenth
+ * rule reads them: each `mat-spinner` or `mat-progress-spinner` with a
+ * control open around it (readInsideControls), as `{ line, tag, control, at,
+ * focusable }`, `focusable` true unless the spinner binds `tabindex` to
+ * `null` as an attribute (TABINDEX_BINDING).
+ */
+function readControlSpinners(source) {
+  return readInsideControls(source)
+    .filter(({ name }) => SPINNER_TAGS.has(name))
+    .map(({ name, attributes, line, control, at }) => ({
+      line,
+      tag: name,
+      control,
+      at,
+      focusable: !attributes.some(({ name: attr, value }) => TABINDEX_BINDING.has(attr) && value?.trim() === 'null'),
+    }));
+}
+
+/** The two spellings that give the shared spinner its `message`, bound or literal. */
+const SPINNER_MESSAGE = new Set(['message', '[message]']);
+
+/**
+ * The shared spinners of one template that stand in a control, as the
+ * fifteenth rule reads them: each `app-loading-spinner` with a control open
+ * around it (readInsideControls), as `{ line, control, at, hidden, named }`,
+ * `hidden` true when it carries exactly `[inControl]="true"` and `named` true
+ * when it carries a `message` that is not empty (SPINNER_MESSAGE).
+ */
+function readControlSharedSpinners(source) {
+  return readInsideControls(source)
+    .filter(({ name }) => name === 'app-loading-spinner')
+    .map(({ attributes, line, control, at }) => ({
+      line,
+      control,
+      at,
+      hidden: attributes.some(({ name, value }) => name === '[inControl]' && value === 'true'),
+      named: attributes.some(({ name, value }) => SPINNER_MESSAGE.has(name) && Boolean(value?.trim())),
+    }));
+}
+
+/**
+ * Every shared spinner inside a control that would say the control's words
+ * twice or leave it with none (readControlSharedSpinners): `{ line, control,
+ * at }`, `line` the spinner's, `control` and `at` the innermost control's tag
+ * and line.
+ */
+export function scanDoubleNamingSpinners(source) {
+  return readControlSharedSpinners(source)
+    .filter(({ hidden, named }) => !hidden || !named)
+    .map(({ line, control, at }) => ({ line, control, at }));
 }
 
 /**
@@ -5043,6 +5123,21 @@ function run() {
     }
   }
 
+  let controlShared = 0;
+  let doubleNaming = 0;
+  for (const template of sources) {
+    controlShared += readControlSharedSpinners(template.source).length;
+    for (const hit of scanDoubleNamingSpinners(template.source)) {
+      doubleNaming++;
+      findings.push({
+        rule: 'shared-spinner',
+        site: `${template.key}:${hit.line + template.offset}`,
+        control: hit.control,
+        at: hit.at + template.offset,
+      });
+    }
+  }
+
   let controlFlags = 0;
   let unopenedFlags = 0;
   for (const template of sources) {
@@ -5132,6 +5227,10 @@ function run() {
       `${focusableSpinners} of them take focus.`
   );
   console.log(
+    `Checked ${controlShared} shared spinner(s) inside a button, a link or a role="button" across ${sources.length} template(s): ` +
+      `${doubleNaming} of them lack [inControl]="true" or a message.`
+  );
+  console.log(
     `Checked ${controlFlags} hidden tooltip icon(s) inside a control across ${sources.length} template(s): ` +
       `${unopenedFlags} of them stand in a control that does not open them.`
   );
@@ -5156,6 +5255,7 @@ function run() {
     const fileInputFindings = findings.filter((f) => f.rule === 'file-input');
     const spinnerFindings = findings.filter((f) => f.rule === 'spinner');
     const flagFindings = findings.filter((f) => f.rule === 'flag');
+    const sharedSpinnerFindings = findings.filter((f) => f.rule === 'shared-spinner');
 
     if (iconFindings.length > 0) {
       console.error(`\n${iconFindings.length} icon(s) carry a name nothing can read:\n`);
@@ -5551,6 +5651,22 @@ function run() {
       );
     }
 
+    if (sharedSpinnerFindings.length > 0) {
+      console.error(`\n${sharedSpinnerFindings.length} shared spinner(s) inside a control do not leave its naming to their drawn words:\n`);
+      for (const finding of sharedSpinnerFindings) {
+        console.error(`  ${finding.site}  <app-loading-spinner> inside <${finding.control}> at :${finding.at}`);
+        console.error(`    → give it [inControl]="true" and a message\n`);
+      }
+      console.error(
+        `The shared spinner names its arc with its message and draws the same words\n` +
+          `under it, so a control holding it says them twice. [inControl]="true" hides\n` +
+          `the arc from assistive technology and leaves the drawn message to name the\n` +
+          `control, as data-management.component.html's import area does; without a\n` +
+          `message it would give the control no words.\n` +
+          `Reference: ${DOC}.\n`
+      );
+    }
+
     if (flagFindings.length > 0) {
       console.error(`\n${flagFindings.length} hidden flag(s) stand in a control that does not open them:\n`);
       for (const finding of flagFindings) {
@@ -5591,6 +5707,7 @@ function run() {
       `name of catalog keys, an aria-labelledby's read where it points, holds the catalog words its control ` +
       `shows, in en, ja and tc, or is frozen by name, and every file input stands outside the elements ` +
       `whose click reads its reference, no spinner inside a button, a link or a role="button" takes focus, ` +
+      `every shared spinner inside one hides its arc and draws the words that name it, ` +
       `and every hidden tooltip icon inside a control stands in one that opens it.`
   );
 }
@@ -11063,6 +11180,100 @@ function selfTest() {
     [
       { line: 2, control: 'button', focusable: false },
       { line: 3, control: 'a', focusable: true },
+    ]
+  );
+
+  /** The fifteenth rule's hits over `source`, each `line in <control>:at`, the shared spinner's line and the innermost control around it with that control's line. */
+  const sharedHits = (source, offset = 0) =>
+    scanDoubleNamingSpinners(source).map(({ line, control, at }) => `${line + offset} in <${control}>:${at + offset}`);
+  const BUSY = `[message]="'x.busy' | translate"`;
+
+  check(
+    'a shared spinner in a button with no inControl is a hit, at its line',
+    sharedHits(`<button>\n  <app-loading-spinner ${BUSY} />\n</button>`),
+    ['2 in <button>:1']
+  );
+  check(
+    'a shared spinner in a button with [inControl]="true" and a message passes, the message bound or literal',
+    sharedHits(
+      `<button><app-loading-spinner [inControl]="true" ${BUSY} /></button>\n<button><app-loading-spinner message="Busy" [inControl]="true"></app-loading-spinner></button>`
+    ),
+    []
+  );
+  check(
+    'only [inControl]="true" passes: false, another expression, the literal and the bind- spellings and the words inside another attribute are hits',
+    sharedHits(
+      [
+        `<button><app-loading-spinner [inControl]="false" ${BUSY} /></button>`,
+        `<button><app-loading-spinner [inControl]="busy()" ${BUSY} /></button>`,
+        `<button><app-loading-spinner inControl="true" ${BUSY} /></button>`,
+        `<button><app-loading-spinner inControl ${BUSY} /></button>`,
+        `<button><app-loading-spinner bind-inControl="true" ${BUSY} /></button>`,
+        `<button><app-loading-spinner title='[inControl]="true"' ${BUSY} /></button>`,
+      ].join('\n')
+    ),
+    [1, 2, 3, 4, 5, 6].map((line) => `${line} in <button>:${line}`)
+  );
+  check(
+    'a shared spinner in a control with [inControl]="true" and no message, or an empty one, is a hit',
+    sharedHits(
+      [
+        `<button><app-loading-spinner [inControl]="true" /></button>`,
+        `<button><app-loading-spinner [inControl]="true" message="" /></button>`,
+        `<button><app-loading-spinner [inControl]="true" title="message" /></button>`,
+      ].join('\n')
+    ),
+    [1, 2, 3].map((line) => `${line} in <button>:${line}`)
+  );
+  check(
+    'a shared spinner in an element with a literal role="button" is read',
+    sharedHits(`<div role="button" tabindex="0">\n  <app-loading-spinner ${BUSY} />\n</div>`),
+    ['2 in <div>:1']
+  );
+  check(
+    'a shared spinner in a link is read',
+    sharedHits(`<a routerLink="/data"><app-loading-spinner ${BUSY} /></a>`),
+    ['1 in <a>:1']
+  );
+  check(
+    'a shared spinner outside any control is not this rule\'s: beside a button, after one closed, in a plain element or another role',
+    sharedHits(
+      [
+        `<div class="scanning-overlay"><app-loading-spinner ${BUSY} /></div>`,
+        `<button>Save</button><app-loading-spinner />`,
+        `<div role="status"><app-loading-spinner size="sm" /></div>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a shared spinner inside an @if arm in a control is read',
+    sharedHits(`<button>\n  @if (busy()) {\n    <app-loading-spinner ${BUSY} />\n  } @else {\n    Go\n  }\n</button>`),
+    ['3 in <button>:1']
+  );
+  check(
+    'a commented-out shared spinner in a control is not read',
+    sharedHits(`<button>\n  <!-- <app-loading-spinner /> -->\n</button>`),
+    []
+  );
+  check(
+    'an inline template\'s shared spinner is reported at its line in the .ts file',
+    (() => {
+      const inline = inlineTemplateOf(
+        ['@Component({', "  selector: 'app-retry',", '  template: `', '    <button><app-loading-spinner /></button>', '  `,', '})'].join('\n')
+      );
+      return inline === null ? null : sharedHits(inline.source, inline.offset);
+    })(),
+    ['4 in <button>:4']
+  );
+  check(
+    'the reader keeps every shared spinner that stands in a control, in form or not, for the run\'s count',
+    readControlSharedSpinners(
+      `<app-loading-spinner />\n<button><app-loading-spinner [inControl]="true" message="Busy" /></button>\n<a><app-loading-spinner /></a>`
+    ).map(({ line, control, hidden, named }) => ({ line, control, hidden, named })),
+    [
+      { line: 2, control: 'button', hidden: true, named: true },
+      { line: 3, control: 'a', hidden: false, named: false },
     ]
   );
 

@@ -115,7 +115,7 @@ import {
   withTheme,
   provideNoMotion,
 } from '../../../core/services/testing';
-import type { Rgb } from '../../../core/utils/color-contrast.utils';
+import { compositeOver, type Rgb } from '../../../core/utils/color-contrast.utils';
 import { ThemeService } from '../../../core/services/theme.service';
 import { dialogSize } from '../../../core/config/dialog.config';
 import { CategoryGlyphPipe } from '../../../shared/pipes/category-glyph.pipe';
@@ -4177,10 +4177,23 @@ describe('TransactionFormComponent, through its own template, its note lens and 
 
     await expectBusyControl(
       second,
-      'receiptImages.imageNumber:{"index":2,"total":2} receiptImages.converting receiptImages.converting',
+      'receiptImages.imageNumber:{"index":2,"total":2} receiptImages.converting',
       'the receipt being converted'
     );
     expect(first.getAttribute('aria-busy')).withContext('the other receipt').not.toBe('true');
+  }, BUSY_CONTROL_TIMEOUT_MS);
+
+  it("hides the converting receipt's arc from assistive technology, and the busy receipt passes axe", async () => {
+    render({ mode: 'edit', transaction: createTransaction({ description: 'Coffee' }) });
+    component.storedReceipts.set([{ url: ONE_PIXEL, slot: 2 }]);
+    component.busyStoredSlot.set(2);
+    fixture.detectChanges();
+    const receipt = el().querySelector('button.receipt-preview') as HTMLElement;
+    const arc = receipt.querySelector('mat-spinner') as HTMLElement;
+
+    expect(arc.getAttribute('aria-hidden')).toBe('true');
+    expect(arc.getAttribute('aria-label')).toBeNull();
+    expect(summarizeViolations(await runAxe(receipt))).toEqual([]);
   }, BUSY_CONTROL_TIMEOUT_MS);
 
   it("draws the submit's spinner so it stands out of the button's fill, in both schemes", () => {
@@ -4199,6 +4212,56 @@ describe('TransactionFormComponent, through its own template, its note lens and 
           expect(ratio(channels(getComputedStyle(arc).stroke).rgb, fill))
             .withContext(`${scheme} arc on the button's fill`)
             .toBeGreaterThanOrEqual(3);
+        }
+      });
+    }
+  });
+
+  describe('the scanning veil over a white receipt photo', () => {
+    const WHITE: Rgb = [255, 255, 255];
+    const placements: [string, string, () => void][] = [
+      ['a stored receipt being converted', 'button.receipt-preview', () => {
+        render({ mode: 'edit', transaction: createTransaction({ description: 'Coffee' }) });
+        component.storedReceipts.set([{ url: ONE_PIXEL, slot: 2 }]);
+        component.busyStoredSlot.set(2);
+      }],
+      ['a pending receipt being scanned', 'div.receipt-preview', () => {
+        render();
+        component.pendingReceipts.set([
+          { file: new File(['x'], 'a.jpg', { type: 'image/jpeg' }), preview: ONE_PIXEL },
+        ]);
+        component.isScanning.set(true);
+      }],
+    ];
+    for (const [placement, tile, stage] of placements) {
+      it(`draws its words at 4.5:1 and its arc at 3:1 for ${placement}, in both schemes`, () => {
+        stage();
+        fixture.detectChanges();
+
+        for (const scheme of AUDIT_SCHEMES) {
+          withScheme(TestBed.inject(ThemeService), scheme, () => {
+            fixture.detectChanges();
+            const overlay = el().querySelector(`${tile} .scanning-overlay`) as HTMLElement;
+            const painted = (computed: string, under: Rgb) => {
+              const { rgb, alpha } = channels(computed);
+              return compositeOver(rgb, alpha, under);
+            };
+            const veil = painted(getComputedStyle(overlay).backgroundColor, WHITE);
+            expect(ratio(veil, WHITE)).withContext(`${scheme} veil darkens the photo`).toBeGreaterThan(3);
+
+            const words = overlay.querySelector('.spinner-message') as HTMLElement;
+            expect(ratio(painted(getComputedStyle(words).color, veil), veil))
+              .withContext(`${scheme} words on the veil`)
+              .toBeGreaterThanOrEqual(4.5);
+
+            const arcs = Array.from(overlay.querySelectorAll('mat-spinner circle'));
+            expect(arcs.length).withContext(`${scheme} arcs`).toBeGreaterThan(0);
+            for (const arc of arcs) {
+              expect(ratio(painted(getComputedStyle(arc).stroke, veil), veil))
+                .withContext(`${scheme} arc on the veil`)
+                .toBeGreaterThanOrEqual(3);
+            }
+          });
         }
       });
     }

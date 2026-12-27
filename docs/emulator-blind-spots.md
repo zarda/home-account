@@ -1202,8 +1202,12 @@ top-level `node_modules/@firebase/firestore` (4.16.0, from `firebase`
 
 Deleting the site's IndexedDB under an open page makes Firestore
 terminate, and `terminate` errors every open listener `aborted` ('Firestore
-shutting down'). A smoke case can do that to a client it owns, and three
-do, in two files.
+shutting down'). A smoke case can do that to a client it owns. Three
+cases, in two files, do it under open reads and expect what was shown to
+stay; what a page says and where focus goes when a read or a save fails on
+such a client is
+[testing.md](testing.md#a-read-that-fails-at-its-listener)'s and the next
+section's.
 Each case's `afterEach` deletes its client, since a terminated client takes
 no further call, and deletes what the case wrote over REST as the
 emulator's owner, which the client no longer can:
@@ -1305,7 +1309,10 @@ the failure happens
   lens's answer and read focus land on *Try again*; both diagnostic-grade
   ([ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md),
   [ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)).
-  A list page that fails beside a count that lands is driven by no run.
+  A list page that fails beside a count that lands is driven by no browser
+  run. On the emulators `failed-reads.smoke.spec.ts` fails the list's first
+  page with a stand-in on `getPage`, for the focus on its *Retry* (*Focus
+  when a control leaves by itself*, below), and does not read the count.
 - **The busy state between a click and its answer.** The emulators answer
   in milliseconds, so the walkthrough's passes meet no control while it
   shows that it is busy. A busy state appears on the emulators only where a
@@ -1328,11 +1335,19 @@ the failure happens
   the weekly recap until the recurring rules answer, then the rule's row and
   the line*)
   ([ADR 0282](ADR/0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md)).
-- **A write that fails for the usage switch, and a categorizer's 72.** The
-  emulators refuse neither and hold no provider. The first is played by
-  shutting down the case's own client (*goes back to the stored choice when
-  its save fails, and says so once*, `analytics.service.smoke.spec.ts`), the
-  second by a stand-in answer whose row is then really stored
+- **A save that fails for a settings switch.** The emulators refuse no such
+  save. Two cases play one by shutting down their own client under the drawn
+  switch: *goes back to the stored choice when its save fails, and says so once*
+  (`analytics.service.smoke.spec.ts`) and *puts the app lock switch back to the
+  stored choice when its save fails, and names Require a PIN in one notice*
+  (`security-settings.component.smoke.spec.ts`). The real client refuses the
+  write, and the choice on the server is read back unchanged. The translator
+  and `NotificationService` are stood in for, so the notice is read as its key
+  and the setting's key. A save the server itself refuses, and the other
+  controls that go back, are in the component specs, over doubles
+  ([ADR 0293](ADR/0293-a-failed-save-names-its-setting-and-a-control-only-the-account-holds-goes-back.md)).
+- **A categorizer's 72.** The emulators hold no provider. A stand-in gives
+  the answer, and its row is then really stored
   (`import-wizard.smoke.spec.ts`).
 - **A phone's row of filters.** Karma's window is 756px, so
   `app.smoke.spec.ts` lays the transactions page in the 343px column a 375px
@@ -1351,9 +1366,44 @@ the failure happens
   time asked for, and no snackbar. Journey 225 in
   [e2e.md](e2e.md#225-the-drained-refunds-notice) read the snackbar's text in
   en, ja and tc on 26 December, not in view (diagnostic-grade). In a drain of
-  two receipts each notice replaces the one before; a unit case reads that both
-  are raised, and no browser run drains two
+  two receipts each notice replaces the one before. That both are raised is
+  read by a unit case, and on the emulators where one lands and one fails; no
+  browser run drains two
   ([ADR 0290](ADR/0290-the-drains-notice-asks-about-a-type-its-reader-doubted.md)).
+- **A drained receipt that fails.** No provider runs against the emulators to
+  refuse one, so the same file has a stand-in reader refuse it. *says a queued
+  receipt its provider refused was not imported and counts it failed, not
+  waiting, and says it is given up on the try that spends the last* syncs one
+  receipt through its three tries, and *raises both notices when one drain
+  lands one receipt and fails another, and counts only the failed one* drains
+  two. The queue's own store, its three counts and the landed row are real; the
+  notices are the English catalog's words handed to a `NotificationService`
+  double. The cases ask the queue for the sync themselves: *Sync Now*, its
+  notice, the card's lines on `/ai` and a sync that breaks off are held by
+  `ai-settings-page.component.spec.ts` and `offline-queue.service.spec.ts`
+  ([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)).
+- **Focus when a control leaves by itself.** Three cases of
+  `failed-reads.smoke.spec.ts` read `document.activeElement` after a failure
+  took the focused control away. Two shut the client down for real: *hands
+  focus from the member view's email field to the notice's Reload page when the
+  client shuts down under the open household*, and *hands focus from the
+  transaction list's Retry, its first page failed by a stand-in on getPage, to
+  the Reload page that takes its place when the client shuts down*. In the
+  third, *hands focus from the member view's email field to the notice's Retry
+  when a stand-in stops the memberships listener of a running client*, the
+  failure is the case's own, since the rules never refuse an owner their own
+  index and the emulator ends no one listener of a healthy client. The browser
+  is headless and no screen reader runs, so where focus stands is read and what
+  is heard is not. A device's landing, on the sentence, is in the unit specs
+  alone
+  ([ADR 0296](ADR/0296-a-control-that-leaves-by-itself-hands-its-focus-on.md)).
+- **An address that changes under Settings.** `routes-arrival.smoke.spec.ts`
+  moves `?panel=` with the router and goes Back through the test bed's
+  location (*opens the panel each address names as /settings moves from
+  ?panel=categories to ?panel=dashboard under the open page, and Back opens a
+  Categories the reader had closed*). No link is pressed, none on Settings or
+  in the shell names a panel, and the browser's own history is not in it
+  ([ADR 0298](ADR/0298-three-small-holds.md)).
 - **What Vision reads from a photo.** Neither Karma's Chromium nor the in-app
   browser has Vision or Apple's on-device model, so every case and every
   browser journey of the device lane is handed the text a photo would give.
@@ -1632,13 +1682,17 @@ close:
 | A commit refused after the emulator's 2 s lock wait | the smoke lanes run through a ticker that keeps the emulator's lock waiters awake; a case that holds a goal with a refused commit fails with the ticker off | `scripts/emulator-ticker.mjs`, `household-plans.service.smoke.spec.ts`, above |
 | An SDK assertion from a CPU-starved run | nothing: re-run on an idle machine; the signature (`c050` hanging the suite, or `ca9` then `b815`) tells it apart | above |
 | A Firestore that shuts down under a page; a refusal under a live read; the IndexedDB deletion that sets the shutdown off | `terminate` on a client the case owns, under the dashboard and the goals read; the refusal over fakes; the deletion in a browser step | `dashboard-shutdown.smoke.spec.ts`, `goal.service.smoke.spec.ts`, `dashboard.component.spec.ts`, [e2e.md](e2e.md) journey 123, above |
-| A household's share chip through a Firestore shutdown | a unit case: a read that answered keeps its households through a shutdown or a refusal; no smoke case seeds a household under one; a browser re-drive of `/transactions` | `row-sharing.service.spec.ts`, above |
+| A household's share chip through a Firestore shutdown | a unit case: a read that answered keeps its households through a shutdown or a refusal; no smoke case reads the chip under one; a browser re-drive of `/transactions` | `row-sharing.service.spec.ts`, above |
 | An unavailable count on `/data` | the note over a stand-in in the hub's spec; a request wrapper laid in the page in a driven journey (diagnostic-grade) | `data-hub.component.spec.ts`, [e2e.md](e2e.md) journey 128, above |
-| A failure only the page can make: a purge that fails, a refused provider answer, a list page that fails beside its count | the component and service specs over stand-ins; the purge and the refused answer in driven journeys (diagnostic-grade); the list page in no run | `household-members.component.spec.ts`, `note-translation.component.spec.ts`, `transaction-window.service.spec.ts`, [e2e.md](e2e.md) journeys 125 and 127, above |
+| A failure only the page can make: a purge that fails, a refused provider answer, a list page that fails beside its count | the component and service specs over stand-ins; the purge and the refused answer in driven journeys (diagnostic-grade); the list page failed by a stand-in in one smoke case, which reads no count, and in no browser run | `household-members.component.spec.ts`, `note-translation.component.spec.ts`, `transaction-window.service.spec.ts`, `failed-reads.smoke.spec.ts`, [e2e.md](e2e.md) journeys 125 and 127, above |
 | The busy state between a click and its answer | the transaction form's save held open under axe in both schemes; every other busy control in its component spec, by one helper | `app.smoke.spec.ts`, `busy-control.ts`, above |
 | Upcoming Bills before its first answer | the rules' read held by hand | `app.smoke.spec.ts`, above |
 | A real reconnect draining the offline queue | the `online` event dispatched by hand, with the switch off and on | `offline-queue-processor.service.smoke.spec.ts`, above |
 | A drained receipt's notice on screen | the words and the time asked for, with the reader's answer and the notification service stood in for; the snackbar's text in three languages in a driven journey (diagnostic-grade); two receipts drained together in no browser run | `offline-queue-processor.service.smoke.spec.ts`, [e2e.md](e2e.md) journey 225, above |
+| A drained receipt that fails | a stand-in reader that refuses, over the queue's real store: the notice's words on each of three tries, the counts, and one receipt landing beside one that fails; *Sync Now* and the card in the unit specs | `offline-queue-processor.service.smoke.spec.ts`, `ai-settings-page.component.spec.ts`, above |
+| A settings save the server refuses | the case's own client shut down under the switch, the choice read back from the server; a refusal over doubles | `analytics.service.smoke.spec.ts`, `security-settings.component.smoke.spec.ts`, the settings panels' component specs, above |
+| Focus when a control leaves by itself | `document.activeElement` in a headless browser, after a real shutdown or a memberships listener stopped by a stand-in; a device's landing in the unit specs; what is heard in no run | `failed-reads.smoke.spec.ts`, above |
+| A `?panel=` that changes under the open page | the router's own move and the test bed's Back; a pressed link and the browser's history in neither | `routes-arrival.smoke.spec.ts`, above |
 | What Vision reads from a photo | the text handed to the lane by every case and browser journey, one of them the euro refund slip's as a device returned it; the texts of four receipts and the cards made of them read in the native build on the simulator; a camera's photo, a phone and the on-device model in no run | `native-receipt.service.smoke.spec.ts`, `import-wizard.smoke.spec.ts`, `receipt-text-parser.spec.ts`, [e2e.md](e2e.md) D7 and D8, above |
 | Where a flag's sentence stands | the sentence opened by keyboard focus, its words and its close on the emulators; the form's place below its toggle in one unit case; the boxes in a driven journey, not in view | `import-wizard.smoke.spec.ts`, `routes-arrival.smoke.spec.ts`, `transaction-form.component.spec.ts`, [e2e.md](e2e.md) journey 223, above |
 | A share lost beside one that waits | the order of the two navigations made by the case's own guard; full loads of the worker's address in a driven journey (diagnostic-grade); the worker's own POST and redirect in neither | `import-wizard.smoke.spec.ts`, [e2e.md](e2e.md) journey 224, above |

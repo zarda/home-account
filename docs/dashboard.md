@@ -289,6 +289,19 @@ own answer, and each load starts by clearing it.
 nothing read, *No transactions yet* is not something the page knows.
 Hiding the card clears the state with its rows.
 
+**The recent rows' first answer (`recentFirstReadOut`).** The card takes a
+`loading` input too, and while it is up draws a small spinner named
+*Loading recent transactions…* (`dashboard.loadingRecentTransactions`),
+with those words under it, never the empty state. A failure is drawn over
+it, and no rows are. The signal goes up as each read opens, on arrival, as
+the card is shown again, and on its own *Retry* or the period's, and comes
+down on an answer, on any error, and as the card is hidden. A read that
+ends `aborted` or `permission-denied` before it answers is no failure, so
+it lowers the spinner and the card says *No transactions yet*. A period
+change never reopens this read: a spinner already up stays, and one that
+has gone does not come back
+([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)).
+
 #### Failed and not read
 
 The bills, the budgets and the goals each feed more than a card: the
@@ -388,27 +401,48 @@ so one press mends everything the page failed to read; a read that
 answered is left alone. A card's own *Retry* (`retryRecent()`,
 `retryBills()`, `retryBudgets()`) opens its read alone.
 
-**Focus.** Once a retried read lands, focus that was dropped as *Retry*
-left the page is handed on through `focusWhenRendered` with
-`onlyIfDropped`, and always back to `.load-failed-landing` when the read
-failed again:
+**Focus.** *Retry* leaves the page as its read opens. While the read is
+out, focus stands on the heading of what is read again; once it lands,
+focus goes on, and always back to `.load-failed-landing` when the read
+failed again
+([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)):
 
-| After | First choice | Then |
-|---|---|---|
-| the period's *Retry* | a control among the totals, should they hold one | the chosen period in the selector, its picker button |
-| Recent Transactions' | the first row | the empty state's button |
-| Upcoming Bills' | the first row, unless a waiting bill link is about to take focus to its own row | the empty state's button |
-| Budget Progress's | *Manage* | with no budget, the card gone: the next card's menu in page order, else *Customize* |
-| the AI note's | the card's refresh button | the card's heading, while refresh is disabled over a summary being written again |
+| After | While the read is out | First choice, once it lands | Then |
+|---|---|---|---|
+| the period's *Retry* | the page's `h1.page-title` | a control among the totals, should they hold one | the chosen period in the selector, its picker button |
+| Recent Transactions' | the card's `h2` | the first row | the empty state's button |
+| Upcoming Bills' | the card's `h2` | the first row, unless a waiting bill link is about to take focus to its own row | the empty state's button |
+| Budget Progress's | the card's `h2` | *Manage* | with no budget, the card gone: the next card's menu in page order, else *Customize* |
+| the AI note's | the card's title | the card's refresh button | the card's heading, while refresh is disabled over a summary being written again |
+
+Each heading carries `tabindex="-1"`, so it takes focus from code and is no
+tab stop. Both moves go through `focusWhenRendered` with `onlyIfDropped`,
+so a press that held no focus on *Retry* moves none, and the second is made
+`from:` the heading. `RETRY_HEADINGS` names the page's four, `holdFocusOn`
+arms the first move before the read opens, since a service can answer as it
+is subscribed to, and `handFocusOnFrom` makes the second; the insights card
+does the same for its note in `retryLeftOutReads()`. Focus the reader puts
+anywhere else meanwhile stays there, another card's heading included. Focus
+the reader puts on that same heading is moved on with the rest, for all
+five, since it cannot be told from focus *Retry* left there.
+
+The period's heading takes that focus without a scroll (`preventScroll`).
+On a phone with the weekly recap drawn the page's heading stands a screen
+or more above the failed state, and a scroll to it would take the spinner
+out of view while the read is out. A card's heading is right above its
+card and is scrolled to as any focus is. The landing after the period's
+read, the chosen period at the top of the page, is scrolled to as before.
 
 **On a client that shut down** every new live read ends at once with
 `failed-precondition` (`FirestoreService.clientGone`), which `readFailed`
 passes. A period changed after a shutdown therefore shows the failed state,
 not a spinner, and every failed state on the page, the note included,
 offers *Reload page* in place of *Retry*; in the native app it says to
-close the app and open it again
+close the app and open it again, and focus that stood on the *Retry* it
+takes away goes to that sentence
 ([page-states.md](page-states.md#a-client-that-shut-down),
-[ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md)).
+[ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md),
+[ADR 0296](ADR/0296-a-control-that-leaves-by-itself-hands-its-focus-on.md)).
 
 The categories read has no failed state on this page.
 
@@ -581,8 +615,13 @@ main-column ones rather than leaving that cell blank.
 
 `DashboardLayoutSettingsComponent`, a third `mat-expansion` panel on the
 Settings page beside Profile/Preferences and Categories, opened by the same
-`?panel=` convention Categories already used — `?panel=dashboard`, read once
-at arrival and turned into `dashboardExpanded`. The dashboard's own
+`?panel=` convention Categories already used: `?panel=dashboard` opens it on
+arrival, and Settings follows the parameter while it is open. A change to
+`dashboard` or `categories`, as Back and Forward make one, opens that panel
+and closes Preferences, unless `?section=security-activity` holds
+Preferences open. The panel's open state, `dashboardExpanded`, is a signal
+bound both ways, so a panel closed by hand is known, and the parameter stays
+in the address ([ADR 0298](ADR/0298-three-small-holds.md)). The dashboard's own
 **Customize dashboard** link is exactly that URL; a dialog was considered
 and rejected — see ADR 0132. The dashboard reads two query parameters of its
 own, `?bill` and `?recap`, which a notification's tap opens; see
@@ -659,8 +698,10 @@ so the heading does not take focus from the bill row; the claim is made only
 when the dashboard keeps the link, not when it sends the reader to
 `/budgets?tab=recurring` for a hidden Upcoming Bills. A `?recap` link makes
 no claim: the heading takes focus first, and the recap takes it from the
-heading once it has loaded and shows; when it does not show (another week,
-the recap switched off, a failed load), the heading keeps it. Pinned in
+heading once it has loaded and shows, unless the reader has moved focus by
+then ([below](#links-from-a-notification-bill-and-recap)); when it does not
+show (another week, the recap switched off, a failed load), the heading
+keeps it. Pinned in
 `dashboard.component.spec.ts`, *the page's arrival*.
 
 **`?bill`**
@@ -729,6 +770,15 @@ recap is `visible()`, the page focuses `app-weekly-recap`'s region after the
 next render; the region carries `tabindex="-1"` for it. A link to another
 week, or to a week with nothing to say, is only taken off the URL
 ([weekly-recap.md](weekly-recap.md#the-monday-nudge)).
+
+The recap takes focus only if the reader has not moved it since the link was
+followed. `followLink` reads where focus stands before the load
+(`heldOnPage()`), and the landing takes it from that control, or from the
+page's heading where focus stood nowhere on the page, or from the document.
+Anywhere else the reader has put it during the load, it stays. Pinned in
+`dashboard.component.spec.ts`, *from where focus stood when the link was
+followed*
+([ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)).
 
 ## The card menu
 
@@ -1016,8 +1066,10 @@ A read that fails before it answers is held by `failed-reads.spec.ts`,
 *under the dashboard*: the failed state where the totals stood with no
 zero, silence over `aborted` and `permission-denied`, the totals kept
 after an answer, the next period's failure not drawn over the period
-left, and each *Retry* with where it leaves focus, the Recent
-Transactions card's own among them. Seven describes under it hold the
+left, and each *Retry* with where focus stands while its read is out and
+where it goes after, the Recent Transactions card's own among them (*stands
+focus on its heading, no tab stop, while the retried read is out, and hands
+it on once the read answers*). Seven describes under it hold the
 rest: *in its Upcoming Bills card (#637)* and *in its Budget Progress
 card (#637)*, each in en, ja and tc with the spinner under a held
 *Retry*, the refused and the shut-down *Retry* and a hidden card; *on the
@@ -1028,8 +1080,11 @@ its AI Insights card (#637)*; and *in what it tells of the goals read
 ([testing.md](testing.md#a-read-that-fails-at-its-listener)).
 `dashboard.component.spec.ts` holds the bills' first read, under *Upcoming
 Bills until its first answer (real card and recap)*, and `app.smoke.spec.ts`
-on the emulators, the rules held back by hand. The cards'
-own specs hold the inputs: *a read of the rules that failed*, *a read of
+on the emulators, the rules held back by hand. The recent rows' first read
+is held in the first of the two, under *Recent Transactions until its first
+answer (real card)*. The cards'
+own specs hold the inputs: `recent-transactions.component.spec.ts`'s *while
+its read is out*, *a read of the rules that failed*, *a read of
 the budgets that failed*, and `ai-summary.component.spec.ts`'s *what the
 summary leaves out (#637)* and *cacheKey, over what the summary leaves
 out (#637)*. `dashboard.component.spec.ts` holds *keeps the comparison of
@@ -1089,6 +1144,10 @@ that went stale.
 - **The budgets fingerprint can cost one AI generation on a cold load,**
   when the period's rows arrive before the budgets: a summary is written,
   and written again once they arrive.
+- **A refused read of the recent rows reads as an account with no
+  transaction,** after a *Retry* too: the bills, the budgets and the goals
+  stand failed again there, and the recent read has no such rule
+  ([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)).
 - **The *vs previous period* line leaves quietly** if that read never
   answers: it has no failed state.
 - **After Firestore has shut down, only a reload mends the page.** Every

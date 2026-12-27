@@ -1033,13 +1033,15 @@ describe("A period's read that fails at its listener (#564)", () => {
       /**
        * Fails the read of the year before in a page `width`px wide, presses
        * the comparison's Retry and answers it, and hands back Monthly
-       * Details' scroll container as the retried read drew it.
+       * Details' scroll container as the retried read drew it. `whileFailed`
+       * looks at the page as it stands before the press.
        */
-      async function retryTheComparison(width: number): Promise<HTMLElement> {
+      async function retryTheComparison(width: number, whileFailed?: () => Promise<void>): Promise<HTMLElement> {
         const before = failingListener<unknown>();
         await mountOnMonthly(before, width);
         fail(before, 'unavailable');
         await landed();
+        await whileFailed?.();
         const again = line(lastYear());
         const asked = { before: listeners(lastYear()), period: listeners(thisMonth()) };
 
@@ -1077,6 +1079,40 @@ describe("A period's read that fails at its listener (#564)", () => {
             .withContext('the column heads')
             .toContain(say('reports.yoyChange'));
         }
+      });
+
+      it("hands focus to Monthly Details' table, a region named by its title, where the column its Retry brings back is what makes the table scroll", async () => {
+        if (TestBed.inject(BreakpointObserver).isMatched(APP_BREAKPOINTS.mobile)) {
+          pending('a phone-wide window never draws the returning column');
+          return;
+        }
+        const scrolledBy = (box: HTMLElement): number => box.scrollWidth - box.clientWidth;
+        const SPARE_PX = 4;
+
+        const container = await retryTheComparison(1100, async () => {
+          const without = host().querySelector<HTMLElement>('app-monthly-comparison .table-container')!;
+          const table = without.querySelector<HTMLElement>('table')!;
+          table.style.minWidth = '0';
+          table.style.width = 'min-content';
+          const needed = table.offsetWidth;
+          table.style.width = '';
+          host().style.width = `${host().offsetWidth - without.clientWidth + needed + SPARE_PX}px`;
+          await afterTwoFrames();
+          settle();
+
+          expect(without.clientWidth - needed).withContext('room left beside the table without the column, px').toBe(SPARE_PX);
+          expect(scrolledBy(without)).withContext('the table without the column, past its container, px').toBeLessThanOrEqual(1);
+          expect(without.hasAttribute('tabindex')).withContext('the container without the column, a tab stop').toBeFalse();
+        });
+
+        const returned = container.querySelector<HTMLElement>('th:last-child')!;
+        expect(returned.textContent?.trim()).withContext('the returned column').toBe(say('reports.yoyChange'));
+        expect(returned.offsetWidth).withContext('the returned column, wider than the room left, px').toBeGreaterThan(SPARE_PX + 1);
+        expect(scrolledBy(container)).withContext('the table with the column, past its container, px').toBeGreaterThan(1);
+        expect(container.getAttribute('tabindex')).withContext('the container, a tab stop').toBe('0');
+        expect(container.getAttribute('role')).withContext("the container's role").toBe('region');
+        expect(container.getAttribute('aria-labelledby')).withContext("the container's name").toBe('monthly-details-title');
+        expect(document.activeElement).withContext('focus').toBe(container);
       });
 
       it('hands focus back to its Retry when the retried read fails again', async () => {
@@ -1259,6 +1295,97 @@ describe("A period's read that fails at its listener (#564)", () => {
       expect(host().querySelector('app-budget-progress')?.textContent).withContext('Budget Progress').toContain('Books');
     }
 
+    /** A Retry of the page's, the read it reopens, and where focus stands while that read is out and after. */
+    interface HeldRetry {
+      read: () => string;
+      retry: string;
+      heading: string;
+      answer: () => unknown[];
+      landing: string;
+    }
+
+    const found = (selector: string): HTMLElement => {
+      const element = host().querySelector<HTMLElement>(selector);
+      expect(element).withContext(selector).not.toBeNull();
+      return element!;
+    };
+
+    /** Mounts the page with the read failed, and hands back the listener its Retry opens. */
+    async function failedThenHeld(read: string): Promise<FailingListener<unknown>> {
+      const first = line(read);
+      mount(DashboardComponent);
+      fail(first, 'unavailable');
+      await landed();
+      return line(read);
+    }
+
+    /** A control of the reader's outside the page, holding focus. */
+    function focusElsewhere(): HTMLElement {
+      const elsewhere = document.createElement('button');
+      document.body.appendChild(elsewhere);
+      putElsewhere.push(elsewhere);
+      elsewhere.focus();
+      expect(document.activeElement).withContext('focus, put elsewhere').toBe(elsewhere);
+      return elsewhere;
+    }
+
+    const putElsewhere: HTMLElement[] = [];
+    afterEach(() => putElsewhere.splice(0).forEach(element => element.remove()));
+
+    /** The cases every Retry of the page answers alike, from its press to its read's landing. */
+    function holdsFocusOnItsHeading({ read, retry, heading, answer, landing }: HeldRetry): void {
+      it('stands focus on its heading, no tab stop, while the retried read is out, and hands it on once the read answers', async () => {
+        const second = await failedThenHeld(read());
+
+        press(retry);
+
+        expect(host().querySelector(retry)).withContext('the Retry, while the read is out').toBeNull();
+        expect(document.activeElement).withContext('focus, while the read is out').toBe(found(heading));
+        expect(found(heading).tabIndex).withContext("the heading's tabindex").toBe(-1);
+
+        second.emit(answer());
+        settle();
+
+        expect(document.activeElement).withContext('focus, once the read answered').toBe(found(landing));
+      });
+
+      it('hands focus from its heading back to Retry when the retried read fails again', async () => {
+        const second = await failedThenHeld(read());
+
+        press(retry);
+        expect(document.activeElement).withContext('focus, while the read is out').toBe(found(heading));
+        fail(second, 'unavailable');
+
+        expect(document.activeElement).withContext('focus, once the read failed again').toBe(found(retry));
+      });
+
+      it('leaves focus the reader moved off its heading while the retried read is out', async () => {
+        const second = await failedThenHeld(read());
+
+        press(retry);
+        const elsewhere = focusElsewhere();
+        second.emit(answer());
+        settle();
+
+        expect(document.activeElement).withContext('focus').toBe(elsewhere);
+      });
+
+      it('moves no focus from a Retry pressed while the reader holds focus elsewhere', async () => {
+        const second = await failedThenHeld(read());
+        const elsewhere = focusElsewhere();
+
+        found(retry).click();
+        settle();
+        expect(host().querySelector(retry)).withContext('the Retry, while the read is out').toBeNull();
+        expect(document.activeElement).withContext('focus, while the read is out').toBe(elsewhere);
+
+        second.emit(answer());
+        settle();
+
+        expect(document.activeElement).withContext('focus, once the read answered').toBe(elsewhere);
+      });
+    }
+
     it("says the period's figures could not be loaded where the totals stood, with no zero, and keeps the cards that read for themselves", () => {
       const period = line(thisMonth());
       mount(DashboardComponent);
@@ -1339,6 +1466,67 @@ describe("A period's read that fails at its listener (#564)", () => {
       expect(again).withContext('the Retry, shown again').not.toBeNull();
       expect(document.activeElement).withContext('focus').toBe(again);
     });
+
+    describe("on the period's own Retry", () => {
+      holdsFocusOnItsHeading({
+        read: () => thisMonth(),
+        retry: '.period-load-failed .load-failed-retry',
+        heading: 'h1.page-title',
+        answer: lunch,
+        landing: 'app-period-selector .mat-button-toggle-checked button',
+      });
+    });
+
+    it("stands focus on the page's heading without scrolling to it while the period's retried read is out", async () => {
+      await failedThenHeld(thisMonth());
+      const focus = spyOn(found('h1.page-title'), 'focus').and.callThrough();
+
+      press('.period-load-failed .load-failed-retry');
+
+      expect(document.activeElement).withContext('focus, while the read is out').toBe(found('h1.page-title'));
+      expect(focus.calls.allArgs()).withContext("the heading's focus").toEqual([[{ preventScroll: true }]]);
+    });
+
+    it("leaves the browser to scroll to a card's heading as focus stands on it while the card's retried read is out", async () => {
+      await failedThenHeld(RULES);
+      const focus = spyOn(found('app-upcoming-bills h2'), 'focus').and.callThrough();
+
+      press('app-upcoming-bills .load-failed-retry');
+
+      expect(document.activeElement).withContext('focus, while the read is out').toBe(found('app-upcoming-bills h2'));
+      expect(focus.calls.allArgs()).withContext("the heading's focus").toEqual([[]]);
+    });
+
+    for (const { card, read, heading } of [
+      { card: 'app-recent-transactions', read: NEWEST, heading: 'app-recent-transactions h2' },
+      { card: 'app-upcoming-bills', read: RULES, heading: 'app-upcoming-bills h2' },
+      { card: 'app-budget-progress', read: BUDGETS, heading: 'app-budget-progress h2' },
+    ]) {
+      it(`draws the app's one focus indicator whole on the heading of ${card} while its retried read is out`, async () => {
+        queued.delete(BUDGETS);
+        await failedThenHeld(read);
+
+        press(`${card} .load-failed-retry`);
+
+        const title = found(heading);
+        expect(title.matches(':focus-visible')).withContext('the heading, focused by the keyboard').toBeTrue();
+        const style = getComputedStyle(title);
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--color-primary)';
+        title.appendChild(probe);
+        expect(style.outlineStyle).withContext('the outline').toBe('solid');
+        expect(style.outlineWidth).withContext("the outline's width").toBe('2px');
+        expect(style.outlineOffset).withContext("the outline's offset").toBe('2px');
+        expect(style.outlineColor).withContext("the outline's colour").toBe(getComputedStyle(probe).color);
+        probe.remove();
+        const reach = 4;
+        const drawn = title.getBoundingClientRect();
+        const clip = found(`${card} mat-card`).getBoundingClientRect();
+        expect(drawn.left - reach).withContext('its left edge, in the card').toBeGreaterThanOrEqual(clip.left);
+        expect(drawn.top - reach).withContext('its top edge, in the card').toBeGreaterThanOrEqual(clip.top);
+        expect(drawn.right + reach).withContext('its right edge, in the card').toBeLessThanOrEqual(clip.right);
+      });
+    }
 
     describe('in its Recent Transactions card, which reads for itself', () => {
       const PERIOD_RETRY = '.period-load-failed .load-failed-retry';
@@ -1439,6 +1627,14 @@ describe("A period's read that fails at its listener (#564)", () => {
 
         expectFailedCard();
         expect(document.activeElement).withContext('focus').toBe(host().querySelector(CARD_RETRY));
+      });
+
+      holdsFocusOnItsHeading({
+        read: () => NEWEST,
+        retry: CARD_RETRY,
+        heading: 'app-recent-transactions h2',
+        answer: lunch,
+        landing: 'app-recent-transactions app-transaction-row .row-activate',
       });
 
       it("opens the recent read again on the period's Retry when both failed, and hands focus to the chosen period, not to the card", () => {
@@ -1671,6 +1867,26 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(page().billsNotRead()).withContext('bills not read').toBeTrue();
       });
 
+      holdsFocusOnItsHeading({
+        read: () => RULES,
+        retry: CARD_RETRY,
+        heading: 'app-upcoming-bills h2',
+        answer: rent,
+        landing: 'app-upcoming-bills .bill-row',
+      });
+
+      it('ends on its first row when the retried read answers as it is opened', async () => {
+        const first = line(RULES);
+        mount(DashboardComponent);
+        fail(first, 'unavailable');
+        line(RULES, failingListener<unknown>(rent()));
+
+        press(CARD_RETRY);
+
+        expect(rows()).withContext('rows').toBe(1);
+        expect(document.activeElement).withContext('focus').toBe(found('app-upcoming-bills .bill-row'));
+      });
+
       it('lands a bill link that waited on the failed read once Retry is answered', async () => {
         await TestBed.inject(Router).navigateByUrl('/?bill=rent');
         const first = line(RULES);
@@ -1880,6 +2096,14 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(card()!.querySelector('.load-failed-retry')?.textContent?.trim()).withContext('the button').toContain(say('common.reloadPage'));
         expect(card()!.querySelector('app-loading-spinner')).withContext('the spinner').toBeNull();
         expect(page().budgetsNotRead()).withContext('budgets not read').toBeTrue();
+      });
+
+      holdsFocusOnItsHeading({
+        read: () => BUDGETS,
+        retry: CARD_RETRY,
+        heading: 'app-budget-progress h2',
+        answer: books,
+        landing: 'app-budget-progress .view-all-link',
       });
 
       it('removes the card when the retried read answers with no budget, and hands focus to Customize when no card with a menu follows', () => {
@@ -2646,6 +2870,14 @@ describe("A period's read that fails at its listener (#564)", () => {
 
         expect(sentence()).withContext('the sentence').toBe(say('ai.goalsLeftOut'));
         expect(document.activeElement).withContext('focus').toBe(host().querySelector(NOTE_RETRY));
+      });
+
+      holdsFocusOnItsHeading({
+        read: () => GOALS,
+        retry: NOTE_RETRY,
+        heading: 'app-ai-summary .title',
+        answer: () => [goal],
+        landing: 'app-ai-summary .title',
       });
 
       it('keeps the note, with its Retry and focus on it, when the retried read is refused', async () => {

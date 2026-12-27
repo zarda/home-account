@@ -1,9 +1,22 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  untracked,
+} from '@angular/core';
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { ClientGoneService } from '../../../core/services/client-gone.service';
 import { TranslatePipe } from '../../pipes/translate.pipe';
+import { FocusContext, focusWhenRendered } from '../../utils/focus-when-rendered';
 
 /** Counts the instances made, so each sentence has an id of its own. */
 let made = 0;
@@ -25,11 +38,12 @@ let made = 0;
  * button reads *Reload page* and reloads, and `retry` is not emitted. In the
  * native app, where there is no page to reload, the button is not drawn and
  * the alert goes on to say to close the app and open it again. A state with
- * `showAction` false stays as it is either way.
+ * `showAction` false says its sentence alone either way.
  *
  * `load-failed-landing` marks where a page hands focus after a retry that
- * failed again: the button, or the sentence itself, focusable from code,
- * when there is no button to land on.
+ * failed again: the button, or, on a gone client in the native app, the
+ * sentence itself, focusable from code, with an action or without. A button
+ * that held focus as it left there hands it to that sentence.
  */
 @Component({
   selector: 'app-load-failed',
@@ -42,8 +56,8 @@ let made = 0;
       class="load-failed-message"
       role="alert"
       [id]="messageId"
-      [class.load-failed-landing]="reopens()"
-      [attr.tabindex]="reopens() ? -1 : null"
+      [class.load-failed-landing]="unreachable()"
+      [attr.tabindex]="unreachable() ? -1 : null"
     >{{ message() }}@if (reopens()) {<span class="load-failed-reopen">{{ ' ' + ('common.reopenApp' | translate) }}</span>}</span>
     @if (showAction() && !reopens()) {
       <button
@@ -91,6 +105,11 @@ let made = 0;
 })
 export class LoadFailedComponent {
   private client = inject(ClientGoneService);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef),
+  };
 
   /** The sentence that says which read failed, already translated. */
   readonly message = input.required<string>();
@@ -108,12 +127,32 @@ export class LoadFailedComponent {
 
   /** The client has shut down and the page can be reloaded: the button reloads it. */
   protected readonly reloads = computed(() => this.client.gone() && this.client.canReload);
-  /** The client has shut down in the native app: no button, and the alert says to open the app again. */
-  protected readonly reopens = computed(() => this.showAction() && this.client.gone() && !this.client.canReload);
+  /** The client has shut down in the native app: nothing here can bring it back, so the sentence is the landing. */
+  protected readonly unreachable = computed(() => this.client.gone() && !this.client.canReload);
+  /** The same, where the page offered an action: no button, and the alert says to open the app again. */
+  protected readonly reopens = computed(() => this.showAction() && this.unreachable());
+
+  constructor() {
+    effect(() => {
+      if (this.unreachable()) untracked(() => this.focusSentenceInPlaceOfButton());
+    });
+  }
 
   /** The button's press: a reload once the client has shut down, the page's retry until then. */
   protected act(): void {
     if (this.reloads()) this.client.reload();
     else this.retry.emit();
+  }
+
+  /**
+   * Hands focus from the button to the sentence as the button leaves. Where
+   * focus stands is read as the change is first seen, before the render that
+   * takes the button away: focus anywhere else, or nowhere, stays.
+   */
+  private focusSentenceInPlaceOfButton(): void {
+    const { host } = this.focus;
+    const active = host.ownerDocument.activeElement;
+    if (!active || active !== host.querySelector('button')) return;
+    focusWhenRendered(this.focus, '.load-failed-landing', { onlyIfDropped: true });
   }
 }

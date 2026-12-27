@@ -323,7 +323,7 @@ built in `core/utils/notification-route.utils.ts`:
 |---|---|---|
 | Bill | `/dashboard?bill={recurringId}` | Brings the rule's row on the Upcoming card into view and focuses it, or opens the recurring rules when the card is hidden or has no row for it ([dashboard.md](dashboard.md#links-from-a-notification-bill-and-recap)) |
 | Budget | `/budgets?tab=budgets` | Opens the budgets tab, where the alert's budget is listed, whether the page is being built or is already open on another tab; the page then takes `tab` off the URL, so a second tap on the same alert is followed too ([ADR 0191](ADR/0191-sorts-reminders-the-filter-dates-and-an-open-calendar-follow-the-readers-language-the-taxonomy-declares-only-what-is-sent-and-the-budgets-page-follows-its-tab-while-open.md)) |
-| Recap | `/dashboard?recap={week key}` | Focuses the recap card when it shows that week ([weekly-recap.md](weekly-recap.md#the-monday-nudge)) |
+| Recap | `/dashboard?recap={week key}` | Focuses the recap card when it shows that week and the reader has not moved focus since the tap ([weekly-recap.md](weekly-recap.md#the-monday-nudge), [ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)) |
 
 The recap's key is the week the nudge announces, fixed when it is booked, so
 the route reads the same in whatever zone the tap lands.

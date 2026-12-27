@@ -66,12 +66,18 @@ function pageProviders(): Provider[] {
 
   const offlineQueueServiceMock = jasmine.createSpyObj('OfflineQueueService', [
     'pendingCount',
+    'waitingCount',
+    'readingCount',
+    'failedCount',
     'closedForUpgrade',
     'isSyncing',
     'syncQueue',
     'clearAll',
   ]);
   offlineQueueServiceMock.pendingCount.and.returnValue(0);
+  offlineQueueServiceMock.waitingCount.and.returnValue(0);
+  offlineQueueServiceMock.readingCount.and.returnValue(0);
+  offlineQueueServiceMock.failedCount.and.returnValue(0);
   offlineQueueServiceMock.closedForUpgrade.and.returnValue(false);
   offlineQueueServiceMock.isSyncing.and.returnValue(false);
 
@@ -233,15 +239,26 @@ describe('overflow guard: the AI settings card actions at phone width', () => {
   let fixture: ComponentFixture<PageProbeComponent>;
   let host: HTMLElement;
 
-  async function render(pageWidth: number): Promise<void> {
+  async function render(
+    pageWidth: number,
+    locale: 'en' | 'ja' | 'tc' = 'en',
+    queued?: { waiting: number; reading: number; failed: number },
+  ): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [PageProbeComponent, RouterTestingModule, HttpClientTestingModule],
       providers: [
         ...pageProviders(),
-        { provide: TranslationService, useValue: catalogTranslationStub('en') },
+        { provide: TranslationService, useValue: catalogTranslationStub(locale) },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
+    if (queued) {
+      const queue = TestBed.inject(OfflineQueueService) as jasmine.SpyObj<OfflineQueueService>;
+      queue.pendingCount.and.returnValue(queued.waiting + queued.failed);
+      queue.waitingCount.and.returnValue(queued.waiting);
+      queue.readingCount.and.returnValue(queued.reading);
+      queue.failedCount.and.returnValue(queued.failed);
+    }
 
     fixture = TestBed.createComponent(PageProbeComponent);
     fixture.componentInstance.width = pageWidth;
@@ -254,7 +271,10 @@ describe('overflow guard: the AI settings card actions at phone width', () => {
     fixture.detectChanges();
   }
 
-  afterEach(() => host?.remove());
+  afterEach(() => {
+    document.documentElement.style.removeProperty('--app-font-scale');
+    host?.remove();
+  });
 
   /** The line each button in `row` stands on, by its top edge. */
   function actionLines(row: HTMLElement): number[] {
@@ -358,6 +378,42 @@ describe('overflow guard: the AI settings card actions at phone width', () => {
     const lines = expectOneLineEach(row, ['Sync Now', 'Clear Queue'], '320 px Offline Queue');
     expectStackedApart(row, linesOnceWrapped(row, lines), 'the Offline Queue card, its actions wrapped');
   });
+
+  const QUEUE_LINES = {
+    en: ['100 being read', "100 couldn't be imported"],
+    ja: ['100件を読み取り中', '100件は取り込めませんでした'],
+    tc: ['100 張讀取中', '100 張無法匯入'],
+  } as const;
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`holds the Offline Queue card's figure and both lines inside the card at 320 px and text size 1.3, in ${locale}`, async () => {
+      document.documentElement.style.setProperty('--app-font-scale', '1.3');
+      const cardWidth = PAGE_WIDTH_PX[320];
+      await render(2 * cardWidth + GRID_GAP_PX, locale, { waiting: 100, reading: 100, failed: 100 });
+      const card = host.querySelector('.queue-icon')!.closest('mat-card') as HTMLElement;
+      expect(card.getBoundingClientRect().width).withContext('the card, px').toBeCloseTo(cardWidth, 0);
+
+      const lines = Array.from(card.querySelectorAll<HTMLElement>('.queue-state'));
+      expect(lines.map(line => line.textContent?.trim())).toEqual([...QUEUE_LINES[locale]]);
+      expect(parseFloat(getComputedStyle(lines[0]).fontSize))
+        .withContext('a line\'s font size, px: the text size reached it')
+        .toBeGreaterThan(14 * 1.3 - 0.5);
+
+      const content = card.querySelector('mat-card-content') as HTMLElement;
+      const style = getComputedStyle(content);
+      const edges = content.getBoundingClientRect();
+      const start = edges.left + parseFloat(style.paddingLeft);
+      const end = edges.right - parseFloat(style.paddingRight);
+      for (const part of card.querySelectorAll<HTMLElement>('.queue-count, .queue-label, .queue-state')) {
+        const shown = part.textContent?.trim();
+        const box = part.getBoundingClientRect();
+        expect(box.left).withContext(`${shown}: start, px`).toBeGreaterThanOrEqual(start - 0.5);
+        expect(box.right).withContext(`${shown}: end, px`).toBeLessThanOrEqual(end + 0.5);
+        expect(part.scrollWidth).withContext(`${shown}: scrollWidth`).toBeLessThanOrEqual(part.clientWidth + 1);
+      }
+      expect(card.scrollWidth).withContext('the card\'s scrollWidth').toBeLessThanOrEqual(card.clientWidth);
+    });
+  }
 
   it('keeps the provider actions side by side on one line each at 375 px, in English (pin)', async () => {
     const lines = expectOneLineEach(await providerActions(375), ['Get API Key', 'Test Key'], '375 px provider card');
