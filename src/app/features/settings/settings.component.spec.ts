@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { CommonModule } from '@angular/common';
-import { Component, signal } from '@angular/core';
+import { Component, Provider, signal } from '@angular/core';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatExpansionModule } from '@angular/material/expansion';
@@ -225,7 +225,8 @@ describe('SettingsComponent', () => {
    * caller runs the first `detectChanges()`.
    */
   async function createWithRealTemplate(
-    translation: object = mockTranslationService
+    translation: object = mockTranslationService,
+    providers: Provider[] = []
   ): Promise<ComponentFixture<SettingsComponent>> {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
@@ -236,7 +237,8 @@ describe('SettingsComponent', () => {
         { provide: PendingDeleteService, useValue: pendingDelete },
         { provide: MatDialog, useValue: mockDialog },
         { provide: TranslationService, useValue: translation },
-        provideNoMotion()
+        provideNoMotion(),
+        ...providers
       ],
       schemas: [NO_ERRORS_SCHEMA]
     })
@@ -694,6 +696,189 @@ describe('SettingsComponent', () => {
       expect(claim).not.toHaveBeenCalled();
       expect(scroll).not.toHaveBeenCalled();
       expect(document.activeElement).not.toBe(heading(fixture));
+    });
+  });
+
+  describe('?panel= changing under the open page (real template)', () => {
+    let route: ReturnType<typeof routeAt>;
+
+    const open = async (params: Record<string, string> = {}): Promise<void> => {
+      route = routeAt(params);
+      fixture = await createWithRealTemplate(mockTranslationService, [{ provide: ActivatedRoute, useValue: route }]);
+      document.body.appendChild(fixture.nativeElement);
+      settle();
+    };
+
+    const settle = (): void => {
+      fixture.detectChanges();
+      TestBed.tick();
+    };
+
+    const go = (params: Record<string, string>): void => {
+      route.queryParamMap.next(convertToParamMap(params));
+      settle();
+    };
+
+    /** Preferences, Dashboard and Categories, in the order the page draws them. */
+    const panels = () =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('mat-expansion-panel'));
+    const header = (index: number) => panels()[index].querySelector<HTMLElement>('mat-expansion-panel-header')!;
+    const openPanels = () => panels().map(panel => panel.classList.contains('mat-expanded'));
+
+    /** A control standing in one panel's body, holding focus. */
+    const focusInside = (index: number): HTMLButtonElement => {
+      const control = document.createElement('button');
+      panels()[index].querySelector('.mat-expansion-panel-body')!.appendChild(control);
+      control.focus();
+      expect(document.activeElement).withContext('the control takes focus').toBe(control);
+      return control;
+    };
+
+    afterEach(() => {
+      fixture.destroy();
+      (fixture.nativeElement as HTMLElement).remove();
+    });
+
+    for (const { panel, after } of [
+      { panel: 'dashboard', after: [false, true, false] },
+      { panel: 'categories', after: [false, false, true] }
+    ]) {
+      it(`opens ${panel} and closes Preferences when the address changes to it`, async () => {
+        await open();
+        expect(openPanels()).withContext('on arrival').toEqual([true, false, false]);
+
+        go({ panel });
+
+        expect(openPanels()).toEqual(after);
+      });
+    }
+
+    it('leaves the other listed panel as the reader has it', async () => {
+      await open({ panel: 'dashboard' });
+
+      go({ panel: 'categories' });
+
+      expect(openPanels()).toEqual([false, true, true]);
+    });
+
+    it('keeps Preferences open while the address also names Security activity, as arrival does', async () => {
+      await open();
+
+      go({ panel: 'categories', section: 'security-activity' });
+
+      expect(openPanels()).toEqual([true, false, true]);
+    });
+
+    it('closes Preferences once the address names a panel and no longer the section it arrived with', async () => {
+      await open({ section: 'security-activity' });
+
+      go({ panel: 'categories' });
+
+      expect(openPanels()).toEqual([false, false, true]);
+    });
+
+    const unheard: { name: string; params: Record<string, string> }[] = [
+      { name: 'an absent panel', params: {} },
+      { name: 'a panel it does not have', params: { panel: 'nonsense' } }
+    ];
+    for (const { name, params } of unheard) {
+      it(`changes nothing for ${name}`, async () => {
+        await open({ panel: 'categories' });
+
+        go(params);
+
+        expect(openPanels()).toEqual([false, false, true]);
+      });
+    }
+
+    it('keeps a panel closed by hand closed until the address changes to it again', async () => {
+      await open({ panel: 'categories' });
+
+      header(2).click();
+      settle();
+      expect(fixture.componentInstance.categoriesExpanded()).withContext('the page reads it closed').toBeFalse();
+      expect(openPanels()).withContext('closed by hand').toEqual([false, false, false]);
+
+      go({});
+      expect(openPanels()).withContext('the parameter gone').toEqual([false, false, false]);
+
+      go({ panel: 'categories' });
+      expect(openPanels()).withContext('named again').toEqual([false, false, true]);
+    });
+
+    it('keeps Dashboard closed by hand closed until the address names it again', async () => {
+      await open({ panel: 'dashboard' });
+
+      header(1).click();
+      settle();
+      expect(fixture.componentInstance.dashboardExpanded()).withContext('the page reads it closed').toBeFalse();
+      expect(openPanels()).withContext('closed by hand').toEqual([false, false, false]);
+
+      go({});
+      expect(openPanels()).withContext('the parameter gone').toEqual([false, false, false]);
+
+      go({ panel: 'dashboard' });
+      expect(openPanels()).withContext('named again').toEqual([false, true, false]);
+    });
+
+    it('closes a Preferences opened by hand when the address changes to another panel', async () => {
+      await open();
+      go({ panel: 'categories' });
+
+      header(0).click();
+      settle();
+      expect(openPanels()).withContext('opened by hand').toEqual([true, false, true]);
+
+      go({ panel: 'dashboard' });
+
+      expect(openPanels()).toEqual([false, true, true]);
+    });
+
+    it('hands focus from inside Preferences to the header of the panel it opens', async () => {
+      await open();
+      focusInside(0);
+
+      go({ panel: 'categories' });
+
+      expect(document.activeElement).toBe(header(2));
+    });
+
+    it('leaves focus on Preferences\' own header, which stays on the page', async () => {
+      await open();
+      header(0).focus();
+
+      go({ panel: 'dashboard' });
+
+      expect(openPanels()).toEqual([false, true, false]);
+      expect(document.activeElement).toBe(header(0));
+    });
+
+    it('leaves focus on the header of a Preferences that was already closed', async () => {
+      await open({ panel: 'categories' });
+      header(0).focus();
+
+      go({ panel: 'dashboard' });
+
+      expect(document.activeElement).toBe(header(0));
+    });
+
+    it('leaves focus that stands outside Preferences where it is', async () => {
+      await open();
+      const signOut = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.sign-out-btn')!;
+      signOut.focus();
+
+      go({ panel: 'categories' });
+
+      expect(document.activeElement).toBe(signOut);
+    });
+
+    it('leaves focus inside Preferences while Security activity holds it open', async () => {
+      await open();
+      const control = focusInside(0);
+
+      go({ panel: 'categories', section: 'security-activity' });
+
+      expect(document.activeElement).toBe(control);
     });
   });
 });
