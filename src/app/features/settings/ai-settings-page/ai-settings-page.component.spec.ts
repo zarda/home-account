@@ -697,6 +697,68 @@ describe('AiSettingsPageComponent', () => {
       });
     });
 
+    describe('the card\'s counts', () => {
+      interface QueueCounts {
+        waiting?: number;
+        reading?: number;
+        failed?: number;
+      }
+
+      /** A fresh page over a queue standing at `counts`, `pendingCount` being waiting and failed. */
+      function renderCounts({ waiting = 0, reading = 0, failed = 0 }: QueueCounts): ComponentFixture<AiSettingsPageComponent> {
+        offlineQueueServiceMock.pendingCount.and.returnValue(waiting + failed);
+        offlineQueueServiceMock.waitingCount.and.returnValue(waiting);
+        offlineQueueServiceMock.readingCount.and.returnValue(reading);
+        offlineQueueServiceMock.failedCount.and.returnValue(failed);
+        const localFixture = TestBed.createComponent(AiSettingsPageComponent);
+        localFixture.detectChanges();
+        return localFixture;
+      }
+
+      function queueWords(localFixture: ComponentFixture<AiSettingsPageComponent>): { figure: string; lines: string[] } {
+        const page = localFixture.nativeElement as HTMLElement;
+        return {
+          figure: page.querySelector('.queue-count')!.textContent!.trim(),
+          lines: Array.from(page.querySelectorAll('.queue-state'), line => line.textContent!.trim()),
+        };
+      }
+
+      const words = {
+        en: { reading: '2 being read', failed: "1 couldn't be imported" },
+        ja: { reading: '2件を読み取り中', failed: '1件は取り込めませんでした' },
+        tc: { reading: '2 張讀取中', failed: '1 張無法匯入' },
+      } as const;
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`counts what waits in the figure, and draws being read and couldn't be imported only while there are any, in ${locale}`, () => {
+          const translation = TestBed.inject(TranslationService);
+          spyOn(translation, 't').and.callFake(catalogTranslator(locale, { strict: true }));
+          translation.currentLocale.set(locale);
+          const { reading, failed } = words[locale];
+
+          expect(queueWords(renderCounts({ waiting: 3 }))).toEqual({ figure: '3', lines: [] });
+          expect(queueWords(renderCounts({ waiting: 3, reading: 2 }))).toEqual({ figure: '3', lines: [reading] });
+          expect(queueWords(renderCounts({ failed: 1 }))).toEqual({ figure: '0', lines: [failed] });
+          expect(queueWords(renderCounts({ waiting: 3, reading: 2, failed: 1 })))
+            .toEqual({ figure: '3', lines: [reading, failed] });
+        });
+      }
+
+      it('leaves Sync Now enabled with only failed entries (pin)', () => {
+        expect(findSyncButton(renderCounts({ failed: 1 })).disabled).toBeFalse();
+      });
+
+      it('leaves Clear Queue enabled with only a receipt being read, so a read that hangs has a way out', () => {
+        const localFixture = renderCounts({ reading: 1 });
+        expect(findClearButton(localFixture).disabled).toBeFalse();
+        expect(findSyncButton(localFixture).disabled).toBeTrue();
+      });
+
+      it('disables Clear Queue over an empty queue', () => {
+        expect(findClearButton(renderCounts({})).disabled).toBeTrue();
+      });
+    });
+
     it('disables Clear when the queue closed for an upgrade', () => {
       const localFixture = renderWithQueue(3, true);
       expect(findClearButton(localFixture).disabled).toBeTrue();

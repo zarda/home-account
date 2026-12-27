@@ -714,6 +714,78 @@ describe('OfflineQueueService', () => {
     });
   });
 
+  describe('waiting, being read and failed, counted apart', () => {
+    function counts(): { waiting: number; reading: number; failed: number; pending: number } {
+      return {
+        waiting: service.waitingCount(),
+        reading: service.readingCount(),
+        failed: service.failedCount(),
+        pending: service.pendingCount(),
+      };
+    }
+
+    async function signIn(account: string | null, expected: number): Promise<void> {
+      userId.set(account);
+      TestBed.tick();
+      await waitFor(
+        () => service.waitingCount() + service.readingCount() + service.failedCount() === expected, 1000,
+      ).catch(() => undefined);
+    }
+
+    it('follows an entry through a queue, a hand-over, a failure and a landing', async () => {
+      const first = await service.queueImage(imageFile('a.jpg'));
+      const second = await service.queueImage(imageFile('b.jpg'));
+      expect(counts()).toEqual({ waiting: 2, reading: 0, failed: 0, pending: 2 });
+
+      await service.syncQueue();
+      expect(counts()).toEqual({ waiting: 0, reading: 2, failed: 0, pending: 0 });
+
+      await service.updateImageStatus(first, 'failed', 'boom');
+      expect(counts()).toEqual({ waiting: 0, reading: 1, failed: 1, pending: 1 });
+
+      await service.updateImageStatus(second, 'completed');
+      await service.removeImage(second);
+      expect(counts()).toEqual({ waiting: 0, reading: 0, failed: 1, pending: 1 });
+
+      await service.queueImage(imageFile('c.jpg'));
+      expect(counts()).toEqual({ waiting: 1, reading: 0, failed: 1, pending: 2 });
+    });
+
+    it('counts all three for the account that signs in after the database opened', async () => {
+      const unread = await service.queueImage(imageFile('a.jpg'));
+      await service.updateImageStatus(unread, 'failed', 'boom');
+      await service.queueImage(imageFile('b.jpg'));
+
+      userId.set(null);
+      service = await relaunch();
+      expect(counts()).toEqual({ waiting: 0, reading: 0, failed: 0, pending: 0 });
+
+      await signIn('user-a', 2);
+      expect(counts()).toEqual({ waiting: 1, reading: 0, failed: 1, pending: 2 });
+    });
+
+    it('counts a receipt being read for its own account only', async () => {
+      const id = await service.queueImage(imageFile('a.jpg'));
+      await service.updateImageStatus(id, 'processing');
+
+      await signIn('user-b', 0);
+      expect(service.readingCount()).toBe(0);
+
+      await signIn('user-a', 1);
+      expect(service.readingCount()).toBe(1);
+    });
+
+    it('clears a receipt being read with the rest of the queue (pin)', async () => {
+      const id = await service.queueImage(imageFile('a.jpg'));
+      await service.updateImageStatus(id, 'processing');
+
+      await service.clearAll();
+
+      expect(await service.peekQueuedImage(id)).toBeUndefined();
+      expect(counts()).toEqual({ waiting: 0, reading: 0, failed: 0, pending: 0 });
+    });
+  });
+
   describe('schema', () => {
     it('carries no queued-transaction store', async () => {
       const open = await openDB(DB_NAME);
