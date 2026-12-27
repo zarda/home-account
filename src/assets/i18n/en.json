@@ -1752,7 +1752,7 @@
       "other": "{{count}} queued receipts couldn't be imported after {{tries}} tries. Scan them again."
     },
     "queueCleared": "Queue cleared",
-    "queueSyncFailed": "Failed to sync queue",
+    "queueSyncFailed": "Failed to sync queue.",
     "queueClearFailed": "Failed to clear queue",
     "queueClosedReload": "The queue was closed so another tab could update it. Reload this page to see it again.",
     "invalidModelSelection": "Invalid model selection",

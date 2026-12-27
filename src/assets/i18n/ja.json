@@ -1602,7 +1602,7 @@
     "queueSent": "キューの領収書{{count}}件を読み取っています。",
     "queueOutOfTries": "キューの領収書{{count}}件は{{tries}}回試しても取り込めませんでした。もう一度スキャンしてください。",
     "queueCleared": "キューがクリアされました",
-    "queueSyncFailed": "キューの同期に失敗しました",
+    "queueSyncFailed": "キューの同期に失敗しました。",
     "queueClearFailed": "キューのクリアに失敗しました",
     "queueClosedReload": "別のタブが更新するためキューを閉じました。再読み込みすると再表示されます。",
     "invalidModelSelection": "無効なモデルが選択されました",

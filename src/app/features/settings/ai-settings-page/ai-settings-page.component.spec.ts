@@ -116,7 +116,7 @@ describe('AiSettingsPageComponent', () => {
     offlineQueueServiceMock.failedCount.and.returnValue(0);
     offlineQueueServiceMock.closedForUpgrade.and.returnValue(false);
     offlineQueueServiceMock.isSyncing.and.returnValue(false);
-    offlineQueueServiceMock.syncQueue.and.returnValue(Promise.resolve({ sent: 0, failed: 0 }));
+    offlineQueueServiceMock.syncQueue.and.returnValue(Promise.resolve({ sent: 0, failed: 0, brokeOff: false }));
     offlineQueueServiceMock.clearAll.and.returnValue(Promise.resolve());
 
     cloudLLMProviderMock = jasmine.createSpyObj('CloudLLMProviderService', [
@@ -452,7 +452,7 @@ describe('AiSettingsPageComponent', () => {
 
   describe('queue operations', () => {
     it('should sync queue', async () => {
-      offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 1, failed: 0 });
+      offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 1, failed: 0, brokeOff: false });
       await component.syncQueue();
       expect(offlineQueueServiceMock.syncQueue).toHaveBeenCalled();
       expect(notifications.info).toHaveBeenCalledWith('aiPage.queueSent');
@@ -465,7 +465,7 @@ describe('AiSettingsPageComponent', () => {
     });
 
     it('should announce sync failures assertively with a translated message', async () => {
-      offlineQueueServiceMock.syncQueue.and.returnValue(Promise.reject(new Error('offline')));
+      offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 0, failed: 0, brokeOff: true });
       await component.syncQueue();
       expect(notifications.error).toHaveBeenCalledWith('aiPage.queueSyncFailed');
     });
@@ -551,7 +551,7 @@ describe('AiSettingsPageComponent', () => {
     it('does not report a sync it did not run while one is already running', async () => {
       const syncing = signal(true);
       offlineQueueServiceMock.isSyncing.and.callFake(syncing);
-      offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0 });
+      offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0, brokeOff: false });
       const page = renderWithQueue(3, false).componentInstance;
 
       await page.syncQueue();
@@ -582,7 +582,7 @@ describe('AiSettingsPageComponent', () => {
       }
 
       it('drains the waiting receipts once when it is turned on online, and says so', async () => {
-        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0 });
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0, brokeOff: false });
         const localFixture = renderSwitchedOff(3);
 
         await pressSwitch(localFixture);
@@ -626,7 +626,7 @@ describe('AiSettingsPageComponent', () => {
       });
 
       it('leaves Sync Now working while it is off', async () => {
-        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0 });
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0, brokeOff: false });
         const localFixture = renderSwitchedOff(3);
         const sync = findSyncButton(localFixture);
         expect(sync.disabled).toBeFalse();
@@ -652,7 +652,7 @@ describe('AiSettingsPageComponent', () => {
       ];
       for (const [sent, words] of counts) {
         it(`says how many receipts were sent: ${words}`, async () => {
-          offlineQueueServiceMock.syncQueue.and.resolveTo({ sent, failed: 0 });
+          offlineQueueServiceMock.syncQueue.and.resolveTo({ sent, failed: 0, brokeOff: false });
 
           await component.syncQueue();
 
@@ -670,7 +670,7 @@ describe('AiSettingsPageComponent', () => {
       });
 
       it('says the out-of-tries sentences alone as an error, timed for both', async () => {
-        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 0, failed: 2 });
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 0, failed: 2, brokeOff: false });
 
         await component.syncQueue();
 
@@ -679,7 +679,7 @@ describe('AiSettingsPageComponent', () => {
       });
 
       it('joins both in one error notice timed for its three sentences', async () => {
-        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 2 });
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 2, brokeOff: false });
 
         await component.syncQueue();
 
@@ -691,7 +691,7 @@ describe('AiSettingsPageComponent', () => {
 
       it('says what it sent when turning Auto-sync on over a waiting queue', async () => {
         strategyServiceMock.preferences.and.returnValue({ autoSync: false });
-        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0 });
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 3, failed: 0, brokeOff: false });
         const localFixture = renderWithQueue(3, false);
 
         localFixture.componentInstance.onAutoSyncChange(true);

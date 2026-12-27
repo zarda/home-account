@@ -430,6 +430,9 @@ export function fieldDoubtSentence(
  * - the offline queue's notice for a drained receipt, visible text as well
  *   as an announcement: how many transactions it produced, then the type
  *   question when the reader doubted the type of a row that landed;
+ * - the AI settings page's notice for a sync of the queue: how many receipts
+ *   went to the reader, how many were already out of tries, and that the sync
+ *   broke off;
  * - the security settings' notice for a PIN removed while the account refused
  *   to turn the lock off;
  * - `queuedReceiptLine` below, for the lines that say a receipt is queued.

@@ -816,12 +816,7 @@ export class AiSettingsPageComponent implements OnInit {
   async syncQueue(): Promise<void> {
     if (this.queueSyncing()) return;
 
-    try {
-      this.reportSync(await this.offlineQueue.syncQueue());
-    } catch {
-      const message = this.translationService.t('aiPage.queueSyncFailed');
-      this.notifications.error(message);
-    }
+    this.reportSync(await this.offlineQueue.syncQueue());
   }
 
   async clearQueue(): Promise<void> {
@@ -837,21 +832,22 @@ export class AiSettingsPageComponent implements OnInit {
   }
 
   /**
-   * One notice for what a sync did: how many receipts went to the reader, how
-   * many were already out of tries, or both joined, as an error whenever any
-   * was out of tries. A sync that did neither raises nothing. A notice of more
-   * than one sentence stays up `NOTICE_MS_PER_EXTRA_SENTENCE` longer for each
-   * past the first.
+   * One notice for what a sync did, in up to three sentences: how many receipts
+   * went to the reader, how many were already out of tries, and that the sync
+   * broke off. It is an error unless the first stands alone. A sync with none
+   * of the three raises nothing. A notice of more than one sentence stays up
+   * `NOTICE_MS_PER_EXTRA_SENTENCE` longer for each past the first.
    */
-  private reportSync({ sent, failed }: { sent: number; failed: number }): void {
+  private reportSync({ sent, failed, brokeOff }: { sent: number; failed: number; brokeOff: boolean }): void {
     const t = (key: string, params?: Record<string, string | number>): string =>
       this.translationService.t(key, params);
     const reading = sent > 0 ? t('aiPage.queueSent', { count: sent }) : '';
     const spent = failed > 0 ? t('aiPage.queueOutOfTries', { count: failed, tries: MAX_RETRY_COUNT }) : '';
-    const message = joinSentences(t, reading, spent);
+    const broken = brokeOff ? t('aiPage.queueSyncFailed') : '';
+    const message = joinSentences(t, joinSentences(t, reading, spent), broken);
     if (!message) return;
 
-    const tone = failed > 0 ? 'error' : 'info';
+    const tone = failed > 0 || brokeOff ? 'error' : 'info';
     const extra = countSentences(message) - 1;
     if (extra > 0) {
       this.notifications[tone](message, {

@@ -481,10 +481,14 @@ export class OfflineQueueService implements OnDestroy {
    * sentence about the sync is up before any receipt can answer and replace
    * it. An entry marked before the sync broke off is handed over too, since
    * nothing else would read it before the next launch.
+   *
+   * `brokeOff` is true when a queue read or write threw and ended the sync
+   * before every entry was gone through; the counts hold what it had done by
+   * then. The call never rejects, so this is the only way a caller learns of it.
    */
-  async syncQueue(): Promise<{ sent: number; failed: number }> {
+  async syncQueue(): Promise<{ sent: number; failed: number; brokeOff: boolean }> {
     if (this.syncInProgress || !this.pwaService.isOnline() || !this.currentUserId()) {
-      return { sent: 0, failed: 0 };
+      return { sent: 0, failed: 0, brokeOff: false };
     }
 
     this.syncInProgress = true;
@@ -495,6 +499,7 @@ export class OfflineQueueService implements OnDestroy {
 
     const handOver: string[] = [];
     let failed = 0;
+    let brokeOff = false;
 
     try {
       const pendingImages = await this.getPendingImages();
@@ -503,7 +508,7 @@ export class OfflineQueueService implements OnDestroy {
       if (total === 0) {
         this._lastSyncTime.set(Date.now());
         await this.logSync('sync_completed', undefined, 'No pending items');
-        return { sent: 0, failed: 0 };
+        return { sent: 0, failed: 0, brokeOff: false };
       }
 
       let processed = 0;
@@ -526,6 +531,7 @@ export class OfflineQueueService implements OnDestroy {
       this._lastSyncTime.set(Date.now());
       await this.logSync('sync_completed', undefined, `Sent: ${handOver.length}, Failed: ${failed}`);
     } catch (error) {
+      brokeOff = true;
       console.error('[OfflineQueue] Sync failed:', error);
       await this.logSync('sync_failed', undefined, 
         error instanceof Error ? error.message : 'Unknown error');
@@ -541,7 +547,7 @@ export class OfflineQueueService implements OnDestroy {
     for (const id of handOver) {
       window.dispatchEvent(new CustomEvent('process-queued-image', { detail: { id } }));
     }
-    return { sent: handOver.length, failed };
+    return { sent: handOver.length, failed, brokeOff };
   }
 
   /**

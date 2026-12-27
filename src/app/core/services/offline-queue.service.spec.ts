@@ -212,12 +212,12 @@ describe('OfflineQueueService', () => {
     it('does nothing while offline', async () => {
       pwa.isOnline.and.returnValue(false);
       const result = await service.syncQueue();
-      expect(result).toEqual({ sent: 0, failed: 0 });
+      expect(result).toEqual({ sent: 0, failed: 0, brokeOff: false });
     });
 
     it('reports completion with no pending items', async () => {
       const result = await service.syncQueue();
-      expect(result).toEqual({ sent: 0, failed: 0 });
+      expect(result).toEqual({ sent: 0, failed: 0, brokeOff: false });
       expect(service.lastSyncTime()).not.toBeNull();
     });
 
@@ -322,7 +322,7 @@ describe('OfflineQueueService', () => {
       const spent = await service.queueImage(imageFile('c.jpg'));
       for (let i = 0; i < 3; i++) await service.updateImageStatus(spent, 'failed', 'e');
 
-      expect(await service.syncQueue()).toEqual({ sent: 2, failed: 1 });
+      expect(await service.syncQueue()).toEqual({ sent: 2, failed: 1, brokeOff: false });
     });
 
     it('hands receipts over only after its last queue write, so no receipt answers before the sync does', async () => {
@@ -362,7 +362,7 @@ describe('OfflineQueueService', () => {
       const listener = (e: Event) => handed.push((e as CustomEvent<{ id: string }>).detail.id);
       window.addEventListener('process-queued-image', listener);
       try {
-        expect(await service.syncQueue()).toEqual({ sent: 1, failed: 0 });
+        expect(await service.syncQueue()).toEqual({ sent: 1, failed: 0, brokeOff: true });
       } finally {
         window.removeEventListener('process-queued-image', listener);
       }
@@ -382,7 +382,7 @@ describe('OfflineQueueService', () => {
       const listener = (e: Event) => handed.push((e as CustomEvent<{ id: string }>).detail.id);
       window.addEventListener('process-queued-image', listener);
       try {
-        expect(await service.syncQueue()).toEqual({ sent: 1, failed: 0 });
+        expect(await service.syncQueue()).toEqual({ sent: 1, failed: 0, brokeOff: false });
       } finally {
         window.removeEventListener('process-queued-image', listener);
       }
@@ -399,12 +399,12 @@ describe('OfflineQueueService', () => {
       });
       const consoleErrorSpy = spyOn(console, 'error');
 
-      await expectAsync(service.syncQueue()).toBeResolvedTo({ sent: 1, failed: 0 });
+      await expectAsync(service.syncQueue()).toBeResolvedTo({ sent: 1, failed: 0, brokeOff: false });
       expect(service.isSyncing()).toBeFalse();
       expect(service.syncProgress()).toBe(0);
 
       await service.queueImage(imageFile('b.jpg'));
-      await expectAsync(service.syncQueue()).toBeResolvedTo({ sent: 1, failed: 0 });
+      await expectAsync(service.syncQueue()).toBeResolvedTo({ sent: 1, failed: 0, brokeOff: false });
       expect(consoleErrorSpy).toHaveBeenCalledWith(
         '[OfflineQueue] Failed to write the sync log:', jasmine.anything(),
       );
@@ -538,7 +538,7 @@ describe('OfflineQueueService', () => {
       userId.set(null);
       const result = await service.syncQueue();
 
-      expect(result).toEqual({ sent: 0, failed: 0 });
+      expect(result).toEqual({ sent: 0, failed: 0, brokeOff: false });
       expect(dispatched).not.toHaveBeenCalled();
     });
 

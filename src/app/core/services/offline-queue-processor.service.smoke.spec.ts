@@ -410,7 +410,7 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
 
     for (let tries = 1; tries <= MAX_RETRY_COUNT; tries++) {
       notices.error.calls.reset();
-      expect(await queue.syncQueue()).withContext(`what sync ${tries} handed over`).toEqual({ sent: 1, failed: 0 });
+      expect(await queue.syncQueue()).withContext(`what sync ${tries} handed over`).toEqual({ sent: 1, failed: 0, brokeOff: false });
       await waitFor(() => notices.error.calls.any());
 
       expect(notices.error.calls.allArgs().map(([message]) => message))
@@ -439,7 +439,7 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     const [landedId, refusedId] = await queue.queueImages([receiptFile('lands.jpg'), receiptFile('refused.jpg')]);
     expect(counts()).withContext('the counts before the drain').toEqual({ waiting: 2, reading: 0, failed: 0 });
 
-    expect(await queue.syncQueue()).withContext('what the one sync handed over').toEqual({ sent: 2, failed: 0 });
+    expect(await queue.syncQueue()).withContext('what the one sync handed over').toEqual({ sent: 2, failed: 0, brokeOff: false });
     await waitFor(() => notices.success.calls.any() && notices.error.calls.any());
 
     expect(notices.success.calls.allArgs().map(([message]) => message))
