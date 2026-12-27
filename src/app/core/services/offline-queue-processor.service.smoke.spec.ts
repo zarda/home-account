@@ -13,7 +13,7 @@ import {
   Storage,
 } from '@angular/fire/storage';
 
-import { OfflineQueueService, queueRowTxId } from './offline-queue.service';
+import { MAX_RETRY_COUNT, OfflineQueueService, queueRowTxId } from './offline-queue.service';
 import { OfflineQueueProcessorService } from './offline-queue-processor.service';
 import { FirestoreService } from './firestore.service';
 import { TransactionService } from './transaction.service';
@@ -95,6 +95,19 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     const preferences = signal({ autoSync } as AIPreferences);
     Object.assign(ai, { preferences: preferences.asReadonly() });
     return on => preferences.update(current => ({ ...current, autoSync: on }));
+  }
+
+  /** Has the drain's notices read in English from the next one on, and hands back the double they reach. */
+  function noticesInEnglish(): jasmine.SpyObj<NotificationService> {
+    (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(
+      catalogTranslator('en', { strict: true }),
+    );
+    return TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+  }
+
+  /** The queue's three counts, as the card on /ai reads them. */
+  function counts(): { waiting: number; reading: number; failed: number } {
+    return { waiting: queue.waitingCount(), reading: queue.readingCount(), failed: queue.failedCount() };
   }
 
   async function storedStatus(id: string): Promise<string | undefined> {
@@ -387,6 +400,61 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     expect(queue.pendingCount())
       .withContext('the count once signed in again, read even when the wait for it ran out')
       .toBe(1);
+  }, 30000);
+
+  it('says a queued receipt its provider refused was not imported and counts it failed, not waiting, and says it is given up on the try that spends the last', async () => {
+    const notices = noticesInEnglish();
+    ai.processReceipt.and.rejectWith(new Error('AI_CLOUD_UNAVAILABLE'));
+    const id = await queue.queueImage(receiptFile('refused.jpg'));
+    expect(counts()).withContext('the counts before the first try').toEqual({ waiting: 1, reading: 0, failed: 0 });
+
+    for (let tries = 1; tries <= MAX_RETRY_COUNT; tries++) {
+      notices.error.calls.reset();
+      expect(await queue.syncQueue()).withContext(`what sync ${tries} handed over`).toEqual({ sent: 1, failed: 0 });
+      await waitFor(() => notices.error.calls.any());
+
+      expect(notices.error.calls.allArgs().map(([message]) => message))
+        .withContext(`the error notices of try ${tries} of ${MAX_RETRY_COUNT}`)
+        .toEqual([
+          tries < MAX_RETRY_COUNT
+            ? "A queued receipt couldn't be imported. It stays in the queue for another try."
+            : `A queued receipt couldn't be imported after ${MAX_RETRY_COUNT} tries. Scan it again.`,
+        ]);
+      const entry = await queue.peekQueuedImage(id);
+      expect([entry?.status, entry?.retryCount]).withContext(`the stored entry after try ${tries}`).toEqual(['failed', tries]);
+      expect(counts()).withContext(`the counts after try ${tries}`).toEqual({ waiting: 0, reading: 0, failed: 1 });
+    }
+    expect(notices.success).withContext('a success notice for a receipt that never landed').not.toHaveBeenCalled();
+    expect(notices.info).withContext('an info notice for a receipt that never landed').not.toHaveBeenCalled();
+  }, 30000);
+
+  it('raises both notices when one drain lands one receipt and fails another, and counts only the failed one', async () => {
+    const notices = noticesInEnglish();
+    reads(639.41, 'Smoke landed beside a failure');
+    const landing = await ai.processReceipt(receiptFile());
+    ai.processReceipt.and.callFake(async (file) => {
+      if (file.name === 'refused.jpg') throw new Error('AI_CLOUD_UNAVAILABLE');
+      return landing;
+    });
+    const [landedId, refusedId] = await queue.queueImages([receiptFile('lands.jpg'), receiptFile('refused.jpg')]);
+    expect(counts()).withContext('the counts before the drain').toEqual({ waiting: 2, reading: 0, failed: 0 });
+
+    expect(await queue.syncQueue()).withContext('what the one sync handed over').toEqual({ sent: 2, failed: 0 });
+    await waitFor(() => notices.success.calls.any() && notices.error.calls.any());
+
+    expect(notices.success.calls.allArgs().map(([message]) => message))
+      .withContext('the success notices, one for the receipt that landed')
+      .toEqual(['1 transaction imported']);
+    expect(notices.error.calls.allArgs().map(([message]) => message))
+      .withContext('the error notices, one for the receipt that failed')
+      .toEqual(["A queued receipt couldn't be imported. It stays in the queue for another try."]);
+    expect([await storedStatus(landedId), await storedStatus(refusedId)])
+      .withContext('the two entries in the queue\'s own store')
+      .toEqual(['completed', 'failed']);
+    await waitFor(() => counts().reading === 0);
+    expect(counts()).withContext('the counts after the drain').toEqual({ waiting: 0, reading: 0, failed: 1 });
+    const stored = await firestoreService.getCollection<{ amount: number }>(`users/${uid}/transactions`);
+    expect(stored.filter((t) => t.amount === 639.41).length).withContext('the rows the landed receipt wrote').toBe(1);
   }, 30000);
 
   it('a drain whose providers are not up leaves the scan pending, its retries unspent', async () => {

@@ -27,6 +27,11 @@
  * and how Forecast (#639) and the comparison with last year (#640) fail
  * their first read and land a Retry.
  *
+ * A failure that takes the focused control away hands focus on: from the
+ * household's member view to its notice, and from a Retry the shutdown takes
+ * away to the Reload page in its place. Those cases read
+ * `document.activeElement`.
+ *
  * Runs only under the emulators: `npm run smoke`.
  */
 import { NgZone } from '@angular/core';
@@ -357,6 +362,29 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       });
     });
     return tap;
+  }
+
+  /** What holds focus, for a failure line. */
+  function focused(): string {
+    const active = document.activeElement as HTMLElement | null;
+    return `<${active?.tagName.toLowerCase()} class="${active?.className}"> ${(wordsOf(active) ?? '').slice(0, 40)}`;
+  }
+
+  /**
+   * Waits until a button reading `action` holds focus, ticking the
+   * application, since the harness's own render runs no hook a hand-off waits
+   * on, and answers whether it did. Asked again after a pause, so a hand-off
+   * that moves on is seen.
+   */
+  async function focusRestsOn(action: Action): Promise<boolean> {
+    const holds = (): boolean => {
+      TestBed.tick();
+      return document.activeElement?.tagName === 'BUTTON' && wordsOf(document.activeElement as HTMLElement) === action;
+    };
+    await waitFor(`focus on ${action}`, holds, 5000).catch(() => undefined);
+    await new Promise(resolve => setTimeout(resolve, 200));
+    harness?.detectChanges();
+    return holds();
   }
 
   /** The shell's stale line on the page: its host, its status region's words and its button. */
@@ -808,6 +836,90 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
 
       expectMembershipsUnavailable(page, 'common.reloadPage');
       expect(reads.clientGone()).withContext('clientGone once an open listener ended').toBeTrue();
+    },
+    CASE_TIMEOUT
+  );
+
+  /** Opens the household page on its member view and puts focus in the invitation's email field. */
+  async function focusInMemberView(): Promise<HTMLElement> {
+    const page = await open('/household', '.member-view .invite-form input');
+    const field = page.querySelector<HTMLInputElement>('.member-view .invite-form input')!;
+    field.focus();
+    expect(document.activeElement).withContext('focus in the member view before the failure').toBe(field);
+    return page;
+  }
+
+  it(
+    "hands focus from the member view's email field to the notice's Reload page when the client shuts down under the open household",
+    async () => {
+      const { firestore } = await bringOnline('household-focus-gone');
+      await TestBed.inject(HouseholdService).create(HOUSEHOLD);
+      quietConsole('warn', ['[HouseholdService]']);
+      const page = await focusInMemberView();
+
+      await terminate(firestore);
+      await waitFor('the notice once the shutdown ended the memberships listener', () => !!page.querySelector('.household-unavailable'));
+
+      const button = expectMembershipsUnavailable(page, 'common.reloadPage');
+      expect(await focusRestsOn('common.reloadPage')).withContext(`focus on Reload page, and it is on ${focused()}`).toBeTrue();
+      expect(document.activeElement).withContext("the focused button, the notice's own").toBe(button);
+      expect(reload).withContext('reloads, which only a press asks for').not.toHaveBeenCalled();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "hands focus from the member view's email field to the notice's Retry when a stand-in stops the memberships listener of a running client",
+    async () => {
+      /**
+       * The rules never refuse an owner their own index and the emulator ends
+       * no one listener of a healthy client, so the failure is `tapReads`'s
+       * over a listener that had answered from the emulator.
+       */
+      const { uid } = await bringOnline('household-focus-retry');
+      await TestBed.inject(HouseholdService).create(HOUSEHOLD);
+      quietConsole('warn', ['[HouseholdService]']);
+      const memberships = tapReads(path => path === `users/${uid}/households`, 'sdk');
+      const page = await focusInMemberView();
+      expect(memberships.sdkOpens).withContext('memberships listeners the page opened on the SDK').toBeGreaterThan(0);
+
+      expect(memberships.failOpen()).withContext('memberships listeners the case stopped').toBeGreaterThan(0);
+      await waitFor('the notice once the listener stopped', () => !!page.querySelector('.household-unavailable'));
+
+      const button = expectMembershipsUnavailable(page, 'common.retry');
+      expect(await focusRestsOn('common.retry')).withContext(`focus on Retry, and it is on ${focused()}`).toBeTrue();
+      expect(document.activeElement).withContext("the focused button, the notice's own").toBe(button);
+      expect(TestBed.inject(FirestoreService).clientGone()).withContext('clientGone on a client that runs').toBeFalse();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "hands focus from the transaction list's Retry, its first page failed by a stand-in on getPage, to the Reload page that takes its place when the client shuts down",
+    async () => {
+      const { firestore, uid } = await bringOnline('list-focus-gone');
+      await seed(firestore, uid);
+      const reads = TestBed.inject(FirestoreService);
+      const pages = spyOn(reads, 'getPage').and.callFake(() =>
+        Promise.reject(Object.assign(new Error('The case failed this page'), { code: 'unavailable' }))
+      );
+
+      const page = await open('/transactions', 'app-transaction-list .initial-error button.load-failed-landing');
+      expect(pages).withContext('pages asked for, each failed by the stand-in').toHaveBeenCalled();
+      const landing = (): HTMLButtonElement | null =>
+        page.querySelector<HTMLButtonElement>('app-transaction-list .initial-error button.load-failed-landing');
+      const retry = landing()!;
+      expect(wordsOf(retry)).withContext("the failed row's button while the client runs").toBe('common.retry');
+      retry.focus();
+      expect(document.activeElement).withContext('focus before the shutdown').toBe(retry);
+
+      await terminate(firestore);
+      await waitFor('the shutdown, heard by a listener the page holds', () => reads.clientGone());
+
+      expect(await focusRestsOn('common.reloadPage')).withContext(`focus on Reload page, and it is on ${focused()}`).toBeTrue();
+      expect(document.activeElement).withContext("the focused button, the failed row's own").toBe(landing());
+      expect(retry.isConnected).withContext('the Retry that held focus, still on the page').toBeFalse();
+      expect(reload).withContext('reloads, which only a press asks for').not.toHaveBeenCalled();
     },
     CASE_TIMEOUT
   );
