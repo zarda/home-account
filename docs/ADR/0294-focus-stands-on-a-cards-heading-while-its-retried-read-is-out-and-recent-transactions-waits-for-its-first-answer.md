@@ -345,7 +345,10 @@ Read at 375 by 560 with the weekly recap drawn, the failed state stood
 went to its top with it, and the spinner in the figures' place was out of
 view while the read was out. The period's landing on the heading now passes
 `preventScroll`; the cards' do not, their headings standing right above
-them.
+them. Read again on the fixed page, the same way: with the read held, focus
+was on the heading and the page stood 455px down, at the end of a page the
+spinner had made shorter, with the spinner in view. Released, focus was on
+*This Month* and the page at its top, the gap named below.
 
 Not read: the indicator as painted; 375 wide, but for the period's *Retry*
 above; the dark theme; Japanese and Traditional Chinese; and the bills read
