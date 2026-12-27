@@ -1033,13 +1033,15 @@ describe("A period's read that fails at its listener (#564)", () => {
       /**
        * Fails the read of the year before in a page `width`px wide, presses
        * the comparison's Retry and answers it, and hands back Monthly
-       * Details' scroll container as the retried read drew it.
+       * Details' scroll container as the retried read drew it. `whileFailed`
+       * looks at the page as it stands before the press.
        */
-      async function retryTheComparison(width: number): Promise<HTMLElement> {
+      async function retryTheComparison(width: number, whileFailed?: () => Promise<void>): Promise<HTMLElement> {
         const before = failingListener<unknown>();
         await mountOnMonthly(before, width);
         fail(before, 'unavailable');
         await landed();
+        await whileFailed?.();
         const again = line(lastYear());
         const asked = { before: listeners(lastYear()), period: listeners(thisMonth()) };
 
@@ -1077,6 +1079,40 @@ describe("A period's read that fails at its listener (#564)", () => {
             .withContext('the column heads')
             .toContain(say('reports.yoyChange'));
         }
+      });
+
+      it("hands focus to Monthly Details' table, a region named by its title, where the column its Retry brings back is what makes the table scroll", async () => {
+        if (TestBed.inject(BreakpointObserver).isMatched(APP_BREAKPOINTS.mobile)) {
+          pending('a phone-wide window never draws the returning column');
+          return;
+        }
+        const scrolledBy = (box: HTMLElement): number => box.scrollWidth - box.clientWidth;
+        const SPARE_PX = 4;
+
+        const container = await retryTheComparison(1100, async () => {
+          const without = host().querySelector<HTMLElement>('app-monthly-comparison .table-container')!;
+          const table = without.querySelector<HTMLElement>('table')!;
+          table.style.minWidth = '0';
+          table.style.width = 'min-content';
+          const needed = table.offsetWidth;
+          table.style.width = '';
+          host().style.width = `${host().offsetWidth - without.clientWidth + needed + SPARE_PX}px`;
+          await afterTwoFrames();
+          settle();
+
+          expect(without.clientWidth - needed).withContext('room left beside the table without the column, px').toBe(SPARE_PX);
+          expect(scrolledBy(without)).withContext('the table without the column, past its container, px').toBeLessThanOrEqual(1);
+          expect(without.hasAttribute('tabindex')).withContext('the container without the column, a tab stop').toBeFalse();
+        });
+
+        const returned = container.querySelector<HTMLElement>('th:last-child')!;
+        expect(returned.textContent?.trim()).withContext('the returned column').toBe(say('reports.yoyChange'));
+        expect(returned.offsetWidth).withContext('the returned column, wider than the room left, px').toBeGreaterThan(SPARE_PX + 1);
+        expect(scrolledBy(container)).withContext('the table with the column, past its container, px').toBeGreaterThan(1);
+        expect(container.getAttribute('tabindex')).withContext('the container, a tab stop').toBe('0');
+        expect(container.getAttribute('role')).withContext("the container's role").toBe('region');
+        expect(container.getAttribute('aria-labelledby')).withContext("the container's name").toBe('monthly-details-title');
+        expect(document.activeElement).withContext('focus').toBe(container);
       });
 
       it('hands focus back to its Retry when the retried read fails again', async () => {
