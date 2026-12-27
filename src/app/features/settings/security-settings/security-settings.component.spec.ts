@@ -130,7 +130,9 @@ describe('SecuritySettingsComponent', () => {
       await component.removePin();
 
       expect(authService.updateUserPreferences).toHaveBeenCalledOnceWith({ enableAppLock: false });
-      expect(notifications.error).toHaveBeenCalledOnceWith(saveFailed('Require a PIN'));
+      expect(notifications.error).toHaveBeenCalledOnceWith(
+        `PIN removed. ${saveFailed('Require a PIN')}`, { durationMs: 7000 }
+      );
     });
   });
 

@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, WritableSignal, computed, inject, signal,
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, Injector, OnInit, WritableSignal, computed, inject, signal,
 } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -105,6 +105,7 @@ export class AiSettingsPageComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private arrival = inject(PageArrivalService);
+  private changeDetector = inject(ChangeDetectorRef);
   private readonly focus: FocusContext = {
     host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
     injector: inject(Injector),
@@ -356,18 +357,25 @@ export class AiSettingsPageComponent implements OnInit {
   }
 
   /**
-   * Fills the form from the account's preferences and the stored keys. The
-   * provider preferences are laid over the defaults, since a map stored before
-   * a field existed lacks it; the remembered counts load unawaited, since they
-   * are display-only and must not hold back the key fields.
+   * The account's provider preferences as CloudLLMProviderService reads them to
+   * pick who serves each feature: a copy laid over the defaults, since a map
+   * stored before a field existed lacks it.
+   */
+  private storedProviderPreferences(): LLMProviderPreferences {
+    return {
+      ...DEFAULT_LLM_PROVIDER_PREFERENCES,
+      ...this.authService.currentUser()?.preferences?.llmProviderPreferences,
+    };
+  }
+
+  /**
+   * Fills the form from the account's preferences and the stored keys; the
+   * remembered counts load unawaited, since they are display-only and must not
+   * hold back the key fields.
    */
   private async loadApiKeys(): Promise<void> {
-    const user = this.authService.currentUser();
-    this.llmProviderPreferences = {
-      ...DEFAULT_LLM_PROVIDER_PREFERENCES,
-      ...user?.preferences?.llmProviderPreferences,
-    };
-    this.ragInsightsLevel.set(effectiveRagLevel(user?.preferences));
+    this.llmProviderPreferences = this.storedProviderPreferences();
+    this.ragInsightsLevel.set(effectiveRagLevel(this.authService.currentUser()?.preferences));
 
     void this.categoryMemory.ensureLoaded();
     void this.tagMemory.ensureLoaded();
@@ -386,16 +394,28 @@ export class AiSettingsPageComponent implements OnInit {
     this.keysLoaded.set(true);
   }
 
+  /**
+   * Saves the insights detail picked. A save the account refuses puts the
+   * select, and the hint under it, back to the level the profile holds, which
+   * the dashboard's insights read. The select is set as well as the signal: a
+   * refusal that arrives before the page has drawn the pick leaves `[value]`
+   * where it began, so the binding writes nothing.
+   */
   async onRagLevelChange(event: MatSelectChange): Promise<void> {
     const level: RagInsightsLevel = event.value;
     if (!RAG_INSIGHTS_LEVELS.includes(level)) {
       return;
     }
     this.ragInsightsLevel.set(level);
-    await this.savePreference(
+    const saved = await this.savePreference(
       { ragInsightsLevel: level, enableRagInsights: level !== 'off' },
       'aiPage.ragLevelLabel',
     );
+    if (!saved) {
+      const stored = effectiveRagLevel(this.authService.currentUser()?.preferences);
+      this.ragInsightsLevel.set(stored);
+      event.source.value = stored;
+    }
   }
 
   /** Check if provider is available */
@@ -717,14 +737,25 @@ export class AiSettingsPageComponent implements OnInit {
 
   /**
    * Writes the whole provider-preference map, which the selects edit in place,
-   * to the account's preferences; a refused write names the select `key` belongs to.
+   * to the account's preferences; a refused write names the select `key`
+   * belongs to and puts that one select back to the provider the profile holds,
+   * which CloudLLMProviderService reads, leaving the other four as they show.
+   * The account is handed a copy of the map: AuthService keeps what a landed
+   * save passed it, and a later pick would otherwise write into the profile
+   * itself before anything had saved it.
    */
   async onProviderPreferenceChange(key: keyof LLMProviderPreferences, event: MatSelectChange): Promise<void> {
     this.llmProviderPreferences[key] = event.value;
-    await this.savePreference(
-      { llmProviderPreferences: this.llmProviderPreferences },
+    const saved = await this.savePreference(
+      { llmProviderPreferences: { ...this.llmProviderPreferences } },
       PROVIDER_PREFERENCE_LABELS[key],
     );
+    if (!saved) {
+      const stored = this.storedProviderPreferences()[key];
+      this.llmProviderPreferences[key] = stored;
+      event.source.value = stored;
+      this.changeDetector.markForCheck();
+    }
   }
 
   /** Whether the account saved the preference; a failure has already been shown, naming the control by `labelKey`. */

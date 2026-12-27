@@ -26,7 +26,7 @@ import tc from '../../../../assets/i18n/tc.json';
 
 const saveFailed = (setting: string): string => `Couldn't save “${setting}” to your account.`;
 
-const selected = (value: string): MatSelectChange => ({ value }) as MatSelectChange;
+const selected = (value: string): MatSelectChange => ({ value, source: {} }) as MatSelectChange;
 
 describe('ProfileSettingsComponent', () => {
   let component: ProfileSettingsComponent;

@@ -2363,7 +2363,7 @@ describe('AiSettingsPageComponent', () => {
       spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator('en', { strict: true }));
       authServiceMock.updateUserPreferences.and.rejectWith(new Error('offline'));
 
-      await component.onProviderPreferenceChange('translation', { value: 'claude' } as MatSelectChange);
+      await component.onProviderPreferenceChange('translation', { value: 'claude', source: {} } as MatSelectChange);
 
       expect(notifications.error).toHaveBeenCalledWith(saveFailed('Note Translation'));
     });

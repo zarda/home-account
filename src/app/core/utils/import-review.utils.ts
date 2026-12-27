@@ -430,6 +430,8 @@ export function fieldDoubtSentence(
  * - the offline queue's notice for a drained receipt, visible text as well
  *   as an announcement: how many transactions it produced, then the type
  *   question when the reader doubted the type of a row that landed;
+ * - the security settings' notice for a PIN removed while the account refused
+ *   to turn the lock off;
  * - `queuedReceiptLine` below, for the lines that say a receipt is queued.
  */
 export function joinSentences(
@@ -465,7 +467,9 @@ const SENTENCE_END = /[。！？]|[.!?](?=\s|$)/;
  * - the import wizard's notice for a confirm round;
  * - the offline queue's notices for a drained receipt whose type its reader
  *   doubted and for one it could not import;
- * - the AI settings page's notice for what a Sync Now sent.
+ * - the AI settings page's notice for what a Sync Now sent;
+ * - the security settings' notice for a PIN removed while the account refused
+ *   to turn the lock off.
  */
 export function countSentences(text: string): number {
   return text.split(SENTENCE_END).filter(sentence => !!sentence.trim()).length;
