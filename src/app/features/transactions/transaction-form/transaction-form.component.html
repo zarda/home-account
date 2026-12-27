@@ -98,7 +98,7 @@
                   />
                   @if (busyStoredSlot() === stored.slot) {
                     <div class="scanning-overlay">
-                      <app-loading-spinner [message]="'receiptImages.converting' | translate" />
+                      <app-loading-spinner [inControl]="true" [message]="'receiptImages.converting' | translate" />
                     </div>
                   }
                 </button>

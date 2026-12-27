@@ -1201,7 +1201,7 @@ describe('DataManagementComponent, through its own template', () => {
     component.isImporting.set(true);
     fixture.detectChanges();
 
-    await expectBusyControl(dropzone, 'settings.processingFile settings.processingFile', 'the dropzone');
+    await expectBusyControl(dropzone, 'settings.processingFile', 'the dropzone');
   }, BUSY_CONTROL_TIMEOUT_MS);
 
   describe('the backup upload area, pressed or clicked', () => {

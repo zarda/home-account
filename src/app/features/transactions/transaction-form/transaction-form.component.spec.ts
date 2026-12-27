@@ -4177,7 +4177,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
 
     await expectBusyControl(
       second,
-      'receiptImages.imageNumber:{"index":2,"total":2} receiptImages.converting receiptImages.converting',
+      'receiptImages.imageNumber:{"index":2,"total":2} receiptImages.converting',
       'the receipt being converted'
     );
     expect(first.getAttribute('aria-busy')).withContext('the other receipt').not.toBe('true');
