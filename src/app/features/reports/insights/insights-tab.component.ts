@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -28,6 +28,7 @@ import {
   PeriodSelection,
 } from '../../../shared/components/period-selector/period-selector.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 import { InsightCardComponent } from './insight-card/insight-card.component';
 import { RecurringListComponent } from './recurring-list/recurring-list.component';
 
@@ -75,6 +76,11 @@ export class InsightsTabComponent implements OnInit {
   private dialog = inject(MatDialog);
   private destroyRef = inject(DestroyRef);
   private client = inject(ClientGoneService);
+  private readonly focus: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: this.destroyRef,
+  };
 
   period = input.required<PeriodSelection>();
   currency = input.required<string>();
@@ -84,7 +90,10 @@ export class InsightsTabComponent implements OnInit {
   /**
    * The failed state when Firestore's client has shut down under the page
    * (#594): no read here can answer again, so the tab offers a reload where
-   * it would offer *Try again*.
+   * it would offer *Try again*. One failed state is drawn through the change,
+   * so its button, and focus on it, stay. On a device its message already
+   * says to open the app again, so it is given no action, which would add
+   * those words a second time.
    */
   readonly needsReload = this.insights.needsReload;
   /** False on a device: the app has no page to reload there, so the failed state says to open the app again. */
@@ -145,6 +154,10 @@ export class InsightsTabComponent implements OnInit {
     effect(() => {
       const period = this.period();
       untracked(() => this.insights.load(period));
+    });
+
+    effect(() => {
+      if (this.clientGone()) untracked(() => this.focusInPlaceOfRefresh());
     });
   }
 
@@ -282,6 +295,20 @@ export class InsightsTabComponent implements OnInit {
 
   refresh(): void {
     this.insights.refresh(this.period());
+  }
+
+  /**
+   * The client shutting down takes the banner's refresh away, and focus on it
+   * goes to the reload in its place, or on a device, which draws none, to the
+   * banner's sentence. Where focus stands is read before the button goes:
+   * focus on anything else stays.
+   */
+  private focusInPlaceOfRefresh(): void {
+    const button = '.window-banner .refresh-button';
+    const { host } = this.focus;
+    const active = host.ownerDocument.activeElement;
+    if (!active || active !== host.querySelector(button)) return;
+    focusWhenRendered(this.focus, [button, '.window-banner .load-failed-landing'], { onlyIfDropped: true });
   }
 
   /** Reloads the page, which starts a new Firestore client. */

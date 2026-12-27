@@ -382,6 +382,10 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     });
 
     effect(() => {
+      if (this.client.gone()) untracked(() => this.focusInPlaceOfRetryTotals());
+    });
+
+    effect(() => {
       const pending = this.pendingFilters.pending();
       if (!pending) return;
       untracked(() => {
@@ -563,6 +567,21 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     if (!(await this.periodTotals.retry()) || this.destroyRef.destroyed) return;
     this.announcer.announce(this.totalsAnnouncementText(), 'polite', 'replace');
     focusWhenRendered(this.focus, '.period-totals-slot, .period-totals-line', { onlyIfDropped: true });
+  }
+
+  /**
+   * The client shutting down takes the totals' Retry away, and focus on it
+   * goes to the *Reload page* in its place, or on a device, which draws none,
+   * to the totals themselves, as a recount's does. Where focus stands is read
+   * before the button goes: focus on anything else stays. One placement is
+   * drawn at a time, so the button found is the one that held focus.
+   */
+  private focusInPlaceOfRetryTotals(): void {
+    const button = '.period-totals-retry, .period-totals-retry-link';
+    const { host } = this.focus;
+    const active = host.ownerDocument.activeElement;
+    if (!active || active !== host.querySelector(button)) return;
+    focusWhenRendered(this.focus, [button, '.period-totals-slot, .period-totals-line'], { onlyIfDropped: true });
   }
 
   /**

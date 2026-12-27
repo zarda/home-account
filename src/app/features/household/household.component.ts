@@ -314,6 +314,10 @@ export class HouseholdComponent implements OnInit {
       const lost = this.householdService.lostHouseholds();
       untracked(() => this.moveOnFrom(lost));
     });
+
+    effect(() => {
+      if (this.client.gone() && !this.client.canReload) untracked(() => this.focusSentenceInPlaceOfRetry());
+    });
   }
 
   ngOnInit(): void {
@@ -490,6 +494,19 @@ export class HouseholdComponent implements OnInit {
       this.pageFocus.clear();
       focusWhenRendered(this.focus, landing, { onlyIfDropped: true });
     }
+  }
+
+  /**
+   * On a device the client shutting down takes the failed notice's button
+   * away, and focus on it goes to the notice's sentence. Where focus stands is
+   * read before the button goes: focus on anything else stays. On the web the
+   * one button stays, and focus with it.
+   */
+  private focusSentenceInPlaceOfRetry(): void {
+    const { host } = this.focus;
+    const active = host.ownerDocument.activeElement;
+    if (!active || active !== host.querySelector('.household-retry')) return;
+    focusWhenRendered(this.focus, '.household-unavailable .load-failed-landing', { onlyIfDropped: true });
   }
 
   /**

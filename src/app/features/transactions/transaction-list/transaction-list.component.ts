@@ -403,6 +403,10 @@ export class TransactionListComponent {
     });
 
     effect(() => {
+      if (this.client.gone()) untracked(() => this.focusInPlaceOfRetry());
+    });
+
+    effect(() => {
       const pressedAt = this.retriedAt();
       if (pressedAt === null) return;
       const failed = this.windowSource.loadError();
@@ -1018,6 +1022,25 @@ export class TransactionListComponent {
     const host = this.host.nativeElement;
     if (!host.contains(host.ownerDocument.activeElement)) return;
     focusWhenRendered(this.focus, '.initial-error .load-failed-landing', { onlyIfDropped: true });
+  }
+
+  /**
+   * The client shutting down takes a failed row's Retry away, and focus on it
+   * goes to what stands in its place in that row: *Reload page*, or on a
+   * device the sentence. Where focus stands is read before the button goes,
+   * as focusRetryInPlaceOfRows reads it: focus on anything else stays. One
+   * failure stands at a time, so the edge row on screen is the one that held
+   * focus.
+   */
+  private focusInPlaceOfRetry(): void {
+    const host = this.host.nativeElement;
+    const active = host.ownerDocument.activeElement;
+    const row = active?.closest('button.load-failed-landing')?.closest('.edge-row');
+    if (!row || !host.contains(row)) return;
+    const landing = row.classList.contains('initial-error')
+      ? '.initial-error .load-failed-landing'
+      : '.edge-row:not(.initial-error) .load-failed-landing';
+    focusWhenRendered(this.focus, landing, { onlyIfDropped: true });
   }
 
   /** The menu button of the row with this id, in the desktop table and in the phone list. */

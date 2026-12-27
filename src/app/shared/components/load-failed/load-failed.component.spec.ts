@@ -274,7 +274,7 @@ describe('LoadFailedComponent', () => {
       expect(retry).not.toHaveBeenCalled();
     });
 
-    it('leaves a state with no action as it was: the sentence alone, and nothing to land on', () => {
+    it('leaves a state with no action the sentence alone: no landing place on the web, and the landing place itself on a device', () => {
       for (const device of [false, true]) {
         TestBed.resetTestingModule();
         configure('en', device);
@@ -284,8 +284,8 @@ describe('LoadFailedComponent', () => {
 
         expect(host(fixture).querySelector('button')).withContext(`a button, device ${device}`).toBeNull();
         expect(alertOf(fixture).textContent?.trim()).withContext(`the sentence, device ${device}`).toBe(SENTENCE);
-        expect(landingOf(fixture)).withContext(`a landing place, device ${device}`).toBeNull();
-        expect(alertOf(fixture).hasAttribute('tabindex')).withContext(`tabindex, device ${device}`).toBeFalse();
+        expect(landingOf(fixture)).withContext(`the landing place, device ${device}`).toBe(device ? alertOf(fixture) : null);
+        expect(alertOf(fixture).getAttribute('tabindex')).withContext(`tabindex, device ${device}`).toBe(device ? '-1' : null);
       }
     });
 
