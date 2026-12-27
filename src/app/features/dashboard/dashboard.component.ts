@@ -186,6 +186,14 @@ export class DashboardComponent implements OnInit {
   readonly recentReadFailed = signal(false);
 
   /**
+   * Whether a read of the recent rows is out that nothing has answered yet. It
+   * is up from each opening of the read to its first answer, to its error,
+   * whatever the code, or to the card being hidden, so the card draws its
+   * spinner where "No transactions yet" would stand.
+   */
+  readonly recentFirstReadOut = signal(false);
+
+  /**
    * Whether the rules read behind Upcoming Bills stands failed (#637): it
    * stopped, before it answered, on a failure (readFailed). The card then
    * says so, with a Retry, in place of "Nothing scheduled". A refusal or an
@@ -619,6 +627,7 @@ export class DashboardComponent implements OnInit {
         this.recentSub = undefined;
         this.recentTransactions.set([]);
         this.recentReadFailed.set(false);
+        this.recentFirstReadOut.set(false);
         return;
       }
       untracked(() => this.loadRecentTransactions());
@@ -911,25 +920,29 @@ export class DashboardComponent implements OnInit {
    * The latest rows, whatever the selected period. A stop of the read before
    * its first answer that is a failure (readFailed) is owned up to in the
    * card (recentReadFailed); a refusal or an abort is not, and a stop after
-   * an answer leaves the rows as they stood. `retried` marks the read the
-   * card's Retry opened, whose landing hands focus on.
+   * an answer leaves the rows as they stood. The service can answer as it is
+   * subscribed to, so `recentFirstReadOut` is raised before that. `retried`
+   * marks the read the card's Retry opened, whose landing hands focus on.
    */
   private loadRecentTransactions(retried = false): void {
     let answered = false;
     const stopped = listenerStopped('Dashboard', 'recent transactions');
     this.recentReadFailed.set(false);
     this.recentSub?.unsubscribe();
+    this.recentFirstReadOut.set(true);
     this.recentSub = this.transactionService.getRecentTransactions(5)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (transactions) => {
           const first = !answered;
           answered = true;
+          this.recentFirstReadOut.set(false);
           this.recentTransactions.set(transactions);
           if (first && retried) this.focusAfterRecentRetry();
         },
         error: (error: unknown) => {
           stopped(error);
+          this.recentFirstReadOut.set(false);
           this.recentReadFailed.set(!answered && readFailed(error));
           if (!answered && retried) this.focusAfterRecentRetry();
         },

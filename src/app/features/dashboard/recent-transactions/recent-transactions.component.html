@@ -18,6 +18,8 @@
   <div class="card-content">
     @if (loadFailed()) {
       <app-load-failed [message]="'dashboard.recentLoadFailed' | translate" (retry)="retry.emit()" />
+    } @else if (loading()) {
+      <app-loading-spinner size="sm" [message]="'dashboard.loadingRecentTransactions' | translate" />
     } @else if (transactions().length === 0) {
       <div class="empty-container">
         <app-empty-state
