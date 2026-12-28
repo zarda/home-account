@@ -52,13 +52,17 @@ describe('UndoWindowService', () => {
     expect(service.windowMs()).toBe(30_000);
   });
 
-  it('answers what the profile holds once a save that landed has answered', () => {
+  it('answers what the profile holds once a save that landed has answered, and follows the profile to a length changed after it', () => {
     const answered = service.hold(120);
     currentUser.set(userWith('user-1', { undoWindowSeconds: 120 }));
 
     answered();
 
     expect(service.windowMs()).toBe(120_000);
+
+    currentUser.set(userWith('user-1', { undoWindowSeconds: 0 }));
+
+    expect(service.windowMs()).withContext('a third length, the window turned off, which a pick still held would hide').toBe(0);
   });
 
   it('keeps the newer of two picks when the older one\'s save answers first, and drops it when its own answers', () => {

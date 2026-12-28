@@ -399,7 +399,7 @@ describe('AccessibilitySettingsComponent', () => {
         expect(currentUser()?.preferences.undoWindowSeconds).withContext("the profile's own length").toBe(120);
       });
 
-      it('stays the length picked once its save has landed and the profile holds it', async () => {
+      it('stays the length picked once its save has landed and the profile holds it, then follows the profile to a length changed after it', async () => {
         await pickThirty();
 
         currentUser.set(userWith({ undoWindowSeconds: 30 }));
@@ -407,6 +407,12 @@ describe('AccessibilitySettingsComponent', () => {
         await answered();
 
         expect(TestBed.inject(UndoWindowService).windowMs()).toBe(30_000);
+
+        currentUser.set(userWith({ undoWindowSeconds: 10 }));
+
+        expect(TestBed.inject(UndoWindowService).windowMs())
+          .withContext('a third length, which a pick the panel never dropped would hide')
+          .toBe(10_000);
       });
 
       it("is the account's length again once the save is refused", async () => {
