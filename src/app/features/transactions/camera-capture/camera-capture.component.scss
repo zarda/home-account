@@ -123,8 +123,10 @@
   border: 1px solid var(--mat-sys-outline-variant);
   transition: box-shadow 0.2s, transform 0.2s;
 
-  &:hover {
-    box-shadow: var(--shadow-md);
+  @media (hover: hover) {
+    &:hover {
+      box-shadow: var(--shadow-md);
+    }
   }
 
   &.cdk-drag-preview {

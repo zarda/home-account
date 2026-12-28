@@ -188,10 +188,12 @@ mat-card-header {
   transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
   padding: 0 16px !important;
 
-  &:hover:not(:disabled) {
-    background: var(--surface-hover) !important;
-    box-shadow: var(--shadow-md) !important;
-    transform: translateY(-1px);
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background: var(--surface-hover) !important;
+      box-shadow: var(--shadow-md) !important;
+      transform: translateY(-1px);
+    }
   }
 
   &:active:not(:disabled) {

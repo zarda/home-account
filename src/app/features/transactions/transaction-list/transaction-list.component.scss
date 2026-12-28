@@ -254,8 +254,10 @@ tr.row-highlight > td:first-child::after {
   transition: background-color 0.15s ease;
 }
 
-::ng-deep .desktop-table .mat-mdc-row:hover {
-  background: var(--surface-muted);
+@media (hover: hover) {
+  ::ng-deep .desktop-table .mat-mdc-row:hover {
+    background: var(--surface-muted);
+  }
 }
 
 ::ng-deep .desktop-table .mat-mdc-cell {
@@ -372,8 +374,10 @@ tr.row-highlight > td:first-child::after {
   color: var(--text-muted);
 }
 
-.note-button:hover .note-icon {
-  color: var(--color-primary-text);
+@media (hover: hover) {
+  .note-button:hover .note-icon {
+    color: var(--color-primary-text);
+  }
 }
 
 .receipt-icon-button {
@@ -397,8 +401,10 @@ tr.row-highlight > td:first-child::after {
   }
 }
 
-.receipt-icon-button:hover {
-  background-color: var(--surface-strong);
+@media (hover: hover) {
+  .receipt-icon-button:hover {
+    background-color: var(--surface-strong);
+  }
 }
 
 .receipt-count-badge {
@@ -423,9 +429,11 @@ tr.row-highlight > td:first-child::after {
   text-decoration: none;
   color: var(--text-muted);
 
-  &:hover {
-    color: var(--color-primary);
-    text-decoration: underline;
+  @media (hover: hover) {
+    &:hover {
+      color: var(--color-primary);
+      text-decoration: underline;
+    }
   }
 }
 
@@ -493,8 +501,10 @@ tr.row-highlight > td:first-child::after {
   vertical-align: middle;
 }
 
-.receipt-icon-button:hover .receipt-icon {
-  color: var(--color-primary-text);
+@media (hover: hover) {
+  .receipt-icon-button:hover .receipt-icon {
+    color: var(--color-primary-text);
+  }
 }
 
 .amount-text {

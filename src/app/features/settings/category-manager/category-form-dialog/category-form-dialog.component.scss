@@ -41,9 +41,11 @@
   transition: all 0.2s;
   color: var(--text-muted);
 
-  &:hover {
-    @include edge.tinted-edge(var(--color-primary), 40%, $width: null);
-    background-color: var(--surface-icon-selected);
+  @media (hover: hover) {
+    &:hover {
+      @include edge.tinted-edge(var(--color-primary), 40%, $width: null);
+      background-color: var(--surface-icon-selected);
+    }
   }
 
   &.selected {
@@ -79,8 +81,10 @@
   justify-content: center;
   transition: all 0.2s;
 
-  &:hover {
-    transform: scale(1.1);
+  @media (hover: hover) {
+    &:hover {
+      transform: scale(1.1);
+    }
   }
 
   &.selected {

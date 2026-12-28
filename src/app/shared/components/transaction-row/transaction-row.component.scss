@@ -14,16 +14,20 @@
   cursor: pointer;
   transition: background-color 0.15s ease;
 
-  &:hover {
-    background-color: var(--surface-hover);
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--surface-hover);
+    }
   }
 }
 
 .transaction-row.row-static {
   cursor: auto;
 
-  &:hover {
-    background-color: transparent;
+  @media (hover: hover) {
+    &:hover {
+      background-color: transparent;
+    }
   }
 }
 
@@ -173,9 +177,11 @@ app-category-chip {
   text-decoration: none;
   color: var(--text-muted);
 
-  &:hover {
-    color: var(--color-primary-text);
-    text-decoration: underline;
+  @media (hover: hover) {
+    &:hover {
+      color: var(--color-primary-text);
+      text-decoration: underline;
+    }
   }
 }
 

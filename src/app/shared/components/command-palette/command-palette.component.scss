@@ -40,9 +40,14 @@
   font: inherit;
   color: var(--text-primary);
 
-  &:hover,
   &:focus-visible {
     background: var(--surface-muted);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--surface-muted);
+    }
   }
 
   mat-icon {

@@ -31,8 +31,10 @@
     color: var(--color-primary);
   }
 
-  &:hover {
-    background: var(--surface-muted);
-    border-color: var(--border-strong);
+  @media (hover: hover) {
+    &:hover {
+      background: var(--surface-muted);
+      border-color: var(--border-strong);
+    }
   }
 }

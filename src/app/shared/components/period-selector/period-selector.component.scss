@@ -48,8 +48,10 @@
       border-color: var(--color-accent);
     }
 
-    &:hover:not(.active) {
-      background: var(--surface-hover);
+    @media (hover: hover) {
+      &:hover:not(.active) {
+        background: var(--surface-hover);
+      }
     }
   }
 

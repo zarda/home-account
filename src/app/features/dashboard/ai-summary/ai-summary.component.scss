@@ -66,8 +66,10 @@ mat-card-header {
     justify-content: center;
   }
 
-  &:hover:not(:disabled) {
-    color: var(--text-primary);
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      color: var(--text-primary);
+    }
   }
 
   &:disabled {

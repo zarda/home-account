@@ -92,16 +92,6 @@
   }
 }
 
-.add-row:hover {
-  color: var(--color-primary-text);
-  border-color: var(--color-primary);
-  background: color-mix(in srgb, var(--color-primary) 5%, transparent);
-}
-
-:host-context(.dark-theme) .add-row:hover {
-  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
-}
-
 .transaction-card {
   container: review-card / inline-size;
   display: flex;
@@ -114,8 +104,10 @@
   transition: background-color 0.2s, border-color 0.2s;
 }
 
-.transaction-card:hover {
-  background: var(--surface-hover);
+@media (hover: hover) {
+  .transaction-card:hover {
+    background: var(--surface-hover);
+  }
 }
 
 .transaction-card.selected {
@@ -235,9 +227,14 @@
   overflow-wrap: anywhere;
 }
 
-.inline-edit:hover,
 .inline-edit:focus-visible {
   border-block-end-color: currentColor;
+}
+
+@media (hover: hover) {
+  .inline-edit:hover {
+    border-block-end-color: currentColor;
+  }
 }
 
 .inline-input {
@@ -388,9 +385,11 @@
   }
 }
 
-.bulk-currency:hover,
-.keep-dates:hover {
-  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+@media (hover: hover) {
+  .bulk-currency:hover,
+  .keep-dates:hover {
+    background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+  }
 }
 
 .type-toggle {
@@ -598,9 +597,11 @@
   justify-content: center;
 }
 
-.extra-remove:hover,
-.extra-country:hover {
-  color: var(--text-primary);
+@media (hover: hover) {
+  .extra-remove:hover,
+  .extra-country:hover {
+    color: var(--text-primary);
+  }
 }
 
 .place-input {
@@ -672,20 +673,24 @@
   transition: all 0.15s ease;
 }
 
-.add-notes-btn:hover {
-  color: var(--color-primary-text);
-  border-color: var(--color-primary);
-  background: color-mix(in srgb, var(--color-primary) 5%, transparent);
-}
-
 .add-notes-btn mat-icon {
   font-size: var(--text-sm);
   width: 1em;
   height: 1em;
 }
 
-:host-context(.dark-theme) .add-notes-btn:hover {
-  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+@media (hover: hover) {
+  .add-row:hover,
+  .add-notes-btn:hover {
+    color: var(--color-primary-text);
+    border-color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 5%, transparent);
+  }
+
+  :host-context(.dark-theme) .add-row:hover,
+  :host-context(.dark-theme) .add-notes-btn:hover {
+    background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+  }
 }
 
 @mixin phone-card {

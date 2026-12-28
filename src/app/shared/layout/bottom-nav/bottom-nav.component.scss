@@ -63,8 +63,10 @@
   white-space: nowrap;
 }
 
-.nav-item:hover .icon-pill {
-  background-color: var(--surface-hover);
+@media (hover: hover) {
+  .nav-item:hover .icon-pill {
+    background-color: var(--surface-hover);
+  }
 }
 
 .nav-item.active {
@@ -102,6 +104,8 @@
   cursor: pointer;
 }
 
-.action-button:hover {
-  background: var(--color-primary-dark);
+@media (hover: hover) {
+  .action-button:hover {
+    background: var(--color-primary-dark);
+  }
 }

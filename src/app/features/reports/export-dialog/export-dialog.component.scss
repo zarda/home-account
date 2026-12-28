@@ -69,9 +69,11 @@
   transition: all 0.2s;
   width: 100%;
 
-  &:hover {
-    border-color: var(--color-accent-light);
-    background: var(--color-primary-light);
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--color-accent-light);
+      background: var(--color-primary-light);
+    }
   }
 }
 
@@ -114,9 +116,14 @@
   color: var(--text-muted);
 }
 
-.option-content:hover .option-description,
 .format-option.mat-mdc-radio-checked .option-description {
   color: var(--text-secondary);
+}
+
+@media (hover: hover) {
+  .option-content:hover .option-description {
+    color: var(--text-secondary);
+  }
 }
 
 .export-options {

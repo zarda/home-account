@@ -11,8 +11,10 @@
     transition: color 0.15s ease;
   }
 
-  .view-all-link:hover {
-    color: color-mix(in srgb, var(--color-accent) 75%, var(--text-primary));
+  @media (hover: hover) {
+    .view-all-link:hover {
+      color: color-mix(in srgb, var(--color-accent) 75%, var(--text-primary));
+    }
   }
 
   .view-all-icon {
