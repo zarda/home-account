@@ -411,7 +411,9 @@ describe('appFitText, before its registry has measured anything', () => {
   imports: [FitTextDirective],
   template: `
     <div class="box grouped">
-      <span class="line long" appFitText="lines">{{ long() }}</span>
+      @if (hasLong()) {
+        <span class="line long" appFitText="lines">{{ long() }}</span>
+      }
       <span class="line short" appFitText="lines">+€12.00</span>
     </div>
     <div class="box apart">
@@ -442,6 +444,7 @@ describe('appFitText, before its registry has measured anything', () => {
 })
 class FitTextGroupProbeComponent {
   readonly long = signal('+US$1,234,567.89');
+  readonly hasLong = signal(true);
 }
 
 describe('appFitText, lines that name one group under one parent', () => {
@@ -496,6 +499,19 @@ describe('appFitText, lines that name one group under one parent', () => {
     expect(px(line('grouped', 'long'))).toBe(16);
     expect(px(line('grouped', 'short'))).withContext('the short line, measured again with the line that changed').toBe(16);
     expect(line('grouped', 'short').style.fontSize).toBe('');
+  });
+
+  it('gives the lines that stay their size back when the group\'s longest line is destroyed', () => {
+    const short = line('grouped', 'short');
+    expect(px(short)).withContext('held down by the long line').toBeLessThan(16);
+
+    fixture.componentInstance.hasLong.set(false);
+    fixture.detectChanges();
+    registry.flush();
+
+    expect(line('grouped', 'long')).toBeNull();
+    expect(px(short)).toBe(16);
+    expect(short.style.fontSize).toBe('');
   });
 
   it('wraps every line of the group at the floor once its longest cannot fit there', async () => {

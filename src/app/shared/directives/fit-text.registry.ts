@@ -77,6 +77,12 @@ export class FitTextRegistry implements OnDestroy {
     this.markDirty(target);
   }
 
+  /**
+   * Forgets a target. The lines that stay in its group are queued for the
+   * next pass: a group reads at the size its longest line needs, so when that
+   * line is the one destroyed the others would otherwise keep a size nothing
+   * left in the box asks for.
+   */
   unregister(target: FitTextTarget): void {
     this.dirty.delete(target);
     const parent = this.parents.get(target);
@@ -85,6 +91,11 @@ export class FitTextRegistry implements OnDestroy {
     const siblings = this.byParent.get(parent);
     if (!siblings) return;
     siblings.delete(target);
+    if (target.group) {
+      for (const mate of siblings) {
+        if (mate.group === target.group) this.markDirty(mate);
+      }
+    }
     if (siblings.size === 0) {
       this.byParent.delete(parent);
       this.lastWidth.delete(parent);
