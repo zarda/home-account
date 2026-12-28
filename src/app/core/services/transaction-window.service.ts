@@ -111,6 +111,9 @@ export class TransactionWindowService {
   /**
    * Starts true: the page renders before the filter bar emits its initial
    * filter set (which triggers the first reset), and the spinner covers that gap.
+   * The newest reset, refresh or jump lowers it as it ends, landed or failed:
+   * one that overtakes the first reset is then the read the page waits on,
+   * and the reset it replaced lowers nothing.
    */
   readonly isInitialLoading = signal<boolean>(true);
   /** Which edge a scroll prefetch is currently loading (drives the edge spinners). */
@@ -323,6 +326,7 @@ export class TransactionWindowService {
     } catch {
       if (gen === this.generation) this.loadError.set('initial');
     } finally {
+      if (gen === this.generation) this.isInitialLoading.set(false);
       this.releaseLock(op);
     }
   }
@@ -382,6 +386,7 @@ export class TransactionWindowService {
     } catch {
       if (gen === this.generation) this.loadError.set('initial');
     } finally {
+      if (gen === this.generation) this.isInitialLoading.set(false);
       this.releaseLock(op);
     }
   }

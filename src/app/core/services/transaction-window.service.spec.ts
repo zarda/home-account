@@ -659,6 +659,72 @@ describe('TransactionWindowService', () => {
     });
   });
 
+  describe('the first-load state under a read that overtakes the first reset (#678)', () => {
+    /** The first reset, its page held: `land` lets it answer, after whatever overtook it. */
+    function firstResetHeld(): { first: Promise<void>; land: () => void } {
+      const realGetPage = mockFirestore.getPage.bind(mockFirestore);
+      let land!: () => void;
+      const gate = new Promise<void>(resolve => (land = resolve));
+      let pages = 0;
+      spyOn(mockFirestore, 'getPage').and.callFake(((path: string, options: never) =>
+        ++pages === 1 ? gate.then(() => realGetPage(path, options)) : realGetPage(path, options)) as never);
+      return { first: service.reset(), land };
+    }
+
+    for (const [name, overtake] of [
+      ['a jump', (target: Transaction) => service.jumpTo(target.date)],
+      ['a refresh', () => service.refresh()],
+    ] as [string, (target: Transaction) => Promise<void>][]) {
+      it(`is lowered by ${name} that lands while the first reset is still out`, async () => {
+        const seeded = seedTransactions(300);
+        const { first, land } = firstResetHeld();
+        expect(service.isInitialLoading()).withContext('before any read lands').toBeTrue();
+
+        await overtake(seeded[200]);
+
+        expect(service.window().length).withContext('rows the overtaking read drew').toBeGreaterThan(0);
+        expect(service.isInitialLoading()).withContext('once the overtaking read has landed').toBeFalse();
+
+        land();
+        await first;
+        expect(service.isInitialLoading()).withContext('after the superseded reset answered').toBeFalse();
+      });
+
+      it(`is lowered by ${name} that fails while the first reset is still out, so the error is drawn and no spinner`, async () => {
+        const seeded = seedTransactions(300);
+        const { first, land } = firstResetHeld();
+        (mockFirestore.getPage as jasmine.Spy).and.callFake(((_path: string, _options: never) =>
+          Promise.reject(Object.assign(new Error('index'), { code: 'failed-precondition' }))) as never);
+
+        await overtake(seeded[200]);
+
+        expect(service.loadError()).toBe('initial');
+        expect(service.isInitialLoading()).toBeFalse();
+        land();
+        await first.catch(() => undefined);
+      });
+    }
+
+    it('is left up by a jump that a newer reset replaced before it landed', async () => {
+      const seeded = seedTransactions(300);
+      const realGetPage = mockFirestore.getPage.bind(mockFirestore);
+      let land!: () => void;
+      const gate = new Promise<void>(resolve => (land = resolve));
+      spyOn(mockFirestore, 'getPage').and.callFake(((path: string, options: never) =>
+        gate.then(() => realGetPage(path, options))) as never);
+
+      const jump = service.jumpTo(seeded[200].date);
+      const newest = service.reset();
+      await Promise.resolve();
+      expect(service.isInitialLoading()).withContext('while the newest read is out').toBeTrue();
+
+      land();
+      await jump;
+      await newest;
+      expect(service.isInitialLoading()).toBeFalse();
+    });
+  });
+
   describe('isInLoadedRange', () => {
     it('classifies dates against the loaded range and reached edges', async () => {
       const seeded = seedTransactions(300);
