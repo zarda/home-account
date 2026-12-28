@@ -1235,10 +1235,10 @@ describe('OfflineQueueProcessorService', () => {
     ];
     const unread: readonly [string, string, () => ProcessingResult, unknown[]][] = [
       [
-        'marks the entry failed',
+        'hands the entry back pending, its try unspent,',
         'throws',
         () => { throw new Error('AI unavailable'); },
-        ['img_49', 'failed', jasmine.any(String)],
+        ['img_49', 'pending'],
       ],
       ['hands the entry back pending, its try unspent,', 'finds nothing', () => processingResult([]), ['img_49', 'pending']],
     ];
@@ -1491,7 +1491,7 @@ describe('OfflineQueueProcessorService', () => {
       });
 
       for (const [what, signedIn] of LEFT) {
-        it(`files no failure under the account signed in, and says nothing, when ${what} during a read that then throws`, async () => {
+        it(`hands the entry back pending, with no try spent, no failure filed and no notice, when ${what} during a read that then throws`, async () => {
           let land!: () => void;
           const held = new Promise<void>((resolve) => { land = resolve; });
           ai.processReceipt.and.returnValue(held.then(() => { throw new Error('AI unavailable'); }));
@@ -1506,22 +1506,28 @@ describe('OfflineQueueProcessorService', () => {
           expect(attempts.handle.failed).withContext('no failure record under whoever is signed in').not.toHaveBeenCalled();
           expect(attempts.handle.succeeded).not.toHaveBeenCalled();
           expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[])
-            .withContext('the mark a thrown read has always left')
-            .toEqual([['img_1', 'failed', 'AI unavailable']]);
+            .withContext('pending, which spends no try, and never the failed mark that spends one')
+            .toEqual([['img_1', 'pending']]);
+          expect(transactions.addTransaction).not.toHaveBeenCalled();
           expect(notifications.error).not.toHaveBeenCalled();
           expect(notifications.info).not.toHaveBeenCalled();
           expect(notifications.success).not.toHaveBeenCalled();
         });
       }
 
-      it('files the failure of a read that throws while its owner is still signed in', async () => {
+      it('files the failure of a read that throws while its owner is still signed in, and spends a try on it', async () => {
         const failure = new Error('AI unavailable');
         ai.processReceipt.and.rejectWith(failure);
 
         dispatchImage('img_1');
         await waitFor(() => queue.updateImageStatus.calls.any());
+        await new Promise((r) => setTimeout(r, 25));
 
         expect(attempts.handle.failed).toHaveBeenCalledOnceWith(failure);
+        expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[])
+          .withContext('the failed mark, which spends a try')
+          .toEqual([['img_1', 'failed', 'AI unavailable']]);
+        expect(notifications.error).toHaveBeenCalledTimes(1);
       });
     });
   });

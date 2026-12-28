@@ -111,11 +111,11 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * the entry held when it was peeked), to scan it again. It is raised only
    * when the `failed` mark landed, so never for an entry removed mid-read or
    * on a closed queue, and nothing is said for an entry that was never
-   * peeked or that is handed back as `pending`. Nor is it raised once the
-   * entry's owner is no longer the account signed in, as after a sign-out or
-   * a switch of account while the read was out: the entry is marked `failed`
-   * all the same, and the notice would tell whoever is on the page of a
-   * receipt that is not theirs.
+   * peeked or that is handed back as `pending`, as one is whose owner is no
+   * longer the account signed in once its try has thrown, after a sign-out or
+   * a switch of account while the read was out. An owner who leaves while
+   * the `failed` mark is written keeps the mark and is told nothing: the
+   * notice would tell whoever is on the page of a receipt that is not theirs.
    *
    * The owner is asked for at every step that would otherwise act for
    * whoever is signed in: when the entry is peeked, after the wait for the
@@ -132,9 +132,12 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * owner's next drain, where the rows that landed before the owner left are
    * found by their ids and skipped. An owner who leaves while the `completed`
    * mark is written keeps the mark and is told nothing. A read that throws
-   * after its owner left is still marked `failed`, as above, but its attempt
-   * is not settled either: a failure record is filed under the account signed
-   * in, which is no longer the receipt's.
+   * after its owner left is handed back the same way, as is anything else
+   * the try throws once the owner has gone: the `failed` mark spends one of
+   * the entry's `MAX_RETRY_COUNT` tries, and three sign-outs mid-read would
+   * retire a receipt nobody had seen fail. Its attempt is not settled
+   * either, since a failure record is filed under the account signed in,
+   * which is no longer the receipt's.
    */
   private async processQueuedImage(id: string): Promise<void> {
     let owner: string | undefined;
@@ -204,6 +207,10 @@ export class OfflineQueueProcessorService implements OnDestroy {
         throw error;
       }
     } catch (error) {
+      if (owner !== undefined && owner !== this.authService.userId()) {
+        await this.queue.updateImageStatus(id, 'pending');
+        return;
+      }
       await this.markNotImported(id, this.errorMessage(error), owner, triesBefore);
     }
   }
