@@ -1170,7 +1170,8 @@ write stream, so its client opens one write stream after another. The app
 itself never calls `enableNetwork` or `disableNetwork`. Smoke specs do, each
 only on clients it builds itself: `firestore.service.smoke.spec.ts`,
 `auth.service.smoke.spec.ts`, `household-plans.service.smoke.spec.ts`,
-`degraded-profile-lock.smoke.spec.ts`, and the offline clients of
+`degraded-profile-lock.smoke.spec.ts`, `failed-reads.smoke.spec.ts` (its
+cache-only *Refresh* case), and the offline clients of
 `goal-link.smoke.spec.ts` and `delete-undo.smoke.spec.ts` (*No connection,
 played on the emulators*, above).
 
@@ -1685,6 +1686,7 @@ close:
 | Another tab's Web Lock on a row whose delete waits; whether the iOS app's WebView offers Web Locks | a holder in the same page on the browser's real lock manager; the page's own lock read held and let go in the smoke; a start with no Web Locks in the spec; a real second tab in a driven journey (diagnostic-grade); the native WebView's Web Locks read by no run | `pending-delete-resume.spec.ts`, `delete-undo.smoke.spec.ts`, [e2e.md](e2e.md) journey 129, above |
 | A page closed inside the Undo window | the page's injector destroyed and its client deleted, the device's storage kept, and the next start a second client and a fresh injector over it; a real tab closed in the in-app browser (diagnostic-grade) and in Mobile Safari on the iPhone simulator; an app swiped away by no run | `delete-undo.smoke.spec.ts`, [e2e.md](e2e.md) journey 129 and D3, above |
 | A device with no connection | a second client over the cache an online one filled, on a port the browser refuses, its network off before its first read (`disableNetwork` alone lets a transaction through) | `goal-link.smoke.spec.ts`, `delete-undo.smoke.spec.ts`, above |
+| A server out of reach under a window that is online, and a listener that stops | the case's own client with its network off, so a reopened listener answers from the cache alone, over rows a listener of the case's keeps cached; the stop is a stand-in's `unavailable`, which the emulator cannot send; a server that accepts a connection and never answers, and the app's persistent cache, are not staged | `failed-reads.smoke.spec.ts`, `firestore.service.smoke.spec.ts`, [ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md) |
 | A preference saved with no connection | the single-key switch acting on the device before its save and put back after a failed one, with the write held open in the specs; no run saves offline | `accessibility-settings.component.spec.ts`, `keyboard-shortcut.service.spec.ts`, above |
 | The header's count while a delete waits; a refreshed page that fails beside it | the count read on the emulators through a filter change and a trimming scroll; the failing page over fakes | `delete-undo.smoke.spec.ts`, `transaction-window.service.spec.ts`, above |
 | The invite callable is outside the smoke run | its decisions over fakes in the functions tests; its writes reproduced by the smoke specs; the real callable in the emulator journeys | `npm --prefix functions test`, `household.service.smoke.spec.ts`, [e2e.md](e2e.md) journey 76, above |

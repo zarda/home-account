@@ -258,7 +258,7 @@ that stops unanswered, a refusal included, stands failed again
 (`stoppedFailed`). Each opening clears the flag, a period change's
 included, so the line never outlives the period it was of. The line is
 drawn with the totals, so it is absent while the period's own failed state
-stands in their place (ADR 0307). The period's own window read touches no figure
+stands in their place ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)). The period's own window read touches no figure
 when it fails and lowers the spinner whatever the code; a failure before
 its first answer is owned up to, as the next section says. The insight
 chips above the transactions list and Spending Patterns' window read take
@@ -408,7 +408,7 @@ sets `budgetsNotRead`, so the one request that follows is made with the
 budgets, or, after a failure, without them and under the note. It is a wait
 for a read to end, never for budgets to exist: a refused read, and an
 account with no budget, are summarised as before. The refresh button is not
-held by it. The goals' read is not waited for (ADR 0307). A cache hit that arrives while a generation is
+held by it. The goals' read is not waited for ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)). A cache hit that arrives while a generation is
 in flight lowers *Generating insights…*, which the superseded run no longer does.
 
 **The weekly recap** takes `budgetsNotRead` and `billsNotRead` and leaves
@@ -417,7 +417,7 @@ second to `recapBillsNotRead`, which is up through the bills' first read
 too, and the first to `recapBudgetsNotRead`, which is up through the
 budgets' first read unless a budget is held from another page: until then
 the recap would say that every budget is on track of budgets nobody had
-read ([weekly-recap.md](weekly-recap.md), ADR 0307).
+read ([weekly-recap.md](weekly-recap.md), [ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
 **The widget is told only what was read.** The publishing effect returns
 early while `widgetHeld()` is true: the bills read has not answered, or

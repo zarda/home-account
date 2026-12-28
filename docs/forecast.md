@@ -208,7 +208,7 @@ failed state in place of the whole tab
   the new horizon was pressed. A refusal of the reopened read opens nothing
   more, so a refusal that repeats, as under an account signing out, cannot
   loop; a failure of it draws the failed state with its *Retry*, focus
-  going to the *Retry* as after a horizon change that failed (ADR 0307).
+  going to the *Retry* as after a horizon change that failed ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 - **While a retried read is out,** focus stands on the heading of the page
   the forecast is drawn in, Reports' `h1.page-title`, found by
   `pageHeadingOf` at the press and taken without a scroll: the forecast

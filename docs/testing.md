@@ -1335,40 +1335,52 @@ is held at three tiers, and each has one file to add a new surface to.
 
 **The stand-in.** `failingListener()`, in
 `core/services/testing/failing-listener.ts`, answers what
-`FirestoreService.subscribeToCollection` would:
+`FirestoreService.subscribeToCollection` would, or, for a read a service
+holds, `subscribeToCollectionAnswers`:
 
 | Member | What it is |
 |---|---|
-| `stream` | the observable the spec hands to the service |
-| `emit(rows)` | delivers a later snapshot |
+| `stream` | the observable the spec hands to the service for `subscribeToCollection`: the rows alone |
+| `answers` | the same listener for `subscribeToCollectionAnswers`: each snapshot as a `HeldAnswer`, saying whether the server gave it |
+| `emit(rows)` | delivers a later snapshot, as the server's |
+| `tell(answer)` | delivers one as it is: from the cache (`fromCache(rows)`), or a repeat of the rows before it |
 | `fail(error)` | delivers an error inside `NgZone.run`, where AngularFire runs every callback |
 | `inAngularZone` | one entry per `fail`, whether it ran inside the zone: the positive control |
 
-Called with rows it emits them as it opens; called with none it opens
-silent, which is a read that has not answered. `emit` and `fail` throw
-until something has subscribed.
+Called with rows it emits them as it opens, as the server's; called with
+none it opens silent, which is a read that has not answered. `emit`, `tell`
+and `fail` throw until something has subscribed. Beside it,
+`answeredByServer(stream)` turns a plain stand-in, `of(rows)` for one,
+into what `subscribeToCollectionAnswers` answers, and `fromServer(rows)`
+and `fromCache(rows)` make one answer.
 
-**A read held through a late stop.** `expectHeldThroughALateStop()`, in
-`core/services/testing/held-read.ts`, drives one read a service holds in
-`StaleReadsService.hold` over two failing listeners
+**A read held through a late stop.** `expectHeldUntilTheServerAnswers()`,
+in `core/services/testing/held-read.ts`, drives one read a service holds
+in `StaleReadsService.hold` over two failing listeners
 ([page-states.md](page-states.md#stale),
-[ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
-It is handed the `subscribeToCollection` spy, the service's read, the
-first rows and newer ones, the owner and the read's words as the warning
-names them, and optionally the service's signal. It answers, fails the
-listener with `unavailable`, and expects that the subscriber heard neither
-an error nor a completion, the signal kept the very value it held, the
-stop was warned of once under the owner's name and marked, and nothing
+[ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md),
+[ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+It is handed the `subscribeToCollectionAnswers` spy, the service's read,
+the first rows and newer ones, the owner and the read's words as the
+warning names them, and optionally the service's signal. It answers, fails
+the listener with `unavailable`, and expects that the subscriber heard
+neither an error nor a completion, the signal kept the very value it held,
+the stop was warned of once under the owner's name and marked, and nothing
 reached `NgZone.onError`; then calls `refresh()` and expects a second
-listener, whose answer clears the mark. Each of the nine services that
-hold a read has a describe *a read held through a late stop* built on it.
-**A service that wraps a new live read adds one case there.** The hold
-itself, its refresh and the 15-second bound are
-`stale-reads.service.spec.ts`'s.
+listener. That listener gives the first rows again from the cache, which
+reach the page and leave the mark and the refresh standing; a repeat of
+them, which tells the page nothing; the newer rows from the server, which
+clear the mark; and a repeat of those. Each of the nine services that hold
+a read has a describe *a read held through a late stop* built on it. **A
+service that wraps a new live read adds one case there.** The hold itself,
+its refresh and the 15-second bound are `stale-reads.service.spec.ts`'s,
+and the household's four held reads are driven in
+`household.service.spec.ts`, over its own subjects.
 
 **The pages, over real services.** `src/app/failed-reads.spec.ts` mounts
 each page over its real service and `MockFirestoreService`, with
-`subscribeToCollection` spied and answered by path: a listener lined up
+`subscribeToCollection` and `subscribeToCollectionAnswers` both spied and
+answered by path from one queue: a listener lined up
 for a collection is the next one that collection is asked for, and a
 collection with none lined up answers an empty list. Two describes hold
 the two kinds of surface:
@@ -2804,7 +2816,7 @@ That flag turns `(forced-colors: active)` on in ChromeHeadless on macOS, and
 so does `--blink-settings=inForcedColors=true`; `--force-prefers-contrast`
 and `--enable-features=ForcedColors` turn nothing on. `test:ci` leaves these
 specs out with its second `--exclude`, and CI never runs them: the lane is
-local, like `test:ios`. Two files, twelve cases.
+local, like `test:ios`. Three files, fifteen cases.
 `focus-indicator.forced-colors.spec.ts` first reads that it *runs in forced
 colours*, so a run in a browser that renders none fails rather than passes,
 then that *a focused Material button keeps an outline*, every kind the app
@@ -2819,6 +2831,13 @@ against the surface painted under it (`paintedBackground`, every colour
 asserted opaque first): a pinned and an unpinned pin by face and font-set
 class, the chosen month chip's tick, the chosen period's tick, and the
 saved row's ring and glyph in the phone list and in the table ([ADR 0248](ADR/0248-chosen-pinned-and-saved-carry-a-tick-or-a-filled-glyph.md)).
+`shell-lines.forced-colors.spec.ts` reads its own *runs in forced colours*,
+then the shell's stale line and offline line: each box stands on the very
+colour painted under its host, the warning fill unpainted, and draws a
+solid edge of a pixel or more on all four sides in one opaque colour that
+is not that surface, with its words off it too; the stale line's *Refresh*
+keeps an outline on four sides. At rest each box reads an edge `0px` wide
+([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
 ### An option or a menu item in a state
 

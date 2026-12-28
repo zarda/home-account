@@ -496,7 +496,7 @@ element and its own line. `app-load-failed`, the transaction list's three
 failed rows and the household's notice draw it that way, in all three
 languages. The transactions page's totals are no alert, and say *Totals
 unavailable* and the reopen sentence as two parts with a dot between them
-that a screen reader is not given (ADR 0307).
+that a screen reader is not given ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
 **`.load-failed-landing`** is where a page's focus hand-off ends. It is on
 the button while there is one. In the native app on a gone client it is on
@@ -614,33 +614,60 @@ three card rows, and what its recap and the widget do meanwhile, are in
 
 A live read that fails **after** it answered keeps its rows, and the shell
 says so once
-([ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
+([ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)),
+until the server answers a reopened read
+([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
 **The hold.** A service wraps its live read in
 `StaleReadsService.hold(owner, read, open)`
-(`core/services/stale-reads.service.ts`):
+(`core/services/stale-reads.service.ts`). `open` answers a read of
+`HeldAnswer<T>`, each value with `fromServer`, whether the server gave it
+or the device's own copy did, and optionally `repeated`, for an answer
+whose rows are the ones before it and only their source changed. The
+subscriber is handed the values alone, and nothing for a repeat. The
+service imports nothing of Firestore:
 
 | The read | What `hold` does |
 |---|---|
 | stops before its first answer, any way | nothing: the error or completion passes through, and the page's failed state works as above |
+| answers, from the server or from the cache | hands the value on; from then on the read is held |
 | fails after an answer (`readFailed`) | warns once (`[<owner>] The <read> read stopped; the page keeps what it last showed:`), marks the read, ends nothing; the subscriber hears neither an error nor a completion |
+| answers from the server while marked | clears the mark, also when the answer is a repeat |
+| answers from the cache while marked | hands the value on and leaves the mark |
 | is refused, or ends `aborted`, after an answer | passes it on as an error; no mark |
 | is unsubscribed | closes whichever listener is open and clears its mark |
 
 `refresh()` opens every marked read again on the same subscription. A mark
-clears on its read's own first answer; a read that fails again keeps its
-mark and raises `refreshFailed`. A refresh that is not answered within
-`REFRESH_BOUND_MS`, 15 seconds, gives up: the listeners it opened are
-closed, the marks stay and `refreshFailed` rises, so the next press can
-try again.
+clears on its read's own first answer **from the server**; a read that
+fails again keeps its mark and raises `refreshFailed`. A refresh the
+server has not answered within `REFRESH_BOUND_MS`, 15 seconds, gives up,
+whatever the cache gave meanwhile: the listeners it opened are closed, the
+marks stay and `refreshFailed` rises, so the next press can try again. A
+server that looks reachable and never answers ends a refresh there, as
+failed.
+
+Nothing but a failure raises a mark. Offline every answer is the device's
+own copy, and that alone marks nothing.
+
+**The read that can say.** The held collection reads open
+`FirestoreService.subscribeToCollectionAnswers`, which listens with
+metadata changes. `fromServer` is the snapshot's `fromCache` turned round.
+A snapshot after the first in which no document was added, changed or
+removed is answered `repeated`, with the rows already given, so the move
+from the cache to the server, and a pending write's confirmation, clear a
+mark and re-run nothing on the page.
 
 Held: budgets, goals, categories, the recurring rules (and the occurrences
 and upcoming window piped from them), saved answers, saved searches,
-import history, insight snapshots, and `TransactionService`'s
+import history, insight snapshots, `TransactionService`'s
 `getTransactions` (so `getByDateRange`), `getTransactionsInRange`,
 `getPeriodCategoryTotals`, `getExpensesInRange`, `getRecentTransactions`
-and `getTransactionDatesForMonth`. Not held: the household's reads,
-feedback, the security log and row sharing.
+and `getTransactionDatesForMonth`, and the household's four: the
+memberships, the own member document, the household and its members
+([household.md](household.md#when-a-household-read-stops)). Not held:
+`getPeriodTotals`, `getTransactionsWithReceipts`, `getBudgetsByCategory`,
+`getRecentImportHistory`, the household's invite reads, feedback, the
+security log and row sharing.
 
 **The line.** `app-stale-line` (`shared/layout/stale-line`) stands straight
 after `app-offline-line` and before the routed page, in the page's column:
@@ -674,8 +701,9 @@ service that opens a new live read wraps it in `hold`, with the owner and
 the read's words its warning should carry.
 
 What the mark cannot see: a server that cannot be reached raises no error
-in the SDK, so only a real stop is marked; and a reopened listener's first
-snapshot, which clears the mark, may come from the cache.
+in the SDK, so only a real stop is marked. Once a read is marked, a server
+still out of reach keeps it marked: the reopened listener's answer from the
+cache is shown and clears nothing.
 
 ## Offline
 
@@ -958,16 +986,18 @@ after **Sync Now** or a reconnect, from `QueueSyncNoticeService`
 | File | Holds |
 |---|---|
 | `src/app/failed-reads.spec.ts` | every surface mounted over its real service and a listener that fails: the failed state, silence over a refusal and an abort, rows kept after an answer, Retry and focus, the heading each surface stands focus on while its retried read is out (`holdsFocusOnItsHeading`, for every surface, Reports, its comparison, Forecast and the dashboard's five), *Reload page* and the device's sentence when a retried read finds the client gone, a shared list's rows, a period or horizon change, Monthly's comparison with last year, and the dashboard's Retry buttons, its three cards, its recap and what it publishes to the widget |
-| `src/app/core/services/testing/failing-listener.ts` | `failingListener()`, the stand-in a spec hands to `subscribeToCollection`: it emits rows as it opens if given any, `emit` delivers a later snapshot and `fail` an error inside the Angular zone ([testing.md](testing.md#a-read-that-fails-at-its-listener)) |
+| `src/app/core/services/testing/failing-listener.ts` | `failingListener()`, the stand-in a spec hands to `subscribeToCollection` (`stream`) or `subscribeToCollectionAnswers` (`answers`): it emits rows as it opens if given any, `emit` delivers a later snapshot as the server's, `tell` one from the cache or a repeat, and `fail` an error inside the Angular zone ([testing.md](testing.md#a-read-that-fails-at-its-listener)) |
 | `src/app/shared/components/load-failed/load-failed.component.spec.ts` | the component: alert, description, output, labels, layout; *once the client has shut down*, the reload, the device's sentence, the landing, and focus handed from the button to the sentence on a device |
 | `transaction-list.component.spec.ts`, `transactions.component.spec.ts`, `household.component.spec.ts`, `insights-tab.component.spec.ts` | their own failed rows: the button that reloads, and focus when the client goes under it; the list's under *an edge row's Retry*, focus while a page is out |
 | `src/app/core/services/client-gone.service.spec.ts` | the flag, true for good, and the reload on the web and on a device |
-| `src/app/core/services/stale-reads.service.spec.ts` | the hold: what passes through, what is marked, the refresh, its bound |
-| the nine services' specs, *a read held through a late stop*, over `core/services/testing/held-read.ts` | each held read kept open through a late failure, warned of once, marked, and cleared by a refresh's answer |
-| `src/app/shared/layout/stale-line/stale-line.component.spec.ts`, `main-layout.component.spec.ts` (*the stale line*) | the line's words, button, busy cue, bound, silence offline, reload, focus and layout, and its place in the shell |
+| `src/app/core/services/stale-reads.service.spec.ts` | the hold: what passes through, what is marked, the refresh, its bound; *an answer says where it came from*: a cached value delivered and marking nothing, the mark kept over it and cleared by the server's, a repeat delivering nothing, and the bound over a server that never answers |
+| the nine services' specs, *a read held through a late stop*, over `core/services/testing/held-read.ts` | each held read kept open through a late failure, warned of once, marked, given again from the cache with the mark standing, and cleared by the server's answer |
+| `src/app/core/services/household.service.spec.ts`, *listeners* | each of the household's four reads held through a late failure with the view and the other listeners kept, a *Refresh* reopening it, and the mark dropped with its listener |
+| `src/app/shared/layout/stale-line/stale-line.component.spec.ts`, `main-layout.component.spec.ts` (*the stale line*) | the line's words, button, busy cue, bound, a refresh answered by the cache alone, silence offline, reload, focus and layout, and its place in the shell |
+| `src/app/shell-lines.forced-colors.spec.ts` (`npm run test:forced-colors`, local) | in forced colours the stale line and the offline line each stand on the page's colour with a solid edge on four sides, and *Refresh* is outlined |
 | the four services' specs, *a listener that stops* | `lastStopFailed` read inside the subscriber's own `complete` |
 | `src/app/core/services/firestore.service.spec.ts`, *clientGone* | both signs of a shutdown, a read ended at once on a client known gone, and `getPage` and `countDocuments` refusing there without setting the flag |
-| `src/app/failed-reads.smoke.spec.ts` | on the emulators, twelve cases: on a terminated client Budgets, Goals, the dashboard and `/transactions` show their failed state with *Reload page* and no *Retry*; a budgets listener failed after it answered keeps its rows under the shell's line and a *Refresh* brings a budget added since; Forecast and Monthly's comparison over a failed first read, then *Retry*; a read the rules refuse leaves the budgets page on its empty state; `/household`'s memberships read failed, on a client that shut down, on one that shut down under a household already drawn, and refused by the rules for an account the auth double says is signed in, each showing the notice under the general subtitle |
+| `src/app/failed-reads.smoke.spec.ts` | on the emulators, twenty-two cases, among them: on a terminated client Budgets, Goals, the dashboard and `/transactions` show their failed state with *Reload page* and no *Retry*; a budgets listener failed after it answered keeps its rows under the shell's line and a *Refresh* brings a budget added since; with the client's network off a *Refresh* answered by the cache alone keeps the line, which is empty beside the offline line, reads the failed sentence at the bound and leaves when the server answers; a memberships listener stopped after it answered keeps the household and the reader's focus under the line; Forecast and Monthly's comparison over a failed first read, then *Retry*; a read the rules refuse leaves the budgets page on its empty state; `/household`'s memberships read failed, on a client that shut down, on one that shut down under a household already drawn, and refused by the rules for an account the auth double says is signed in, each showing the notice under the general subtitle |
 | `src/app/page-states.smoke.spec.ts` | on the emulators, a new account: none yet on `/transactions` before a row and after its delete is past Undo; `/data`'s actions and Reports' *Export* held at zero and offered above it; a budget saved with the network disabled waits, closes with its notice and is stored once the network returns; offline, the shell's line holds `shell.offline` on `/budgets` and `shell.offlineNoSave` on `/household` |
 | `src/app/shared/components/empty-state/empty-state-titles.spec.ts` | sentence-case titles in en, a title in ja and tc, a terminal mark on every sentence in three languages |
 | `src/app/shared/layout/offline-line/offline-line.component.spec.ts`, `main-layout.component.spec.ts`, `app.smoke.spec.ts` | the offline line, its words by route, its place in the shell, and both lines' empty regions on every route the walk opens |

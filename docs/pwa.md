@@ -114,11 +114,18 @@ and the same column. Each line's box draws a 1px edge in
 each way so the box is the size it was. The fill alone reads 1.02:1 against
 the page in light and is not painted in forced colours, where a border
 still is; the edge holds 3:1 against the fill and against the page in all
-four palettes (ADR 0307). It speaks when a live read that had answered has
+four palettes ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)). It speaks when a live read that had answered has
 stopped, *Some of what's shown may be out of date.*, with **Refresh**. It
 reads `isOnline()` too and is **empty while offline**: the offline line
 already says what is shown may be out of date, and a refresh could not
-answer. It is back with the connection if the read is still stopped
+answer. It is back with the connection if the read is still stopped.
+
+Being offline raises no mark. Every answer a listener gives offline is the
+device's own copy, and only a read that failed is marked. Nor does the
+device's own copy clear one: a **Refresh** pressed while the server is out
+of reach is given the cached rows, keeps the line, and ends as *Couldn't
+refresh.* after fifteen seconds; the line leaves when the server answers
+([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md))
 ([page-states.md](page-states.md#stale),
 [ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
 
@@ -255,7 +262,11 @@ where it only handed receipts to the reader
   them while offline. The stale line offline:
   `stale-line.component.spec.ts`, *is empty while offline, where the
   offline line speaks, and back once online if the mark still stands* and
-  *stays empty when a mark arrives offline*. The pending save:
+  *stays empty when a mark arrives offline*; and over the real shell,
+  `failed-reads.smoke.spec.ts`, whose cache-only *Refresh* case sends the
+  window's `offline` event under a marked budgets read and reads the stale
+  line empty beside `shell.offline`, then back with the `online` event.
+  Both boxes in forced colours: `shell-lines.forced-colors.spec.ts`. The pending save:
   `pending-save.spec.ts`, the three forms' *a save that waits for a
   connection* describes, and `page-states.smoke.spec.ts`, which saves a
   budget with the SDK's network disabled. Journey 144 in

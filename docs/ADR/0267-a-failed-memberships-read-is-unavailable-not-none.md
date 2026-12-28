@@ -79,6 +79,12 @@ afresh.
 `household()` reads null and `members()` empty, their listeners closed. The received-invites listener is its own read and
 stays open. `lostAccess()` stays false.
 
+*Amended by
+[0307](0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
+this is what a refusal while signed in and an ending on a client that shut
+down still do. A failed read that follows an answer is held and never
+reaches the error path.*
+
 ### The page
 
 - **The notice wins.** `view` returns `unavailable` whenever
@@ -281,6 +287,11 @@ by a navigation of type `reload`. Not read: the native app's words.
   closed with it, where
   [0252](0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)
   keeps a list's rows after such a failure and marks them old.
+  *Closed by
+  [0307](0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
+  the memberships read and the household's three are held, so a failed
+  read that follows an answer keeps the household under the shell's stale
+  line. A refusal while signed in and a shutdown still draw the notice.*
 - **The received invites are still listened for** under the notice.
 - **A rules refusal of the index on an account still signed in reads as
   no household**, and the page draws its set-up. That is by decision, 0204's

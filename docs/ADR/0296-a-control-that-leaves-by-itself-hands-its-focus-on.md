@@ -419,6 +419,9 @@ household; and the set-up view.
   between them:** *Couldn't load transactions Close the app and open it
   again.* 0251 lists it, and it is not taken here. Focus now lands on that
   text when it stands in the place of a focused *Retry*.
+  *Closed by
+  [0307](0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
+  the first sentence carries the catalog's stop.*
 - **A *Retry* the reader presses still leaves focus on the page while its
   read is out,** on the pages that let go of the failed state as the read
   opens. That button leaves by a press and not by itself. The page hands

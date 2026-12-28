@@ -451,8 +451,8 @@ would say the account is in no such household; the member view follows
 once the connection brings it.
 
 **A memberships read that fails.** When the read of the account's index,
-`users/<uid>/households`, fails, or its listener ends in any way on a
-client that shut down, the page says *Your households couldn't be loaded.*
+`users/<uid>/households`, fails before it has answered, or its listener
+ends in any way on a client that shut down, the page says *Your households couldn't be loaded.*
 (`household.membershipsUnavailable`) with *Retry*, or *Reload page* on a
 gone client, and on a device the sentence that says to open the app
 again. It never offers the setup then, a setup the viewer had opened from
@@ -464,9 +464,9 @@ choice made from what the index last answered would open a setup, or ask
 for a household, behind the notice; the switcher is back once the read is
 heard. The line under the page's title is the general one for that long,
 *Share the transactions you choose with the people you live with*
-(`household.subtitle`), whether the read failed before any answer or
-after one: the member's line speaks of a household's members, and none
-is named while the switcher is away. A household's own read that fails
+(`household.subtitle`), whether the notice stands over a read that never
+answered or one that had: the member's line speaks of a household's
+members, and none is named while the switcher is away. A household's own read that fails
 keeps the member's line, the switcher still naming it
 ([ADR 0275](ADR/0275-the-household-page-has-one-subtitle-when-its-memberships-failed-to-load.md)).
 The address is kept: with nothing
@@ -485,6 +485,32 @@ account has gone, and an abort on a client that stands, are a sign-out
 under the listener and read as no household, as before; a sign-out does
 not show the notice
 ([ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
+
+### When a household read stops
+
+Four of the household's reads are held under the shell's stale mark, as a
+list's read is ([page-states.md](page-states.md#stale)): the account's
+memberships, its own member document, the household document and the
+household's members. A failed read that follows an answer, from any of the
+four, keeps the household on show and every other listener open. The shell
+says *Some of what's shown may be out of date.*, and its **Refresh** opens
+the stopped read again; the line leaves when the server answers it. The
+page draws no notice of its own for that, the switcher stays, and focus
+stays where the reader had it.
+
+What still reaches the page's own states: a failure before the first
+answer, a refusal at any time, and the abort a client that shut down ends
+its listeners with. So a memberships read refused while the account is
+signed in, and a shutdown, take a household that was on show off the page
+and draw the notice above, as before.
+
+The mark leaves with the listener it stood over: on *Retry*, on a move to
+another household, when the page is left, and on an account change. The
+unavailable notice never stands beside the stale line, since the error
+that draws it closes the listeners a mark would stand over. Offline the
+stale line is empty, so *Household changes need a connection.* stands
+alone. The lost-access notice can stand with it; the two say different
+things ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
 **Losing access.** A removal or a dissolve is reported only when the server
 confirms the account's own member document is gone, never from the cache,
@@ -1092,7 +1118,9 @@ rules' own comments count them:
   `notLoaded` offline when this device has never cached the household or
   the account's member document in it, `none`, `member`, or `unavailable`
   when the household could not be read, or while the read of the index
-  itself stands failed, which `membershipsFailed` tells apart),
+  itself stands failed, which `membershipsFailed` tells apart; a read that
+  fails after it answered changes no status, being held under the stale
+  mark),
   `household`, `ownMember`, `members` (the owner first, then by joining
   order), `isOwner`, `receivedInvites`, `sentInvites`, and per household
   `lostHouseholds` and `lostAccess`. Its writes are `create`, `accept`,
@@ -1608,16 +1636,20 @@ the first sign.
   too.
 - **The switcher's other names can be stale.** An entry's name is refreshed
   only when its household is opened.
-- **The household's live reads carry no stale mark.** The shell's line
-  for rows that stopped updating covers the reads the personal pages hold;
-  the household's reads have their own states and are not among them
-  ([ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
-- **A household on show is replaced by the notice when the memberships
-  read fails after it answered.** The household's own listeners are closed
-  with it, where a list keeps its rows after such a failure and the shell
-  marks them old. The smoke case fails the read by a stand-in before the
-  SDK; an `unavailable` the server itself sends was not driven
-  ([ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md)).
+- **The two invite reads carry no stale mark.** A failed invites read
+  reads as no invites. The household's other four reads are held
+  ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+- **A household on show is still replaced by the notice when its
+  memberships read is refused while the account is signed in,** or when
+  the client shuts down. A failed read that follows an answer no longer
+  does that. The smoke cases stop and refuse the read by a stand-in before
+  the SDK; an `unavailable` or a refusal the server itself sends was not
+  driven
+  ([ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md),
+  [ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+- **An own member read whose only answer was *nothing cached*, and which
+  then fails, is held:** the page waits under the stale line until a
+  *Refresh* is answered ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
   A refusal the rules send is, on another account's index
   ([ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
 - **A refusal of the account's own member document still reads as no

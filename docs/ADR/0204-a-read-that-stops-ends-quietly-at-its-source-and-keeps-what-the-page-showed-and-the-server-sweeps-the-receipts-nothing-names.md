@@ -673,6 +673,10 @@ database again; the top-level 4.16.0 sets the handler once.
 - **The pass-over is written at each read.** `listenerStopped`,
   `keepsWhatItShowed` and the four reads the run met each test a refusal or
   `aborted` in their own words; a read added later copies it or does not.
+  *Narrowed by
+  [0307](0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
+  the share controls' memberships read and the ledger's categories watch
+  ask `readFailed`.*
 - **Not driven under a shutdown in a browser:** saved searches, stored
   answers, the three form dialogs, `/household`, `/data`, `/settings` and
   `/ai`; a period other than This Month; a refusal instead of a shutdown; a
