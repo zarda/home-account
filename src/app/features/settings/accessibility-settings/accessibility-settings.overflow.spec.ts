@@ -82,7 +82,7 @@ describe('overflow guard: the font-size toggle', () => {
     const mockAccessibilityService = jasmine.createSpyObj(
       'AccessibilityService',
       ['setFontScale', 'setHighContrast', 'setReducedMotion'],
-      { fontScale: signal(1), highContrast: signal(false) }
+      { fontScale: signal(1), highContrast: signal(false), reducedMotionPreference: signal(false) }
     );
 
     const notifications = jasmine.createSpyObj('NotificationService', ['error']);

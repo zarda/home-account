@@ -35,6 +35,12 @@ export class AccessibilityService {
   readonly fontScale = this._fontScale.asReadonly();
   readonly highContrast = this._highContrast.asReadonly();
 
+  /**
+   * The account's own half of reduced motion, as last applied or picked: what
+   * the settings switch shows, since the system's half is not its to set.
+   */
+  readonly reducedMotionPreference = this._reducedMotionPref.asReadonly();
+
   /** Reduced motion is honored whether the account asked for it or the OS did. */
   readonly reducedMotion = computed(() => this._reducedMotionPref() || this._systemReducedMotion());
 

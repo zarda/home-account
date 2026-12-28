@@ -43,6 +43,10 @@ describe('AccessibilitySettingsComponent', () => {
   let quickAdd: jasmine.SpyObj<QuickAddService>;
   let fontScale: ReturnType<typeof signal<number>>;
   let highContrast: ReturnType<typeof signal<boolean>>;
+  /** The account's own half of reduced motion, as the stand-in service holds it. */
+  let reducedMotionPreference: ReturnType<typeof signal<boolean>>;
+  /** What the stand-in service resolves: the account's half or the system's. */
+  let reducedMotion: ReturnType<typeof signal<boolean>>;
   /** The words the template is rendered in: the keys themselves, unless a case reads a catalog. */
   let translate: Translator;
   let translation: TranslationStub;
@@ -54,6 +58,8 @@ describe('AccessibilitySettingsComponent', () => {
     currentUser = signal<User | null>(userWith({}));
     fontScale = signal(1);
     highContrast = signal(false);
+    reducedMotionPreference = signal(false);
+    reducedMotion = signal(false);
     translate = (key: string) => key;
     translation = createTranslationStub({ t: (key, params) => translate(key, params) });
 
@@ -65,7 +71,7 @@ describe('AccessibilitySettingsComponent', () => {
     mockAccessibilityService = jasmine.createSpyObj(
       'AccessibilityService',
       ['setFontScale', 'setHighContrast', 'setReducedMotion'],
-      { fontScale, highContrast }
+      { fontScale, highContrast, reducedMotionPreference, reducedMotion }
     );
 
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
@@ -124,12 +130,13 @@ describe('AccessibilitySettingsComponent', () => {
       expect(component.highContrast()).toBeTrue();
     });
 
-    it('reads reduced motion from the stored preference, not the resolved OR', () => {
-      currentUser.set(userWith({ reducedMotion: true }));
+    it("reads reduced motion from the service's own preference, not the resolved OR", () => {
+      reducedMotionPreference.set(true);
 
       expect(component.reducedMotion()).toBeTrue();
 
-      currentUser.set(userWith({ reducedMotion: false }));
+      reducedMotionPreference.set(false);
+      reducedMotion.set(true);
 
       expect(component.reducedMotion()).toBeFalse();
     });
@@ -546,6 +553,7 @@ describe('AccessibilitySettingsComponent', () => {
       for (const { name, labelId } of switches) {
         it(`leaves ${name} as picked when the refusal arrives ${moment}`, async () => {
           mockAccessibilityService.setHighContrast.and.callFake(on => highContrast.set(on));
+          mockAccessibilityService.setReducedMotion.and.callFake(on => reducedMotionPreference.set(on));
           const refuse = holdSave();
           const toggle = fixture.debugElement
             .queryAll(By.directive(MatSlideToggle))

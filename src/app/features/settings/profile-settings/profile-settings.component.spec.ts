@@ -9,8 +9,8 @@ import { of } from 'rxjs';
 import { ProfileSettingsComponent } from './profile-settings.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
-import { TranslationService } from '../../../core/services/translation.service';
-import { ThemeService } from '../../../core/services/theme.service';
+import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
+import { ThemePreference, ThemeService } from '../../../core/services/theme.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { GeminiService } from '../../../core/services/gemini.service';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -37,6 +37,10 @@ describe('ProfileSettingsComponent', () => {
   let mockSnackBar: jasmine.SpyObj<MatSnackBar>;
   let mockTranslationService: jasmine.SpyObj<TranslationService>;
   let mockThemeService: jasmine.SpyObj<ThemeService>;
+  /** The theme the stand-in service holds, moved by a pick and by the account's sync, as the real one's is. */
+  let serviceTheme: WritableSignal<ThemePreference>;
+  /** The language last asked of the stand-in service, moved by a pick and by the account's sync. */
+  let requestedLocale: WritableSignal<SupportedLocale>;
   let mockGeminiService: jasmine.SpyObj<GeminiService>;
   let mockAnnouncer: jasmine.SpyObj<AnnouncerService>;
   let mockTransactionService: jasmine.SpyObj<TransactionService>;
@@ -70,8 +74,10 @@ describe('ProfileSettingsComponent', () => {
     mockSnackBar = jasmine.createSpyObj('MatSnackBar', ['open']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']);
 
+    requestedLocale = signal<SupportedLocale>('en');
     mockTranslationService = jasmine.createSpyObj('TranslationService', ['setLocale', 't'], {
       currentLocale: signal('en'),
+      requestedLocale,
       translationsVersion: signal(0),
       languages: [
         { code: 'en', name: 'English', nativeName: 'English' },
@@ -79,12 +85,14 @@ describe('ProfileSettingsComponent', () => {
         { code: 'ja', name: 'Japanese', nativeName: '日本語' }
       ]
     });
-    mockTranslationService.setLocale.and.returnValue(Promise.resolve());
+    mockTranslationService.setLocale.and.callFake(async locale => requestedLocale.set(locale));
     mockTranslationService.t.and.callFake((key: string) => key);
 
+    serviceTheme = signal<ThemePreference>('light');
     mockThemeService = jasmine.createSpyObj('ThemeService', ['setTheme'], {
-      currentTheme: signal('light')
+      theme: serviceTheme
     });
+    mockThemeService.setTheme.and.callFake(theme => serviceTheme.set(theme));
 
     mockGeminiService = jasmine.createSpyObj('GeminiService', ['reinitialize', 'isAvailable']);
     mockGeminiService.isAvailable.and.returnValue(true);
@@ -191,16 +199,16 @@ describe('ProfileSettingsComponent', () => {
       expect(component.baseCurrency).toBe('USD');
     });
 
-    it('should load theme from user preferences', () => {
-      expect(component.theme).toBe('light');
+    it('shows the theme the service holds', () => {
+      expect(component.theme()).toBe('light');
     });
 
     it('should load dateFormat from user preferences', () => {
       expect(component.dateFormat).toBe('MM/DD/YYYY');
     });
 
-    it('should load language from user preferences', () => {
-      expect(component.language).toBe('en');
+    it('shows the language last asked of the service', () => {
+      expect(component.language()).toBe('en');
     });
 
     it('seeds the date format select from the shared preference', () => {
@@ -339,8 +347,7 @@ describe('ProfileSettingsComponent', () => {
     });
 
     it('should save theme preference on change', async () => {
-      component.theme = 'dark';
-      await component.onThemeChange();
+      await component.onThemeChange('dark');
 
       expect(mockAuthService.updateUserPreferences).toHaveBeenCalled();
     });
@@ -353,8 +360,7 @@ describe('ProfileSettingsComponent', () => {
     });
 
     it('should save language preference and update locale on change', async () => {
-      component.language = 'tc';
-      await component.onLanguageChange();
+      await component.onLanguageChange(selected('tc'));
 
       expect(mockTranslationService.setLocale).toHaveBeenCalledWith('tc');
       expect(mockAuthService.updateUserPreferences).toHaveBeenCalled();
@@ -425,15 +431,13 @@ describe('ProfileSettingsComponent', () => {
     });
 
     it('names Theme', async () => {
-      component.theme = 'dark';
-      await component.onThemeChange();
+      await component.onThemeChange('dark');
 
       expect(notifications.error).toHaveBeenCalledOnceWith(saveFailed('Theme'));
     });
 
     it('names Language', async () => {
-      component.language = 'tc';
-      await component.onLanguageChange();
+      await component.onLanguageChange(selected('tc'));
 
       expect(notifications.error).toHaveBeenCalledOnceWith(saveFailed('Language'));
     });
@@ -531,7 +535,7 @@ describe('ProfileSettingsComponent', () => {
           .find(candidate => candidate.nativeElement.classList.contains('theme-toggle'))!;
         expect(group.injector.get(MatButtonToggleGroup).value).toBe('dark');
         expect((dark.componentInstance as MatButtonToggle).checked).toBeTrue();
-        expect(component.theme).toBe('dark');
+        expect(component.theme()).toBe('dark');
       });
 
       it(`leaves Language as picked when the refusal arrives ${moment}`, async () => {
@@ -543,7 +547,7 @@ describe('ProfileSettingsComponent', () => {
         await settle();
 
         expect(select('settings.language').value).toBe('tc');
-        expect(component.language).toBe('tc');
+        expect(component.language()).toBe('tc');
       });
     }
 
