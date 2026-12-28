@@ -4,6 +4,7 @@ import { CloudLLMProviderService } from '../cloud-llm-provider.service';
 import { NlSearchService } from '../nl-search.service';
 import { OpenAIService } from '../openai.service';
 import { ProviderKeyService } from '../provider-key.service';
+import { consoleLines, quietConsole } from './console-quiet';
 import { EmulatorPage, bringEmulatorPageOnline, keepRatesCached, leaveEmulatorPage, waitOnPage } from './emulator-page';
 import { keepTheThemeWhereFound } from './painted-contrast';
 import { stripProviderKeys } from './provider-keys';
@@ -108,6 +109,61 @@ describe('the provider stand-in (emulator smoke test)', () => {
         'The provider stand-in has no answer for the prompt "translateNote"'
       );
       expect(standIn.sentFor('translateNote').length).withContext('the prompt, recorded all the same').toBe(1);
+    },
+    60000
+  );
+
+  it(
+    'lists in unanswered the prompt a default answered over: a category suggestion nothing was staged for answers the fallback category, and a staged one leaves the list alone',
+    async () => {
+      const errors = quietConsole('error', ['[OpenAI]']);
+      const { providers, standIn } = provideProviderStandIn({
+        searchQuery: { kind: 'filter', filters: { searchQuery: 'coffee' } }
+      });
+      page = await bringEmulatorPageOnline('stand-in-unanswered', providers);
+      await storeStandInKey(page.firestore, page.uid);
+      expect(await TestBed.inject(AIStrategyService).cloudProvidersReady()).withContext('the bring-up, online').toBeTrue();
+      const facade = TestBed.inject(CloudLLMProviderService);
+
+      await TestBed.inject(NlSearchService).search('coffee');
+      expect(standIn.sentFor('searchQuery').length).withContext('search prompts sent').toBe(1);
+      expect(standIn.unanswered).withContext('unanswered prompts after a staged one').toEqual([]);
+
+      expect(await facade.suggestCategory('Coffee', []))
+        .withContext('the suggestion, with no answer staged: the default, and no rejection')
+        .toBe('other_expense');
+      expect(standIn.unanswered).withContext('unanswered prompts after the suggestion').toEqual(['categorySuggestion']);
+      expect(consoleLines(errors, '[OpenAI]').length).withContext("the base's own line for the swallowed rejection").toBe(1);
+    },
+    60000
+  );
+
+  it(
+    'rejects a scan whose signal was aborted while its answer was held back, the answer never handed to the app',
+    async () => {
+      const errors = quietConsole('error', ['[OpenAI]']);
+      let release: (read: object) => void = () => undefined;
+      const held = new Promise<object>(resolve => (release = resolve));
+      const { providers, standIn } = provideProviderStandIn({ receiptParse: () => held });
+      page = await bringEmulatorPageOnline('stand-in-abort', providers);
+      await storeStandInKey(page.firestore, page.uid);
+      expect(await TestBed.inject(AIStrategyService).cloudProvidersReady()).withContext('the bring-up, online').toBeTrue();
+      const abort = new AbortController();
+
+      let outcome: 'answered' | Error | undefined;
+      const scan = TestBed.inject(CloudLLMProviderService)
+        .parseReceipt('data:image/jpeg;base64,/9j/2Q==', { signal: abort.signal })
+        .then(
+          () => (outcome = 'answered'),
+          (error: Error) => (outcome = error)
+        );
+      await waitOnPage('the receipt prompt sent', () => standIn.sentFor('receiptParse').length === 1);
+      abort.abort();
+      release(RECEIPT);
+      await scan;
+
+      expect((outcome as Error | undefined)?.name).withContext('what the scan ended with').toBe('AbortError');
+      expect(consoleLines(errors, '[OpenAI]').length).withContext("the base's own line for the aborted scan").toBe(1);
     },
     60000
   );

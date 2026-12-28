@@ -34,6 +34,15 @@ export type StandInAnswer =
 export class ProviderStandIn {
   /** Each prompt sent, in the order the app sent them. */
   readonly sent: SentPrompt[] = [];
+  /**
+   * The id of each prompt sent that the case had staged no answer for, in
+   * the order they were sent. The category suggestion, the batch
+   * categorization, the tag suggestion and the CSV mapping answer a default
+   * when the provider rejects (`runOrDefault` in the shared base), so the
+   * rejection below never reaches a case about one of them: such a case
+   * expects this list empty.
+   */
+  readonly unanswered: PromptId[] = [];
   private readonly answers = new Map<PromptId, StandInAnswer>();
 
   /** Sets what `promptId` is answered with from here on. */
@@ -49,13 +58,15 @@ export class ProviderStandIn {
 
   /**
    * Records the prompt and answers it. A prompt the case gave no answer for
-   * rejects by name, so a page that asks for more than the case staged says
-   * what it asked for.
+   * is recorded in `unanswered` and rejects by name, so a page that asks for
+   * more than the case staged says what it asked for wherever the app lets
+   * the rejection through, and `unanswered` says it where the app does not.
    */
   async respond(sent: SentPrompt): Promise<ProviderResponse> {
     this.sent.push(sent);
     const staged = this.answers.get(sent.promptId);
     if (staged === undefined) {
+      this.unanswered.push(sent.promptId);
       throw new Error(`The provider stand-in has no answer for the prompt "${sent.promptId}"`);
     }
     const answer = typeof staged === 'function' ? await staged(sent) : staged;
@@ -72,7 +83,11 @@ const STAND_IN = new InjectionToken<ProviderStandIn>('the provider stand-in');
  * account stores and tears it down without one, the shared base renders each
  * prompt and reads each answer, and the strategy picks it as the one
  * provider that came up. The vendor's SDK is never loaded: the client is an
- * object whose one call throws, and neither send reaches it.
+ * object whose one call throws, and neither send reaches it. The vision
+ * send, the one the app hands a signal, reads it before it asks and again
+ * once the answer is in, as a vendor's client does, so an answer a case
+ * held back past the abort is never handed to the app; the text send is
+ * given no signal by the shared base.
  */
 @Injectable()
 class StandInOpenAIService extends OpenAIService {
@@ -94,7 +109,7 @@ class StandInOpenAIService extends OpenAIService {
     return this.standIn.respond({ promptId, rendered, images: [] });
   }
 
-  protected override sendVision(
+  protected override async sendVision(
     promptId: PromptId,
     rendered: RenderedPrompt,
     imagesBase64: string[],
@@ -102,7 +117,9 @@ class StandInOpenAIService extends OpenAIService {
   ): Promise<ProviderResponse> {
     this.assertVisionTransport();
     options?.signal?.throwIfAborted();
-    return this.standIn.respond({ promptId, rendered, images: imagesBase64 });
+    const answered = await this.standIn.respond({ promptId, rendered, images: imagesBase64 });
+    options?.signal?.throwIfAborted();
+    return answered;
   }
 }
 
