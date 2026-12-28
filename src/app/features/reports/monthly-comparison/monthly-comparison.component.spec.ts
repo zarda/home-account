@@ -1323,16 +1323,22 @@ describe('MonthlyComparisonComponent, Monthly Details with its change rounded as
    * for `localeNumber`, which prints the change as the division left it,
    * *11.11111111111111%*, in a table that needs 973px in a Mac's face and
    * 1070px on the runner, and says nothing about the app's (#671). Each case
-   * here finds what the table needs in its face, starting from the 500px
-   * container the table's own least width asks for, and reads the table on
-   * either side of that width, so no width is written here that one face
-   * meets and a wider one misses.
+   * here holds the width in two readings: the table's computed least width
+   * is 500px, and what it needs in a 500px container is under 680px. It
+   * needs 600px in Verdana and 537px in Arial; DejaVu Sans, the runner's
+   * face, has Verdana's figures and letters a little wider, and the padding
+   * between cells does not grow with a face, so a tenth more, 660px, is the
+   * most it can ask and 680px leaves it room while failing a column added
+   * or a change printed long. The two later widths, one past what the table
+   * needs and 8px short of it, hold no width: they are found from the
+   * measurement and test only that the scroll region is given and taken
+   * away as the table fits, in whatever face.
    */
   const FACES = ['Verdana', 'Arial', "'DejaVu Sans'"] as const;
   const HOST_PX = 640;
 
   for (const face of FACES) {
-    it(`prints the change to one decimal, needs more than its 500px container and far less than the echoed table did, is a scroll region there and none in a container as wide as it needs, in ${face}`, async () => {
+    it(`prints the change to one decimal, keeps its 500px least width and needs under 680px, is a scroll region where it does not fit and none in a container as wide as it needs, in ${face}`, async () => {
       if (!faceInstalled(face)) pending(`${face} is not installed on this machine`);
       const pinned = `${face}, sans-serif`;
       await TestBed.configureTestingModule({
@@ -1389,10 +1395,11 @@ describe('MonthlyComparisonComponent, Monthly Details with its change rounded as
           expect(getComputedStyle(cell).fontFamily).withContext(`the face pinned on ${cell.tagName} ${cell.textContent?.trim()}`).toBe(pinned.replace(/'/g, '"'));
         }
 
+        expect(getComputedStyle(table).minWidth).withContext("the table's least width").toBe('500px');
         await containerOf(500);
         const needed = scroller.scrollWidth;
         expect(needed).withContext('the table needs more than its least width, 500px').toBeGreaterThan(500);
-        expect(needed).withContext('and far less than the 973px the echoed change took').toBeLessThan(800);
+        expect(needed).withContext('and little more than the 600px it takes in Verdana, far from the 973px the echoed change took').toBeLessThan(680);
         expect(given()).withContext('at 500px the table scrolls sideways, a region the keyboard reaches').toEqual(['0', 'region', 'monthly-details-title']);
 
         await containerOf(needed + 1);
