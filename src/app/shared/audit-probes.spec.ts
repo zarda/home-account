@@ -4,6 +4,8 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 
+import p1Source from '../../../docs/ui-audit/tools/probes/p1-overflow.js' with { loader: 'text' };
+import p2Source from '../../../docs/ui-audit/tools/probes/p2-clipped.js' with { loader: 'text' };
 import p3Source from '../../../docs/ui-audit/tools/probes/p3-targets.js' with { loader: 'text' };
 import p4Source from '../../../docs/ui-audit/tools/probes/p4-overlap.js' with { loader: 'text' };
 
@@ -214,6 +216,127 @@ class ChipHost {
   `,
 })
 class RowHost {}
+
+/**
+ * A phone row's shape, by its classes alone: a row that clips, the drawer
+ * of swipe actions standing 144px past its edge until a swipe brings it in,
+ * and the surface with the row's own words. With `wide`, the surface holds
+ * a line that does not fit the row.
+ */
+@Component({
+  template: `
+    <div class="probe-stage">
+      <div class="transaction-row" id="probe-swipe-row">
+        <div class="row-swipe-actions">
+          <button class="swipe-action" type="button" tabindex="-1" aria-hidden="true"><span>Edit</span></button>
+          <button class="swipe-action" type="button" tabindex="-1" aria-hidden="true"><span>Delete</span></button>
+        </div>
+        <div class="row-surface">
+          <span class="row-amount" id="probe-swipe-amount">$12.00</span>
+          @if (wide()) {
+            <span class="row-long" id="probe-swipe-long">Airport transfer and return</span>
+          }
+        </div>
+      </div>
+    </div>
+  `,
+  styles: `${FIXTURE_STYLES}
+    #probe-swipe-row {
+      position: relative;
+      flex: none;
+      box-sizing: border-box;
+      width: 300px;
+      height: 60px;
+      padding: 8px;
+      overflow: hidden;
+      overflow: clip;
+      font: 14px/20px Verdana, sans-serif;
+    }
+    #probe-swipe-row .row-swipe-actions {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: 0;
+      display: flex;
+      width: 144px;
+      transform: translateX(144px);
+    }
+    #probe-swipe-row .swipe-action {
+      width: 72px;
+    }
+    #probe-swipe-row .row-surface {
+      display: flex;
+      gap: 8px;
+    }
+    #probe-swipe-long {
+      flex: none;
+      width: 400px;
+      white-space: nowrap;
+      text-align: end;
+    }
+  `,
+})
+class SwipeHost {
+  readonly wide = signal(false);
+}
+
+describe('the audit probes P1 and P2 over a row with its swipe actions put away', () => {
+  let fixture: ComponentFixture<SwipeHost>;
+
+  const ofRow = (rows: ProbeRow[]): ProbeRow[] => rows.filter(row => row.selector.startsWith('#probe-swipe'));
+
+  beforeEach(() => {
+    fixture = TestBed.createComponent(SwipeHost);
+    fixture.detectChanges();
+  });
+
+  it('the stand-in row holds 144px more than it shows, which is its drawer', () => {
+    const row = document.getElementById('probe-swipe-row')!;
+    expect(row.scrollWidth - row.clientWidth).toBe(144);
+  });
+
+  it('P1 reads no overflow in a row whose drawer alone stands past its clip, and counts the drawer left out', () => {
+    const rows = run(p1Source);
+    expect(ofRow(rows).map(row => readingOf(row)['kind'])).toEqual([]);
+    expect(readingOf(rowFor(rows, '(summary)'))['drawersLeftOut']).toBe(1);
+  });
+
+  it('P1 puts the drawer back as it found it', () => {
+    const drawer = document.querySelector<HTMLElement>('#probe-swipe-row .row-swipe-actions')!;
+    run(p1Source);
+    expect(drawer.hasAttribute('style')).withContext('no style attribute is left behind').toBeFalse();
+    expect(getComputedStyle(drawer).display).toBe('flex');
+    drawer.style.display = 'grid';
+    run(p1Source);
+    expect(drawer.style.display).withContext('an inline value the page set is given back').toBe('grid');
+  });
+
+  it('P1 still reads a row that holds more than it shows beside its drawer', () => {
+    fixture.componentInstance.wide.set(true);
+    fixture.detectChanges();
+    const found = ofRow(run(p1Source));
+    expect(found.map(row => `${row.selector} ${String(readingOf(row)['kind'])}`))
+      .toEqual(['#probe-swipe-amount unscrollable-overflow']);
+    expect(found[0]?.verdict).toBe('fail');
+  });
+
+  it('P2 reads no clipped text in a row whose drawer alone stands past its clip, and counts the drawer left out', () => {
+    const rows = run(p2Source);
+    expect(ofRow(rows).map(row => row.selector)).toEqual([]);
+    expect(readingOf(rowFor(rows, '(summary)'))['drawersLeftOut']).toBe(1);
+  });
+
+  it('P2 still reads the row’s own words where they are cut, and not the drawer’s', () => {
+    fixture.componentInstance.wide.set(true);
+    fixture.detectChanges();
+    const found = ofRow(run(p2Source));
+    expect(found.map(row => row.selector)).toEqual(['#probe-swipe-row']);
+    expect(readingOf(found[0])['kind']).toBe('clipped-x');
+    expect(readingOf(found[0])['text']).withContext('the words lost, the drawer’s Edit and Delete not among them')
+      .toBe('Airport transfer and return');
+    expect(found[0]?.verdict).toBe('fail');
+  });
+});
 
 describe('the audit probes P3 and P4 over an ::after', () => {
   describe('on plain buttons', () => {
