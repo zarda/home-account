@@ -683,6 +683,48 @@ describe('ImportHistoryComponent transaction shortcut', () => {
     });
   }
 
+  const countedNames = {
+    en: '3 images (first.jpg and others)',
+    ja: '画像3枚（first.jpg ほか）',
+    tc: '3 張圖片（first.jpg 等）',
+  } as const;
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`heads a record made from several images by its count, in the catalog's words, and names its buttons by the same, in ${locale}`, () => {
+      const t = catalogTranslator(locale, { strict: true });
+      const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+      translation.t.and.callFake(catalogTranslator(locale));
+      const at = (millis: number) => ({ toDate: () => new Date(millis) }) as Timestamp;
+      render([{
+        ...baseRecord, id: 'import1', source: 'image', fileType: 'receipt_image',
+        fileName: 'first.jpg', imageCount: 3, importedAt: at(Date.UTC(2024, 0, 1)), transactionIds: ['tx-1'],
+      }]);
+
+      const name = t('import.imagesRecordName', { count: 3, name: 'first.jpg' });
+      expect(name).withContext('pinned').toBe(countedNames[locale]);
+      const card = fixture.nativeElement.querySelector('mat-card.history-item') as HTMLElement;
+      expect(card.querySelector('h2')?.textContent?.trim()).toBe(name);
+      const buttons = Array.from(card.querySelectorAll<HTMLButtonElement>('mat-card-actions button'));
+      expect(buttons.map(accessibleName)).toEqual([
+        t('import.viewTransactionFrom', { name, date: '2024-01-01 00:00' }),
+        t('import.deleteFromHistory', { name, date: '2024-01-01 00:00' }),
+      ]);
+    });
+  }
+
+  it('heads a record stored before the count was kept by the name it was stored under, in every language', () => {
+    const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+    translation.t.and.callFake(catalogTranslator('ja'));
+    render([
+      { ...baseRecord, id: 'import1', fileName: '3 images' },
+      { ...baseRecord, id: 'import2', fileName: '2 images (a.png, ...)' },
+      { ...baseRecord, id: 'import3', fileName: 'one.jpg', imageCount: 1 },
+    ]);
+
+    const heads = Array.from(fixture.nativeElement.querySelectorAll('mat-card.history-item h2') as NodeListOf<HTMLElement>)
+      .map(h => h.textContent?.trim());
+    expect(heads).toEqual(['3 images', '2 images (a.png, ...)', 'one.jpg']);
+  });
+
   /**
    * A record that created several transactions opens them from a menu, and
    * its trigger shows how many. Two receipts that each made two transactions

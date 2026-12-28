@@ -290,6 +290,23 @@ describe('ImportHistoryService', () => {
       expect(record['transactionCount']).toBe(0);
       expect(record['successCount']).toBe(0);
       expect(record['duplicatesSkipped']).toBe(0);
+      expect('imageCount' in record).withContext('one file is named by its name alone').toBeFalse();
+    });
+
+    it("keeps the count of a record made from several images beside the first file's name, for the catalog to word", async () => {
+      await service.createPendingImport('first.jpg', 2048, 'image', 'receipt_image', undefined, 3);
+
+      const [, data] = mockFirestoreService.addDocument.calls.mostRecent().args;
+      const record = data as Record<string, unknown>;
+      expect(record['fileName']).toBe('first.jpg');
+      expect(record['imageCount']).toBe(3);
+    });
+
+    it('keeps no count of one image', async () => {
+      await service.createPendingImport('only.jpg', 2048, 'image', 'receipt_image', undefined, 1);
+
+      const [, data] = mockFirestoreService.addDocument.calls.mostRecent().args;
+      expect('imageCount' in (data as Record<string, unknown>)).toBeFalse();
     });
   });
 

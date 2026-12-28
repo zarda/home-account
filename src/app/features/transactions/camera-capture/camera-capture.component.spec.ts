@@ -410,6 +410,28 @@ describe('CameraCaptureComponent', () => {
       expect(strategyService.processMultipleImages).toHaveBeenCalled();
     });
 
+    it('hands over a result of several photos named by the first and counted, in no language of its own', async () => {
+      const component = build().componentInstance;
+      withImages(component, 2);
+
+      await component.processImage();
+
+      const state = router.navigate.calls.mostRecent().args[1]?.state as { importResult: ImportResult };
+      expect(state.importResult.fileName).toBe('f0.jpg');
+      expect(state.importResult.imageCount).toBe(2);
+    });
+
+    it('counts no photos on a result of one', async () => {
+      const component = build().componentInstance;
+      withImages(component, 1);
+
+      await component.processImage();
+
+      const state = router.navigate.calls.mostRecent().args[1]?.state as { importResult: ImportResult };
+      expect(state.importResult.fileName).toBe('f0.jpg');
+      expect(state.importResult.imageCount).toBeUndefined();
+    });
+
     it('falls back for multiple images when strategy throws', async () => {
       strategyService.processMultipleImages.and.rejectWith(new Error('boom'));
       const component = build().componentInstance;

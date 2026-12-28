@@ -464,6 +464,21 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
   }
 
   /**
+   * What a record is called, on its heading and in its buttons' names. One
+   * made from several images since the count was kept reads the count and
+   * its first image's name in the catalog's words, in the reader's language.
+   * Every other record reads the name it was stored under, which for a
+   * record of several images stored before then is an English sentence the
+   * writer composed: no count can be read back out of it with certainty, so
+   * it is left as stored.
+   */
+  recordName(item: ImportHistory): string {
+    return item.imageCount !== undefined && item.imageCount > 1
+      ? this.t('import.imagesRecordName', { count: item.imageCount, name: item.fileName })
+      : item.fileName;
+  }
+
+  /**
    * A record's day and time as one string, for the names of its buttons:
    * the day as the header writes it (the account's Date format) and the time
    * in the active language, after one space, so a button names the record by

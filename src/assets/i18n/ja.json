@@ -1406,6 +1406,7 @@
     "historyCleared": "インポート履歴をすべて削除しました",
     "clearHistoryFailed": "インポート履歴の全削除に失敗しました",
     "viewTransaction": "取引を表示",
+    "imagesRecordName": "画像{{count}}枚（{{name}} ほか）",
     "viewTransactionFrom": "「{{name}}」（{{date}}）の取引を表示",
     "viewTransactions": "{{count}}件の取引を表示",
     "viewTransactionsFrom": "「{{name}}」（{{date}}）の{{count}}件の取引を表示",

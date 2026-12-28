@@ -1405,7 +1405,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    * just the first; the camera flow reports what the capture handed over.
    */
   private batchDescriptor(): {
-    source: ImportSource; fileType: ImportFileType; fileName: string; fileSize: number;
+    source: ImportSource; fileType: ImportFileType; fileName: string; fileSize: number; imageCount?: number;
   } {
     const fromCamera = this.fromCamera && this.cameraImportResult;
     const fileName = fromCamera
@@ -1420,9 +1420,11 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       null as { source: ImportSource; fileType: ImportFileType; rows: number } | null
     );
 
+    const imageCount = fromCamera ? this.cameraImportResult!.imageCount : undefined;
+
     return dominant
-      ? { source: dominant.source, fileType: dominant.fileType, fileName, fileSize }
-      : { source: 'csv', fileType: 'generic_csv', fileName, fileSize };
+      ? { source: dominant.source, fileType: dominant.fileType, fileName, fileSize, imageCount }
+      : { source: 'csv', fileType: 'generic_csv', fileName, fileSize, imageCount };
   }
 
   /**
@@ -1464,7 +1466,8 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
         batch.source,
         batch.fileType,
         this.sourceImageFiles(),
-        provenance
+        provenance,
+        batch.imageCount
       );
       this.reachRecord();
 

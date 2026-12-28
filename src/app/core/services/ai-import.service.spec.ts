@@ -741,6 +741,18 @@ describe('AIImportService', () => {
         currency: 'JPY', imageIndex: 0, confidence: 0.9, receiptId: 1 },
     ];
 
+    it('names a result of several images by the first file and counts them, in no language of its own', async () => {
+      cloudLLMProvider.extractTransactionsFromMultipleImages.and.resolveTo(oneItem());
+
+      const several = await service.importFromMultipleImages([makeFile('a.png', 'image/png'), makeFile('b.png', 'image/png')]);
+      const one = await service.importFromMultipleImages([makeFile('a.png', 'image/png')]);
+
+      expect(several.fileName).toBe('a.png');
+      expect(several.imageCount).toBe(2);
+      expect(one.fileName).toBe('a.png');
+      expect(one.imageCount).withContext('one image').toBeUndefined();
+    });
+
     it('uses a remembered category without asking the model', async () => {
       categoryMemory.lookup.and.returnValue('food_coffee');
       cloudLLMProvider.extractTransactionsFromMultipleImages.and.resolveTo(oneItem());
@@ -3191,7 +3203,16 @@ describe('AIImportService', () => {
       });
       expect(importHistoryService.createPendingImport).toHaveBeenCalledWith(
         'r.png', 10, 'image', 'receipt_image',
-        { door: 'camera', engine: 'cloud', provider: 'gemini', durationMs: 3100 }
+        { door: 'camera', engine: 'cloud', provider: 'gemini', durationMs: 3100 },
+        undefined
+      );
+    });
+
+    it('hands the count of a batch of several images to the pending record', async () => {
+      await service.confirmImport([selected()], 'first.png', 10, 'image', 'receipt_image', undefined, undefined, 3);
+
+      expect(importHistoryService.createPendingImport).toHaveBeenCalledWith(
+        'first.png', 10, 'image', 'receipt_image', undefined, 3
       );
     });
 

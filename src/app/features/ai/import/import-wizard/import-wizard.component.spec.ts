@@ -1381,7 +1381,7 @@ describe('ImportWizardComponent', () => {
         importResult: {
           ...mockImportResult,
           source: 'image', fileType: 'receipt_image',
-          fileName: '3 images', fileSize: 999
+          fileName: 'first.jpg', imageCount: 3, fileSize: 999
         },
         fromCamera: true
       }, '');
@@ -1394,7 +1394,8 @@ describe('ImportWizardComponent', () => {
         await cameraComponent.confirmImport();
 
         const args = mockImportService.confirmImport.calls.mostRecent().args;
-        expect(args[1]).toBe('3 images');
+        expect(args[1]).withContext('the first photo, with no English count').toBe('first.jpg');
+        expect(args[7]).withContext('the count the capture handed over').toBe(3);
         expect(args[2]).toBe(999);
         expect(args[3]).toBe('image');
         expect(args[4]).toBe('receipt_image');
@@ -2711,7 +2712,8 @@ describe('ImportWizardComponent', () => {
       expect(kept?.transactions.map(t => t.id)).toEqual(['h1', 'a1']);
       expect(kept?.transactions.map(t => t.imageMetadata?.imageIndex)).toEqual([0, 1]);
       expect(kept?.sourceFiles?.map(f => f.name)).toEqual(['h1.png', 'a1.png']);
-      expect(kept?.fileName).toBe('2 images (h1.png, ...)');
+      expect(kept?.fileName).toBe('h1.png');
+      expect(kept?.imageCount).toBe(2);
       expect(kept?.fileSize).toBe(140);
       expect(kept?.multiImageMetadata).toEqual({ totalImages: 2 });
       expect(history.state).toEqual(jasmine.objectContaining({
@@ -3019,7 +3021,8 @@ describe('ImportWizardComponent', () => {
 
       const args = mockImportService.confirmImport.calls.mostRecent().args;
       expect(args[0].map(t => t.id)).toEqual(['h1', 'a1', 'a2']);
-      expect(args[1]).toBe('2 images (h1.png, ...)');
+      expect(args[1]).toBe('h1.png');
+      expect(args[7]).withContext('both photos, counted').toBe(2);
       expect(args[2]).toBe(345);
       expect(args[3]).toBe('image');
       expect(args[4]).toBe('receipt_image');
@@ -3088,7 +3091,8 @@ describe('ImportWizardComponent', () => {
 
       const args = mockImportService.confirmImport.calls.mostRecent().args;
       expect(args[0].map(t => t.id)).toEqual(['o1', 'o2', 'a1']);
-      expect(args[1]).toBe('3 images (own-a.png, ...)');
+      expect(args[1]).toBe('own-a.png');
+      expect(args[7]).withContext("the wizard's two photos and the one that arrived").toBe(3);
       expect(args[2]).toBe(ownA.size + ownB.size + 40);
       expect(args[5]).toEqual([ownA, ownB, ...arrived.sourceFiles!]);
       expect(args[6]).toEqual({ door: 'wizard', ...ownDiagnostics });
@@ -3229,7 +3233,8 @@ describe('ImportWizardComponent', () => {
         expect(kept?.transactions.map(t => t.id)).withContext('both scans, and no CSV row').toEqual(['a1', 'b1']);
         expect(kept?.transactions.map(t => t.imageMetadata?.imageIndex)).toEqual([0, 1]);
         expect(kept?.sourceFiles?.map(f => f.name)).toEqual(['a1.png', 'b1.png']);
-        expect(kept?.fileName).toBe('2 images (a1.png, ...)');
+        expect(kept?.fileName).toBe('a1.png');
+        expect(kept?.imageCount).toBe(2);
         expect(kept?.fileSize).toBe(100);
         expect(history.state).toEqual(jasmine.objectContaining({ fromCamera: true, door: 'form', multiImage: true }));
 

@@ -1750,6 +1750,27 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
+    it('accepts the image count of a record made from several, and refuses one that is no count of several', async () => {
+      await expectAllowed(
+        setDoc(doc(firestore, path('imports')), validImport({
+          source: 'image', fileType: 'receipt_image', fileName: 'first.jpg', imageCount: 3,
+        })),
+        'import of three images'
+      );
+      await expectDenied(
+        setDoc(doc(firestore, path('imports')), validImport({ imageCount: '3 images' })),
+        'image count as prose'
+      );
+      await expectDenied(
+        setDoc(doc(firestore, path('imports')), validImport({ imageCount: 1 })),
+        'a count of one image, which is named by its file alone'
+      );
+      await expectDenied(
+        setDoc(doc(firestore, path('imports')), validImport({ imageCount: 2.5 })),
+        'fractional image count'
+      );
+    });
+
     it('accepts an attempt that routed to OpenRouter, and refuses a provider the list does not name', async () => {
       await expectAllowed(
         setDoc(doc(firestore, path('imports')), validImport({

@@ -1406,6 +1406,7 @@
     "historyCleared": "已清除所有匯入歷史",
     "clearHistoryFailed": "清除匯入歷史失敗",
     "viewTransaction": "查看交易",
+    "imagesRecordName": "{{count}} 張圖片（{{name}} 等）",
     "viewTransactionFrom": "查看交易：「{{name}}」（{{date}}）",
     "viewTransactions": "查看 {{count}} 筆交易",
     "viewTransactionsFrom": "查看 {{count}} 筆交易：「{{name}}」（{{date}}）",

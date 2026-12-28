@@ -1493,6 +1493,7 @@
     "historyCleared": "Import history cleared",
     "clearHistoryFailed": "Failed to clear history",
     "viewTransaction": "View transaction",
+    "imagesRecordName": "{{count}} images ({{name}} and others)",
     "viewTransactionFrom": "View transaction from {{name}} ({{date}})",
     "viewTransactions": "View transactions ({{count}})",
     "viewTransactionsFrom": "View transactions ({{count}}) from {{name}} ({{date}})",

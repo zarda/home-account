@@ -274,7 +274,8 @@ describe('joinImportResults', () => {
 
     const joined = joinImportResults(held, arrived);
 
-    expect(joined.fileName).toBe('3 images (first-scan.png, ...)');
+    expect(joined.fileName).withContext('the first photo, and no English count beside it').toBe('first-scan.png');
+    expect(joined.imageCount).withContext('the count, kept as a number for the catalog to word').toBe(3);
     expect(joined.fileSize).toBe(345);
     expect(joined.multiImageMetadata).toEqual({ totalImages: 3 });
   });
@@ -290,15 +291,19 @@ describe('joinImportResults', () => {
     const joined = joinImportResults(held, arrived);
 
     expect(joined.fileName).toBe('rows.csv');
+    expect(joined.imageCount).withContext('a file that is no photo is named by its own name alone').toBeUndefined();
     expect(joined.sourceFiles?.map(f => f.name)).toEqual(['second-a.png', 'second-b.png']);
     expect(joined.multiImageMetadata).toEqual({ totalImages: 2 });
   });
 
-  it('names two results of one photo each by the count and the held photo', () => {
+  it('names two results of one photo each by the held photo, and counts both', () => {
     const held = result({ fileName: 'first-scan.png', transactions: [row('a', {})], sourceFiles: [photo('first-scan.png')] });
     const arrived = result({ fileName: 'second.png', transactions: [row('b', {})], sourceFiles: [photo('second.png')] });
 
-    expect(joinImportResults(held, arrived).fileName).toBe('2 images (first-scan.png, ...)');
+    const joined = joinImportResults(held, arrived);
+
+    expect(joined.fileName).toBe('first-scan.png');
+    expect(joined.imageCount).toBe(2);
   });
 
   it('keeps the held name, and says nothing of photos, when neither result carries one', () => {

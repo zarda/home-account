@@ -19,7 +19,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 
-import { CaptureStatus } from '../../../models';
+import { CaptureStatus, namedByImages } from '../../../models';
 import { AIImportService } from '../../../core/services/ai-import.service';
 import { AIStrategyService } from '../../../core/services/ai-strategy.service';
 import { parseAIError } from '../../../core/utils/ai-error.utils';
@@ -462,7 +462,7 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
     return {
       source: 'image',
       fileType: 'receipt_image',
-      fileName: files.length === 1 ? files[0].name : `${files.length} images`,
+      ...namedByImages(files),
       fileSize: files.reduce((sum, f) => sum + f.size, 0),
       transactions: marked,
       confidence: strategyResult.confidence,

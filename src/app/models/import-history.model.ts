@@ -32,7 +32,16 @@ export interface ImportHistory {
   importedAt: Timestamp;
   source: ImportSource;
   fileType: ImportFileType;
+  /**
+   * The file a record is named by. A record made from several images holds
+   * the first image's name here and their count in `imageCount`, and its
+   * heading words the two from the catalog. A record stored before the count
+   * was kept holds an English name written whole, *3 images* or *3 images
+   * (first.jpg, ...)*, and is read as stored.
+   */
   fileName: string;
+  /** How many images a record was made from, kept when there were two or more. */
+  imageCount?: number;
   fileSize: number;
   transactionCount: number;
   successCount: number;
@@ -101,6 +110,18 @@ export interface ImportHistory {
   provider?: LLMProvider;
   errorType?: ReceiptFailureClass;
   durationMs?: number;
+}
+
+/**
+ * What a batch of `files` images is named by: the first one's name, and the
+ * count beside it when there are two or more. The count is a number, never
+ * words, so the record's heading can word it in the reader's language.
+ */
+export function namedByImages(files: readonly { name: string }[]): Pick<ImportResult, 'fileName' | 'imageCount'> {
+  return {
+    fileName: files[0]?.name ?? '',
+    ...(files.length > 1 ? { imageCount: files.length } : {}),
+  };
 }
 
 /** The receipt-attempt slots of a record, as a caller hands them to the writer. */
@@ -545,6 +566,8 @@ export interface ImportResult {
   source: ImportSource;
   fileType: ImportFileType;
   fileName: string;
+  /** How many images the result was read from, when two or more; `fileName` is then the first one's name. */
+  imageCount?: number;
   fileSize: number;
   rawData?: string;
   transactions: CategorizedImportTransaction[];
