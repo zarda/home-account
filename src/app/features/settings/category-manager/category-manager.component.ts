@@ -106,6 +106,7 @@ export class CategoryManagerComponent implements OnInit {
       if (!leaving || this.filteredCategories.some(category => category.id === leaving.id)) return;
       untracked(() => this.focusPastDeleted(leaving.index));
     });
+    this.destroyRef.onDestroy(() => this.heldWatch?.abort());
   }
 
   /**
@@ -163,6 +164,12 @@ export class CategoryManagerComponent implements OnInit {
   private heldOn: HTMLElement | null = null;
 
   /**
+   * Ends the watch for focus leaving what is held (holdFocusOnPanelHeader):
+   * null when nothing is watched.
+   */
+  private heldWatch: AbortController | null = null;
+
+  /**
    * Stands focus on the header of the panel the manager is drawn in as the
    * Retry leaves with focus on it, until the read lands and hands focus on
    * (focusAfterRetry). The manager has no heading of its own, and the page's
@@ -172,12 +179,37 @@ export class CategoryManagerComponent implements OnInit {
    * subscribed to queues both landings for one render, and they run in the
    * order they were queued. The page is not scrolled, and focus the reader
    * holds anywhere else stays there.
+   *
+   * The header is a tab stop, as a page's heading is not, so a reader who
+   * tabs away while the read is out can come back to it, and focus found on
+   * it at the landing would be taken for the hold and moved. The header is
+   * therefore let go the first time focus leaves it: whoever is on it after
+   * that chose it, and stays. Standing focus on it leaves nothing, so the
+   * hold does not end itself; a window that loses focus leaves the header
+   * the document's active element, and is not taken for the reader leaving.
+   * The watch ends there, as the landing is queued, at the next Retry and
+   * with the component.
    */
   private holdFocusOnPanelHeader(): void {
     const { host } = this.focus;
     const header = host.closest('mat-expansion-panel')?.querySelector<HTMLElement>('mat-expansion-panel-header');
-    this.heldOn = header ?? pageHeadingOf(host);
-    if (this.heldOn) focusWhenRendered(this.focus, this.heldOn, { onlyIfDropped: true, preventScroll: true });
+    const held = header ?? pageHeadingOf(host);
+    this.heldWatch?.abort();
+    this.heldWatch = null;
+    this.heldOn = held;
+    if (!held) return;
+    const watch = new AbortController();
+    this.heldWatch = watch;
+    held.addEventListener(
+      'focusout',
+      event => {
+        if (event.target !== held || held.ownerDocument.activeElement === held) return;
+        if (this.heldOn === held) this.heldOn = null;
+        watch.abort();
+      },
+      { signal: watch.signal }
+    );
+    focusWhenRendered(this.focus, held, { onlyIfDropped: true, preventScroll: true });
   }
 
   /**
@@ -186,11 +218,14 @@ export class CategoryManagerComponent implements OnInit {
    * empty state's Add category; and to the Retry again if the read failed
    * again. Focus the reader has put anywhere else stays there. The header
    * held is let go as the landing is queued, so no later landing moves focus
-   * from it.
+   * from it, and a header the reader left meanwhile was let go already: one
+   * who came back to it is left on it.
    */
   private focusAfterRetry(): void {
     const from = this.heldOn;
     this.heldOn = null;
+    this.heldWatch?.abort();
+    this.heldWatch = null;
     focusWhenRendered(
       this.focus,
       ['.categories-list button[aria-haspopup="menu"]', 'app-empty-state button', '.load-failed-landing'],

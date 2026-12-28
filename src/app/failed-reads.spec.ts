@@ -284,6 +284,8 @@ const coded = (code: string): Error => Object.assign(new Error(code), { code });
 interface HeldRetry {
   /** Mounts the surface with its read failed, and hands back the listener its Retry opens. */
   failedThenHeld: () => FailingListener<unknown> | Promise<FailingListener<unknown>>;
+  /** Lines up the listener a second Retry opens, for a surface whose hold is a tab stop. */
+  heldAgain?: () => FailingListener<unknown>;
   /** The mounted surface, or the host it was mounted in: every selector is looked for under it. */
   root: () => HTMLElement;
   /** Lets a render and its hooks run. */
@@ -302,6 +304,7 @@ interface HeldRetry {
 /** The cases every Retry answers alike, from its press to its read's landing. */
 function holdsFocusOnItsHeading({
   failedThenHeld,
+  heldAgain,
   root,
   settle,
   retry,
@@ -395,6 +398,57 @@ function holdsFocusOnItsHeading({
 
     expect(document.activeElement).withContext('focus, once the read answered').toBe(elsewhere);
   });
+
+  if (tabStop) {
+    it('leaves a reader who went elsewhere and came back to its heading, a tab stop, on it once the read answers', async () => {
+      const second = await failedThenHeld();
+
+      await press(retry);
+      expect(document.activeElement).withContext('focus, while the read is out').toBe(held());
+      focusElsewhere();
+      held().focus();
+      expect(document.activeElement).withContext('focus, brought back by the reader').toBe(held());
+
+      second.emit(answer());
+      await settle();
+
+      expect(document.activeElement).withContext('focus, once the read answered').toBe(held());
+    });
+
+    it('leaves that reader on its heading when the retried read fails again', async () => {
+      const second = await failedThenHeld();
+
+      await press(retry);
+      focusElsewhere();
+      held().focus();
+
+      second.fail(coded('unavailable'));
+      await settle();
+
+      expect(document.activeElement).withContext('focus, once the read failed again').toBe(held());
+    });
+
+  }
+
+  if (tabStop && heldAgain) {
+    it('still hands focus on from a second Retry after a reader came back to its heading on the first', async () => {
+      const second = await failedThenHeld();
+
+      await press(retry);
+      focusElsewhere();
+      held().focus();
+      second.fail(coded('unavailable'));
+      await settle();
+      const third = heldAgain();
+
+      await press(retry);
+      expect(document.activeElement).withContext('focus, while the second read is out').toBe(held());
+      third.emit(answer());
+      await settle();
+
+      expect(document.activeElement).withContext('focus, once the second read answered').toBe(found(landing));
+    });
+  }
 
   if (withoutScroll) {
     it('stands focus on its heading without scrolling the page to it', async () => {
@@ -671,6 +725,7 @@ describe('A read that fails at its listener (#564)', () => {
               fail(first, 'unavailable');
               return line(surface, failingListener<unknown>());
             },
+            heldAgain: () => line(surface, failingListener<unknown>()),
             root: host,
             settle,
             retry: '.load-failed-retry',
