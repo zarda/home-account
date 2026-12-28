@@ -6950,6 +6950,24 @@ describe('TransactionPreviewTableComponent, its date picker closed by Escape wit
   const sentences = () =>
     Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-tooltip-surface')).map(surface => surface.textContent?.trim());
   const picker = () => document.querySelector('.mat-datepicker-content');
+  /**
+   * Whether the open picker has finished its 150 ms arrival. `MatDatepicker.close()`
+   * returns at once while its content is animating, so an Escape pressed
+   * inside that arrival is taken by the picker's key filter, prevented, and
+   * closes nothing: the picker stays open with the focus in it for good.
+   * The picker takes the focus and the sentence closes within a few
+   * milliseconds of the Enter that opened it, well inside the arrival, so a
+   * case that pressed Escape on those two alone raced the animation and lost
+   * about one run in six on a busy machine. Material marks the arrival by a
+   * class it sets on `animationstart`, a frame after the animation exists,
+   * so the animation itself is read too.
+   */
+  const pickerAtRest = () => {
+    const content = picker();
+    return content !== null
+      && !content.classList.contains('mat-datepicker-content-animating')
+      && content.getAnimations().length === 0;
+  };
 
   /**
    * Waits, a few seconds at most, for what a timer or an animation settles,
@@ -7041,6 +7059,9 @@ describe('TransactionPreviewTableComponent, its date picker closed by Escape wit
     const closed = await until(() => !tip._isTooltipVisible());
     expect(closed).withContext('the sentence closed as focus left the button').toBeTrue();
     if (!closed) return;
+    const arrived = await until(() => pickerAtRest());
+    expect(arrived).withContext('the picker finished arriving, so it hears a close').toBeTrue();
+    if (!arrived) return;
 
     pressKey(document.activeElement as HTMLElement, 'Escape', { legacyKeyCode: true });
     await until(() => document.activeElement === button && tip._isTooltipVisible());
