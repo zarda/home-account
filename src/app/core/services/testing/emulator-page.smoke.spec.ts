@@ -1,8 +1,9 @@
+import { Signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { getApps } from '@angular/fire/app';
-import { Firestore, doc, setDoc } from '@angular/fire/firestore';
+import { Firestore, disableNetwork, doc, setDoc } from '@angular/fire/firestore';
 import { AuthService } from '../auth.service';
 import { FirestoreService, QueryOptions } from '../firestore.service';
 import { InsightSnapshotService } from '../insight-snapshot.service';
@@ -111,6 +112,31 @@ describe('the emulator page helper (emulator smoke test)', () => {
       expect(backfill.isGenerating()).withContext('the backfill, still out as the client went').toBeFalse();
       await new Promise(resolve => setTimeout(resolve, 300));
       expect(consoleLines(errors, '[InsightSnapshot]')).withContext("the backfill's failure lines").toEqual([]);
+    },
+    60000
+  );
+
+  it(
+    'shares one deadline between its two waits: after a backfill that ends 400 ms into a leave given one second, a write that is never acknowledged fails the leave by its own name inside that second, and the client is deleted all the same',
+    async () => {
+      page = await bringEmulatorPageOnline('emulator-page-deadline');
+      const { app, firestore, uid } = page;
+      await disableNetwork(firestore);
+      void setDoc(doc(firestore, `users/${uid}/helperNotes/never`), { name: 'Never lands' }).catch(() => undefined);
+      const began = Date.now();
+      const stillOut = (): boolean => Date.now() < began + 400;
+      spyOn(TestBed.inject(InsightSnapshotService), 'isGenerating').and.callFake(stillOut as Signal<boolean>);
+      const left = page;
+      page = undefined;
+
+      await expectAsync(leaveEmulatorPage(left, undefined, 1000)).toBeRejectedWithError(
+        "Timed out waiting for: the client's writes acknowledged"
+      );
+
+      expect(Date.now() - began)
+        .withContext('milliseconds the leave took: a second each would be 1400 or more')
+        .toBeLessThan(1300);
+      expect(getApps().includes(app)).withContext("the case's client, still registered").toBeFalse();
     },
     60000
   );

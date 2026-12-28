@@ -118,18 +118,28 @@ export async function waitOnPage(
  * Ends a case `bringEmulatorPageOnline` began, whether it passed or not:
  * closes every open dialog, lets the rates load the page started finish,
  * destroys the routed page by hand, and then, in place of a fixed pause,
- * waits for the two things a page leaves out on its client: the closed
+ * waits for two of the things a page leaves out on its client: the closed
  * months' backfill the dashboard starts (`InsightSnapshotService`), a run of
  * reads and writes one after another which a deleted client fails with
- * *Firestore shutting down*, and every write the client had sent, until the
- * emulator has acknowledged it, accepted or refused. Only then is the client
- * deleted (docs/testing.md, *Six connections to the emulator*), in a
- * `finally`, so a wait that times out still frees its connections. Either
- * argument may be missing, for a case that failed before it had one.
+ * *Firestore shutting down*, and the writes the client had queued, until
+ * the emulator has acknowledged each, accepted or refused
+ * (`waitForPendingWrites`). The two waits share one deadline, `timeoutMs`
+ * from the first, fifteen seconds unless a case says otherwise, which is
+ * inside the twenty an `afterEach` gives the leave, so a wait that runs out
+ * fails the case by its own name and not by jasmine's timeout. Two things
+ * are not waited for: the recurring catch-up the dashboard starts and does
+ * not await (`RecurringService.catchUpRecurringTransactions`), and a
+ * `runTransaction` commit, which `waitForPendingWrites` does not count
+ * among the queued writes. A case that leaves either out waits for it
+ * itself before it leaves. Only then is the client deleted
+ * (docs/testing.md, *Six connections to the emulator*), in a `finally`, so
+ * a wait that times out still frees its connections. Either argument may be
+ * missing, for a case that failed before it had one.
  */
 export async function leaveEmulatorPage(
   page: Pick<EmulatorPage, 'app' | 'firestore'> | undefined,
-  harness: RouterTestingHarness | undefined
+  harness: RouterTestingHarness | undefined,
+  timeoutMs = 15000
 ): Promise<void> {
   try {
     if (harness) {
@@ -138,14 +148,16 @@ export async function leaveEmulatorPage(
       harness.fixture.destroy();
     }
     if (page) {
+      const deadline = Date.now() + timeoutMs;
+      const left = (): number => Math.max(0, deadline - Date.now());
       const backfill = TestBed.inject(InsightSnapshotService);
-      await waitOnPage("the closed months' backfill ended", () => !backfill.isGenerating(), undefined, 10000);
+      await waitOnPage("the closed months' backfill ended", () => !backfill.isGenerating(), undefined, left());
       let acknowledged = false;
       void waitForPendingWrites(page.firestore).then(
         () => (acknowledged = true),
         () => (acknowledged = true)
       );
-      await waitOnPage("the client's writes acknowledged", () => acknowledged, undefined, 10000);
+      await waitOnPage("the client's writes acknowledged", () => acknowledged, undefined, left());
     }
   } finally {
     if (page) await deleteApp(page.app).catch(() => undefined);
