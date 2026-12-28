@@ -20,9 +20,9 @@ import {
   createUser,
 } from './testing/test-data';
 import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
-import { failingListener } from './testing/failing-listener';
+import { answeredByServer, failingListener } from './testing/failing-listener';
 import { findSerializationIssues } from '../utils/firestore-value.utils';
-import { expectHeldThroughALateStop } from './testing/held-read';
+import { expectHeldUntilTheServerAnswers } from './testing/held-read';
 import { StaleReadsService } from './stale-reads.service';
 
 describe('InsightSnapshotService', () => {
@@ -94,9 +94,9 @@ describe('InsightSnapshotService', () => {
 
     firestoreService = jasmine.createSpyObj<FirestoreService>(
       'FirestoreService',
-      ['subscribeToCollection', 'setDocument', 'getCollection', 'getCollectionFromServer',
+      ['subscribeToCollectionAnswers', 'setDocument', 'getCollection', 'getCollectionFromServer',
         'getDocument', 'deleteDocument', 'getTimestamp']);
-    firestoreService.subscribeToCollection.and.returnValue(of([]));
+    firestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([])));
     firestoreService.setDocument.and.returnValue(Promise.resolve());
     firestoreService.getDocument.and.returnValue(Promise.resolve(null));
     firestoreService.getCollection.and.returnValue(Promise.resolve([]));
@@ -158,8 +158,8 @@ describe('InsightSnapshotService', () => {
 
   describe('watch', () => {
     it('sorts snapshots newest first', async () => {
-      firestoreService.subscribeToCollection.and.returnValue(
-        of([stored('2026-03'), stored('2026-06'), stored('2026-01')]));
+      firestoreService.subscribeToCollectionAnswers.and.returnValue(
+        answeredByServer(of([stored('2026-03'), stored('2026-06'), stored('2026-01')])));
       await service.watch().toPromise();
       expect(service.snapshots().map(s => s.monthKey))
         .toEqual(['2026-06', '2026-03', '2026-01']);
@@ -167,26 +167,26 @@ describe('InsightSnapshotService', () => {
     });
 
     it('drops a document written by a newer schema', async () => {
-      firestoreService.subscribeToCollection.and.returnValue(
-        of([stored('2026-06'), stored('2026-05', { schemaVersion: 99 })]));
+      firestoreService.subscribeToCollectionAnswers.and.returnValue(
+        answeredByServer(of([stored('2026-06'), stored('2026-05', { schemaVersion: 99 })])));
       await service.watch().toPromise();
       expect(service.snapshots().map(s => s.monthKey)).toEqual(['2026-06']);
     });
 
     it('clears the signal on sign-out, so no history flashes for the next user', async () => {
-      firestoreService.subscribeToCollection.and.returnValue(of([stored('2026-06')]));
+      firestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([stored('2026-06')])));
       await service.watch().toPromise();
       expect(service.snapshots().length).toBe(1);
 
       userId.set(null);
       await service.watch().toPromise();
       expect(service.snapshots()).toEqual([]);
-      expect(firestoreService.subscribeToCollection).toHaveBeenCalledTimes(1);
+      expect(firestoreService.subscribeToCollectionAnswers).toHaveBeenCalledTimes(1);
     });
 
     it('reads through a subscription, never getCollection', async () => {
       await service.watch().toPromise();
-      expect(firestoreService.subscribeToCollection).toHaveBeenCalled();
+      expect(firestoreService.subscribeToCollectionAnswers).toHaveBeenCalled();
       expect(firestoreService.getCollection).not.toHaveBeenCalled();
     });
   });
@@ -231,7 +231,7 @@ describe('InsightSnapshotService', () => {
         const live = code === 'unavailable'
           ? failingListener<InsightSnapshot>()
           : failingListener([stored('2026-05'), stored('2026-06')]);
-        firestoreService.subscribeToCollection.and.returnValue(live.stream);
+        firestoreService.subscribeToCollectionAnswers.and.returnValue(live.answers);
         const heard = subscribe();
         const shown = service.snapshots();
         expect(shown.map(s => s.monthKey))
@@ -259,7 +259,7 @@ describe('InsightSnapshotService', () => {
 
     it('isLoading falls back to false when the listener stops before its first list', async () => {
       const live = failingListener<InsightSnapshot>();
-      firestoreService.subscribeToCollection.and.returnValue(live.stream);
+      firestoreService.subscribeToCollectionAnswers.and.returnValue(live.answers);
       const heard = subscribe();
       expect(service.isLoading()).withContext('loading before the first list').toBeTrue();
 
@@ -274,7 +274,7 @@ describe('InsightSnapshotService', () => {
 
     it('a fault in its own projection still reaches the subscriber, as a defect and not a stopped read', async () => {
       const live = failingListener({} as unknown as InsightSnapshot[]);
-      firestoreService.subscribeToCollection.and.returnValue(live.stream);
+      firestoreService.subscribeToCollectionAnswers.and.returnValue(live.answers);
 
       const heard = subscribe();
       await settle();
@@ -287,7 +287,7 @@ describe('InsightSnapshotService', () => {
     it('opens a fresh listener when called again after one stopped', async () => {
       const first = failingListener([stored('2026-05')]);
       const second = failingListener([stored('2026-05'), stored('2026-06')]);
-      firestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
+      firestoreService.subscribeToCollectionAnswers.and.returnValues(first.answers, second.answers);
       const before = subscribe();
       first.fail(failure('aborted'));
       await settle();
@@ -295,7 +295,7 @@ describe('InsightSnapshotService', () => {
 
       const again = subscribe();
 
-      expect(firestoreService.subscribeToCollection).withContext('listeners opened').toHaveBeenCalledTimes(2);
+      expect(firestoreService.subscribeToCollectionAnswers).withContext('listeners opened').toHaveBeenCalledTimes(2);
       expect(again.next).withContext('the second call emitted').toHaveBeenCalledTimes(1);
       expect(again.complete).withContext('the second stream completed').not.toHaveBeenCalled();
       expect(service.snapshots().map(s => s.monthKey))
@@ -317,7 +317,7 @@ describe('InsightSnapshotService', () => {
     });
 
     it('skips months that already have a snapshot', async () => {
-      firestoreService.subscribeToCollection.and.returnValue(of([stored('2026-05')]));
+      firestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([stored('2026-05')])));
       serveServer([stored('2026-05')]);
       serveHistory([...monthOf(4), ...monthOf(5)]);
 
@@ -338,7 +338,7 @@ describe('InsightSnapshotService', () => {
     });
 
     it('writes a month the server lacks even when the cached listener happens to hold it', async () => {
-      firestoreService.subscribeToCollection.and.returnValue(of([stored('2026-06')]));
+      firestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([stored('2026-06')])));
       serveServer([]);
       serveHistory([...monthOf(4), ...monthOf(5)]);
 
@@ -387,7 +387,7 @@ describe('InsightSnapshotService', () => {
       expect(await service.generateClosedMonths(now)).toEqual([]);
       expect(firestoreService.getCollection).not.toHaveBeenCalled();
       expect(firestoreService.getCollectionFromServer).not.toHaveBeenCalled();
-      expect(firestoreService.subscribeToCollection).not.toHaveBeenCalled();
+      expect(firestoreService.subscribeToCollectionAnswers).not.toHaveBeenCalled();
       expect(firestoreService.setDocument).not.toHaveBeenCalled();
     });
 
@@ -397,7 +397,7 @@ describe('InsightSnapshotService', () => {
       expect(await service.generateClosedMonths(now)).toEqual([]);
       expect(firestoreService.getCollection).not.toHaveBeenCalled();
       expect(firestoreService.getCollectionFromServer).not.toHaveBeenCalled();
-      expect(firestoreService.subscribeToCollection).not.toHaveBeenCalled();
+      expect(firestoreService.subscribeToCollectionAnswers).not.toHaveBeenCalled();
       expect(firestoreService.setDocument).not.toHaveBeenCalled();
     });
 
@@ -530,12 +530,12 @@ describe('InsightSnapshotService', () => {
 
   describe('regenerate', () => {
     beforeEach(() => {
-      firestoreService.subscribeToCollection.and.returnValue(of([
+      firestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([
         stored('2026-05', {
           revision: 3,
           createdAt: Timestamp.fromDate(new Date(2026, 5, 2)),
         }),
-      ]));
+      ])));
       serveHistory(monthOf(4, 6));
     });
 
@@ -649,13 +649,13 @@ describe('InsightSnapshotService', () => {
 
   describe('staleness', () => {
     beforeEach(() => {
-      firestoreService.subscribeToCollection.and.returnValue(of([
+      firestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([
         stored('2026-05', {
           fingerprint: {
             tx: 'stale:2', count: 2, timeZone: 'UTC', baseCurrency: 'USD',
           },
         }),
-      ]));
+      ])));
     });
 
     it('reports null for a month with no snapshot', async () => {
@@ -722,7 +722,7 @@ describe('InsightSnapshotService', () => {
     });
 
     it('names nothing once the closed month is stored', async () => {
-      firestoreService.subscribeToCollection.and.returnValue(of([stored('2026-06')]));
+      firestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([stored('2026-06')])));
       await service.watch().toPromise();
       expect(service.nextDueMonth(now)).toBeNull();
     });
@@ -730,8 +730,8 @@ describe('InsightSnapshotService', () => {
 
   describe('a read held through a late stop', () => {
     it('keeps the snapshots, marks them stale and takes newer ones from a refresh', () => {
-      const told = expectHeldThroughALateStop<InsightSnapshot, InsightSnapshot[]>({
-        listener: firestoreService.subscribeToCollection,
+      const told = expectHeldUntilTheServerAnswers<InsightSnapshot, InsightSnapshot[]>({
+        listener: firestoreService.subscribeToCollectionAnswers,
         read: () => service.watch(),
         first: [stored('2026-05')],
         newer: [stored('2026-06'), stored('2026-05')],
@@ -751,7 +751,7 @@ describe('InsightSnapshotService', () => {
         const stale = TestBed.inject(StaleReadsService);
         const first = failingListener([stored('2026-05')]);
         const second = failingListener<InsightSnapshot>();
-        firestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
+        firestoreService.subscribeToCollectionAnswers.and.returnValues(first.answers, second.answers);
         const heard = { error: jasmine.createSpy('error'), complete: jasmine.createSpy('complete') };
         const subscription = service.watch().subscribe(heard);
         first.fail(Object.assign(new Error('Firestore unavailable'), { code: 'unavailable' }));
@@ -760,7 +760,7 @@ describe('InsightSnapshotService', () => {
         userId.set(account);
         stale.refresh();
 
-        expect(firestoreService.subscribeToCollection.calls.allArgs().slice(1).map(args => args[0]))
+        expect(firestoreService.subscribeToCollectionAnswers.calls.allArgs().slice(1).map(args => args[0]))
           .withContext('the paths the refresh opened')
           .toEqual([...opened]);
         expect(stale.stale()).withContext('marked after the refresh').toBeTrue();

@@ -1,5 +1,5 @@
 import { DestroyRef, Injectable, inject, signal, untracked } from '@angular/core';
-import { Observable, Subscription, defer, map } from 'rxjs';
+import { Observable, Subscription, defer } from 'rxjs';
 import { listenerStopped, readFailed } from '../utils/firebase-error.utils';
 
 /** One value of a held read, and where it came from. */
@@ -149,14 +149,6 @@ export class StaleReadsService {
         this.publish();
       };
     });
-  }
-
-  /**
-   * `hold` for a read that cannot say where its values came from: each is
-   * taken as the server's, so the mark clears on the first of them.
-   */
-  holdAnyAnswer<T>(owner: string, read: string, open: () => Observable<T>): Observable<T> {
-    return this.hold(owner, read, () => defer(open).pipe(map(value => ({ value, fromServer: true }))));
   }
 
   /**

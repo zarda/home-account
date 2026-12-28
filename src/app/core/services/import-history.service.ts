@@ -39,8 +39,8 @@ export class ImportHistoryService {
     const userId = this.authService.userId();
     if (!userId) return of([]);
 
-    return this.staleReads.holdAnyAnswer('ImportHistory', 'import history', () =>
-      this.firestoreService.subscribeToCollection<ImportHistory>(
+    return this.staleReads.hold('ImportHistory', 'import history', () =>
+      this.firestoreService.subscribeToCollectionAnswers<ImportHistory>(
         this.userImportsPath,
         {
           orderBy: [{ field: 'importedAt', direction: 'desc' }],

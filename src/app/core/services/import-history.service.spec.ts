@@ -5,7 +5,8 @@ import { ImportHistoryService, IMPORT_HISTORY_LIMIT } from './import-history.ser
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
 import { ImportHistory } from '../../models';
-import { expectHeldThroughALateStop } from './testing/held-read';
+import { answeredByServer } from './testing/failing-listener';
+import { expectHeldUntilTheServerAnswers } from './testing/held-read';
 
 describe('ImportHistoryService', () => {
   let service: ImportHistoryService;
@@ -40,6 +41,7 @@ describe('ImportHistoryService', () => {
   beforeEach(() => {
     mockFirestoreService = jasmine.createSpyObj('FirestoreService', [
       'subscribeToCollection',
+      'subscribeToCollectionAnswers',
       'subscribeToDocument',
       'getCollection',
       'addDocument',
@@ -54,6 +56,7 @@ describe('ImportHistoryService', () => {
     });
 
     mockFirestoreService.subscribeToCollection.and.returnValue(of(mockHistory));
+    mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of(mockHistory)));
     mockFirestoreService.getCollection.and.returnValue(Promise.resolve(mockHistory));
     mockFirestoreService.subscribeToDocument.and.returnValue(of(mockHistory[0]));
     mockFirestoreService.addDocument.and.returnValue(Promise.resolve('new-import-id'));
@@ -99,7 +102,7 @@ describe('ImportHistoryService', () => {
 
     it('should query firestore with correct path, ordering and bound', (done) => {
       service.getImportHistory().subscribe(() => {
-        expect(mockFirestoreService.subscribeToCollection).toHaveBeenCalledWith(
+        expect(mockFirestoreService.subscribeToCollectionAnswers).toHaveBeenCalledWith(
           'users/user123/imports',
           { orderBy: [{ field: 'importedAt', direction: 'desc' }], limit: IMPORT_HISTORY_LIMIT }
         );
@@ -362,7 +365,7 @@ describe('ImportHistoryService', () => {
     });
 
     it('should return zero success rate when there is no history', (done) => {
-      mockFirestoreService.subscribeToCollection.and.returnValue(of([]));
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([])));
 
       service.getImportStats().subscribe(stats => {
         expect(stats.totalImports).toBe(0);
@@ -430,8 +433,8 @@ describe('ImportHistoryService', () => {
 
   describe('a read held through a late stop', () => {
     it('keeps the import records, marks them stale and takes newer ones from a refresh', () => {
-      const told = expectHeldThroughALateStop<ImportHistory, ImportHistory[]>({
-        listener: mockFirestoreService.subscribeToCollection,
+      const told = expectHeldUntilTheServerAnswers<ImportHistory, ImportHistory[]>({
+        listener: mockFirestoreService.subscribeToCollectionAnswers,
         read: () => service.getImportHistory(),
         first: [baseRecord({ id: 'import1' })],
         newer: [baseRecord({ id: 'import2' }), baseRecord({ id: 'import1' })],
