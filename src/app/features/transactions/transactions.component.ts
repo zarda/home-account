@@ -974,16 +974,29 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * fails brings the row back, which PendingDeleteService names in the error
    * notice, and the list, which hands focus on as a row leaves, is told it
    * is back.
+   *
+   * An Undo that came too late, over a row the kept deletes' finish had
+   * deleted, leaves the row as gone as a delete carried out. The count
+   * published by then may already lack the row, and no mutation follows to
+   * start another, so the window is refreshed here: its count read, started
+   * after the row left the server, is the one that lets the hidden row go
+   * (`hiddenCounted`), where the header would have stayed one too low. The
+   * list is told, to hand on the focus the Undo notice drops as it leaves.
    */
   async onDeleteTransaction(
     transaction: Transaction,
-    list: Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone'>
+    list: Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone' | 'deleteTooLate'>
   ): Promise<void> {
     this.hide(transaction);
     const outcome = await this.pendingDelete.defer(transaction);
-    if (outcome === 'deleted') {
+    if (outcome === 'deleted' || outcome === 'too-late') {
       this.markDeleted(transaction.id);
-      if (!this.destroyRef.destroyed) void this.readEarliest();
+      if (this.destroyRef.destroyed) return;
+      void this.readEarliest();
+      if (outcome === 'too-late') {
+        void this.windowSource.refresh();
+        list.deleteTooLate(transaction.id);
+      }
       return;
     }
 

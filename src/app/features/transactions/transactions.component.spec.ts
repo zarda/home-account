@@ -31,7 +31,7 @@ import {
   NOTIFICATION_DURATION_MS,
   NotificationService,
 } from '../../core/services/notification.service';
-import { UNDO_WINDOW_MS } from '../../core/services/pending-delete.service';
+import { PendingDeleteService, UNDO_WINDOW_MS } from '../../core/services/pending-delete.service';
 import { ANNOUNCEMENT_GAP_MS, AnnouncerService } from '../../core/services/announcer.service';
 import { QuickAddService } from '../../core/services/quick-add.service';
 import { TransactionFormComponent } from './transaction-form/transaction-form.component';
@@ -1527,9 +1527,9 @@ describe('TransactionsComponent', () => {
 
     describe("while a delete's Undo waits", () => {
       const coffee = createTransaction({ id: 'coffee', description: 'Coffee' });
-      const list = jasmine.createSpyObj<Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone'>>(
+      const list = jasmine.createSpyObj<Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone' | 'deleteTooLate'>>(
         'list',
-        ['deleteFailed', 'deleteUndone']
+        ['deleteFailed', 'deleteUndone', 'deleteTooLate']
       );
 
       it('clears the filters and lands on the row with no notice to take the place of the Undo', fakeAsync(() => {
@@ -2167,7 +2167,7 @@ describe('TransactionsComponent', () => {
     const coffee = createTransaction({ id: 'coffee', description: 'Coffee' });
     const rent = createTransaction({ id: 'rent', description: 'Rent' });
     const tea = createTransaction({ id: 'tea', description: 'Tea' });
-    let list: jasmine.SpyObj<Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone'>>;
+    let list: jasmine.SpyObj<Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone' | 'deleteTooLate'>>;
     let fixture: ComponentFixture<TransactionsComponent>;
     let component: TransactionsComponent;
 
@@ -2200,7 +2200,7 @@ describe('TransactionsComponent', () => {
     }
 
     beforeEach(() => {
-      list = jasmine.createSpyObj('list', ['deleteFailed', 'deleteUndone']);
+      list = jasmine.createSpyObj('list', ['deleteFailed', 'deleteUndone', 'deleteTooLate']);
       reads = 0;
       windowSource.countReadsStarted.and.callFake(() => reads);
       fixture = build();
@@ -2241,6 +2241,33 @@ describe('TransactionsComponent', () => {
 
       tick(UNDO_WINDOW_MS);
       expect(transactionService.deleteTransaction).not.toHaveBeenCalled();
+    }));
+
+    it('stays gone when its Undo came too late, and the count is read again, since the read before the press already lacked the row', fakeAsync(() => {
+      void component.onDeleteTransaction(rent, list);
+      TestBed.inject(PendingDeleteService).finishingKept('rent', Promise.resolve());
+      flushMicrotasks();
+      counted(2);
+      fixture.detectChanges();
+      windowSource.refresh.calls.reset();
+      windowSource.refresh.and.callFake(() => {
+        counted(2);
+        return Promise.resolve();
+      });
+
+      notices[0].press();
+      flushMicrotasks();
+      fixture.detectChanges();
+
+      expect(windowSource.refresh).withContext('a count read started after the row left the server').toHaveBeenCalledTimes(1);
+      expect(listed()).toEqual(['coffee', 'tea']);
+      expect(component.transactionCount()).withContext('the header, not one too low').toBe('2');
+      expect(list.deleteTooLate).toHaveBeenCalledOnceWith('rent');
+      expect(list.deleteUndone).not.toHaveBeenCalled();
+      expect(list.deleteFailed).not.toHaveBeenCalled();
+      expect(transactionService.deleteTransaction).withContext('a delete of the page\'s own').not.toHaveBeenCalled();
+
+      tick(UNDO_WINDOW_MS);
     }));
 
     it('is deleted once, as the window runs out', fakeAsync(() => {
@@ -3622,7 +3649,7 @@ describe('TransactionsComponent, through its own template', () => {
     const rent = createTransaction({ id: 'rent', description: 'Rent' });
     const oldest = new Date(2024, 11, 5, 12);
     let notice: FakeNotice;
-    let list: jasmine.SpyObj<Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone'>>;
+    let list: jasmine.SpyObj<Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone' | 'deleteTooLate'>>;
 
     const listGot = (): boolean =>
       (fixture.debugElement.query(By.directive(TransactionListStubComponent))
@@ -3648,7 +3675,7 @@ describe('TransactionsComponent, through its own template', () => {
     beforeEach(() => {
       notice = new FakeNotice('transactions.deleted', 'common.undo');
       (TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>).withAction.and.returnValue(notice);
-      list = jasmine.createSpyObj('list', ['deleteFailed', 'deleteUndone']);
+      list = jasmine.createSpyObj('list', ['deleteFailed', 'deleteUndone', 'deleteTooLate']);
     });
 
     it('tells the list the account has rows before the server has answered', fakeAsync(() => {
@@ -3820,7 +3847,7 @@ describe('TransactionsComponent, through its own template', () => {
     ];
     const rent = createTransaction({ id: 'rent', description: 'Rent' });
 
-    void component.onDeleteTransaction(rent, jasmine.createSpyObj('list', ['deleteFailed', 'deleteUndone']));
+    void component.onDeleteTransaction(rent, jasmine.createSpyObj('list', ['deleteFailed', 'deleteUndone', 'deleteTooLate']));
     fixture.detectChanges();
     expect(handed()).withContext('while its delete waits').toEqual(['rent']);
 

@@ -32,9 +32,12 @@ export const SIGN_OUT_WAIT_MS = 5_000;
  * in (nobody, or someone else). Nobody is told of that last one, and the
  * device keeps it for that account's next signed-in start
  * (pending-delete-store.ts). A delete whose commit landed is carried out,
- * whether or not the budget recalculation after it was.
+ * whether or not the budget recalculation after it was. 'too-late' is a
+ * delete carried out too, by the kept deletes' finish, with its Undo pressed
+ * after: the row is as gone as one deleted, and the caller is told apart
+ * since the row left the server before this outcome, not with it.
  */
-export type PendingDeleteOutcome = 'undone' | 'deleted' | 'failed' | 'signed-out';
+export type PendingDeleteOutcome = 'undone' | 'deleted' | 'too-late' | 'failed' | 'signed-out';
 
 /** What a kept delete's finish made of its row: deleted, deleted with its budget recalculation owed, or not deleted. */
 type KeptFinish = 'made' | 'owed' | 'failed';
@@ -375,7 +378,7 @@ export class PendingDeleteService {
    * Undo: the delete is taken back and the row announced restored, unless
    * the kept deletes' finish is deleting the row or has deleted it since
    * (finishingKept). Then nothing is restored until that delete has said how
-   * it went. Made, the row is gone: the delete ends as carried out, its
+   * it went. Made, the row is gone: the delete ends 'too-late', its
    * record marked landed when the budget is still owed, and the reader is
    * told the Undo came too late, in an error notice opened as a failed
    * delete's is, once no Undo notice is up (reportFailures). Failed, the row
@@ -405,7 +408,7 @@ export class PendingDeleteService {
         record.settle('signed-out');
         return;
       }
-      record.settle('deleted', result === 'owed');
+      record.settle('too-late', result === 'owed');
       this.failed.push({ owner: record.owner, name: record.name, sentence: 'transactions.undoTooLate' });
       this.reportFailures();
     });

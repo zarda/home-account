@@ -228,6 +228,12 @@ export class TransactionListComponent {
   private readonly deletedRow = signal<({ readonly id: string } & RowPlace) | null>(null);
 
   /**
+   * The row focus was last handed on past, with the place it left from, for
+   * an Undo over it that comes too late to bring it back (deleteTooLate).
+   */
+  private lastLeft: ({ readonly id: string } & RowPlace) | null = null;
+
+  /**
    * The window's resetSeq as the list's own Retry, shown in place of every
    * row, was pressed, until the load it started has landed or failed; null
    * otherwise. That Retry leaves as the load starts and takes focus with it.
@@ -501,6 +507,7 @@ export class TransactionListComponent {
       const atRetry = failed === 'initial' || (failed !== null && rows.length === 0);
       untracked(() => {
         if (!atRetry) this.deletedRow.set(null);
+        this.lastLeft = deleted;
         this.focusAfterDelete(deleted, rows);
       });
     });
@@ -1067,6 +1074,23 @@ export class TransactionListComponent {
   }
 
   /**
+   * The page's word that row `id`'s Undo came too late: the row was deleted
+   * under it and stays gone. Focus the Undo notice held as it was pressed
+   * drops when the notice has played its way out, so it is handed on as a
+   * row leaving hands it (focusAfterDelete), from the place the row was last
+   * listed at. Focus the reader has put anywhere else stays there, and so
+   * does all of it while another row's delete, confirmed since, waits to
+   * hand focus on.
+   */
+  deleteTooLate(id: string): void {
+    const left = this.lastLeft;
+    if (this.deletedRow() || left?.id !== id) return;
+    const leaving = this.host.nativeElement.ownerDocument.activeElement
+      ?.closest('.mat-mdc-snack-bar-container[mat-exit]');
+    this.focusAfterDelete(left, this.sortedTransactions(), leaving ?? null);
+  }
+
+  /**
    * The page's word that row `id` was just added and its form has closed.
    * A row is not focusable, so focus goes to its menu button, in either
    * view; with the row hidden by the filters it never renders, and focus
@@ -1143,12 +1167,12 @@ export class TransactionListComponent {
    * or below the rows, of a page that failed, is one only once no row is
    * left. A spinner's edge row holds no button, so it is never a landing.
    */
-  private focusAfterDelete({ index, after, before }: RowPlace, rows: readonly Transaction[]): void {
+  private focusAfterDelete({ index, after, before }: RowPlace, rows: readonly Transaction[], from: Element | null = null): void {
     const rowIds = [after, before, rows[index]?.id, rows[Math.min(index, rows.length) - 1]?.id];
     focusWhenRendered(
       this.focus,
       [...rowIds.flatMap(id => this.menuButtonsOf(id)), 'app-empty-state button', '.edge-row .load-failed-landing'],
-      { onlyIfDropped: true }
+      { onlyIfDropped: true, from }
     );
   }
 

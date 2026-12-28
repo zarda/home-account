@@ -1987,6 +1987,40 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
           }
         });
 
+        it('after an Undo that came too late, moves focus off the notice as it leaves, to the row that followed the one gone', async () => {
+          await confirmAndHide('b');
+          const notice = document.createElement('div');
+          notice.className = 'mat-mdc-snack-bar-container';
+          notice.setAttribute('mat-exit', '');
+          const undo = document.createElement('button');
+          notice.append(undo);
+          document.body.append(notice);
+          try {
+            undo.focus();
+
+            fixture.componentInstance.deleteTooLate('b');
+            fixture.detectChanges();
+            TestBed.tick();
+
+            expect(document.activeElement).withContext('focus, on the menu button of the row that followed').toBe(menuButton('c'));
+            expect(windowSource().requestScrollTo).withContext('a scroll to a row that is gone').not.toHaveBeenCalled();
+          } finally {
+            notice.remove();
+          }
+        });
+
+        it('after an Undo that came too late, leaves focus where the reader put it', async () => {
+          await confirmAndHide('b');
+          const moved = menuButton('a');
+          moved.focus();
+
+          fixture.componentInstance.deleteTooLate('b');
+          fixture.detectChanges();
+          TestBed.tick();
+
+          expect(document.activeElement).withContext('focus, where the reader put it').toBe(moved);
+        });
+
         it('after a failed delete, offers focus to the row that came back and scrolls to it', async () => {
           await confirmAndHide('b');
           (document.activeElement as HTMLElement).blur();

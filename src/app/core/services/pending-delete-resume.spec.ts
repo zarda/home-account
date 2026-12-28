@@ -612,7 +612,7 @@ describe('PendingDeleteResume', () => {
       (withAction.calls.mostRecent().returnValue as FakeNotice).press();
       await settle();
 
-      expect(ended).withContext('how the page\'s delete ended').toEqual(['deleted']);
+      expect(ended).withContext('how the page\'s delete ended').toEqual(['too-late']);
       expect(announce).withContext('announced as restored').not.toHaveBeenCalled();
       expect(notificationError).toHaveBeenCalledTimes(1);
       expect(deleteTransaction).withContext('the finish\'s delete, and no second').toHaveBeenCalledTimes(1);

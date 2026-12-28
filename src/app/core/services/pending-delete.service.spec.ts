@@ -1450,7 +1450,7 @@ describe('PendingDeleteService', () => {
       });
     });
 
-    it('does not say the row was restored when Undo is pressed after that delete landed: it ends as deleted, and an error notice says the Undo came too late', async () => {
+    it('does not say the row was restored when Undo is pressed after that delete landed: it ends as too late, and an error notice says the Undo came too late', async () => {
       service.finishingKept('txn-coffee', made);
       const { outcome } = deferred(coffee);
       land();
@@ -1458,7 +1458,7 @@ describe('PendingDeleteService', () => {
 
       notices[0].press();
 
-      await expectAsync(outcome).toBeResolvedTo('deleted');
+      await expectAsync(outcome).toBeResolvedTo('too-late');
       await settle();
       expect(announce).withContext('announced as restored, the row gone').not.toHaveBeenCalledWith(restored, 'polite');
       expect(notificationError).toHaveBeenCalledOnceWith(tooLate);
@@ -1480,7 +1480,7 @@ describe('PendingDeleteService', () => {
       expect(service.holds('txn-coffee')).withContext('still this page\'s to settle').toBeTrue();
 
       land();
-      await expectAsync(outcome).toBeResolvedTo('deleted');
+      await expectAsync(outcome).toBeResolvedTo('too-late');
       await settle();
       expect(notificationError).toHaveBeenCalledOnceWith(tooLate);
     });
@@ -1533,7 +1533,7 @@ describe('PendingDeleteService', () => {
 
       notices[0].press();
 
-      await expectAsync(outcome).toBeResolvedTo('deleted');
+      await expectAsync(outcome).toBeResolvedTo('too-late');
       expect(kept().map(record => [record.id, record.landed])).withContext('for the next start to recalculate').toEqual([['txn-coffee', true]]);
       expect(announce).not.toHaveBeenCalledWith(restored, 'polite');
     });
@@ -1591,7 +1591,7 @@ describe('PendingDeleteService', () => {
       notices[0].press();
       deferred(rent);
       land();
-      await expectAsync(first.outcome).toBeResolvedTo('deleted');
+      await expectAsync(first.outcome).toBeResolvedTo('too-late');
       await settle();
 
       expect(notificationError).withContext('over the next row\'s Undo').not.toHaveBeenCalled();
