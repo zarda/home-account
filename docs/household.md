@@ -558,12 +558,17 @@ leaving, dissolving, a lost membership and a switch swap one view for
 another, and focus goes to the first heading of the view that came in. After
 *Retry* focus stands on the page's heading, taken without a scroll, while the
 connection is out, and then goes to whatever replaced the notice: the page
-keeps the heading with the swap that press armed, so only that swap's landing
-moves focus on from it, and one that ends on the notice that the household is
-not loaded on this device has no landing and leaves focus on the heading. A
-change of household still leaves focus on the switcher while the household
-switched to loads
-([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)).
+keeps its hold with the swap that press armed, so only that swap's landing
+moves focus on from the heading, and only focus the hold put there: a reader
+who went to the heading themselves, or came back to it, stays. A retry that
+ends on the notice that the household is not loaded on this device lands on
+the notice, a region named by its title with `tabindex="-1"`, and the swap
+goes on waiting for the household's own view, which takes focus when the
+connection brings it. A change of household still leaves focus on the
+switcher while the household switched to loads, and where it ends on that
+same notice
+([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md),
+[ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
 Once the Firestore client
 has shut down, the failed notice's one button reads *Reload page* and
 reloads, its words changing under focus that rests on it; in the native app

@@ -213,8 +213,10 @@ the page lands the reader itself, which `PageArrivalService.landsItself()`
 answers for as long as a page that claimed its arrival is shown, the claim
 itself being spent as the arrival is handled; and when the reader has
 scrolled since the navigation ended, by a `wheel` or a `touchmove` on the
-document. A scroll by a key in that one render is not heard, and is
-undone. A hand-off to the wizard already open at `/import/file` is a
+document or by a key that scrolls a page: an arrow up or down, Page Up,
+Page Down, Home, End or Space. A key pressed in a field, or with Ctrl or
+Alt held, is not a scroll, and neither is Enter
+([ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)). A hand-off to the wizard already open at `/import/file` is a
 navigation too (`onSameUrlNavigation: 'reload'`), and the wizard puts the
 scroller at its top itself once the review step has opened. The wizard
 takes a result only from a navigation whose trigger is `'imperative'`,

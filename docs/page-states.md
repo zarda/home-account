@@ -268,9 +268,9 @@ subscription and runs the load again with `retried` set. *Retry* leaves
 the page as the read opens, and every page gives focus a place meanwhile
 ([below](#where-focus-stands-while-a-retried-read-is-out)). Once the read
 lands the page hands focus on with `focusWhenRendered`, `onlyIfDropped`
-and `from:` that heading: to the first loaded control, else the empty
-state's button, else `.load-failed-landing` when the read failed again:
-*Retry*, or what stands in its place once the client has shut down.
+and `held:` the hold that press made: to the first loaded control, else the
+empty state's button, else `.load-failed-landing` when the read failed
+again: *Retry*, or what stands in its place once the client has shut down.
 
 ```ts
 retry(): void {
@@ -280,14 +280,16 @@ retry(): void {
   this.loadBudgets(true);
 }
 
+private hold: FocusHold | null = null;
+
 private holdFocusOnHeading(): void {
-  focusWhenRendered(this.focus, PAGE_HEADING, { onlyIfDropped: true, preventScroll: true });
+  this.hold = holdFocusWhenRendered(this.focus, PAGE_HEADING, this.hold);
 }
 
 private focusAfterRetry(): void {
   focusWhenRendered(this.focus, ['.budget-grid .menu-btn', 'app-empty-state button', '.load-failed-landing'], {
     onlyIfDropped: true,
-    from: this.focus.host.querySelector(PAGE_HEADING),
+    held: this.hold,
   });
 }
 ```
@@ -296,28 +298,47 @@ The hold is asked for before the read is opened. A read that answers as it
 is subscribed to queues both landings for one render, and they run in the
 order they were queued.
 
+`holdFocusWhenRendered` (`shared/utils/focus-when-rendered.ts`) is the one
+hold every surface makes. It stands focus on the heading without a scroll,
+only where the press held it, and answers a `FocusHold` that knows three
+things the landing asks as its render settles
+([ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)):
+
+| The hold | Answers | So the landing |
+|---|---|---|
+| `standing()` | the heading, while the focus on it is the hold's own: null where the hold never landed, once focus has left the heading, and once released | moves focus on from the heading only while the hold put it there. A reader who went to the heading themselves, or left it and came back, stays |
+| `pressInView()` | whether the control *Retry* was pressed from, or what is left around it up to the host, is still in view | focuses a landing that is out of view with `preventScroll` while the press is in view, and as any other, with the browser's scroll, once the reader has scrolled away from the press or the landing is in view |
+| `release()` | nothing | ends the hold as it runs, whether or not focus moved |
+
+*In view* is `inView(element)`: the element's box meets the window and
+every ancestor that clips it, each less its `scroll-padding-top`, so a
+landing under the phone header's band counts as out of view. The dashboard's
+cards and its summary ask for `scrollTo`, which stands the hold itself with
+the browser's scroll, as a card's heading always was.
+
 **A surface with no heading of its own** (Goals, Recurring, Forecast, the
 transaction list) reads the heading of the page it is drawn in with
-`pageHeadingOf(host)` at the press, keeps it in a field, passes it as
-`from:` on the landing of that read and clears it there, so no later
+`pageHeadingOf(host)` at the press, holds focus on it, passes the hold as
+`held:` on the landing of that read and clears it there, so no later
 landing moves focus from the heading. The category manager does the same
 with the header of the Settings panel it sits in
 ([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)):
 
 ```ts
-private heldOn: HTMLElement | null = null;
+private hold: FocusHold | null = null;
 
 private holdFocusOnPageHeading(): void {
-  this.heldOn = pageHeadingOf(this.focus.host);
-  if (this.heldOn) focusWhenRendered(this.focus, this.heldOn, { onlyIfDropped: true, preventScroll: true });
+  const heading = pageHeadingOf(this.focus.host);
+  this.hold?.release();
+  this.hold = heading && holdFocusWhenRendered(this.focus, heading);
 }
 
 private focusAfterRetry(): void {
-  const from = this.heldOn;
-  this.heldOn = null;
+  const held = this.hold;
+  this.hold = null;
   focusWhenRendered(this.focus, ['.goals-grid button', 'app-empty-state button', '.load-failed-landing'], {
     onlyIfDropped: true,
-    from,
+    held,
   });
 }
 ```
@@ -334,14 +355,26 @@ the tab shown, then for that tab's own label in the strip, then for
 
 ```ts
 private focusAfterRetry(): void {
+  this.landingOwed = null;
+  const held = this.hold;
+  this.hold = null;
   const control = ':is(button, a[href], input, select, textarea, [tabindex="0"]):not([disabled])';
   focusWhenRendered(
     this.focus,
     [`.mat-mdc-tab-body-active ${control}`, '.mat-mdc-tab[aria-selected="true"]', '.load-failed-landing'],
-    { onlyIfDropped: true, from: this.focus.host.querySelector(PAGE_HEADING) }
+    { onlyIfDropped: true, held }
   );
 }
 ```
+
+**A retried read that is replaced before it answers** keeps its landing.
+A period change on Reports opens a read no *Retry* asked for and lets the
+retried one go, with the button gone and focus, perhaps, still on the
+heading. Reports keeps `landingOwed` from the press until a landing is
+queued, and the read that answers in the other's place runs it, drawn or
+failed. A reader who pressed the period control themselves holds focus
+there, and `onlyIfDropped` leaves it. Once a landing has run nothing is
+owed, and a later period change moves no focus.
 
 On the Analysis tab the body's first control is the *Show as table* button
 under Spending Analysis's trend, so focus lands there once the read lands;
@@ -386,12 +419,29 @@ the table there too
 | the category manager | the header of the Settings panel it sits in, a tab stop of its own; the page's heading where it is drawn in no panel | the first row's menu button, the empty state's *Add category*, or *Retry* |
 
 Every row moves focus only when the press held it, and makes the second
-move `from:` where focus stood, or `onlyIfDropped` would leave it there.
-Focus the reader puts elsewhere meanwhile stays. Focus the reader puts on
-that same heading while the read is out is moved on with it, since it cannot
-be told from focus *Retry* left there. The category manager's panel header
-is the exception, being a tab stop a reader can come back to: it is let go
-the first time focus leaves it, and a reader who returns to it stays.
+move with `held:` the hold, or `onlyIfDropped` would leave it there.
+Focus the reader puts elsewhere meanwhile stays. So does focus the reader
+puts on that same heading: the hold lets go the first time focus leaves the
+heading, and it never stood where the press held no focus, so a reader who
+went to the heading themselves or came back to it is not moved on. The
+category manager's panel header, a tab stop, is held the same way as the
+headings that are none.
+
+A landing that stands out of view does not take the page from a reader who
+is still looking at where they pressed. Three landings stood a screen away
+from their *Retry*: the dashboard's period selector above its cards, the
+Monthly tab's label above the comparison, and Reports' *Show as table*
+below the fold. Each is focused where it stands. A reader who has scrolled
+away from the press, and a landing in view, get the browser's own scroll
+as before.
+
+The household's *Retry* has one more landing. A connection that answers
+that the household is not loaded on this device draws a notice, and the
+button that held focus has gone: focus lands on the notice, a region named
+by its title with `tabindex="-1"`, and the swap goes on waiting for the
+household's own view, which takes focus when it comes. Only the swap that
+*Retry* armed lands there: a switch that ends on the same notice keeps
+focus on the switcher.
 
 A landing no *Retry* armed takes no `from:`, and a reader who stands on the
 page's heading stays there: a horizon change on Forecast whose read fails, a

@@ -418,13 +418,18 @@ failed again
 Each heading carries `tabindex="-1"`, so it takes focus from code and is no
 tab stop. Both moves go through `focusWhenRendered` with `onlyIfDropped`,
 so a press that held no focus on *Retry* moves none, and the second is made
-`from:` the heading. `RETRY_HEADINGS` names the page's four, `holdFocusOn`
+with `held:` the hold the first one made (`holdFocusWhenRendered`).
+`RETRY_HEADINGS` names the page's four, `holdFocusOn`
 arms the first move before the read opens, since a service can answer as it
 is subscribed to, and `handFocusOnFrom` makes the second; the insights card
 does the same for its note in `retryLeftOutReads()`. Focus the reader puts
 anywhere else meanwhile stays there, another card's heading included. Focus
-the reader puts on that same heading is moved on with the rest, for all
-five, since it cannot be told from focus *Retry* left there.
+the reader puts on that same heading stays too, for all five: the hold lets
+go the first time focus leaves its heading, so a reader who comes back is
+not moved on. The period's landing, the selector's chosen button at the top
+of the page, is focused where it stands while the *Retry* the reader
+pressed is still in view, and the page stays with them
+([ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
 
 The period's heading takes that focus without a scroll (`preventScroll`).
 On a phone with the weekly recap drawn the page's heading stands a screen

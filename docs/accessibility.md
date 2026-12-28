@@ -3330,12 +3330,25 @@ by the same rule, the table measured with its returned column first
 out:** the card's own, or the page's for the period, each with
 `tabindex="-1"`, so a slow read leaves the reader a place in the page. When
 the read lands, focus goes on from there. Focus the reader has put anywhere
-else stays; focus they put on that same heading is moved on with the rest,
-since it cannot be told from focus *Retry* left there. This holds for all
-five headings, the four cards' and the page's. The page's takes focus
-without a scroll, since on a phone it can stand a screen above the figures
-that are being read again; a card's heading is right above its card
-([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)).
+else stays, and so does focus they put on that same heading: the hold
+(`holdFocusWhenRendered`) lets go the first time focus leaves the heading,
+and never stood where the press held no focus, so only focus *Retry* left
+there is moved on. This holds for all five headings, the four cards' and
+the page's. The page's takes focus without a scroll, since on a phone it
+can stand a screen above the figures that are being read again; a card's
+heading is right above its card
+([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md),
+[ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
+
+**A landing out of view leaves the page with the reader.** Where the
+landing after a retried read stands outside what is in view, the scroll
+container less its `scroll-padding-top`, and the control *Retry* was
+pressed from is still in view, focus goes there with `preventScroll`. The
+dashboard's period selector, the Monthly tab's label and Reports' *Show as
+table* were such landings, each a screen from its *Retry*. A reader who has
+scrolled away from the press, and any landing in view, get the browser's
+own scroll, and 0303's scroll padding is what that scroll clears the
+header's band by ([ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
 
 **Every other page's *Retry* does the same.** Budgets, Reports, Import
 history, the saved answers and the household stand focus on the page's
@@ -3345,14 +3358,18 @@ Forecast and the transaction list's first load on the heading of the page
 each is drawn in, which `pageHeadingOf` finds at the press; and the category
 manager on the header of the Settings panel it sits in, the one hold that is
 a tab stop. Each is taken without a scroll and only when the press held
-focus, and the landing after the read moves focus on `from:` it; the
-panel's header is let go once focus leaves it, so a reader who tabs back to
-it is left there. A landing
+focus, and the landing after the read moves focus on with `held:` that
+hold; every one of them is let go once focus leaves it, so a reader who
+comes back to it is left there. A landing
 no *Retry* armed, a horizon change that fails or the list's first load,
 moves no focus from the heading, and a change of household still leaves
-focus on the switcher
+focus on the switcher. A period change on Reports that replaces a retried
+read keeps that read's landing for the one that answers, and a household
+*Retry* that ends on the notice that the household is not loaded on this
+device lands on the notice, a region named by its title that is no tab stop
 ([page-states.md](page-states.md#where-focus-stands-while-a-retried-read-is-out),
-[ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)).
+[ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md),
+[ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
 
 **Offline is a status region that is always there.** The shell's
 `p.offline-line` carries `role="status"` and is in the page online and
@@ -5672,10 +5689,12 @@ did not describe
   or an abort still says nothing
   ([ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
 - **A retried read that is replaced before it answers leaves focus on the
-  heading *Retry* stood it on,** and so does a household retry that ends on
-  the notice that the household is not loaded on this device, which is no
-  landing. The heading is still on the page
-  ([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)).
+  heading *Retry* stood it on** on Forecast, where a horizon change
+  replaces it, and on the dashboard, where a period change does. Reports
+  keeps the landing for the read that answers. The heading is still on the
+  page
+  ([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md),
+  [ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
 - **The transaction list's alert in the native app runs two sentences
   together,** *Couldn't load transactions Close the app and open it
   again.*, the first having no stop of its own.
