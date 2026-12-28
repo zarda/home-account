@@ -863,6 +863,11 @@ figures were run 1's, and its steps 3 and 9 now say what holds.
   offline only at the reconnect, since the preference reaches
   `currentUser()` after the write. The app lock's delay behaves the same. An
   optimistic merge in `AuthService` would close it.
+  *Closed by
+  [0305](0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)
+  for the window: the delete's reader is given the pick from the moment it
+  is made, with no merge into the profile. The app lock's delay is as it
+  was.*
 - **A notice opened from inside a dialog takes the Undo notice's place**,
   and the delete is made though the dialog is open, timed or off. `'still
   makes the delete when a notice opened from inside the dialog takes the Undo
@@ -872,6 +877,9 @@ figures were run 1's, and its steps 3 and 9 now say what holds.
 - **Every window ends early** when the page is hidden, when another notice
   takes its place, or when another row is deleted. The hint and the untimed
   sentence say the first; the timed sentences say none of them.
+  *Closed by
+  [0305](0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md):
+  the timed sentence names all three.*
 - **Undo is last in the Tab order**: 70 presses at 1024 and 143 at 375 on
   journey 129's list in run 1, and 42 and 49 from another row in run 2.
   Ctrl or Cmd+Z is the short path. Under a modal dialog

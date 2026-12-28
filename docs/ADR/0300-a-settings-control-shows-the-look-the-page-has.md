@@ -156,12 +156,23 @@ picked. The switch shows that.
   `onLanguageChange` puts the select back and then saves the pick, so the
   account holds a language the page is not drawn in, and the next sync
   asks for it again. Read in the code; no case pins the save there.
+  *Closed by
+  [0305](0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md):
+  the pick is saved only when the page ended on it.*
 - **The select's own write is held by one case**, the catalog that fails,
   over a stand-in service. No case fails a real catalog request under the
   page.
+  *Closed by
+  [0305](0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md):
+  an emulator case fails the request under the page over the real
+  services.*
 - **Two overlapping picks on one control** are as 0293 lists them for the
   controls only the account holds. For these three the service holds the
   newest pick, and no case stages two picks with the first refused late.
+  *Closed by
+  [0305](0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md):
+  the controls only the account holds take a ticket, and their cases stage
+  the first pick refused before and after the second answers.*
 - **Nothing was read on a device, and no screen reader was run.** Whether
   a select that is written from code announces its new value was not
   heard.
