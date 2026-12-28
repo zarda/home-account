@@ -357,6 +357,10 @@ household, whose wait is the same view.
   transactions page as the app mounts it; the emulator case mounts the
   transaction list in its page, and the browser run below read all five
   in theirs.
+  *Closed by
+  [0313](0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md):
+  four emulator cases read Goals, Recurring, Forecast and the category
+  manager in their pages.*
 - **The landing after the read still scrolls** where it stands out of
   view, as 0294 lists for the dashboard's period. Only the hold passes
   `preventScroll`. The browser run below met two such scrolls, both older

@@ -749,6 +749,9 @@ another record's, and no reading turned on a comment the strip took.
   longer drops prints then, and the case stays green. The rest of that
   header is in [0088](0088-the-smoke-harness-owns-the-noise-it-makes.md).
   Capturing the console around the module-scope call would close it.
+  *Closed by
+  [0313](0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md):
+  the first silencing keeps what it saw, and the case reads it.*
 - **`dateOf` is not the one coercion of a transaction's date.**
   `DuplicateDetectionService` still turns `existing.date` into a `Date` by
   hand in two places, with no fallback to the epoch, and the forecast

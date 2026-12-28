@@ -831,6 +831,10 @@ drafted (*Known gaps*).
   a real drag and the edit form of an existing split at 1.15. Journey 132
   reads the matrix again; a seed with a detected recurring group, a split and
   more months would reach three of them.
+  *Narrowed by
+  [0313](0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md):
+  the seed takes `--split` and `--more-months`; the walk was not made
+  again.*
 - **The tiers leave combinations unread.** ja and tc were read at 320 and
   1.3 only, the high-contrast palettes at 375 only, reduced motion on charts,
   tabs and dialogs only.

@@ -975,6 +975,10 @@ lays nothing out inline, and reads the off-screen host's `display` as
   in the snapshot timeline's strip, the dropzone bubble's gradient stops, the
   transaction form's actions row (`minHeight`, `borderTopStyle`) and three
   font sizes in the goal card, Goals and the recurring list.
+  *Narrowed by
+  [0313](0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md):
+  the thirteen are folded onto `expectPainted` and `expectToken`; the
+  reads made before any settle remain.*
 - **Three reads stay inline by choice**: `theme-aliases.spec.ts`'s probe
   inside the menu panel, and the transaction form's scan button and the
   recurring list's glyph hovered under the state layer, which
