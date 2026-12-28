@@ -449,17 +449,29 @@ describe('PeriodSelectorComponent', () => {
       expect(ratio(tick.rgb, paintedBackground(chosen)))
         .withContext(`${where}: the tick against the chosen segment's fill`)
         .toBeGreaterThanOrEqual(3);
+      const box = chosen.querySelector<HTMLElement>('.mat-button-toggle-checkbox-wrapper mat-pseudo-checkbox');
+      expect(box).withContext(`${where}: the box the tick is drawn in`).not.toBeNull();
+      if (!box) return;
+      const under = paintedBackground(box);
+      expect(ratio(tick.rgb, under))
+        .withContext(`${where}: the tick against what is painted under it, the box's own fill over its wrapper's, the button's and the segment's (${under.join(', ')})`)
+        .toBeGreaterThanOrEqual(3);
+      for (let each: HTMLElement | null = box; each && each !== chosen; each = each.parentElement) {
+        expect(getComputedStyle(each).opacity)
+          .withContext(`${where}: ${each.tagName.toLowerCase()}.${String(each.className).split(' ')[0]}, between the tick and the segment, at full strength`)
+          .toBe('1');
+      }
     }
 
     for (const palette of PALETTES) {
-      it(`holds Material's tick in the chosen segment and in no other, 3:1 on its fill, at a desktop width, in ${palette.name}`, () => {
+      it(`holds Material's tick in the chosen segment and in no other, 3:1 on its fill and on the surface under its box, at a desktop width, in ${palette.name}`, () => {
         withAppCascade(() => inPalette(palette.classes, () => {
           settleAnimations(document);
           expectTheTick(`desktop, ${palette.name}`);
         }));
       });
 
-      it(`holds Material's tick in the chosen segment and in no other, 3:1 on its fill, at a phone width, in ${palette.name}`, async () => {
+      it(`holds Material's tick in the chosen segment and in no other, 3:1 on its fill and on the surface under its box, at a phone width, in ${palette.name}`, async () => {
         await atPhoneWidth(() => withAppCascade(() => inPalette(palette.classes, () => {
           settleAnimations(document);
           expectTheTick(`phone, ${palette.name}`);
