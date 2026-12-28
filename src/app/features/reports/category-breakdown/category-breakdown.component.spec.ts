@@ -30,6 +30,8 @@ import {
   tokenValue,
   underRule,
   withTheme,
+  atExtraLarge,
+  settleAnimations,
 } from '../../../core/services/testing';
 
 /**
@@ -699,6 +701,70 @@ describe('CategoryBreakdownComponent', () => {
           const text = textBox(value);
           expect(text.left).withContext(`${label}: starts inside its tile`).toBeGreaterThanOrEqual(tile.left - 0.5);
           expect(text.right).withContext(`${label}: ends inside its tile`).toBeLessThanOrEqual(tile.right + 0.5);
+        }
+        const panel = host.querySelector('mat-expansion-panel') as HTMLElement;
+        expect(panel.scrollWidth).withContext('nothing in the open panel runs past its edge').toBeLessThanOrEqual(panel.clientWidth);
+      });
+    }
+  });
+
+  describe("a row's four figures in a 232px tab, a 320px window's, at Extra large set through the app's own service (#673, real template)", () => {
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+    let realFixture: ComponentFixture<CategoryBreakdownComponent>;
+    let host: HTMLElement;
+
+    afterEach(() => host?.remove());
+
+    const textBox = (element: Element): DOMRect => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect();
+    };
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`shows nothing of a collapsed panel's figures, which the overflow probe reads as cut downward, and each whole inside its tile once the panel opens, in ${locale}`, async () => {
+        realFixture = await renderRealTemplate(catalogTranslator(locale));
+        host = realFixture.nativeElement as HTMLElement;
+        host.style.display = 'block';
+        host.style.width = '232px';
+        host.style.fontFamily = FACE;
+        document.body.appendChild(host);
+        atExtraLarge(realFixture);
+        realFixture.componentInstance.transactions = [
+          { ...mockTransactions[0], id: 'g1', amount: 423180.35, amountInBaseCurrency: 423180.35 },
+          { ...mockTransactions[0], id: 'g2', amount: 423180.35, amountInBaseCurrency: 423180.35 },
+        ];
+        realFixture.detectChanges();
+
+        const values = (): HTMLElement[] => Array.from(host.querySelectorAll<HTMLElement>('.stat-item .stat-value'));
+        const body = host.querySelector('.mat-expansion-panel-content') as HTMLElement;
+        expect(values().length).withContext('the four figures, rendered while the panel is shut').toBe(4);
+        for (const value of values()) {
+          const name = value.textContent?.trim();
+          expect(textBox(value).bottom)
+            .withContext(`${name}: its text reaches below the shut panel's body, what the probe names`)
+            .toBeGreaterThan(body.getBoundingClientRect().bottom);
+          expect(value.checkVisibility({ visibilityProperty: true }))
+            .withContext(`${name}: shown while its panel is shut`)
+            .toBeFalse();
+        }
+
+        realFixture.debugElement.query(By.css('mat-expansion-panel')).componentInstance.open();
+        realFixture.detectChanges();
+        settleAnimations(document);
+
+        const open = body.getBoundingClientRect();
+        for (const value of values()) {
+          const name = value.textContent?.trim();
+          const tile = (value.closest('.stat-item') as HTMLElement).getBoundingClientRect();
+          const text = textBox(value);
+          expect(value.checkVisibility({ visibilityProperty: true })).withContext(`${name}: shown once its panel is open`).toBeTrue();
+          expect(text.left).withContext(`${name}: starts inside its tile`).toBeGreaterThanOrEqual(tile.left - 0.5);
+          expect(text.right).withContext(`${name}: ends inside its tile`).toBeLessThanOrEqual(tile.right + 0.5);
+          expect(text.top).withContext(`${name}: its top inside its tile`).toBeGreaterThanOrEqual(tile.top - 0.5);
+          expect(text.bottom).withContext(`${name}: its foot inside its tile`).toBeLessThanOrEqual(tile.bottom + 0.5);
+          expect(text.bottom).withContext(`${name}: its foot inside the open panel's body`).toBeLessThanOrEqual(open.bottom + 0.5);
+          expect(value.scrollWidth).withContext(`${name}: nothing of it to scroll sideways`).toBeLessThanOrEqual(value.clientWidth);
         }
         const panel = host.querySelector('mat-expansion-panel') as HTMLElement;
         expect(panel.scrollWidth).withContext('nothing in the open panel runs past its edge').toBeLessThanOrEqual(panel.clientWidth);
