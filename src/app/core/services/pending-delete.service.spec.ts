@@ -1497,6 +1497,33 @@ describe('PendingDeleteService', () => {
       expect(kept()).toEqual([]);
     });
 
+    it('announces no row restored to another account signed in by the time the resume\'s delete has failed: the Undo stands, and its record goes', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      notices[0].press();
+      userId.set('user-2');
+      fail(new Error('permission-denied'));
+
+      await expectAsync(outcome).toBeResolvedTo('signed-out');
+      await settle();
+      expect(announce).withContext('said to an account that never held the row').not.toHaveBeenCalledWith(restored, 'polite');
+      expect(notificationError).not.toHaveBeenCalled();
+      expect(kept()).withContext('the row its reader took back, left for no later start to delete').toEqual([]);
+      expect(locks.held()).toEqual([]);
+    });
+
+    it('announces no row restored once nobody is signed in by the time the resume\'s delete has failed', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      notices[0].press();
+      userId.set(null);
+      fail(new Error('permission-denied'));
+
+      await expectAsync(outcome).toBeResolvedTo('signed-out');
+      expect(announce).not.toHaveBeenCalledWith(restored, 'polite');
+      expect(kept()).toEqual([]);
+    });
+
     it('keeps the record marked landed when the resume\'s delete landed and left its budget owed', async () => {
       spyOn(console, 'warn');
       service.finishingKept('txn-coffee', made);

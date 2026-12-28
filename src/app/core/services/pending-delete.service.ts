@@ -379,8 +379,12 @@ export class PendingDeleteService {
    * record marked landed when the budget is still owed, and the reader is
    * told the Undo came too late, in an error notice opened as a failed
    * delete's is, once no Undo notice is up (reportFailures). Failed, the row
-   * still stands and is restored as ever. The Undo notice goes at the press
-   * either way, and the row stays this page's to settle meanwhile (holds).
+   * still stands and is restored as ever, while the account that asked is
+   * still the one signed in. With nobody, or another account, signed in by
+   * then, nothing is announced: the delete ends 'signed-out', and its record
+   * goes all the same, since its reader took the delete back and no later
+   * start may make it. The Undo notice goes at the press either way, and the
+   * row stays this page's to settle meanwhile (holds).
    */
   private takeBack(record: Pending): void {
     this.pending = null;
@@ -393,7 +397,12 @@ export class PendingDeleteService {
     }
     void keptFinish.then(result => {
       if (result === 'failed') {
-        this.restore(record);
+        if (this.auth.userId() === record.owner) {
+          this.restore(record);
+          return;
+        }
+        if (record.owner) forgetKeptDelete(record.owner, record.id);
+        record.settle('signed-out');
         return;
       }
       record.settle('deleted', result === 'owed');
