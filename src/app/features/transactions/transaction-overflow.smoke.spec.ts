@@ -5,8 +5,10 @@
  * that pages it, and the chrome around both. With them, the filters' Custom on that page: each of
  * its three pickers opens under it (#595). And View's move on that page, made as View makes it: a
  * row the filters hide is shown by clearing them, with one notice and one form, and the move adds
- * no entry, so one Back leaves the page for the one before it (#657, #658). TestBed's location is a
- * mock, so the browser's own history length is not read here.
+ * no entry, so one Back leaves the page for the one before it (#657, #658). The Back case and the
+ * renamed row's case press the real View, on the notice the row's own form raises as it saves, so the
+ * move is the one the form makes; the cases that set a filter read where the list was scrolled to
+ * (#678). TestBed's location is a mock, so the browser's own history length is not read here.
  */
 import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
@@ -83,12 +85,17 @@ describe('Transaction overflow (emulator smoke test)', () => {
     }
   }
 
-  /** Adds one expense under a category of its own, dated now unless `date` is given, and gives back its id. */
-  async function seedViewTarget(description: string, date?: Timestamp): Promise<string> {
+  /**
+   * Adds one expense under a category of its own, dated now unless `date` is given, and gives back its
+   * id. The category takes the row's name unless `categoryName` is given: the search reads a row's
+   * category too, so a row that is to leave a search by being renamed needs a category that never
+   * answered it.
+   */
+  async function seedViewTarget(description: string, date?: Timestamp, categoryName?: string): Promise<string> {
     const now = Timestamp.now();
     const categoryRef = await addDoc(collection(firestore, `users/${uid}/categories`), {
       userId: uid,
-      name: `${description} category`,
+      name: categoryName ?? `${description} category`,
       icon: 'shopping_cart',
       color: '#FF9800',
       type: 'expense',
@@ -120,6 +127,44 @@ describe('Transaction overflow (emulator smoke test)', () => {
       queryParamsHandling: 'merge',
       replaceUrl: true
     });
+  }
+
+  /** A date `hours` back from now, on the half hour: between two of the seeded rows, which stand an hour apart. */
+  function hoursBack(hours: number): Timestamp {
+    return Timestamp.fromMillis(Date.now() - (hours + 0.5) * 3600_000);
+  }
+
+  /** Whether the row stands whole, top to bottom, inside what the page's scroller shows, to the nearest pixel. */
+  function shownByTheScroller(row: Element): boolean {
+    const shown = document.querySelector('.main-container')!.getBoundingClientRect();
+    const box = row.getBoundingClientRect();
+    return box.height > 0 && box.top >= shown.top - 1 && box.bottom <= shown.bottom + 1;
+  }
+
+  /**
+   * Opens the row's own edit form from the list, saves it as it stands or after `edit` has changed
+   * it, and presses View on the notice that save raises. The move is the form's own, with what the
+   * form passes the router, and it is made while the save's refresh of the window may still be out.
+   */
+  async function saveAndPressView(id: string, flush: () => void, edit?: (form: HTMLElement) => void): Promise<void> {
+    const view = (): HTMLButtonElement | null =>
+      document.querySelector<HTMLButtonElement>('.mat-mdc-snack-bar-container .mat-mdc-snack-bar-action');
+    document.querySelector<HTMLElement>(`[data-tx-id="${id}"]`)!.click();
+    await waitFor(
+      "the row's edit form, ready to save",
+      () => document.querySelector<HTMLButtonElement>('app-transaction-form .submit-button')?.disabled === false,
+      flush
+    );
+    const form = document.querySelector<HTMLElement>('app-transaction-form')!;
+    edit?.(form);
+    flush();
+    form.querySelector<HTMLButtonElement>('.submit-button')!.click();
+    await waitFor(
+      'the form closed on its save, under the notice that offers View',
+      () => document.querySelector('app-transaction-form') === null && view() !== null,
+      flush
+    );
+    view()!.click();
   }
 
   /** True when `inner` sits entirely within `outer`, to the nearest pixel. */
@@ -420,7 +465,7 @@ describe('Transaction overflow (emulator smoke test)', () => {
     "shows a row the type filter hides when View moves to it on the page: the filters cleared, the row listed, one notice that says so and one edit form",
     async () => {
       mockAuth.setMockUser(createMockUser(uid));
-      const id = await seedViewTarget('View target behind a filter');
+      const id = await seedViewTarget('View target behind a filter', hoursBack(24));
       const harness = await RouterTestingHarness.create();
       const flush = (): void => {
         harness.detectChanges();
@@ -442,6 +487,9 @@ describe('Transaction overflow (emulator smoke test)', () => {
       try {
         await harness.navigateByUrl('/transactions?showAll=true');
         await waitFor('the page with the row View will name listed', () => row() !== null, flush);
+        const scroller = document.querySelector<HTMLElement>('.main-container')!;
+        expect(scroller.scrollTop).withContext('the page, at its top before View').toBe(0);
+        expect(shownByTheScroller(row()!)).withContext('the row, a day down the list, in view before anything scrolled').toBeFalse();
 
         document.querySelector<HTMLButtonElement>('app-transaction-filters .filter-toggle')!.click();
         await waitFor("the filters panel, open on its type select", () => !!typeSelect()?.querySelector('.mat-mdc-select-trigger'), flush);
@@ -472,6 +520,9 @@ describe('Transaction overflow (emulator smoke test)', () => {
         await waitFor('a second for anything late: a second form, a second notice', () => Date.now() > settled, flush);
 
         expect(row()).withContext('the row View named, in the list').not.toBeNull();
+        await waitFor('the list scrolled to the row View named', () => shownByTheScroller(row()!), flush, 5000).catch(() => undefined);
+        expect(shownByTheScroller(row()!)).withContext('the row, in view once View has landed').toBeTrue();
+        expect(scroller.scrollTop).withContext('the page, scrolled down to it, px').toBeGreaterThan(0);
         expect(badge()).withContext("the filters' count, with none set").toBeNull();
         expect(document.querySelector('app-transaction-filters .filter-toggle.has-filters')).withContext('the toggle, marked as holding filters').toBeNull();
         expect(typeSelect()).withContext('the filters panel, still open').not.toBeNull();
@@ -570,7 +621,83 @@ describe('Transaction overflow (emulator smoke test)', () => {
   );
 
   it(
-    "leaves the transactions page for the dashboard before it on one Back after View's move on the page opened its one form",
+    "shows a row its own save renamed out of the search in force when View is pressed on that save's notice: the search cleared, the row listed and scrolled into view, one notice that says so and one edit form",
+    async () => {
+      mockAuth.setMockUser(createMockUser(uid));
+      const id = await seedViewTarget('Quince preserve', hoursBack(24), 'Pantry shelf');
+      const harness = await RouterTestingHarness.create();
+      const flush = (): void => {
+        harness.detectChanges();
+        TestBed.tick();
+      };
+      const router = TestBed.inject(Router);
+      const dialogs = TestBed.inject(MatDialog);
+      const info = spyOn(TestBed.inject(NotificationService), 'info').and.callThrough();
+      const row = (): Element | null => document.body.querySelector(`[data-tx-id="${id}"]`);
+      const listed = (): number => document.body.querySelectorAll('[data-tx-id]').length;
+      const search = (): HTMLInputElement | null => document.querySelector<HTMLInputElement>('app-transaction-filters .search-input');
+      const notices = (): string[] =>
+        Array.from(
+          document.querySelectorAll('.mat-mdc-snack-bar-container .mat-mdc-simple-snack-bar > .mat-mdc-snack-bar-label'),
+          label => label.textContent?.trim() ?? ''
+        );
+      let formsOpened = 0;
+      const opened = dialogs.afterOpened.subscribe(() => formsOpened++);
+
+      try {
+        await harness.navigateByUrl('/transactions?showAll=true');
+        await waitFor('the page with the row listed', () => row() !== null, flush);
+        const scroller = document.querySelector<HTMLElement>('.main-container')!;
+        expect(shownByTheScroller(row()!)).withContext('the row, a day down the list, in view before anything scrolled').toBeFalse();
+
+        document.querySelector<HTMLButtonElement>('app-transaction-filters .filter-toggle')!.click();
+        await waitFor('the filters panel, open on its search box', () => search() !== null, flush);
+        search()!.value = 'quince';
+        search()!.dispatchEvent(new Event('input'));
+        await waitFor('the search in force: the one row that answers it listed', () => listed() === 1 && row() !== null, flush);
+        expect(info).withContext('notices before the save').not.toHaveBeenCalled();
+
+        await saveAndPressView(id, flush, form => {
+          const description = form.querySelector<HTMLInputElement>('input[formcontrolname="description"]')!;
+          description.value = 'Marmalade';
+          description.dispatchEvent(new Event('input'));
+        });
+        const formsBeforeView = formsOpened;
+        await waitFor(
+          'the renamed row listed with its edit form open',
+          () => row() !== null && document.querySelector('app-transaction-form') !== null,
+          flush
+        );
+        await TestBed.inject(CurrencyService).ensureRatesLoaded();
+        const settled = Date.now() + 1000;
+        await waitFor('a second for anything late: a second form, a second notice', () => Date.now() > settled, flush);
+
+        expect(row()!.textContent).withContext('the row, by the name it was saved under').toContain('Marmalade');
+        expect(search()!.value).withContext('the search box, cleared').toBe('');
+        expect(listed()).withContext('rows listed, the search gone').toBeGreaterThan(1);
+        await waitFor('the list scrolled to the row', () => shownByTheScroller(row()!), flush, 5000).catch(() => undefined);
+        expect(shownByTheScroller(row()!)).withContext('the row, in view once View has landed').toBeTrue();
+        expect(scroller.scrollTop).withContext('the page, scrolled down to it, px').toBeGreaterThan(0);
+        expect(info.calls.count()).withContext('info notices raised').toBe(1);
+        expect(info.calls.mostRecent().args[0]).withContext('the one notice, by its catalog key').toContain('transactions.filtersClearedToShow');
+        expect(notices().length).withContext(`the notices in the page: ${JSON.stringify(notices())}`).toBe(1);
+        expect(formsOpened - formsBeforeView).withContext('dialogs opened by View').toBe(1);
+        expect(document.querySelectorAll('app-transaction-form').length).withContext('edit forms in the page').toBe(1);
+        expect(router.url).withContext('the address after View, as it was before it').toBe('/transactions?showAll=true');
+      } finally {
+        opened.unsubscribe();
+        dialogs.closeAll();
+        await waitFor('the form closed', () => document.querySelector('app-transaction-form') === null, flush);
+        await new Promise(resolve => setTimeout(resolve, 500));
+        harness.fixture.destroy();
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+    },
+    SPEC_TIMEOUT
+  );
+
+  it(
+    "leaves the transactions page for the dashboard before it on one Back after the form's own View, pressed on the notice of its save, opened its one form",
     async () => {
       mockAuth.setMockUser(createMockUser(uid, { preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true } }));
       const id = await seedViewTarget('View target for one Back');
@@ -595,16 +722,21 @@ describe('Transaction overflow (emulator smoke test)', () => {
           flush
         );
 
-        await pressViewOnThePage(id);
+        const navigate = spyOn(router, 'navigate').and.callThrough();
+        await saveAndPressView(id, flush);
+        const formsBeforeView = formsOpened;
         await waitFor(
-          "the row's edit form open and the id gone from the address",
+          "the row's edit form open again and the id gone from the address",
           () => document.querySelector('app-transaction-form') !== null && !router.url.includes('tx='),
           flush
         );
         await TestBed.inject(CurrencyService).ensureRatesLoaded();
         const settled = Date.now() + 1000;
         await waitFor('a second for a second form', () => Date.now() > settled, flush);
-        expect(formsOpened).withContext('dialogs opened by View').toBe(1);
+        expect(navigate.calls.allArgs().filter(([, extras]) => extras?.queryParams?.['tx'] === id))
+          .withContext("the move View made, as the form's own notice passed it")
+          .toEqual([[['/transactions'], { queryParams: { tx: id }, queryParamsHandling: 'merge', replaceUrl: true }]]);
+        expect(formsOpened - formsBeforeView).withContext('dialogs opened by View').toBe(1);
         expect(document.querySelectorAll('app-transaction-form').length).withContext('edit forms in the page').toBe(1);
         expect(router.url).withContext('the address after View, as it was before it').toBe('/transactions?showAll=true');
 
