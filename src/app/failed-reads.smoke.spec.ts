@@ -79,6 +79,7 @@ import {
   setDocumentAsOwner,
   stringField
 } from './core/services/testing';
+import { inView } from './shared/utils/focus-when-rendered';
 import { DEFAULT_USER_PREFERENCES } from './models';
 import { silenceFirebaseWarnings } from './core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from './core/services/testing/provider-keys';
@@ -985,6 +986,87 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
         .withContext(`focus on the first budget's menu button, and it is on ${focused()}`)
         .toBeTrue();
       expect(page.textContent).withContext('the budget the emulator answered with').toContain(BUDGET);
+      expect(reload).withContext('reloads').not.toHaveBeenCalled();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "leaves a reader who left the budgets page's heading and came back to it on it once the emulator answers the read their Retry reopened",
+    async () => {
+      const { firestore, uid } = await bringOnline('budgets-hold-left');
+      await seed(firestore, uid);
+      quietConsole('warn', ['[Budgets]']);
+      const budgets = tapReads(path => path === `users/${uid}/budgets`, 'refuse');
+      const elsewhere = document.body.appendChild(document.createElement('button'));
+      try {
+        const page = await open('/budgets', 'app-budgets app-load-failed');
+        const retry = expectFailedState(page, 'app-budgets .tab-content', 'budget.loadFailed', 'common.retry');
+        const heading = page.querySelector<HTMLElement>('app-budgets h1.page-title');
+
+        budgets.mode = 'wait';
+        const held = await pressAndReadTheHold(retry, () => harness?.detectChanges());
+        expect(held).withContext(`focus while the read is out, and it is on ${focused()}`).toBe(heading);
+        elsewhere.focus();
+        heading?.focus();
+        expect(document.activeElement).withContext('focus, brought back to the heading by the reader').toBe(heading);
+
+        expect(budgets.answerWaiting()).withContext('held budgets reads the case let through to the emulator').toBeGreaterThan(0);
+        await waitFor('the seeded budget, drawn', () => !!page.querySelector('app-budgets .budget-grid .menu-btn'));
+
+        expect(await focusLandsOn(() => heading))
+          .withContext(`focus still on the heading once the budget is drawn, and it is on ${focused()}`)
+          .toBeTrue();
+        expect(page.textContent).withContext('the budget the emulator answered with').toContain(BUDGET);
+      } finally {
+        elsewhere.remove();
+      }
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "focuses the analysis's table toggle where it stands, below the shell's scroll container, and leaves the page where the reader was once the emulator answers the period's read their Retry reopened",
+    async () => {
+      const { firestore, uid } = await bringOnline('period-far');
+      await seed(firestore, uid);
+      quietConsole('warn', ['[Transactions]']);
+      const recent = Date.now() - 200 * DAY_MS;
+      const period = tapReads(
+        (path, options) =>
+          path === `users/${uid}/transactions` &&
+          (options?.where ?? []).length === 2 &&
+          (options?.where ?? []).every(bound => bound.value instanceof Timestamp && bound.value.toMillis() > recent),
+        'refuse'
+      );
+      const page = await open('/reports', 'app-reports .reports-tabs app-load-failed');
+      const shell = page.querySelector<HTMLElement>('.main-container');
+      expect(shell).withContext("the shell's scroll container, around the page").not.toBeNull();
+      const retry = page.querySelector<HTMLButtonElement>('app-reports .mat-mdc-tab-body-active button.load-failed-retry');
+      expect(wordsOf(retry)).withContext("the failed state's button").toBe('common.retry');
+      const heading = page.querySelector('app-reports h1.page-title');
+      const toggle = (): HTMLElement | null =>
+        page.querySelector<HTMLElement>('app-reports .mat-mdc-tab-body-active app-chart-data-table button');
+
+      period.mode = 'wait';
+      const held = await pressAndReadTheHold(retry, () => harness?.detectChanges());
+      expect(held).withContext(`focus while the read is out, and it is on ${focused()}`).toBe(heading);
+      page.querySelector('app-reports app-loading-spinner')?.scrollIntoView({ block: 'end' });
+      const before = shell!.scrollTop;
+
+      expect(period.answerWaiting()).withContext('held reads of the period the case let through to the emulator').toBeGreaterThan(0);
+      await waitFor("the analysis's table toggle, drawn", () => toggle() !== null);
+
+      expect(await focusLandsOn(toggle))
+        .withContext(`focus on the analysis's table toggle, and it is on ${focused()}`)
+        .toBeTrue();
+      expect(toggle()!.getBoundingClientRect().top)
+        .withContext("the toggle's top edge, below the shell's bottom edge, px")
+        .toBeGreaterThanOrEqual(shell!.getBoundingClientRect().bottom);
+      expect(inView(toggle()!)).withContext('the toggle, in view').toBeFalse();
+      expect(shell!.scrollTop)
+        .withContext("the shell's scroll, never taken down to the toggle: at most where the reader was reading, less what the tabs replacing the spinner took off the page's height, px")
+        .toBeLessThanOrEqual(before);
       expect(reload).withContext('reloads').not.toHaveBeenCalled();
     },
     CASE_TIMEOUT
