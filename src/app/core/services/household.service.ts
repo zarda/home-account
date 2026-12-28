@@ -171,12 +171,17 @@ const ENDED_ENTRIES = { field: 'endedAt', op: '>' as const, value: new Timestamp
  *   is gone.
  * - `member` with one. An owner's sentInvites() is not part of it and can
  *   trail it by a round trip.
- * - `unavailable` when the household or members listener failed, for a
- *   reason other than the rules ending the membership, before the member
- *   view was first heard. A failure after that keeps the last view. Also
- *   while the read of the account's index stands failed (#675), whatever
- *   was heard before it: with no index there is no saying which households
- *   the account is in, and `none` would offer a member the set-up.
+ * - `unavailable` when the household or members read failed before its
+ *   own first answer, for a reason other than the rules ending the
+ *   membership, with the member view not yet heard. One that fails after
+ *   an answer is held (`StaleReadsService.hold`): the last view stays,
+ *   under the shell's stale line. Also when the read of the account's
+ *   index failed before its first answer, was refused while the account
+ *   is signed in, or ended on a client that shut down, as the own member
+ *   read's ending on such a client does too: with no index there is no
+ *   saying which households the account is in, and `none` would offer a
+ *   member the set-up. An index read that fails after an answer is held
+ *   like the others and changes no status.
  */
 export type HouseholdStatus = 'idle' | 'loading' | 'notLoaded' | 'none' | 'member' | 'unavailable';
 
