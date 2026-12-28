@@ -3163,6 +3163,19 @@ describe('TransactionsComponent, through its own template', () => {
               .toBe(el().querySelector(phone ? '.period-totals-slot' : '.period-totals-line'));
           });
 
+          it('lands on the Retry of the other placement when the width changed while a sweep that then fails was out', async () => {
+            press(true);
+            mobile(!phone);
+            await settle('unavailable');
+            tickInZone();
+
+            const other = el().querySelector<HTMLElement>(phone ? '.period-totals-retry' : '.period-totals-retry-link');
+            expect(other).withContext("the other placement's Retry").not.toBeNull();
+            expect(retryButton()).withContext("the first placement's Retry, gone with it").toBeNull();
+            expect(announced()).toHaveBeenCalledOnceWith('transactions.totalsUnavailable', 'polite', 'replace');
+            expect(document.activeElement).toBe(other);
+          });
+
           it('moves and announces nothing once the page is left mid-sweep', async () => {
             press(true);
             fixture.destroy();

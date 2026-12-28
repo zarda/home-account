@@ -244,6 +244,46 @@ describe('TransactionWindowService', () => {
       expect(service.window().length).toBe(75);
     });
 
+    it('clears the error and marks the edge as loading within the press, before the page it retries answers, which the list follows its Retry by', async () => {
+      seedTransactions(300);
+      await service.reset();
+      const before = service.window();
+      const realGetPage = mockFirestore.getPage.bind(mockFirestore);
+      const spy = spyOn(mockFirestore, 'getPage').and.rejectWith(new Error('offline'));
+      expect(await service.fetchNext()).toBe(0);
+      expect([service.loadError(), service.fetchingEdge()]).withContext('the failed edge, at rest').toEqual(['next', null]);
+      spy.and.callFake(realGetPage as never);
+
+      const retried = service.retry();
+
+      expect([service.loadError(), service.fetchingEdge()]).withContext('within the press').toEqual([null, 'next']);
+      expect(service.window()).withContext('the window, within the press').toBe(before);
+
+      await retried;
+      expect([service.loadError(), service.fetchingEdge()]).withContext('once the page answered').toEqual([null, null]);
+      expect(service.window().length).toBe(75);
+    });
+
+    it('clears an initial error within the press and counts the reset only once its page has landed, which the list waits on', async () => {
+      seedTransactions(300);
+      const realGetPage = mockFirestore.getPage.bind(mockFirestore);
+      const spy = spyOn(mockFirestore, 'getPage').and.rejectWith(new Error('offline'));
+      spyOn(console, 'error');
+      await service.reset();
+      expect(service.loadError()).toBe('initial');
+      const pressedAt = service.resetSeq();
+      spy.and.callFake(realGetPage as never);
+
+      const retried = service.retry();
+
+      expect(service.loadError()).withContext('within the press').toBeNull();
+      expect(service.resetSeq()).withContext('resets counted, within the press').toBe(pressedAt);
+
+      await retried;
+      expect(service.resetSeq()).withContext('resets counted, once the page landed').toBe(pressedAt + 1);
+      expect(service.window().length).toBe(INITIAL_BATCH);
+    });
+
     it('re-runs the initial load when retrying an initial error', async () => {
       seedTransactions(300);
       const realGetPage = mockFirestore.getPage.bind(mockFirestore);
