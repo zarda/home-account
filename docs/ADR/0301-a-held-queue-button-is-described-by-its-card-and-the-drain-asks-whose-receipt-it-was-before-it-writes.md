@@ -39,10 +39,10 @@ drain: it writes a receipt's rows and photo, marks it done and raises its
 notice only while the account that queued it is the one signed in, and
 stops between two rows when that ends.
 
-Amends 0292 on a read that finds nothing after the owner has left. That
-record marked the entry `failed`, charged its try and said nothing. The
-entry is now handed back as `pending` with its try unspent. A read that
-throws after the owner left is marked `failed` as 0292 has it.
+Amends 0292 on a read that finds nothing, and on one that throws, after
+the owner has left. That record marked the entry `failed`, charged its try
+and said nothing. The entry is now handed back as `pending` with its try
+unspent, whichever way the read ended.
 
 Keeps
 [0015](0015-reclaimed-receipts-replay-idempotently.md)'s
@@ -134,7 +134,7 @@ them, each describe their buttons by their own lines.
 | before the bare rewrite of a row whose photo was refused | the same |
 | after the last row, before the `completed` mark | the same |
 | after the `completed` mark is written | the mark stands; no notice |
-| the read threw | marked `failed`, as before; no notice; no failure record |
+| the read threw, or anything else the try did | handed back `pending`; no notice; no failure record |
 
 `createTransactions` takes the owner with the entry and answers `null`
 once the owner differs from the account signed in. Nothing more is asked
@@ -147,8 +147,18 @@ owner's next drain.
 **The attempt is left unsettled.** `ReceiptAttemptService` files a
 success or a failure under the account signed in. For an entry handed
 back neither is filed: there is nobody to record it for. A read that
-throws after its owner left is still marked `failed` and charged its try,
-but `attempt.failed` is not called, for the same reason.
+throws after its owner left is handed back like any other, so
+`attempt.failed` is not called, for the same reason.
+
+**A throw after the owner left is a hand-back too.** The inner `catch`
+withholds the failure record and rethrows, and the outer one asks about
+the owner before it marks anything: with the owner it recorded at the peek
+no longer the account signed in, it writes `pending` and returns, ahead of
+`markNotImported`. The `failed` mark spends one of the entry's three
+tries, and the read was first left marked `failed` there, which let three
+sign-outs during reads that threw put a receipt out of tries though its
+owner saw none of them. An entry that was never peeked has no owner
+recorded and is marked `failed` as before.
 
 **Rows that landed before the owner left stay.** They were written into
 the owner's ledger while the owner was signed in. On the owner's next
@@ -183,15 +193,16 @@ its id and skipped (0015), so nothing is written twice.
   account changes while its photo is refused*; *hands the entry back
   pending and says nothing when the account changes as the last row
   lands*; *raises no notice when the account changes while the completed
-  mark is written*; *files no failure under the account signed in, and
-  says nothing, when ${what} during a read that then throws*; *files the
-  failure of a read that throws while its owner is still signed in*.
+  mark is written*; *hands the entry back pending, with no try spent, no
+  failure filed and no notice, when ${what} during a read that then
+  throws*; *files the failure of a read that throws while its owner is
+  still signed in, and spends a try on it*.
 - **What 0292's case now reads.** Under *account ownership*, the case that
   had read *marks the entry failed and says nothing when ${who} while the
   read was out and the read ${how}* is *${outcome} and says nothing when
-  ${who} while the read was out and the read ${how}*: *marks the entry
-  failed* for a read that throws, and *hands the entry back pending, its
-  try unspent,* for one that finds nothing.
+  ${who} while the read was out and the read ${how}*: *hands the entry
+  back pending, its try unspent,* for a read that throws and for one that
+  finds nothing.
 - **On the emulators.** `offline-queue-processor.service.smoke.spec.ts`,
   under *a second account signing in while a receipt is being read*:
   *writes no row and no photo under the account that signed in on the Auth
@@ -221,7 +232,7 @@ its id and skipped (0015), so nothing is written twice.
 - A queued receipt is never written into an account that did not queue it,
   and no account is told of a receipt that is not its own.
 - A sign-out or a switch of account while a receipt is being read costs
-  that receipt no try, unless its read throws.
+  that receipt no try, whether its read answers or throws.
 - `createTransactions` can answer `null`. A caller added later has to
   treat that as *stop, and hand back*.
 - An entry can be read more than once without a failure between the
@@ -234,10 +245,10 @@ its id and skipped (0015), so nothing is written twice.
   entry goes back to `pending`, and the owner's next drain reads the
   receipt again to find each row already there. No notice was raised for
   the first pass, so the second one's is the only one.
-- **A read that throws after its owner left still spends a try.** It is
-  marked `failed` as 0292 has it, and only the failure record and the
-  notice are withheld. Three such reads put the receipt out of tries
-  though its owner saw none of them.
+- **A read that throws after its owner left is read again, for nothing
+  if it throws for a reason of its own.** The hand-back spends no try, so
+  a receipt whose read always throws is counted only on the drains its
+  owner stays signed in for.
 - **A hand-back that throws is taken for a failure**, as 0292 lists. There
   are now more hand-backs for it to happen to.
 - **An owner who leaves while the `completed` mark is being written keeps

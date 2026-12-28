@@ -1919,8 +1919,8 @@ on the owner's next drain the receipt is read again and each of them is
 found by its id and skipped. An owner who leaves after the last row and
 before the mark therefore costs one more read. One who leaves while the
 mark is being written keeps the mark and is told nothing. A read that throws
-after its owner left is still marked failed, its try charged, with no notice
-and no failure record
+after its owner left is handed back as pending like one that answers, with
+no try spent, no notice and no failure record
 ([ADR 0301](ADR/0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md)).
 
 One notice per receipt says how it went: *{n} transactions imported* when
@@ -1943,10 +1943,9 @@ refused after a good read. It is raised only when the failed mark landed, so
 not for an entry **Clear Queue** took while it was being read, nor for one
 handed back as pending, which has failed at nothing. And it is raised only
 to the receipt's owner: the account is asked about again once the mark is
-recorded, and after a sign-out or another account's sign-in during a read
-that then throws the entry is marked failed, its try charged, and nothing
-said. A read that answers after its owner left, with rows or with none, is
-handed back as pending instead, as above
+recorded, and an owner who leaves while it is being written keeps the mark
+and is told nothing. A read that ends after its owner left, with rows, with
+none or by throwing, is handed back as pending instead, as above
 ([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)).
 
 **The notice asks about a type its reader doubted.** Where a row that landed

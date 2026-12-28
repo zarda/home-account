@@ -389,7 +389,9 @@ Every row moves focus only when the press held it, and makes the second
 move `from:` where focus stood, or `onlyIfDropped` would leave it there.
 Focus the reader puts elsewhere meanwhile stays. Focus the reader puts on
 that same heading while the read is out is moved on with it, since it cannot
-be told from focus *Retry* left there.
+be told from focus *Retry* left there. The category manager's panel header
+is the exception, being a tab stop a reader can come back to: it is let go
+the first time focus leaves it, and a reader who returns to it stays.
 
 A landing no *Retry* armed takes no `from:`, and a reader who stands on the
 page's heading stays there: a horizon change on Forecast whose read fails, a

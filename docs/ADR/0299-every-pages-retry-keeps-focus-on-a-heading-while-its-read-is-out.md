@@ -133,6 +133,19 @@ heading is a screen or more above it on Settings, and the header names the
 manager and stands right over it. The header is a tab stop of its own, the
 one hold here that is.
 
+So a reader can tab away from it while the read is out and tab back, and
+focus found on it at the landing would be taken for the hold and moved.
+The manager therefore lets the header go the first time focus leaves it:
+a `focusout` listener is put on the header as the hold is made, and on the
+first one whose target is the header it clears `heldOn` and ends itself.
+Whoever is on the header after that chose it, and the landing leaves them
+there, on a read that answers and on one that fails again. Standing focus
+on the header leaves nothing, so the hold does not end itself. A window
+that loses focus fires `focusout` with the header still the document's
+active element, and that is not taken for the reader leaving. The listener
+is also ended as the landing is queued, at the next *Retry* and with the
+component.
+
 Every hold passes `onlyIfDropped` and `preventScroll`. A press that did
 not hold focus on *Retry* moves nothing, and the page is not scrolled to a
 heading that may stand a screen above what the read draws, as 0294 has it
@@ -213,7 +226,12 @@ household, whose wait is the same view.
   `withoutScroll: true`, *stands focus on its heading without scrolling
   the page to it*, which reads the option the heading's `focus()` was
   called with. Every surface of this record passes it; the dashboard's
-  five calls do not, and keep their four. It runs for the Budgets tab, the Recurring
+  five calls do not, and keep their four. For a hold that is a tab stop,
+  the category manager's alone, it declares three more: *leaves a reader
+  who went elsewhere and came back to its heading, a tab stop, on it once
+  the read answers*; *leaves that reader on its heading when the retried
+  read fails again*; and *still hands focus on from a second Retry after a
+  reader came back to its heading on the first*. It runs for the Budgets tab, the Recurring
   tab, the Goals tab, the category manager, the import history and the
   saved answers under *on its Retry*; for Reports under *on the period's
   Retry* and, in its comparison with last year, *on its own Retry*; and
@@ -306,8 +324,12 @@ household, whose wait is the same view.
 - **Focus the reader puts on the heading themselves is moved on** when the
   read that *Retry* opened lands, as 0294 records for the dashboard.
   Nothing on the page marks whose focus it is. It holds for each surface
-  here while its own retried read is out, and for the category manager's
-  panel header, which a reader can reach by Tab.
+  here while its own retried read is out, on a heading that is no tab stop
+  and that a reader reaches only by a click or a screen reader's own
+  cursor. The category manager's panel header, which a reader can reach by
+  Tab, is let go when focus first leaves it, so one who comes back to it
+  stays; one who held focus elsewhere at the press and then moves to the
+  header for the first time is still moved on.
 - **A retried read that is replaced before it answers leaves focus on the
   heading.** A period change on Reports, for one, opens a read that no
   *Retry* asked for, the retried one is let go, and no landing runs. Focus stays where the hold put it, on a heading that is still on

@@ -3343,7 +3343,9 @@ Forecast and the transaction list's first load on the heading of the page
 each is drawn in, which `pageHeadingOf` finds at the press; and the category
 manager on the header of the Settings panel it sits in, the one hold that is
 a tab stop. Each is taken without a scroll and only when the press held
-focus, and the landing after the read moves focus on `from:` it. A landing
+focus, and the landing after the read moves focus on `from:` it; the
+panel's header is let go once focus leaves it, so a reader who tabs back to
+it is left there. A landing
 no *Retry* armed, a horizon change that fails or the list's first load,
 moves no focus from the heading, and a change of household still leaves
 focus on the switcher
