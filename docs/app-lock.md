@@ -304,6 +304,18 @@ Outcomes on screen:
 | lockedOut | *{biometry} is locked. Enter your PIN.* |
 | failed | *{biometry} didn't recognise you. Try again or enter your PIN.* |
 
+**The screen keeps clear of the device's insets.** `.app-lock` pads each
+edge by `max(24px, var(--safe-<edge>))`, the larger of its gutter and that
+edge's inset and never their sum, and is at least `100dvh` tall, so in the
+installed iOS app the card stands below the status bar and above the home
+indicator. With no inset it pads 24px, as it always did
+([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
+`app-lock.component.spec.ts` sets the four `--safe-*` values on the
+screen's host and reads each padding and the card's top; the same spec runs
+axe over the screen as it opens, with Face ID offered, after a wrong PIN
+and during the wait, in both schemes, and `app-lock.smoke.spec.ts` runs the
+pass and a heading run on the screen the guard opened.
+
 `lastBiometricOutcome` exists only so that sentence can be worded. It is
 cleared on account change and on `lockNow()`, so one account's lockout never
 greets the next.
@@ -420,6 +432,9 @@ the account can be reached.
 
 ## Known gaps
 
+- **The insets were never read on a device.** The cases set `--safe-*` by
+  hand; no device with a notch has opened `/lock` since the padding
+  followed them.
 - **A screen lock is not counted.** With the app in front, locking the
   device fires no `visibilitychange` in the installed iOS app (WebKit logs
   `isSuspendedUnderLock`), and neither does the return from the Lock

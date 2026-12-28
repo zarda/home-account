@@ -737,6 +737,9 @@ drafted (*Known gaps*).
   A06, so each passes the rule on its own.
 - **A13 was among the fixes and was not confirmed.** Nothing reached into an
   inset at the sizes read.
+  *Closed by
+  [0310](0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
+  the lock screen pads each edge by the larger of 24px and its inset.*
 - **A66 and A81 were sized fix and are filed.** Once their code was read, A66's
   empty state could not tell an empty account from an emptied month without a
   second component or a read of its own (F15), and every way to give A81's

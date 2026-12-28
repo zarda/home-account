@@ -1051,7 +1051,9 @@ A spec that builds the real one gives its doubles what the service reads:
   browser's Web Locks through. Each delete spec keeps a `FakeLocks` of its
   own, a lock manager by shape: `pending-delete.service.spec.ts`'s grants a
   request a turn after it is made, or leaves it waiting, or refuses it, as
-  the case says; `pending-delete-resume.spec.ts`'s grants as one origin's tabs
+  the case says, and drops a waiting request whose signal aborts, as the
+  browser does (`heedsSignal`, off for the one case that plays a late
+  grant); `pending-delete-resume.spec.ts`'s grants as one origin's tabs
   share a name and answers an `ifAvailable` request null at once while the
   name is held, as the browser's does. A case about the browser's own locks
   hands in `navigator.locks` and reads what it holds through
@@ -1061,7 +1063,11 @@ A spec that builds the real one gives its doubles what the service reads:
   runs on the token's default, the browser's own, as *PendingDeleteService,
   in each catalog* does.
 - **The kept delete**: each case removes the account's key
-  (`keptDeletesKey(uid)`) from local storage, and the resume spec keeps
+  (`keptDeletesKey(uid)`) from local storage, in a describe's outermost
+  `afterEach` and not one nested describe's: a case that leaves its page
+  with a delete still running keeps the record, and
+  `transactions.component.spec.ts` once left one for whichever case next
+  counted the account's records, and the resume spec keeps
   accounts of its own, `resume-spec-account` and `resume-spec-other`, so a
   key another spec left is never one it reads.
 
@@ -1117,8 +1123,12 @@ first expects that window to be the shortest one offered, ten seconds:
 SDK's timers with it. Its top-level `afterEach` flushes what still waits,
 deletes the case's client and removes the account's kept key.
 `app.config.spec.ts`'s *armPendingDeleteResume* describe holds
-what the start arms; the `provideAppInitializer` line in `appConfig` that
-calls it is held by no spec, as `armLedgerSweep`'s is not. On the emulators,
+what the start arms. The `provideAppInitializer` lines in `appConfig` that
+call it, `armLedgerSweep` and the notification taps' are held by one case,
+which runs every initializer of `appConfig` in an injector that gives out
+only `Injector`: the three armings run, and each of the others is refused
+at its first `inject`
+([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)). On the emulators,
 `delete-undo.smoke.spec.ts` plays a page closed inside the window and a
 device with no connection
 ([emulator-blind-spots.md](emulator-blind-spots.md#a-page-that-closes-inside-the-undo-window-557)).

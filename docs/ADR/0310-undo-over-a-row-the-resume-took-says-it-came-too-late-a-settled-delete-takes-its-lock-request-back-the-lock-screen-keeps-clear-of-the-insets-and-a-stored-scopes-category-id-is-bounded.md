@@ -1,0 +1,233 @@
+# 310. Undo over a row the resume took says it came too late, a settled delete takes its lock request back, the lock screen keeps clear of the insets, and a stored scope's category id is bounded
+
+**Status:** Accepted · **Date:** 2026-12-29 · **Issues:** #621, #693
+
+Reference documentation lives in [../app-lock.md](../app-lock.md),
+[../testing.md](../testing.md), [../auth.md](../auth.md),
+[../period-totals.md](../period-totals.md),
+[../dashboard.md](../dashboard.md), [../smart-search.md](../smart-search.md),
+[../accessibility.md](../accessibility.md) and
+[../emulator-blind-spots.md](../emulator-blind-spots.md).
+
+Nine lines the whole-app audit and one follow-up list left on the kept
+delete, the lock screen, the theme and the rules. A row confirmed again
+while the kept deletes' finish was deleting it was deleted under the page's
+Undo, and the Undo said it was restored. A delete's request for its row's
+lock stayed queued behind another holder after the delete had settled. The
+theme service never took its system-preference listener off. The lock
+screen padded a flat 24px on a device with a notch. No case ran the line
+that hands the kept deletes' finish to the app, none finished a landed
+delete from a second client, no axe pass read `/lock`, and no emulator case
+ended a session under an open page and read what the page kept. A stored
+answer's scope took a category id of any length. These are lines of #621
+and #693, which stay open for the rest of what they list, and rows of
+tracker #622.
+
+Closes three gaps of
+[0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md):
+a row confirmed again while the resume deleted it was announced restored,
+the lock request carried no abort signal, and no case pinned the
+`provideAppInitializer` line.
+
+Closes a gap of
+[0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
+`ThemeService`'s system-preference listener was never taken off. Narrows
+one more: the lock screen is read by axe in a smoke spec of its own; the
+walkthrough itself still opens no `/lock`.
+
+Closes a gap of
+[0207](0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md):
+row A13, the lock screen's flat 24px padding, was neither fixed nor filed.
+
+Narrows a gap of
+[0278](0278-a-delete-whose-commit-landed-stays-deleted-and-its-budget-stays-owed.md):
+a landed record is finished from a second client on the emulators; that no
+receipt slot is swept there is still held by unit cases only. Narrows a gap
+of
+[0204](0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md):
+a session ended under the open dashboard is driven on the emulators; every
+other page, and every code but `aborted` and `permission-denied`, is still
+held over fakes.
+
+Keeps what [0146](0146-an-icon-that-carries-a-label-is-not-hidden-and-a-category-id-is-never-empty.md)
+rejected, a non-empty bound on the stored scope's category id, and what
+[0157](0157-a-transaction-is-private-until-its-owner-shares-it-and-a-household-sees-a-faithful-copy.md)
+decided, that a household copy's category id is bounded as its row's is.
+Keeps 0203's kept record, its lock names and its silence over a finished
+delete, and 0278's landed mark.
+
+## Context
+
+- **Undo over a row already deleted.** `PendingDeleteResume.finishOne`
+  leaves a row alone while a page holds its lock. A reader who restores a
+  row and confirms its delete again while the finish is already inside
+  `deleteTransaction` for that id gets an Undo over a row that is being
+  deleted. Pressing it unhid the row and announced it restored; the next
+  read took the row away.
+- **A lock request nobody took back.** `holdLock` asked
+  `navigator.locks.request(name, callback)` and let go only once granted.
+  While another holder kept the name the request stayed queued after the
+  delete had settled, and was granted and let go in turn only when that
+  holder finished; meanwhile a third tab's start saw the name wanted and
+  skipped the row.
+- **A listener left on.** `ThemeService` added a `change` listener to
+  `matchMedia('(prefers-color-scheme: dark)')` and never removed it;
+  `AccessibilityService` removes its own. Each spec that built the service
+  left one more on the page's media query.
+- **`/lock` on a notched device.** `.app-lock` set `padding: 24px` and
+  `min-height: 100vh`. In the installed iOS app the web view runs under the
+  status bar and the home indicator, and every other full-page surface pads
+  by `max(<gutter>, var(--safe-*))`.
+- **Lines no case ran.** `app.config.spec.ts` held what
+  `armPendingDeleteResume` arms and not that `appConfig` calls it. The
+  emulator cases finished a landed record over the page's own Firebase
+  client. `app.smoke.spec.ts` never opens `/lock`, and its component spec
+  ran no pass. `dashboard-shutdown.smoke.spec.ts` shut Firestore down; a
+  sign-out under the page was a fake's `permission-denied`.
+- **An unbounded id.** `answerScopeValid` asked only that
+  `scope.categoryId` be a string. #454 asked for `size() > 0` on every
+  category id; 0146 gave the row's and the plans' ids that bound and
+  rejected it for the stored scope.
+
+## Decision
+
+### Undo asks what the finish made of the row
+
+`finishOne` hands the promise of its own `deleteTransaction` to
+`PendingDeleteService.finishingKept(id, made)` before it awaits it. The
+service keeps what that delete came to, by row id: `made`, `owed` for a
+`DeleteLandedError`, or `failed`. `takeBack` waits for it when one is kept
+for the row:
+
+| The finish's delete | Undo |
+|---|---|
+| made, or landed with its budget owed | the row stays hidden and the delete settles as `deleted`; an error notice says *Couldn't restore {description}: it was already deleted* (`transactions.undoTooLate`) |
+| failed | the row is restored, as before |
+| none kept for the row | the row is restored, as before |
+
+The sentence goes through `reportFailures`, as a failed delete's does, so
+it waits while another row's Undo is up and never takes that Undo down. An
+entry is forgotten when the finish's delete fails, when it ends with no
+delete of this page waiting on the row, and when the page's own delete of
+the row settles.
+
+### A settled delete takes its lock request back
+
+`holdLock` passes an `AbortSignal` with the request, and letting go aborts
+it. A request still queued when the delete settles, by Undo, by its
+window's end or by the app going, leaves the queue at once; a request
+already granted is let go as before. The abort's rejection is caught by the
+same release.
+
+### ThemeService takes its listener off
+
+`initSystemPreferenceListener` registers a named listener and removes it in
+`DestroyRef.onDestroy`.
+
+### The lock screen pads by the larger of its gutter and the inset
+
+`.app-lock` pads each edge `max(24px, var(--safe-<edge>))` and is at least
+`100dvh` tall, with `100vh` before it for a browser with no `dvh`. With no
+inset it draws as it did.
+
+### A stored scope's category id is held to 64 characters
+
+`answerScopeValid` asks `s.categoryId.size() <= 64`, the length
+`planCategoryAt` holds a plan's category ids to. An empty id still passes:
+it names no category. The scope is frozen on update, so a record stored
+before the bound keeps its pin and its refresh.
+`SearchAnswerHistoryService.recordAnswer` and `recordFilter` store nothing
+when the scope's id is longer than `SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH`
+(`search-answer.model.ts`); the question is answered all the same and takes
+no slot in the history.
+
+### Where it is held
+
+| Line | Spec | Case |
+|---|---|---|
+| Undo too late | `pending-delete.service.spec.ts`, *a row whose kept delete the resume makes real under its Undo* | seven cases: made, still running at the press, failed, landed with its budget owed, another row's Undo up, a row confirmed after the finish's delete failed or never touched by it, and a delete forgotten with no Undo over it |
+| | `pending-delete-resume.spec.ts` | the finish hands its delete to the service before it awaits it |
+| The request taken back | `pending-delete.service.spec.ts` | a `FakeLocks` that heeds the signal; two cases on the browser's own `navigator.locks`, read through `query()` |
+| The listener | `theme.service.spec.ts` | *follows the system preference while it lives, and takes its listener off once its injector goes* |
+| The insets | `app-lock.component.spec.ts` | each edge's padding with `--safe-*` set, the larger and never the sum, and the card's top below a notch |
+| The initializer line | `app.config.spec.ts` | `appConfig`'s initializers run in an injector that gives out only `Injector`; three arm |
+| A second client | `delete-undo.smoke.spec.ts` | a second Firebase app of the same account finishes the landed record and recalculates the budget |
+| `/lock` under axe | `app-lock.component.spec.ts` | as it opens, with Face ID offered, after a wrong PIN and during the wait, in both schemes |
+| | `app-lock.smoke.spec.ts` | the screen the guard opened, in both schemes, its headings in order |
+| A session ended under a page | `dashboard-shutdown.smoke.spec.ts` | the shutdown case run a second time with `signOut` on the SDK: every listener ends `permission-denied`, the cards read as before, no notice, stale line or failed state is drawn at any moment |
+| The bound | `firestore-rules.smoke.spec.ts`, *the scope's category id* | 64 allowed, 65 denied, for an answer and a filter; a list denied; empty and absent allowed; a longer stored id still pinned and refreshed |
+| | `search-answer-history.service.spec.ts` | the constant is 64; an id at the bound is stored; one longer is not sent |
+
+`transactions.component.spec.ts` also clears the account's kept deletes
+after every case, where one describe did: the case that leaves the page
+with a delete still running kept its record, and in a seed that ran it just
+before *stays gone when its commit landed and only its budget step failed*
+that case counted two records.
+
+## What was rejected
+
+- **Having the finish skip a row whose id is hidden on any page.** The
+  finish cannot see another tab's page, and the lock already answers for
+  this one; the race is the moment between the finish's read of the lock
+  and the reader's second confirm.
+- **Restoring the row by writing it back.** The delete took its receipt
+  objects and its goal link with it; a write of the row's fields would
+  bring back less than the reader had.
+- **Raising the too-late sentence at once, over another row's Undo.** A
+  notice in an Undo's place makes that delete final (0203).
+- **`ifAvailable` on the page's own request.** The page must queue behind
+  a finish that holds the name for a moment, or a row confirmed during a
+  finish would go unlocked for its whole window.
+- **A non-empty bound on the scope's category id.** 0146 rejected it: a
+  scope with an empty id is a stored search over every category.
+- **A bound on the household copy's category id.** The copy holds what its
+  row holds (`copyFaithful`); the row's rule asks only for a non-empty id,
+  and a tighter one on the copy would leave a restored row with a long id
+  unshareable, as 0157 records for the description.
+- **Cutting a long id to 64 characters before storing.** The stored scope
+  would name a category the figures were not computed over.
+- **Opening `/lock` in the walkthrough.** The walkthrough's account has no
+  PIN; setting one would lock every page opened after it. The lock's own
+  smoke spec already stands on `/lock`.
+
+## Departures
+
+- **The sign-out case is the dashboard's.** The line asked for a sign-out
+  under an open page. The case ends the session through the SDK while the
+  page's signals still hold the account, which is the state another tab's
+  sign-out leaves before the reload and the state the iOS app stays in.
+  `AuthService.signOut()` in the same tab clears the signals first and the
+  services drop their rows by design; `routes-arrival.smoke.spec.ts` holds
+  that door.
+- **The bound is an upper one only**, where #454 asked for `size() > 0`.
+
+## Known gaps
+
+- **The page's own delete still runs for a row the finish deleted.** When
+  the window ends with no Undo, `deleteTransaction` is called a second time
+  for a row already gone; it settles as any delete of a missing row does.
+- **A row the finish found already gone tells the page nothing.**
+  `finishOne` clears such a record without a delete of its own, so an Undo
+  over it still says the row was restored.
+- **The finish in another tab tells this page nothing.** `finishingKept`
+  is a call within one app. Another tab's finish leaves a row this page
+  holds alone by its lock; a row it deleted a moment before the lock was
+  asked for is restored in words only.
+- **`AbortSignal` on a lock request** is in every browser that has Web
+  Locks; the app's own web view was not read for it.
+- **The lock screen's insets are still faked.** The cases set `--safe-*` on
+  the screen's host; no device with a notch has opened `/lock`.
+- **The walkthrough opens no `/lock`.** The pass over it lives in
+  `app-lock.smoke.spec.ts`, in the PIN state the guard opens; the Face ID,
+  wrong-PIN and waiting states are read in the component spec only.
+- **A session ended under any page but the dashboard** is held over fakes,
+  as is every listener code other than `aborted` and `permission-denied`.
+- **No slot sweep is read on the second client's finish.** Unit cases hold
+  it.
+- **A stored record with a longer category id** stays as it is: readable,
+  pinnable and refreshable, never rewritten. None is known; only a restored
+  backup could have brought one.
+- **A question scoped to a category whose id is longer than 64** is
+  answered and never listed in the history, with no word about why.
+- **The household copy's category id** has no upper bound, as its row's
+  has none.

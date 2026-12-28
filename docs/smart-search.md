@@ -263,6 +263,11 @@ than a copy. The description line returns after a refresh.
   scope — ids and day keys, no transaction copies. It lives in your own user
   document tree, is validated by a closed-field security rule
   (`firestore.rules`, `searchAnswers`), and is yours to delete at any time.
+  The scope's category id is held to 64 characters there
+  (`SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH`), and may be empty or absent. A
+  question scoped to a category whose id is longer, which only a restored
+  backup can bring, is answered and not stored
+  ([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
 - Replaying, refreshing or re-applying a stored record is entirely local: no
   model call, and no `ai_assist_used` analytics event — that event measures
   cloud usage, and a replay has none. A separate `search_history_used` event

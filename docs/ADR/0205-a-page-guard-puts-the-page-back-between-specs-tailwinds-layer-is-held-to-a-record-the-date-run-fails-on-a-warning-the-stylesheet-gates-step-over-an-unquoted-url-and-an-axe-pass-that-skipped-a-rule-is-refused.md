@@ -913,6 +913,9 @@ lays nothing out inline, and reads the off-screen host's `display` as
   started last before it landed.
 - **ThemeService's system-preference listener is never taken off**;
   AccessibilityService's is.
+  *Closed by
+  [0310](0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
+  it is taken off as the service's injector goes.*
 - **Under forced reduced motion the unit run is not green.**
   `painted-contrast.spec.ts`'s *computedAs reads a raw colour as the browser
   computes it, once motion settles* fails under such a launcher, and when
@@ -995,6 +998,10 @@ lays nothing out inline, and reads the off-screen host's `display` as
   `/login`'s pass reads its own, and `icon-labels:check` holds the next.*
 - **The walkthrough sweeps no `/lock`, `/ai`, `/search-history` or
   `/import/history`.**
+  *Narrowed by
+  [0310](0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
+  `/lock` is read by axe in `app-lock.smoke.spec.ts` and in its component
+  spec; the walkthrough still opens none.*
 - **The palette's 60vh cap is dead**; whether it goes or is made to hold is a
   look decision. The shortcuts walk branches on what it measures, so the
   branch where the section fits unscrolled has not run in Karma's window, and

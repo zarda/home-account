@@ -262,6 +262,10 @@ with no notice, and after a load no record and the budget's *spent* at
   client**, through a fresh injector. A landed record finished from a
   second client is not proved there, nor is it proved there that no slot
   is swept; unit cases hold the second.
+  *Narrowed by
+  [0310](0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
+  a second client of the account finishes a landed record on the emulators;
+  the slot sweep is still read by unit cases only.*
 - **The two cases on the real page stand under the describe *a delete its
   page did not live to settle***, which is not true of them. Its helpers are
   local to it.

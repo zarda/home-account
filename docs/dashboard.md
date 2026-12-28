@@ -1210,6 +1210,11 @@ that went stale.
 - **After Firestore has shut down, only a reload mends the page.** Every
   failed state offers one. Cards that still show what they had offer
   nothing until a read of theirs is asked for again (ADR 0251).
-- **No case drives a refusal under an open page.** The emulator case shuts
-  Firestore down; a sign-out under the page, and every code other than
-  `aborted`, are held over fakes in the unit specs (ADR 0204).
+- **A refusal under the open page is driven for a sign-out only.**
+  `dashboard-shutdown.smoke.spec.ts` shuts Firestore down, and in a second
+  case ends the session on the SDK under the page: every listener is
+  refused `permission-denied`, every card keeps what it showed, its rows
+  among them, and no notice, stale line or failed state is drawn
+  ([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
+  Every code other than those two is held over fakes in the unit specs
+  (ADR 0204).

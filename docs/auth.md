@@ -312,6 +312,19 @@ category's budgets and forgets the record. Until then the budget's stored
 *spent* still counts the row
 ([ADR 0278](ADR/0278-a-delete-whose-commit-landed-stays-deleted-and-its-budget-stays-owed.md)).
 
+**An Undo over a row the resume is deleting.** The resume leaves a row
+alone while a page holds its lock, but a reader can restore a row and
+confirm its delete again while the resume is already deleting it. The
+resume tells the page of each delete it makes
+(`PendingDeleteService.finishingKept`), and an Undo pressed over such a row
+waits for that delete: made, or landed with its budget owed, the row stays
+gone and an error notice says *Couldn't restore {{description}}: it was
+already deleted* (`transactions.undoTooLate`); failed, the row is restored
+as ever. The page's request for a row's lock carries an abort signal, so a
+request still queued behind another holder when the delete settles leaves
+the queue, and another tab's start no longer skips the row for it
+([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
+
 The resume is armed at each change to a signed-in account, a sign-out and a
 sign-in again in the same tab included, and at each return online
 (`armPendingDeleteResume` in `app.config.ts`). Each account keeps its own run
@@ -355,7 +368,11 @@ revoked or expired token or a disabled account:
   had drawn anything.
 - **In the iOS app nothing reloads** (`PAGE_RELOAD` is null there). The reader
   stays on the page they are on until their next page change, which now lands
-  on `/login`. Nothing watches the session between navigations: a page that
+  on `/login`. Until then the page keeps what it showed and says nothing:
+  each of its listeners is refused `permission-denied` and ends quietly,
+  which `dashboard-shutdown.smoke.spec.ts` drives on the emulators under
+  `/dashboard`
+  ([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)). Nothing watches the session between navigations: a page that
   left at once would race the three sign-out paths, and ADR 0218 names it as
   left open.
 

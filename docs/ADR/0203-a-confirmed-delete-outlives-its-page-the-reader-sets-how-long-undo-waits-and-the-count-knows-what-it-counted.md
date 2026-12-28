@@ -831,6 +831,10 @@ figures were run 1's, and its steps 3 and 9 now say what holds.
 - **A row confirmed again while the resume's own `deleteTransaction` reads
   it** is deleted under the page's Undo, which then announces the row
   restored; the record stays for the page.
+  *Closed by
+  [0310](0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
+  the finish tells the page of its delete, and an Undo over such a row says
+  it came too late.*
 - **The finish is per device.** A delete kept on a device is finished only
   when that account next starts signed in there; until then the row stays on
   the server, and every other device and tab shows it.
@@ -845,9 +849,15 @@ figures were run 1's, and its steps 3 and 9 now say what holds.
 - **The lock request carries no abort signal.** A request another holder
   keeps stays queued until it is granted and then let go; meanwhile another
   tab's start skips that row.
+  *Closed by
+  [0310](0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
+  the request carries a signal, and letting go aborts it.*
 - **No case pins the `provideAppInitializer` line** that hands
   `armPendingDeleteResume` to the app, as none pins `armLedgerSweep`'s; the
   arming itself is pinned.
+  *Closed by
+  [0310](0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
+  `app.config.spec.ts` runs `appConfig`'s initializers, and three arm.*
 - **`'locks' in navigator` in the app's own web view** was not read; Web
   Inspector would. Mobile Safari on iOS 26.2 ran the resume in D3.
 

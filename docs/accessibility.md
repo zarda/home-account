@@ -5022,9 +5022,10 @@ did not describe
   view (the next gap). On `/login` axe scores only the sign-in button's
   words; the title, subtitle, lead line and footer stand on a gradient and
   are left `incomplete`, held by the sign-in spec's reads at each stop of
-  the gradient. The walkthrough never visits `/lock`; the app lock's smoke
-  specs route through it and run no pass, and no spec audits `/lock` at
-  all. It opens `/import/history` and `/search-history` only in their empty
+  the gradient. The walkthrough never visits `/lock`; the pass and the
+  heading run over it are `app-lock.smoke.spec.ts`'s own, in the PIN state,
+  and its component spec's through four states
+  ([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)). It opens `/import/history` and `/search-history` only in their empty
   states, and `/ai` only with no provider set up.
   `/import/file` is opened with nothing picked; the import wizard's upload
   step with photos picked and a refusal standing, its review step, its step
