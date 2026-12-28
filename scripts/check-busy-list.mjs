@@ -13,8 +13,10 @@
  * eighteen.
  *
  * Four things fail:
- *   - `unlisted`: a file binds `[attr.aria-busy]` more times than the list
- *     has rows for it. A control given the binding joins the list.
+ *   - `unlisted`: a file binds `aria-busy` more times than the list has rows
+ *     for it. A control given the binding joins the list. Four spellings
+ *     count: `[attr.aria-busy]`, `[aria-busy]`, `[ariaBusy]` and the
+ *     interpolated `attr.aria-busy="{{ … }}"`.
  *   - `stale`: the list has more rows for a file than the file has
  *     bindings, or names a file that is not there.
  *   - `repeated`: two rows name the same control of the same file.
@@ -37,6 +39,10 @@
  *     attribute that never changes.
  *   - Whether the arc case reads the control the row names: the spec only
  *     has to call the helper.
+ *   - A comment inside a template literal's `${ … }`, and a regex literal
+ *     written straight after a closing bracket or a word other than
+ *     `return`, `typeof` and `case`: the first is kept as string text, the
+ *     second is read as a division.
  */
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -45,19 +51,28 @@ import { join, sep } from 'node:path';
 const SOURCE_DIR = 'src/app';
 const LIST_FILE = 'src/app/core/services/testing/busy-control.ts';
 const STANDINGS = ['filled, stays enabled', 'filled, disabled', 'not filled'];
-const BINDING = /\[attr\.aria-busy\]/g;
+const BINDING = /\[attr\.aria-busy\]|\[aria-busy\]|\[ariaBusy\]|\battr\.aria-busy\s*=\s*["']\{\{/g;
 const ROW = /\{\s*markup:\s*'([^']+)',\s*control:\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"),\s*standing:\s*'([^']+)',?\s*\}/g;
 const ARC_CASE = /\bexpectBusyArcSeen\s*\(/;
 
+/** What a `/` may follow and still open a regex literal: an operator, an opening bracket, or nothing. */
+const BEFORE_REGEX = /(?:^|[(,=:[!&|?{};+\-*%<>~^]|\breturn|\btypeof|\bcase)\s*$/;
+
 /**
- * Blanks comments while preserving every byte offset. Strings are kept, and
- * a comment mark inside one opens nothing. (Each gate script stays runnable
- * on its own, so this is its own copy.)
+ * Blanks comments while preserving every byte offset. Strings and regex
+ * literals are kept, and a comment mark or a quote inside one opens nothing:
+ * an escape takes the character after it, so a string that ends in an
+ * escaped backslash closes where it ends, and a regex ends at the first
+ * slash outside a class that no backslash escapes. A `/` opens a regex only
+ * after an operator, an opening bracket, `return`, `typeof` or `case`; after
+ * anything else it divides. (Each gate script stays runnable on its own, so
+ * this is its own copy.)
  */
 function maskComments(source) {
   const out = source.split('');
   let i = 0;
   let state = 'code';
+  let inClass = false;
   while (i < source.length) {
     const c = source[i];
     const next = source[i + 1];
@@ -67,15 +82,23 @@ function maskComments(source) {
       if (c === "'") state = 'single';
       else if (c === '"') state = 'double';
       else if (c === '`') state = 'template';
+      else if (c === '/' && BEFORE_REGEX.test(source.slice(Math.max(0, i - 40), i))) { state = 'regex'; inClass = false; }
     } else if (state === 'block') {
       if (c === '*' && next === '/') { state = 'code'; out[i] = out[i + 1] = ' '; i += 2; continue; }
       if (c !== '\n') out[i] = ' ';
     } else if (state === 'line') {
       if (c === '\n') state = 'code';
       else out[i] = ' ';
-    } else if (state === 'single' && c === "'" && source[i - 1] !== '\\') state = 'code';
-    else if (state === 'double' && c === '"' && source[i - 1] !== '\\') state = 'code';
-    else if (state === 'template' && c === '`' && source[i - 1] !== '\\') state = 'code';
+    } else if (c === '\\') { i += 2; continue; }
+    else if (state === 'single' && c === "'") state = 'code';
+    else if (state === 'double' && c === '"') state = 'code';
+    else if (state === 'template' && c === '`') state = 'code';
+    else if (state === 'regex') {
+      if (c === '\n') state = 'code';
+      else if (c === '[') inClass = true;
+      else if (c === ']') inClass = false;
+      else if (c === '/' && !inClass) state = 'code';
+    }
     i += 1;
   }
   return out.join('');
@@ -205,6 +228,26 @@ function selfTest() {
   check('a host binding', bindingsIn('a.component.ts', "host: { '[attr.aria-busy]': 'busy()' }"), 1);
   check('a JSDoc block that names the binding', bindingsIn('a.ts', '/** A control with `[attr.aria-busy]` joins the list. */\nexport const A = 1;'), 0);
   check('a plain attribute is not a binding', bindingsIn('a.component.html', '<div aria-busy="true"></div>'), 0);
+  check('a property binding of the attribute\'s own name', bindingsIn('a.component.html', '<button [aria-busy]="busy()">Save</button>'), 1);
+  check('a property binding of the ARIA property', bindingsIn('a.component.html', '<button [ariaBusy]="busy()">Save</button>'), 1);
+  check('an interpolated attribute binding', bindingsIn('a.component.html', '<button attr.aria-busy="{{ busy() }}">Save</button>'), 1);
+  check('a host binding of the ARIA property', bindingsIn('a.component.ts', "host: { '[ariaBusy]': 'busy()' }"), 1);
+  check(
+    'a string that ends in an escaped backslash closes where it ends',
+    bindingsIn('a.component.ts', "const sep = '\\\\';\n/** `[attr.aria-busy]` in a block after it */\nconst b = '[attr.aria-busy]';"),
+    1
+  );
+  check(
+    'a quote inside a regex literal opens no string',
+    bindingsIn('a.component.ts', "const quote = /'/;\n/** `[attr.aria-busy]` in a block after it */\nconst b = '[attr.aria-busy]';"),
+    1
+  );
+  check(
+    'a slash in a regex class and an escaped one end no regex',
+    bindingsIn('a.component.ts', "const r = x.replace(/[/']\\//g, '');\n/** `[attr.aria-busy]` */\nconst b = '[attr.aria-busy]';"),
+    1
+  );
+  check('a division is no regex', bindingsIn('a.component.ts', "const half = a / 2; const q = '[attr.aria-busy]'; const r = b / 2;"), 1);
 
   const list =
     "export const BUSY_BUTTONS = [\n" +
