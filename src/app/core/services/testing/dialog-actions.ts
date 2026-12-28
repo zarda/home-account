@@ -219,23 +219,34 @@ export function stackedLook(root: Element): StackedLook {
   }
 }
 
+/** A dialog copied into a phone's window: its container there, and its row as that window lays it out. */
+export interface PhoneWindowCopy {
+  /** The copy of the root the reading was asked for, in the frame's document. */
+  container: HTMLElement;
+  look: StackedLook;
+}
+
 /**
- * `actionRowLook` of the row under `root` in a phone's window, through the
- * whole cascade: a copy of the dialog, with the overlay round it, in an
- * inline frame `width` px wide that holds every rule of this page's
- * stylesheets in the app's order, the global sheet first and each component's
- * after it. Karma's window is 756px, so `PHONE_QUERY` never matches there and
+ * Hands `visit` the row under `root` in a phone's window, through the whole
+ * cascade: a copy of the dialog, with the overlay round it, in an inline
+ * frame `width` px wide that holds every rule of this page's stylesheets in
+ * the app's order, the global sheet first and each component's after it.
+ * Karma's window is 756px, so `PHONE_QUERY` never matches there and
  * `stackedLook` can only lay the phone rule inline, which wins whatever its
  * weight or its place. In the frame the query matches, as it does on a phone,
  * and the rule takes the row only if it out-ranks Material's row rule and
- * every component's by weight and by order (#673). `stacks` says the frame's
- * window matched the query and the rule's selector took the row.
+ * every component's by weight and by order (#673). `look.stacks` says the
+ * frame's window matched the query and the rule's selector took the row.
  *
- * Font faces are left out, so the frame asks the server for none. The theme
- * classes on <html> are copied. The frame leaves the page before this
- * returns, so the look's `row` is no longer in a document.
+ * The copy is of the page as it stands, so put the dialog in the state to
+ * read first; a box read off the copy is in the frame's own coordinates,
+ * comparable with another read there and with nothing in Karma's page. Font
+ * faces are left out, so the frame asks the server for none, and inline
+ * styles (a pinned face) are copied with the nodes. The theme classes on
+ * <html> are copied. The frame leaves the page afterwards, whatever `visit`
+ * did.
  */
-export function cascadedStackLook(root: Element, width = 320): StackedLook {
+export function inPhoneWindow(root: Element, visit: (copy: PhoneWindowCopy) => void, width = 320): void {
   const link = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).find(node =>
     new URL(node.href).pathname.endsWith('/styles.css')
   );
@@ -261,22 +272,35 @@ export function cascadedStackLook(root: Element, width = 320): StackedLook {
       view.document.head.appendChild(copy);
     }
     const whole = root.closest('.cdk-overlay-container') ?? root;
-    const marked = 'data-cascaded-stack-root';
+    const marked = 'data-phone-window-root';
     root.setAttribute(marked, '');
-    let copied: Element | null;
+    let container: HTMLElement | null;
     try {
       view.document.body.appendChild(view.document.importNode(whole, true));
-      copied = view.document.querySelector(`[${marked}]`);
+      container = view.document.querySelector<HTMLElement>(`[${marked}]`);
+      container?.removeAttribute(marked);
     } finally {
       root.removeAttribute(marked);
     }
-    if (!copied) throw new Error('the dialog did not copy into the frame');
-    const row = actionRow(copied);
+    if (!container) throw new Error('the dialog did not copy into the frame');
+    const row = actionRow(container);
     const stacks = view.matchMedia(`(${PHONE_QUERY})`).matches && !!rule && row.matches(rule.selectorText);
-    return { ...read(row), stacks };
+    visit({ container, look: { ...read(row), stacks } });
   } finally {
     frame.remove();
   }
+}
+
+/**
+ * The look `inPhoneWindow` reads, for a case that needs nothing else of the
+ * copy. The frame has left the page by the time this returns, so the look's
+ * `row` is in no document.
+ */
+export function cascadedStackLook(root: Element, width = 320): StackedLook {
+  let found: StackedLook | undefined;
+  inPhoneWindow(root, ({ look }) => (found = look), width);
+  if (!found) throw new Error('the phone window gave no look');
+  return found;
 }
 
 const ROUND = 0.5;

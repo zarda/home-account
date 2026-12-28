@@ -58,6 +58,8 @@ import {
   fieldOfControl,
   expectBusyArcSeen,
   cascadedStackLook,
+  inPhoneWindow,
+  actionRow,
 } from '../../../core/services/testing';
 
 /**
@@ -1119,27 +1121,17 @@ describe('BudgetFormComponent', () => {
     const LOCALES: readonly SupportedLocale[] = ['en', 'ja', 'tc'];
     const WAITING = 'Saving… waiting for a connection';
     const NOTICE = "Your budget will be saved when you're back online.";
-    /** The dialog's actions row in a 320 px window: Material pads it 24 px a side and lets it wrap. */
+    /** The window whose dialog stacks its actions: the phone rule pads the row 16 px a side. */
     const PHONE_320_PX = 320;
     let isOnline: WritableSignal<boolean>;
     let announcer: jasmine.SpyObj<AnnouncerService>;
     let notifications: jasmine.SpyObj<NotificationService>;
     let land: (id: string) => void;
-    let dialogRules: HTMLStyleElement;
 
     const el = () => fixture.nativeElement as HTMLElement;
     const buttons = () => Array.from(el().querySelectorAll('mat-dialog-actions button')) as HTMLButtonElement[];
     const cancel = () => buttons()[0];
     const save = () => buttons()[1];
-
-    beforeEach(() => {
-      dialogRules = document.createElement('style');
-      dialogRules.textContent =
-        'mat-dialog-actions.mat-mdc-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; box-sizing: border-box; padding: 16px 24px; }';
-      document.body.appendChild(dialogRules);
-    });
-
-    afterEach(() => dialogRules.remove());
 
     /** The add form, filled, its write held unanswered as Firestore holds one offline. */
     async function open(online: boolean, locale: SupportedLocale = 'en'): Promise<void> {
@@ -1279,27 +1271,53 @@ describe('BudgetFormComponent', () => {
     });
 
     for (const locale of LOCALES) {
-      it(`keeps the waiting words whole inside the actions row of a ${PHONE_320_PX} px dialog, in ${locale}`, async () => {
-        await open(false, locale);
-        const host = el();
-        host.style.display = 'block';
-        host.style.width = `${PHONE_320_PX}px`;
-        pinFace(host);
-        press(save());
+      it(`keeps the waiting words whole inside the stacked actions of a ${PHONE_320_PX} px dialog Material lays out, read in a ${PHONE_320_PX} px window, in ${locale}`, async () => {
+        await setupTestBed({ mode: 'add' });
+        mockTranslationService.t.and.callFake(catalogTranslator(locale));
+        TestBed.overrideProvider(PwaService, { useValue: { isOnline: signal(false) } });
+        TestBed.overrideProvider(AnnouncerService, { useValue: jasmine.createSpyObj<AnnouncerService>('AnnouncerService', ['announce']) });
+        mockBudgetService.createBudget.and.returnValue(new Promise<string>(() => undefined));
+        const words = catalogTranslator(locale, { strict: true })('common.savingWaiting');
 
-        const row = (host.querySelector('mat-dialog-actions') as HTMLElement).getBoundingClientRect();
-        const label = save().querySelector('.mdc-button__label') as HTMLElement;
-        expect(label.textContent?.trim()).toBe(catalogTranslator(locale, { strict: true })('common.savingWaiting'));
-        for (const button of [cancel(), save()]) {
-          const box = button.getBoundingClientRect();
-          expect(box.left).withContext(`${button.textContent?.trim()}: left, px`).toBeGreaterThanOrEqual(row.left + 24 - 0.5);
-          expect(box.right).withContext(`${button.textContent?.trim()}: right, px`).toBeLessThanOrEqual(row.right - 24 + 0.5);
-          const words = (button.querySelector('.mdc-button__label') as HTMLElement).getBoundingClientRect();
-          expect(words.left).withContext(`${button.textContent?.trim()}: words' left, px`).toBeGreaterThanOrEqual(box.left);
-          expect(words.right).withContext(`${button.textContent?.trim()}: words' right, px`).toBeLessThanOrEqual(box.right);
-          expect(words.top).withContext(`${button.textContent?.trim()}: words' top, px`).toBeGreaterThanOrEqual(box.top);
-          expect(words.bottom).withContext(`${button.textContent?.trim()}: words' bottom, px`).toBeLessThanOrEqual(box.bottom);
-        }
+        await readDialogActions(
+          BudgetFormComponent,
+          { width: `${PHONE_320_PX}px`, data: { mode: 'add' } },
+          container => {
+            pinFace(container);
+            inPhoneWindow(container, ({ container: copy, look }) => {
+              const name = `waiting at ${PHONE_320_PX} px, ${locale}`;
+              expectStacked(look, name);
+              expect(look.buttons.map(button => button.text)).withContext(`${name}: the words on the two buttons`).toEqual([
+                catalogTranslator(locale, { strict: true })('common.close'),
+                words,
+              ]);
+              const row = actionRow(copy).getBoundingClientRect();
+              for (const button of Array.from(copy.querySelectorAll<HTMLElement>('mat-dialog-actions button'))) {
+                const at = `${name}: ${button.textContent?.trim()}`;
+                const box = button.getBoundingClientRect();
+                expect(box.left).withContext(`${at}: left, px`).toBeGreaterThanOrEqual(row.left + 16 - 0.5);
+                expect(box.right).withContext(`${at}: right, px`).toBeLessThanOrEqual(row.right - 16 + 0.5);
+                const label = button.querySelector('.mdc-button__label') as HTMLElement;
+                const range = copy.ownerDocument.createRange();
+                range.selectNodeContents(label);
+                const drawn = range.getBoundingClientRect();
+                expect(drawn.left).withContext(`${at}: words' left, px`).toBeGreaterThanOrEqual(box.left - 0.5);
+                expect(drawn.right).withContext(`${at}: words' right, px`).toBeLessThanOrEqual(box.right + 0.5);
+                expect(drawn.top).withContext(`${at}: words' top, px`).toBeGreaterThanOrEqual(box.top - 0.5);
+                expect(drawn.bottom).withContext(`${at}: words' bottom, px`).toBeLessThanOrEqual(box.bottom + 0.5);
+              }
+            });
+          },
+          instance => {
+            instance.form.patchValue({ name: 'Groceries', categoryId: 'cat1', amount: 100 });
+            TestBed.tick();
+            const submit = document.querySelector<HTMLButtonElement>('mat-dialog-container mat-dialog-actions button[type="submit"]');
+            expect(submit?.disabled).withContext('the submit, with the form filled').toBeFalse();
+            submit?.click();
+            TestBed.tick();
+            expect(submit?.getAttribute('aria-busy')).withContext('the submit, waiting').toBe('true');
+          }
+        );
       });
     }
   });
