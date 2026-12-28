@@ -3618,8 +3618,105 @@ describe('TransactionListComponent the row a save lands on, marked still where m
           pane.remove();
         }
       });
+
+      it('is what the page finds under the sticky select bar, never over it, once the mark is let take a hit; and the same question finds the mark when it is lifted over the bar', async () => {
+        await render(desktop, [OWN_HOUSEHOLD]);
+        const pane = document.createElement('div');
+        pane.style.cssText = 'block-size: 240px; overflow-y: auto;';
+        document.body.appendChild(pane);
+        pane.appendChild(host);
+        fixture.componentRef.setInput('transactions', [
+          ...txns,
+          ...Array.from({ length: 12 }, (_, at) => createTransaction({ id: `more-${at}`, amount: 1, description: `Row ${at}` })),
+        ]);
+        fixture.detectChanges();
+        const marks = 'app-transaction-row.row-highlight::after, tr.row-highlight > td:first-child::after';
+        const hit = document.createElement('style');
+        hit.textContent = `${marks} { pointer-events: auto !important; }`;
+        const lifted = document.createElement('style');
+        lifted.textContent = `${marks} { z-index: 4 !important; }`;
+        document.head.appendChild(hit);
+        try {
+          host.querySelector<HTMLButtonElement>('button.select-toggle')!.click();
+          fixture.detectChanges();
+          const row = landOn('a')!;
+          const bar = host.querySelector<HTMLElement>('.select-bar.selecting')!;
+          const owner = carrier(row, desktop);
+          const mark = markOf(row, desktop);
+          const markTop = (): number => owner.getBoundingClientRect().top + px(mark.top);
+          pane.scrollTop += markTop() - bar.getBoundingClientRect().top - 8;
+          const x = owner.getBoundingClientRect().left + px(mark.left) + px(mark.width) / 2;
+          const y = markTop() + px(mark.height) / 2;
+          const over = bar.getBoundingClientRect();
+          expect(y).withContext('the middle of the mark, under the bar').toBeGreaterThan(over.top);
+          expect(y).withContext('the middle of the mark, under the bar').toBeLessThan(over.bottom);
+          expect(mark.pointerEvents).withContext('the mark takes a hit for this case, as its owner').toBe('auto');
+
+          const found = document.elementFromPoint(x, y);
+          expect(found !== null && bar.contains(found))
+            .withContext(`what the page finds at the middle of the mark: the bar or a part of it, and it found ${found?.tagName.toLowerCase()}.${found?.className}`)
+            .toBeTrue();
+
+          document.head.appendChild(lifted);
+          const then = document.elementFromPoint(x, y);
+          expect(then !== null && (then === owner || owner.contains(then)) && !bar.contains(then))
+            .withContext('with the mark lifted over the bar, the same question finds the mark\'s owner: the question tells the two apart')
+            .toBeTrue();
+        } finally {
+          hit.remove();
+          lifted.remove();
+          document.body.appendChild(host);
+          pane.remove();
+        }
+      });
+
+      it('reads right to left from the other edge: the mark 4px in from the right, inside its box, and the chosen row\'s bar on the right edge', async () => {
+        await render(desktop, [OWN_HOUSEHOLD]);
+        host.dir = 'rtl';
+        try {
+          host.querySelector<HTMLButtonElement>('button.select-toggle')!.click();
+          fixture.detectChanges();
+          rowOf('a').click();
+          fixture.detectChanges();
+          const row = landOn('a')!;
+          const owner = desktop ? row.querySelector<HTMLElement>('td.col-select')! : row;
+          const mark = markOf(row, desktop);
+          const bar = getComputedStyle(owner, '::before');
+          const box = owner.getBoundingClientRect();
+
+          expect(getComputedStyle(owner).direction).withContext('the owner reads right to left').toBe('rtl');
+          expect(px(mark.right)).withContext('the mark, from the right edge, which is the start').toBeCloseTo(4, 1);
+          expect(px(mark.left)).withContext('the mark, inside from the left').toBeGreaterThanOrEqual(0);
+          expect(px(mark.left) + px(mark.width) + px(mark.right)).withContext('the mark and its two offsets fill the owner').toBeCloseTo(box.width, 0);
+          expect(px(bar.right)).withContext('the bar, on the right edge').toBeCloseTo(0, 1);
+          expect(bar.width).withContext('the bar').toBe('3px');
+          expect(px(mark.right)).withContext('the mark clear of the bar').toBeGreaterThanOrEqual(3);
+        } finally {
+          host.removeAttribute('dir');
+        }
+      });
     });
   }
+
+  it('paints the mark over the table\'s select cell bar and clear of it: the cell holds both, the bar 3px at the start and the mark from 4px, one layer up', async () => {
+    await render(true, [OWN_HOUSEHOLD]);
+    host.querySelector<HTMLButtonElement>('button.select-toggle')!.click();
+    fixture.detectChanges();
+    rowOf('a').click();
+    fixture.detectChanges();
+    const row = landOn('a')!;
+    const cell = row.querySelector<HTMLElement>('td.col-select')!;
+
+    expect(cell).withContext('the select cell is the row\'s first, so it carries the mark too').toBe(carrier(row, true));
+    const bar = getComputedStyle(cell, '::before');
+    const mark = getComputedStyle(cell, '::after');
+    expect(bar.content).withContext('the cell\'s bar is drawn').not.toBe('none');
+    expect(mark.content).withContext('the cell\'s mark is drawn').toContain(CHECK_MARK);
+    expect(px(bar.left) + px(bar.width)).withContext('the bar ends at 3px').toBeCloseTo(3, 1);
+    expect(px(mark.left)).withContext('the mark starts past the bar').toBeGreaterThanOrEqual(px(bar.left) + px(bar.width));
+    expect(Number(mark.zIndex)).withContext('the mark, a layer over the bar in the cell they share').toBeGreaterThan(Number(bar.zIndex));
+    expect(getComputedStyle(cell).position).withContext('the cell places both').toBe('relative');
+  });
 
   describe("the stylesheet's two marks", () => {
     const ownRules = (): CSSStyleRule[] => {
