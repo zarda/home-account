@@ -11,7 +11,7 @@
  * pointer can rest over a thing. ADR 0312 carried the pattern to every
  * stylesheet; this gate keeps the next one from undoing it.
  *
- * Three shapes fail:
+ * Five shapes fail:
  *   - `bare`: a rule whose selector list holds a `:hover` and which no
  *     enclosing `@media (hover: hover)` wraps. Nesting counts as Sass reads
  *     it: `.row { &:hover { … } }` is bare, `.row { @media (hover: hover) {
@@ -21,6 +21,13 @@
  *     the other state's look off a phone, so the advice is to split it.
  *   - `shared-under-media`: the same list already under the query, where
  *     the selector with no `:hover` is lost on a touch device today.
+ *   - `apply`: an `@apply` of a Tailwind `hover:` utility outside the
+ *     query. Tailwind writes it as a bare `:hover` rule: this build does not
+ *     set `hoverOnlyWhenSupported`, and the stylesheet's own text holds no
+ *     `:hover` for the first three shapes to find.
+ *   - `utility`: a Tailwind `hover:`, `group-hover:` or `peer-hover:` class
+ *     in a template, for the same reason. No query can wrap a class, so the
+ *     look moves to the component's stylesheet.
  *
  * What counts as the query: a `@media` whose condition holds
  * `(hover: hover)` and neither a `not` nor a comma, since `not (hover:
@@ -41,15 +48,15 @@
  * so a Karma case cannot stand on a touch device, and the defect is a rule
  * in a place, which the source shows for every stylesheet at once.
  *
- * It reads every `.scss` under `src`, and in every `.ts` that is not a spec
+ * It reads every `.scss` under `src`; in every `.ts` that is not a spec
  * each string or template literal that holds both a `:hover` and a `{`,
- * which is where an inline `styles` lives.
+ * which is where an inline `styles` lives; and every `.html`, with every
+ * string of those `.ts` files, for a hover utility.
  *
  * What it deliberately cannot see:
  *   - A hover look laid by script (`mouseenter`, a class added on
- *     `pointerover`) or by a Tailwind `hover:` utility in a template.
- *     Tailwind's own `hover:` variants are a different mechanism, held or
- *     not by its configuration.
+ *     `pointerover`), or by a hover utility whose name is put together at
+ *     run time.
  *   - Material's own hover layer, which is Material's rule and not the
  *     app's. Where it lingers after a tap it is taken off under
  *     `@media (hover: none)`, by its token where it has one.
@@ -79,6 +86,7 @@ const HOVER_QUERY = /\(\s*hover\s*:\s*hover\s*\)/i;
 const TOUCH_QUERY = /\(\s*hover\s*:\s*none\s*\)/i;
 const NEGATION = /:not\((?:[^()]|\([^()]*\))*\)/gi;
 const HOVER = /:hover\b/i;
+const HOVER_UTILITY = /(?:^|[\s"'`])((?:[a-z0-9-]+:)*(?:group-|peer-)?hover:[a-z[!-][^\s"'`]*)/g;
 
 /**
  * Blanks comments while preserving every byte offset, so a line number taken
@@ -132,6 +140,22 @@ export function selectorItems(header) {
   return items.filter(text => text !== '');
 }
 
+/** The Tailwind hover utilities a piece of text names, each whole (`md:hover:bg-brand`). */
+export function hoverUtilities(text) {
+  return Array.from(text.matchAll(HOVER_UTILITY), match => match[1]);
+}
+
+/** The hover utilities of a template or of a source's strings, one hit a line. */
+export function scanUtilities(source, { strings = false } = {}) {
+  const text = strings ? maskComments(source) : source.replace(/<!--[\s\S]*?-->/g, comment => comment.replace(/[^\n]/g, ' '));
+  const hits = [];
+  text.split('\n').forEach((line, index) => {
+    const found = hoverUtilities(line);
+    if (found.length > 0) hits.push({ line: index + 1, text: found.join(' '), rule: 'utility' });
+  });
+  return hits;
+}
+
 /** Whether a selector styles a hovered thing: a `:hover` that stands outside every `:not(…)`. */
 export function isHoverSelector(selector) {
   return HOVER.test(selector.replace(NEGATION, ''));
@@ -177,6 +201,12 @@ export function scanStyles(source) {
       continue;
     }
     if (c === ';') {
+      const raw = masked.slice(headerStart, i);
+      const declaration = raw.replace(/\s+/g, ' ').trim();
+      if (/^@apply\b/.test(declaration) && hoverUtilities(declaration).length > 0 && !stack.some(block => block.query || block.touch)) {
+        const lead = raw.length - raw.trimStart().length;
+        hits.push({ line: masked.slice(0, headerStart + lead).split('\n').length, text: declaration, rule: 'apply' });
+      }
       headerStart = i + 1;
     } else if (c === '}') {
       stack.pop();
@@ -251,7 +281,7 @@ function walk(dir, found = []) {
     if (SKIP_DIRS.has(entry)) continue;
     const path = join(dir, entry);
     if (statSync(path).isDirectory()) walk(path, found);
-    else if (entry.endsWith('.scss') || (entry.endsWith('.ts') && !entry.endsWith('.spec.ts'))) found.push(path);
+    else if (entry.endsWith('.scss') || entry.endsWith('.html') || (entry.endsWith('.ts') && !entry.endsWith('.spec.ts'))) found.push(path);
   }
   return found;
 }
@@ -267,6 +297,10 @@ const ADVICE = {
     'and the :hover one a copy under @media (hover: hover)',
   'shared-under-media':
     'a selector with no :hover inside @media (hover: hover) is lost on a touch device: move it out of the query',
+  apply:
+    'Tailwind writes a hover utility as a bare :hover rule: apply the plain utility inside &:hover, under @media (hover: hover)',
+  utility:
+    'Tailwind writes a hover utility as a bare :hover rule, and no query wraps a class: move the look to the stylesheet, under @media (hover: hover)',
 };
 
 /** The offences among `files`, each read through `read`, and the allowed rows that matched nothing. */
@@ -275,7 +309,12 @@ export function findingsFor(files, read, allowed = ALLOWED) {
   const used = new Set();
   for (const file of files) {
     const path = posix(file);
-    const hits = path.endsWith('.scss') ? scanStyles(read(file)) : scanTypeScript(read(file));
+    const source = read(file);
+    const hits = path.endsWith('.scss')
+      ? scanStyles(source)
+      : path.endsWith('.html')
+        ? scanUtilities(source)
+        : [...scanTypeScript(source), ...scanUtilities(source, { strings: true })];
     if (hits.length === 0) continue;
     const row = allowed.find(entry => entry.file === path);
     if (row) {
@@ -291,11 +330,12 @@ export function findingsFor(files, read, allowed = ALLOWED) {
 function run() {
   const files = walk(SOURCE_DIR);
   const sheets = files.filter(file => file.endsWith('.scss')).length;
+  const templates = files.filter(file => file.endsWith('.html')).length;
   const { offences, stale } = findingsFor(files, file => readFileSync(file, 'utf8'));
 
   console.log(
-    `Checked ${sheets} stylesheets and the inline styles of ${files.length - sheets} TypeScript sources ` +
-      'for a :hover rule outside @media (hover: hover).'
+    `Checked ${sheets} stylesheets, ${templates} templates and ${files.length - sheets - templates} TypeScript sources ` +
+      'for a :hover rule or a hover utility outside @media (hover: hover).'
   );
   for (const { file, why } of ALLOWED) console.log(`  allowed: ${file} (${why})`);
 
@@ -468,7 +508,32 @@ function selfTest() {
     ['src/b.component.scss']
   );
   check('every allowed row carries a reason', ALLOWED.filter(row => !row.why || row.why.length < 15), []);
-  check('each shape names what to do about it', Object.keys(ADVICE).sort(), ['bare', 'shared', 'shared-under-media']);
+  check('each shape names what to do about it', Object.keys(ADVICE).sort(), ['apply', 'bare', 'shared', 'shared-under-media', 'utility']);
+
+  check('an applied hover utility', lines('.a {\n  color: blue;\n  @apply hover:border-brand;\n}'), ['3 apply @apply hover:border-brand']);
+  check('an applied hover utility behind a breakpoint', rules('.a { @apply px-2 md:hover:bg-brand; }'), ['apply']);
+  check('an applied group-hover utility', rules('.a { @apply group-hover:underline; }'), ['apply']);
+  check('a plain utility applied inside a hover rule under the query', rules('.a { @media (hover: hover) { &:hover { @apply border-brand; } } }'), []);
+  check('a hover utility applied under the query', rules('@media (hover: hover) { .a { @apply hover:border-brand; } }'), []);
+  check('an applied utility with no hover', rules('.a { @apply border-brand focus:ring-2; }'), []);
+  check(
+    'a hover utility in a template',
+    scanUtilities('<a class="link">a</a>\n<a class="text-brand hover:underline md:group-hover:bg-brand">b</a>'),
+    [{ line: 2, text: 'hover:underline md:group-hover:bg-brand', rule: 'utility' }]
+  );
+  check('a hover utility in a template comment', scanUtilities('<!-- class="hover:underline" -->\n<a class="link">a</a>'), []);
+  check('a template with none', scanUtilities('<a class="link" (mouseenter)="hover($event)">a</a><p>on hover: nothing</p>'), []);
+  check(
+    'a hover utility in a class binding of a component',
+    scanUtilities("const row = { 'hover:bg-brand': active };\nconst q = matchMedia('(hover: hover)');\nel.matches(':hover');", { strings: true }).map(hit => `${hit.line} ${hit.text}`),
+    ['1 hover:bg-brand']
+  );
+  check('a hover utility in a source comment', scanUtilities("/** `hover:bg-brand` was here. */\nconst a = 1;", { strings: true }), []);
+  check(
+    'findings read a template and a source for utilities',
+    findingsFor(['src/t.component.html', 'src/t.component.ts'], file => (file.endsWith('.html') ? '<a class="hover:underline">a</a>' : "host: { class: 'peer-hover:block' }"), []).offences.map(hit => `${hit.file}:${hit.line} ${hit.rule}`),
+    ['src/t.component.html:1 utility', 'src/t.component.ts:1 utility']
+  );
 
   let failed = 0;
   for (const result of results) {
