@@ -1,7 +1,7 @@
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator } from '@angular/fire/auth';
 import { getFirestore, connectFirestoreEmulator } from '@angular/fire/firestore';
-import { silenceFirebaseWarnings } from './silence-firebase-warnings';
+import { firstSilencing, silenceFirebaseWarnings } from './silence-firebase-warnings';
 
 /**
  * This file is itself one of the harness files, so it silences for itself at
@@ -44,6 +44,17 @@ describe('silenceFirebaseWarnings (emulator smoke test)', () => {
       .filter(call => call.args.some(arg => typeof arg === 'string' && /injection context/i.test(arg)));
 
     expect(injectionContextCalls).withContext('console.warn calls mentioning injection context').toEqual([]);
+  });
+
+  it("read the one-time advisory as it was spent, on the first silencing of the bundle: one line the stand-in knew and dropped, and none on AngularFire's zones that it let through (#621)", () => {
+    const first = firstSilencing();
+
+    expect(first).withContext('the record of the first silencing, made as the bundle loaded').not.toBeNull();
+    expect(first?.dropped.length).withContext(`the advisory lines the stand-in dropped, of ${JSON.stringify(first?.dropped)}`).toBe(1);
+    expect(first?.dropped[0]).withContext("the advisory, in the words the stand-in knows it by").toContain('outside of an Injection context');
+    expect(first?.passed.filter(line => /inject|zone|angularfire|firebase api/i.test(line)))
+      .withContext("the lines on AngularFire's zones the stand-in let through, a changed wording among them")
+      .toEqual([]);
   });
 
   it('restores console.warn once silencing finishes, leaving no lasting monkey-patch', () => {
