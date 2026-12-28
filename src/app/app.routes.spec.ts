@@ -7,6 +7,7 @@ import { authGuard } from './core/guards';
 import { AuthService } from './core/services/auth.service';
 import { AppLockService } from './core/services/app-lock.service';
 import { CATALOGS } from './core/services/testing/catalog-translator';
+import { keepTheTitleWhereFound } from './core/services/testing/page-title';
 import { routedHouseholdId } from './features/household/household-route';
 
 /** Stands in for the household page, whose own spec renders it: here the question is only which instance a URL reaches. */
@@ -41,6 +42,8 @@ function withStubPages(table: Route[], shell: Route | undefined): Route[] {
 }
 
 describe('the route table', () => {
+  keepTheTitleWhereFound();
+
   /**
    * The empty-path route carrying authGuard. A page that is its child is
    * signed-in only with no guard of its own, and one declared anywhere else is
