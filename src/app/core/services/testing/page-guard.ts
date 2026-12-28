@@ -11,7 +11,15 @@
  * before started from, puts them back, and remembers which spec left them. A
  * scroll and a language are put back quietly. A class or a scale left behind fails the run once, at its
  * end, naming each spec, through `fail()` in a top-level `afterAll`, never
- * through `expect`. It also registers `seedReporter`, which prints the run's
+ * through `expect`. A node left on `<body>`, an overlay left open, focus left
+ * on a node, `<html dir>`, the document's title and a theme-color meta are
+ * put back too, and each spec that left one is named in one line the run
+ * prints at its end (`leftBehindNotice`), which fails nothing. A spec that
+ * keeps its module (`teardown: { destroyAfterEach: false }`) is exempt from
+ * those six: a top-level `afterEach`, which runs before TestBed's own and so
+ * while the module still stands, asks TestBed whether it is kept
+ * (`keepsItsModule`), and what such a spec left stays where it is and
+ * becomes the page the next spec starts from. It also registers `seedReporter`, which prints the run's
  * seed once, at a failing run's first failure, through the console Karma
  * captures; a run that passes prints nothing.
  *
@@ -57,7 +65,9 @@ import { getTestBed } from '@angular/core/testing';
 import {
   LeftBehind,
   PageSnapshot,
+  keepsItsModule,
   leftBehindFailure,
+  leftBehindNotice,
   pageSnapshot,
   seedReporter,
   settlePage,
@@ -69,6 +79,9 @@ let running = '';
 
 /** The page as the running spec started from, once put back, and that spec's full name. */
 let started: { page: PageSnapshot; by: string } | undefined;
+
+/** Whether the spec that ran last kept its module, asked in its `afterEach` while the module stood. */
+let kept = false;
 
 /** Each spec that left the page changed, with what it left, in the order the run met them. */
 const left: LeftBehind[] = [];
@@ -84,9 +97,10 @@ const left: LeftBehind[] = [];
  */
 function settle(): PageSnapshot {
   if (!started) return pageSnapshot();
-  const leak = settlePage(started.page, started.by);
-  if (!leak) return started.page;
-  left.push(leak);
+  const leak = settlePage(started.page, started.by, document, kept);
+  if (!leak && !kept) return started.page;
+  if (leak) left.push(leak);
+  kept = false;
   return pageSnapshot();
 }
 
@@ -104,11 +118,16 @@ beforeEach(() => {
   started = { page: settle(), by: running };
 });
 
+afterEach(() => {
+  kept = keepsItsModule(getTestBed());
+});
+
 afterAll(() => {
   try {
     getTestBed().resetTestingModule();
   } finally {
     settle();
+    leftBehindNotice(left, console.log.bind(console));
     leftBehindFailure(left, fail);
   }
 });
