@@ -98,8 +98,9 @@ export class SpendingAnalysisComponent {
   readonly chartTitleId = `spending-analysis-chart-title-${nextChartTitleId++}`;
 
   /**
-   * The base currency's symbol for the chart's currency axis and its currency
-   * tooltips, or its code where the currency has none.
+   * The base currency's symbol for the chart's currency axis, or its code
+   * where the currency has none. The axis keeps this short form; a tooltip
+   * prints the figure whole, as the table does.
    */
   private getCurrencySymbol(): string {
     const info = this.currencyService.getCurrencyInfo(this._currency());
@@ -117,6 +118,7 @@ export class SpendingAnalysisComponent {
   /** Chart options as computed signal to prevent re-renders */
   chartOptions = computed((): ChartConfiguration<'line'>['options'] => {
     const symbol = this.getCurrencySymbol();
+    const currency = this._currency();
     const axis = this.chartTheme.axis();
     const palette = this.chartTheme.palette();
     /**
@@ -149,12 +151,17 @@ export class SpendingAnalysisComponent {
           titleFont: { family: palette.fontFamily },
           bodyFont: { family: palette.fontFamily },
           callbacks: {
+            /**
+             * A money point reads as its table cell does, through
+             * `CurrencyService.formatCurrency`, so the two never disagree on
+             * the sign, the grouping or a currency's decimal places.
+             */
             label: (context) => {
               const value = context.parsed.y ?? 0;
               if (context.dataset.yAxisID === 'y1') {
                 return `${context.dataset.label}: ${value.toFixed(1)}%`;
               }
-              return `${context.dataset.label}: ${symbol}${this.localeFormat.formatNumber(value, '1.2-2')}`;
+              return `${context.dataset.label}: ${this.currencyService.formatCurrency(value, currency)}`;
             },
           },
         },

@@ -283,8 +283,8 @@ export class ForecastComponent implements OnInit, OnDestroy {
   chartOptions = computed((): ChartConfiguration<'line'>['options'] => {
     const axis = this.chartTheme.axis();
     const palette = this.chartTheme.palette();
-    const symbol = this.currencyService.getCurrencyInfo(this._currency())?.symbol
-      ?? this._currency();
+    const currency = this._currency();
+    const symbol = this.currencyService.getCurrencyInfo(currency)?.symbol ?? currency;
 
     return {
       responsive: true,
@@ -295,7 +295,22 @@ export class ForecastComponent implements OnInit, OnDestroy {
         legend: { labels: this.chartTheme.legendLabels() },
         tooltip: {
           titleFont: { family: palette.fontFamily },
-          bodyFont: { family: palette.fontFamily }
+          bodyFont: { family: palette.fontFamily },
+          callbacks: {
+            /**
+             * A point reads as its table cell does, behind its series' name,
+             * through `CurrencyService.formatCurrency`: left to the chart, it
+             * was a bare grouped number with no currency. A point with no
+             * finite value prints no line, as its table cell stays empty: a
+             * zero there would be a figure the series never held.
+             */
+            label: context => {
+              const value = context.parsed.y;
+              return typeof value === 'number' && Number.isFinite(value)
+                ? `${context.dataset.label}: ${this.currencyService.formatCurrency(value, currency)}`
+                : '';
+            }
+          }
         }
       },
       scales: {

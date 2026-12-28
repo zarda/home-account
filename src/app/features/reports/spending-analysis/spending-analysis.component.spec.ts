@@ -575,7 +575,7 @@ describe('SpendingAnalysisComponent', () => {
       expect(result).toBe('Savings Rate: 12.3%');
     });
 
-    it('formats the currency datasets through the locale formatter, to two places', () => {
+    it("formats the currency datasets as the table's cells are, through the currency service", () => {
       const label = component.chartOptions()!.plugins!.tooltip!.callbacks!.label as (
         context: unknown
       ) => string;
@@ -583,8 +583,8 @@ describe('SpendingAnalysisComponent', () => {
         dataset: { label: 'Income' },
         parsed: { y: 5000 }
       });
-      expect(result).toBe('Income: $N(5000|1.2-2)');
-      expect(localeFormat.formatNumber).toHaveBeenCalledOnceWith(5000, '1.2-2');
+      expect(result).toBe('Income: USD 5000.00');
+      expect(localeFormat.formatNumber).not.toHaveBeenCalled();
     });
   });
 
