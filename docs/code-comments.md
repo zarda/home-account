@@ -144,7 +144,7 @@ and so is a script in a part of a known folder the rule does not reach: one
 under `functions/` outside `functions/src/`, a second script under `public/`,
 a `.ts` under `docs/`. The check runs whatever paths the command was given,
 since it is about the listing, not about the files asked for. `LEFT_OUT` has
-two entries today: the `.html` and `.scss` pages under `docs/`, which are
+two entries today: the `.html` pages under `docs/`, which are
 documents a probe or an audit renders, and the Swift package Capacitor
 generates under `ios/App/CapApp-SPM/`.
 
@@ -175,7 +175,7 @@ Out, each for a reason:
 | YAML (`ci.yml`'s 318 `#` lines, the setup action's 20, Dependabot's), JSON and JSONC (the tsconfigs' two CLI lines each), plists, `.strings`, `.gitignore`, `.npmrc` | Data and configuration formats: no JSDoc, no declarations, and the comments in a workflow file are its documentation |
 | `firestore.rules` (505 `//` lines), `storage.rules` (47) | The rules language has no JSDoc, so their reasons would have nowhere to go but a new document; and `storage.service.spec.ts` reads `storage.rules` as text |
 | Markdown | Prose, not code |
-| `docs/model-probe/receipts.html` | Left out by name: `LEFT_OUT` in the gate leaves the `.html` and `.scss` pages under `docs/` unread, as documents a probe or an audit renders. Under `docs/` the scope names only the `.mjs` and `.js` tool scripts; a `.ts` there would fail the listing check until it is named |
+| `docs/model-probe/receipts.html` | Left out by name: `LEFT_OUT` in the gate leaves the `.html` pages under `docs/` unread, as documents a probe or an audit renders. Under `docs/` the scope names only the `.mjs` and `.js` tool scripts; a `.ts` or a `.scss` there would fail the listing check until it is named |
 
 ## How each file is read
 
@@ -209,7 +209,7 @@ with the links in both resolved.
 | `--prove <rev> [paths]` | Compares each file with `git show <rev>:<path>` by the equalities below; with no paths, every file in scope that differs from `rev`, and with `--root` and no paths, every file in scope that stands under the root, changed or not. A file `rev` does not hold is counted apart, not failed |
 | `--dry-run` | With `--write` or `--to-jsdoc`: proves every file in memory and writes nothing |
 | `--root <dir>` | Reads and writes the same repository paths under another directory, such as a copy of the tree in the temp directory |
-| `--self-test` | The gate's own must-hit and must-not-hit fixtures for every reader, and the evaluator and check behind each mode: the strip and what refuses its write, every proof, the JSDoc conversion and what refuses it, and `--report`'s rows, 154 cases today. Over a scratch repository in the OS temp directory, whose git is never pointed at the caller's repository by a hook's `GIT_DIR`, it runs `--added`; `--write`'s own loop, with and without `--dry-run`, on a file it refuses and one it takes; `--prove`'s, with no paths and with paths, against `git show`; and, from the listing git gives down to what is printed, written and returned, the default mode's loop (comments found, none found, a folder the scope does not name, both at once), `--report`'s and `--to-jsdoc`'s, with and without `--dry-run`. The command line's own parse and the exit code set from a loop's answer are not run |
+| `--self-test` | The gate's own must-hit and must-not-hit fixtures for every reader, and the evaluator and check behind each mode: the strip and what refuses its write, every proof, the JSDoc conversion and what refuses it, and `--report`'s rows, 155 cases today. Over a scratch repository in the OS temp directory, whose git is never pointed at the caller's repository by a hook's `GIT_DIR`, it runs `--added`; `--write`'s own loop, with and without `--dry-run`, on a file it refuses and one it takes; `--prove`'s, with no paths and with paths, against `git show`; and, from the listing git gives down to what is printed, written and returned, the default mode's loop (comments found, none found, a folder the scope does not name, both at once), `--report`'s and `--to-jsdoc`'s, with and without `--dry-run`. The command line's own parse and the exit code set from a loop's answer are not run |
 
 The kinds a refused comment is listed with: `line` (alone on its line),
 `trailing` (after code), `inline` (code after it on the same line), `block`,

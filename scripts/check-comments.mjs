@@ -194,7 +194,7 @@ const READ_EXTENSIONS = new Set([...SCRIPT_EXTENSIONS, '.html', '.scss', '.swift
 export const LEFT_OUT = [
   {
     under: 'docs/',
-    extensions: new Set(['.html', '.scss']),
+    extensions: new Set(['.html']),
     reason: 'a page under docs/ is a document a probe or an audit renders, not code; only the tool scripts there are read',
   },
   {
@@ -2585,6 +2585,11 @@ function selfTest() {
       { folder: 'the root', paths: ['page.html'] },
       { folder: 'tools/', paths: ['tools/a.mjs', 'tools/b/c.ts'] },
     ],
+  );
+  check(
+    'a stylesheet under docs/ is listed, since no page there has one to leave out',
+    unreadFolders(['docs/model-probe/page.scss', 'docs/x.html']),
+    [{ folder: 'docs/', paths: ['docs/model-probe/page.scss'] }],
   );
   check('each entry of the files left out names where, which kinds and why', LEFT_OUT.filter(entry => !entry.under.endsWith('/') || entry.extensions.size === 0 || entry.reason.trim().length < 20), []);
   check('reads src/ scripts, templates and stylesheets', ['src/app/a.ts', 'src/app/a.html', 'src/styles.scss', 'src/index.html'].map(populationOf), ['ts', 'html', 'scss', 'html']);

@@ -401,7 +401,7 @@ the line squared the case fails at all four controls. No rule changed.
 | `check-stylesheet.mjs` | 27 | 41 |
 | `check-opacity.mjs` | 153 | 158 |
 | `check-font-size.mjs` | 148 | 153 |
-| `check-comments.mjs` | 137 | 154 |
+| `check-comments.mjs` | 137 | 155 |
 | `check-analytics-registry.mjs` | 40 | 53 |
 | `check-hover.mjs` | 65 | 82 |
 | `check-busy-list.mjs` | none | 27 |
