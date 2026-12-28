@@ -372,7 +372,7 @@
       @if (!isOnline()) {
         <div class="offline-warning" role="status">
           <mat-icon>wifi_off</mat-icon>
-          <span>{{ offlineWarning() }}</span>
+          <span [id]="queueLineIds.offline">{{ offlineWarning() }}</span>
         </div>
       }
     </section>
@@ -498,17 +498,17 @@
 
           <mat-card-content>
             <div class="queue-display">
-              <span class="queue-count">{{ waitingCount() }}</span>
-              <span class="queue-label">{{ 'aiPage.pendingItems' | translate }}</span>
+              <span class="queue-count" [id]="queueLineIds.count">{{ waitingCount() }}</span>
+              <span class="queue-label" [id]="queueLineIds.label">{{ 'aiPage.pendingItems' | translate }}</span>
               @if (readingCount() > 0) {
-                <p class="queue-state">{{ 'aiPage.queueBeingRead' | translate: { count: readingCount() } }}</p>
+                <p class="queue-state" [id]="queueLineIds.reading">{{ 'aiPage.queueBeingRead' | translate: { count: readingCount() } }}</p>
               }
               @if (failedCount() > 0) {
-                <p class="queue-state">{{ 'aiPage.queueNotImported' | translate: { count: failedCount() } }}</p>
+                <p class="queue-state" [id]="queueLineIds.failed">{{ 'aiPage.queueNotImported' | translate: { count: failedCount() } }}</p>
               }
             </div>
             @if (queueClosed()) {
-              <p class="queue-note">{{ 'aiPage.queueClosedReload' | translate }}</p>
+              <p class="queue-note" [id]="queueLineIds.closed">{{ 'aiPage.queueClosedReload' | translate }}</p>
             }
 
             <div class="auto-sync-row">
@@ -526,15 +526,17 @@
             <button mat-button
                     (click)="syncQueue()"
                     [disabled]="!canSyncNow()"
-                    disabledInteractive>
+                    disabledInteractive
+                    [attr.aria-describedby]="syncHeldBy()">
               <mat-icon>sync</mat-icon>
               {{ 'aiPage.syncNow' | translate }}
             </button>
             <button mat-button
                     color="warn"
                     (click)="clearQueue()"
-                    [disabled]="!hasQueuedEntries() || queueClosed()"
-                    disabledInteractive>
+                    [disabled]="clearHeld()"
+                    disabledInteractive
+                    [attr.aria-describedby]="clearHeldBy()">
               <mat-icon>delete_sweep</mat-icon>
               {{ 'aiPage.clearQueue' | translate }}
             </button>

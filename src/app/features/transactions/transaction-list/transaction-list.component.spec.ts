@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { FocusMonitor } from '@angular/cdk/a11y';
@@ -11,6 +11,7 @@ import { firstValueFrom, of } from 'rxjs';
 import { TransactionListComponent } from './transaction-list.component';
 import { TransactionRowComponent } from '../../../shared/components/transaction-row/transaction-row.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { TransactionWindowService } from '../../../core/services/transaction-window.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
@@ -1900,6 +1901,17 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
   }
 });
 
+/** The list as the Transactions page draws it, under the page's header. */
+@Component({
+  standalone: true,
+  imports: [PageHeaderComponent, TransactionListComponent],
+  template: '<app-page-header titleKey="transactions.title" /><app-transaction-list [transactions]="rows()" />',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class ListOnItsPageComponent {
+  readonly rows = signal<Transaction[]>([]);
+}
+
 describe("TransactionListComponent a first load that failed: its words said at once, and focus after its Retry (real template)", () => {
   let fixture: ComponentFixture<TransactionListComponent>;
   let host: HTMLElement;
@@ -1912,7 +1924,7 @@ describe("TransactionListComponent a first load that failed: its words said at o
   const apple = createTransaction({ id: 'b', amount: 10, description: 'Apple' });
   const cherry = createTransaction({ id: 'c', amount: 20, description: 'Cherry' });
 
-  async function render(desktop: boolean, rows: readonly Transaction[] = []): Promise<void> {
+  async function configure(desktop: boolean): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [TransactionListComponent],
       providers: [
@@ -1936,7 +1948,10 @@ describe("TransactionListComponent a first load that failed: its words said at o
         provideNoMotion(),
       ],
     }).compileComponents();
+  }
 
+  async function render(desktop: boolean, rows: readonly Transaction[] = []): Promise<void> {
+    await configure(desktop);
     fixture = TestBed.createComponent(TransactionListComponent);
     host = fixture.nativeElement as HTMLElement;
     document.body.appendChild(host);
@@ -2140,6 +2155,161 @@ describe("TransactionListComponent a first load that failed: its words said at o
     const other = (second.nativeElement as HTMLElement).querySelector('.initial-error [role="alert"]')?.id;
     expect(other).withContext("the second list's sentence id").toBeTruthy();
     expect(other).not.toBe(host.querySelector('.initial-error [role="alert"]')?.id);
+  });
+
+  describe("drawn in a page, under the page's heading", () => {
+    let page: ComponentFixture<ListOnItsPageComponent>;
+    const heading = (): HTMLElement => host.querySelector<HTMLElement>('h1.page-title')!;
+    const listRetry = (): HTMLElement | null => host.querySelector<HTMLElement>('.initial-error button');
+    const menuOf = (id: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-tx-id="${id}"] .row-menu-btn`);
+
+    function draw(): void {
+      page.detectChanges();
+      TestBed.tick();
+    }
+
+    function list(rows: readonly Transaction[]): void {
+      page.componentInstance.rows.set([...rows]);
+      draw();
+    }
+
+    async function renderOnPage(rows: readonly Transaction[] = []): Promise<void> {
+      await configure(false);
+      page = TestBed.createComponent(ListOnItsPageComponent);
+      host = page.nativeElement as HTMLElement;
+      document.body.appendChild(host);
+      list(rows);
+      expect(heading()).withContext("the page's heading").not.toBeNull();
+    }
+
+    /** Presses the list's Retry, focused first as a press focuses it, unless `held` is false. */
+    function pressListRetry(held = true): void {
+      const retry = listRetry();
+      expect(retry).withContext("the list's Retry").not.toBeNull();
+      if (held) retry!.focus();
+      retry!.click();
+      draw();
+      expect(listRetry()).withContext("the list's Retry, gone as the load starts").toBeNull();
+    }
+
+    function landOnPageWith(rows: readonly Transaction[]): void {
+      windowSource.reachedEnd.set(true);
+      windowSource.resetSeq.update(seq => seq + 1);
+      list(rows);
+    }
+
+    it("stands focus on the page's heading, no tab stop, while the load its Retry started is out, and hands it on to the first row", async () => {
+      await renderOnPage();
+
+      pressListRetry();
+
+      expect(document.activeElement).withContext('focus, while the load is out').toBe(heading());
+      expect(heading().tabIndex).withContext("the heading's tabindex").toBe(-1);
+
+      landOnPageWith([cherry, apple]);
+
+      expect(menuOf('c')).withContext("the first row's menu button").not.toBeNull();
+      expect(document.activeElement).withContext('focus, once the load landed').toBe(menuOf('c'));
+    });
+
+    it("stands focus on the page's heading without scrolling the page to it", async () => {
+      await renderOnPage();
+      const focus = spyOn(heading(), 'focus').and.callThrough();
+
+      pressListRetry();
+
+      expect(focus.calls.allArgs()).withContext("the heading's focus").toEqual([[{ preventScroll: true }]]);
+    });
+
+    it("hands focus from the page's heading back to Retry when the load fails again", async () => {
+      await renderOnPage();
+      pressListRetry();
+      expect(document.activeElement).withContext('focus, while the load is out').toBe(heading());
+
+      windowSource.loadError.set('initial');
+      draw();
+
+      expect(listRetry()).withContext("the list's Retry, back").not.toBeNull();
+      expect(document.activeElement).withContext('focus, once the load failed again').toBe(listRetry());
+    });
+
+    it("hands focus from the page's heading to the empty state's button when the load lands with no row", async () => {
+      await renderOnPage();
+      pressListRetry();
+
+      landOnPageWith([]);
+
+      const add = host.querySelector<HTMLElement>('app-empty-state button');
+      expect(add).withContext("the empty state's button").not.toBeNull();
+      expect(document.activeElement).toBe(add);
+    });
+
+    it("leaves focus the reader moved off the page's heading while the load was out", async () => {
+      await renderOnPage();
+      pressListRetry();
+      const elsewhere = document.body.appendChild(document.createElement('button'));
+      elsewhere.type = 'button';
+      try {
+        elsewhere.focus();
+
+        landOnPageWith([cherry]);
+
+        expect(document.activeElement).withContext('focus, where the reader put it').toBe(elsewhere);
+      } finally {
+        elsewhere.remove();
+      }
+    });
+
+    it('moves no focus from a Retry pressed while the reader holds focus elsewhere', async () => {
+      await renderOnPage();
+      const elsewhere = document.body.appendChild(document.createElement('button'));
+      elsewhere.type = 'button';
+      try {
+        elsewhere.focus();
+
+        pressListRetry(false);
+        expect(document.activeElement).withContext('focus, while the load is out').toBe(elsewhere);
+
+        landOnPageWith([cherry]);
+
+        expect(document.activeElement).withContext('focus, once the load landed').toBe(elsewhere);
+      } finally {
+        elsewhere.remove();
+      }
+    });
+
+    it("leaves focus an arrival stood on the page's heading there when the first load fails", async () => {
+      windowSource.loadError.set(null);
+      await renderOnPage();
+      heading().focus();
+
+      windowSource.loadError.set('initial');
+      draw();
+
+      expect(listRetry()).withContext("the list's Retry").not.toBeNull();
+      expect(document.activeElement).withContext('focus, once the first load failed').toBe(heading());
+    });
+
+    for (const [edge, beside, place] of [['prev', 'a', 'first'], ['next', 'c', 'last']] as const) {
+      it(`stands focus on the ${place} row, not on the page's heading, while the ${edge} page its Retry asked for is out`, async () => {
+        windowSource.reachedStart.set(edge !== 'prev');
+        windowSource.reachedEnd.set(edge !== 'next');
+        windowSource.loadError.set(edge);
+        windowSource.retry.and.callFake(async () => {
+          windowSource.loadError.set(null);
+          windowSource.fetchingEdge.set(edge);
+        });
+        await renderOnPage([banana, apple, cherry]);
+        const retry = host.querySelector<HTMLElement>('.edge-row:not(.initial-error) button');
+        expect(retry).withContext("the edge row's Retry").not.toBeNull();
+
+        retry!.focus();
+        retry!.click();
+        draw();
+
+        expect(document.activeElement).withContext(`focus, on the ${place} row's menu button`).toBe(menuOf(beside));
+      });
+    }
   });
 
   describe("an edge row's Retry", () => {

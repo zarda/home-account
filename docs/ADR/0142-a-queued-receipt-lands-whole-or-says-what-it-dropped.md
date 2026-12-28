@@ -186,6 +186,11 @@ receipt.*
 a receipt that could not be imported raises a notice as well, where the drain
 said nothing of it. There is still one notice a receipt, with nothing to click
 but *Close* and no receipt named.*
+*Amended by
+[0301](0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md):
+the drain writes, marks and speaks only while the account that queued the
+receipt is the one signed in. It asks before each row, and a receipt whose
+owner has gone is handed back as `pending` with no notice and no try spent.*
 
 ### The photo carries forward
 

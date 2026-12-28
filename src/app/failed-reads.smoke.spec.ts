@@ -32,6 +32,13 @@
  * away to the Reload page in its place. Those cases read
  * `document.activeElement`.
  *
+ * A Retry leaves the page as its read is reopened, and focus stands on the
+ * page's heading until that read answers (#708). Three cases hold the
+ * reopened read: the budgets' and the memberships' with `tapReads` in `wait`
+ * mode, let through to the emulator by `answerWaiting`, and the transaction
+ * list's first page with a stand-in on `getPage`, which is no listener and so
+ * nothing `tapReads` wraps.
+ *
  * Runs only under the emulators: `npm run smoke`.
  */
 import { NgZone } from '@angular/core';
@@ -309,6 +316,8 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     sdkOpens: number;
     /** Fails every named read that stands open with `unavailable`, closing its SDK listener, and says how many. */
     failOpen: () => number;
+    /** Opens the SDK's own listener under every named read that `wait` left silent, and says how many. */
+    answerWaiting: () => number;
   }
 
   /**
@@ -324,6 +333,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     const zone = TestBed.inject(NgZone);
     const sdk = reads.subscribeToCollection.bind(reads);
     const open = new Set<() => void>();
+    const waiting = new Set<() => void>();
     const tap: Tap = {
       mode,
       sdkOpens: 0,
@@ -331,14 +341,29 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
         const failing = [...open];
         for (const fail of failing) fail();
         return failing.length;
+      },
+      answerWaiting: () => {
+        const answering = [...waiting];
+        for (const listen of answering) listen();
+        return answering.length;
       }
     };
     spyOn(reads, 'subscribeToCollection').and.callFake(<T>(path: string, options?: QueryOptions): Observable<T[]> => {
       if (!named(path, options)) return sdk<T>(path, options);
       return new Observable<T[]>(subscriber => {
         let listener = Subscription.EMPTY;
+        const listen = (): void => {
+          waiting.delete(listen);
+          tap.sdkOpens++;
+          listener = sdk<T>(path, options).subscribe({
+            next: rows => subscriber.next(rows),
+            error: (error: unknown) => subscriber.error(error),
+            complete: () => subscriber.complete()
+          });
+        };
         const fail = (): void => {
           open.delete(fail);
+          waiting.delete(listen);
           listener.unsubscribe();
           zone.run(() => subscriber.error(Object.assign(new Error('The case stopped this read'), { code: 'unavailable' })));
         };
@@ -347,16 +372,11 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
           return undefined;
         }
         open.add(fail);
-        if (tap.mode === 'sdk') {
-          tap.sdkOpens++;
-          listener = sdk<T>(path, options).subscribe({
-            next: rows => subscriber.next(rows),
-            error: (error: unknown) => subscriber.error(error),
-            complete: () => subscriber.complete()
-          });
-        }
+        if (tap.mode === 'sdk') listen();
+        else waiting.add(listen);
         return () => {
           open.delete(fail);
+          waiting.delete(listen);
           listener.unsubscribe();
         };
       });
@@ -385,6 +405,42 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     await new Promise(resolve => setTimeout(resolve, 200));
     harness?.detectChanges();
     return holds();
+  }
+
+  /**
+   * Presses `retry` with focus on it, as a reader at the keyboard does, and
+   * reads where focus stands while the read it reopened is still out: the
+   * application is ticked, since the harness's own render runs no hook a
+   * hold waits on, until focus has left the document's body or two seconds
+   * have passed, and once more after a pause, so a hold that moves on before
+   * the read answers is seen.
+   */
+  async function pressAndReadTheHold(retry: HTMLButtonElement | null): Promise<Element | null> {
+    retry?.focus();
+    expect(document.activeElement).withContext('focus on the Retry before the press').toBe(retry);
+    retry?.click();
+    const held = (): boolean => {
+      TestBed.tick();
+      return document.activeElement !== document.body && document.activeElement !== retry;
+    };
+    await waitFor('focus stood somewhere once the Retry left', held, 2000).catch(() => undefined);
+    await new Promise(resolve => setTimeout(resolve, 200));
+    harness?.detectChanges();
+    TestBed.tick();
+    return document.activeElement;
+  }
+
+  /** Waits, ticking the application, until focus stands on what `landing` finds, and answers whether it did. */
+  async function focusLandsOn(landing: () => Element | null): Promise<boolean> {
+    const lands = (): boolean => {
+      TestBed.tick();
+      const target = landing();
+      return target !== null && document.activeElement === target;
+    };
+    await waitFor('focus on the landing', lands, 5000).catch(() => undefined);
+    await new Promise(resolve => setTimeout(resolve, 200));
+    harness?.detectChanges();
+    return lands();
   }
 
   /** The shell's stale line on the page: its host, its status region's words and its button. */
@@ -920,6 +976,121 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       expect(document.activeElement).withContext("the focused button, the failed row's own").toBe(landing());
       expect(retry.isConnected).withContext('the Retry that held focus, still on the page').toBeFalse();
       expect(reload).withContext('reloads, which only a press asks for').not.toHaveBeenCalled();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "keeps focus on the budgets page's heading while the read its Retry reopened is out, and hands it to the first budget's menu button once the emulator answers",
+    async () => {
+      const { firestore, uid } = await bringOnline('budgets-hold');
+      await seed(firestore, uid);
+      quietConsole('warn', ['[Budgets]']);
+      const budgets = tapReads(path => path === `users/${uid}/budgets`, 'refuse');
+
+      const page = await open('/budgets', 'app-budgets app-load-failed');
+      const retry = expectFailedState(page, 'app-budgets .tab-content', 'budget.loadFailed', 'common.retry');
+      const heading = page.querySelector('app-budgets h1.page-title');
+      expect(heading).withContext("the page's heading").not.toBeNull();
+
+      budgets.mode = 'wait';
+      const held = await pressAndReadTheHold(retry);
+
+      expect(budgets.sdkOpens).withContext('budgets listeners opened on the SDK while the read is held').toBe(0);
+      expect(retry?.isConnected).withContext('the Retry, gone with the failed state').toBeFalse();
+      expect(held).withContext(`focus while the read is out, and it is on ${focused()}`).toBe(heading);
+
+      expect(budgets.answerWaiting()).withContext('held budgets reads the case let through to the emulator').toBeGreaterThan(0);
+      await waitFor('the seeded budget, drawn', () => !!page.querySelector('app-budgets .budget-grid .menu-btn'));
+
+      expect(await focusLandsOn(() => page.querySelector('app-budgets .budget-grid .menu-btn')))
+        .withContext(`focus on the first budget's menu button, and it is on ${focused()}`)
+        .toBeTrue();
+      expect(page.textContent).withContext('the budget the emulator answered with').toContain(BUDGET);
+      expect(reload).withContext('reloads').not.toHaveBeenCalled();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "keeps focus on the household page's heading while the memberships read its Retry reopened is out, and hands it to the household's first heading once the emulator answers",
+    async () => {
+      const { uid } = await bringOnline('household-hold');
+      await TestBed.inject(HouseholdService).create(HOUSEHOLD);
+      quietConsole('warn', ['[HouseholdService]']);
+      const memberships = tapReads(path => path === `users/${uid}/households`, 'refuse');
+
+      const page = await open('/household', '.household-unavailable');
+      const retry = expectMembershipsUnavailable(page, 'common.retry');
+      const heading = page.querySelector('app-household h1.page-title');
+      expect(heading).withContext("the page's heading").not.toBeNull();
+
+      memberships.mode = 'wait';
+      const held = await pressAndReadTheHold(retry);
+
+      expect(memberships.sdkOpens).withContext('memberships listeners opened on the SDK while the read is held').toBe(0);
+      expect(retry?.isConnected).withContext('the Retry, gone with the notice').toBeFalse();
+      expect(held).withContext(`focus while the read is out, and it is on ${focused()}`).toBe(heading);
+
+      expect(memberships.answerWaiting()).withContext('held memberships reads the case let through to the emulator').toBe(1);
+      await waitFor('the household the Retry brought', () => !!page.querySelector('.member-view #household-overview-title'));
+
+      expect(await focusLandsOn(() => page.querySelector('#household-overview-title')))
+        .withContext(`focus on the household's first heading, and it is on ${focused()}`)
+        .toBeTrue();
+      expect(page.textContent).withContext('the household the emulator answered with').toContain(HOUSEHOLD);
+      expect(reload).withContext('reloads').not.toHaveBeenCalled();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "keeps focus on the transactions page's heading while the first page its Retry asked for again is out, held by a stand-in on getPage that failed it before, and hands it to the first row's menu button once the emulator answers",
+    async () => {
+      const { firestore, uid } = await bringOnline('list-hold');
+      await seed(firestore, uid);
+      const reads = TestBed.inject(FirestoreService);
+      const sdkPage = reads.getPage.bind(reads) as (...asked: unknown[]) => Promise<unknown>;
+      let failing = true;
+      let letThrough: () => void = () => undefined;
+      const gate = new Promise<void>(resolve => (letThrough = resolve));
+      let heldPages = 0;
+      const pages = (spyOn(reads, 'getPage') as jasmine.Spy).and.callFake((...asked: unknown[]) => {
+        if (failing) {
+          return Promise.reject(Object.assign(new Error('The case failed this page'), { code: 'unavailable' }));
+        }
+        heldPages++;
+        return gate.then(() => sdkPage(...asked));
+      });
+
+      const page = await open('/transactions', 'app-transaction-list .initial-error button.load-failed-landing');
+      expect(pages).withContext('pages asked for, each failed by the stand-in').toHaveBeenCalled();
+      const retry = page.querySelector<HTMLButtonElement>('app-transaction-list .initial-error button.load-failed-landing');
+      expect(wordsOf(retry)).withContext("the failed row's button").toBe('common.retry');
+      const heading = page.querySelector('h1.page-title');
+      expect(heading).withContext("the page's heading").not.toBeNull();
+
+      failing = false;
+      const held = await pressAndReadTheHold(retry);
+
+      expect(heldPages).withContext('pages the Retry asked for, held by the stand-in').toBeGreaterThan(0);
+      expect(retry?.isConnected).withContext('the Retry, gone with the failed row').toBeFalse();
+      expect(held).withContext(`focus while the page is out, and it is on ${focused()}`).toBe(heading);
+
+      letThrough();
+      const firstMenu = (): Element | null => {
+        const first = page.querySelector('app-transaction-list [data-tx-id]')?.getAttribute('data-tx-id') ?? '';
+        const buttons = Array.from(
+          page.querySelectorAll(`[data-tx-id="${first}"] .action-btn, [data-tx-id="${first}"] .row-menu-btn`)
+        );
+        return buttons.find(button => button === document.activeElement) ?? buttons[0] ?? null;
+      };
+      await waitFor('the seeded rows, drawn', () => !!page.textContent?.includes('Failed read expense') && firstMenu() !== null);
+
+      expect(await focusLandsOn(firstMenu))
+        .withContext(`focus on the first row's menu button, and it is on ${focused()}`)
+        .toBeTrue();
+      expect(reload).withContext('reloads').not.toHaveBeenCalled();
     },
     CASE_TIMEOUT
   );

@@ -916,6 +916,11 @@ pinned face at 1.3, `$12,345.67` stays beside the button in en and ja and
 Only USD was read
 ([insights.md](insights.md#the-recurring-lists-row),
 [ADR 0240](ADR/0240-a-recurring-rows-text-opens-its-payments.md)).
+A reading of 2026-12-28 in a browser found the row 192px in a 320px
+window, where the amount has about 140px, and met no third line for
+figures up to 127px wide at text size 1.3, so the row was left as it is
+and the gap stays for a wider figure
+([ADR 0303](ADR/0303-a-resting-pointer-gets-its-tooltip-a-wide-figure-keeps-its-button-and-the-scroll-padding-stays.md)).
 
 **Check:** in any wrapping flex row, no trailing item carries `margin-left:
 auto` while a sibling that must stay beside it does not. And assert the

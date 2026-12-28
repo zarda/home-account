@@ -37,7 +37,7 @@
     <div class="setting-item">
       <mat-form-field appearance="outline">
         <mat-label>{{ 'settings.language' | translate }}</mat-label>
-        <mat-select [(ngModel)]="language" (selectionChange)="onLanguageChange()">
+        <mat-select [value]="language()" (selectionChange)="onLanguageChange($event)">
           @for (lang of languages; track lang.code) {
             <mat-option [value]="lang.code">{{ lang.nativeName }}</mat-option>
           }
@@ -48,7 +48,7 @@
 
   <div class="theme-section">
     <h2 class="section-label" id="theme-label">{{ 'settings.theme' | translate }}</h2>
-    <mat-button-toggle-group [(ngModel)]="theme" (change)="onThemeChange()" class="theme-toggle" hideSingleSelectionIndicator="false" aria-labelledby="theme-label">
+    <mat-button-toggle-group [value]="theme()" (change)="onThemeChange($event.value)" class="theme-toggle" hideSingleSelectionIndicator="false" aria-labelledby="theme-label">
       <mat-button-toggle value="light">
         <mat-icon>light_mode</mat-icon>
         <span>{{ 'settings.themeLight' | translate }}</span>

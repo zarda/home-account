@@ -6,7 +6,7 @@ import { of } from 'rxjs';
 import { ProfileSettingsComponent } from './profile-settings.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { TranslationService, SupportedLocale } from '../../../core/services/translation.service';
-import { ThemeService } from '../../../core/services/theme.service';
+import { ThemePreference, ThemeService } from '../../../core/services/theme.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { GeminiService } from '../../../core/services/gemini.service';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -101,6 +101,7 @@ describe('overflow guard: the theme toggle', () => {
 
     const mockTranslationService = jasmine.createSpyObj('TranslationService', ['setLocale', 't'], {
       currentLocale: signal(locale),
+      requestedLocale: signal(locale),
       languages: [
         { code: 'en', name: 'English', nativeName: 'English' },
         { code: 'tc', name: 'Traditional Chinese', nativeName: '繁體中文' },
@@ -116,9 +117,11 @@ describe('overflow guard: the theme toggle', () => {
       return key;
     });
 
+    const serviceTheme = signal<ThemePreference>('light');
     const mockThemeService = jasmine.createSpyObj('ThemeService', ['setTheme'], {
-      currentTheme: signal('light'),
+      theme: serviceTheme,
     });
+    mockThemeService.setTheme.and.callFake((theme: ThemePreference) => serviceTheme.set(theme));
 
     const mockGeminiService = jasmine.createSpyObj('GeminiService', ['reinitialize', 'isAvailable']);
     mockGeminiService.isAvailable.and.returnValue(true);
@@ -181,9 +184,9 @@ describe('overflow guard: the theme toggle', () => {
   }
 
   /**
-   * Selects through the button the user presses. `theme` is a plain field on
-   * an OnPush component, so assigning it leaves the group rendering its
-   * previous choice — and the selected option is the wide one, carrying the
+   * Selects through the button the user presses, as a pick does, so the
+   * stand-in service's theme moves and the group follows it — and the
+   * selected option is the wide one, carrying the
    * checkmark this probe exists to measure. The transitions the choice starts
    * are then finished: on a machine that asks for reduced motion, styles.scss
    * gives every element a 0.01ms transition, and the selected label would
@@ -447,12 +450,13 @@ describe('overflow guard: profile-settings grid tracks (#450)', () => {
 
     const mockTranslationService = jasmine.createSpyObj('TranslationService', ['setLocale', 't'], {
       currentLocale: signal('en'),
+      requestedLocale: signal('en'),
       languages: [{ code: 'en', name: 'English', nativeName: 'English' }],
     });
     mockTranslationService.setLocale.and.returnValue(Promise.resolve());
     mockTranslationService.t.and.callFake((key: string) => key);
 
-    const mockThemeService = jasmine.createSpyObj('ThemeService', ['setTheme'], { currentTheme: signal('light') });
+    const mockThemeService = jasmine.createSpyObj('ThemeService', ['setTheme'], { theme: signal('light') });
     const mockGeminiService = jasmine.createSpyObj('GeminiService', ['reinitialize', 'isAvailable']);
     mockGeminiService.isAvailable.and.returnValue(true);
     const mockTransactionService = jasmine.createSpyObj('TransactionService', ['resnapshotBaseCurrency']);

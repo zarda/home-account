@@ -305,6 +305,17 @@ still holds, which `pending-delete-resume.spec.ts` holds (*skips a delete
 this page still holds where the browser has no Web Locks, and finishes it
 once its page has let it go*).
 
+**A second account under a page that is reading a receipt** is split the
+other way round: the suite has it and the driven run does not.
+`offline-queue-processor.service.smoke.spec.ts`, under *a second account
+signing in while a receipt is being read*, signs a second account in on
+the Auth emulator while a stand-in provider answers, and reads no row, no
+photo and no notice under it. Journey 238 in [e2e.md](e2e.md) held a read
+on the signed-in page and staged only the owner signing out through the
+page's own session; a second account signing in under that open page was
+not staged
+([ADR 0301](ADR/0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md)).
+
 ## A page that closes inside the Undo window (#557)
 
 A confirmed delete waits out its Undo window on the page, and the device
@@ -1591,6 +1602,14 @@ the failure happens
   hidden input while Browse held focus, and read focus land on *Add more
   files*; the in-app browser opens no file chooser, so the picker itself
   was not open.
+  A pointer resting where a phone-width header's button comes back is in
+  no run either. `header.component.spec.ts` answers `hoveredButton()`
+  itself and stands in for `matchMedia`. Journey 240 could not stage it:
+  under 768px the in-app browser emulates a touch phone, `(hover: hover)`
+  false, and Material registers no `mouseenter` on a touch platform, so
+  the journey read only a dispatched `mouseenter` opening the tooltip at
+  1024. It wants a real desktop window under 600px
+  ([ADR 0303](ADR/0303-a-resting-pointer-gets-its-tooltip-a-wide-figure-keeps-its-button-and-the-scroll-padding-stays.md)).
 - **A key the operating system sends.** Every key in the suites is a
   dispatched `KeyboardEvent`: Ctrl+K, Ctrl+Z, `n`, `?` and Escape, which
   carries its `keyCode`, 27, for the overlay that reads it. A real press on
@@ -1703,7 +1722,7 @@ close:
 | A notification booked on a device: the re-booked reminder, the recap nudge | the real sweep over stored rules with the plugin a spy; the pending request, the banner and its tap on the native build on the simulator; the re-booked words in a new language on a device in no run (#560) | `reminder.service.smoke.spec.ts`, [e2e.md](e2e.md) D4, above |
 | Forced colours | a local lane over the buttons, the sidebar's links, a narrow toggle row and the four state cues, which CI does not run | `npm run test:forced-colors`, above |
 | What a screen reader speaks | nothing listens: names and descriptions are computed, announcements read off `LiveAnnouncer`; the simulator has no VoiceOver | above |
-| A real pointer: a hover fill, `:focus-visible` after a mouse press, focus while the file picker is open | `:hover` rules read from the stylesheet and measured; the focus hand-offs with dispatched presses; the upload area's hover under the in-app browser's pointer in a driven journey; the step header after a mouse press, and an open file picker, in no run | `painted-contrast.ts`, `import-wizard.component.spec.ts`, `file-dropzone.component.spec.ts`, [e2e.md](e2e.md) journey 126, above |
+| A real pointer: a hover fill, `:focus-visible` after a mouse press, focus while the file picker is open | `:hover` rules read from the stylesheet and measured; the focus hand-offs with dispatched presses; the upload area's hover under the in-app browser's pointer in a driven journey; the step header after a mouse press, an open file picker, and a pointer resting where the phone header's button returns, in no run | `painted-contrast.ts`, `import-wizard.component.spec.ts`, `file-dropzone.component.spec.ts`, `header.component.spec.ts`, [e2e.md](e2e.md) journeys 126 and 240, above |
 | A key the operating system sends | dispatched `KeyboardEvent`s, a held key's repeat among them; the keys the in-app browser can send, Cmd+Z and `n` among them, in driven journeys; a held key and an input method's composition in no run | [e2e.md](e2e.md) journeys 127, 129 and 131, above |
 | Work with nothing for the emulator to read: the painted-contrast helpers, the test-main gate, the date specs' console, the opacity lexer, the date run's wrapper, Tailwind's record, the comment rule | the specs and node gates that hold each; for the comment strips, the smoke run's 950 passing as before | `painted-contrast.ts`, `npm run test-main:check`, `npm run opacity:check`, `npm run test:dates`, `npm run stylesheet:check`, `npm run comments:check`, above |
 

@@ -567,6 +567,125 @@ describe('AiSettingsPageComponent', () => {
       expect(notifications.info).toHaveBeenCalledOnceWith('aiPage.queueSent');
     });
 
+    describe("a held button, described by the card's own lines", () => {
+      interface Standing {
+        waiting?: number;
+        reading?: number;
+        failed?: number;
+        closed?: boolean;
+        syncing?: boolean;
+        offline?: boolean;
+      }
+
+      /** A fresh page over a queue standing so, `pendingCount` being waiting and failed. */
+      function renderStanding(standing: Standing): ComponentFixture<AiSettingsPageComponent> {
+        const { waiting = 0, reading = 0, failed = 0, closed = false, syncing = false, offline = false } = standing;
+        offlineQueueServiceMock.pendingCount.and.returnValue(waiting + failed);
+        offlineQueueServiceMock.waitingCount.and.returnValue(waiting);
+        offlineQueueServiceMock.readingCount.and.returnValue(reading);
+        offlineQueueServiceMock.failedCount.and.returnValue(failed);
+        offlineQueueServiceMock.closedForUpgrade.and.returnValue(closed);
+        offlineQueueServiceMock.isSyncing.and.returnValue(syncing);
+        pwaServiceMock.isOnline.and.returnValue(!offline);
+        const localFixture = TestBed.createComponent(AiSettingsPageComponent);
+        localFixture.detectChanges();
+        return localFixture;
+      }
+
+      /**
+       * The words of each element the button names as its description, in the
+       * order named, or null when it names none. An id the page does not hold
+       * fails the case. Each is looked for inside its own page: the test bed
+       * takes an earlier fixture's root off the document as it mounts the next.
+       */
+      function describedBy(page: ComponentFixture<AiSettingsPageComponent>, button: HTMLButtonElement): string[] | null {
+        const ids = button.getAttribute('aria-describedby');
+        if (ids === null) return null;
+        return ids.split(' ').map(id => {
+          const lines = (page.nativeElement as HTMLElement).querySelectorAll(`[id="${id}"]`);
+          expect(lines.length).withContext(`elements with the id ${id}`).toBe(1);
+          return lines[0]?.textContent?.trim() ?? '';
+        });
+      }
+
+      const COUNT = (figure: number): string[] => [String(figure), 'aiPage.pendingItems'];
+      const READING = 'aiPage.queueBeingRead';
+      const FAILED = 'aiPage.queueNotImported';
+      const CLOSED = 'aiPage.queueClosedReload';
+      const OFFLINE = 'aiPage.offlineWarning';
+
+      const HOLDS: readonly { when: string; standing: Standing; sync: string[] | null; clear: string[] | null }[] = [
+        { when: 'nothing is queued', standing: {}, sync: COUNT(0), clear: COUNT(0) },
+        { when: 'receipts wait and the device is online', standing: { waiting: 3 }, sync: null, clear: null },
+        {
+          when: 'receipts wait and the device is offline',
+          standing: { waiting: 3, offline: true },
+          sync: [...COUNT(3), OFFLINE],
+          clear: null,
+        },
+        {
+          when: 'the queue closed for an upgrade',
+          standing: { waiting: 3, closed: true },
+          sync: [...COUNT(3), CLOSED],
+          clear: [...COUNT(3), CLOSED],
+        },
+        {
+          when: 'a sync is running',
+          standing: { waiting: 1, reading: 2, syncing: true },
+          sync: [...COUNT(1), READING],
+          clear: null,
+        },
+        {
+          when: 'its own sync is running beside a receipt that could not be imported, which is not what holds it',
+          standing: { waiting: 1, reading: 2, failed: 1, syncing: true },
+          sync: [...COUNT(1), READING],
+          clear: null,
+        },
+        {
+          when: 'nothing waits while receipts are being read',
+          standing: { reading: 2 },
+          sync: [...COUNT(0), READING],
+          clear: null,
+        },
+        {
+          when: 'every line is drawn, offline, on a closed queue',
+          standing: { waiting: 3, reading: 2, failed: 1, closed: true, offline: true },
+          sync: [...COUNT(3), READING, FAILED, CLOSED, OFFLINE],
+          clear: [...COUNT(3), READING, FAILED, CLOSED],
+        },
+        {
+          when: 'only receipts that could not be imported are left',
+          standing: { failed: 1 },
+          sync: null,
+          clear: null,
+        },
+      ];
+
+      for (const { when, standing, sync, clear } of HOLDS) {
+        it(`names ${sync ? 'the lines drawn' : 'nothing'} for Sync Now and ${clear ? 'the lines drawn' : 'nothing'} for Clear Queue when ${when}`, () => {
+          const localFixture = renderStanding(standing);
+          const syncButton = findSyncButton(localFixture);
+          const clearButton = findClearButton(localFixture);
+
+          expect(syncButton.getAttribute('aria-disabled') === 'true').withContext('Sync Now, held').toBe(sync !== null);
+          expect(clearButton.getAttribute('aria-disabled') === 'true').withContext('Clear Queue, held').toBe(clear !== null);
+          expect(describedBy(localFixture, syncButton)).withContext("Sync Now's description").toEqual(sync);
+          expect(describedBy(localFixture, clearButton)).withContext("Clear Queue's description").toEqual(clear);
+        });
+      }
+
+      it('gives two pages on one document ids of their own', () => {
+        const first = renderStanding({});
+        const second = renderStanding({});
+
+        const ids = [first, second].map(page => findSyncButton(page).getAttribute('aria-describedby'));
+
+        expect(ids[0]).not.toBe(ids[1]);
+        expect(describedBy(first, findSyncButton(first))).toEqual(COUNT(0));
+        expect(describedBy(second, findSyncButton(second))).toEqual(COUNT(0));
+      });
+    });
+
     describe('as the Auto-sync switch is turned', () => {
       /** A page whose switch stands off, over a queue that holds `pendingCount` items. */
       function renderSwitchedOff(pendingCount: number, closedForUpgrade = false): ComponentFixture<AiSettingsPageComponent> {

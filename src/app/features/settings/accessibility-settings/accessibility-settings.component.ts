@@ -14,7 +14,6 @@ import {
   FONT_SCALES,
   UNDO_WINDOW_SECONDS,
   effectiveUndoWindowMs,
-  reducedMotionRequested,
   undoWindowLabel,
 } from '../../../models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
@@ -28,12 +27,13 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
  *
  * Font scale and high contrast are read straight off the service's signals,
  * so this control can never disagree with what is actually applied to the
- * document root. Reduced motion is different: AccessibilityService exposes
- * the *resolved* value (stored preference OR the OS's own
- * prefers-reduced-motion), but toggling the OS half is not this control's
- * job, so its display state reads the stored override directly off the
- * account. The single-key shortcuts' switch reads KeyboardShortcutService's
- * own signal, as high contrast reads its service's, so it shows what the
+ * document root. Reduced motion reads the service too, but its own half:
+ * AccessibilityService resolves the account's preference OR the OS's
+ * prefers-reduced-motion, and toggling the OS half is not this control's
+ * job, so the switch shows `reducedMotionPreference`. Read off the account
+ * instead, it would keep a pick the account refused after the service had
+ * gone back to the stored value. The single-key shortcuts' switch reads
+ * KeyboardShortcutService's own signal, as high contrast reads its service's, so it shows what the
  * keys do on this device. The time to undo a delete is read off the account,
  * resolved as the service that acts on it resolves it.
  */
@@ -58,9 +58,7 @@ export class AccessibilitySettingsComponent {
   readonly fontScale = this.accessibility.fontScale;
   readonly highContrast = this.accessibility.highContrast;
 
-  readonly reducedMotion = computed(() =>
-    reducedMotionRequested(this.authService.currentUser()?.preferences)
-  );
+  readonly reducedMotion = this.accessibility.reducedMotionPreference;
 
   /** Whether n and ? act on this device, as KeyboardShortcutService holds it: what the account holds, or what this switch chose since. */
   readonly characterShortcuts = this.keyboardShortcuts.characterShortcuts;

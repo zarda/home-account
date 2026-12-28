@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 235.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 240.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -132,7 +132,9 @@ past the rules and removed, a PIN set and removed, the lock, the
 single-key shortcuts, the weekly recap, the theme, the language and the
 text size switched and put back, one row deleted and undone, a made-up
 Gemini key saved and removed, and the origin's Firestore database
-deleted in the browser.
+deleted in the browser; and, for journeys 236 to 240, the welcome
+skipped once, Alex's date format and base currency changed and put
+back, and one receipt queued and cleared.
 None of them
 calls a function but journey 130, whose second half starts the functions
 emulator for the two receipt triggers it drives; and only 82, 89, 101, 103,
@@ -810,7 +812,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 235 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 240 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -925,7 +927,12 @@ switches the theme and puts it back. Journey 231 deletes the origin's
 Firestore database in the browser. Journey 233 switches the weekly recap
 on and off again. Journey 235 deletes one row and undoes it, and saves a
 made-up Gemini key and removes it. Journeys 229, 232 and 234 write
-nothing.
+nothing. Journey 237 changes the date format and puts it back; every
+other save in it is refused before any request. Journey 238 queues one
+receipt and clears it, and signs Alex out and in again. Journey 239
+changes the base currency to the yen and puts it back. Journeys 236 and
+240 write nothing. The run of journeys 236 to 240 skipped the welcome
+once.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -1727,6 +1734,33 @@ receipt preview's words and arc lost on its veil, under
 [journey 230](#230-a-busy-control-says-its-words-once). The second reading,
 on the tree at `e4d04980` with the three fixes in it, is the one each
 journey records.
+
+Journeys 236 to 240 run in the same kind of session, on both seeds with
+the audit seed's flag, as Alex alone, and call no function. They read
+[ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)
+to
+[ADR 0303](ADR/0303-a-resting-pointer-gets-its-tooltip-a-wide-figure-keeps-its-button-and-the-scroll-padding-stays.md):
+focus while a *Retry*'s read is out on every page but the dashboard
+(236), the three settings controls after a refused save and one that
+lands (237), a held queue button's description and a receipt whose owner
+signs out during its read (238), a chart's tooltip against its table in
+two currencies (239), and the phone header's padding and tooltips with
+the recurring row's wide figures (240). Every refused and held read,
+refused save and held answer in them is a stand-in in the page, named in
+its journey; journey 240's wide figures are text swapped in the DOM.
+They were read once on 2026-12-28, on the tree at `ee31da47`, with the
+window reported off screen for the whole of it
+([In a hidden pane](#in-a-hidden-pane)); the reading in view is owed. No
+defect was met that needed a change to the app, so there was no second
+reading. Two scrolls after a landing were seen and left, both older than
+these journeys, under
+[journey 236](#236-retry-keeps-focus-on-every-page). Under 768px the
+pane emulates a touch phone, so a pointer resting on a header button
+while the header returns was not staged, under
+[journey 240](#240-the-phone-headers-pointer-and-padding-and-the-recurring-row).
+The teardown cleared the origin from a static file of the same origin,
+five databases deleted and none blocked, stopped the server on 4300 and
+the emulators, and deleted the sessions file.
 
 Journey 203 rests on the seed's invite to *Trip fund* for its step 8 and
 spends it, so a second run of that step follows a second run of the
@@ -2982,7 +3016,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 235 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 240 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -3114,7 +3148,7 @@ trigger on an empty mail host (check 2).
    emulator tokens. [The harness README](ui-audit/tools/README.md) lists
    what it seeds.
 
-   For journeys 125 to 132, 158 to 186 and 197 to 235, and for D3, the audit's seed
+   For journeys 125 to 132, 158 to 186 and 197 to 240, and for D3, the audit's seed
    follows, with the same file:
 
    ```bash
@@ -3130,7 +3164,7 @@ trigger on an empty mail host (check 2).
    `robin`. Its two feedback entries are what the feedback trigger runs on
    wherever the functions emulator runs (check 2).
 
-   For journeys 166 to 186, 197 to 220 and 227 to 235 the audit's seed takes
+   For journeys 166 to 186, 197 to 220 and 227 to 240 the audit's seed takes
    one flag after the file:
 
    ```bash
@@ -3962,6 +3996,11 @@ here. Both are gitignored.
 | 233 | Three landings (emulators; the reads, the held recap, the photos and the dispatched clicks diagnostic-grade) | The comparison's *Retry* landing on the table its column makes scroll; a recap link taking focus only from where it found it; the camera dialog's remove by key and by a press that held no focus | in-pane only |
 | 234 | The totals and the list's edges (emulators; the reads and the count diagnostic-grade) | The totals as a named group that holds focus through a calculation, landed and failed; an edge's *Retry* leaving focus on the row beside it; the list's own *Retry* described by its error | in-pane only |
 | 235 | Three small holds (emulators; the refused read, the router's moves and the held key writes diagnostic-grade) | A failed *View* in its own words, heard under a waiting *Undo*; Settings following `?panel=` through Back and Forward, with focus; one key's saved notice said once over three writes | in-pane only |
+| 236 | Retry keeps focus on every page (emulators; every refused and held read diagnostic-grade) | Focus on the page's heading, or the panel's header for the category manager, while each retried read is out on eleven surfaces, then on its landing; a second failure back on *Retry*; focus the reader moved left alone | in-pane only |
+| 237 | Settings controls after a refused save (emulators; the refused saves diagnostic-grade) | *Theme*, *Language* and *Reduce motion* showing the pick after three refused saves, with the page; the three back with the page once a save lands | in-pane only |
+| 238 | A held queue button's reason, and a receipt whose owner left (emulators; the queued receipt, the events, the held read and the sign-out diagnostic-grade) | *Sync Now* and *Clear Queue* held and described by the card's lines with nothing waiting, offline and during a read; a receipt left pending, with no notice and nothing written, when its owner signs out during the read | in-pane only |
+| 239 | A tooltip's figure and its table's (emulators; the active points diagnostic-grade) | Spending Analysis's and Forecast's own tooltips beside their tables' cells, in dollars and in yen; an empty line for an empty cell | in-pane only |
+| 240 | The phone header's pointer and padding, and the recurring row (emulators; the swapped figures, the text size and the pointer events diagnostic-grade) | A recurring row's button kept on its figure's line at 375 and 320 and at text size 1.3; the scroll padding at 64px with the phone header away; no tooltip on a touch screen, and one opened and closed where a pointer can hover | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -27062,6 +27101,367 @@ and a Back that opens a *Categories* closed by hand, over a session that is
 a double. The *Undo* pressed after a failed *View* beside a real router, the
 browser's own Back over the signed-in page, and a key typed and left by real
 keys are the journey's.
+
+### 236. Retry keeps focus on every page
+
+**Emulators**, as Alex in English at 1024 by 768, on eleven surfaces; every
+refused and held read is **diagnostic-grade**
+([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md),
+[page-states.md](page-states.md), [accessibility.md](accessibility.md),
+[household.md](household.md), #708). A press of *Retry* on the dashboard
+kept a place in the page while the read was out
+([journey 229](#229-focus-while-a-dashboard-retrys-read-is-out)); on every
+other page focus fell to the body until the read landed. Now focus stands on
+the page's heading, or on the panel's header for the category manager, and
+then goes on to where it always went. The stand-in is the tap of
+[journey 181](#181-the-dashboards-cards) on
+`FirestoreService.subscribeToCollection`, put in the same way: on a full
+load of `/about`, each page then opened by the header's router. For the
+transaction list, whose first page is no listener, a like stand-in on
+`FirestoreService.getPage` refuses and then holds. On each surface the read
+is refused on arrival and the rule then switched to hold; *Retry* is focused
+from the console and pressed with a real Enter; then the read is released.
+Each surface is read twice: with the read out, where focus stands and
+whether it matches `:focus-visible`; and after the release, where focus is.
+
+| Step | Surface | Address, and the rule | The failed state | Focus while the read is out | Focus after it lands |
+|---|---|---|---|---|---|
+| 1 | Budgets | `/budgets`, `/budgets$` | *Couldn't load budgets* | `h1` *Budgets* | *More actions for Board games* |
+| 2 | Goals | `/budgets?tab=goals`, `/goals$` | *Couldn't load goals* | `h1` *Budgets* | *Edit Concert tickets* |
+| 3 | Recurring | `/budgets?tab=recurring`, `/recurring$` | *Couldn't load recurring transactions* | `h1` *Budgets* | *More actions for Netflix* |
+| 4 | Import history | `/import/history`, `/imports$` | *Couldn't load import history* | `h1` *Import History* | the first record's delete button |
+| 5 | Search history | `/search-history`, `/searchAnswers$` | *Couldn't load saved answers* | `h1` *Smart Search history* | the first saved answer's button |
+| 6 | The category manager | `/settings?panel=categories`, `/categories$` | *Couldn't load categories* | the panel's header, *Categories* | *More actions for Food & Drinks* |
+| 7 | Reports, the period | `/reports`, every `/transactions$` read | *Couldn't load report data* | `h1` *Reports* | the chart's *Show as table* |
+| 8 | Monthly Comparison | Reports' *Monthly Comparison* tab, journey 181's `lastYear` rule | *Couldn't load last year's figures to compare with* | `h2#monthly-details-title`, *Monthly Details* | the tab label *Monthly Comparison* |
+| 9 | Forecast | Reports' *Forecast* tab, `/recurring$` | *Couldn't load the forecast* | `h1` *Reports* | the horizon toggle *30 days* |
+| 10 | Household | `/household`, the memberships read `users/<uid>/households` | *Your households couldn't be loaded.* | `h1` *Household* | `h2#household-overview-title`, *Income and spending* |
+| 11 | The transaction list | `/transactions`, the `getPage` stand-in | *Couldn't load transactions*, its button *Retry loading transactions* | `h1` *Transactions* | the first row's *More actions for …* |
+
+1. **Steps 1 to 11 of the table**, each the same way. **Pass:** the failed
+   state reads as its row says, with *Retry*; with the read held after a
+   real Enter, focus is on the element of the fifth column and matches
+   `:focus-visible`; released, the surface draws and focus is on the element
+   of the sixth.
+2. **The outline**, on Budgets' heading with the read held. **Pass:** the
+   computed outline is solid, 2px, `rgb(63, 81, 181)`.
+3. **The category manager's panel.** **Pass:** with the read held the panel
+   is still open, focus is on its `mat-expansion-panel-header`, and the page
+   stands where it stood before the press.
+4. **Monthly Comparison's heading.** **Pass:** *Monthly Details*' `h2`
+   carries `tabindex="-1"` and holds focus while the read is out.
+5. **A second failure, on Budgets.** Enter on *Retry*, held, then fail the
+   read. **Pass:** *Couldn't load budgets* again, and focus on *Retry*,
+   `:focus-visible`.
+6. **Focus the reader moved, on Budgets.** Enter on *Retry* again, held,
+   then a real Tab; release. **Pass:** the Tab reaches the tab label
+   *Budgets* from the `h1`; six budgets are drawn and focus is still on the
+   tab label, not on a budget's menu button.
+
+The run of 2026-12-28, on the tree at `ee31da47`, read the six steps as
+written, the eleven surfaces one after another, in the desktop browser pane
+against the auth, firestore and storage emulators, the app served on port
+4300 from this checkout with the working directory checked for the server
+and for the emulators, the bundle naming only `demo-home-account`, on both
+seeds with the audit seed's flag. The window was reported off screen and
+the frame probe gave 1 frame in 400 ms at the start, so nothing was read in
+view ([In a hidden pane](#in-a-hidden-pane)):
+what is read is the DOM, where focus stands (`document.activeElement` and
+`:focus-visible`), and the outline as computed. One reading was made, and no
+application code changed after it. Every refused and held read is a
+stand-in. Real keys: the Enter on each *Retry*, focused from the console,
+and step 6's Tab. The two tabs of Reports were opened by a scripted click.
+On Import history the landing was the first record's *Delete IMG_2041.jpg …
+from import history*.
+
+Three readings of where the page stood. On the category manager the page
+was 12px down before the press and 12px down with the read held. On
+Reports' period the landing on *Show as table* took the page 474px down,
+the landing's own scroll, as it was before this change. On Monthly
+Comparison the page was 590px down before the press and 498px with the read
+out, the page being shorter; the landing on the tab label then took it to
+its top, 0px. That is the landing of
+[ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md) for a table that
+does not scroll, and the jump to the top was there before this change. No
+defect was met that this change made or mended; the two scrolls are listed
+among
+[ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)'s
+known gaps and in the follow-up list.
+
+Not read: any surface at 375 wide, or on a screen shorter than its page; the
+dark theme; Japanese and Traditional Chinese; the outline as painted; a
+horizon change on Forecast; the household's switcher under a swap; and a
+retried read that another read replaces before it answers.
+
+**What stays in the specs, and why.** `failed-reads.spec.ts` holds, through
+`holdsFocusOnItsHeading`, five cases for each *Retry* of these surfaces,
+over its real service: the heading while the read is out and the landing
+after it, a second failure, focus the reader moved, a press that held no
+focus, and the heading focused without a scroll; and Forecast's horizon
+change.
+`household.component.spec.ts`, under *while a retry is out*, holds the
+household's own, with the switcher kept on a change of household;
+`transaction-list.component.spec.ts`, under *drawn in a page, under the
+page's heading*, the list's, with the edge rows that keep their row; and
+`focus-when-rendered.spec.ts` the element for a target and `pageHeadingOf`.
+On the emulators `failed-reads.smoke.spec.ts` holds three of the eleven,
+Budgets, the household and the transaction list, each held and then answered
+by the emulator. The nested surfaces inside the pages the app mounts them
+in, Goals and Recurring under Budgets, Forecast under Reports and the
+category manager in its Settings panel, each retried by a real key over the
+seed's rows, are the journey's.
+
+### 237. Settings controls after a refused save
+
+**Emulators**, as Alex in English on `/settings?panel=preferences` at 1024
+by 768; the refused saves are **diagnostic-grade**
+([ADR 0300](ADR/0300-a-settings-control-shows-the-look-the-page-has.md),
+[accessibility.md](accessibility.md), [i18n.md](i18n.md), #708). A pick of
+*Theme*, *Language* or *Reduce motion* whose save is refused stays on this
+device, and the next save that lands puts the account's look back
+([journey 228](#228-a-failed-save-names-its-setting)). The page went back
+and the three controls went on showing the pick. Now each shows what the
+page shows. The stand-in is on `AuthService.writeUserFields`, the seam every
+profile write goes through: while a flag is set it rejects with
+`permission-denied` before any request. The account's look as the journey
+begins is light, English, motion not reduced.
+
+1. **Theme, refused.** With saves refused, press a real Space on *Dark*.
+   **Pass:** the page carries `dark-theme`, the toggle shows *Dark*, and the
+   notice reads *Couldn't save “Theme” to your account.*
+2. **Language, refused.** Press a real Down on the *Language* select.
+   **Pass:** the page is in Traditional Chinese, `lang="zh-Hant"` and the
+   heading 設定; the select shows 繁體中文; the notice reads
+   無法將「語言」儲存到帳戶。
+3. **Reduce motion, refused.** Press a real Space on the switch. **Pass:**
+   the root carries `reduced-motion`, the switch reads
+   `aria-checked="true"`, and the notice reads
+   無法將「減少動態效果」儲存到帳戶。
+4. **A save that lands.** Allow saves, and press a real Down on *Date
+   Format*, from MM/DD/YYYY to DD/MM/YYYY. **Pass:** the page is back in
+   `light-theme` and English with no `reduced-motion`, and the three
+   controls read *Light*, *English* and `aria-checked="false"`: each control
+   shows what the page shows.
+
+The run of 2026-12-28, on the tree at `ee31da47`, read the four steps as
+written on one full load, with the venue of
+[journey 236](#236-retry-keeps-focus-on-every-page): the window reported off
+screen, so not read in view, and what is read is the DOM, the root's classes
+and `lang`, the controls' values and the notices' words. The three refusals
+are the stand-in's, and no request left for them. Real keys: the two Spaces
+and the two Downs. The date format was put back to MM/DD/YYYY afterwards
+through `authService.updateUserPreferences`.
+
+Not read: a catalog that fails to load; the system's own reduced-motion
+setting; and a refusal that comes back from past the page, which the
+emulator case below has from a client that has shut down.
+
+**What stays in the specs, and why.** `profile-settings.component.spec.ts`
+holds *Theme* and *Language* against their services, the pick refused before
+the page has drawn it and once it has, and the language the page fell back
+to when a catalog did not load; `accessibility-settings.component.spec.ts`
+the switch against the service's own preference, with a system that asks for
+reduced motion; and `accessibility.service.spec.ts` the account's half kept
+apart from the system's. On the emulators
+`profile-settings.component.smoke.spec.ts` sends three picks to a client
+that has shut down, whose refusal is the SDK's own, lands a save and reads
+each control against its service. The three controls beside each other on
+the signed-in page, picked by real keys, with the page's own classes and
+language read at each step, are the journey's.
+
+### 238. A held queue button's reason, and a receipt whose owner left
+
+**Emulators**, as Alex in English on `/ai` at 1024 by 768; the queued
+receipt, the `offline` and `online` events, the provider's answer and the
+sign-out are **diagnostic-grade**
+([ADR 0301](ADR/0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md),
+[receipt-import.md](receipt-import.md), [accessibility.md](accessibility.md),
+[page-states.md](page-states.md), #708). A held *Sync Now* or *Clear Queue*
+said only that it was unavailable, and a read that outlasted its owner's
+session wrote into whichever account was signed in by then. Now each held
+button is described by the lines of the queue card that are drawn, and the
+drain asks whose receipt it was before it writes. One receipt is queued
+through the page's `offlineQueue.queueImage`, a 40px PNG made in the page,
+as in [journey 214](#214-auto-sync-off). For steps 4 and 5
+`AIStrategyService.cloudProvidersReady` answers `true` and `processReceipt`
+is held until the run answers it. For each button the journey reads
+`aria-disabled` and the text of every element its `aria-describedby` names.
+
+1. **Nothing waiting.** **Pass:** *Sync Now* and *Clear Queue* both read
+   `aria-disabled="true"`, both are still in the tab order, and each is
+   described by *0* and *pending items*.
+2. **One receipt queued.** **Pass:** both can be pressed, and neither
+   carries `aria-describedby`.
+3. **Offline**, an `offline` event dispatched by hand. **Pass:** *Sync Now*
+   is held, described by *1*, *pending items* and *You are offline. Images
+   will be queued for processing when back online.*; *Clear Queue* can be
+   pressed and has no description.
+4. **Back online**, an `online` event dispatched by hand, the read held.
+   **Pass:** the drain begins by itself; *Sync Now* is held, described by
+   *0*, *pending items* and *1 being read*; *Clear Queue* can be pressed;
+   the entry reads `processing` with `retryCount` 0 in the queue's database.
+5. **The owner leaves during the read.** With the read still held, sign the
+   account out through the page's `authService.signOut()`, then answer the
+   read with one row. **Pass:** the entry reads `pending` with `retryCount`
+   0, no notice of any kind is raised, and nothing is written.
+
+The run of 2026-12-28, on the tree at `ee31da47`, read the five steps as
+written, with the venue of
+[journey 236](#236-retry-keeps-focus-on-every-page): the window reported off
+screen, so not read in view, and what is read is the DOM, each id resolved
+to its element, and the queue's own database. Every id a button named
+existed in every state. The one real key was an Enter on a held *Sync
+Now*, which did nothing, as it should; the rest is state. No request left for a vendor. After step 5
+Alex was signed in again from the session record and the entry cleared with
+`clearAll`.
+
+Not read: the card's *not imported* line and its *closed* line; a second
+account signing in during the read; the owner leaving between two rows; and
+how a screen reader speaks the description.
+
+**What stays in the specs, and why.** `ai-settings-page.component.spec.ts`,
+under *a held button, described by the card's own lines*, holds the two
+buttons over nine standings of the queue, the *not imported* and *closed*
+lines among them, and two pages on one document with ids of their own.
+`offline-queue-processor.service.spec.ts`, under *account ownership*, holds
+the owner asked again after the read, before each row, before the photo,
+before the completed mark and before the notice, for an owner signed out and
+for another account signed in. On the emulators
+`offline-queue-processor.service.smoke.spec.ts`, under *a second account
+signing in while a receipt is being read*, holds that no row and no photo is
+written under the account that signed in on the Auth emulator, that no
+notice is raised and that the receipt stays pending for its owner. The card
+as the app draws it over a real queue, through a real reconnect's drain and
+a sign-out of the page's own session, is the journey's.
+
+### 239. A tooltip's figure and its table's
+
+**Emulators**, as Alex in English on `/reports` at 1024 by 768; the active
+points are set from the console, so the tooltips are **diagnostic-grade**
+([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md),
+[forecast.md](forecast.md), [locale-formatting.md](locale-formatting.md),
+#673). Forecast's and Spending Analysis's charts each stand over a table of
+the same points, and a point's tooltip and its cell printed two different
+figures. Now both are one call. The tooltip is the chart's own: on the chart
+instance `setActiveElements` is called for the last two points that hold a
+figure, and the tooltip's body lines are read beside the component's table
+rows. The seed's hostile rows make the large figures.
+
+1. **Spending Analysis, in dollars**, for Dec 30 and Dec 31. **Pass:** the
+   tooltip reads *Income: $6,777,218.50* and *Total Expenses: $850,456.60*,
+   and the table's cells hold the same two figures.
+2. **Forecast, in dollars**, for Jan 26 and Jan 27, 2027. **Pass:**
+   *Projected change: $4,549.01*, and the cell *$4,549.01*. *Actuals to
+   date* holds no figure there: its cell is empty and its tooltip line is
+   empty.
+3. **Spending Analysis, in yen.** Set the base currency to JPY and load the
+   page again. **Pass:** *Income: ¥988,755,379* and *Total Expenses:
+   ¥124,130,394*, with no decimals, and the cells the same.
+4. **Forecast, in yen.** **Pass:** *Projected change: ¥736,577*, and the
+   cell the same.
+
+The run of 2026-12-28, on the tree at `ee31da47`, read the four steps as
+written, with the venue of
+[journey 236](#236-retry-keeps-focus-on-every-page): the window reported off
+screen, so not read in view, and what is read is the tooltip's lines as the
+chart holds them and the table's rows. No key was pressed. The base currency
+was set to JPY through `authService.updateUserPreferences`, and put back to
+USD the same way.
+
+Not read: the tooltip as painted under a pointer; the rate line; Japanese
+and Traditional Chinese; and a currency `Intl` refuses.
+
+**What stays in the specs, and why.** `forecast.component.spec.ts`, under
+*its tooltip, against the table's cell for the same point*, and
+`spending-analysis.component.spec.ts` hold each label callback beside the
+table's cell in USD and JPY, the point with no value and the savings-rate
+line; `currency.service.spec.ts` the number format built once for a language
+and a currency, and the fallback for a code `Intl` refuses. On the emulators
+`chart-figures.smoke.spec.ts` reads the chart's own tooltip against the
+table on both charts for a yen account. The two charts over the seed's rows,
+hostile figures among them, in two currencies on one signed-in page, are the
+journey's.
+
+### 240. The phone header's pointer and padding, and the recurring row
+
+**Emulators**, as Alex in English, on `/reports` at 375 and 320 wide and on
+`/transactions` at 560 by 700 and at 1024 by 768; the swapped figures, the
+text size and the dispatched pointer events are **diagnostic-grade**
+([ADR 0303](ADR/0303-a-resting-pointer-gets-its-tooltip-a-wide-figure-keeps-its-button-and-the-scroll-padding-stays.md),
+[ADR 0240](ADR/0240-a-recurring-rows-text-opens-its-payments.md),
+[layout.md](layout.md), [insights.md](insights.md),
+[ui-overflow.md](ui-overflow.md), #671). Three lines of #671: a pointer
+resting where a header button arrives as the phone header returns now gets
+its tooltip; the page's scroll padding stays at the header's height while
+the header is away; and whether a wide figure in a recurring row still
+sends *Track as recurring* to a line of its own was to be read at 320px
+before any rule changed. The row is the detected *Streaming subscription*,
+*$12.99 per month*, with *Track as recurring*, on the Patterns tab; its
+figure's text is swapped in the DOM for each reading. The text size is set
+on `--app-font-scale`.
+
+1. **The row at 375 wide**, 247px of row. Swap in *$1,234,567.89*,
+   *$12,345,678.90* and *$123,456,789,012.00*, which are 96, 107 and 145px
+   wide. **Pass:** the button stays on the figure's line each time, two
+   lines in all, the row 88px high.
+2. **The row at 320 wide**, 192px of row. Swap in *$1,234,567.89*,
+   *$12,345,678.90* and *$123,456,789.00*, which are 88, 98 and 106px.
+   **Pass:** the button stays on the figure's line, under a text that takes
+   two lines, the row 108px high.
+3. **The same at text size 1.3**, the root 20.8px. Figures of 69, 115 and
+   127px. **Pass:** the button stays on the figure's line, the row 137px
+   high.
+4. **The padding with the header away**, at 560 by 700 on `/transactions`.
+   Scroll 600px down. **Pass:** the header carries `scrolled-away` and
+   `isVisible` is false, and `.main-container`'s `scroll-padding-top` is
+   64px, the same as with the header present.
+5. **The header back, on a touch screen.** Scroll back up. **Pass:** the
+   header is at rest and no tooltip is open.
+6. **A pointer on a button, where a pointer can hover**, at 1024 with no
+   emulation. Dispatch a `mouseenter` on *Smart Search*, then a
+   `mouseleave`. **Pass:** its tooltip, *Smart Search*, opens and then
+   closes.
+
+The run of 2026-12-28, on the tree at `ee31da47`, read the six steps as
+written, with the venue of
+[journey 236](#236-retry-keeps-focus-on-every-page): the window reported off
+screen, so not read in view, and what is read is the DOM, each box's width
+and height, the computed padding and the header's own signals. No key was
+pressed.
+
+**The row was left as it is.** No third line was met at either width or at
+the larger text. By the widths read, a figure past about 140px would make
+one at 320, the 192px row less the button's 40px and its 12px gap, and that
+is a figure of twelve digits and more in this face. So no rule changed and
+no case was added;
+[ADR 0240](ADR/0240-a-recurring-rows-text-opens-its-payments.md)'s gap
+stays open for such a figure, and for a row narrower than the 192px this
+window gave.
+
+**The resting pointer could not be staged under 768px.** There the pane
+emulates a touch phone: `(hover: hover)` is false, there are five touch
+points and the user agent is Android's. Nothing rests under `(hover:
+none)`, which is step 5. With `matchMedia` and `hoveredButton` answered by
+hand at that width no tooltip opened either: Material registers no
+`mouseenter` on a touch platform, which the emulation is. Step 6 is the
+path the header takes at rest, read where `(hover: hover)` is true.
+
+Not read: a real pointer resting on a control while the header returns, in
+a desktop window under 600px, which wants a real narrow desktop window; a
+figure wide enough to make a third line; and the row in Japanese and
+Traditional Chinese.
+
+**What stays in the specs, and why.** `header.component.spec.ts`, under *and
+of the control a pointer rests on, the header brought back by an upward
+scroll*, holds the resting pointer through `hoveredButton` and a stand-in
+for `matchMedia`: the tooltip of each of the three buttons, its closing as
+the pointer leaves, keyboard focus coming first, and nothing on a device
+whose pointer cannot hover. `main-layout.component.spec.ts` holds the scroll
+padding at the header's height with the header's `scrolled-away` class set.
+`recurring-list.component.spec.ts` holds the row through its own template,
+unchanged. No emulator case was added for these three lines. The row
+at two window widths with figures of nine to fourteen digits, and the padding
+read on a page really scrolled, are the journey's.
 
 ## Device journeys
 

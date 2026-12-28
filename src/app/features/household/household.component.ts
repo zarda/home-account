@@ -67,6 +67,14 @@ const SWAP_LANDINGS: Partial<Record<HouseholdView, string>> = {
   unavailable: '.household-unavailable .load-failed-landing'
 };
 
+/**
+ * The heading focus stands on while the connection a Retry reopened is out.
+ * The wait itself is no landing of a swap: an entry for it in SWAP_LANDINGS
+ * would end the swap there, and take focus from the switcher on a change of
+ * household, whose wait is the same view.
+ */
+const PAGE_HEADING = 'h1.page-title';
+
 /** The status a view answers to in a swap: the setup is `none`. */
 const VIEW_STATUS: Record<HouseholdView, HouseholdStatus> = {
   setup: 'none',
@@ -369,13 +377,30 @@ export class HouseholdComponent implements OnInit {
   /**
    * Listens afresh; the failed listeners gave up and do not come back on
    * their own. The notice holding this button goes with the retry, and focus
-   * goes to whatever replaces it.
+   * stands on the page's heading, without the page scrolling to it, until
+   * land() hands it on to whatever replaces the notice. The hold is asked for
+   * before the reconnect: a connection that answers at once queues both
+   * landings for one render, and they run in the order they were queued.
+   * Focus the reader holds anywhere else stays there. The heading is kept
+   * with the swap this press waits for (heldOn), so only that swap's landing
+   * moves focus on from it.
    */
   retry(): void {
+    const heading = this.focus.host.querySelector<HTMLElement>(PAGE_HEADING);
+    focusWhenRendered(this.focus, PAGE_HEADING, { onlyIfDropped: true, preventScroll: true });
     this.householdService.disconnect();
     this.householdService.connect();
     this.pageFocus.afterSwapTo('member', 'none', 'unavailable');
+    this.heldOn = heading ? { heading, swap: this.pageFocus.awaited() } : null;
   }
+
+  /**
+   * The page's heading a Retry stood focus on, and the swap that press waits
+   * for: null when no Retry is out. A swap armed by anything else, a loss, a
+   * leave, a create, is another swap, and its landing moves no focus from
+   * the heading, where a reader may stand by arrival.
+   */
+  private heldOn: { heading: HTMLElement; swap: HouseholdSwap | null } | null = null;
 
   /**
    * Acts on each address once. A household the account is a live member of
@@ -474,7 +499,9 @@ export class HouseholdComponent implements OnInit {
    *
    * - A switch lands on the household it named, or on the setup, and moves
    *   focus from the switcher as well as from the document.
-   * - An action lands on a view of a status it named. One that took a
+   * - An action lands on a view of a status it named, and moves focus from
+   *   the document; a retry's moves it from the page's heading as well,
+   *   where that retry stood it meanwhile (heldOn). One that took a
    *   household away (a leave, a dissolve, a loss) names the setup, and
    *   lands on another household's member view too when that comes in
    *   instead; but only once focus has gone with the view it was taken in,
@@ -492,9 +519,12 @@ export class HouseholdComponent implements OnInit {
       focusWhenRendered(this.focus, landing, { onlyIfDropped: true, from: swap.origin });
       return;
     }
+    const held = this.heldOn?.swap === swap ? this.heldOn.heading : null;
+    if (this.heldOn?.swap !== swap) this.heldOn = null;
     if (swap.statuses.includes(VIEW_STATUS[view])) {
       this.pageFocus.clear();
-      focusWhenRendered(this.focus, landing, { onlyIfDropped: true });
+      this.heldOn = null;
+      focusWhenRendered(this.focus, landing, { onlyIfDropped: true, from: held });
       return;
     }
     if (view === 'member' && swap.statuses.includes('none') && focusDropped()) {

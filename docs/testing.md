@@ -148,6 +148,27 @@ three signed in at the same time, and each tier has its own shape for that.
   `ledger-share.smoke.spec.ts` needs a third client, a stale second device
   of the owner's, so it keeps one full client (the owner's real service) and
   makes the peer and that device Lite clients.
+- **A session that changes hands: one client of the case's own.**
+  `offline-queue-processor.service.smoke.spec.ts`, under *a second account
+  signing in while a receipt is being read*, signs a second account in on
+  the Auth emulator while a stand-in provider is answering, so the rules
+  would take that account's writes. The case runs on a client of its own,
+  put in place of the suite's for the services it builds, and `afterEach`
+  hands the suite's back and deletes the case's. It holds that no row and
+  no photo is written under the account that signed in, that no notice is
+  raised and that the receipt stays pending for its owner
+  ([ADR 0301](ADR/0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md)).
+- **A refusal from a client that has shut down, beside one that runs.**
+  `profile-settings.component.smoke.spec.ts` stands on
+  `AuthService.writeUserFields`, the seam every profile write goes
+  through: while the case says so, a write is sent to a second client of
+  the case's own that it has terminated, and the SDK's own refusal comes
+  back; otherwise the write is the service's own, on the client that runs.
+  Its one case sends three picks that way, lands a save, and reads *Theme*,
+  *Language* and *Reduce motion* against their services. Both clients are
+  deleted in `afterEach`, and each catalog the page asks for is answered
+  with one of a single entry, since Karma serves none
+  ([ADR 0300](ADR/0300-a-settings-control-shows-the-look-the-page-has.md)).
 - **No household smoke case goes offline with a write queued.** A full client
   that disables its network with a write queued stalls every other client's
   emulator traffic for tens of seconds, and the whole run with it. One case
@@ -954,7 +975,7 @@ exclusion the config holds*).
 | `silenceFirebaseWarnings()` | `silence-firebase-warnings.ts` | AngularFire's injection-context lines, called at module scope by each file that prints them (*The noise floor*, below). |
 | The page guard; `pageSnapshot`, `pageChanges`, `putPageBack`, `settlePage`, `leftBehindFailure`, `seedReporter` | `page-guard.ts`, imported by `src/test-main.ts` alone; `page-state.ts` | Puts the page back before every spec of every run and fails the run a spec left changed, and prints a failing run's seed (*The page guard*, below). No spec imports the guard; `page-state.ts` registers nothing, so `page-state.spec.ts` calls each of its functions on the page as it stands. |
 | `withEveryCardShown(root, pass)` | `features/ai/import/transaction-preview-table/transaction-preview-table.testing.ts`, beside the review card | A pass over the whole review list. The list clips at its `70dvh` cap, about two cards in Karma's frame, and axe takes a clipped card as off screen; this lets the list out to its full height for the pass, checks that every card then sits inside the container, and puts the cap back. It throws when there is no review list under `root`. |
-| `focusWhenRendered(context, selectors, { onlyIfDropped, from })` | `shared/utils/focus-when-rendered.ts`, app code | Focus on the first of `selectors`, one selector or a list of fallbacks, found under the host once the next render has settled. Without options it moves focus wherever focus is by then: the review card, the filter panel's Clear all, keyboard-applied suggestion and save-search box, the dashboard layout settings and the split parts call it so. With `onlyIfDropped` it moves focus only when focus has fallen to the page (`focusDropped`) or was left inside `from`, and leaves it wherever else the reader has put it: the household page, with the switcher as `from` after a switch, and its sections, the plans section with the control an action was taken from as `from`; the receipt viewer and the note translation lens, each with its own host as `from`; the upload area's pick, its file remove when focus was in the area as it was pressed, and its photo move, whose menu returns focus by itself and which fills in only where the render dropped it; and the transaction list after a delete, and after Undo with the notice as `from` when focus is in it. Thirty-nine app files call it, and lint refuses a `.focus()` inside an `afterNextRender` hook anywhere else (`RENDER_HOOK_FOCUS_SELECTOR` in `eslint.config.js`); a focus a hook reaches through a method is not read, as Upcoming Bills' row focus is not. Every caller drops the repeats of Enter and Space held down across the hand-off until a keyup or a fresh keydown of either, so a held Enter presses once. Its guard listens on the window in the capture phase: zone.js runs every capture listener of one event on one target from a single native listener, registered with the first one's options, and the CDK's `InputModalityDetector` registers the document's keydown as passive before any control renders, so a `preventDefault` in a capture listener on the document does nothing. A press whose focus something else carries, as a menu's return does, stands the same guard through `dropRepeatsOfHeldKey(context)`, exported beside it, which the upload area's move calls ([ADR 0261](ADR/0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md)). `focus-when-rendered.spec.ts` holds where focus lands, `onlyIfDropped`, the held key, with and without a hand-off, and the hand-off a destroyed component takes with it. It is the only copy: `household-focus.ts` and the four components that kept their own no longer do ([ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md), [ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)). |
+| `focusWhenRendered(context, target, { onlyIfDropped, from })` | `shared/utils/focus-when-rendered.ts`, app code | Focus on the first of `target`'s selectors, one selector or a list of fallbacks, found under the host once the next render has settled; or on an element given as itself or by a function read at that render, wherever it stands, for a surface whose heading is outside its host (`pageHeadingOf(host)` beside it answers the `h1.page-title` of the page a host is drawn in; [ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)). Without options it moves focus wherever focus is by then: the review card, the filter panel's Clear all, keyboard-applied suggestion and save-search box, the dashboard layout settings and the split parts call it so. With `onlyIfDropped` it moves focus only when focus has fallen to the page (`focusDropped`) or was left inside `from`, and leaves it wherever else the reader has put it: the household page, with the switcher as `from` after a switch, and its sections, the plans section with the control an action was taken from as `from`; the receipt viewer and the note translation lens, each with its own host as `from`; the upload area's pick, its file remove when focus was in the area as it was pressed, and its photo move, whose menu returns focus by itself and which fills in only where the render dropped it; and the transaction list after a delete, and after Undo with the notice as `from` when focus is in it. Thirty-nine app files call it, and lint refuses a `.focus()` inside an `afterNextRender` hook anywhere else (`RENDER_HOOK_FOCUS_SELECTOR` in `eslint.config.js`); a focus a hook reaches through a method is not read, as Upcoming Bills' row focus is not. Every caller drops the repeats of Enter and Space held down across the hand-off until a keyup or a fresh keydown of either, so a held Enter presses once. Its guard listens on the window in the capture phase: zone.js runs every capture listener of one event on one target from a single native listener, registered with the first one's options, and the CDK's `InputModalityDetector` registers the document's keydown as passive before any control renders, so a `preventDefault` in a capture listener on the document does nothing. A press whose focus something else carries, as a menu's return does, stands the same guard through `dropRepeatsOfHeldKey(context)`, exported beside it, which the upload area's move calls ([ADR 0261](ADR/0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md)). `focus-when-rendered.spec.ts` holds where focus lands, `onlyIfDropped`, the held key, with and without a hand-off, and the hand-off a destroyed component takes with it. It is the only copy: `household-focus.ts` and the four components that kept their own no longer do ([ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md), [ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)). |
 | `focusDropped()` | `core/utils/focus.utils.ts`, app code | Whether focus has fallen to the page: `document.activeElement` is `null` or `<body>`, as it is once the element holding it is removed. The dialogs' return to a menu's button, `focusWhenRendered`'s `onlyIfDropped`, the household page, the transactions page and the transaction list read it. |
 
 ### A delete that waits, in a spec
@@ -1137,7 +1158,7 @@ on an account change it did not start ([auth.md](auth.md#an-account-change-this-
 ADR 0163), from inside the auth-state listener, which fires whenever the SDK
 calls back, not when a spec chooses. So the reload sits behind a root token,
 `PAGE_RELOAD` (`core/services/page-reload.ts`), and **every TestBed that
-builds the real `AuthService` provides a double for it**. Eight suites do
+builds the real `AuthService` provides a double for it**. Nine suites do
 today:
 
 - `auth.service.spec.ts`: a `reload` spy in the outer providers, and `null`
@@ -1161,9 +1182,11 @@ today:
 - `routes-arrival.smoke.spec.ts`: a spy in `configure()`, for every case,
   though only the guard's, the household sign-out's and the walk's build
   the real service.
+- `profile-settings.component.smoke.spec.ts`: an inert function, its one
+  case signing in once on a client of its own.
 
 Every other suite provides an `AuthService` double and never builds the
-listener. A ninth that builds the real one must provide the token too.
+listener. A tenth that builds the real one must provide the token too.
 `page-reload.spec.ts` hands the factory a fake location, and never calls the
 function the root injector resolves.
 
@@ -1345,7 +1368,19 @@ the two kinds of surface:
   an answer, nothing of a failure on `aborted` and `permission-denied`,
   the rows kept on a failure after an answer, a second listener opened by
   *Retry* with focus on the first control of what loaded, and focus back
-  on *Retry* when the second read fails. Two more hold a client that goes
+  on *Retry* when the second read fails. Under *on its Retry* each runs
+  `holdsFocusOnItsHeading`, the file's one helper for a held *Retry*, which
+  takes the mount, the held read, the hold and the landing and declares
+  four cases: focus on the heading while the retried read is out and on
+  the landing after, back on *Retry* when it fails again, left where the
+  reader moved it, and unmoved by a press made with focus elsewhere; and
+  a fifth, the heading focused without a scroll, where the call passes
+  `withoutScroll: true`, as every surface but the dashboard's five does.
+  Goals, Recurring and the category
+  manager are mounted for it in a host of the spec's own, under a page
+  header or inside an expansion panel; Reports, its comparison, Forecast
+  and the dashboard's five *Retry* buttons call the same helper
+  ([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)). Two more hold a client that goes
   under a retry: *offers Reload page, with focus on it, when the retried
   read finds the client gone, and the reload opens no listener*, and, with
   `PAGE_RELOAD` null, *hands focus to the sentence, which says to open the
@@ -1395,7 +1430,7 @@ client, and leaves the flag down over a `failed-precondition` of its own.
 FirestoreService, on a client that shut down*, the totals reaching
 *unavailable* at once.
 
-**On the emulators.** `failed-reads.smoke.spec.ts` has fifteen cases, each
+**On the emulators.** `failed-reads.smoke.spec.ts` has eighteen cases, each
 on a client of its own that `afterEach` deletes, and each with a
 `PAGE_RELOAD` spy:
 
@@ -1452,6 +1487,19 @@ on a client of its own that `afterEach` deletes, and each with a
   says is signed in*, which reads
   another account's index, the rules never refusing an owner their own
   ([ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
+- **Three on a *Retry*'s hold**
+  ([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)):
+  the budgets page, the household's memberships and the transaction list
+  each keep focus on the page's heading while the read their *Retry*
+  reopened is out, and hand it to the usual landing once the emulator
+  answers. `tapReads` has a `wait` mode for this, in which a named read
+  opens no listener and stays silent, and its tap gained
+  `answerWaiting()`, which opens the SDK's own listener under every read
+  left waiting and says how many; the budgets' and the memberships' cases
+  hold and answer their read with it. The transaction list's first page is
+  no listener, so nothing `tapReads` wraps: a stand-in on `getPage` fails
+  it, then holds the page *Retry* asks for again, then hands it to the
+  emulator.
 
 ### The other page states
 
@@ -2310,6 +2358,21 @@ async function holdSlideHalfWay(): Promise<void> {
   the host's transition is 0.01ms, read as `1e-05s`, and Chrome starts it
   and ends it with a `transitionend`: a case there waits for the end the
   same way and does not assume the header rests at once.
+- **A resting pointer is answered for, not moved.** Karma moves no real
+  pointer, so nothing in a spec ever matches `:hover`. The header reads the
+  button a pointer rests on through one protected method,
+  `hoveredButton()`, apart from `restingPointer()`, which asks
+  `(hover: hover)` first. The cases under *and of the control a pointer
+  rests on, the header brought back by an upward scroll* spy
+  `hoveredButton` to name a button, or none, and stand in for
+  `window.matchMedia` on that one query; *reads the hovered button from the
+  page, which holds none under a test runner that moves no pointer* calls
+  the real method. `main-layout.component.spec.ts` pins the padding beside
+  them: *keeps the page's scroll padding at the header's height while the
+  phone header is away, since any upward scroll brings it back over a
+  landing* reads `.main-container`'s computed `scroll-padding-top` with
+  the header on screen and again with its `scrolled-away` class set
+  ([ADR 0303](ADR/0303-a-resting-pointer-gets-its-tooltip-a-wide-figure-keeps-its-button-and-the-scroll-padding-stays.md)).
 
 A pane that draws no frames holds every transition at its first frame, so
 none of this reads in a browser pane that is out of view
@@ -2989,3 +3052,14 @@ the series' colour, the tint's and clear ones: a dense tile paints more of
 the line's colour than a sparse one, and a theme change redraws the pattern
 in the new colours
 ([accessibility.md](accessibility.md#a-chart-reads-as-text)).
+
+**A tooltip's line is asked of the chart, not read off the canvas.**
+`forecast.component.spec.ts` and `spending-analysis.component.spec.ts` call
+each chart's label callback with a point and read the string beside the
+table's cell. On the emulators `chart-figures.smoke.spec.ts` goes one step
+nearer the page: on `/reports` through the real routes, for an account
+whose base currency is the yen, it takes the chart the page drew
+(`Chart.getChart`), makes a point active as a pointer over it does, and
+reads the tooltip's body lines beside the table's cell, on Spending
+Analysis and on Forecast. Nothing is read off the canvas's pixels
+([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md)).

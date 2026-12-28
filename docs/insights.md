@@ -362,6 +362,11 @@ line below; from 400px everything is on one line. With one button on the
 amount's line, a 176px row leaves the amount 124px, and an amount wider
 than that still sends *Track as recurring* to a third line
 ([ui-overflow.md](ui-overflow.md#g6--a-trailing-control-group-travels-as-one-flex-item)).
+A reading of 2026-12-28 in a browser found the row 192px in a 320px
+window and met no third line for figures up to 127px wide at text size
+1.3; there the room is about 140px, and the row was left as it is
+([ADR 0303](ADR/0303-a-resting-pointer-gets-its-tooltip-a-wide-figure-keeps-its-button-and-the-scroll-padding-stays.md),
+[e2e.md](e2e.md#240-the-phone-headers-pointer-and-padding-and-the-recurring-row)).
 
 The row once ended in a second button, a chevron named *Show transactions
 for {name}*. It is gone with its key, `insights.showTransactionsFor`; the

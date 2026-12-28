@@ -30,7 +30,7 @@ import { ChartDataTableComponent, ChartTableRow } from '../../../shared/componen
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
-import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
+import { FocusContext, focusWhenRendered, pageHeadingOf } from '../../../shared/utils/focus-when-rendered';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
 export type ForecastHorizon = 30 | 60 | 90;
@@ -183,36 +183,64 @@ export class ForecastComponent implements OnInit, OnDestroy {
           this.occurrences.set(occurrences);
           this.drawnHorizon.set(horizon);
           this.isLoading.set(false);
-          if (first && retried) this.focusAfterRetry();
+          if (first && retried) this.focusAfterRetry(true);
         },
         complete: () => {
           const failed = !answered && !!this.recurringService.lastStopFailed;
           this.isLoading.set(false);
           this.loadFailed.set(failed);
           if (!answered && !failed) this.horizon.set(this.drawnHorizon());
-          if (!answered && (retried || (changed && failed))) this.focusAfterRetry();
+          if (!answered && (retried || (changed && failed))) this.focusAfterRetry(retried);
         },
       });
   }
 
   /** Runs the rules read again for the horizon chosen, on a new listener. */
   retry(): void {
+    this.holdFocusOnPageHeading();
     this.subscribeOccurrences({ retried: true, loading: true });
   }
 
   /**
-   * Once the read a Retry opened has landed, focus, dropped as the Retry
-   * left the page, goes to the chosen horizon; with no rule to project, to
+   * What focus was stood on as Retry was pressed, for the landing after the
+   * read to move it on from: null when Retry was not pressed, or the
+   * forecast is drawn outside a page.
+   */
+  private heldOn: HTMLElement | null = null;
+
+  /**
+   * Stands focus on the heading of the page the forecast is drawn in, having
+   * none of its own, as the Retry leaves with focus on it, until the read
+   * lands and hands focus on (focusAfterRetry). The Retry of a horizon change
+   * whose read failed is the same Retry, and is held the same way. Called
+   * before the read is opened: one that answers as it is subscribed to queues
+   * both landings for one render, and they run in the order they were
+   * queued. The page is not scrolled to its heading, and focus the reader
+   * holds anywhere else stays there.
+   */
+  private holdFocusOnPageHeading(): void {
+    this.heldOn = pageHeadingOf(this.focus.host);
+    if (this.heldOn) focusWhenRendered(this.focus, this.heldOn, { onlyIfDropped: true, preventScroll: true });
+  }
+
+  /**
+   * Once the read a Retry opened has landed, focus, held on the page's
+   * heading meanwhile, goes to the chosen horizon; with no rule to project, to
    * the empty state's button where it has one; and to the Retry again if the
    * read failed again. A horizon change whose read failed lands on the Retry
-   * the same way, its toggle gone. Focus the reader has put anywhere else
-   * stays there.
+   * the same way, its toggle gone, but from the document alone: no Retry
+   * stood focus on the heading for it (`retried`), and a reader standing
+   * there stays. Focus the reader has put anywhere else stays there. The
+   * heading held is let go as the landing is queued, so no later landing
+   * moves focus from it.
    */
-  private focusAfterRetry(): void {
+  private focusAfterRetry(retried: boolean): void {
+    const from = retried ? this.heldOn : null;
+    this.heldOn = null;
     focusWhenRendered(
       this.focus,
       ['.horizon-toggle .mat-button-toggle-checked button', 'app-empty-state button', '.load-failed-landing'],
-      { onlyIfDropped: true }
+      { onlyIfDropped: true, from }
     );
   }
 
@@ -283,8 +311,8 @@ export class ForecastComponent implements OnInit, OnDestroy {
   chartOptions = computed((): ChartConfiguration<'line'>['options'] => {
     const axis = this.chartTheme.axis();
     const palette = this.chartTheme.palette();
-    const symbol = this.currencyService.getCurrencyInfo(this._currency())?.symbol
-      ?? this._currency();
+    const currency = this._currency();
+    const symbol = this.currencyService.getCurrencyInfo(currency)?.symbol ?? currency;
 
     return {
       responsive: true,
@@ -295,7 +323,22 @@ export class ForecastComponent implements OnInit, OnDestroy {
         legend: { labels: this.chartTheme.legendLabels() },
         tooltip: {
           titleFont: { family: palette.fontFamily },
-          bodyFont: { family: palette.fontFamily }
+          bodyFont: { family: palette.fontFamily },
+          callbacks: {
+            /**
+             * A point reads as its table cell does, behind its series' name,
+             * through `CurrencyService.formatCurrency`: left to the chart, it
+             * was a bare grouped number with no currency. A point with no
+             * finite value prints no line, as its table cell stays empty: a
+             * zero there would be a figure the series never held.
+             */
+            label: context => {
+              const value = context.parsed.y;
+              return typeof value === 'number' && Number.isFinite(value)
+                ? `${context.dataset.label}: ${this.currencyService.formatCurrency(value, currency)}`
+                : '';
+            }
+          }
         }
       },
       scales: {

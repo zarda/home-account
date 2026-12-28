@@ -1886,11 +1886,42 @@ nothing waiting, or **Clear Queue** with an empty queue, keeps focus on the
 button, which then says `aria-disabled`. Material lets a press through to a
 button held this way, so `syncQueue()` and `clearQueue()` each return first
 when their button is held.
+
+**A held button is described by the card.** While held, each names with
+`aria-describedby` the card's lines that are drawn, in the order drawn: the
+figure and its *pending items* label, two elements and two ids, then the
+*being read*, *couldn't be imported* and closed-for-an-upgrade lines where
+they stand. **Sync Now** adds the page's offline line while the device is
+offline. **Clear Queue** never names that line, since being offline does not
+hold it. **Sync Now** held by its own running sync, online, on a queue still
+this tab's, names the figure, its label and the *being read* line alone: a
+receipt out of tries is not why it waits. A button that can be pressed
+carries no description. No sentence was written for a hold, and the ids are
+numbered per page built, so two pages in one document do not share them
+([ADR 0301](ADR/0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md)).
 The counts are taken again whenever the signed-in account changes. The
 queue's database usually opens before the session is restored, when the
 counts belong to nobody, so after a reload the card read 0 over a failed
 scan, with **Sync Now** and **Clear Queue** both disabled until something
 else wrote to the queue.
+
+**The drain asks whose receipt it was before it writes.** A read takes its
+time, and the ledger writes for whoever is signed in when it is called. So
+the owner is compared with the account signed in again once the read has
+answered, before each row's check and each row's write (which is also its
+photo's upload), before the bare rewrite of a row whose photo was refused,
+after the last row before the `completed` mark, and before the notice. Once
+the owner has gone, by a sign-out or another account's sign-in, nothing more
+is asked or written: the entry goes back to `pending` with no notice and no
+try spent, and no success or failure is filed for the attempt. Rows that
+landed while the owner was still signed in stay in the owner's ledger, and
+on the owner's next drain the receipt is read again and each of them is
+found by its id and skipped. An owner who leaves after the last row and
+before the mark therefore costs one more read. One who leaves while the
+mark is being written keeps the mark and is told nothing. A read that throws
+after its owner left is handed back as pending like one that answers, with
+no try spent, no notice and no failure record
+([ADR 0301](ADR/0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md)).
 
 One notice per receipt says how it went: *{n} transactions imported* when
 everything landed, and *{n} transactions imported, {m} skipped* when anything
@@ -1912,8 +1943,9 @@ refused after a good read. It is raised only when the failed mark landed, so
 not for an entry **Clear Queue** took while it was being read, nor for one
 handed back as pending, which has failed at nothing. And it is raised only
 to the receipt's owner: the account is asked about again once the mark is
-recorded, and after a sign-out or another account's sign-in during the read
-the entry is marked failed, its try charged, and nothing said
+recorded, and an owner who leaves while it is being written keeps the mark
+and is told nothing. A read that ends after its owner left, with rows, with
+none or by throwing, is handed back as pending instead, as above
 ([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)).
 
 **The notice asks about a type its reader doubted.** Where a row that landed

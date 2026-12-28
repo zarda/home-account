@@ -14,6 +14,15 @@ Why the schedule is computed that way, and what was rejected on the way, is in
 [ADR 0014](ADR/0014-recurrence-guards-and-anchors.md). This document is the part
 you need when creating a rule, reading what it posted, or changing the engine.
 
+When the tab's read of the rules fails before it answers, the tab draws its
+failed state (*Couldn't load recurring transactions*) with a *Retry*. A press
+stands focus on the heading of the page the tab is drawn in, without scrolling
+to it, while the new read is out; the landing then hands focus to the first
+card's menu button, to the empty state's button, or to *Retry* again, and focus
+the reader moved elsewhere meanwhile stays there
+([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md);
+[page-states.md](page-states.md#retry-and-focus)).
+
 ## The rule
 
 | | |

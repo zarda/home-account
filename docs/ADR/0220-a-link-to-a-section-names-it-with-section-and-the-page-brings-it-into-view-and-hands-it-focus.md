@@ -86,6 +86,10 @@ The header is fixed over `.main-container`, and nothing set a scroll margin,
 so `block: 'start'` would have put the section under it.
 `main-layout.component.scss` gives the container
 `scroll-padding-top: calc(64px + var(--safe-top))`.
+*Kept by
+[0303](0303-a-resting-pointer-gets-its-tooltip-a-wide-figure-keeps-its-button-and-the-scroll-padding-stays.md):
+the padding stands while the phone header is scrolled away too, since any
+upward scroll brings the header back over a landing.*
 
 ### Each page
 

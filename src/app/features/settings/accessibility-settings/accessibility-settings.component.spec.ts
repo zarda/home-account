@@ -43,6 +43,10 @@ describe('AccessibilitySettingsComponent', () => {
   let quickAdd: jasmine.SpyObj<QuickAddService>;
   let fontScale: ReturnType<typeof signal<number>>;
   let highContrast: ReturnType<typeof signal<boolean>>;
+  /** The account's own half of reduced motion, as the stand-in service holds it. */
+  let reducedMotionPreference: ReturnType<typeof signal<boolean>>;
+  /** What the stand-in service resolves: the account's half or the system's. */
+  let reducedMotion: ReturnType<typeof signal<boolean>>;
   /** The words the template is rendered in: the keys themselves, unless a case reads a catalog. */
   let translate: Translator;
   let translation: TranslationStub;
@@ -54,6 +58,8 @@ describe('AccessibilitySettingsComponent', () => {
     currentUser = signal<User | null>(userWith({}));
     fontScale = signal(1);
     highContrast = signal(false);
+    reducedMotionPreference = signal(false);
+    reducedMotion = signal(false);
     translate = (key: string) => key;
     translation = createTranslationStub({ t: (key, params) => translate(key, params) });
 
@@ -65,7 +71,7 @@ describe('AccessibilitySettingsComponent', () => {
     mockAccessibilityService = jasmine.createSpyObj(
       'AccessibilityService',
       ['setFontScale', 'setHighContrast', 'setReducedMotion'],
-      { fontScale, highContrast }
+      { fontScale, highContrast, reducedMotionPreference, reducedMotion }
     );
 
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
@@ -124,12 +130,13 @@ describe('AccessibilitySettingsComponent', () => {
       expect(component.highContrast()).toBeTrue();
     });
 
-    it('reads reduced motion from the stored preference, not the resolved OR', () => {
-      currentUser.set(userWith({ reducedMotion: true }));
+    it("reads reduced motion from the service's own preference, not the resolved OR", () => {
+      reducedMotionPreference.set(true);
 
       expect(component.reducedMotion()).toBeTrue();
 
-      currentUser.set(userWith({ reducedMotion: false }));
+      reducedMotionPreference.set(false);
+      reducedMotion.set(true);
 
       expect(component.reducedMotion()).toBeFalse();
     });
@@ -546,6 +553,7 @@ describe('AccessibilitySettingsComponent', () => {
       for (const { name, labelId } of switches) {
         it(`leaves ${name} as picked when the refusal arrives ${moment}`, async () => {
           mockAccessibilityService.setHighContrast.and.callFake(on => highContrast.set(on));
+          mockAccessibilityService.setReducedMotion.and.callFake(on => reducedMotionPreference.set(on));
           const refuse = holdSave();
           const toggle = fixture.debugElement
             .queryAll(By.directive(MatSlideToggle))
@@ -562,5 +570,59 @@ describe('AccessibilitySettingsComponent', () => {
         });
       }
     }
+  });
+
+  describe('Reduce motion, the switch against what the service holds', () => {
+    const toggle = () =>
+      fixture.debugElement
+        .queryAll(By.directive(MatSlideToggle))
+        .find(candidate => candidate.nativeElement.querySelector('#reduced-motion-label'))!;
+    const button = (): HTMLElement => toggle().nativeElement.querySelector('button[role="switch"]');
+
+    async function settle(): Promise<void> {
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    beforeEach(() => {
+      mockAccessibilityService.setReducedMotion.and.callFake(on => reducedMotionPreference.set(on));
+    });
+
+    for (const [moment, drawn] of [
+      ['before the page has drawn the pick', false],
+      ['once the page has drawn the pick', true],
+    ] as const) {
+      it(`goes back with the service once a later save lands, the pick refused ${moment}`, async () => {
+        let refuse: (reason: Error) => void = () => undefined;
+        mockAuthService.updateUserPreferences.and.returnValue(new Promise<void>((_, reject) => (refuse = reject)));
+
+        button().click();
+        if (drawn) fixture.detectChanges();
+        refuse(new Error('offline'));
+        await settle();
+        expect(button().getAttribute('aria-checked')).withContext('after the refusal, the pick').toBe('true');
+
+        reducedMotionPreference.set(false);
+        await settle();
+
+        expect((toggle().componentInstance as MatSlideToggle).checked).withContext("the switch's value").toBeFalse();
+        expect(button().getAttribute('aria-checked')).withContext('what the switch says').toBe('false');
+      });
+    }
+
+    it('stays off when only the system asks for reduced motion', async () => {
+      reducedMotion.set(true);
+      await settle();
+
+      expect(button().getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('does not follow an account whose stored value the service has not applied', async () => {
+      currentUser.set(userWith({ reducedMotion: true }));
+      await settle();
+
+      expect(button().getAttribute('aria-checked')).toBe('false');
+    });
   });
 });

@@ -786,6 +786,134 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
       expect(heldShut()).withContext('the three tooltips disabled, the header at rest').toEqual([false, false, false]);
       expect(tooltips()).withContext('the tooltips open').toEqual([]);
     });
+
+    describe('and of the control a pointer rests on, the header brought back by an upward scroll', () => {
+      /**
+       * Stands a pointer on `button`, or on none. Karma moves no real
+       * pointer, so no element here ever matches `:hover`; the header reads
+       * the hovered button through one method, which this answers for.
+       */
+      function restPointerOn(button: HTMLElement | null): void {
+        spyOn(component as unknown as { hoveredButton(): Element | null }, 'hoveredButton').and.returnValue(button);
+      }
+
+      /** Answers `(hover: hover)` for the device and leaves every other query to the browser. */
+      function deviceHovers(hovers: boolean): void {
+        const real = window.matchMedia.bind(window);
+        spyOn(window, 'matchMedia').and.callFake((query: string) =>
+          query === '(hover: hover)' ? ({ matches: hovers, media: query } as MediaQueryList) : real(query)
+        );
+      }
+
+      /** An upward scroll, which brings the header back with focus nowhere inside it, through the end of its slide. */
+      async function comeBackByScroll(): Promise<void> {
+        scrollTo(120);
+        expect(shown()).withContext('an upward scroll brings the header back').toBeTrue();
+        await endSlide();
+        expect(host().getBoundingClientRect().top).withContext("the header's top, its slide ended").toBe(0);
+        expect(heldShut()).withContext('the three tooltips disabled, the header at rest').toEqual([false, false, false]);
+      }
+
+      for (const [name, selector, words] of TOOLTIPPED) {
+        it(`opens the tooltip of ${name} below its button once the header rests under a pointer standing on it`, async () => {
+          deviceHovers(true);
+          restPointerOn(control(selector));
+
+          await comeBackByScroll();
+
+          expectTooltipBelow(control(selector), words);
+        });
+      }
+
+      it('closes that tooltip as the pointer leaves the button', async () => {
+        deviceHovers(true);
+        const button = control('.palette-button');
+        restPointerOn(button);
+        await comeBackByScroll();
+        expect(tooltips()).withContext('the tooltips open, the pointer resting').toEqual(['palette.title']);
+
+        button.dispatchEvent(new MouseEvent('mouseleave'));
+        await endSlide();
+
+        expect(tooltips()).withContext('the tooltips open, the pointer gone').toEqual([]);
+      });
+
+      it('keeps that tooltip open as the pointer moves from the button onto the tooltip itself', async () => {
+        deviceHovers(true);
+        const button = control('.palette-button');
+        restPointerOn(button);
+        await comeBackByScroll();
+        const surface = document.querySelector('.mat-mdc-tooltip-surface');
+        expect(surface).withContext('the tooltip, open under the resting pointer').not.toBeNull();
+
+        button.dispatchEvent(new MouseEvent('mouseleave', { relatedTarget: surface }));
+        await endSlide();
+
+        expect(tooltips()).withContext('the tooltips open, the pointer on the tooltip').toEqual(['palette.title']);
+      });
+
+      it('listens once for the pointer leaving a button the header came to rest under twice, and one leaving closes the tooltip', async () => {
+        deviceHovers(true);
+        const button = control('.palette-button');
+        restPointerOn(button);
+        const listened = spyOn(button, 'addEventListener').and.callThrough();
+        const leaveListeners = () => listened.calls.allArgs().filter(([type]) => type === 'mouseleave').length;
+
+        await comeBackByScroll();
+        expect(leaveListeners()).withContext('listeners for mouseleave, the header rested once').toBe(1);
+
+        scrollTo(400);
+        expect(shown()).withContext('a downward scroll takes the header away again').toBeFalse();
+        await endSlide();
+        expect(tooltips()).withContext('the tooltips open, the header away').toEqual([]);
+        await comeBackByScroll();
+
+        expect(tooltips()).withContext('the tooltips open, the header rested twice').toEqual(['palette.title']);
+        expect(leaveListeners()).withContext('listeners for mouseleave, the header rested twice').toBe(1);
+
+        button.dispatchEvent(new MouseEvent('mouseleave'));
+        await endSlide();
+
+        expect(tooltips()).withContext('the tooltips open, the pointer gone').toEqual([]);
+      });
+
+      it('opens the tooltip of the button that holds keyboard focus, not the one the pointer rests on, when both exist', async () => {
+        deviceHovers(true);
+        restPointerOn(control('.palette-button'));
+        const focused = control('.menu-button');
+
+        focus(focused);
+        await endSlide();
+
+        expectTooltipBelow(focused, 'common.toggleSidebar');
+      });
+
+      it('opens nothing on a device whose pointer cannot hover, whatever the header reads as hovered', async () => {
+        deviceHovers(false);
+        restPointerOn(control('.palette-button'));
+
+        await comeBackByScroll();
+
+        expect(tooltips()).withContext('the tooltips open').toEqual([]);
+      });
+
+      it('opens nothing when the pointer rests on none of the three', async () => {
+        deviceHovers(true);
+        restPointerOn(null);
+
+        await comeBackByScroll();
+
+        expect(tooltips()).withContext('the tooltips open').toEqual([]);
+      });
+
+      it('reads the hovered button from the page, which holds none under a test runner that moves no pointer', async () => {
+        deviceHovers(true);
+
+        await comeBackByScroll();
+
+        expect(tooltips()).withContext('the tooltips open').toEqual([]);
+      });
+    });
   });
 });
 

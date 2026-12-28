@@ -71,11 +71,22 @@ an amount needs its currency code and that currency's decimal rules. It
 formats in the active language too, and a template reaches it through
 `localeCurrency` ([below](#in-templates)).
 
-A chart's figures go through the same method from inside the Chart.js
-callbacks: a tooltip uses `formatNumber(value, '1.2-2')` and an axis tick
-`formatNumber(Number(value))`. The callbacks read the language when they run,
+`formatCurrency` builds one `Intl.NumberFormat` for a language and a currency
+and keeps it, in a map keyed by the two together, so a table's cells and a
+tooltip's hovers do not each build one, nor a second to learn the currency's
+decimal places. A change of language is a new key. A code `Intl` refuses is
+never kept: it is written with its symbol and a fixed figure each time.
+
+A chart's figures are formatted from inside the Chart.js callbacks. An axis
+tick keeps the short form, the currency's symbol and
+`formatNumber(Number(value))`. A tooltip's money line prints what the chart's
+table prints, through `formatCurrency(value, currency)`, on Forecast and on
+Spending Analysis alike; the savings rate keeps one decimal and a percent
+sign, and Forecast prints no line for a point with no finite value, as its
+table leaves the cell empty. The callbacks read the language when they run,
 not when the options are built, so a chart redrawn after a language switch
-follows it.
+follows it
+([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md)).
 
 ### A share is a whole percent
 

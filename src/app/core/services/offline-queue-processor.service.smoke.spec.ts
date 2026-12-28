@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
-import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
+import { getAuth, connectAuthEmulator, signInAnonymously, signOut, Auth } from '@angular/fire/auth';
 import { getFirestore, connectFirestoreEmulator, Firestore, Timestamp } from '@angular/fire/firestore';
 import {
   getStorage,
@@ -806,4 +806,94 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
       .withContext('the rows the event\'s own drain wrote')
       .toBe(1);
   }, 30000);
+
+  describe('a second account signing in while a receipt is being read', () => {
+    /**
+     * The session itself moves, on the Auth emulator, so the rules would take
+     * the second account's writes: the case runs on a client of its own, put
+     * in place of the suite's for the services it builds, and afterEach hands
+     * the suite's back and deletes it.
+     */
+    let caseApp: FirebaseApp | undefined;
+    let suiteFirestore: typeof firestore;
+    let suiteStorage: typeof storage;
+
+    beforeEach(() => {
+      suiteFirestore = firestore;
+      suiteStorage = storage;
+    });
+
+    afterEach(async () => {
+      firestore = suiteFirestore;
+      storage = suiteStorage;
+      signedInAs.set(uid);
+      const closing = caseApp;
+      caseApp = undefined;
+      if (closing) await deleteApp(closing).catch(() => undefined);
+    });
+
+    it('writes no row and no photo under the account that signed in on the Auth emulator while the stand-in provider was answering, raises no notice, and leaves the receipt pending for its owner', async () => {
+      processor.ngOnDestroy();
+      queue.ngOnDestroy();
+      caseApp = initializeApp(
+        { apiKey: 'fake-api-key', projectId: 'demo-home-account', storageBucket: 'demo-home-account.appspot.com' },
+        `offline-queue-smoke-switch-${Date.now()}`,
+      );
+      const caseAuth = getAuth(caseApp);
+      connectAuthEmulator(caseAuth, AUTH_URL, { disableWarnings: true });
+      firestore = getFirestore(caseApp);
+      connectFirestoreEmulator(firestore, FIRESTORE_HOST, FIRESTORE_PORT);
+      storage = getStorage(caseApp);
+      connectStorageEmulator(storage, STORAGE_HOST, STORAGE_PORT);
+      const owner = (await signInAnonymously(caseAuth)).user.uid;
+      signedInAs.set(owner);
+
+      let answer: (read: Awaited<ReturnType<AIStrategyService['processReceipt']>>) => void = () => undefined;
+      ai.processReceipt.and.returnValue(new Promise(resolve => (answer = resolve)));
+      await configure();
+      await queue.clearAll();
+      const notices = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+
+      const id = await queue.queueImage(markedFile(0x51, 'switched.jpg'));
+      const rowId = await queueRowTxId({ id, rowSeed: (await queue.peekQueuedImage(id))?.rowSeed }, 0);
+      window.dispatchEvent(new CustomEvent('process-queued-image', { detail: { id } }));
+      await waitFor(() => ai.processReceipt.calls.count() === 1);
+
+      await signOut(caseAuth);
+      const second = (await signInAnonymously(caseAuth)).user.uid;
+      expect(second).withContext('the account that signed in, which is not the receipt\'s').not.toBe(owner);
+      signedInAs.set(second);
+
+      answer({
+        transactions: [{
+          date: new Date(2026, 5, 15),
+          description: 'Smoke switched account',
+          amount: 642.42,
+          type: 'income',
+          currency: 'USD',
+          confidence: 0.9,
+          source: 'cloud',
+          suggestedCategoryId: 'salary',
+        }],
+        source: 'cloud',
+        confidence: 0.9,
+        processingTimeMs: 1,
+      });
+      await waitFor(async () => (await storedStatus(id)) !== 'processing');
+      await new Promise(resolve => setTimeout(resolve, 500));
+
+      expect(await storedStatus(id)).withContext('the receipt in the queue\'s own store').toBe('pending');
+      expect((await queue.peekQueuedImage(id))?.userId).withContext('whose receipt it still is').toBe(owner);
+      expect((await queue.peekQueuedImage(id))?.retryCount ?? 0).withContext('tries spent').toBe(0);
+      const landed = await firestoreService.getCollection<{ amount: number }>(`users/${second}/transactions`);
+      expect(landed).withContext('rows in the ledger of the account that signed in, which the rules let it read').toEqual([]);
+      const photos = await listAll(ref(storage, `users/${second}/receipts`));
+      expect(photos.items.map(item => item.name))
+        .withContext(`photos under the account that signed in, where the row ${rowId} would have put one`)
+        .toEqual([]);
+      expect(notices.success).withContext('a notice that the receipt was imported').not.toHaveBeenCalled();
+      expect(notices.info).withContext('a notice asking about a type').not.toHaveBeenCalled();
+      expect(notices.error).withContext('a notice that the receipt was not imported').not.toHaveBeenCalled();
+    }, 45000);
+  });
 });

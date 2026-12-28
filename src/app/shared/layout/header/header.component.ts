@@ -365,23 +365,57 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
 
   /**
    * The header is back and still. The tooltips are let go, and the one whose button holds keyboard focus
-   * is opened, as Material would have opened it when that focus arrived. `show` does nothing on a
-   * disabled tooltip, so it waits for the render that carries the binding to the three.
+   * is opened, as Material would have opened it when that focus arrived; with no such focus, the one
+   * whose button the pointer rests on. `show` does nothing on a disabled tooltip, so it waits for the
+   * render that carries the binding to the three.
    */
   private rest(): void {
     this.atRest.set(true);
     afterNextRender(() => this.showFocusedTooltip(), { injector: this.injector });
   }
 
-  /** Opens the tooltip of the button that holds keyboard focus, inside the zone, as Material opens one. */
+  /**
+   * Opens the tooltip of the button that holds keyboard focus, inside the zone, as Material opens one.
+   * When none does, it opens the one the pointer rests on: a disabled tooltip does not open for a
+   * pointer that arrived while it was disabled, and no `mouseenter` comes for a pointer that never
+   * moved, so the header slid back under it would show nothing until the pointer left and returned.
+   * Keyboard focus wins when both exist, as one tooltip is what a reader follows.
+   *
+   * The pointer's tooltip is opened by handing its button the `mouseenter` the still pointer never sent.
+   * Material's own handler answers it: it shows the tooltip after its show delay and begins, once for the
+   * button, to listen for the pointer leaving, so the tooltip closes after its hide delay, stays while the
+   * pointer crosses onto it, and a second rest under the same pointer adds no listener.
+   */
   private showFocusedTooltip(): void {
     if (!this.atRest()) return;
     const focused = this.keyboardFocus();
+    const target = focused ?? this.restingPointer();
     this.tooltipButtons().forEach((button, index) => {
-      if (button.nativeElement === focused) {
-        this.ngZone.run(() => this.tooltips()[index].show());
-      }
+      if (button.nativeElement !== target) return;
+      this.ngZone.run(() => {
+        if (focused !== null) {
+          this.tooltips()[index].show();
+        } else {
+          button.nativeElement.dispatchEvent(new MouseEvent('mouseenter'));
+        }
+      });
     });
+  }
+
+  /**
+   * The tooltip button a pointer that can hover rests on, or null. A touch screen answers
+   * `(hover: none)`: a finger rests nowhere, and a `:hover` left behind by a tap is no pointer.
+   */
+  private restingPointer(): Element | null {
+    return window.matchMedia('(hover: hover)').matches ? this.hoveredButton() : null;
+  }
+
+  /**
+   * The tooltip button that matches `:hover`, or null. It stands apart from `restingPointer` so a spec
+   * can answer for it: a test runner moves no real pointer, and nothing there ever matches `:hover`.
+   */
+  protected hoveredButton(): Element | null {
+    return this.tooltipButtons().find(button => button.nativeElement.matches(':hover'))?.nativeElement ?? null;
   }
 
   ngOnDestroy(): void {

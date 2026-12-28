@@ -565,6 +565,21 @@ describe('MainLayoutComponent, through its own template, its header, sidebar, bo
     expect(el().querySelector('.bottom-nav-container')?.classList).toContain('visible');
   });
 
+  it("keeps the page's scroll padding at the header's height while the phone header is away, since any upward scroll brings it back over a landing", () => {
+    at([MOBILE]);
+    const page = el().querySelector<HTMLElement>('.main-container')!;
+    const header = el().querySelector<HTMLElement>('app-header')!;
+    const standing = getComputedStyle(page).scrollPaddingTop;
+
+    header.classList.add('scrolled-away');
+    const away = getComputedStyle(page).scrollPaddingTop;
+    header.classList.remove('scrolled-away');
+
+    expect(standing).withContext('with the header on screen: its 64px and the safe area').toBe(getComputedStyle(page).paddingTop);
+    expect(parseFloat(standing)).withContext('with the header on screen').toBeGreaterThanOrEqual(64);
+    expect(away).withContext('with the header scrolled away').toBe(standing);
+  });
+
   it('marks the body while the bottom nav is shown, and takes the mark away with the shell', () => {
     const marked = () => document.body.classList.contains('bottom-nav-shown');
     fixture.detectChanges();

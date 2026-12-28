@@ -223,6 +223,11 @@ three languages, so each is up for 7000 ms.
   or another account, the entry is marked `failed` and its try charged all
   the same, and nothing is said: the notice would tell whoever is on the
   page of a receipt that is not theirs.
+  *Amended by
+  [0301](0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md):
+  a read that finds nothing after its owner has left is handed back as
+  `pending`, its try unspent, since the owner is asked again as the read
+  answers. A read that throws is marked `failed` as here.*
 
 The notice has the two faults 0142 would not raise a second toast for: only
 *Close* to press, and no receipt named. It is taken as 0290 took its
@@ -526,6 +531,12 @@ painted; a screen reader.
   drain's older sentence, *{n} transactions imported*, is raised as it was
   before this record: a receipt whose read ends after its owner signed out
   says it to whoever is on the page. Read in the code, not run.
+  *Closed by
+  [0301](0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md):
+  the owner is asked again once the read has answered, before each row, before
+  the `completed` mark and before the notice. A receipt whose owner has gone
+  is handed back to wait, with nothing written for another account and
+  nothing said.*
 - **An error with an empty message charges no try.** `updateImageStatus`
   counts a try only when it is given a reason. On the last try such a failure
   says *Scan it again* though the entry would be handed over once more.
@@ -544,6 +555,10 @@ painted; a screen reader.
   it are the reason; the button does not point at them, as an action over a
   count does elsewhere
   ([0217](0217-an-action-with-nothing-to-act-on-is-disabled-with-its-reason-and-delete-all-stays-for-a-household-member.md)).
+  *Closed by
+  [0301](0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md):
+  each is described, while held, by the card's lines that are drawn, and
+  *Sync Now* by the page's offline line too while offline.*
 - **No native reader has read the ja and tc words**, those of
   `aiPage.queueSyncFailed` with their new stop among them, and no screen
   reader has been heard reading the notices.

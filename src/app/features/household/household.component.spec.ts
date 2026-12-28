@@ -460,6 +460,23 @@ describe('HouseholdComponent', () => {
       expect(text()).toContain('household.lostAccess');
     });
 
+    it("leaves focus on the page's heading when access is lost with nobody having pressed Retry", async () => {
+      household.set(HOUSEHOLD);
+      status.set('member');
+      render();
+      const heading = element().querySelector<HTMLElement>('h1.page-title')!;
+      heading.focus();
+      expect(document.activeElement).withContext('focus, before the loss').toBe(heading);
+
+      household.set(null);
+      status.set('none');
+      lostHouseholds.set(new Set([HOUSEHOLD.id]));
+      await settleFocus();
+
+      expect(text()).withContext('the notice').toContain('household.lostAccess');
+      expect(document.activeElement).withContext('focus, after the loss').toBe(heading);
+    });
+
     it('moves to what replaces the notice after a retry', async () => {
       service.disconnect.and.callFake(() => status.set('idle'));
       status.set('unavailable');
@@ -489,6 +506,106 @@ describe('HouseholdComponent', () => {
       await settleFocus();
 
       expect(document.activeElement).toBe(element().querySelector('button.household-retry'));
+    });
+
+    describe('while a retry is out', () => {
+      const pageTitle = (): HTMLElement | null => element().querySelector<HTMLElement>('h1.page-title');
+      const retryButton = (): HTMLButtonElement | null => element().querySelector<HTMLButtonElement>('button.household-retry');
+
+      /** The failed notice on screen, its Retry focused and pressed, and the connection it reopens still out. */
+      async function pressRetry(): Promise<void> {
+        service.disconnect.and.callFake(() => status.set('idle'));
+        status.set('unavailable');
+        render();
+        const retry = retryButton()!;
+        retry.focus();
+        retry.click();
+        await settleFocus();
+        expect(status()).withContext('the status, while the retry is out').toBe('loading');
+        expect(retryButton()).withContext('the Retry, while the retry is out').toBeNull();
+      }
+
+      it("stands focus on the page's heading, no tab stop, and hands it on to the household that comes in", async () => {
+        await pressRetry();
+
+        expect(pageTitle()).withContext("the page's heading").not.toBeNull();
+        expect(document.activeElement).withContext('focus, while the retry is out').toBe(pageTitle());
+        expect(pageTitle()?.tabIndex).withContext("the heading's tabindex").toBe(-1);
+
+        household.set(HOUSEHOLD);
+        status.set('member');
+        await settleFocus();
+
+        expect(document.activeElement).withContext('focus, once the household came in').toBe(overviewTitle());
+      });
+
+      it("hands focus from the page's heading to the setup when the retry finds no household", async () => {
+        await pressRetry();
+
+        status.set('none');
+        await settleFocus();
+
+        expect(document.activeElement).toBe(invitesTitle());
+      });
+
+      it("hands focus from the page's heading back to Retry when the retry fails again", async () => {
+        await pressRetry();
+        expect(document.activeElement).withContext('focus, while the retry is out').toBe(pageTitle());
+
+        status.set('unavailable');
+        await settleFocus();
+
+        expect(retryButton()).withContext('the Retry, shown again').not.toBeNull();
+        expect(document.activeElement).withContext('focus, once the retry failed again').toBe(retryButton());
+      });
+
+      it("stands focus on the page's heading without scrolling the page to it", async () => {
+        const focus = spyOn(pageTitle()!, 'focus').and.callThrough();
+
+        await pressRetry();
+
+        expect(focus.calls.allArgs()).withContext("the heading's focus").toEqual([[{ preventScroll: true }]]);
+      });
+
+      it("leaves focus the reader moved off the page's heading meanwhile", async () => {
+        const elsewhere = document.body.appendChild(document.createElement('button'));
+        elsewhere.type = 'button';
+        try {
+          await pressRetry();
+          elsewhere.focus();
+
+          household.set(HOUSEHOLD);
+          status.set('member');
+          await settleFocus();
+
+          expect(document.activeElement).toBe(elsewhere);
+        } finally {
+          elsewhere.remove();
+        }
+      });
+
+      it('moves no focus from a Retry pressed while the reader holds focus elsewhere', async () => {
+        const elsewhere = document.body.appendChild(document.createElement('button'));
+        elsewhere.type = 'button';
+        try {
+          service.disconnect.and.callFake(() => status.set('idle'));
+          status.set('unavailable');
+          render();
+          elsewhere.focus();
+
+          retryButton()!.click();
+          await settleFocus();
+          expect(document.activeElement).withContext('focus, while the retry is out').toBe(elsewhere);
+
+          household.set(HOUSEHOLD);
+          status.set('member');
+          await settleFocus();
+
+          expect(document.activeElement).withContext('focus, once the household came in').toBe(elsewhere);
+        } finally {
+          elsewhere.remove();
+        }
+      });
     });
 
     it('moves to the reload when a retry finds the client gone', async () => {
@@ -1252,6 +1369,19 @@ describe('HouseholdComponent', () => {
 
       expect(document.activeElement).toBe(overviewTitle());
       expect(pageFocus().awaited()).toBeNull();
+    });
+
+    it("keeps focus on the switcher, not on the page's heading, while the household switched to loads", async () => {
+      showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+
+      choose('Flat 4B');
+      await settleRoute();
+      await settleFocus();
+
+      expect(status()).withContext('the status, while the household loads').toBe('loading');
+      expect(switcher()).withContext('the switcher, while the household loads').not.toBeNull();
+      expect(document.activeElement).withContext('focus, while the household loads').toBe(switcher());
+      expect(pageFocus().awaited()).withContext('the switch, still waited for').not.toBeNull();
     });
 
     it('leaves focus where the viewer put it while the household loaded', async () => {

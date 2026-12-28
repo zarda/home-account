@@ -141,7 +141,15 @@ goal-scoped smart-search answer's "view transactions" — see
   ([ADR 0204](ADR/0204-a-read-that-stops-ends-quietly-at-its-source-and-keeps-what-the-page-showed-and-the-server-sweeps-the-receipts-nothing-names.md);
   `goals.component.spec.ts`, *lowers the spinner when the goals read ends
   before its first list*; `goal.service.smoke.spec.ts`, *completes the goals
-  read and keeps the list it showed, with nothing logged*).
+  read and keeps the list it showed, with nothing logged*). A read that
+  failed before it answered draws the tab's failed state, and its *Retry*
+  stands focus on the heading of the page the tab is drawn in, without
+  scrolling to it, while the new read is out; the landing then hands
+  focus to the first card's first button, to the empty state's *Add Goal*,
+  or to *Retry* again, and focus the reader moved elsewhere meanwhile
+  stays there
+  ([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md);
+  [page-states.md](page-states.md#retry-and-focus)).
 - **The AI summary** on the dashboard receives active goals as a prompt
   section (names, saved/target in the base currency, percent saved — no
   raw transactions), so insights can speak to pacing. "Saved" is the full

@@ -1,0 +1,283 @@
+/**
+ * Theme, Language and Reduce motion after a save the real client refuses and
+ * one that lands (#708). The real AuthService holds the profile the emulator
+ * answered with and syncs the look from it, and the real ThemeService,
+ * TranslationService and AccessibilityService hold what the page is drawn in.
+ * A pick that is refused stays on this device; the next save that lands puts
+ * the account's look back, and each control shows what its service holds
+ * then, where a copy of the pick would go on showing the pick.
+ *
+ * A client that has shut down refuses every write and cannot be brought
+ * back, and the account's one AuthService writes through one client, so the
+ * case stands on `AuthService.writeUserFields`, the seam every profile write
+ * goes through: while the case says so, the write is sent to a second client
+ * of the case's own that it has terminated, and the SDK's own refusal comes
+ * back; otherwise it is the service's own write on the client that runs.
+ * Both clients are deleted in afterEach.
+ *
+ * Karma serves no catalog, so each one the page asks for is answered with a
+ * catalog of one entry naming its language.
+ *
+ * Runs only under the emulators: `npm run smoke`.
+ */
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
+import { MatSelect } from '@angular/material/select';
+import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
+import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
+import {
+  getFirestore,
+  connectFirestoreEmulator,
+  doc,
+  setDoc,
+  terminate,
+  updateDoc,
+  Firestore,
+  Timestamp,
+} from '@angular/fire/firestore';
+import { getStorage, connectStorageEmulator, Storage } from '@angular/fire/storage';
+
+import { AccessibilityService } from '../../../core/services/accessibility.service';
+import { AnalyticsService } from '../../../core/services/analytics.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { NotificationService } from '../../../core/services/notification.service';
+import { PAGE_RELOAD } from '../../../core/services/page-reload';
+import { ThemeService } from '../../../core/services/theme.service';
+import { TranslationService } from '../../../core/services/translation.service';
+import { getDocumentAsOwner, keepTheThemeWhereFound, provideNoMotion } from '../../../core/services/testing';
+import { silenceFirebaseWarnings } from '../../../core/services/testing/silence-firebase-warnings';
+import { stripProviderKeys } from '../../../core/services/testing/provider-keys';
+import { DEFAULT_USER_PREFERENCES } from '../../../models';
+import { ProfileSettingsComponent } from './profile-settings.component';
+
+silenceFirebaseWarnings();
+stripProviderKeys();
+
+describe('Theme, Language and Reduce motion against their services (emulator smoke test)', () => {
+  keepTheThemeWhereFound();
+
+  const RATES_CACHE_KEY = 'home-account.exchangeRates';
+
+  let running: FirebaseApp | undefined;
+  let gone: FirebaseApp | undefined;
+  let fixture: ComponentFixture<ProfileSettingsComponent> | undefined;
+  let langBefore = '';
+
+  /** Answers every catalog the page has asked for and not been given. */
+  function serveCatalogs(): void {
+    const http = TestBed.inject(HttpTestingController);
+    for (const request of http.match(asked => asked.url.startsWith('/assets/i18n/'))) {
+      request.flush({ smoke: { catalog: request.request.url } });
+    }
+  }
+
+  async function settled(label: string, holds: () => boolean): Promise<void> {
+    const deadline = Date.now() + 10000;
+    for (;;) {
+      serveCatalogs();
+      fixture?.detectChanges();
+      if (holds()) return;
+      if (Date.now() > deadline) throw new Error(`Timed out waiting for: ${label}`);
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+  }
+
+  beforeAll(() => {
+    localStorage.setItem(
+      RATES_CACHE_KEY,
+      JSON.stringify({ rates: { USD: 1, EUR: 0.9, JPY: 150 }, lastUpdatedMs: Date.now() })
+    );
+  });
+
+  afterAll(() => {
+    localStorage.removeItem(RATES_CACHE_KEY);
+  });
+
+  beforeEach(() => {
+    langBefore = document.documentElement.lang;
+  });
+
+  afterEach(async () => {
+    fixture?.destroy();
+    fixture = undefined;
+    await new Promise(resolve => setTimeout(resolve, 300));
+    TestBed.resetTestingModule();
+    document.documentElement.lang = langBefore;
+    const closing = [running, gone];
+    running = undefined;
+    gone = undefined;
+    for (const client of closing) {
+      if (client) await deleteApp(client).catch(() => undefined);
+    }
+    await new Promise(resolve => setTimeout(resolve));
+  }, 20000);
+
+  it(
+    "shows in each control what its service holds once a save that lands puts the account's look back, after three picks a stand-in on the profile write sent to a client that has shut down",
+    async () => {
+      const config = { apiKey: 'demo-key', projectId: 'demo-home-account', storageBucket: 'demo-home-account.appspot.com' };
+      running = initializeApp(config, `settings-controls-smoke-${Date.now()}`);
+      const auth = getAuth(running);
+      connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+      const firestore = getFirestore(running);
+      connectFirestoreEmulator(firestore, '127.0.0.1', 8080);
+      const storage = getStorage(running);
+      connectStorageEmulator(storage, '127.0.0.1', 9199);
+      const uid = (await signInAnonymously(auth)).user.uid;
+      const now = Timestamp.now();
+      await setDoc(doc(firestore, `users/${uid}`), {
+        email: '',
+        displayName: 'Settings Smoke',
+        createdAt: now,
+        lastLoginAt: now,
+        preferences: {
+          ...DEFAULT_USER_PREFERENCES,
+          onboardingCompleted: true,
+          theme: 'light',
+          language: 'en',
+          reducedMotion: false,
+          highContrast: false,
+        },
+      });
+
+      gone = initializeApp(config, `settings-controls-smoke-gone-${Date.now()}`);
+      const shutDown = getFirestore(gone);
+      connectFirestoreEmulator(shutDown, '127.0.0.1', 8080);
+      await terminate(shutDown);
+
+      const notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'info', 'error']);
+      TestBed.configureTestingModule({
+        imports: [ProfileSettingsComponent],
+        providers: [
+          provideRouter([]),
+          provideNoMotion(),
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: Auth, useValue: auth },
+          { provide: Firestore, useValue: firestore },
+          { provide: Storage, useValue: storage },
+          { provide: NotificationService, useValue: notifications },
+          { provide: AnalyticsService, useValue: jasmine.createSpyObj('AnalyticsService', ['trackSettingsChange']) },
+          { provide: PAGE_RELOAD, useValue: () => undefined },
+        ],
+      });
+      const account = TestBed.inject(AuthService);
+      const theme = TestBed.inject(ThemeService);
+      const translation = TestBed.inject(TranslationService);
+      const accessibility = TestBed.inject(AccessibilityService);
+      await settled("the account's profile, loaded from the emulator", () => !account.isLoading());
+      expect(account.profileDegraded()).withContext('a profile made up because its read failed').toBeFalse();
+
+      let refusing = false;
+      const seam = account as unknown as {
+        writeUserFields: (uid: string, fields: Record<string, unknown>) => Promise<void>;
+      };
+      const ownWrite = seam.writeUserFields.bind(account);
+      const writes = spyOn(seam, 'writeUserFields').and.callFake((id, fields) =>
+        refusing ? updateDoc(doc(shutDown, 'users', id), fields) : ownWrite(id, fields)
+      );
+
+      fixture = TestBed.createComponent(ProfileSettingsComponent);
+      const page = fixture.nativeElement as HTMLElement;
+      const view = fixture;
+      await settled('the page, drawn', () => !!page.querySelector('.theme-toggle') && !!page.querySelector('#reduced-motion-label'));
+
+      const themeGroup = (): MatButtonToggleGroup =>
+        view.debugElement
+          .queryAll(By.directive(MatButtonToggleGroup))
+          .find(group => group.nativeElement.classList.contains('theme-toggle'))!
+          .injector.get(MatButtonToggleGroup);
+      const themeButton = (value: string): HTMLButtonElement =>
+        (view.debugElement
+          .queryAll(By.directive(MatButtonToggle))
+          .find(toggle => toggle.nativeElement.closest('.theme-toggle') && toggle.componentInstance.value === value)!
+          .componentInstance as MatButtonToggle)._buttonElement.nativeElement;
+      const languageSelect = (): MatSelect =>
+        view.debugElement
+          .queryAll(By.directive(MatSelect))
+          .find(select => (select.componentInstance as MatSelect).options.some(option => option.value === 'tc'))!
+          .componentInstance as MatSelect;
+      const switchOf = (labelId: string): HTMLButtonElement =>
+        page.querySelector(`#${labelId}`)!.closest('mat-slide-toggle')!.querySelector<HTMLButtonElement>('button[role="switch"]')!;
+      const controls = (): { theme: unknown; pressed: string[]; language: unknown; reducedMotion: string | null } => ({
+        theme: themeGroup().value,
+        pressed: ['light', 'dark', 'system'].filter(value => (themeButton(value).getAttribute('aria-checked') ?? themeButton(value).getAttribute('aria-pressed')) === 'true'),
+        language: languageSelect().value,
+        reducedMotion: switchOf('reduced-motion-label').getAttribute('aria-checked'),
+      });
+      const services = (): { theme: unknown; pressed: string[]; language: unknown; reducedMotion: string | null } => ({
+        theme: theme.theme(),
+        pressed: [theme.theme()],
+        language: translation.requestedLocale(),
+        reducedMotion: String(accessibility.reducedMotionPreference()),
+      });
+
+      expect(services())
+        .withContext("what the services hold as the page opens: the account's look")
+        .toEqual({ theme: 'light', pressed: ['light'], language: 'en', reducedMotion: 'false' });
+      expect(controls()).withContext('the controls as the page opens').toEqual(services());
+
+      refusing = true;
+      themeButton('dark').click();
+      await settled('the notice of the refused theme', () => notifications.error.calls.count() === 1);
+      languageSelect().options.find(option => option.value === 'ja')!._selectViaInteraction();
+      await settled('the notice of the refused language', () => notifications.error.calls.count() === 2);
+      switchOf('reduced-motion-label').click();
+      await settled('the notice of the refused reduced motion', () => notifications.error.calls.count() === 3);
+      await view.whenStable();
+      view.detectChanges();
+
+      expect(notifications.error.calls.allArgs())
+        .withContext('the error notices, one for each refused pick, the keys here as the catalogs served hold no sentence')
+        .toEqual([
+          ['settings.saveFailed'],
+          ['settings.saveFailed'],
+          ['settings.saveFailed'],
+        ]);
+      expect(writes.calls.allArgs().map(([, fields]) => fields))
+        .withContext('the writes the stand-in sent to the client that has shut down')
+        .toEqual([{ 'preferences.theme': 'dark' }, { 'preferences.language': 'ja' }, { 'preferences.reducedMotion': true }]);
+      expect(services())
+        .withContext('what the services hold after the refusals: the picks, kept on this device')
+        .toEqual({ theme: 'dark', pressed: ['dark'], language: 'ja', reducedMotion: 'true' });
+      expect(controls()).withContext('the controls after the refusals').toEqual(services());
+
+      refusing = false;
+      switchOf('high-contrast-label').click();
+      await settled('the save that landed, merged into the account', () => account.currentUser()?.preferences?.highContrast === true);
+      await settled("the account's look, put back in the services", () =>
+        theme.theme() === 'light' && translation.requestedLocale() === 'en' && !accessibility.reducedMotionPreference()
+      );
+      await settled("the account's language, on the page", () => translation.currentLocale() === 'en');
+      await view.whenStable();
+      view.detectChanges();
+
+      expect(notifications.error.calls.count()).withContext('error notices once the save landed').toBe(3);
+      expect(services())
+        .withContext('what the services hold once the save landed')
+        .toEqual({ theme: 'light', pressed: ['light'], language: 'en', reducedMotion: 'false' });
+      expect(controls()).withContext('the controls once the save landed').toEqual(services());
+      expect(languageSelect().triggerValue).withContext("the language select's words").toBe('English');
+      expect(switchOf('high-contrast-label').getAttribute('aria-checked')).withContext('High contrast, which was saved').toBe('true');
+
+      const stored = await getDocumentAsOwner(`users/${uid}`);
+      expect(stored?.['preferences'])
+        .withContext('the account on the server: the save that landed, and none of the refused picks')
+        .toEqual(jasmine.objectContaining({
+          mapValue: {
+            fields: jasmine.objectContaining({
+              theme: { stringValue: 'light' },
+              language: { stringValue: 'en' },
+              reducedMotion: { booleanValue: false },
+              highContrast: { booleanValue: true },
+            }),
+          },
+        }));
+    },
+    60000
+  );
+});

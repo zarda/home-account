@@ -38,6 +38,9 @@ const RATE_RETRY_LIMIT = 3;
 @Injectable({ providedIn: 'root' })
 export class CurrencyService {
   private translationService = inject(TranslationService);
+
+  /** The formats `formatCurrency` has built, by language tag and currency code. */
+  private currencyFormats = new Map<string, Intl.NumberFormat>();
   private pwaService = inject(PwaService);
   private destroyRef = inject(DestroyRef);
 
@@ -277,22 +280,39 @@ export class CurrencyService {
     }
   }
 
-  /** Format currency amount for display */
+  /**
+   * The amount as the reader's language writes it in that currency, to the
+   * currency's own decimal places: the one format every figure a reader sees
+   * goes through, a table's cell and a chart's tooltip alike.
+   *
+   * The `Intl.NumberFormat` is built once for a language and a currency and
+   * kept, as LocaleFormatService keeps its own: a table writes one figure a
+   * cell and a tooltip one a hover, and each used to build a format, and a
+   * second to learn the currency's decimal places. A code Intl refuses is
+   * never kept; it is written with its symbol and a fixed figure each time.
+   */
   formatCurrency(amount: number, currencyCode: string): string {
     const locale = this.translationService.getIntlLocale();
-    const digits = currencyDecimalPlaces(currencyCode);
+    const key = `${locale}|${currencyCode}`;
+    let format = this.currencyFormats.get(key);
 
-    try {
-      return new Intl.NumberFormat(locale, {
-        style: 'currency',
-        currency: currencyCode,
-        minimumFractionDigits: digits,
-        maximumFractionDigits: digits
-      }).format(amount);
-    } catch {
-      const symbol = this.getCurrencyInfo(currencyCode)?.symbol ?? currencyCode;
-      return `${symbol}${amount.toFixed(digits)}`;
+    if (!format) {
+      const digits = currencyDecimalPlaces(currencyCode);
+      try {
+        format = new Intl.NumberFormat(locale, {
+          style: 'currency',
+          currency: currencyCode,
+          minimumFractionDigits: digits,
+          maximumFractionDigits: digits
+        });
+      } catch {
+        const symbol = this.getCurrencyInfo(currencyCode)?.symbol ?? currencyCode;
+        return `${symbol}${amount.toFixed(digits)}`;
+      }
+      this.currencyFormats.set(key, format);
     }
+
+    return format.format(amount);
   }
 
   /**

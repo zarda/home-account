@@ -394,6 +394,11 @@ that answers as it is subscribed to, which `failed-reads.spec.ts` holds.
   Reports, Forecast, Import history and Search history, the household, and
   the first load of the transaction list. The same two landings would close
   it. It goes to a follow-up issue.
+  *Closed by
+  [0299](0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md):
+  each of them stands focus on the page's heading while its retried read is
+  out, the category manager on its panel's header and Monthly's comparison on
+  *Monthly Details*' own, and then hands it on from there.*
 - **A refused read of the recent rows still reads as an account with no
   transaction**, by 0214's rule. That holds after a *Retry* too: 0253 has a
   reopened read of the bills, the budgets or the goals stand failed again

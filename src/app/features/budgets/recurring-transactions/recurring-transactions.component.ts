@@ -36,7 +36,7 @@ import { CategoryChipComponent } from '../../../shared/components/category-chip/
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { NotificationService } from '../../../core/services/notification.service';
-import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
+import { FocusContext, focusWhenRendered, pageHeadingOf } from '../../../shared/utils/focus-when-rendered';
 import { dialogSize } from '../../../core/config/dialog.config';
 
 @Component({
@@ -150,19 +150,48 @@ export class RecurringTransactionsComponent implements OnInit {
 
   /** Runs the tab's reads again, on new listeners, as a first load runs. */
   retry(): void {
+    this.holdFocusOnPageHeading();
     this.loadFailed.set(false);
     this.loadData(true);
   }
 
   /**
-   * Once the read a Retry opened has landed, focus, dropped as the Retry
-   * left the tab, goes to the first card's menu button; with no rule, to the
+   * What focus was stood on as Retry was pressed, for the landing after the
+   * read to move it on from: null when Retry was not pressed, or the tab is
+   * drawn outside a page.
+   */
+  private heldOn: HTMLElement | null = null;
+
+  /**
+   * Stands focus on the heading of the page this tab is drawn in as the
+   * Retry leaves with focus on it, until the read lands and hands focus on
+   * (focusAfterRetry). The tab has no heading of its own. The heading is looked
+   * for at the press, not at construction: a tab's body is attached to the
+   * page only while its tab is the one shown. Called before the read is
+   * opened: one that answers as it is subscribed to queues both landings for
+   * one render, and they run in the order they were queued. The page is not
+   * scrolled to its heading, and focus the reader holds anywhere else stays
+   * there.
+   */
+  private holdFocusOnPageHeading(): void {
+    this.heldOn = pageHeadingOf(this.focus.host);
+    if (this.heldOn) focusWhenRendered(this.focus, this.heldOn, { onlyIfDropped: true, preventScroll: true });
+  }
+
+  /**
+   * Once the read a Retry opened has landed, focus, held on the page's
+   * heading meanwhile, goes to the first card's menu button; with no rule, to the
    * empty state's Add recurring; and to the Retry again if the read failed
-   * again. Focus the reader has put anywhere else stays there.
+   * again. Focus the reader has put anywhere else stays there. The heading
+   * held is let go as the landing is queued, so no later landing moves focus
+   * from it.
    */
   private focusAfterRetry(): void {
+    const from = this.heldOn;
+    this.heldOn = null;
     focusWhenRendered(this.focus, ['.recurring-grid .action-btn', 'app-empty-state button', '.load-failed-landing'], {
       onlyIfDropped: true,
+      from,
     });
   }
 

@@ -92,9 +92,22 @@ export class ProfileSettingsComponent {
    * each stored transaction's base-currency amount.
    */
   baseCurrency = baseCurrencyOf(this.authService.currentUser());
-  theme: ThemePreference = this.authService.currentUser()?.preferences?.theme || 'system';
   dateFormat = this.dateFormatService.preference();
-  language: SupportedLocale = (this.authService.currentUser()?.preferences?.language as SupportedLocale) || this.translationService.currentLocale();
+
+  /**
+   * The theme the page is drawn in, as ThemeService holds it: a pick moves
+   * it, and so does the account's sync, which puts a refused pick back once a
+   * later save lands. The toggle shows this, never a copy of the pick.
+   */
+  readonly theme = this.themeService.theme;
+
+  /**
+   * The language last asked of TranslationService, which a pick and the
+   * account's sync both move, and which a catalog that fails to load puts
+   * back to the language on screen. `currentLocale` would not do: it never
+   * moves for a catalog that failed, so the select would keep that pick.
+   */
+  readonly language = this.translationService.requestedLocale;
 
   /**
    * Pattern-only labels keep the select value from colliding with the arrow;
@@ -191,9 +204,14 @@ export class ProfileSettingsComponent {
     }
   }
 
-  async onThemeChange(): Promise<void> {
-    this.themeService.setTheme(this.theme);
-    await this.savePreference({ theme: this.theme }, 'settings.theme');
+  /**
+   * Shows the page in the theme picked and saves it. A refused save leaves the
+   * pick on this device (ADR 0293), and the toggle goes on showing it because
+   * the service still holds it.
+   */
+  async onThemeChange(theme: ThemePreference): Promise<void> {
+    this.themeService.setTheme(theme);
+    await this.savePreference({ theme }, 'settings.theme');
     this.analytics.trackSettingsChange({ setting: 'theme' });
   }
 
@@ -202,10 +220,20 @@ export class ProfileSettingsComponent {
    * from here, never from `TranslationService.setLocale`: that also runs at
    * boot, on its own error fallback and when preferences sync from the
    * database, none of which is someone changing a setting.
+   *
+   * The select is set to the language the service ended on as well as bound
+   * to it: a catalog that fails before the page has drawn the pick leaves the
+   * binding where it began, so it writes nothing, as the currency's refusal
+   * explains.
    */
-  async onLanguageChange(): Promise<void> {
-    await this.translationService.setLocale(this.language);
-    await this.savePreference({ language: this.language }, 'settings.language');
+  async onLanguageChange(event: MatSelectChange): Promise<void> {
+    const picked: SupportedLocale = event.value;
+    await this.translationService.setLocale(picked);
+    if (this.language() !== picked) {
+      event.source.value = this.language();
+      this.changeDetector.markForCheck();
+    }
+    await this.savePreference({ language: picked }, 'settings.language');
     this.analytics.trackSettingsChange({ setting: 'language' });
   }
 

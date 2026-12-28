@@ -63,6 +63,9 @@ const PROVIDER_PREFERENCE_LABELS: Record<keyof LLMProviderPreferences, string> =
   translation: 'settings.translationProvider',
 };
 
+/** Counts the pages built, so the ids a held queue button names are one page's alone. */
+let queueCardSeq = 0;
+
 /**
  * The AI settings page. Where a card's avatar tile is its `mat-icon` itself,
  * the icon is 40px with the glyph centred in it and no padding, which would
@@ -782,6 +785,57 @@ export class AiSettingsPageComponent implements OnInit {
     }
   }
 
+  /**
+   * The ids of the lines a held queue button is described by: the queue
+   * card's count and its label, its being read, not imported and closed
+   * lines, and the page's offline line. Each is on its element only while
+   * that element is drawn.
+   */
+  protected readonly queueLineIds = ((seq: number) => ({
+    count: `ai-queue-count-${seq}`,
+    label: `ai-queue-label-${seq}`,
+    reading: `ai-queue-reading-${seq}`,
+    failed: `ai-queue-failed-${seq}`,
+    closed: `ai-queue-closed-${seq}`,
+    offline: `ai-queue-offline-${seq}`,
+  }))(++queueCardSeq);
+
+  /** The ids of the queue card's lines that are drawn now, in the order drawn. */
+  private readonly queueLinesDrawn = computed<string[]>(() => [
+    this.queueLineIds.count,
+    this.queueLineIds.label,
+    ...(this.readingCount() > 0 ? [this.queueLineIds.reading] : []),
+    ...(this.failedCount() > 0 ? [this.queueLineIds.failed] : []),
+    ...(this.queueClosed() ? [this.queueLineIds.closed] : []),
+  ]);
+
+  /**
+   * What a held Sync Now names as its description, or null while it can be
+   * pressed: the card's drawn lines, which say how many wait, how many are
+   * being read and whether the queue closed, and the page's offline line when
+   * the device is offline. No sentence is written for the hold; the lines
+   * that already stand on the page are its reason. While its own sync is what
+   * holds it, running online on a queue still this tab's, the not imported
+   * line is left out: a receipt out of tries is not why the button waits, and
+   * the count and the being read line are.
+   */
+  protected readonly syncHeldBy = computed<string | null>(() => {
+    if (this.canSyncNow()) return null;
+    const heldByOwnSync = this.queueSyncing() && this.isOnline() && !this.queueClosed();
+    return [
+      ...this.queueLinesDrawn().filter(id => !heldByOwnSync || id !== this.queueLineIds.failed),
+      ...(this.isOnline() ? [] : [this.queueLineIds.offline]),
+    ].join(' ');
+  });
+
+  /** Whether Clear Queue has nothing to act on: nothing is queued, or the queue is no longer this tab's. */
+  protected readonly clearHeld = computed(() => !this.hasQueuedEntries() || this.queueClosed());
+
+  /** What a held Clear Queue names as its description, or null while it can be pressed: the card's drawn lines. */
+  protected readonly clearHeldBy = computed<string | null>(() =>
+    this.clearHeld() ? this.queueLinesDrawn().join(' ') : null
+  );
+
   /** The line under the provider cards while offline, with the wait for Sync Now after it while Auto-sync is off. */
   protected offlineWarning = computed(() => queuedReceiptLine(
     (key, params) => this.translationService.t(key, params),
@@ -825,7 +879,7 @@ export class AiSettingsPageComponent implements OnInit {
    * staying pressable, and a press on it still reaches this method.
    */
   async clearQueue(): Promise<void> {
-    if (this.queueClosed() || !this.hasQueuedEntries()) return;
+    if (this.clearHeld()) return;
 
     try {
       await this.offlineQueue.clearAll();

@@ -263,23 +263,69 @@ spending chart and the insights card out
 
 ### Retry and focus
 
-`retry()` clears the state, lets go of the old subscription and runs the
-load again with `retried` set. *Retry* leaves the page as the read opens,
-and on most pages focus stands on the document until the read lands; the
-dashboard, the totals and the list's edge rows give it a place meanwhile
+`retry()` stands focus on a heading, clears the state, lets go of the old
+subscription and runs the load again with `retried` set. *Retry* leaves
+the page as the read opens, and every page gives focus a place meanwhile
 ([below](#where-focus-stands-while-a-retried-read-is-out)). Once the read
-lands the page hands focus on with `focusWhenRendered`
-and `onlyIfDropped`: to the first loaded control, else the empty state's
-button, else `.load-failed-landing` when the read failed again: *Retry*,
-or what stands in its place once the client has shut down.
+lands the page hands focus on with `focusWhenRendered`, `onlyIfDropped`
+and `from:` that heading: to the first loaded control, else the empty
+state's button, else `.load-failed-landing` when the read failed again:
+*Retry*, or what stands in its place once the client has shut down.
 
 ```ts
+retry(): void {
+  this.holdFocusOnHeading();
+  this.loadFailed.set(false);
+  this.budgetsSub?.unsubscribe();
+  this.loadBudgets(true);
+}
+
+private holdFocusOnHeading(): void {
+  focusWhenRendered(this.focus, PAGE_HEADING, { onlyIfDropped: true, preventScroll: true });
+}
+
 private focusAfterRetry(): void {
   focusWhenRendered(this.focus, ['.budget-grid .menu-btn', 'app-empty-state button', '.load-failed-landing'], {
     onlyIfDropped: true,
+    from: this.focus.host.querySelector(PAGE_HEADING),
   });
 }
 ```
+
+The hold is asked for before the read is opened. A read that answers as it
+is subscribed to queues both landings for one render, and they run in the
+order they were queued.
+
+**A surface with no heading of its own** (Goals, Recurring, Forecast, the
+transaction list) reads the heading of the page it is drawn in with
+`pageHeadingOf(host)` at the press, keeps it in a field, passes it as
+`from:` on the landing of that read and clears it there, so no later
+landing moves focus from the heading. The category manager does the same
+with the header of the Settings panel it sits in
+([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)):
+
+```ts
+private heldOn: HTMLElement | null = null;
+
+private holdFocusOnPageHeading(): void {
+  this.heldOn = pageHeadingOf(this.focus.host);
+  if (this.heldOn) focusWhenRendered(this.focus, this.heldOn, { onlyIfDropped: true, preventScroll: true });
+}
+
+private focusAfterRetry(): void {
+  const from = this.heldOn;
+  this.heldOn = null;
+  focusWhenRendered(this.focus, ['.goals-grid button', 'app-empty-state button', '.load-failed-landing'], {
+    onlyIfDropped: true,
+    from,
+  });
+}
+```
+
+`pageHeadingOf` answers the `h1.page-title` of the first element around
+the host that holds one. It stops at the shell's `.content-wrapper`, and
+never answers a dialog's title to a host on the page, nor the page's to a
+host in an overlay.
 
 Reports draws a different body under each tab, so it names no control of
 its own. Its `focusAfterRetry` looks for the first control in the body of
@@ -292,7 +338,7 @@ private focusAfterRetry(): void {
   focusWhenRendered(
     this.focus,
     [`.mat-mdc-tab-body-active ${control}`, '.mat-mdc-tab[aria-selected="true"]', '.load-failed-landing'],
-    { onlyIfDropped: true }
+    { onlyIfDropped: true, from: this.focus.host.querySelector(PAGE_HEADING) }
   );
 }
 ```
@@ -334,15 +380,31 @@ the table there too
 | the dashboard's period, and its cards | the page's heading for the period, taken without a scroll, the card's own for a card | the landings in [dashboard.md](dashboard.md#failed-and-not-read) |
 | the period totals on `/transactions` | the totals' group, named *Period totals* | the group, or *Retry* when it failed again ([period-totals.md](period-totals.md#retry)) |
 | an edge row of the transaction list | the row beside it, the first for the edge above and the last for the edge below: its menu button, or its checkbox on a phone while rows are being chosen | the same row, or that *Retry* when it failed again |
-| every other page | the document | the page's own hand-off, above |
+| Budgets, Reports' period, Import history, the saved answers, the household | the page's heading, taken without a scroll | the page's own hand-off, above; the household's swap ([household.md](household.md#flows)) |
+| Reports' comparison with last year | *Monthly Details*' own heading, `h2#monthly-details-title` | the table where it scrolls, else the Monthly tab's label, or *Retry* when it failed again |
+| Goals, Recurring, Forecast, the transaction list's first load | the heading of the page each is drawn in, found by `pageHeadingOf` at the press | the surface's own hand-off |
+| the category manager | the header of the Settings panel it sits in, a tab stop of its own; the page's heading where it is drawn in no panel | the first row's menu button, the empty state's *Add category*, or *Retry* |
 
-The first three move focus only when the press held it, and make the second
+Every row moves focus only when the press held it, and makes the second
 move `from:` where focus stood, or `onlyIfDropped` would leave it there.
-Focus the reader puts elsewhere meanwhile stays. With no row listed, an edge
+Focus the reader puts elsewhere meanwhile stays. Focus the reader puts on
+that same heading while the read is out is moved on with it, since it cannot
+be told from focus *Retry* left there. The category manager's panel header
+is the exception, being a tab stop a reader can come back to: it is let go
+the first time focus leaves it, and a reader who returns to it stays.
+
+A landing no *Retry* armed takes no `from:`, and a reader who stands on the
+page's heading stays there: a horizon change on Forecast whose read fails, a
+first load of the transaction list that fails, and every swap of the
+household that a loss, a leave or a create armed. A change of household
+still leaves focus on the switcher.
+
+With no row listed, an edge
 row's *Retry* hands on as the list's own does: the first row to be listed,
 the empty state's button, or *Retry* again
 ([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md),
-[ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)).
+[ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md),
+[ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)).
 
 ### A client that shut down
 
@@ -677,6 +739,15 @@ names a household, ended memberships included, or whose index could not be
 read, and is then described by `settings.deleteAllHouseholdOnly`
 ([data.md](data.md#actions-with-nothing-to-act-on)).
 
+`/ai`'s **Sync Now** and **Clear Queue** are held the same way,
+`disabledInteractive` with a handler that returns first, and have no
+reason line of their own: while held, each names with `aria-describedby`
+the queue card's lines that are drawn, and **Sync Now** the page's offline
+line as well while the device is offline. A button that can be pressed
+carries no description
+([ADR 0301](ADR/0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md);
+[receipt-import.md](receipt-import.md)).
+
 ## How to add a page
 
 - [ ] **Loading.** Pass `app-loading-spinner` a message that names what is
@@ -699,14 +770,21 @@ read, and is then described by `settings.deleteAllHouseholdOnly`
 - [ ] **A shared list.** If the rows are a service's signal other doors
       fill, show the failed state only while it is empty; if the rows are
       one list reused across periods, show it whatever the list holds.
-- [ ] **`retry()`** clears the state, unsubscribes and loads again with
-      `retried` set.
+- [ ] **`retry()`** stands focus on a heading, then clears the state,
+      unsubscribes and loads again with `retried` set.
+- [ ] **Focus while the read is out** on the page's `h1.page-title`,
+      through `focusWhenRendered` with `onlyIfDropped` and
+      `preventScroll`, asked for before the read is opened. A surface
+      with no heading of its own reads `pageHeadingOf(host)` at the press
+      and keeps it; a dashboard card uses its own `h2` with
+      `tabindex="-1"`, an entry in `RETRY_HEADINGS` and `holdFocusOn`.
 - [ ] **Focus after Retry** through `focusWhenRendered` with
-      `onlyIfDropped`: the first loaded control, the empty state's button,
-      then `.load-failed-landing`. A dashboard card also stands focus on its
-      heading while the read is out: `tabindex="-1"`, an entry in
-      `RETRY_HEADINGS`, `holdFocusOn` before the read opens, and the
-      landings through `handFocusOnFrom`.
+      `onlyIfDropped` and `from:` what was held: the first loaded control,
+      the empty state's button, then `.load-failed-landing`. A landing no
+      *Retry* armed passes no `from:`.
+- [ ] **The spec** calls `holdsFocusOnItsHeading` in
+      `failed-reads.spec.ts` with the mount, the held read, the hold and
+      the landing.
 - [ ] **A card that reads for itself,** beside a list other readers count:
       keep *failed* and *not read* apart, so a *Retry* held open draws a
       spinner and nothing reads the empty list as none
@@ -732,7 +810,7 @@ read, and is then described by `settings.deleteAllHouseholdOnly`
 
 | File | Holds |
 |---|---|
-| `src/app/failed-reads.spec.ts` | every surface mounted over its real service and a listener that fails: the failed state, silence over a refusal and an abort, rows kept after an answer, Retry and focus, the dashboard's headings while a retried read is out, *Reload page* and the device's sentence when a retried read finds the client gone, a shared list's rows, a period or horizon change, Monthly's comparison with last year, and the dashboard's Retry buttons, its three cards, its recap and what it publishes to the widget |
+| `src/app/failed-reads.spec.ts` | every surface mounted over its real service and a listener that fails: the failed state, silence over a refusal and an abort, rows kept after an answer, Retry and focus, the heading each surface stands focus on while its retried read is out (`holdsFocusOnItsHeading`, for every surface, Reports, its comparison, Forecast and the dashboard's five), *Reload page* and the device's sentence when a retried read finds the client gone, a shared list's rows, a period or horizon change, Monthly's comparison with last year, and the dashboard's Retry buttons, its three cards, its recap and what it publishes to the widget |
 | `src/app/core/services/testing/failing-listener.ts` | `failingListener()`, the stand-in a spec hands to `subscribeToCollection`: it emits rows as it opens if given any, `emit` delivers a later snapshot and `fail` an error inside the Angular zone ([testing.md](testing.md#a-read-that-fails-at-its-listener)) |
 | `src/app/shared/components/load-failed/load-failed.component.spec.ts` | the component: alert, description, output, labels, layout; *once the client has shut down*, the reload, the device's sentence, the landing, and focus handed from the button to the sentence on a device |
 | `transaction-list.component.spec.ts`, `transactions.component.spec.ts`, `household.component.spec.ts`, `insights-tab.component.spec.ts` | their own failed rows: the button that reloads, and focus when the client goes under it; the list's under *an edge row's Retry*, focus while a page is out |

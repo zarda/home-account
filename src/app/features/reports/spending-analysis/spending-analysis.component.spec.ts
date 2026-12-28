@@ -575,7 +575,7 @@ describe('SpendingAnalysisComponent', () => {
       expect(result).toBe('Savings Rate: 12.3%');
     });
 
-    it('formats the currency datasets through the locale formatter, to two places', () => {
+    it("formats the currency datasets as the table's cells are, through the currency service", () => {
       const label = component.chartOptions()!.plugins!.tooltip!.callbacks!.label as (
         context: unknown
       ) => string;
@@ -583,8 +583,56 @@ describe('SpendingAnalysisComponent', () => {
         dataset: { label: 'Income' },
         parsed: { y: 5000 }
       });
-      expect(result).toBe('Income: $N(5000|1.2-2)');
-      expect(localeFormat.formatNumber).toHaveBeenCalledOnceWith(5000, '1.2-2');
+      expect(result).toBe('Income: USD 5000.00');
+      expect(localeFormat.formatNumber).not.toHaveBeenCalled();
+    });
+
+    for (const [currency, income, expense] of [
+      ['USD', '$4,584.01', '$120.50'],
+      ['JPY', '¥4,584', '¥121'],
+    ] as const) {
+      it(`prints the figure its table prints for the same point, in ${currency}`, () => {
+        spyOn(mockCurrencyService, 'formatCurrency').and.callFake((amount: number, code: string) =>
+          new Intl.NumberFormat('en-US', { style: 'currency', currency: code }).format(amount)
+        );
+        component.transactions = [
+          makeTransaction('income', 4584.01, new Date(2024, 5, 3)),
+          makeTransaction('expense', 120.5, new Date(2024, 5, 3))
+        ];
+        component.currency = currency;
+        fixture.detectChanges();
+        const label = component.chartOptions()!.plugins!.tooltip!.callbacks!.label as (
+          context: unknown
+        ) => string;
+        const [incomeSet, expenseSet] = component.chartData().datasets;
+        const at = (incomeSet.data as number[]).findIndex(value => value > 0);
+        const row = component.tableRows()[at];
+
+        const shown = [incomeSet, expenseSet].map(dataset =>
+          label({ dataset, parsed: { y: dataset.data[at] } })
+        );
+
+        expect(shown).toEqual([`${incomeSet.label}: ${row.cells[0]}`, `${expenseSet.label}: ${row.cells[1]}`]);
+        expect(row.cells).withContext("the table's own cells").toEqual([income, expense]);
+      });
+    }
+
+    it('leaves the savings-rate line to one decimal and a percent sign, as its table cell is', () => {
+      component.transactions = [
+        makeTransaction('income', 1000, new Date(2024, 0, 5)),
+        makeTransaction('expense', 877, new Date(2024, 0, 20)),
+        makeTransaction('income', 1000, new Date(2024, 1, 5)),
+        makeTransaction('expense', 800, new Date(2024, 1, 20))
+      ];
+      component.dateRange = { start: new Date(2024, 0, 1), end: new Date(2024, 1, 29) };
+      fixture.detectChanges();
+      const label = component.chartOptions()!.plugins!.tooltip!.callbacks!.label as (
+        context: unknown
+      ) => string;
+      const rate = component.chartData().datasets.find(dataset => dataset.yAxisID === 'y1')!;
+
+      expect(label({ dataset: rate, parsed: { y: rate.data[0] } })).toBe(`${rate.label}: 12.3%`);
+      expect(component.tableRows()[0].cells[2]).toBe('12.3%');
     });
   });
 

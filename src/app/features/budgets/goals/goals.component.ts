@@ -24,7 +24,7 @@ import {
 } from './goal-contribute-dialog/goal-contribute-dialog.component';
 import { GoalProgressCardComponent } from './goal-progress-card/goal-progress-card.component';
 import { dialogSize } from '../../../core/config/dialog.config';
-import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
+import { FocusContext, focusWhenRendered, pageHeadingOf } from '../../../shared/utils/focus-when-rendered';
 
 /**
  * The Goals tab on the Budgets page: savings goals and projects, each a
@@ -113,20 +113,49 @@ export class GoalsComponent implements OnInit {
 
   /** Runs the goals read again, on a new listener, as a first load runs. */
   retry(): void {
+    this.holdFocusOnPageHeading();
     this.loadFailed.set(false);
     this.goalsSub?.unsubscribe();
     this.loadGoals(true);
   }
 
   /**
-   * Once the read a Retry opened has landed, focus, dropped as the Retry
-   * left the tab, goes to the first card's first button; with no goal, to
+   * What focus was stood on as Retry was pressed, for the landing after the
+   * read to move it on from: null when Retry was not pressed, or the tab is
+   * drawn outside a page.
+   */
+  private heldOn: HTMLElement | null = null;
+
+  /**
+   * Stands focus on the heading of the page this tab is drawn in as the
+   * Retry leaves with focus on it, until the read lands and hands focus on
+   * (focusAfterRetry). The tab has no heading of its own. The heading is looked
+   * for at the press, not at construction: a tab's body is attached to the
+   * page only while its tab is the one shown. Called before the read is
+   * opened: one that answers as it is subscribed to queues both landings for
+   * one render, and they run in the order they were queued. The page is not
+   * scrolled to its heading, and focus the reader holds anywhere else stays
+   * there.
+   */
+  private holdFocusOnPageHeading(): void {
+    this.heldOn = pageHeadingOf(this.focus.host);
+    if (this.heldOn) focusWhenRendered(this.focus, this.heldOn, { onlyIfDropped: true, preventScroll: true });
+  }
+
+  /**
+   * Once the read a Retry opened has landed, focus, held on the page's
+   * heading meanwhile, goes to the first card's first button; with no goal, to
    * the empty state's Add goal; and to the Retry again if the read failed
-   * again. Focus the reader has put anywhere else stays there.
+   * again. Focus the reader has put anywhere else stays there. The heading
+   * held is let go as the landing is queued, so no later landing moves focus
+   * from it.
    */
   private focusAfterRetry(): void {
+    const from = this.heldOn;
+    this.heldOn = null;
     focusWhenRendered(this.focus, ['.goals-grid button', 'app-empty-state button', '.load-failed-landing'], {
       onlyIfDropped: true,
+      from,
     });
   }
 

@@ -287,7 +287,11 @@ reader's currency ([forecast.md](forecast.md)); Spending Analysis's are its
 days or months, headed *Date* or *Month* (`common.month`), with income,
 total expenses and, where the chart draws it, the savings rate. Each
 rebuilds from the same computed state the chart reads, so a horizon or a
-granularity change reaches both. The button's words wrap whole in a narrow
+granularity change reaches both. A point's tooltip prints the money figure
+its table cell prints, both through `CurrencyService.formatCurrency`, so a
+reader of the table and a reader of the chart are given one figure
+([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md)).
+The button's words wrap whole in a narrow
 card at Extra large, and the button grows with them.
 
 **Each series has a second cue.** Spending Analysis's income is a solid line
@@ -2204,8 +2208,16 @@ the audit's row D2-j132b-1, read on 2026-11-28 at 375 and 320px).
   is opened through Material's public `show()`, and is placed against a
   button that is back on screen: its surface stands below the button's
   foot, and the button takes a press at its centre. Focus a tap handed over
-  opens none, the *User menu*'s button has no tooltip, and a header an
-  upward scroll brought back has its three let go and none shown.
+  opens none, and the *User menu*'s button has no tooltip.
+- **With no keyboard focus in the header, the button a pointer rests on
+  gets its tooltip.** A header an upward scroll brought back has its three
+  let go, and a mouse that stood where one of them arrived sent no
+  `mouseenter`. At rest the header hands that button the event, and
+  Material's own handler opens the tooltip after its show delay and closes
+  it when the pointer leaves. Keyboard focus comes first when both exist,
+  and nothing opens on a device whose pointer cannot hover
+  (`(hover: none)`), nor when the pointer rests on none of the three
+  ([ADR 0303](ADR/0303-a-resting-pointer-gets-its-tooltip-a-wide-figure-keeps-its-button-and-the-scroll-padding-stays.md)).
 - **What a reader gets.** Each of the three buttons is named by its
   `aria-label` and the tooltip repeats that name for the eye, so nothing a
   screen reader hears moved. For the length of the slide, 0.3s where motion
@@ -2237,7 +2249,14 @@ transitionend comes*, *stays shut when a return interrupts the slide that
 takes the header away: the cancel of that slide is heard with the slide
 back already running, and rests nothing*, a `transitioncancel` that is not
 the header's own slide, one heard while the header leaves again, and the
-listener's removal); *HeaderComponent, through its own
+listener's removal). Under it, *and of the control a pointer rests on, the
+header brought back by an upward scroll* holds the pointer's tooltip for
+each of the three buttons (*opens the tooltip of ${name} below its button
+once the header rests under a pointer standing on it*), its closing as the
+pointer leaves, its staying while the pointer crosses onto it, the one
+listener after two rests, keyboard focus first, and nothing on a device that
+cannot hover; the cases answer for the hovered button themselves, since a
+test runner moves no pointer. *HeaderComponent, through its own
 template* pins a header that never left, on keyboard focus and on hover
 ([ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md);
 [testing.md](testing.md#a-slide-is-held-half-way-not-raced) for how the
@@ -3283,7 +3302,8 @@ a period change never reopens that read, so it brings no spinner back
 
 **Focus is handed on after Retry.** A press on *Retry* removes the button
 as the read opens. Once the read lands the page hands focus, through
-`focusWhenRendered` with `onlyIfDropped`, to the first control of what
+`focusWhenRendered` with `onlyIfDropped` and `from:` the heading that held
+it meanwhile, to the first control of what
 loaded, else to the empty state's button, else to *Retry* again when the
 read failed again. On Reports a body with no control of its own takes
 focus on its tab's label; the Analysis tab's body has one, the *Show as
@@ -3314,6 +3334,23 @@ five headings, the four cards' and the page's. The page's takes focus
 without a scroll, since on a phone it can stand a screen above the figures
 that are being read again; a card's heading is right above its card
 ([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)).
+
+**Every other page's *Retry* does the same.** Budgets, Reports, Import
+history, the saved answers and the household stand focus on the page's
+`h1.page-title`; Reports' comparison with last year on *Monthly Details*'
+own heading, which carries `tabindex="-1"` for it; Goals, Recurring,
+Forecast and the transaction list's first load on the heading of the page
+each is drawn in, which `pageHeadingOf` finds at the press; and the category
+manager on the header of the Settings panel it sits in, the one hold that is
+a tab stop. Each is taken without a scroll and only when the press held
+focus, and the landing after the read moves focus on `from:` it; the
+panel's header is let go once focus leaves it, so a reader who tabs back to
+it is left there. A landing
+no *Retry* armed, a horizon change that fails or the list's first load,
+moves no focus from the heading, and a change of household still leaves
+focus on the switcher
+([page-states.md](page-states.md#where-focus-stands-while-a-retried-read-is-out),
+[ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)).
 
 **Offline is a status region that is always there.** The shell's
 `p.offline-line` carries `role="status"` and is in the page online and
@@ -3375,9 +3412,12 @@ queue's *Sync Now* and *Clear Queue* on `/ai` have nothing to do once their
 own press has worked, and a button disabled under the focus drops it to the
 page. Both are `disabled` with `disabledInteractive` whenever they are
 held: the button stays in the tab order, says `aria-disabled`, and its
-handler returns first on a press. They carry no reason line; the card's
-figure and lines beside them say what waits
+handler returns first on a press. No reason line is written for them: the
+card's figure and lines beside them say what waits, and a held button names
+those of them that are drawn with `aria-describedby`, *Sync Now* adding the
+page's offline line while offline. A button that can be pressed names none
 ([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md),
+[ADR 0301](ADR/0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md),
 [receipt-import.md](receipt-import.md)).
 
 **An empty state offers its action as a button.** Where an empty state
@@ -3749,11 +3789,19 @@ because CSS alone cannot reach the last two:
 Both kill-switches collapse durations rather than removing animations, so
 animation-end hooks still fire.
 
-The settings toggle for this one reads the **stored** preference, not
-`reducedMotion()`. Bound to the resolved value it would read "on" —
-unturnable off — for anyone whose OS already asks for reduced motion, while
-writing `false` to a preference that was already false. Font size and high
-contrast read the service's signals, where stored and resolved are the same.
+The settings toggle for this one reads the account's own half,
+`AccessibilityService.reducedMotionPreference`, not `reducedMotion()`. Bound
+to the resolved value it would read "on" — unturnable off — for anyone whose
+OS already asks for reduced motion, while writing `false` to a preference
+that was already false. It reads the service and not the account's stored
+value, as font size and high contrast do: a pick whose save is refused stays
+applied on this device, and the next save that lands puts the account's look
+back, and a switch that follows the service shows the pick while the page
+does and goes back with it. *Theme* and *Language* follow their services the
+same way, `ThemeService.theme` and `TranslationService.requestedLocale`; the
+language select reads what was last asked for, which a catalog that fails to
+load puts back to the language on screen
+([ADR 0300](ADR/0300-a-settings-control-shows-the-look-the-page-has.md)).
 
 **Adding a new animation?** If it is CSS, both kill-switches already cover it.
 If it runs through WAAPI or paints to a canvas, inject `AccessibilityService`
@@ -4399,7 +4447,9 @@ so 11 are left, four of them drag states.
   rather than the media query.
 - `accessibility-settings.component.spec.ts` pins that only the touched
   preference key is written, that the reduced-motion toggle shows the
-  stored value rather than the resolved one, that each switch is named by
+  service's own preference rather than the resolved one, goes back with the
+  service once a later save lands after a refused pick, and stays off when
+  only the system asks for reduced motion, that each switch is named by
   the words its own label shows and described by its hint in en, ja and tc,
   that the undo window is saved and reported as `undo_window`, put back to
   the account's length unreported when its save is refused, and that the
@@ -5244,7 +5294,10 @@ did not describe
   WebKit, where whether a 0.01ms slide starts and ends a transition is not
   known. A long press on a phone, which opens a tooltip through the same
   `show()`, was not read. A pointer resting where the header arrives gets
-  no tooltip from the slide back, until it leaves the button and returns;
+  its tooltip since
+  [ADR 0303](ADR/0303-a-resting-pointer-gets-its-tooltip-a-wide-figure-keeps-its-button-and-the-scroll-padding-stays.md),
+  held by cases that answer for the hovered button themselves, no real
+  pointer being moved in a spec;
   `transitioncancel` is heard since
   [ADR 0268](ADR/0268-four-small-holds-and-what-two-width-cases-assumed.md),
   by a case that takes the transition off the host half-way; a cancel
@@ -5613,11 +5666,11 @@ did not describe
   app.** The shell's line does not say which rows are old, and a refusal
   or an abort still says nothing
   ([ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
-- **After *Retry*, focus stands on the document while the read is out on
-  the other pages' failed states:** Budgets, Goals, Recurring, the category
-  manager, Reports, Forecast, the two histories, the household and the
-  transaction list's first load
-  ([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)).
+- **A retried read that is replaced before it answers leaves focus on the
+  heading *Retry* stood it on,** and so does a household retry that ends on
+  the notice that the household is not loaded on this device, which is no
+  landing. The heading is still on the page
+  ([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)).
 - **The transaction list's alert in the native app runs two sentences
   together,** *Couldn't load transactions Close the app and open it
   again.*, the first having no stop of its own.
