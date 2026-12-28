@@ -9,7 +9,16 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { FocusContext, dropRepeatsOfHeldKey, focusWhenRendered, pageHeadingOf } from './focus-when-rendered';
+import {
+  FocusContext,
+  FocusHold,
+  dropRepeatsOfHeldKey,
+  focusWhenRendered,
+  holdFocusWhenRendered,
+  holdsFocus,
+  inView,
+  pageHeadingOf
+} from './focus-when-rendered';
 import { pressKey } from '../../core/services/testing';
 
 /**
@@ -452,6 +461,399 @@ describe('focusWhenRendered', () => {
 
       expect(keydown('Enter', true).defaultPrevented).withContext('a repeat, after the component went').toBeFalse();
     });
+  });
+});
+
+/**
+ * A page in a scroll port of 200px whose top 40px a header covers
+ * (`scroll-padding-top`): a heading and a control at its top, and 600px
+ * down a section that draws a Retry, or, once its read has landed, a
+ * control of its own.
+ */
+@Component({
+  standalone: true,
+  template: `
+    <div class="port" style="height: 200px; overflow-y: auto; scroll-padding-top: 40px; position: relative">
+      <h1 class="title" tabindex="-1" style="margin: 0; height: 30px">Title</h1>
+      <button type="button" class="far-landing" style="display: block; height: 20px">Far</button>
+      <div style="height: 600px"></div>
+      <section class="read" style="display: block; height: 60px">
+        @if (failed()) {
+          <button type="button" class="retry" style="display: block; height: 20px">Retry</button>
+        } @else {
+          <button type="button" class="near-landing" style="display: block; height: 20px">Near</button>
+        }
+      </section>
+      <div style="height: 600px"></div>
+    </div>
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+class HeldPageComponent {
+  readonly failed = signal(true);
+  readonly context: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef)
+  };
+}
+
+describe('holdFocusWhenRendered', () => {
+  let fixture: ComponentFixture<HeldPageComponent>;
+  let page: HeldPageComponent;
+  let elsewhere: HTMLButtonElement;
+
+  const find = <T extends HTMLElement = HTMLElement>(selector: string): T => {
+    const found = (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
+    expect(found).withContext(selector).not.toBeNull();
+    return found!;
+  };
+
+  function render(): void {
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  /** Scrolls the port so the section stands `below` px under the header's band. */
+  function showSection(below = 20): HTMLElement {
+    const port = find('.port');
+    port.scrollTop = find('.read').offsetTop - 40 - below;
+    return port;
+  }
+
+  /** A press of Retry with focus on it: the hold is asked for, the read opens and the Retry leaves. */
+  function pressRetry(previous: FocusHold | null = null): FocusHold {
+    find('.retry').focus();
+    const hold = holdFocusWhenRendered(page.context, '.title', previous);
+    page.failed.set(false);
+    render();
+    return hold;
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ imports: [HeldPageComponent] });
+    fixture = TestBed.createComponent(HeldPageComponent);
+    page = fixture.componentInstance;
+    fixture.detectChanges();
+    elsewhere = document.body.appendChild(document.createElement('button'));
+    elsewhere.type = 'button';
+  });
+
+  afterEach(() => elsewhere.remove());
+
+  describe('the hold', () => {
+    it('stands focus on the heading as the Retry leaves, without scrolling the page to it', () => {
+      const port = showSection();
+      const before = port.scrollTop;
+
+      const hold = pressRetry();
+
+      expect(document.activeElement).toBe(find('.title'));
+      expect(hold.standing()).toBe(find('.title'));
+      expect(port.scrollTop).withContext('the port, where it was read').toBe(before);
+    });
+
+    it('never stands when the reader held focus elsewhere at the press, and moves nothing', () => {
+      elsewhere.focus();
+      const hold = holdFocusWhenRendered(page.context, '.title');
+      page.failed.set(false);
+      render();
+
+      expect(document.activeElement).toBe(elsewhere);
+      expect(hold.standing()).toBeNull();
+    });
+
+    it('stands at once for a press made with focus already on the heading, as after a tap that focused no button', () => {
+      const title = find('.title');
+      title.focus();
+      const hold = holdFocusWhenRendered(page.context, '.title');
+      page.failed.set(false);
+      render();
+
+      expect(hold.standing()).toBe(title);
+
+      focusWhenRendered(page.context, '.near-landing', { onlyIfDropped: true, held: hold });
+      render();
+      expect(document.activeElement).toBe(find('.near-landing'));
+    });
+
+    it('is let go the first time focus leaves the heading, and stays let go when the reader comes back', () => {
+      const hold = pressRetry();
+
+      elsewhere.focus();
+      expect(hold.standing()).withContext('once focus left the heading').toBeNull();
+      find('.title').focus();
+      expect(hold.standing()).withContext('with the reader back on the heading').toBeNull();
+    });
+
+    it('is not let go by a window that loses focus, which leaves the heading the active element', () => {
+      const hold = pressRetry();
+      const title = find('.title');
+
+      title.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+
+      expect(document.activeElement).toBe(title);
+      expect(hold.standing()).toBe(title);
+    });
+
+    it('is not let go by focus leaving something inside the heading', () => {
+      const hold = pressRetry();
+      const title = find('.title');
+      const inside = title.appendChild(document.createElement('span'));
+
+      inside.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+
+      expect(hold.standing()).toBe(title);
+    });
+
+    it('releases the hold of the press before', () => {
+      const first = pressRetry();
+      page.failed.set(true);
+      render();
+
+      const second = pressRetry(first);
+
+      expect(first.standing()).toBeNull();
+      expect(second.standing()).toBe(find('.title'));
+    });
+
+    it('moves nothing when it is released before its render', () => {
+      find('.retry').focus();
+      const hold = holdFocusWhenRendered(page.context, '.title');
+      hold.release();
+      page.failed.set(false);
+      render();
+
+      expect(document.activeElement).not.toBe(find('.title'));
+      expect(hold.standing()).toBeNull();
+    });
+
+    it('stands nothing once its component is gone', () => {
+      const hold = pressRetry();
+      fixture.destroy();
+
+      expect(hold.standing()).toBeNull();
+    });
+
+    it('stands nothing where its heading is not on the page', () => {
+      find('.retry').focus();
+      const hold = holdFocusWhenRendered(page.context, '.no-such-heading');
+      page.failed.set(false);
+      render();
+
+      expect(hold.standing()).toBeNull();
+    });
+  });
+
+  describe('the landing that ends it', () => {
+    it('moves focus on from the heading the hold stood it on, and releases the hold', () => {
+      showSection();
+      const hold = pressRetry();
+
+      focusWhenRendered(page.context, '.near-landing', { onlyIfDropped: true, held: hold });
+      render();
+
+      expect(document.activeElement).toBe(find('.near-landing'));
+      expect(hold.standing()).toBeNull();
+    });
+
+    it('moves focus on when the hold and the landing are queued for one render, as a read that answers at once queues them', () => {
+      find('.retry').focus();
+      const hold = holdFocusWhenRendered(page.context, '.title');
+      focusWhenRendered(page.context, '.near-landing', { onlyIfDropped: true, held: hold });
+      page.failed.set(false);
+      render();
+
+      expect(document.activeElement).toBe(find('.near-landing'));
+    });
+
+    it('leaves a reader who left the heading and came back to it', () => {
+      const hold = pressRetry();
+      elsewhere.focus();
+      find('.title').focus();
+
+      focusWhenRendered(page.context, '.near-landing', { onlyIfDropped: true, held: hold });
+      render();
+
+      expect(document.activeElement).toBe(find('.title'));
+    });
+
+    it('leaves a reader who held focus elsewhere at the press and went to the heading while the read was out', () => {
+      elsewhere.focus();
+      const hold = holdFocusWhenRendered(page.context, '.title');
+      page.failed.set(false);
+      render();
+      find('.title').focus();
+
+      focusWhenRendered(page.context, '.near-landing', { onlyIfDropped: true, held: hold });
+      render();
+
+      expect(document.activeElement).toBe(find('.title'));
+    });
+
+    it('leaves a reader who went from the heading to another control', () => {
+      const hold = pressRetry();
+      elsewhere.focus();
+
+      focusWhenRendered(page.context, '.near-landing', { onlyIfDropped: true, held: hold });
+      render();
+
+      expect(document.activeElement).toBe(elsewhere);
+    });
+
+    it('releases the hold when it moves nothing, so a later landing does not move the heading either', () => {
+      const hold = pressRetry();
+
+      focusWhenRendered(page.context, '.no-such-landing', { onlyIfDropped: true, held: hold });
+      render();
+      focusWhenRendered(page.context, '.near-landing', { onlyIfDropped: true, held: hold });
+      render();
+
+      expect(document.activeElement).toBe(find('.title'));
+    });
+  });
+
+  describe('a landing out of view', () => {
+    it('is focused in place, the page left where it was, while the place of the press is in view', () => {
+      const port = showSection();
+      const hold = pressRetry();
+      const before = port.scrollTop;
+      const far = find('.far-landing');
+      const focused = spyOn(far, 'focus').and.callThrough();
+
+      focusWhenRendered(page.context, '.far-landing', { onlyIfDropped: true, held: hold });
+      render();
+
+      expect(document.activeElement).toBe(far);
+      expect(focused).toHaveBeenCalledOnceWith({ preventScroll: true });
+      expect(port.scrollTop).withContext('the port, where the reader was reading').toBe(before);
+    });
+
+    it('is scrolled to, as any focus is, once the reader has scrolled away from the place of the press', () => {
+      const port = showSection();
+      const hold = pressRetry();
+      port.scrollTop = port.scrollHeight;
+      const far = find('.far-landing');
+      const focused = spyOn(far, 'focus').and.callThrough();
+
+      focusWhenRendered(page.context, '.far-landing', { onlyIfDropped: true, held: hold });
+      render();
+
+      expect(document.activeElement).toBe(far);
+      expect(focused).toHaveBeenCalledOnceWith();
+      expect(port.scrollTop).withContext('the port, taken to the landing').toBeLessThan(100);
+    });
+
+    it('is scrolled to when the place of the press stands under the header\'s band', () => {
+      showSection();
+      const hold = pressRetry();
+      const port = showSection(-70);
+      const far = find('.far-landing');
+      const focused = spyOn(far, 'focus').and.callThrough();
+      expect(hold.pressInView()).toBeFalse();
+
+      focusWhenRendered(page.context, '.far-landing', { onlyIfDropped: true, held: hold });
+      render();
+
+      expect(focused).toHaveBeenCalledOnceWith();
+      expect(port.scrollTop).toBeLessThan(100);
+    });
+
+    it('places a press that held no focus under the host on the host itself', () => {
+      showSection();
+      elsewhere.focus();
+      const hold = holdFocusWhenRendered(page.context, '.title');
+      elsewhere.blur();
+
+      expect(hold.pressInView()).withContext('the host, some of it in view').toBeTrue();
+    });
+  });
+
+  describe('a landing in view', () => {
+    it('is focused plainly, as it was before, whatever the hold', () => {
+      showSection();
+      const hold = pressRetry();
+      const near = find('.near-landing');
+      const focused = spyOn(near, 'focus').and.callThrough();
+
+      focusWhenRendered(page.context, '.near-landing', { onlyIfDropped: true, held: hold });
+      render();
+
+      expect(focused).toHaveBeenCalledOnceWith();
+    });
+
+    it('is focused plainly with no hold at all, in view or out', () => {
+      showSection();
+      find('.retry').focus();
+      const far = find('.far-landing');
+      const focused = spyOn(far, 'focus').and.callThrough();
+
+      focusWhenRendered(page.context, '.far-landing');
+      render();
+
+      expect(focused).toHaveBeenCalledOnceWith();
+    });
+  });
+
+  describe('inView', () => {
+    it('answers true for an element any part of which stands in the port under the header\'s band', () => {
+      showSection();
+
+      expect(inView(find('.read'))).toBeTrue();
+      expect(inView(find('.retry'))).toBeTrue();
+    });
+
+    it('answers false for an element above the port, below it, and under the band the header covers', () => {
+      const port = showSection();
+      expect(inView(find('.far-landing'))).withContext('above the port').toBeFalse();
+
+      port.scrollTop = 0;
+      expect(inView(find('.read'))).withContext('below the port').toBeFalse();
+      expect(inView(find('.title'))).withContext('the heading, its 30px under a band of 40px').toBeFalse();
+      expect(inView(find('.far-landing'))).withContext('the control from 30px to 50px, part of it under the band').toBeTrue();
+    });
+
+    it('answers false for an element that draws no box', () => {
+      const hidden = find('.read').appendChild(document.createElement('button'));
+      hidden.style.display = 'none';
+      showSection();
+
+      expect(inView(hidden)).toBeFalse();
+    });
+  });
+});
+
+describe('holdsFocus', () => {
+  let region: HTMLElement;
+  let inside: HTMLButtonElement;
+  let outside: HTMLButtonElement;
+
+  beforeEach(() => {
+    region = document.body.appendChild(document.createElement('div'));
+    region.tabIndex = -1;
+    inside = region.appendChild(document.createElement('button'));
+    outside = document.body.appendChild(document.createElement('button'));
+  });
+
+  afterEach(() => {
+    region.remove();
+    outside.remove();
+  });
+
+  it('answers true for focus on the region and for focus inside it', () => {
+    region.focus();
+    expect(holdsFocus(region)).toBeTrue();
+    inside.focus();
+    expect(holdsFocus(region)).toBeTrue();
+  });
+
+  it('answers false for focus outside it, on the document, and for no region', () => {
+    outside.focus();
+    expect(holdsFocus(region)).toBeFalse();
+    outside.blur();
+    expect(holdsFocus(region)).toBeFalse();
+    inside.focus();
+    expect(holdsFocus(null)).toBeFalse();
   });
 });
 

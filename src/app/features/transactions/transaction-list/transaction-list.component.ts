@@ -63,7 +63,14 @@ import { BulkShareKind, RowSharingService, ShareOutcome } from '../../../core/se
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
-import { FocusContext, focusWhenRendered, pageHeadingOf } from '../../../shared/utils/focus-when-rendered';
+import {
+  FocusContext,
+  FocusHold,
+  focusWhenRendered,
+  holdFocusWhenRendered,
+  holdsFocus,
+  pageHeadingOf,
+} from '../../../shared/utils/focus-when-rendered';
 import { ShareTarget, landedKinds, shareChange } from '../../../core/utils/share-change.utils';
 import { isUntitled, quotedTransactionName, transactionDisplayName } from '../../../core/utils/transaction-display.utils';
 import { openReceiptViewer } from '../receipt-viewer/receipt-viewer-dialog.component';
@@ -445,8 +452,8 @@ export class TransactionListComponent {
       if (failed === null && this.sortedTransactions().length === 0 && !this.showEmptyState()) return;
       untracked(() => {
         this.retriedAt.set(null);
-        const held = this.heldOn;
-        this.heldOn = null;
+        const held = this.hold;
+        this.hold = null;
         this.focusAfterRetry(held);
       });
     });
@@ -524,12 +531,13 @@ export class TransactionListComponent {
   }
 
   /**
-   * What focus was stood on as the list's own Retry was pressed, for the
-   * landing after the load to move it on from: null when that Retry was not
-   * pressed, or the list is drawn outside a page, and again once that
-   * landing is queued.
+   * The hold the list's own Retry made (holdFocusWhenRendered), for the
+   * landing after the load to end: it knows whether focus on the heading is
+   * still the hold's or the reader's own, and where the press was made. Null
+   * when that Retry was not pressed, or the list is drawn outside a page,
+   * and again once that landing is queued.
    */
-  private heldOn: HTMLElement | null = null;
+  private hold: FocusHold | null = null;
 
   /**
    * The list's own Retry leaves as its load starts and takes focus with it,
@@ -542,8 +550,9 @@ export class TransactionListComponent {
    * row beside it instead (focusBesideEdge).
    */
   private holdFocusOnPageHeading(): void {
-    this.heldOn = pageHeadingOf(this.host.nativeElement);
-    if (this.heldOn) focusWhenRendered(this.focus, this.heldOn, { onlyIfDropped: true, preventScroll: true });
+    const heading = pageHeadingOf(this.host.nativeElement);
+    this.hold?.release();
+    this.hold = heading && holdFocusWhenRendered(this.focus, heading);
   }
 
   /** Whether focus is on the button of the edge row above or below the rows. */
@@ -583,21 +592,23 @@ export class TransactionListComponent {
 
   /**
    * Once the load the list's own Retry started has landed, focus, held on
-   * the page's heading meanwhile (`from`) or dropped as that Retry left, goes
+   * the page's heading meanwhile (`held`) or dropped as that Retry left, goes
    * to the first row's menu button, or its checkbox
    * while rows are being chosen; with no row, to the empty state's button;
    * and to the Retry again if the load failed again. A load still filling
    * past a search, tag or amount is waited for (retriedAt) until its first
    * row or its empty state shows; a page that fails during that fill hands
    * focus to that page's Retry. Focus the reader has put anywhere else stays
-   * there.
+   * there, the heading included where they went to it themselves or came
+   * back to it. A landing out of view is focused where it stands while the
+   * place the Retry was pressed from is still in view.
    */
-  private focusAfterRetry(from: Element | null = null): void {
+  private focusAfterRetry(held: FocusHold | null = null): void {
     const first = this.sortedTransactions()[0]?.id;
     focusWhenRendered(
       this.focus,
       [...this.landingsOf(first), 'app-empty-state button', '.initial-error .load-failed-landing', '.edge-row .load-failed-landing'],
-      { onlyIfDropped: true, from }
+      { onlyIfDropped: true, held }
     );
   }
 
@@ -1143,8 +1154,7 @@ export class TransactionListComponent {
    * page's heading stays there when the first load fails.
    */
   private focusRetryInPlaceOfRows(): void {
-    const host = this.host.nativeElement;
-    if (!host.contains(host.ownerDocument.activeElement)) return;
+    if (!holdsFocus(this.host.nativeElement)) return;
     focusWhenRendered(this.focus, '.initial-error .load-failed-landing', { onlyIfDropped: true });
   }
 

@@ -82,7 +82,12 @@ import {
   PeriodSelection,
   defaultPeriodSelection,
 } from '../../shared/components/period-selector/period-selector.component';
-import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-rendered';
+import {
+  FocusContext,
+  FocusHold,
+  focusWhenRendered,
+  holdFocusWhenRendered,
+} from '../../shared/utils/focus-when-rendered';
 
 /**
  * How far ahead the upcoming-bills card looks. A fortnight is short enough
@@ -924,23 +929,32 @@ export class DashboardComponent implements OnInit {
    * for the period the page stays where it was read.
    */
   private holdFocusOn(read: keyof typeof RETRY_HEADINGS): void {
-    focusWhenRendered(this.focus, RETRY_HEADINGS[read], {
-      onlyIfDropped: true,
-      preventScroll: read === 'period',
+    this.holds[read] = holdFocusWhenRendered(this.focus, RETRY_HEADINGS[read], this.holds[read], {
+      scrollTo: read !== 'period',
     });
   }
+
+  /**
+   * The hold each read's last Retry made, for that read's landing to end
+   * (handFocusOnFrom): it knows whether focus on the heading is still the
+   * hold's or the reader's own, and where the press was made.
+   */
+  private holds: Partial<Record<keyof typeof RETRY_HEADINGS, FocusHold | null>> = {};
 
   /**
    * Hands focus to the first of `landings` once the read a Retry opened has
    * landed, from the heading it stood on meanwhile (holdFocusOn) or from the
    * document, should the heading have left the page. Focus the reader has put
-   * anywhere else stays there.
+   * anywhere else stays there, the heading included: the hold tells focus it
+   * put there from focus the reader put there or came back with. A landing
+   * out of view, as the period selector is from a failed state far down a
+   * short screen, is focused where it stands, the page left with the reader,
+   * while the place the Retry was pressed from is still in view.
    */
   private handFocusOnFrom(read: keyof typeof RETRY_HEADINGS, landings: readonly string[]): void {
-    focusWhenRendered(this.focus, landings, {
-      onlyIfDropped: true,
-      from: this.host.nativeElement.querySelector(RETRY_HEADINGS[read]),
-    });
+    const held = this.holds[read] ?? null;
+    this.holds[read] = null;
+    focusWhenRendered(this.focus, landings, { onlyIfDropped: true, held });
   }
 
   /**
@@ -949,8 +963,7 @@ export class DashboardComponent implements OnInit {
    * the totals it goes to the first control among them, should they come to
    * hold one; else to the chosen period in the selector, or to its picker
    * for a month or a year chosen there. Focus the reader has put anywhere
-   * else stays there, but on the page's heading itself: that cannot be told
-   * from focus the Retry left on it, and is moved on as well.
+   * else stays there, on the page's heading itself too.
    */
   private focusAfterRetry(): void {
     this.handFocusOnFrom('period', [

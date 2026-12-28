@@ -36,7 +36,13 @@ import { CategoryChipComponent } from '../../../shared/components/category-chip/
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { NotificationService } from '../../../core/services/notification.service';
-import { FocusContext, focusWhenRendered, pageHeadingOf } from '../../../shared/utils/focus-when-rendered';
+import {
+  FocusContext,
+  FocusHold,
+  focusWhenRendered,
+  holdFocusWhenRendered,
+  pageHeadingOf,
+} from '../../../shared/utils/focus-when-rendered';
 import { dialogSize } from '../../../core/config/dialog.config';
 
 @Component({
@@ -156,11 +162,13 @@ export class RecurringTransactionsComponent implements OnInit {
   }
 
   /**
-   * What focus was stood on as Retry was pressed, for the landing after the
-   * read to move it on from: null when Retry was not pressed, or the tab is
+   * The hold the last Retry made (holdFocusWhenRendered), for the landing
+   * after the read to end: it knows whether focus on the heading is still
+   * the hold's or the reader's own, and where the press was made. Null when
+   * Retry was not pressed, or the tab is
    * drawn outside a page.
    */
-  private heldOn: HTMLElement | null = null;
+  private hold: FocusHold | null = null;
 
   /**
    * Stands focus on the heading of the page this tab is drawn in as the
@@ -174,24 +182,27 @@ export class RecurringTransactionsComponent implements OnInit {
    * there.
    */
   private holdFocusOnPageHeading(): void {
-    this.heldOn = pageHeadingOf(this.focus.host);
-    if (this.heldOn) focusWhenRendered(this.focus, this.heldOn, { onlyIfDropped: true, preventScroll: true });
+    const heading = pageHeadingOf(this.focus.host);
+    this.hold?.release();
+    this.hold = heading && holdFocusWhenRendered(this.focus, heading);
   }
 
   /**
    * Once the read a Retry opened has landed, focus, held on the page's
    * heading meanwhile, goes to the first card's menu button; with no rule, to the
    * empty state's Add recurring; and to the Retry again if the read failed
-   * again. Focus the reader has put anywhere else stays there. The heading
-   * held is let go as the landing is queued, so no later landing moves focus
-   * from it.
+   * again. Focus the reader has put anywhere else stays there, and so does
+   * focus the reader put on the heading themselves or came back to it with.
+   * The hold is let go as the landing is queued, so no later landing moves
+   * focus from the heading. A landing out of view is focused where it
+   * stands while the place the Retry was pressed from is still in view.
    */
   private focusAfterRetry(): void {
-    const from = this.heldOn;
-    this.heldOn = null;
+    const held = this.hold;
+    this.hold = null;
     focusWhenRendered(this.focus, ['.recurring-grid .action-btn', 'app-empty-state button', '.load-failed-landing'], {
       onlyIfDropped: true,
-      from,
+      held,
     });
   }
 

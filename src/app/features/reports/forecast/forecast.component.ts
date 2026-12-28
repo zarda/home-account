@@ -30,7 +30,13 @@ import { ChartDataTableComponent, ChartTableRow } from '../../../shared/componen
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
-import { FocusContext, focusWhenRendered, pageHeadingOf } from '../../../shared/utils/focus-when-rendered';
+import {
+  FocusContext,
+  FocusHold,
+  focusWhenRendered,
+  holdFocusWhenRendered,
+  pageHeadingOf,
+} from '../../../shared/utils/focus-when-rendered';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
 export type ForecastHorizon = 30 | 60 | 90;
@@ -202,11 +208,13 @@ export class ForecastComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * What focus was stood on as Retry was pressed, for the landing after the
-   * read to move it on from: null when Retry was not pressed, or the
+   * The hold the last Retry made (holdFocusWhenRendered), for the landing
+   * after the read to end: it knows whether focus on the heading is still
+   * the hold's or the reader's own, and where the press was made. Null when
+   * Retry was not pressed, or the
    * forecast is drawn outside a page.
    */
-  private heldOn: HTMLElement | null = null;
+  private hold: FocusHold | null = null;
 
   /**
    * Stands focus on the heading of the page the forecast is drawn in, having
@@ -219,8 +227,9 @@ export class ForecastComponent implements OnInit, OnDestroy {
    * holds anywhere else stays there.
    */
   private holdFocusOnPageHeading(): void {
-    this.heldOn = pageHeadingOf(this.focus.host);
-    if (this.heldOn) focusWhenRendered(this.focus, this.heldOn, { onlyIfDropped: true, preventScroll: true });
+    const heading = pageHeadingOf(this.focus.host);
+    this.hold?.release();
+    this.hold = heading && holdFocusWhenRendered(this.focus, heading);
   }
 
   /**
@@ -230,17 +239,21 @@ export class ForecastComponent implements OnInit, OnDestroy {
    * read failed again. A horizon change whose read failed lands on the Retry
    * the same way, its toggle gone, but from the document alone: no Retry
    * stood focus on the heading for it (`retried`), and a reader standing
-   * there stays. Focus the reader has put anywhere else stays there. The
-   * heading held is let go as the landing is queued, so no later landing
-   * moves focus from it.
+   * there stays. Focus the reader has put anywhere else stays there, and so
+   * does focus the reader put on the heading themselves or came back to it
+   * with. The hold is let go as the landing is queued, so no later landing
+   * moves focus from the heading. A retried read's landing out of view is
+   * focused where it stands while the place the Retry was pressed from is
+   * still in view.
    */
   private focusAfterRetry(retried: boolean): void {
-    const from = retried ? this.heldOn : null;
-    this.heldOn = null;
+    const held = this.hold;
+    this.hold = null;
+    if (!retried) held?.release();
     focusWhenRendered(
       this.focus,
       ['.horizon-toggle .mat-button-toggle-checked button', 'app-empty-state button', '.load-failed-landing'],
-      { onlyIfDropped: true, from }
+      { onlyIfDropped: true, held: retried ? held : null }
     );
   }
 

@@ -46,7 +46,12 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
-import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
+import {
+  FocusContext,
+  FocusHold,
+  focusWhenRendered,
+  holdFocusWhenRendered,
+} from '../../../shared/utils/focus-when-rendered';
 
 /** What a summary was written without, because the page could not read it. */
 type LeftOut = 'goals' | 'budgets' | 'goalsAndBudgets';
@@ -157,6 +162,13 @@ export class AiSummaryComponent {
   private awaitingRetry = signal(false);
 
   /**
+   * The hold the note's last Retry made, for the landing of its reads to
+   * end: it knows whether focus on the heading is still the hold's or the
+   * reader's own.
+   */
+  private hold: FocusHold | null = null;
+
+  /**
    * Bumped by every load. A generation captures it before its first await and
    * drops everything it produces — the rendered text, the cache write, the
    * spinner — once the counter has moved past it.
@@ -244,10 +256,12 @@ export class AiSummaryComponent {
       if (this.leftOutNote() !== null && !this.canRetryLeftOut()) return;
       untracked(() => {
         this.awaitingRetry.set(false);
+        const held = this.hold;
+        this.hold = null;
         focusWhenRendered(
           this.focus,
           ['.left-out-note .load-failed-landing', '.refresh-btn:not(:disabled)', TITLE],
-          { onlyIfDropped: true, from: this.host.nativeElement.querySelector(TITLE) }
+          { onlyIfDropped: true, held }
         );
       });
     });
@@ -261,10 +275,11 @@ export class AiSummaryComponent {
    * again if one failed again; else, the note gone, to the card's first
    * control, refresh, or stays on the heading while refresh is disabled over
    * a summary being written again. Focus the reader has put anywhere else
-   * stays there.
+   * stays there, and so does focus the reader put on the heading themselves
+   * or came back to it with.
    */
   retryLeftOutReads(): void {
-    focusWhenRendered(this.focus, TITLE, { onlyIfDropped: true });
+    this.hold = holdFocusWhenRendered(this.focus, TITLE, this.hold, { scrollTo: true });
     this.retryLeftOut.emit();
     this.awaitingRetry.set(true);
   }
