@@ -43,7 +43,9 @@
               mat-stroked-button
               type="button"
               class="invite-decline"
-              [attr.aria-label]="'household.setup.declineNamed' | translate: { name: view.invite.householdName }"
+              [attr.aria-label]="view.inviter
+                ? ('household.setup.declineNamedFrom' | translate: { name: view.invite.householdName, inviter: view.inviter })
+                : ('household.setup.declineNamed' | translate: { name: view.invite.householdName })"
               [disabled]="answering() !== null"
               disabledInteractive
               (click)="decline(view.invite)"
@@ -56,7 +58,9 @@
                 color="primary"
                 type="button"
                 class="invite-accept"
-                [attr.aria-label]="'household.setup.acceptNamed' | translate: { name: view.invite.householdName }"
+                [attr.aria-label]="view.inviter
+                ? ('household.setup.acceptNamedFrom' | translate: { name: view.invite.householdName, inviter: view.inviter })
+                : ('household.setup.acceptNamed' | translate: { name: view.invite.householdName })"
                 [disabled]="answering() !== null"
                 disabledInteractive
                 (click)="accept(view.invite)"

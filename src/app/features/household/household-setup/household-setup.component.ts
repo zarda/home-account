@@ -35,11 +35,14 @@ import {
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 import { HouseholdInvite, MAX_HOUSEHOLDS_PER_ACCOUNT } from '../../../models';
+import { givenName } from '../../../core/utils/person-name.utils';
 import { writeFailureMessage } from '../household-failure';
 import { HouseholdPageFocus } from '../household-focus';
 
 interface InviteView {
   invite: HouseholdInvite;
+  /** The inviter's name as the callable gave it, trimmed; empty when they gave none. */
+  inviter: string;
   /** The inviter's verified address; null when their provider vouched for none. */
   inviterEmail: string | null;
   expired: boolean;
@@ -115,14 +118,15 @@ export class HouseholdSetupComponent {
   /**
    * Expiry is judged when the list last changed, which is close enough to
    * hide a button: the rules judge it again, by the server's clock, when an
-   * invite is accepted. Accept and Decline slot the household's name and
-   * nothing else, and two households may share a name, so two invites from
-   * households of one name read alike on both.
+   * invite is accepted. Accept and Decline name the household and the
+   * inviter, since two households may share a name; an invite whose inviter
+   * gave no name is named by its household alone.
    */
   readonly invites = computed<InviteView[]>(() => {
     const now = Date.now();
     return this.household.receivedInvites().map(invite => ({
       invite,
+      inviter: givenName(invite.inviterName),
       inviterEmail: invite.inviterEmail || null,
       expired: invite.expiresAt.toMillis() <= now,
       expiry: this.dateFormat.formatDate(invite.expiresAt)
