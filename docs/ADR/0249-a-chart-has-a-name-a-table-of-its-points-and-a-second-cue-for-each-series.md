@@ -680,6 +680,10 @@ high contrast. The button carries no `aria-expanded` on this tree
   left to a follow-up issue. Amounts in yen were not read. The figures
   case holds the formatter's call over the chart's own values, not the
   formatter's output.
+  *Closed by
+  [0302](0302-a-charts-tooltip-prints-its-tables-figure.md):
+  both tooltips print through `CurrencyService.formatCurrency`, the table's
+  own call, and cases read the two side by side in dollars and in yen.*
 - **The box and the table are both named by the caption**, so a screen
   reader that enters a long table's region may hear the name twice.
 - **The header row is not sticky.** In a 200-row table the column heads
