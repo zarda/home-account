@@ -551,6 +551,63 @@ describe('ProfileSettingsComponent', () => {
       });
     }
 
+    describe('once a later save lands and the account\'s look is put back', () => {
+      const themeGroup = (): MatButtonToggleGroup =>
+        fixture.debugElement
+          .queryAll(By.directive(MatButtonToggleGroup))
+          .find(candidate => candidate.nativeElement.classList.contains('theme-toggle'))!
+          .injector.get(MatButtonToggleGroup);
+      const themeToggle = (value: ThemePreference): MatButtonToggle =>
+        fixture.debugElement
+          .queryAll(By.directive(MatButtonToggle))
+          .find(toggle => toggle.nativeElement.closest('.theme-toggle') && toggle.componentInstance.value === value)!
+          .componentInstance as MatButtonToggle;
+
+      for (const [moment, drawn] of MOMENTS) {
+        it(`shows the theme the service went back to, the pick refused ${moment}`, async () => {
+          const save = holdSave();
+          (themeToggle('dark')._buttonElement.nativeElement as HTMLElement).click();
+          if (drawn) await settle();
+          save.refuse();
+          await settle();
+          expect(themeGroup().value).withContext('after the refusal, the pick').toBe('dark');
+
+          serviceTheme.set('light');
+          await settle();
+
+          expect(themeGroup().value).withContext("the group's value").toBe('light');
+          expect(themeToggle('light').checked).withContext('Light, pressed').toBeTrue();
+          expect(themeToggle('dark').checked).withContext('Dark, pressed').toBeFalse();
+        });
+
+        it(`shows the language the service went back to, the pick refused ${moment}`, async () => {
+          const save = holdSave();
+          pick('settings.language', 'tc');
+          if (drawn) await settle();
+          save.refuse();
+          await settle();
+          expect(select('settings.language').value).withContext('after the refusal, the pick').toBe('tc');
+
+          requestedLocale.set('en');
+          await settle();
+
+          expect(select('settings.language').value).withContext("the select's value").toBe('en');
+          expect(select('settings.language').triggerValue).withContext('the words it shows').toBe('English');
+        });
+      }
+
+      it('shows the language the page fell back to when the picked catalog did not load', async () => {
+        mockTranslationService.setLocale.and.callFake(async () => requestedLocale.set('en'));
+
+        pick('settings.language', 'ja');
+        await settle();
+
+        expect(select('settings.language').value).withContext("the select's value").toBe('en');
+        expect(select('settings.language').triggerValue).withContext('the words it shows').toBe('English');
+        expect(mockAuthService.updateUserPreferences).withContext('what is saved is the pick, as before').toHaveBeenCalledOnceWith({ language: 'ja' });
+      });
+    });
+
     it('recalculates into the currency that was saved when an earlier pick is refused after it', async () => {
       const first = holdSave();
       pick('settings.currency', 'TWD');

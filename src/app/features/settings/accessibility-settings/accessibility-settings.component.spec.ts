@@ -571,4 +571,58 @@ describe('AccessibilitySettingsComponent', () => {
       }
     }
   });
+
+  describe('Reduce motion, the switch against what the service holds', () => {
+    const toggle = () =>
+      fixture.debugElement
+        .queryAll(By.directive(MatSlideToggle))
+        .find(candidate => candidate.nativeElement.querySelector('#reduced-motion-label'))!;
+    const button = (): HTMLElement => toggle().nativeElement.querySelector('button[role="switch"]');
+
+    async function settle(): Promise<void> {
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    beforeEach(() => {
+      mockAccessibilityService.setReducedMotion.and.callFake(on => reducedMotionPreference.set(on));
+    });
+
+    for (const [moment, drawn] of [
+      ['before the page has drawn the pick', false],
+      ['once the page has drawn the pick', true],
+    ] as const) {
+      it(`goes back with the service once a later save lands, the pick refused ${moment}`, async () => {
+        let refuse: (reason: Error) => void = () => undefined;
+        mockAuthService.updateUserPreferences.and.returnValue(new Promise<void>((_, reject) => (refuse = reject)));
+
+        button().click();
+        if (drawn) fixture.detectChanges();
+        refuse(new Error('offline'));
+        await settle();
+        expect(button().getAttribute('aria-checked')).withContext('after the refusal, the pick').toBe('true');
+
+        reducedMotionPreference.set(false);
+        await settle();
+
+        expect((toggle().componentInstance as MatSlideToggle).checked).withContext("the switch's value").toBeFalse();
+        expect(button().getAttribute('aria-checked')).withContext('what the switch says').toBe('false');
+      });
+    }
+
+    it('stays off when only the system asks for reduced motion', async () => {
+      reducedMotion.set(true);
+      await settle();
+
+      expect(button().getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('does not follow an account whose stored value the service has not applied', async () => {
+      currentUser.set(userWith({ reducedMotion: true }));
+      await settle();
+
+      expect(button().getAttribute('aria-checked')).toBe('false');
+    });
+  });
 });

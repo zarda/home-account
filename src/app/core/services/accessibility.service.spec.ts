@@ -132,6 +132,19 @@ describe('AccessibilityService', () => {
     it('is false when neither the stored nor the system preference asks for it', () => {
       expect(service.reducedMotion()).toBeFalse();
     });
+
+    it("keeps the account's own half apart from the system's, for the switch that sets it", () => {
+      setSystemReducedMotion(true);
+
+      expect(service.reducedMotionPreference()).withContext('the system asking alone').toBeFalse();
+
+      service.setReducedMotion(true);
+      expect(service.reducedMotionPreference()).withContext('a pick').toBeTrue();
+
+      service.init(prefs({ reducedMotion: false }));
+      expect(service.reducedMotionPreference()).withContext("the account's value, applied again").toBeFalse();
+      expect(service.reducedMotion()).withContext('the system still asking').toBeTrue();
+    });
   });
 
   describe('tabAnimationDuration', () => {
