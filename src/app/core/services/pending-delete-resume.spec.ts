@@ -569,7 +569,7 @@ describe('PendingDeleteResume', () => {
 
       jasmine.clock().tick(UNDO_WINDOW_MS);
       await settle();
-      expect(deleteTransaction).withContext('the page\'s own, at its window\'s end').toHaveBeenCalledTimes(2);
+      expect(deleteTransaction).withContext('no second delete at the page\'s window\'s end, the row gone').toHaveBeenCalledTimes(1);
       expect(kept()).toEqual([]);
     });
 

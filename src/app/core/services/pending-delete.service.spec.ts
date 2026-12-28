@@ -1511,6 +1511,53 @@ describe('PendingDeleteService', () => {
       expect(announce).not.toHaveBeenCalledWith(restored, 'polite');
     });
 
+    it('owed, then the window ends: sends no second delete and keeps the record marked landed, so a later start repairs the budget', async () => {
+      spyOn(console, 'warn');
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      fail(new DeleteLandedError('txn-coffee', { cause: new Error('unavailable') }));
+      await settle();
+
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+
+      await expectAsync(outcome).toBeResolvedTo('deleted');
+      expect(deleteTransaction).withContext('a second delete, over a row already gone').not.toHaveBeenCalled();
+      expect(kept().map(record => [record.id, record.landed])).withContext('for the next start to recalculate').toEqual([['txn-coffee', true]]);
+      expect(notificationError).not.toHaveBeenCalled();
+      expect(locks.held()).toEqual([]);
+    });
+
+    it('made, then the window ends: sends no second delete and forgets the record', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      land();
+      await settle();
+
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+
+      await expectAsync(outcome).toBeResolvedTo('deleted');
+      expect(deleteTransaction).not.toHaveBeenCalled();
+      expect(kept()).toEqual([]);
+    });
+
+    it('waits, at a flush, for the resume\'s delete still running, and deletes itself only when that one failed', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome, landed } = deferred(coffee);
+
+      let flushed = false;
+      void service.flush().then(() => (flushed = true));
+      await settle();
+      expect(deleteTransaction).withContext('while the resume\'s delete runs').not.toHaveBeenCalled();
+      expect(flushed).withContext('a flush waits for it').toBeFalse();
+      expect(landed()).toBeNull();
+
+      fail(new Error('unavailable'));
+      await expectAsync(outcome).toBeResolvedTo('deleted');
+      await settle();
+      expect(deleteTransaction).withContext('the row still stood').toHaveBeenCalledOnceWith('txn-coffee');
+      expect(flushed).toBeTrue();
+    });
+
     it('holds the too-late notice back while a later row\'s Undo is up, which it would take down', async () => {
       service.finishingKept('txn-coffee', made);
       const first = deferred(coffee);

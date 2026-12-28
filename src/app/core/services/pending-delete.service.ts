@@ -419,19 +419,52 @@ export class PendingDeleteService {
    *
    * A delete that rejects with DeleteLandedError is made: only its budget
    * recalculation is owed, which its record is kept for.
+   *
+   * A row the kept deletes' finish is deleting, or has deleted under this
+   * page's Undo (finishingKept), is not deleted a second time: a second
+   * delete reads the row as gone, recalculates nothing and forgets the
+   * record a budget step still owed, and counts the receipt images out
+   * twice. What that delete came to is waited for, in the deletes a flush
+   * waits on: made, this one ends as carried out; made with its budget owed,
+   * its record ends marked landed for the next start to recalculate; failed,
+   * the row still stands and is deleted here, for the account still signed
+   * in by then.
    */
   private finish(record: Pending): void {
     this.pending = null;
     this.stop(record);
     record.notice.dismiss();
 
-    const signedIn = this.auth.userId();
-    if (signedIn === null || signedIn !== record.owner || !this.auth.stillSignedInAs(signedIn)) {
+    if (!this.signedInFor(record)) {
       record.settle('signed-out');
       return;
     }
 
-    const running = this.transactions.deleteTransaction(record.id).then(
+    const keptFinish = this.keptFinishes.get(record.id);
+    const running = keptFinish
+      ? keptFinish.then(result => {
+        if (result !== 'failed') {
+          record.settle('deleted', result === 'owed');
+          return undefined;
+        }
+        if (this.signedInFor(record)) return this.remove(record);
+        record.settle('signed-out');
+        return undefined;
+      })
+      : this.remove(record);
+    this.running.add(running);
+    void running.then(() => this.running.delete(running));
+    this.reportFailures();
+  }
+
+  private signedInFor(record: Pending): boolean {
+    const signedIn = this.auth.userId();
+    return signedIn !== null && signedIn === record.owner && this.auth.stillSignedInAs(signedIn);
+  }
+
+  /** The delete itself, settled whichever way it goes; never rejects. */
+  private remove(record: Pending): Promise<void> {
+    return this.transactions.deleteTransaction(record.id).then(
       () => record.settle('deleted'),
       error => {
         if (error instanceof DeleteLandedError) {
@@ -445,9 +478,6 @@ export class PendingDeleteService {
         this.reportFailures();
       }
     );
-    this.running.add(running);
-    void running.then(() => this.running.delete(running));
-    this.reportFailures();
   }
 
   /**
