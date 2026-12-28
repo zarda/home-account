@@ -218,6 +218,14 @@ jobs:
       - name: Check reduced motion
         run: npm run motion:check
 
+      # A `:hover` rule outside `@media (hover: hover)`. A touch screen keeps
+      # `:hover` on the last thing tapped, so a bare hover look stays on a
+      # tapped row as if it were chosen. Nothing else here can see one:
+      # ChromeHeadless answers `(hover: hover)`, so no Karma case stands on a
+      # touch device, and the rule is valid CSS that lints and builds.
+      - name: Check hover rules
+        run: npm run hover:check
+
       # A resting fade: text drawn at part strength through `opacity` while
       # nothing is happening to it. Nothing else here can see one:
       # contrast:check scores a token at full strength, colors:check sees a
