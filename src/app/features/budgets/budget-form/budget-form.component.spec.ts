@@ -8,11 +8,13 @@ import { Timestamp } from '@angular/fire/firestore';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { BudgetFormComponent, BudgetFormDialogData } from './budget-form.component';
 import { BudgetService } from '../../../core/services/budget.service';
+import { SaveLandedError } from '../../../core/services/transaction.service';
+import { AnalyticsService } from '../../../core/services/analytics.service';
 import { CategoryService } from '../../../core/services/category.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
-import { NotificationService } from '../../../core/services/notification.service';
+import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import { ThemeService } from '../../../core/services/theme.service';
@@ -682,6 +684,71 @@ describe('BudgetFormComponent', () => {
         expect(mockDialogRef.close).not.toHaveBeenCalled();
       });
     }
+
+    it('names the budget by the name that was submitted when the field is edited while the save is out', async () => {
+      await open({ mode: 'add' });
+      let refuse: (reason: Error) => void = () => undefined;
+      mockBudgetService.createBudget.and.returnValue(new Promise<string>((_, reject) => (refuse = reject)));
+      spyOn(console, 'error');
+
+      const submitted = component.onSubmit();
+      component.form.patchValue({ name: 'Rent' });
+      refuse(new Error('permission-denied'));
+      await submitted;
+
+      expect(notifications.error.calls.allArgs()).toEqual([[echoTranslation('budget.saveFailed', { name: 'Groceries' })]]);
+    });
+
+    describe('a write that landed while the recalculation of its spent amount failed', () => {
+      const landed = (id: string): SaveLandedError => new SaveLandedError(id, { cause: new Error('expenses could not be read') });
+      const LONGER = { durationMs: NOTIFICATION_DURATION_MS.success + NOTICE_MS_PER_EXTRA_SENTENCE };
+
+      beforeEach(() => spyOn(console, 'warn'));
+
+      it('closes on a new budget as created, says its spent amount was not updated, and counts the budget created', async () => {
+        await open({ mode: 'add' });
+        mockBudgetService.createBudget.and.rejectWith(landed('b-new'));
+        const tracked = spyOn(TestBed.inject(AnalyticsService), 'trackBudgetCreate');
+
+        await component.onSubmit();
+
+        expect(notifications.success.calls.allArgs())
+          .withContext('the one notice: what was saved, then what was not brought up to date, on screen a sentence longer')
+          .toEqual([[`${echoTranslation('budget.created', { name: 'Groceries' })}. budget.spentNotUpdated`, LONGER]]);
+        expect(notifications.error).withContext('error notices').not.toHaveBeenCalled();
+        expect(mockDialogRef.close).toHaveBeenCalledOnceWith(true);
+        expect(mockBudgetService.createBudget).withContext('writes, with no form left to create it twice from').toHaveBeenCalledTimes(1);
+        expect(tracked).toHaveBeenCalledTimes(1);
+        expect(component.isSubmitting()).toBeFalse();
+      });
+
+      it('closes on an edited budget as saved, and says its spent amount was not updated', async () => {
+        await open({ mode: 'edit', budget: createMockBudget() });
+        mockBudgetService.updateBudget.and.rejectWith(landed('budget1'));
+
+        await component.onSubmit();
+
+        expect(notifications.success.calls.allArgs())
+          .toEqual([[`${echoTranslation('budget.saved', { name: 'Groceries' })}. budget.spentNotUpdated`, LONGER]]);
+        expect(notifications.error).withContext('error notices').not.toHaveBeenCalled();
+        expect(mockDialogRef.close).toHaveBeenCalledOnceWith(true);
+      });
+
+      for (const [locale, words] of [
+        ['en', 'Budget Groceries created. Its spent amount could not be updated.'],
+        ['ja', '予算「Groceries」を作成しました。「使用済み」の金額は更新できませんでした。'],
+        ['tc', '已建立預算「Groceries」。「已花費」金額未能更新。'],
+      ] as const) {
+        it(`says both sentences in ${locale}`, async () => {
+          await open({ mode: 'add' }, locale);
+          mockBudgetService.createBudget.and.rejectWith(landed('b-new'));
+
+          await component.onSubmit();
+
+          expect(notifications.success.calls.mostRecent().args[0]).toBe(words);
+        });
+      }
+    });
 
     it('Cancel raises no success', async () => {
       await open({ mode: 'add' });
