@@ -1274,6 +1274,127 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     CASE_TIMEOUT
   );
 
+  /** Adds the recurring rule the forecast and the rules tab draw, due in three days. */
+  async function addRule(firestore: Firestore, uid: string): Promise<void> {
+    const due = Timestamp.fromDate(new Date(Date.now() + 3 * DAY_MS));
+    const stamp = Timestamp.now();
+    await addDoc(collection(firestore, `users/${uid}/recurring`), {
+      userId: uid,
+      name: RULE,
+      type: 'expense',
+      amount: 30,
+      currency: 'USD',
+      categoryId: 'food',
+      description: RULE,
+      frequency: { type: 'monthly', interval: 1 },
+      startDate: due,
+      nextOccurrence: due,
+      isActive: true,
+      createdAt: stamp,
+      updatedAt: stamp
+    });
+  }
+
+  /**
+   * The four reads whose Retry was held to its hand-off in a host built for
+   * its spec alone, each here in the page the app mounts it in (#710): the
+   * collection the case refuses and then holds, the page and what marks its
+   * failed state, the heading or header focus is held on, and where it lands
+   * once the emulator answers.
+   */
+  const HELD_IN_THEIR_PAGES: readonly {
+    name: string;
+    collection: string;
+    quiet: string;
+    url: string;
+    host: string;
+    sentence: string;
+    held: string;
+    landing: string;
+    shows: string;
+    expand?: string;
+  }[] = [
+    {
+      name: 'the goals tab',
+      collection: 'goals',
+      quiet: '[Goals]',
+      url: '/budgets?tab=goals',
+      host: 'app-goals',
+      sentence: 'goal.loadFailed',
+      held: 'app-budgets h1.page-title',
+      landing: 'app-goals .goals-grid button',
+      shows: GOAL
+    },
+    {
+      name: 'the recurring tab',
+      collection: 'recurring',
+      quiet: '[Recurring]',
+      url: '/budgets?tab=recurring',
+      host: 'app-recurring-transactions',
+      sentence: 'settings.recurringLoadFailed',
+      held: 'app-budgets h1.page-title',
+      landing: 'app-recurring-transactions .recurring-grid .action-btn',
+      shows: RULE
+    },
+    {
+      name: 'the forecast',
+      collection: 'recurring',
+      quiet: '[Recurring]',
+      url: '/reports?tab=forecast',
+      host: 'app-forecast',
+      sentence: 'reports.forecastLoadFailed',
+      held: 'app-reports h1.page-title',
+      landing: 'app-forecast .horizon-toggle .mat-button-toggle-checked button',
+      shows: 'reports.forecastProjectedNet'
+    },
+    {
+      name: "Settings' category manager",
+      collection: 'categories',
+      quiet: '[Categories]',
+      url: '/settings?panel=categories',
+      host: 'app-category-manager',
+      sentence: 'settings.categoriesLoadFailed',
+      held: 'mat-expansion-panel.categories-panel mat-expansion-panel-header',
+      landing: 'app-category-manager .categories-list button[aria-haspopup="menu"]',
+      shows: 'settings.categories'
+    }
+  ];
+
+  for (const read of HELD_IN_THEIR_PAGES) {
+    it(
+      `keeps focus on ${read.held} while the read ${read.name}'s Retry reopened is out, in the page the app mounts it in, and hands it to ${read.landing} once the emulator answers`,
+      async () => {
+        const { firestore, uid } = await bringOnline(`held-${read.collection}-${read.host.replace(/\W+/g, '-')}`);
+        await seed(firestore, uid);
+        await addRule(firestore, uid);
+        quietConsole('warn', [read.quiet]);
+        const tap = tapReads(path => path === `users/${uid}/${read.collection}`, 'refuse');
+
+        const page = await open(read.url, `${read.host} app-load-failed`);
+        const retry = expectFailedState(page, read.host, read.sentence, 'common.retry');
+        const held = page.querySelector(read.held);
+        expect(held).withContext(`what focus is held on, ${read.held}`).not.toBeNull();
+
+        tap.mode = 'wait';
+        const stood = await pressAndReadTheHold(retry, () => harness?.detectChanges());
+
+        expect(tap.sdkOpens).withContext('listeners opened on the SDK while the read is held').toBe(0);
+        expect(retry?.isConnected).withContext('the Retry, gone with the failed state').toBeFalse();
+        expect(stood).withContext(`focus while the read is out, and it is on ${focused()}`).toBe(held);
+
+        expect(tap.answerWaiting()).withContext('held reads the case let through to the emulator').toBeGreaterThan(0);
+        await waitFor(`${read.landing}, drawn`, () => !!page.querySelector(read.landing));
+
+        expect(await focusLandsOn(() => page.querySelector(read.landing)))
+          .withContext(`focus on ${read.landing}, and it is on ${focused()}`)
+          .toBeTrue();
+        expect(page.textContent).withContext('what the emulator answered with').toContain(read.shows);
+        expect(reload).withContext('reloads').not.toHaveBeenCalled();
+      },
+      CASE_TIMEOUT
+    );
+  }
+
   it(
     "carries the rules' own permission-denied on a memberships index to the household page as the notice and a Retry, never the set-up form, for an account the auth double says is signed in",
     async () => {
