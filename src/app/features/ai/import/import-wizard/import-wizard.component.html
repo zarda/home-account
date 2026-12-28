@@ -80,7 +80,7 @@
             <div class="preview-grid">
               @for (preview of imagePreviewUrls(); track preview.url) {
                 <div class="preview-item">
-                  <img [src]="preview.url" [alt]="preview.name" />
+                  <img [src]="preview.url" alt="" />
                   <span class="preview-name">{{ preview.name }}</span>
                 </div>
               }

@@ -7,6 +7,7 @@ import { MatMenuTrigger } from '@angular/material/menu';
 
 import { FileDropzoneComponent } from './file-dropzone.component';
 import { IMPORT_FILE_MAX_BYTES, RefusedShare } from '../../../../core/services/share-intake.service';
+import { AnnouncerService } from '../../../../core/services/announcer.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import {
   accessibleDescription,
@@ -834,7 +835,7 @@ describe('FileDropzoneComponent, through its own template', () => {
     const thumb = el().querySelector('.file-thumbnail img') as HTMLImageElement;
     expect(thumb).not.toBeNull();
     expect(thumb.src).toContain('blob:');
-    expect(thumb.alt).toBe('receipt.png');
+    expect(thumb.getAttribute('alt')).withContext('decorative: the name is the text beside it').toBe('');
     expect(el().querySelector('.file-icon-wrapper')).toBeNull();
   });
 
@@ -870,6 +871,64 @@ describe('FileDropzoneComponent, through its own template', () => {
 
     expect(thumbnails()).withContext('the thumbnails left').toEqual([first]);
   });
+
+  it('lists the files as a named list of items', () => {
+    fixture.detectChanges();
+    dropFiles([imageFile('first.png'), imageFile('second.png'), csvFile()]);
+
+    const list = el().querySelector('.file-list') as HTMLElement;
+    expect(list.getAttribute('role')).toBe('list');
+    expect(list.getAttribute('aria-label')).toBe('import.fileListLabel');
+    expect(all('.file-item').map(item => item.getAttribute('role'))).toEqual(['listitem', 'listitem', 'listitem']);
+    expect(all('.file-list > :not([role="listitem"])').length).withContext('nothing in the list but its items').toBe(0);
+  });
+
+  it('says how many files are listed after each pick or drop that listed one, and nothing after one refused whole', () => {
+    const announce = spyOn(TestBed.inject(AnnouncerService), 'announce');
+    fixture.detectChanges();
+
+    dropFiles([imageFile('first.png'), imageFile('second.png')]);
+    expect(announce.calls.allArgs()).toEqual([[`import.filesListed:${JSON.stringify({ count: 2 })}`, 'polite']]);
+
+    dropFiles([csvFile()]);
+    expect(announce.calls.mostRecent().args).withContext('the whole list, not the pick').toEqual([
+      `import.filesListed:${JSON.stringify({ count: 3 })}`, 'polite'
+    ]);
+
+    dropFiles([new File(['x'], 'notes.txt', { type: 'text/plain' })]);
+    expect(announce.calls.count()).withContext('a pick refused whole lists nothing').toBe(2);
+
+    all('.remove-btn')[0].click();
+    fixture.detectChanges();
+    expect(announce.calls.count()).withContext('a remove, whose landing reads the row').toBe(2);
+  });
+
+  it("hides each photo's badge from a screen reader, whose buttons say the number in words, and gives its thumbnail no name of its own", () => {
+    fixture.detectChanges();
+    dropFiles([imageFile('first.png'), imageFile('second.png')]);
+
+    expect(all('.image-number').map(badge => badge.getAttribute('aria-hidden'))).toEqual(['true', 'true']);
+    expect(all('.file-thumbnail img').map(img => img.getAttribute('alt'))).toEqual(['', '']);
+    expect(rowNames()).withContext('each name, said once as text').toEqual(['first.png', 'second.png']);
+  });
+
+  it('describes Add more by the file types the zone takes, as Browse is described on the empty zone', () => {
+    fixture.detectChanges();
+    dropFiles([csvFile()]);
+
+    const add = el().querySelector('.add-more-btn') as HTMLButtonElement;
+    expect(accessibleDescription(add)).toBe('import.dropzoneHint');
+  });
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`names the row menu's two moves in the hint over two photos, in the words the menu shows, in ${locale}`, () => {
+      const t = catalogTranslator(locale, { strict: true });
+      const hint = t('import.multiImageHint');
+
+      expect(hint).withContext(hint).toContain(t('common.moveUp'));
+      expect(hint).withContext(hint).toContain(t('common.moveDown'));
+    });
+  }
 
   it('keeps the move menu out of a single-image pick', () => {
     fixture.detectChanges();

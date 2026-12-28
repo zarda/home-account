@@ -74,11 +74,18 @@
           </div>
         </ng-template>
 
-        <div class="file-list" cdkDropList (cdkDropListDropped)="onFileDrop($event)">
+        <div
+          class="file-list"
+          role="list"
+          [attr.aria-label]="'import.fileListLabel' | translate"
+          cdkDropList
+          (cdkDropListDropped)="onFileDrop($event)"
+        >
           @for (file of selectedFiles(); track file) {
             @if (isImageFile(file)) {
               <div
                 class="file-item image-file"
+                role="listitem"
                 [attr.data-row]="$index"
                 [class.reorderable]="hasMultipleImages()"
                 cdkDrag
@@ -87,11 +94,11 @@
                 cdkDragLockAxis="y"
               >
                 @if (hasMultipleImages()) {
-                  <div class="image-number">{{ photoNumber(file) }}</div>
+                  <div class="image-number" aria-hidden="true">{{ photoNumber(file) }}</div>
                 }
 
                 <div class="file-thumbnail">
-                  <img [src]="getFilePreview(file)" [alt]="file.name" />
+                  <img [src]="getFilePreview(file)" alt="" />
                 </div>
                 <ng-container [ngTemplateOutlet]="fileInfo" [ngTemplateOutletContext]="{ $implicit: file }" />
 
@@ -133,7 +140,7 @@
                 }
               </div>
             } @else {
-              <div class="file-item" [attr.data-row]="$index">
+              <div class="file-item" role="listitem" [attr.data-row]="$index">
                 <div class="file-icon-wrapper">
                   <mat-icon [class]="getFileTypeClass(file)">{{ getFileIcon(file) }}</mat-icon>
                 </div>
@@ -151,10 +158,12 @@
             }
           }
         </div>
+        <span class="cdk-visually-hidden" [id]="hintId">{{ 'import.dropzoneHint' | translate }}</span>
         <button
           mat-stroked-button
           class="add-more-btn"
           (click)="fileInput.click()"
+          [attr.aria-describedby]="hintId"
         >
           <mat-icon>add</mat-icon>
           {{ 'import.addMoreFiles' | translate }}

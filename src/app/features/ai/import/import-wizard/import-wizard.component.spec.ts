@@ -5317,6 +5317,14 @@ describe('ImportWizardComponent', () => {
         expect(tiles[1]).withContext('the wizard\'s second tile').not.toBe(tiles[0]);
       }));
 
+      it("gives a preview tile's picture no name of its own, the file's name standing as text beside it", fakeAsync(() => {
+        arrive({ accepted: [photo('shared.png')], refused: [] });
+        const tile = el().querySelector<HTMLElement>('.image-previews .preview-item');
+
+        expect(tile?.querySelector('img')?.getAttribute('alt')).withContext('the picture, decorative').toBe('');
+        expect(tile?.querySelector('.preview-name')?.textContent?.trim()).withContext('the name, said once').toBe('shared.png');
+      }));
+
       it('keeps a shared file through the next pick, and when that pick is removed', fakeAsync(() => {
         arrive({ accepted: [photo('shared.png')], refused: [] });
         const real = realFixture.componentInstance;
