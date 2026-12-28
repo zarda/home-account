@@ -15,6 +15,7 @@ import { Router } from '@angular/router';
 import { MatDialogRef, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 
@@ -34,7 +35,7 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
 import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
 import { LLM_PROVIDER_NAMES } from '../../../core/config/llm-providers';
 import { ReceiptAttempt, ReceiptAttemptService } from '../../../core/services/receipt-attempt.service';
-import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
+import { FocusContext, dropRepeatsOfHeldKey, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 
 interface CapturedImage {
   id: string;
@@ -67,6 +68,7 @@ interface CapturedImage {
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    MatMenuModule,
     DragDropModule,
     TranslatePipe,
   ],
@@ -292,7 +294,7 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
       [newImages[index - 1], newImages[index]] = [newImages[index], newImages[index - 1]];
       return newImages;
     });
-    this.followMovedPhoto(index - 1, 'up');
+    this.followMovedPhoto(index - 1);
   }
 
   moveImageDown(index: number): void {
@@ -303,24 +305,24 @@ export class CameraCaptureComponent implements OnInit, OnDestroy {
       [newImages[index], newImages[index + 1]] = [newImages[index + 1], newImages[index]];
       return newImages;
     });
-    this.followMovedPhoto(index + 1, 'down');
+    this.followMovedPhoto(index + 1);
   }
 
   /**
-   * The pressed arrow is disabled once its photo reaches that end, and a
-   * disabled button drops focus; a photo that @for takes out of the page and
-   * puts back drops it too. So focus goes back to the moved photo, now at
-   * `at`: to the arrow pressed while the photo can still go that way, to its
-   * other arrow once it cannot, as the upload area's arrows hand it on.
+   * A photo's moves stand in a menu its tile opens, as the upload area's
+   * rows have them (`FileDropzoneComponent.swapWithPhoto`): Move up and Move
+   * down, each disabled at its end, in place of two arrow buttons a tile.
+   * The menu takes focus while it is open and returns it to the button it
+   * was opened from as it closes, and that button moves with its photo. So
+   * the hand-off acts only when the render that moves the photo drops that
+   * focus to the page, and then puts it back on the moved photo's menu
+   * button, now at `at`. The repeats of a held key are dropped here for the
+   * reason they are there: an Enter held on an item would go on to press the
+   * button the menu returned focus to, and move the photo again.
    */
-  private followMovedPhoto(at: number, pressed: 'up' | 'down'): void {
-    const other = pressed === 'up' ? 'down' : 'up';
-    const photo = `[data-photo="${at}"]`;
-    focusWhenRendered(this.focus, [
-      `${photo} [data-move="${pressed}"]:enabled`,
-      `${photo} [data-move="${other}"]:enabled`,
-      `${photo} .remove-btn`,
-    ]);
+  private followMovedPhoto(at: number): void {
+    dropRepeatsOfHeldKey(this.focus);
+    focusWhenRendered(this.focus, `[data-photo="${at}"] .move-menu-btn`, { onlyIfDropped: true });
   }
 
   onImageDrop(event: CdkDragDrop<CapturedImage[]>): void {
