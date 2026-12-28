@@ -31,6 +31,8 @@ import {
   settleAnimations,
   underRule,
   withAppCascade,
+  endPast,
+  gapAfter,
 } from '../../../core/services/testing';
 
 /** Two selectors on one page, as nothing stops a page from holding. */
@@ -686,27 +688,32 @@ describe('PeriodSelectorComponent', () => {
       return { row, button: host.querySelector<HTMLElement>('.picker-btn')!, chip: host.querySelector<HTMLElement>('.period-chip') };
     };
 
-    it('ends at the calendar button with no custom period chosen', () => {
-      const { row, button, chip } = partsOf();
-      expect(chip).withContext('the chip, not drawn').toBeNull();
-      expect(row.getBoundingClientRect().right - button.getBoundingClientRect().right)
-        .withContext("the row's end past the calendar button's, px")
-        .toBeCloseTo(0, 0);
-    });
+    for (const dir of ['ltr', 'rtl'] as const) {
+      describe(`read ${dir}`, () => {
+        beforeEach(() => {
+          (fixture.nativeElement as HTMLElement).dir = dir;
+        });
 
-    it("stands a chosen month's chip one gap after the calendar button", () => {
-      component.onMonthSelected(new Date(2026, 2, 1), fakePicker);
-      fixture.detectChanges();
-      const { row, button, chip } = partsOf();
-      expect(chip).withContext('the chip').not.toBeNull();
-      if (!chip) return;
-      expect(chip.getBoundingClientRect().left - button.getBoundingClientRect().right)
-        .withContext("the chip's start past the calendar button's end, against the row's gap, px")
-        .toBeCloseTo(parseFloat(getComputedStyle(row).columnGap), 0);
-      expect(row.getBoundingClientRect().right - chip.getBoundingClientRect().right)
-        .withContext("the row's end past the chip's, px")
-        .toBeCloseTo(0, 0);
-    });
+        it('ends at the calendar button with no custom period chosen', () => {
+          const { row, button, chip } = partsOf();
+          expect(chip).withContext('the chip, not drawn').toBeNull();
+          expect(getComputedStyle(row).direction).withContext("the row's direction").toBe(dir);
+          expect(endPast(row, button)).withContext("the row's end past the calendar button's, px").toBeCloseTo(0, 0);
+        });
+
+        it("stands a chosen month's chip one gap after the calendar button", () => {
+          component.onMonthSelected(new Date(2026, 2, 1), fakePicker);
+          fixture.detectChanges();
+          const { row, button, chip } = partsOf();
+          expect(chip).withContext('the chip').not.toBeNull();
+          if (!chip) return;
+          expect(gapAfter(row, button, chip))
+            .withContext("the chip's start past the calendar button's end, against the row's gap, px")
+            .toBeCloseTo(parseFloat(getComputedStyle(row).columnGap), 0);
+          expect(endPast(row, chip)).withContext("the row's end past the chip's, px").toBeCloseTo(0, 0);
+        });
+      });
+    }
   });
 
   describe('picker bounds', () => {

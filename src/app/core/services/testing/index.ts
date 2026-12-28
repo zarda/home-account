@@ -43,3 +43,4 @@ export * from './save-failed';
 export * from './provider-stand-in';
 export * from './amount-row';
 export * from './saved-answer-pin';
+export * from './inline-edges';
