@@ -394,6 +394,10 @@ the notice and the no-PIN alert together.
   stored. *Font size* and *High contrast* read the service's signals and go
   back with it; *Theme*, *Language* and *Reduce motion* go on showing the
   pick. A reload does the same to the look and seeds the controls afresh.
+  *Closed by
+  [0300](0300-a-settings-control-shows-the-look-the-page-has.md):
+  the three controls read the services that draw the page, so each goes back
+  with it. The look itself still lasts only until the next save that lands.*
 - **Two overlapping picks on one control can leave it on the older value.**
   When an earlier pick is refused while a later one is still out, the
   control goes back to the stored value, and nothing moves it when the later
