@@ -33,6 +33,8 @@ import {
   withAppCascade,
   endPast,
   gapAfter,
+  summarizeViolations,
+  runAxe,
 } from '../../../core/services/testing';
 
 /** Two selectors on one page, as nothing stops a page from holding. */
@@ -679,6 +681,44 @@ describe('PeriodSelectorComponent', () => {
         expect(at.left).withContext(`the pane's left edge, on the button's (${reading})`).toBeCloseTo(by.left, 0);
       });
     }
+  });
+
+  describe("the two pickers' inputs, which a reader never meets (real template)", () => {
+    it("holds the month and the year picker's inputs to the calendar button's box, out of sight and of the accessibility tree, taking no focus and no press, the selector clean under axe", async () => {
+      const host = fixture.nativeElement as HTMLElement;
+      const button = host.querySelector<HTMLButtonElement>('.picker-btn');
+      const anchor = button?.parentElement;
+      expect(button).withContext('the calendar button').not.toBeNull();
+      if (!button || !anchor) return;
+
+      const box = (el: Element) => {
+        const { left, top, width, height } = el.getBoundingClientRect();
+        return [left, top, width, height];
+      };
+      const inputs = [...host.querySelectorAll<HTMLInputElement>('input.picker-origin')];
+      expect(inputs.map(input => input.parentElement === anchor))
+        .withContext("the month and the year inputs, each in the button's anchor")
+        .toEqual([true, true]);
+      expect(host.querySelectorAll('input').length).withContext("the selector's inputs, these two and no other").toBe(2);
+      for (const [index, input] of inputs.entries()) {
+        const which = `the ${['month', 'year'][index]} picker's input`;
+        box(input).forEach((value, side) =>
+          expect(value)
+            .withContext(`${which}: ${['left', 'top', 'width', 'height'][side]}, against the button's (${box(input)} against ${box(button)})`)
+            .toBeCloseTo(box(button)[side], 0)
+        );
+        expect(getComputedStyle(input).visibility).withContext(`${which}: out of sight and of the accessibility tree`).toBe('hidden');
+        input.focus();
+        expect(document.activeElement === input).withContext(`${which}: focus, which it does not take`).toBeFalse();
+      }
+
+      const [left, top, width, height] = box(button);
+      const pressed = document.elementFromPoint(left + width / 2, top + height / 2);
+      expect(pressed === button || button.contains(pressed))
+        .withContext(`a press at the button's centre, on the button, found on ${pressed?.tagName.toLowerCase()}`)
+        .toBeTrue();
+      expect(summarizeViolations(await runAxe(host))).withContext('axe, over the selector').toEqual([]);
+    });
   });
 
   describe("the calendar button's row, which ends at what it draws last (real template)", () => {
