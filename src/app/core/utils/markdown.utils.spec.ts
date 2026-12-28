@@ -125,6 +125,20 @@ describe('markdown.utils', () => {
       expect(markdownToHtml('Use `## x` here')).toBe('<p>Use `## x` here</p>');
     });
 
+    it('opens no fence on a line that starts with inline triple backticks, so the lines after it stay prose', () => {
+      expect(markdownToHtml('```total``` is up\n## Next\n- one'))
+        .toBe('<p>```total``` is up</p><h2 class="markdown-h2">Next</h2><ul class="markdown-list"><li>one</li></ul>');
+      expect(markdownToHtml('```` a ` b\nafter')).withContext('a backtick after a longer run').toBe('<p>```` a ` b</p><p>after</p>');
+      expect(markdownToHtml('~~~a`b\n# x\n~~~')).withContext('a tilde fence may hold a backtick after it')
+        .toBe('<pre class="markdown-code"><code># x</code></pre>');
+    });
+
+    it('opens a fence written on a bullet\'s own line, and closes it by the mark alone', () => {
+      expect(markdownToHtml('- one\n- ```\n## not a heading\n```\nAfter'))
+        .toBe('<ul class="markdown-list"><li>one</li></ul><pre class="markdown-code"><code>## not a heading</code></pre><p>After</p>');
+      expect(markdownToHtml('  - ~~~ts\n- x\n  ~~~')).toBe('<pre class="markdown-code"><code>- x</code></pre>');
+    });
+
     it('handles a realistic narrative', () => {
       const html = markdownToHtml(
         'Your **groceries** rose 18% over six months.\n- Netflix, monthly\n- Gym, weekly');

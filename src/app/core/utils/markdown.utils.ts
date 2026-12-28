@@ -39,9 +39,13 @@ const HEADING_LINE = /^<h[1-3][\s>]/;
 
 /**
  * The mark that opens a code fence: three or more backticks or tildes at
- * the start of a line, after spaces, with any language after them.
+ * the start of a line, after spaces and after a bullet's `- ` when the fence
+ * is written on the bullet's own line, with any language after them. A run
+ * of backticks with another backtick later on its line opens none, as
+ * CommonMark has it: that line is prose holding inline code, and reading it
+ * as a fence would turn every line after it into code.
  */
-const FENCE_OPEN = /^\s*(`{3,}|~{3,})/;
+const FENCE_OPEN = /^\s*(?:- )?(`{3,}(?!.*`)|~{3,})/;
 
 /** A line that closes the fence `mark` opened: the same character, as many or more, and nothing after. */
 function closesFence(line: string, mark: string): boolean {
