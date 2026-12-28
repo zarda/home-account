@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { MatCard } from '@angular/material/card';
 import { Router } from '@angular/router';
-import { Subject } from 'rxjs';
+import { EMPTY, Subject } from 'rxjs';
 import { provideAppCharts } from '../../../core/config/chart.config';
 
 import { ForecastComponent } from './forecast.component';
@@ -523,7 +523,103 @@ describe('ForecastComponent, through its own template', () => {
       horizonButtons()[1].click();
       fixture.detectChanges();
 
-      expect(streams.length).withContext('reads opened, the 60 days asked for again').toBe(3);
+      expect(streams.length).withContext('reads opened: two, the one that reopens the 30 days, and the 60 days asked for again').toBe(4);
+    });
+
+    describe("after a new horizon's read is refused (#675)", () => {
+      const asked = (): number[] =>
+        (TestBed.inject(RecurringService).getNextOccurrences as jasmine.Spy).calls.allArgs().map(([days]) => days as number);
+
+      /** The 30 days drawn, then 60 pressed and its read refused. */
+      function refuseTheChange(): void {
+        fixture.detectChanges();
+        streams[0].next([occurrenceFor({ amount: 100 })]);
+        fixture.detectChanges();
+        horizonButtons()[1].click();
+        fixture.detectChanges();
+        stop(streams[1], false);
+      }
+
+      it('opens the read of the horizon drawn again, once, so the figures kept follow a later change to the rules', () => {
+        refuseTheChange();
+
+        expect(asked()).withContext('the horizons read').toEqual([30, 60, 30]);
+        expect(streams[2].observed).withContext('the reopened read, listened to').toBeTrue();
+        expect(spinner()).withContext('the spinner').toBeNull();
+
+        streams[2].next([occurrenceFor({ amount: 100 }), occurrenceFor({ amount: 25 })]);
+        fixture.detectChanges();
+
+        expect(component.projectedNet()).withContext('the projected net, with the rule added since').toBe(-125);
+        expect(component.horizon()).toBe(30);
+      });
+
+      it('opens nothing more when the reopened read is refused too, and keeps the figures', () => {
+        refuseTheChange();
+        const labels = [...(component.chartData().labels as string[])];
+
+        stop(streams[2], false);
+
+        expect(asked()).withContext('the horizons read, no fourth').toEqual([30, 60, 30]);
+        expect(component.chartData().labels as string[]).toEqual(labels);
+        expect(el().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+        expect(spinner()).withContext('the spinner').toBeNull();
+        expect(component.horizon()).toBe(30);
+      });
+
+      it('says so, with a Retry, when the reopened read fails before it answers', () => {
+        refuseTheChange();
+
+        stop(streams[2], true);
+
+        expect(asked()).toEqual([30, 60, 30]);
+        expect(el().querySelector('app-load-failed')).withContext('the failed state').not.toBeNull();
+        expect(component.horizon()).withContext('the horizon its Retry will read').toBe(30);
+      });
+
+      it('lets go of the reopened read when another horizon is pressed while it is out', () => {
+        refuseTheChange();
+
+        horizonButtons()[2].click();
+        fixture.detectChanges();
+
+        expect(asked()).toEqual([30, 60, 30, 90]);
+        expect(streams[2].observed).withContext('the reopened read, still listened to').toBeFalse();
+      });
+
+      it('unsubscribes from the reopened read when the tab goes', () => {
+        refuseTheChange();
+
+        fixture.destroy();
+
+        expect(streams[2].observed).toBeFalse();
+      });
+
+      it('reopens once when the refusal arrives as the read is subscribed to', () => {
+        fixture.detectChanges();
+        streams[0].next([occurrenceFor({ amount: 100 })]);
+        fixture.detectChanges();
+        const recurringSpy = TestBed.inject(RecurringService) as unknown as { getNextOccurrences: jasmine.Spy; lastStopFailed: boolean };
+        const live = new Subject<RecurringOccurrence[]>();
+        recurringSpy.lastStopFailed = false;
+        recurringSpy.getNextOccurrences.and.returnValues(EMPTY, live.asObservable());
+
+        horizonButtons()[1].click();
+        fixture.detectChanges();
+
+        expect(asked()).toEqual([30, 60, 30]);
+        expect(live.observed).withContext('the reopened read, listened to').toBeTrue();
+        fixture.destroy();
+        expect(live.observed).withContext('and let go with the tab').toBeFalse();
+      });
+    });
+
+    it('opens nothing again when the first read is refused, there being no figures to keep live', () => {
+      fixture.detectChanges();
+
+      stop(streams[0], false);
+
+      expect(streams.length).toBe(1);
     });
 
     it("keeps the toggle on the horizon chosen, over its failed state, when the new horizon's read fails", () => {

@@ -173,14 +173,29 @@ export class ForecastComponent implements OnInit, OnDestroy {
    * toggle just pressed off the page with the chart, so focus dropped there
    * is handed to the Retry, as after a retried read. The first read's
    * failure follows no press, and moves no focus.
+   *
+   * A horizon change that is refused leaves the old horizon's figures drawn
+   * with no listener behind them, the old one closed and the new one ended,
+   * so they followed no later change to the rules until a horizon was
+   * pressed (#675). The read of the horizon drawn is opened again, once:
+   * `reopened` marks that read, and a refusal of it opens nothing more, so a
+   * refusal that repeats, as on an account signing out, cannot loop. Its
+   * failure is owned up to as a horizon change's is. A refused first read
+   * or Retry has no figures to keep live and opens nothing.
+   *
+   * The subscription is held before the read is subscribed to, since a read
+   * that ends as it is subscribed to opens the next one from inside that
+   * call, and the one held must then be the newer.
    */
-  private subscribeOccurrences({ retried = false, loading = false, changed = false } = {}): void {
+  private subscribeOccurrences({ retried = false, loading = false, changed = false, reopened = false } = {}): void {
     let answered = false;
     const horizon = this.horizon();
     this.occurrenceSub?.unsubscribe();
     this.loadFailed.set(false);
     this.isLoading.set(loading);
-    this.occurrenceSub = this.recurringService
+    const held = new Subscription();
+    this.occurrenceSub = held;
+    held.add(this.recurringService
       .getNextOccurrences(horizon)
       .subscribe({
         next: occurrences => {
@@ -195,10 +210,12 @@ export class ForecastComponent implements OnInit, OnDestroy {
           const failed = !answered && !!this.recurringService.lastStopFailed;
           this.isLoading.set(false);
           this.loadFailed.set(failed);
-          if (!answered && !failed) this.horizon.set(this.drawnHorizon());
+          const refused = !answered && !failed;
+          if (refused) this.horizon.set(this.drawnHorizon());
           if (!answered && (retried || (changed && failed))) this.focusAfterRetry(retried);
+          if (refused && changed && !reopened) this.subscribeOccurrences({ changed: true, reopened: true });
         },
-      });
+      }));
   }
 
   /** Runs the rules read again for the horizon chosen, on a new listener. */
