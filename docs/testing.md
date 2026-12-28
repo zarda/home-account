@@ -148,6 +148,27 @@ three signed in at the same time, and each tier has its own shape for that.
   `ledger-share.smoke.spec.ts` needs a third client, a stale second device
   of the owner's, so it keeps one full client (the owner's real service) and
   makes the peer and that device Lite clients.
+- **A session that changes hands: one client of the case's own.**
+  `offline-queue-processor.service.smoke.spec.ts`, under *a second account
+  signing in while a receipt is being read*, signs a second account in on
+  the Auth emulator while a stand-in provider is answering, so the rules
+  would take that account's writes. The case runs on a client of its own,
+  put in place of the suite's for the services it builds, and `afterEach`
+  hands the suite's back and deletes the case's. It holds that no row and
+  no photo is written under the account that signed in, that no notice is
+  raised and that the receipt stays pending for its owner
+  ([ADR 0301](ADR/0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md)).
+- **A refusal from a client that has shut down, beside one that runs.**
+  `profile-settings.component.smoke.spec.ts` stands on
+  `AuthService.writeUserFields`, the seam every profile write goes
+  through: while the case says so, a write is sent to a second client of
+  the case's own that it has terminated, and the SDK's own refusal comes
+  back; otherwise the write is the service's own, on the client that runs.
+  Its one case sends three picks that way, lands a save, and reads *Theme*,
+  *Language* and *Reduce motion* against their services. Both clients are
+  deleted in `afterEach`, and each catalog the page asks for is answered
+  with one of a single entry, since Karma serves none
+  ([ADR 0300](ADR/0300-a-settings-control-shows-the-look-the-page-has.md)).
 - **No household smoke case goes offline with a write queued.** A full client
   that disables its network with a write queued stalls every other client's
   emulator traffic for tens of seconds, and the whole run with it. One case
@@ -1137,7 +1158,7 @@ on an account change it did not start ([auth.md](auth.md#an-account-change-this-
 ADR 0163), from inside the auth-state listener, which fires whenever the SDK
 calls back, not when a spec chooses. So the reload sits behind a root token,
 `PAGE_RELOAD` (`core/services/page-reload.ts`), and **every TestBed that
-builds the real `AuthService` provides a double for it**. Eight suites do
+builds the real `AuthService` provides a double for it**. Nine suites do
 today:
 
 - `auth.service.spec.ts`: a `reload` spy in the outer providers, and `null`
@@ -1161,9 +1182,11 @@ today:
 - `routes-arrival.smoke.spec.ts`: a spy in `configure()`, for every case,
   though only the guard's, the household sign-out's and the walk's build
   the real service.
+- `profile-settings.component.smoke.spec.ts`: an inert function, its one
+  case signing in once on a client of its own.
 
 Every other suite provides an `AuthService` double and never builds the
-listener. A ninth that builds the real one must provide the token too.
+listener. A tenth that builds the real one must provide the token too.
 `page-reload.spec.ts` hands the factory a fake location, and never calls the
 function the root injector resolves.
 
@@ -1405,7 +1428,7 @@ client, and leaves the flag down over a `failed-precondition` of its own.
 FirestoreService, on a client that shut down*, the totals reaching
 *unavailable* at once.
 
-**On the emulators.** `failed-reads.smoke.spec.ts` has fifteen cases, each
+**On the emulators.** `failed-reads.smoke.spec.ts` has eighteen cases, each
 on a client of its own that `afterEach` deletes, and each with a
 `PAGE_RELOAD` spy:
 
@@ -1462,6 +1485,19 @@ on a client of its own that `afterEach` deletes, and each with a
   says is signed in*, which reads
   another account's index, the rules never refusing an owner their own
   ([ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
+- **Three on a *Retry*'s hold**
+  ([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)):
+  the budgets page, the household's memberships and the transaction list
+  each keep focus on the page's heading while the read their *Retry*
+  reopened is out, and hand it to the usual landing once the emulator
+  answers. `tapReads` has a `wait` mode for this, in which a named read
+  opens no listener and stays silent, and its tap gained
+  `answerWaiting()`, which opens the SDK's own listener under every read
+  left waiting and says how many; the budgets' and the memberships' cases
+  hold and answer their read with it. The transaction list's first page is
+  no listener, so nothing `tapReads` wraps: a stand-in on `getPage` fails
+  it, then holds the page *Retry* asks for again, then hands it to the
+  emulator.
 
 ### The other page states
 
@@ -2999,3 +3035,14 @@ the series' colour, the tint's and clear ones: a dense tile paints more of
 the line's colour than a sparse one, and a theme change redraws the pattern
 in the new colours
 ([accessibility.md](accessibility.md#a-chart-reads-as-text)).
+
+**A tooltip's line is asked of the chart, not read off the canvas.**
+`forecast.component.spec.ts` and `spending-analysis.component.spec.ts` call
+each chart's label callback with a point and read the string beside the
+table's cell. On the emulators `chart-figures.smoke.spec.ts` goes one step
+nearer the page: on `/reports` through the real routes, for an account
+whose base currency is the yen, it takes the chart the page drew
+(`Chart.getChart`), makes a point active as a pointer over it does, and
+reads the tooltip's body lines beside the table's cell, on Spending
+Analysis and on Forecast. Nothing is read off the canvas's pixels
+([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md)).
