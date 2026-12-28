@@ -55,6 +55,8 @@ import {
   expectStacked,
   readDialogActions,
   stackedLook,
+  amountRow,
+  fieldOfControl,
 } from '../../../core/services/testing';
 
 /**
@@ -1519,8 +1521,6 @@ describe('BudgetFormComponent', () => {
     const LOCALES: readonly SupportedLocale[] = ['en', 'ja', 'tc'];
 
     const el = () => fixture.nativeElement as HTMLElement;
-    const fieldOf = (control: string) =>
-      el().querySelector(`[formcontrolname="${control}"]`)?.closest<HTMLElement>('mat-form-field') ?? null;
     const rootFontPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
 
     afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
@@ -1536,45 +1536,10 @@ describe('BudgetFormComponent', () => {
       settleAnimations(document);
     }
 
-    function expectLabelWhole(control: string, key: string, locale: SupportedLocale, context: string): void {
-      const label = fieldOf(control)?.querySelector<HTMLElement>('.mdc-floating-label') ?? null;
-      expect(label).withContext(`${context}: the ${control} label`).not.toBeNull();
-      if (!label) return;
-      expect(label.textContent?.trim())
-        .withContext(`${context}: the ${control} label's words`)
-        .toBe(catalogTranslator(locale, { strict: true })(key));
-      expect(label.clientWidth).withContext(`${context}: the ${control} label's box, px`).toBeGreaterThan(0);
-      expect(label.scrollWidth)
-        .withContext(`${context}: the ${control} label's words, px, against its box`)
-        .toBeLessThanOrEqual(label.clientWidth);
-    }
-
-    function expectBothLabelsWhole(locale: SupportedLocale, context: string): void {
-      expectLabelWhole('amount', 'budget.budgetAmount', locale, context);
-      expectLabelWhole('currency', 'settings.currency', locale, context);
-    }
-
-    function expectStacked(locale: SupportedLocale, context: string): void {
-      const amount = fieldOf('amount')?.getBoundingClientRect();
-      const currency = fieldOf('currency')?.getBoundingClientRect();
-      const row = fieldOf('amount')?.parentElement?.getBoundingClientRect();
-      expect(amount && currency && row).withContext(`${context}: the row and its two fields`).toBeTruthy();
-      if (!amount || !currency || !row) return;
-      expect(currency.top)
-        .withContext(`${context}: the currency's top, px, against the amount's bottom`)
-        .toBeGreaterThanOrEqual(amount.bottom - 0.5);
-      expect(amount.width).withContext(`${context}: the amount's width, px, against the row's`).toBeCloseTo(row.width, 1);
-      expectBothLabelsWhole(locale, context);
-    }
-
-    function expectSideBySide(locale: SupportedLocale, context: string): void {
-      const amount = fieldOf('amount')?.getBoundingClientRect();
-      const currency = fieldOf('currency')?.getBoundingClientRect();
-      expect(amount && currency).withContext(`${context}: the two fields`).toBeTruthy();
-      if (!amount || !currency) return;
-      expect(Math.abs(currency.top - amount.top)).withContext(`${context}: the currency's top, px, from the amount's`).toBeLessThanOrEqual(0.5);
-      expectBothLabelsWhole(locale, context);
-    }
+    const { expectStacked, expectSideBySide } = amountRow(
+      { field: fieldOfControl(el, 'amount'), key: 'budget.budgetAmount' },
+      { field: fieldOfControl(el, 'currency'), key: 'settings.currency' }
+    );
 
     for (const locale of LOCALES) {
       for (const widthPx of [PHONE_320_SCROLLED_PX, PHONE_320_PX]) {

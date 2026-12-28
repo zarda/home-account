@@ -41,3 +41,4 @@ export * from './emulator-page';
 export * from './retry-hold';
 export * from './save-failed';
 export * from './provider-stand-in';
+export * from './amount-row';
