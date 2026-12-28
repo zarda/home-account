@@ -108,20 +108,25 @@ export function actionRow(root: Element): HTMLElement {
   return rows[0];
 }
 
+/** `el`'s computed style, read in the window of the document that holds it, which may be a frame's. */
+function computed(el: Element): CSSStyleDeclaration {
+  return (el.ownerDocument.defaultView ?? window).getComputedStyle(el);
+}
+
 /** `--border-primary` resolved to the colour a computed style writes, through a probe in `row`. */
 function tokenColour(row: HTMLElement): string {
-  const probe = document.createElement('span');
+  const probe = row.ownerDocument.createElement('span');
   probe.style.color = 'var(--border-primary)';
   row.appendChild(probe);
   try {
-    return getComputedStyle(probe).color;
+    return computed(probe).color;
   } finally {
     probe.remove();
   }
 }
 
 function read(row: HTMLElement): ActionRowLook {
-  const style = getComputedStyle(row);
+  const style = computed(row);
   const padding = sides(style, 'padding');
   const box = row.getBoundingClientRect();
   const borderLeft = px(style.borderLeftWidth);
@@ -144,7 +149,7 @@ function read(row: HTMLElement): ActionRowLook {
     button => ({
       kind: actionButtonKind(button),
       text: (button.textContent ?? '').trim(),
-      margin: sides(getComputedStyle(button), 'margin'),
+      margin: sides(computed(button), 'margin'),
       ...place(button),
     })
   );
@@ -211,6 +216,66 @@ export function stackedLook(root: Element): StackedLook {
     return { ...read(row), stacks: true };
   } finally {
     row.style.cssText = before;
+  }
+}
+
+/**
+ * `actionRowLook` of the row under `root` in a phone's window, through the
+ * whole cascade: a copy of the dialog, with the overlay round it, in an
+ * inline frame `width` px wide that holds every rule of this page's
+ * stylesheets in the app's order, the global sheet first and each component's
+ * after it. Karma's window is 756px, so `PHONE_QUERY` never matches there and
+ * `stackedLook` can only lay the phone rule inline, which wins whatever its
+ * weight or its place. In the frame the query matches, as it does on a phone,
+ * and the rule takes the row only if it out-ranks Material's row rule and
+ * every component's by weight and by order (#673). `stacks` says the frame's
+ * window matched the query and the rule's selector took the row.
+ *
+ * Font faces are left out, so the frame asks the server for none. The theme
+ * classes on <html> are copied. The frame leaves the page before this
+ * returns, so the look's `row` is no longer in a document.
+ */
+export function cascadedStackLook(root: Element, width = 320): StackedLook {
+  const link = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).find(node =>
+    new URL(node.href).pathname.endsWith('/styles.css')
+  );
+  if (!link?.sheet) throw new Error('the global stylesheet is not linked');
+  const rule = phoneStackRule();
+  const frame = document.createElement('iframe');
+  Object.assign(frame.style, { border: '0', width: `${width}px`, height: '640px' });
+  document.body.appendChild(frame);
+  try {
+    const view = frame.contentWindow!;
+    view.document.open();
+    view.document.write('<!DOCTYPE html><html><head></head><body></body></html>');
+    view.document.close();
+    view.document.documentElement.className = document.documentElement.className;
+    view.document.body.style.overflow = 'hidden';
+    const sheets = [link.sheet, ...Array.from(document.styleSheets).filter(each => each !== link.sheet)];
+    for (const each of sheets) {
+      const copy = view.document.createElement('style');
+      copy.textContent = Array.from(each.cssRules)
+        .filter(found => !(found instanceof CSSFontFaceRule))
+        .map(found => found.cssText)
+        .join('\n');
+      view.document.head.appendChild(copy);
+    }
+    const whole = root.closest('.cdk-overlay-container') ?? root;
+    const marked = 'data-cascaded-stack-root';
+    root.setAttribute(marked, '');
+    let copied: Element | null;
+    try {
+      view.document.body.appendChild(view.document.importNode(whole, true));
+      copied = view.document.querySelector(`[${marked}]`);
+    } finally {
+      root.removeAttribute(marked);
+    }
+    if (!copied) throw new Error('the dialog did not copy into the frame');
+    const row = actionRow(copied);
+    const stacks = view.matchMedia(`(${PHONE_QUERY})`).matches && !!rule && row.matches(rule.selectorText);
+    return { ...read(row), stacks };
+  } finally {
+    frame.remove();
   }
 }
 

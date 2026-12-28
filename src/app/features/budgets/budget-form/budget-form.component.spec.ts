@@ -57,6 +57,7 @@ import {
   amountRow,
   fieldOfControl,
   expectBusyArcSeen,
+  cascadedStackLook,
 } from '../../../core/services/testing';
 
 /**
@@ -1559,6 +1560,7 @@ describe('BudgetFormComponent', () => {
       expectSharedRow(actionRowLook(container), 'the budget form');
       expect(actionRowLook(container).buttons[0].kind).withContext('its way out').toBe('stroked');
       expectStacked(stackedLook(container), 'the budget form');
+      expectStacked(cascadedStackLook(container), 'the budget form, in a 320px window through the cascade');
     });
   });
 });

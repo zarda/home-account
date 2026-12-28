@@ -17,6 +17,7 @@ import {
   phoneStackRule,
   readDialogActions,
   stackedLook,
+  cascadedStackLook,
 } from './dialog-actions';
 import { closeEveryDialog } from './menu-dialog';
 import { afterTwoFrames } from './frames';
@@ -155,6 +156,47 @@ describe('dialog-actions', () => {
 
     const welcome = await open(WelcomeLikeDialog);
     withAppCascade(() => expectNotStacked(stackedLook(welcome), 'the welcome'));
+  });
+
+  describe('in a 320px window of its own, through the whole cascade (#673)', () => {
+    it("stacks a row of two where the phone query matches, the rule winning over Material's row rule with nothing laid inline", async () => {
+      const pair = await open(PairDialog);
+
+      const look = cascadedStackLook(pair);
+
+      expectStacked(look, 'a pair, cascaded');
+      expect(look.row.getAttribute('style') ?? '').withContext("the row's inline style, which the reading laid nothing in").toBe('');
+      expect(look.buttons.map(button => button.text)).toEqual(['Out', 'Save']);
+    });
+
+    it('leaves a lone button and the welcome alone there, and the same pair alone in a 600px window', async () => {
+      const lone = await open(LoneDialog);
+      expectNotStacked(cascadedStackLook(lone), 'a lone button, cascaded');
+      await closeEveryDialog();
+
+      const welcome = await open(WelcomeLikeDialog);
+      expectNotStacked(cascadedStackLook(welcome), 'the welcome, cascaded');
+      await closeEveryDialog();
+
+      const pair = await open(PairDialog);
+      const wide = cascadedStackLook(pair, 600);
+      expect(wide.stacks).withContext('a 600px window, past the phone query').toBeFalse();
+      expect(wide.flexDirection).toBe('row');
+    });
+
+    it("loses the stack to a component's own row rule of more weight, which the inline reading cannot show", async () => {
+      const pair = await open(PairDialog);
+      const heavier = document.createElement('style');
+      heavier.textContent =
+        '.cdk-overlay-pane .mat-mdc-dialog-container mat-dialog-actions.mat-mdc-dialog-actions.mat-mdc-dialog-actions { flex-direction: row; }';
+      document.head.appendChild(heavier);
+      try {
+        expect(cascadedStackLook(pair).flexDirection).withContext('through the cascade').toBe('row');
+        withAppCascade(() => expect(stackedLook(pair).flexDirection).withContext('laid inline').toBe('column'));
+      } finally {
+        heavier.remove();
+      }
+    });
   });
 
   it("reads 0 margin on both sides of every button under dir=rtl, the gap alone between them, under the app's sheet order", async () => {

@@ -115,6 +115,7 @@ import {
   withTheme,
   provideNoMotion,
   expectBusyArcSeen,
+  cascadedStackLook,
 } from '../../../core/services/testing';
 import { compositeOver, type Rgb } from '../../../core/utils/color-contrast.utils';
 import { ThemeService } from '../../../core/services/theme.service';
@@ -4776,6 +4777,10 @@ describe('TransactionFormComponent, through its own template, its note lens and 
           pinFace(container);
           const look = stackedLook(container);
           expectStacked(look, `the transaction form, ${mode}`);
+          const cascaded = cascadedStackLook(container);
+          expect([cascaded.stacks, cascaded.flexDirection, cascaded.padding])
+            .withContext(`the transaction form, ${mode}, in a 320px window through the cascade: taken by the phone rule, a column, its padding`)
+            .toEqual([true, 'column', { top: 12, right: 16, bottom: 12, left: 16 }]);
           expect(look.buttons.map(button => button.kind)).withContext('Cancel above, the submit below').toEqual(['stroked', 'filled']);
           expectTouchTargets(look, `the transaction form stacked, ${mode}`);
         });
