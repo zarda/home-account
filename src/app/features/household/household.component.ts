@@ -29,6 +29,8 @@ import { HouseholdLedgerService } from '../../core/services/household-ledger.ser
 import { HouseholdPlansService } from '../../core/services/household-plans.service';
 import type { LedgerShareService } from '../../core/services/ledger-share.service';
 import { PwaService } from '../../core/services/pwa.service';
+import { TranslationService } from '../../core/services/translation.service';
+import { sentenceLead } from '../../core/utils/import-review.utils';
 import { focusDropped } from '../../core/utils/focus.utils';
 import { addDays, startOfDay } from '../../core/utils/transaction-date.utils';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
@@ -201,6 +203,18 @@ export class HouseholdComponent implements OnInit {
    * wrong to an account that has none.
    */
   readonly membershipsFailed = this.householdService.membershipsFailed;
+  private readonly translation = inject(TranslationService);
+
+  /**
+   * The failed notice's sentence as it stands before the one that says to
+   * open the app again, with the stop the catalog puts between two sentences
+   * (sentenceLead): the alert on a gone client in the native app holds both.
+   */
+  protected readonly unavailableBeforeReopen = computed(() => {
+    const t = (key: string, params?: Record<string, string | number>): string => this.translation.t(key, params);
+    const said = t(this.membershipsFailed() ? 'household.membershipsUnavailable' : 'household.unavailable');
+    return sentenceLead(t, said, t('common.reopenApp'));
+  });
   readonly isOnline = inject(PwaService).isOnline;
 
   /** The viewer chose, in the switcher, to start or join another household. */

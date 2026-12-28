@@ -51,6 +51,7 @@ import { ClientGoneService } from '../../../core/services/client-gone.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
 import { CategoryHelperService } from '../../../core/services/category-helper.service';
 import { TranslationService } from '../../../core/services/translation.service';
+import { sentenceLead } from '../../../core/utils/import-review.utils';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { QuickAddService } from '../../../core/services/quick-add.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
@@ -252,6 +253,16 @@ export class TransactionListComponent {
    * row's button says the sentence in its own words and needs no description.
    */
   protected readonly initialErrorId = `transaction-list-error-${++made}`;
+
+  /**
+   * The failed row's sentence as it stands before the one that says to open
+   * the app again, with the stop the catalog puts between two sentences
+   * (sentenceLead): the alert on a gone client in the native app holds both.
+   */
+  protected readonly loadErrorBeforeReopen = computed(() => {
+    const t = (key: string, params?: Record<string, string | number>): string => this.translationService.t(key, params);
+    return sentenceLead(t, t('transactions.loadMoreError'), t('common.reopenApp'));
+  });
 
   /** The account's live households, which the row menus offer to share into. */
   readonly shareTargets = toSignal(this.rowSharing.targets(), { initialValue: [] });

@@ -2720,6 +2720,9 @@ describe("TransactionListComponent a first load that failed: its words said at o
     }
 
     describe('on a device, where the app has no page to reload', () => {
+      /** The stop the spec's translation gives joinSentences to put between two sentences. */
+      const STOP = '.';
+
       beforeEach(() => {
         onDevice = true;
       });
@@ -2739,7 +2742,7 @@ describe("TransactionListComponent a first load that failed: its words said at o
 
         expect(host.querySelector('.initial-error [role="alert"]')).withContext('the alert is the one that was there').toBe(alert);
         expect(host.querySelector('.initial-error button')).toBeNull();
-        expect(words(alert)).toBe('transactions.loadMoreError common.reopenApp');
+        expect(words(alert)).withContext('the two sentences, joined by the catalog\'s stop').toBe(`transactions.loadMoreError${STOP} common.reopenApp`);
         expect(alert?.getAttribute('tabindex')).toBe('-1');
         expect(alert?.classList).toContain('load-failed-landing');
       });
@@ -2753,7 +2756,7 @@ describe("TransactionListComponent a first load that failed: its words said at o
 
           const said = host.querySelector<HTMLElement>('.edge-row [role="alert"]');
           expect(host.querySelector('.edge-row button')).toBeNull();
-          expect(words(said)).toBe('transactions.loadMoreError common.reopenApp');
+          expect(words(said)).withContext('the two sentences, joined by the catalog\'s stop').toBe(`transactions.loadMoreError${STOP} common.reopenApp`);
           expect(said?.getAttribute('tabindex')).toBe('-1');
           expect(said?.classList).toContain('load-failed-landing');
         });
@@ -2773,11 +2776,11 @@ describe("TransactionListComponent a first load that failed: its words said at o
       });
 
       for (const [locale, said] of [
-        ['en', "Couldn't load transactions Close the app and open it again."],
-        ['ja', '取引を読み込めませんでした アプリを閉じて、もう一度開いてください。'],
-        ['tc', '無法載入交易 請關閉應用程式後再重新開啟。'],
+        ['en', "Couldn't load transactions. Close the app and open it again."],
+        ['ja', '取引を読み込めませんでした。 アプリを閉じて、もう一度開いてください。'],
+        ['tc', '無法載入交易。 請關閉應用程式後再重新開啟。'],
       ] as const) {
-        it(`reads in the catalog's words: ${locale}`, async () => {
+        it(`reads its two sentences with the catalog's stop between them: ${locale}`, async () => {
           windowSource.loadError.set(null);
           await render(false, [banana, apple]);
           speak(locale);

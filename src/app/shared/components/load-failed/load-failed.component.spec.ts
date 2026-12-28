@@ -190,6 +190,7 @@ describe('LoadFailedComponent', () => {
       ja: 'アプリを閉じて、もう一度開いてください。',
       tc: '請關閉應用程式後再重新開啟。',
     };
+    const STOP: Record<SupportedLocale, string> = { en: '. ', ja: '。', tc: '。' };
     const LONG: Record<SupportedLocale, string> = {
       en: "Couldn't load your recurring transactions and scheduled items. Check your connection and try again.",
       ja: '定期的な取引と予定されている項目を読み込めませんでした。接続を確認して、もう一度お試しください。',
@@ -313,12 +314,31 @@ describe('LoadFailedComponent', () => {
           expect(host(fixture).querySelector('button')).toBeNull();
           expect(reopenOf(fixture)?.textContent?.trim()).toBe(REOPEN[locale]);
           expect(alert.contains(reopenOf(fixture))).withContext('the reopen sentence is inside the alert').toBeTrue();
-          expect(alert.textContent?.replace(/\s+/g, ' ').trim()).toBe(`${SENTENCE} ${REOPEN[locale]}`);
+          expect(alert.textContent?.replace(/\s+/g, ' ').trim())
+            .withContext('the two sentences, a stop between them')
+            .toBe(`${SENTENCE}${STOP[locale]}${REOPEN[locale]}`);
           expect(reopenOf(fixture)!.getBoundingClientRect().top)
             .withContext('the reopen sentence starts a line of its own')
             .toBeGreaterThanOrEqual(alert.getBoundingClientRect().top + 1);
         });
       }
+
+      it('adds no second stop to a sentence that ends with its own', () => {
+        configure('en', true);
+        const fixture = create(LONG.en);
+        clientGoes(fixture);
+
+        expect(alertOf(fixture).textContent?.replace(/\s+/g, ' ').trim()).toBe(`${LONG.en} ${REOPEN.en}`);
+      });
+
+      it('says its sentence alone, with no stop added, where the page offered no action', () => {
+        configure('en', true);
+        const fixture = create();
+        fixture.componentRef.setInput('showAction', false);
+        clientGoes(fixture);
+
+        expect(alertOf(fixture).textContent?.trim()).toBe(SENTENCE);
+      });
 
       it('makes the sentence the landing place: focusable from code, and out of the tab order', () => {
         configure('en', true);

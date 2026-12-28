@@ -13,6 +13,7 @@ import {
   importFailureKey,
   aiFailureLine,
   joinSentences,
+  sentenceLead,
   mergeImportRows,
   mergeableRow,
   needsDateAnswer,
@@ -509,6 +510,43 @@ describe('import-review.utils', () => {
         expect(new Set(sentences).size).withContext('three reasons, three sentences').toBe(3);
       });
     }
+  });
+
+  describe('sentenceLead', () => {
+    const REOPEN = 'common.reopenApp';
+    const LEADS = ['transactions.loadMoreError', 'household.unavailable', 'household.membershipsUnavailable'];
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      const t = catalogTranslator(locale, { strict: true });
+
+      for (const lead of LEADS) {
+        it(`is the first sentence as joinSentences leaves it, so that the second read after it is the joined pair: ${lead}, ${locale}`, () => {
+          expect(sentenceLead(t, t(lead), t(REOPEN)) + t(REOPEN)).toBe(joinSentences(t, t(lead), t(REOPEN)));
+        });
+      }
+    }
+
+    it('gives a sentence with no stop of its own the catalog\'s, and the space after it', () => {
+      const en = catalogTranslator('en');
+      expect(sentenceLead(en, "Couldn't load transactions", 'Close the app and open it again.')).toBe("Couldn't load transactions. ");
+    });
+
+    it('gives a ja sentence its 。 and no space', () => {
+      const ja = catalogTranslator('ja');
+      expect(sentenceLead(ja, '取引を読み込めませんでした', 'アプリを閉じて、もう一度開いてください。')).toBe('取引を読み込めませんでした。');
+    });
+
+    it('adds no second stop to a sentence that ends with one', () => {
+      const en = catalogTranslator('en');
+      expect(sentenceLead(en, "Your household couldn't be loaded.", 'Close the app and open it again.'))
+        .toBe("Your household couldn't be loaded. ");
+    });
+
+    it('is the sentence as it stands when nothing follows it, and nothing when there is no sentence', () => {
+      const en = catalogTranslator('en');
+      expect(sentenceLead(en, "Couldn't load transactions", '')).toBe("Couldn't load transactions");
+      expect(sentenceLead(en, '', 'Close the app and open it again.')).toBe('');
+    });
   });
 
   describe('joinSentences', () => {

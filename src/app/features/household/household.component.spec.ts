@@ -779,7 +779,7 @@ describe('HouseholdComponent', () => {
 
         expect(said()).withContext('the alert is the one that was there').toBe(alert);
         expect(button()).toBeNull();
-        expect(wordsOf(said())).toBe('household.unavailable common.reopenApp');
+        expect(wordsOf(said())).withContext('the two sentences, joined by the catalog\'s stop').toBe('household.unavailable. common.reopenApp');
         expect(said()?.getAttribute('tabindex')).toBe('-1');
         expect(said()?.classList).toContain('load-failed-landing');
         expect(client.reload).not.toHaveBeenCalled();
@@ -832,8 +832,8 @@ describe('HouseholdComponent', () => {
 
       for (const [locale, word, sentence] of [
         ['en', 'Reload page', "Your household couldn't be loaded. Close the app and open it again."],
-        ['ja', 'ページを再読み込み', '世帯を読み込めませんでした。 アプリを閉じて、もう一度開いてください。'],
-        ['tc', '重新載入頁面', '無法載入家庭。 請關閉應用程式後再重新開啟。'],
+        ['ja', 'ページを再読み込み', '世帯を読み込めませんでした。アプリを閉じて、もう一度開いてください。'],
+        ['tc', '重新載入頁面', '無法載入家庭。請關閉應用程式後再重新開啟。'],
       ] as const) {
         it(`names the reload in the catalog's words: ${locale}`, () => {
           renderUnavailable(locale);
@@ -984,7 +984,7 @@ describe('HouseholdComponent', () => {
           clientGoes();
 
           expect(button()).toBeNull();
-          expect(wordsOf(said())).toBe(`${sentence} ${reopen}`);
+          expect(wordsOf(said())).toBe(`${sentence}${locale === 'en' ? ' ' : ''}${reopen}`);
         });
       }
 

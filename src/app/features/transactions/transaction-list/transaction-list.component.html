@@ -80,7 +80,7 @@
       </button>
     } @else {
       <span class="edge-failed load-failed-landing" role="alert" tabindex="-1">
-        {{ 'transactions.loadMoreError' | translate }}
+        {{ loadErrorBeforeReopen() }}
         <span class="reopen-app">{{ 'common.reopenApp' | translate }}</span>
       </span>
     }
@@ -99,9 +99,11 @@
       [class.load-failed-landing]="client.gone() && !client.canReload"
       [attr.tabindex]="client.gone() && !client.canReload ? -1 : null"
     >
-      {{ 'transactions.loadMoreError' | translate }}
       @if (client.gone() && !client.canReload) {
+        {{ loadErrorBeforeReopen() }}
         <span class="reopen-app">{{ 'common.reopenApp' | translate }}</span>
+      } @else {
+        {{ 'transactions.loadMoreError' | translate }}
       }
     </span>
     @if (!client.gone()) {
@@ -466,7 +468,7 @@
       </button>
     } @else {
       <span class="edge-failed load-failed-landing" role="alert" tabindex="-1">
-        {{ 'transactions.loadMoreError' | translate }}
+        {{ loadErrorBeforeReopen() }}
         <span class="reopen-app">{{ 'common.reopenApp' | translate }}</span>
       </span>
     }

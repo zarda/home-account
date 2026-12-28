@@ -68,9 +68,10 @@
           [class.load-failed-landing]="client.gone() && !client.canReload"
           [attr.tabindex]="client.gone() && !client.canReload ? -1 : null"
         >
-          {{ (membershipsFailed() ? 'household.membershipsUnavailable' : 'household.unavailable') | translate }}
           @if (client.gone() && !client.canReload) {
-            {{ 'common.reopenApp' | translate }}
+            {{ unavailableBeforeReopen() }}{{ 'common.reopenApp' | translate }}
+          } @else {
+            {{ (membershipsFailed() ? 'household.membershipsUnavailable' : 'household.unavailable') | translate }}
           }
         </span>
         @if (!client.gone() || client.canReload) {
