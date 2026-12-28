@@ -791,15 +791,19 @@ what a refusal leaves is the control itself:
   `preferences.llmProviderPreferences.<feature>`, through
   `AuthService.updatePreferenceFields`, so a pick on one select carries no
   other select's pick to the account with it.
-- **A language is saved once the page is drawn in it**; a catalog that
-  failed saves nothing ([i18n.md](i18n.md)).
+- **A language is saved once its own catalog has arrived, unless a later
+  pick followed it**; a catalog that failed saves nothing, and a pick the
+  account's sync overtook is saved all the same ([i18n.md](i18n.md)).
 - **A new time to undo a delete applies from the pick**:
   `UndoWindowService` holds it over the account's until the save answers,
-  for `PendingDeleteService` alone, and a refusal drops it. The profile is
-  not moved before its write, so every put-back above still reads the
-  stored value.
+  for `PendingDeleteService` and for the select itself, which is bound to
+  the held length so that a panel opened again while the save is out shows
+  what a delete is given; a refusal drops it. The profile is not moved
+  before its write, so every other put-back above still reads the stored
+  value.
 
-The unit specs of the four panels hold the orders two saves can answer in,
+The unit specs of the three panels that take a ticket (profile, security
+and AI) hold the orders two saves can answer in,
 under *two picks on one select, both saves out at once* and *picks made one
 after the other, their saves out at once*.
 `profile-settings.component.smoke.spec.ts` has the emulator's own rules

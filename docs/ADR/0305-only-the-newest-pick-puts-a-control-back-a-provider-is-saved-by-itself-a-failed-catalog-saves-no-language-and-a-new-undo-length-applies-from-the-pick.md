@@ -161,8 +161,11 @@ landed or refused. A landed save has put the length in the profile by
 then; a refused one leaves the account's length, which is what the select
 goes back to. A pick made since is left standing for its own save to drop.
 `PendingDeleteService` asks `windowMs()` as each delete is asked for.
-Nothing else reads the pick, and `currentUser` is not moved before its
-write.
+`windowMs` is a signal, and the select of the panel is bound to it, in
+seconds, and not to the profile: a panel opened again while a save is out
+shows the length a delete is given, and choosing there the length the
+profile still holds is a pick, which a select already showing it would not
+have fired. `currentUser` is not moved before its write.
 
 **The timed sentence says what ends the window sooner.**
 
@@ -264,6 +267,10 @@ what the seven specs and two smoke files expect.
   `offline-queue-processor.service.spec.ts`,
   `receipt-to-note.service.spec.ts` and `backup-restore.service.spec.ts`
   hold their callers.
+- `accessibility-settings.component.spec.ts`, under *on a panel opened
+  again while the save is still out*: the select showing the length picked,
+  the stored length saved when chosen there, and the account's length shown
+  once the save is refused.
 - `security-settings.component.spec.ts`, under *picks made one after the
   other, their saves out at once*: three flips of the switch with the first
   refused while the third is out, and the timeout in the three orders.
@@ -335,9 +342,12 @@ value read at the refusal is already the newer pick, and they pin that.
   still open on it.
 - **A sentence for the global error handler.** It catches what no handler
   caught, and has no action to name.
-- **The window's pick shown by the profile-bound select.** The select
-  already shows the pick as its own state; reading the held length there
-  would be a second source for one control.
+- **The select of the window left bound to the profile.** On the panel the
+  pick was made on, the select shows the pick as its own state. A panel
+  opened again while the save is out has no such state: it showed the
+  stored length while a delete was given the picked one, and choosing the
+  stored one there did nothing. The select reads the held length, so there
+  is one source for the control and the window.
 
 ## Departures
 
@@ -356,8 +366,9 @@ value read at the refusal is already the newer pick, and they pin that.
 - **A provider map that did not exist is created with one field.** Every
   reader lays it over the defaults; a reader added later has to as well.
 - **The select of the undo window takes no ticket.** Its value is bound to
-  the profile, so a save that lands after an older refusal moves the
-  binding and the select with it.
+  the length `UndoWindowService` answers, which keeps the newest pick until
+  that pick's own save answers, so an older refusal leaves the select on
+  the newer pick and a save that lands moves the binding with the profile.
 
 ## Known gaps
 

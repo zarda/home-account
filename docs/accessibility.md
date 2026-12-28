@@ -5525,7 +5525,7 @@ did not describe
 - **A length picked and reloaded on before its save answered is the
   account's again.** A new length applies from the pick: `UndoWindowService`
   holds it over the account's until the save answers, for the delete's
-  reader alone ([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)). It holds it in memory, so a reload drops the pick and
+  reader and the select that shows it ([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)). It holds it in memory, so a reload drops the pick and
   the window is whatever the profile's read then gives. The app lock's
   delay still applies only once its write is
   acknowledged.
