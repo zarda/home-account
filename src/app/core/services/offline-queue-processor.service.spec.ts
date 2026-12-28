@@ -1327,6 +1327,203 @@ describe('OfflineQueueProcessorService', () => {
       expect(transactions.addTransaction).toHaveBeenCalled();
       expect(queue.updateImageStatus).toHaveBeenCalledWith('img_1', 'completed');
     });
+
+    describe('asked again once the read has answered, before anything is written', () => {
+      /** A read held open until the case lets it answer one row. */
+      function holdRead(): () => void {
+        let answer!: () => void;
+        ai.processReceipt.and.returnValue(
+          new Promise((resolve) => { answer = () => resolve(processingResult([extracted()])); }),
+        );
+        return () => answer();
+      }
+
+      const LEFT = [
+        ['another account signed in', 'user-b'],
+        ['the owner signed out', null],
+      ] as const;
+
+      for (const [what, signedIn] of LEFT) {
+        it(`hands the entry back pending, with no row, no photo, no notice and no try spent, when ${what} during the read`, async () => {
+          const answer = holdRead();
+
+          dispatchImage('img_1');
+          await waitFor(() => ai.processReceipt.calls.any());
+          userId.set(signedIn);
+          answer();
+          await waitFor(() => queue.updateImageStatus.calls.any());
+          await new Promise((r) => setTimeout(r, 25));
+
+          expect(queue.updateImageStatus.calls.allArgs())
+            .withContext('pending, which spends no try, and never failed or completed')
+            .toEqual([['img_1', 'pending']]);
+          expect(transactions.hasTransaction).withContext('the ledger, asked nothing').not.toHaveBeenCalled();
+          expect(transactions.addTransaction).withContext('rows, and the photo that travels with them').not.toHaveBeenCalled();
+          expect(notifications.success).not.toHaveBeenCalled();
+          expect(notifications.info).not.toHaveBeenCalled();
+          expect(notifications.error).not.toHaveBeenCalled();
+        });
+      }
+
+      it('writes the rows and raises the notice as before while the owner is still signed in', async () => {
+        const answer = holdRead();
+
+        dispatchImage('img_1');
+        await waitFor(() => ai.processReceipt.calls.any());
+        answer();
+        await waitFor(() => queue.updateImageStatus.calls.any());
+
+        expect(transactions.addTransaction).toHaveBeenCalledTimes(1);
+        expect(queue.updateImageStatus.calls.allArgs()).toEqual([['img_1', 'completed']]);
+        expect(notifications.success).toHaveBeenCalledOnceWith('settings.transactionsImported');
+      });
+    });
+
+    describe('asked again before each row, before the photo, before the completed mark and before the notice', () => {
+      const LEFT = [
+        ['another account signed in', 'user-b'],
+        ['the owner signed out', null],
+      ] as const;
+
+      function expectHandedBack(): void {
+        expect(queue.updateImageStatus.calls.allArgs())
+          .withContext('pending, which spends no try, and never failed or completed')
+          .toEqual([['img_1', 'pending']]);
+        expect(attempts.handle.succeeded).withContext('no record of a read filed under the next account').not.toHaveBeenCalled();
+        expect(attempts.handle.failed).not.toHaveBeenCalled();
+        expect(notifications.success).not.toHaveBeenCalled();
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(notifications.error).not.toHaveBeenCalled();
+      }
+
+      for (const [what, signedIn] of LEFT) {
+        it(`writes no further row and no photo, says nothing and hands the entry back pending when ${what} after the first row landed`, async () => {
+          ai.processReceipt.and.resolveTo(processingResult([
+            extracted({ description: 'first', imageIndex: 0, receiptId: 0 }),
+            extracted({ description: 'second', imageIndex: 0, receiptId: 1 }),
+            extracted({ description: 'third', imageIndex: 0, receiptId: 2 }),
+          ]));
+          transactions.addTransaction.and.callFake(async () => {
+            userId.set(signedIn);
+            return 'new-id';
+          });
+
+          dispatchImage('img_1');
+          await waitFor(() => queue.updateImageStatus.calls.any());
+          await new Promise((r) => setTimeout(r, 25));
+
+          expect(transactions.addTransaction.calls.allArgs().map(([dto]) => dto.description))
+            .withContext('the row that landed for its owner, and neither of the two after it')
+            .toEqual(['first']);
+          expect(transactions.addTransaction.calls.allArgs().filter(([dto]) => dto.receiptFiles?.length).length)
+            .withContext('each row is a receipt of its own and would carry the photo: one upload, the owner\'s')
+            .toBe(1);
+          expect(transactions.hasTransaction)
+            .withContext('the next account\'s ledger, asked nothing')
+            .toHaveBeenCalledTimes(1);
+          expectHandedBack();
+        });
+      }
+
+      it('writes no row when the account changes while the ledger is asked whether the row is there', async () => {
+        ai.processReceipt.and.resolveTo(processingResult([extracted(), extracted()]));
+        transactions.hasTransaction.and.callFake(async () => {
+          userId.set('user-b');
+          return false;
+        });
+
+        dispatchImage('img_1');
+        await waitFor(() => queue.updateImageStatus.calls.any());
+        await new Promise((r) => setTimeout(r, 25));
+
+        expect(transactions.hasTransaction).toHaveBeenCalledTimes(1);
+        expect(transactions.addTransaction).not.toHaveBeenCalled();
+        expectHandedBack();
+      });
+
+      it('does not write the row bare when the account changes while its photo is refused', async () => {
+        ai.processReceipt.and.resolveTo(processingResult([extracted()]));
+        transactions.addTransaction.and.callFake(async () => {
+          userId.set('user-b');
+          throw new Error(RECEIPT_ATTACH_FAILED);
+        });
+
+        dispatchImage('img_1');
+        await waitFor(() => queue.updateImageStatus.calls.any());
+        await new Promise((r) => setTimeout(r, 25));
+
+        expect(transactions.addTransaction)
+          .withContext('the write that carried the photo, and no second one under the next account')
+          .toHaveBeenCalledTimes(1);
+        expectHandedBack();
+      });
+
+      it('hands the entry back pending and says nothing when the account changes as the last row lands', async () => {
+        ai.processReceipt.and.resolveTo(processingResult([extracted()]));
+        transactions.addTransaction.and.callFake(async () => {
+          userId.set('user-b');
+          return 'new-id';
+        });
+
+        dispatchImage('img_1');
+        await waitFor(() => queue.updateImageStatus.calls.any());
+        await new Promise((r) => setTimeout(r, 25));
+
+        expect(transactions.addTransaction).toHaveBeenCalledTimes(1);
+        expectHandedBack();
+      });
+
+      it('raises no notice when the account changes while the completed mark is written', async () => {
+        ai.processReceipt.and.resolveTo(processingResult([extracted()]));
+        queue.updateImageStatus.and.callFake(async () => {
+          userId.set('user-b');
+          return true;
+        });
+
+        dispatchImage('img_1');
+        await waitFor(() => queue.updateImageStatus.calls.any());
+        await new Promise((r) => setTimeout(r, 25));
+
+        expect(queue.updateImageStatus.calls.allArgs()).toEqual([['img_1', 'completed']]);
+        expect(notifications.success).not.toHaveBeenCalled();
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(notifications.error).not.toHaveBeenCalled();
+      });
+
+      for (const [what, signedIn] of LEFT) {
+        it(`files no failure under the account signed in, and says nothing, when ${what} during a read that then throws`, async () => {
+          let land!: () => void;
+          const held = new Promise<void>((resolve) => { land = resolve; });
+          ai.processReceipt.and.returnValue(held.then(() => { throw new Error('AI unavailable'); }));
+
+          dispatchImage('img_1');
+          await waitFor(() => ai.processReceipt.calls.any());
+          userId.set(signedIn);
+          land();
+          await waitFor(() => queue.updateImageStatus.calls.any());
+          await new Promise((r) => setTimeout(r, 25));
+
+          expect(attempts.handle.failed).withContext('no failure record under whoever is signed in').not.toHaveBeenCalled();
+          expect(attempts.handle.succeeded).not.toHaveBeenCalled();
+          expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[])
+            .withContext('the mark a thrown read has always left')
+            .toEqual([['img_1', 'failed', 'AI unavailable']]);
+          expect(notifications.error).not.toHaveBeenCalled();
+          expect(notifications.info).not.toHaveBeenCalled();
+          expect(notifications.success).not.toHaveBeenCalled();
+        });
+      }
+
+      it('files the failure of a read that throws while its owner is still signed in', async () => {
+        const failure = new Error('AI unavailable');
+        ai.processReceipt.and.rejectWith(failure);
+
+        dispatchImage('img_1');
+        await waitFor(() => queue.updateImageStatus.calls.any());
+
+        expect(attempts.handle.failed).toHaveBeenCalledOnceWith(failure);
+      });
+    });
   });
 });
 
