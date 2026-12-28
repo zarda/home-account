@@ -66,6 +66,33 @@ export function pageSnapshot(doc: Document = document): PageSnapshot {
   };
 }
 
+/** The two classes ThemeService stamps on `<html>`, one at a time. */
+const THEME_CLASSES = ['light-theme', 'dark-theme'] as const;
+
+/**
+ * Gives `doc`'s `<html>` the theme class ThemeService resolves to with no
+ * saved preference, `dark-theme` on a host whose scheme is dark and
+ * `light-theme` on any other, unless the page already carries one of the two,
+ * and answers the class the page carries. The guard calls it once, as its
+ * module loads, before jasmine runs a spec: ThemeService is built lazily and
+ * stamps from an effect, so without it a component's first render is laid out
+ * with no theme class, and a style read forced during that render starts
+ * colour transitions on a dark host when the class lands (#693). The service
+ * puts back the classes it found once its injector goes, so the stamped class
+ * is the page every spec starts from.
+ */
+export function stampHostScheme(
+  doc: Document = document,
+  dark: boolean = window.matchMedia('(prefers-color-scheme: dark)').matches
+): AppClass {
+  const root = doc.documentElement;
+  const carried = THEME_CLASSES.find(name => root.classList.contains(name));
+  if (carried) return carried;
+  const stamped = dark ? 'dark-theme' : 'light-theme';
+  root.classList.add(stamped);
+  return stamped;
+}
+
 /** Each way `after` differs from `before`, each named for the run's report; none when they match. */
 export function pageChanges(before: PageSnapshot, after: PageSnapshot): PageChange[] {
   const changes: PageChange[] = [];

@@ -15,6 +15,13 @@
  * seed once, at a failing run's first failure, through the console Karma
  * captures; a run that passes prints nothing.
  *
+ * As the module loads, before jasmine runs a spec, it gives `<html>` the
+ * theme class ThemeService resolves to on this host (`stampHostScheme`), so
+ * no component's first render is laid out with neither class. The first
+ * snapshot is taken after it, which makes the stamped class the page every
+ * spec starts from and is put back to; ThemeService finds it as it is built
+ * and puts it back as its injector goes.
+ *
  * Hook order: this module imports `@angular/core/testing`, whose own
  * top-level hooks therefore register first. Jasmine runs a suite's
  * `beforeEach` hooks in the order they were registered and its `afterEach`
@@ -54,6 +61,7 @@ import {
   pageSnapshot,
   seedReporter,
   settlePage,
+  stampHostScheme,
 } from './page-state';
 
 /** The full name of the spec jasmine started last. */
@@ -81,6 +89,8 @@ function settle(): PageSnapshot {
   left.push(leak);
   return pageSnapshot();
 }
+
+stampHostScheme();
 
 jasmine.getEnv().addReporter({
   specStarted: result => {

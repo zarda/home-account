@@ -7,6 +7,7 @@ import {
   putPageBack,
   seedReporter,
   settlePage,
+  stampHostScheme,
 } from './page-state';
 
 describe('page state', () => {
@@ -194,6 +195,21 @@ describe('page state', () => {
       expect(root.classList.contains('cdk-global-scrollblock')).withContext('the scroll block is on <html>').toBeTrue();
       expect(pageChanges(before, pageSnapshot())).toEqual([]);
     });
+  });
+
+  it("stamps the host scheme's theme class on a page that carries neither", () => {
+    for (const [dark, name] of [[true, 'dark-theme'], [false, 'light-theme']] as const) {
+      const page = document.implementation.createHTMLDocument('a page of its own');
+      expect(stampHostScheme(page, dark)).withContext(`the class stamped, host dark ${dark}`).toBe(name);
+      expect(pageSnapshot(page).classes).withContext(`the page's app classes, host dark ${dark}`).toEqual([name]);
+    }
+  });
+
+  it('leaves a page the theme class it already carries, whatever the host scheme', () => {
+    const page = document.implementation.createHTMLDocument('a page of its own');
+    page.documentElement.classList.add('light-theme');
+    expect(stampHostScheme(page, true)).withContext('the class the page keeps').toBe('light-theme');
+    expect(pageSnapshot(page).classes).toEqual(['light-theme']);
   });
 
   it('fails through fail(), never expect', () => {
