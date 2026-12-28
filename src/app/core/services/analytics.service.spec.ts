@@ -452,16 +452,30 @@ describe('AnalyticsService', () => {
       expect(transport.events).toEqual([{ name: 'sign_up', params: {} }]);
     }));
 
-    it('drops a held sign-up when the account turns out to have collection off', fakeAsync(() => {
+    it('forgets a held sign-up when collection comes on for another account', fakeAsync(() => {
+      let release: () => void = () => undefined;
+      transport.enablePending = new Promise<void>(resolve => (release = resolve));
+      currentUser.set(freeUser());
       const service = build();
       TestBed.tick();
       tick();
 
       service.trackSignUp();
-      currentUser.set(premiumUser(false));
+      currentUser.set({ id: 'user-2', preferences: {} } as unknown as User);
+      TestBed.tick();
+      release();
+      tick();
+
+      expect(transport.events).toEqual([]);
+    }));
+
+    it('forgets a sign-up reported with no account signed in', fakeAsync(() => {
+      const service = build();
       TestBed.tick();
       tick();
-      currentUser.set(premiumUser(true));
+
+      service.trackSignUp();
+      currentUser.set(freeUser());
       TestBed.tick();
       tick();
 

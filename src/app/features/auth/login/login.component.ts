@@ -5,6 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { AnalyticsService } from '../../../core/services/analytics.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
@@ -42,6 +43,7 @@ export const INTRODUCTION_SERVED = new InjectionToken<boolean>('INTRODUCTION_SER
 })
 export class LoginComponent {
   private authService = inject(AuthService);
+  private analytics = inject(AnalyticsService);
   private router = inject(Router);
   private translationService = inject(TranslationService);
 
@@ -73,7 +75,10 @@ export class LoginComponent {
     this.error.set(null);
 
     try {
-      await this.authService.signInWithGoogle();
+      const user = await this.authService.signInWithGoogle();
+      if (this.authService.takeCreatedProfile?.(user.id)) {
+        this.analytics.trackSignUp();
+      }
       this.router.navigate(['/dashboard']);
     } catch (err: unknown) {
       this.handleAuthError(err);
