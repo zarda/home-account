@@ -2133,6 +2133,29 @@ describe('AiSettingsPageComponent', () => {
             expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
           });
 
+          it('forgets what one account\'s overlap left once that account has no write out, though another account\'s write never settles', async () => {
+            signedInAs('user-a');
+            const answers = holdWrites();
+            field().set('their-key');
+            void blur();
+
+            signedInAs('user-b');
+            providerKeysStored.set({});
+            field().set('new-key');
+            const first = blur();
+            answers[1].land();
+            await first;
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+            notifications.success.calls.reset();
+
+            providerKeysStored.set({ [provider]: 'written-elsewhere' });
+            const changed = blur();
+            answers[2].land();
+            await changed;
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
           it('raises no error for a save refused after the account has changed', async () => {
             signedInAs('user-a');
             const answers = holdWrites();

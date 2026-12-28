@@ -161,11 +161,15 @@ export class AiSettingsPageComponent implements OnInit {
   }
 
   /**
-   * For each provider with key writes on their way: how many, and what the
-   * last of them to land left, under the account that wrote it. Dropped when
-   * none is out, so a later write is never compared with it.
+   * For each account and provider with key writes on their way: how many, and
+   * what the last of them to land left. Dropped when none of that account's is
+   * out, so a later write is never compared with it. It is kept by account as
+   * well as provider so that a write which never settles holds open only its
+   * own account's entry: under the provider alone, the next account's writes
+   * would share the entry, it would never be dropped, and what one of them
+   * left would be compared with long after the stored key had changed.
    */
-  private keyOverlaps: Partial<Record<LLMProvider, { out: number; landed?: { account: string | null; value: string } }>> = {};
+  private keyOverlaps = new Map<string, { out: number; landed?: string }>();
 
   /**
    * Whether the stored keys were actually read. The fields are blank before
@@ -498,9 +502,9 @@ export class AiSettingsPageComponent implements OnInit {
    * left; every other write is compared with what was stored when it was
    * asked. So each change of the stored key is confirmed once, in whatever
    * order the writes land or are refused. What the last to land left is
-   * remembered only while a write of the provider is out, and counts only
-   * under the same account: a write asked after that reads the stored key
-   * again. With the stored keys not known nothing shows what the write
+   * remembered only while a write of the provider by the same account is
+   * out: a write asked after that reads the stored key again, and another
+   * account's write that never settles does not keep it. With the stored keys not known nothing shows what the write
    * changed, and nothing is said. Nor is anything said of a write that lands
    * once the account has changed, or with the stored keys no longer known:
    * the notice would tell the next account of a key that is not theirs.
@@ -509,7 +513,9 @@ export class AiSettingsPageComponent implements OnInit {
     const known = this.providerKeys.keys();
     const account = this.authService.currentUser()?.id ?? null;
     const written = value.trim();
-    const overlap = (this.keyOverlaps[provider] ??= { out: 0 });
+    const overlapKey = JSON.stringify([account, provider]);
+    const overlap = this.keyOverlaps.get(overlapKey) ?? { out: 0 };
+    this.keyOverlaps.set(overlapKey, overlap);
     overlap.out++;
     try {
       await this.strategyService.applyProviderKey(provider, value || undefined);
@@ -521,13 +527,13 @@ export class AiSettingsPageComponent implements OnInit {
       if (!value && !field()) field.set(this.providerKeys.keys()?.[provider] ?? '');
       return;
     } finally {
-      if (--overlap.out === 0) delete this.keyOverlaps[provider];
+      if (--overlap.out === 0) this.keyOverlaps.delete(overlapKey);
     }
     if ((this.authService.currentUser()?.id ?? null) !== account) return;
-    const landed = overlap.landed?.account === account ? overlap.landed : undefined;
-    overlap.landed = { account, value: written };
+    const landed = overlap.landed;
+    overlap.landed = written;
     if (!known || !this.providerKeys.keys()) return;
-    const before = landed?.value ?? known[provider] ?? '';
+    const before = landed ?? known[provider] ?? '';
     if (written === before) return;
     const notice = written ? 'aiPage.keySaved' : 'aiPage.keyRemoved';
     this.notifications.success(this.translationService.t(notice, { provider: this.providerName(provider) }));
