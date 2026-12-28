@@ -1442,6 +1442,7 @@
     "queuedForLater": "已將{{count}}張圖片加入佇列，待上線後處理",
     "notes": "備註",
     "notesLabel": "{{description}}的備註",
+    "notesBoxLabel": "{{description}}的品項、細節或備註",
     "errorTitleRateLimit": "已達速率限制",
     "errorTitleAuth": "API 金鑰問題",
     "errorTitleNoProvider": "尚未設定 AI 供應商",

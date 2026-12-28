@@ -1442,6 +1442,7 @@
     "queuedForLater": "{{count}}枚の画像がオンライン時の処理待ちです",
     "notes": "メモ",
     "notesLabel": "{{description}}のメモ",
+    "notesBoxLabel": "{{description}}の品目、詳細、メモなど",
     "errorTitleRateLimit": "レート制限に達しました",
     "errorTitleAuth": "APIキーの問題",
     "errorTitleNoProvider": "AIプロバイダーが未設定です",

@@ -3706,9 +3706,38 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
         expect(nameOf(id, '.currency-offer .extra-remove')).withContext(`the currency dismiss on the ${id} row`)
           .toBe(label('import.dismissCurrencySuggestion', named));
         expect(nameOf(id, '.notes-input')).withContext(`the notes on the ${id} row`)
-          .toBe(label('import.notesLabel', named));
+          .toBe(label('import.notesBoxLabel', named));
       }
     });
+
+    for (const l of ['en', 'ja', 'tc'] as const) {
+      it(`names the split field and the notes box by their row in words that hold the hint each shows, the notes box's without its ellipsis, in ${l}`, () => {
+        const words = catalogTranslator(l, { strict: true });
+        spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator(l));
+        component.transactions = [makeRow({ id: 'titled', description: 'Coffee Shop', ...carries })];
+        component.categories = [];
+        fixture.detectChanges();
+        const item = words('common.quotedName', { name: 'Coffee Shop' });
+
+        const notes = card('titled')!.querySelector<HTMLTextAreaElement>('.notes-input')!;
+        expect(notes.placeholder).withContext("the notes box's hint").toBe(words('import.notesPlaceholder'));
+        const notesName = accessibleName(notes);
+        expect(notesName).toBe(words('import.notesBoxLabel', { description: item }));
+        expect(holdsShownWords(notesName, notes.placeholder.replace(/…$/, ''), l))
+          .withContext(`"${notesName}" holds "${notes.placeholder}"`)
+          .toBeTrue();
+
+        component.startEdit(component.transactions[0], 'split');
+        fixture.detectChanges();
+        const split = card('titled')!.querySelector<HTMLInputElement>('.split-input')!;
+        expect(split.placeholder).withContext("the split field's hint").toBe(words('import.splitAmount'));
+        const splitName = accessibleName(split);
+        expect(splitName).withContext(`"${splitName}" names its row`).toContain(item);
+        expect(holdsShownWords(splitName, split.placeholder, l))
+          .withContext(`"${splitName}" holds "${split.placeholder}"`)
+          .toBeTrue();
+      });
+    }
 
     it('names each field by the row as it opens, on two rows open at once', () => {
       render();
@@ -3757,7 +3786,7 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
             '不是重複項目 — 匯入「Coffee Shop」',
             '從「Coffee Shop」移除建議的地點',
             '關閉「Coffee Shop」的貨幣建議',
-            '「Coffee Shop」的備註',
+            '「Coffee Shop」的品項、細節或備註',
             '「Coffee Shop」的說明',
             '「Coffee Shop」的金額',
             '要從「Coffee Shop」分出的金額',

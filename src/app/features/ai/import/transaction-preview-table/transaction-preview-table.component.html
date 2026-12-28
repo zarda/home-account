@@ -450,7 +450,7 @@
                 (keydown.escape)="cancelNotes(row)"
                 (blur)="commitNotes(row)"
                 [placeholder]="'import.notesPlaceholder' | translate"
-                [attr.aria-label]="'import.notesLabel' | translate: { description: announceDescription(row) }"
+                [attr.aria-label]="'import.notesBoxLabel' | translate: { description: announceDescription(row) }"
                 [attr.rows]="getRowCount(row)"
               ></textarea>
             </div>
