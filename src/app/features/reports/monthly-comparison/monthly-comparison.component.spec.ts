@@ -32,6 +32,7 @@ import {
   createTranslationStub,
   createLocaleFormatStub,
   expectPainted,
+  faceInstalled,
   headingOutline,
   outlineClippedBy,
   pressKey,
@@ -1307,6 +1308,99 @@ describe("MonthlyComparisonComponent, the sentence for last year's figures in th
         expect(button.getBoundingClientRect().top)
           .withContext('the Retry, below the sentence')
           .toBeGreaterThanOrEqual(alert.getBoundingClientRect().bottom - 0.5);
+      } finally {
+        host.remove();
+      }
+    });
+  }
+});
+
+/**
+ * Monthly Details as the app prints it: the change beside a figure goes
+ * through the real number format, to one decimal, and the figures through a
+ * currency format. The cases above stand an echo in for `localeNumber`, which
+ * prints the change as the division left it, *11.11111111111111%*, in a table
+ * that needs 973px in a Mac's face and 1070px on the runner, and says nothing
+ * about the app's (#671). Each case here finds what the table needs in its
+ * face, starting from the 500px container the table's own least width asks
+ * for, and reads the table on either side of that width, so no width is
+ * written here that one face meets and a wider one misses.
+ */
+describe('MonthlyComparisonComponent, Monthly Details with its change rounded as the app rounds it, in a narrowed host (#671)', () => {
+  const FACES = ['Verdana', 'Arial', "'DejaVu Sans'"] as const;
+  const HOST_PX = 640;
+
+  for (const face of FACES) {
+    it(`prints the change to one decimal, needs more than its 500px container and far less than the echoed table did, is a scroll region there and none in a container as wide as it needs, in ${face}`, async () => {
+      if (!faceInstalled(face)) pending(`${face} is not installed on this machine`);
+      const pinned = `${face}, sans-serif`;
+      await TestBed.configureTestingModule({
+        imports: [MonthlyComparisonComponent],
+        providers: [
+          provideAppCharts(),
+          {
+            provide: CurrencyService,
+            useValue: {
+              currencies: signal([{ code: 'USD', name: 'US Dollar', symbol: '$' }]),
+              getCurrencyInfo: () => ({ code: 'USD', name: 'US Dollar', symbol: '$' }),
+              convert: (amount: number) => amount,
+              amountInBase: (t: { amount: number; amountInBaseCurrency?: number }) => t.amountInBaseCurrency ?? t.amount,
+              formatCurrency: (amount: number, code: string) =>
+                new Intl.NumberFormat('en-US', { style: 'currency', currency: code }).format(amount),
+            },
+          },
+          { provide: TranslationService, useValue: { ...catalogTranslationStub('en'), getIntlLocale: () => INTL_LOCALES.en } },
+          { provide: BreakpointObserver, useValue: { observe: () => new BehaviorSubject(breakpointState(false)).asObservable() } },
+          { provide: PAGE_RELOAD, useValue: jasmine.createSpy('reload') },
+          provideNoMotion(),
+        ],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(MonthlyComparisonComponent);
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${HOST_PX}px`;
+      host.style.fontFamily = pinned;
+      for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-medium-font', '--mat-sys-label-large-font', '--mat-sys-title-small-font']) {
+        host.style.setProperty(token, pinned);
+      }
+      document.body.appendChild(host);
+      try {
+        fixture.componentInstance.transactions = mockTransactionSet;
+        fixture.componentInstance.currency = 'USD';
+        fixture.componentInstance.dateRange = { start: new Date(2024, 4, 1), end: new Date(2024, 5, 30) };
+        fixture.detectChanges();
+        TestBed.tick();
+        const scroller = host.querySelector('.table-container') as HTMLElement;
+        const table = host.querySelector('table.monthly-table') as HTMLElement;
+        const around = HOST_PX - scroller.clientWidth;
+        const given = () => ['tabindex', 'role', 'aria-labelledby'].map(name => scroller.getAttribute(name));
+        const containerOf = async (width: number): Promise<void> => {
+          host.style.width = `${width + around}px`;
+          await afterTwoFrames();
+          expect(scroller.clientWidth).withContext(`the container, set to ${width}px`).toBe(width);
+        };
+
+        const changes = Array.from(host.querySelectorAll<HTMLElement>('.change-indicator')).map(indicator =>
+          Array.from(indicator.childNodes).filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent?.trim()).join('')
+        );
+        expect(changes).withContext("June's income and expenses against May's, each to one decimal").toEqual(['11.1%', '-33.3%']);
+        for (const cell of Array.from(table.querySelectorAll<HTMLElement>('th, td, .change-indicator'))) {
+          expect(getComputedStyle(cell).fontFamily).withContext(`the face pinned on ${cell.tagName} ${cell.textContent?.trim()}`).toBe(pinned.replace(/'/g, '"'));
+        }
+
+        await containerOf(500);
+        const needed = scroller.scrollWidth;
+        expect(needed).withContext('the table needs more than its least width, 500px').toBeGreaterThan(500);
+        expect(needed).withContext('and far less than the 973px the echoed change took').toBeLessThan(800);
+        expect(given()).withContext('at 500px the table scrolls sideways, a region the keyboard reaches').toEqual(['0', 'region', 'monthly-details-title']);
+
+        await containerOf(needed + 1);
+        expect(scroller.scrollWidth).withContext('in a container as wide as it needs, the table is inside it').toBeLessThanOrEqual(scroller.clientWidth);
+        expect(given()).withContext('and is no region').toEqual([null, null, null]);
+
+        await containerOf(needed - 8);
+        expect(scroller.scrollWidth).withContext('8px narrower, it runs past its container').toBeGreaterThan(scroller.clientWidth + 1);
+        expect(given()).withContext('and is a region again').toEqual(['0', 'region', 'monthly-details-title']);
       } finally {
         host.remove();
       }
