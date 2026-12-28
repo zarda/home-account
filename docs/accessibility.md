@@ -3803,7 +3803,13 @@ which amends [ADR 0070](ADR/0070-accessibility-preferences-ride-the-account-and-
   history, the AI summary, the insight narrative, `/about`'s donate card and
   the sign-in card, set
   `--high-contrast-card-edge: transparent`, which the rule reads first, so
-  each shows one edge, its own, held at 3:1. The sign-in card's glass
+  each shows one edge, its own, held at 3:1. The property is registered
+  with `@property` as one that does not inherit, with no initial value so
+  the rule's fallback still answers where nothing sets it, and the
+  `::after` takes its card's value by `--high-contrast-card-edge: inherit`.
+  A `mat-card` nested in one of the six therefore keeps the firm edge its
+  holder gave up
+  ([ADR 0312](ADR/0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)). The sign-in card's glass
   border takes `--border-primary` there, 4.83:1 in light and 5.15:1 in dark
   against the card's fill; against the brand gradient behind the card it
   reads 1.32 to 2.36:1 in light and 3.39 to 4.94:1 in dark, and the card's
@@ -3898,6 +3904,73 @@ outline that marks the page's own link. A gate demanding it of the rest
 would be a gate that asserts nothing. `npm run test:forced-colors` renders
 the buttons' and the link's in a local run (*A focused control shows one
 indicator*), and the four state cues' (*A state shows without its colour*).
+
+### A hover look is a mouse's
+
+A touch screen has no pointer at rest, and a browser on one keeps `:hover`
+on the last thing tapped until something else is tapped. A hover look
+written bare therefore stays on a tapped row, link or button as if it were
+chosen. Every hover look the app writes stands under
+`@media (hover: hover)`, the query a device answers when its first pointer
+can rest over a thing:
+
+```scss
+.kind-link {
+  @media (hover: hover) {
+    &:hover {
+      background: var(--surface-hover);
+    }
+  }
+}
+```
+
+A hover look that shared its rule with another state is written twice:
+`:focus-visible`, or a checked class, keeps the rule on its own, and
+`:hover` takes a copy under the query, so a keyboard on a tablet still
+sees its focus look. A Tailwind `hover:` utility is a bare `:hover` rule
+too, since this build does not set `hoverOnlyWhenSupported`; the one the
+app applied, the scan button's border, is the plain utility inside
+`&:hover` under the query, and no template writes one.
+
+Material paints a hover layer of its own, which is not the app's rule to
+move. Where one lingered after a tap it is taken off under
+`@media (hover: none)`: by its token where Material reads one (the upload
+area's two icon buttons and the drawer's rows set theirs to 0), and for a
+tab, whose layer is a fixed opacity that reads no token, by one rule in
+`src/styles.scss`, one class heavier than Material's, that leaves the
+layer of a tab the keyboard or a script focused:
+
+```scss
+@media (hover: none) {
+  .mat-mdc-tab:hover:not(.cdk-keyboard-focused):not(.cdk-program-focused) .mdc-tab__ripple::before {
+    opacity: 0;
+  }
+}
+```
+
+```
+npm run hover:check
+```
+
+`scripts/check-hover.mjs` holds it, in CI's static job after its own
+`--self-test`. It reads every stylesheet under `src`, every inline style
+in a component, and every template. It fails a `:hover` rule outside the
+query (nesting counted as Sass reads it), a rule that shares its selector
+list with a selector that has no `:hover`, such a selector inside the
+query, where a touch device would lose it, an `@apply` of a hover utility
+outside the query, and a hover utility in a template. `:hover` inside
+`:not(…)` is the state at rest and is passed over, and so is a rule under
+`@media (hover: none)`, which is written for the touch screen on purpose.
+`(any-hover: hover)` does not count as the query: a phone with a mouse
+paired answers it while its screen is still tapped. Its allowlist is
+empty. It cannot see a hover look laid by script, a selector or a class
+name put together at run time, or Material's own layers
+([ADR 0312](ADR/0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)).
+
+ChromeHeadless answers `(hover: hover)`, so no unit case stands on a touch
+device: `tab-hover-layer.spec.ts` and the upload area's and the sidebar's
+specs read the `(hover: none)` rules from the stylesheet, and the gate
+reads the source.
 
 ### Colour contrast is a property of a pair
 
@@ -5764,6 +5837,17 @@ did not describe
 
 ### Colour, motion and layout
 
+- **Material's hover layer stays after a tap on every control but three.**
+  The upload area's icon buttons, the drawer's rows and a tab drop theirs
+  under `(hover: none)`. A button, a chip, a list item, a menu item and a
+  toggle keep Material's layer on the control last tapped; none was
+  reported on a device. No hover rule was read on a device after the sweep
+  ([ADR 0312](ADR/0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)).
+- **A dialog in a box panned at its whole height loses the bottom inset
+  from its cap.** The service writes the visible height for a pan with no
+  keyboard too, and the cap then takes no bottom inset off, so a tall
+  dialog may reach 34pt lower, over the home indicator's strip
+  ([ADR 0312](ADR/0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)).
 - **The destructive colour is held by a spec, not a gate.** `contrast:check`
   cannot read Material's tokens, so an error role that fell under 4.5:1
   fails in the unit run only, and its forced-colours case runs locally only

@@ -730,10 +730,19 @@ and its glyph at 17.74:1.
   On a phone a case holds the mark 3px or more from select mode's bar; in
   the table no case reads it against `td.col-select::before`, and no case
   reads either list in right to left.
+  *Closed by
+  [0312](0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  a case reads the mark against the select cell's bar, and one reads
+  both lists right to left.*
 - **The period's tick is read against the segment's fill**, in the
   component spec and in the lane, not against the surface painted under
   the tick's wrapper. Whether anything is painted between the two is not
   read.
+  *Closed by
+  [0312](0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  the component's case reads it against what is painted under its
+  box, every box between at full strength. The lane's reading is as it
+  was.*
 - **Spec cleanup left in `period-selector.overflow.spec.ts`.** The motion
   case starts its bounded wait for the transition before expectations and
   the click, so a case that failed before it awaits would leave the

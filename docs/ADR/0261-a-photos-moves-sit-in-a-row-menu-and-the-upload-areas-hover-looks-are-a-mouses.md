@@ -195,6 +195,9 @@ a mouse every look is what it was.
   sidebar
   ([0263](0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md));
   the sweep is its own issue.
+  *2026-12-29: carried out in
+  [0312](0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md),
+  with a gate, `hover:check`, to hold it.*
 
 ## Consequences
 
@@ -270,6 +273,10 @@ shots show.
 - **The other 29 stylesheets' `:hover` rules are as they were.** D5 saw a
   tapped tab on Budgets keep a grey tint until the next tap, Material's
   own hover layer.
+  *Closed by
+  [0312](0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  every hover rule stands under the query, a gate holds it, and the
+  tapped tab's layer is taken off under `(hover: none)`.*
 - **The camera dialog's photo tiles keep their *Move up* and *Move down*
   arrow buttons.** They are 40px with their spans clear of each other
   (the audit's row A23), another component, and #586 does not name them.

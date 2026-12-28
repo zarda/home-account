@@ -150,8 +150,11 @@ width to take; no case lays either page's header out.
 A Material card with a `mat-card-avatar` has its title's line height set to
 `normal` by Material's own rule
 (`.mat-mdc-card-avatar ~ .mat-mdc-card-header-text .mat-mdc-card-title`).
-`/ai` sets it back to the card title token; import history's avatar cards
-still read `normal`.
+`src/styles.scss` sets it back to the card title token for every card, by
+the same selector under `.mat-mdc-card`, one class heavier than Material's,
+so a title beside an avatar is as tall as a title without one on `/ai`, in
+import history and on any page that adds an avatar later
+([ADR 0312](ADR/0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)).
 
 **Enforced by** the import wizard's and `/ai`'s specs, which hold the title
 to the page header's `h1` in size, weight and colour, the back button ahead
@@ -213,7 +216,12 @@ screen. While a keyboard covers part of the window, `VisualViewportService`
 writes `--visual-top` and `--visual-height` on the root, the wrapper that
 centres a dialog is laid in that box with its top below `--safe-top`, and
 the pane's height cap reads `--visual-height`. With no keyboard up neither
-property is set and a dialog is where it was. The rules and their specs
+property is set and a dialog is where it was. The cap takes the bottom
+inset off only while no height is written, since a keyboard covers the
+home indicator's strip, and it has a floor: 120px, or the visible box
+under the status bar where that is shorter, so a box too short for the
+cap's 24px gives those up before the pane comes to nothing
+([ADR 0312](ADR/0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)). The rules and their specs
 are in
 [ui-overflow.md](ui-overflow.md#g5--screen-sized-boxes-use-dvh-and-inset-by---safe-)
 ([ADR 0263](ADR/0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md)).

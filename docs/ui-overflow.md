@@ -819,13 +819,31 @@ wrapper that centres a dialog,
 `.cdk-global-overlay-wrapper:has(> .mat-mdc-dialog-panel)`, takes
 `top: var(--visual-top, 0)` and `height: var(--visual-height, 100%)`, pads
 its top by `min(var(--safe-top), var(--visual-height, 0px))`, which is 0
-until a height is written, and the pane's cap reads
-`var(--visual-height, 100dvh)` where it read `100dvh`. With neither
-property set each computes as it did, so a dialog with no keyboard up is
-where it was. A rule that reads either property must give a fallback. No
-keyboard plugin is added, and a notice, a menu and a bottom sheet do not
-follow the visual viewport. `--safe-bottom` is still taken off the height
-under a keyboard, about 34pt on a phone with a home indicator. Held by
+until a height is written, and the pane's cap reads the visible height:
+
+```scss
+max-height: max(
+  min(120px, calc(var(--visual-height, 100dvh) - var(--safe-top))),
+  min(90vh, calc(var(--visual-height, calc(100dvh - var(--safe-bottom))) - var(--safe-top) - 24px))
+);
+```
+
+The second line is the cap: 90vh, or the visible height less the top inset
+and 24px. `--safe-bottom` stands inside the fallback, so it is taken off
+only while no height is written; a written height is what a keyboard
+left, and the keyboard covers the home indicator's strip, about 34pt that
+the cap gave away before. The first line is a floor. In a visible box
+shorter than the top inset and 24px the cap came to nothing or less, and
+`max()` keeps the pane at 120px, or at the box less the top inset where
+the box is shorter than that. With neither property set the cap computes
+as it did, so a dialog with no keyboard up is where it was. A rule that
+reads either property must give a fallback. No keyboard plugin is added,
+and a notice, a menu and a bottom sheet do not follow the visual viewport.
+The service writes a property only when its figure has moved since its
+last write, and takes the two away only while they are there: a pan sends
+a scroll event a frame, and a write to the root's style asks for a style
+pass whether it changed anything or not
+([ADR 0312](ADR/0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)). Held by
 `visual-viewport.service.spec.ts`, the two rule cases in
 `safe-area.spec.ts` and `shared/dialog-visual-viewport.spec.ts`, which
 opens a real dialog under the app's stylesheet; read in Mobile Safari and
