@@ -25,6 +25,7 @@ import en from '../../../../assets/i18n/en.json';
 import ja from '../../../../assets/i18n/ja.json';
 import tc from '../../../../assets/i18n/tc.json';
 import { saveFailed } from '../../../core/services/testing/save-failed';
+import { AnalyticsService } from '../../../core/services/analytics.service';
 
 
 const selected = (value: string): MatSelectChange => ({ value, source: {} }) as MatSelectChange;
@@ -604,7 +605,50 @@ describe('ProfileSettingsComponent', () => {
 
         expect(select('settings.language').value).withContext("the select's value").toBe('en');
         expect(select('settings.language').triggerValue).withContext('the words it shows').toBe('English');
-        expect(mockAuthService.updateUserPreferences).withContext('what is saved is the pick, as before').toHaveBeenCalledOnceWith({ language: 'ja' });
+      });
+
+      it('saves no language whose catalog did not load, and reports no change of setting', async () => {
+        mockTranslationService.setLocale.and.callFake(async () => requestedLocale.set('en'));
+        const tracked = spyOn(TestBed.inject(AnalyticsService), 'trackSettingsChange');
+
+        pick('settings.language', 'ja');
+        await settle();
+
+        expect(mockTranslationService.setLocale).toHaveBeenCalledOnceWith('ja');
+        expect(mockAuthService.updateUserPreferences)
+          .withContext('saves, with the page still drawn in English')
+          .not.toHaveBeenCalled();
+        expect(tracked).withContext('changes of setting reported').not.toHaveBeenCalled();
+        expect(notifications.error).withContext('a failed save, which none was').not.toHaveBeenCalled();
+      });
+
+      it('saves the language once its catalog has loaded, and reports the change', async () => {
+        const tracked = spyOn(TestBed.inject(AnalyticsService), 'trackSettingsChange');
+
+        pick('settings.language', 'ja');
+        await settle();
+
+        expect(mockAuthService.updateUserPreferences.calls.allArgs()).toEqual([[{ language: 'ja' }]]);
+        expect(tracked.calls.allArgs()).toEqual([[{ setting: 'language' }]]);
+      });
+
+      it('saves only the newer of two languages picked while the first catalog is out', async () => {
+        let landFirst: () => void = () => undefined;
+        mockTranslationService.setLocale.and.callFake((locale: SupportedLocale) => {
+          requestedLocale.set(locale);
+          return locale === 'ja' ? new Promise<void>(resolve => (landFirst = resolve)) : Promise.resolve();
+        });
+
+        pick('settings.language', 'ja');
+        pick('settings.language', 'tc');
+        await settle();
+        landFirst();
+        await settle();
+
+        expect(mockAuthService.updateUserPreferences.calls.allArgs())
+          .withContext('saves: the language the page ended on, once')
+          .toEqual([[{ language: 'tc' }]]);
+        expect(select('settings.language').value).toBe('tc');
       });
     });
 

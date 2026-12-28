@@ -233,6 +233,13 @@ export class ProfileSettingsComponent {
    * boot, on its own error fallback and when preferences sync from the
    * database, none of which is someone changing a setting.
    *
+   * Nothing is saved, and no change reported, unless the page ended on the
+   * language picked (ADR 0305). A catalog that fails leaves the page in the
+   * language it fell back to, and the account would otherwise hold one the
+   * page is not drawn in, which the next sync asks for again. A pick
+   * overtaken by a later one while its catalog was out is not the page's
+   * language either, and the later pick saves its own.
+   *
    * The select is set to the language the service ended on as well as bound
    * to it: a catalog that fails before the page has drawn the pick leaves the
    * binding where it began, so it writes nothing, as the currency's refusal
@@ -244,6 +251,7 @@ export class ProfileSettingsComponent {
     if (this.language() !== picked) {
       event.source.value = this.language();
       this.changeDetector.markForCheck();
+      return;
     }
     await this.savePreference({ language: picked }, 'settings.language');
     this.analytics.trackSettingsChange({ setting: 'language' });
