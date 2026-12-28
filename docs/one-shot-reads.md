@@ -647,7 +647,9 @@ The registry above is a list of reads somebody already found. Since #427 the
 directly, one matching the `firstValueFrom(x.method(...).pipe(...))` form.
 They key on the **method name**, on any receiver, against an alternation of
 the ten `Observable`-returning methods `TransactionService` has today plus
-`subscribeToCollection`, `subscribeToDocument`, the private `listener` every
+`subscribeToCollection`, `subscribeToCollectionAnswers` (the read a held
+service opens), `subscribeToCollectionWithMetadata`, `subscribeToDocument`,
+`subscribeToDocumentWithMetadata`, the private `listener` every
 `subscribeTo*` read opens through, and `watch`. `npm run lint` runs them.
 
 A hand-written list of names goes stale the moment an eleventh listener is
@@ -706,7 +708,8 @@ cannot drift apart.
 
 In specs, prove the source, not just the result: seed the collection with the
 signal left empty (the mock records `subscribeToCollection`,
-`subscribeToDocument` and `getCollectionFromServer` on their own spies, so a
+`subscribeToCollectionAnswers`, `subscribeToDocument` and
+`getCollectionFromServer` on their own spies, so a
 read through `getDocument` can be told from a document listener).
 
 **A smoke test needs two clients to show this at all.** The emulator has no

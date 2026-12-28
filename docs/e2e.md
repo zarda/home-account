@@ -18492,19 +18492,25 @@ stopped the server and the emulators, and deleted the session records.
 **Emulators**, as Alex, in English
 ([ADR 0214](ADR/0214-a-read-that-fails-before-it-answers-says-so-with-a-retry-and-a-client-that-shut-down-sends-the-reader-to-a-reload.md)).
 No listener can be made to fail on the emulators by a setting, so the
-failure is a stand-in at the app's one door to a collection listener, and
-the readings are diagnostic-grade. The stand-in is put on the page's own
+failure is a stand-in at the app's two doors to a collection listener,
+`subscribeToCollection` and `subscribeToCollectionAnswers`, the one a held
+read opens, and the readings are diagnostic-grade. The stand-in is put on the page's own
 `FirestoreService`, reached from the header:
 
 ```js
 const store = ng.getComponent(document.querySelector('app-header'))
   .authService.securityLog.firestoreService;
-window.__real142 = store.subscribeToCollection;
+window.__real142 = {
+  rows: store.subscribeToCollection,
+  answers: store.subscribeToCollectionAnswers,
+};
 window.__code142 = 'unavailable';
 const Stream = store.subscribeToCollection('users/none/none').constructor;
-store.subscribeToCollection = () => new Stream(subscriber => {
+const failing = () => new Stream(subscriber => {
   queueMicrotask(() => subscriber.error({ code: window.__code142 }));
 });
+store.subscribeToCollection = failing;
+store.subscribeToCollectionAnswers = failing;
 ```
 
 The first call only borrows the Observable class the app was built with:
@@ -18515,8 +18521,16 @@ and lifted with
 ```js
 const store = ng.getComponent(document.querySelector('app-header'))
   .authService.securityLog.firestoreService;
-store.subscribeToCollection = window.__real142;
+store.subscribeToCollection = window.__real142.rows;
+store.subscribeToCollectionAnswers = window.__real142.answers;
 ```
+
+Both doors are wrapped because the held reads (budgets, goals,
+categories, the recurring rules, the transaction reads, the histories and
+the household's) open through `subscribeToCollectionAnswers`; a stand-in
+on `subscribeToCollection` alone fails none of them. This one only fails,
+so one stream serves both; a stand-in that gave rows through the second
+door would give each as `{ value, fromServer }`.
 
 A page already open keeps the listeners it has; each surface is opened by
 the router after the stand-in is in place. This stand-in fails every
@@ -21609,10 +21623,9 @@ can let a read answer first:
 ```js
 const store = ng.getComponent(document.querySelector('app-header'))
   .authService.securityLog.firestoreService;
-const real = store.subscribeToCollection.bind(store);
-const Stream = real('users/none/none').constructor;
+const Stream = store.subscribeToCollection('users/none/none').constructor;
 const tap = window.e2eTap = { rules: [], open: [] };
-store.subscribeToCollection = (path, options) => {
+const tapped = real => (path, options) => {
   const rule = tap.rules.find(each => each.test(path, options));
   if (!rule) return real(path, options);
   return new Stream(subscriber => {
@@ -21626,7 +21639,7 @@ store.subscribeToCollection = (path, options) => {
       },
       release: () => {
         listener ??= real(path, options).subscribe({
-          next: rows => subscriber.next(rows),
+          next: answer => subscriber.next(answer),
           error: error => subscriber.error(error),
           complete: () => subscriber.complete(),
         });
@@ -21642,7 +21655,15 @@ store.subscribeToCollection = (path, options) => {
     };
   });
 };
+store.subscribeToCollection = tapped(store.subscribeToCollection.bind(store));
+store.subscribeToCollectionAnswers = tapped(store.subscribeToCollectionAnswers.bind(store));
 ```
+
+Both of the service's collection listeners are wrapped, as `tapReads` in
+`src/app/failed-reads.smoke.spec.ts` wraps them: the held reads open
+through `subscribeToCollectionAnswers`, and the tap hands on whatever the
+SDK's own listener answers, rows through the one and `{ value, fromServer }`
+through the other.
 
 A rule is `{ name, test, mode }`, pushed onto `e2eTap.rules`. Its `test`
 takes the read's path and query; its `mode` says what a read it names does
@@ -23429,8 +23450,9 @@ by 700 under the mobile preset; **diagnostic-grade**
 [household.md](household.md), [page-states.md](page-states.md), #675).
 A member whose memberships read failed was offered *Start a household*;
 the page now says the read failed. The read is failed by a stand-in in
-the page: `FirestoreService.subscribeToCollection` is wrapped so that the
-path `users/<uid>/households` errors as it opens with
+the page: `FirestoreService.subscribeToCollectionAnswers`, through which
+the memberships read opens, is wrapped (and `subscribeToCollection` with
+it) so that the path `users/<uid>/households` errors as it opens with
 `{ code: 'unavailable' }`, and the household service's `disconnect()` and
 `connect()` are called. The language is switched through the account's
 own preference and put back.
@@ -23565,7 +23587,8 @@ memberships read the rules refused while the account was signed in
 offered *Start a household*; the page now says the read failed. The rules
 never refuse an owner their own index, so the refusal is a stand-in in
 the page, made two ways. **Through the read:**
-`FirestoreService.subscribeToCollection` is wrapped, as in journey 202,
+`FirestoreService.subscribeToCollectionAnswers` is wrapped, and
+`subscribeToCollection` with it, as in journey 202,
 so that the path `users/<uid>/households` errors as it opens with
 `{ code: 'permission-denied', name: 'FirebaseError', message: 'Missing or insufficient permissions.' }`,
 and the household service's `disconnect()` and `connect()` are called.
@@ -26512,7 +26535,8 @@ yet* while its first read was out. Now focus stands on the card's heading,
 or the page's for the period, and then goes on to where it always went; and
 *Recent Transactions* draws a named spinner until its first answer. The
 stand-in is the tap of [journeys 181](#181-the-dashboards-cards) to 187 on
-`FirestoreService.subscribeToCollection`, written out before journey 181 and
+`FirestoreService.subscribeToCollection` and `subscribeToCollectionAnswers`,
+written out before journey 181 and
 put in the same way: on a full load of `/about`, the dashboard then opened
 by the header's router. Its rules here are `/recurring`, `/budgets`,
 `/goals`, `/transactions` with a limit of 5 for the recent rows, and
@@ -27115,7 +27139,8 @@ other page focus fell to the body until the read landed. Now focus stands on
 the page's heading, or on the panel's header for the category manager, and
 then goes on to where it always went. The stand-in is the tap of
 [journey 181](#181-the-dashboards-cards) on
-`FirestoreService.subscribeToCollection`, put in the same way: on a full
+`FirestoreService.subscribeToCollection` and
+`subscribeToCollectionAnswers`, put in the same way: on a full
 load of `/about`, each page then opened by the header's router. For the
 transaction list, whose first page is no listener, a like stand-in on
 `FirestoreService.getPage` refuses and then holds. On each surface the read

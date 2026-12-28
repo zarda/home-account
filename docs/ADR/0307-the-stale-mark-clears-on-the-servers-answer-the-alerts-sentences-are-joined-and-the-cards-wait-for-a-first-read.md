@@ -219,10 +219,31 @@ The mark leaves with the listener it stood over: on a disconnect, a retry,
 an account change, a move to another household, and when the service closes
 the household's listeners over a failure of its own.
 
-**The page's notices and the line.** The unavailable notice comes from an
-error that reached the service, which closes the listeners and with them
-their marks, so it never stands beside the stale line. `.household-offline`
-shows offline, where the stale line is empty. `.household-lost` can stand
+**A write that landed opens the held reads again.** The selection moves
+only to a household the memberships read lists, and a read held stale lists
+nothing new. So `create()` and `accept()`, once they have selected the
+household they wrote, and `leave()` and `dissolve()`, once the membership
+has ended (a `HouseholdCleanupError` included), call
+`StaleReadsService.refresh()`. It does nothing with no read marked or while
+a refresh is out. Without it the *created* toast stood over the set-up
+form, and a second press formed a second household.
+
+**A shutdown heard by the own-member read alone.** With the memberships
+read held, that read has no listener left to end when the client shuts
+down. The own-member listener's ending on a gone client is therefore read
+as the memberships read's would be: `unavailable`, with the selected
+household's listeners closed, and not as a membership that is over.
+
+**The page's notices and the line.** The memberships notice, *Your
+households couldn't be loaded.*, comes from an error that reached the
+service on the memberships read, which closes the selected household's
+listeners and with them their marks, so that notice does not stand beside
+a mark of the household's own. The rule goes no further than that. A
+household or members read that fails before its first answer, while the
+memberships or the own-member read stands marked, draws the page's notice
+with its *Retry* beside the shell's line with its *Refresh*; and a mark
+raised by any other service's read shows over either notice.
+`.household-offline` shows offline, where the stale line is empty. `.household-lost` can stand
 with the line: it says access was lost, and stays until it is answered; the
 line says a read stopped.
 
@@ -317,10 +338,15 @@ words. Both call `readFailed`. The logic is unchanged.
   is not the page's, and the stale line's *Refresh* outlined.
 - **The household.** `household.service.spec.ts`: the household kept, its
   listeners open and the mark up, through a late failure of each of the
-  four reads, with a *Refresh* that opens the read again and a mark that
-  outlasts the cache's answer; the mark dropped on a move to another
-  household and on a disconnect; no mark over a household read from the
-  cache alone.
+  four reads; a *Refresh* that opens the read again and a mark that
+  outlasts the cache's answer for the memberships, the household and the
+  own-member reads, and a *Refresh* answered by the server for the members
+  read; the mark dropped on a move to another household, on a disconnect
+  and when another account signs in; no mark over a household whose four
+  reads the cache alone answered; a second memberships listener opened by a
+  `create`, an `accept`, a `leave` and a `dissolve` under a held read, none
+  by a refused leave or with no read marked; and the own-member listener
+  aborted on a gone client reading `unavailable`.
 - **Over the real shell, on the emulators.** `failed-reads.smoke.spec.ts`:
   *keeps the stale line through a Refresh that hears only the device's own
   copy, hides it under the offline line, says the refresh failed at the
@@ -356,9 +382,11 @@ at all; the app's persistent cache is not what answered.
 The read's own cache-then-server case, in `firestore.service.smoke.spec.ts`,
 runs on a client it signs in and deletes itself. On the file's shared
 client, which another case already switches off and on, it left the full
-run stalled two files later, at the household ledger's second case, where
-the lane's six connections to the emulator ran out
-([testing.md](../testing.md#six-connections-to-the-emulator)).
+run stalled two files later, at the household ledger's second case. Which
+requests stayed open was not established; the stall has the shape of the
+lane's six connections to the emulator running out
+([testing.md](../testing.md#six-connections-to-the-emulator)), and that is
+a reading of it, not a finding.
 
 ## What was rejected
 
@@ -418,7 +446,7 @@ the lane's six connections to the emulator ran out
   failures that still reach it.
 - **The plan counted fifteen held sites; there are fourteen,** as 0252
   lists them.
-- **The sites moved in four commits,** behind a method that took every
+- **The sites moved in three commits,** behind a method that took every
   value as the server's and was removed with the last of them.
 - **The stand-in listener's first rows are the server's.**
   `failingListener` answers both collection reads from one listener, and
@@ -441,6 +469,18 @@ the lane's six connections to the emulator ran out
 - **An own-member read whose only answer was *nothing cached*, and which
   then fails, is held:** the page waits under the stale line until a
   *Refresh* is answered, where it used to draw the set-up form.
+- **A memberships read whose only answer was an empty cache, and which
+  then fails, now reads `none`:** the set-up form under the stale line,
+  where it used to read `unavailable` with the notice. A household formed
+  there is selected once the reopened read lists it.
+- **A landed create or join still waits on the reopened read.** With the
+  server out of reach the refresh ends at the bound, the selection has not
+  moved and the set-up form is still on screen; a second press in that
+  time forms a second household. The refresh also opens every other marked
+  read in the app, not the household's alone.
+- **The page's *Retry* can stand beside the shell's *Refresh*,** as *The
+  page's notices and the line* says, and another service's mark shows over
+  the memberships notice.
 - **`.household-lost` can stand with the stale line.**
 - **A page's *Retry* and the shell's *Refresh* still reach different
   reads** (0252). #675's one control for both is not taken.

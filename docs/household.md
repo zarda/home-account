@@ -504,11 +504,24 @@ its listeners with. So a memberships read refused while the account is
 signed in, and a shutdown, take a household that was on show off the page
 and draw the notice above, as before.
 
+A household formed or joined is selected only once the memberships read
+lists it, and a read held stale lists nothing new. So a create or a join
+that landed, and a leave or a dissolve once the membership has ended, open
+every read held stale again, as *Refresh* does; the new household is
+selected when the reopened memberships read answers. A client that shuts
+down while the memberships read is held ends the own-member listener
+instead, and that ending reads as *unavailable*, never as the set-up.
+
 The mark leaves with the listener it stood over: on *Retry*, on a move to
 another household, when the page is left, and on an account change. The
-unavailable notice never stands beside the stale line, since the error
-that draws it closes the listeners a mark would stand over. Offline the
-stale line is empty, so *Household changes need a connection.* stands
+memberships notice, *Your households couldn't be loaded.*, does not stand
+beside a mark of the household's own reads, since the error that draws it
+closes the listeners those marks would stand over. That is as far as the
+rule goes: a household or members read that fails before its first answer,
+while the memberships or the own-member read stands marked, draws the
+page's notice and its *Retry* beside the shell's line and its *Refresh*,
+and a mark another service's read raised shows over either notice. Offline
+the stale line is empty, so *Household changes need a connection.* stands
 alone. The lost-access notice can stand with it; the two say different
 things ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
@@ -1647,6 +1660,15 @@ the first sign.
   driven
   ([ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md),
   [ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+- **A memberships read whose only answer was an empty cache, and which
+  then fails, reads as no household:** the set-up form under the stale
+  line, where it used to draw the notice. A household formed there is
+  selected once the reopened read lists it; with the server out of reach
+  that refresh ends at its bound with the set-up still on screen, and a
+  second press forms a second household ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+- **The page's *Retry* can stand beside the shell's *Refresh*:** a
+  household or members read that fails before its first answer while the
+  memberships or the own-member read stands marked ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 - **An own member read whose only answer was *nothing cached*, and which
   then fails, is held:** the page waits under the stale line until a
   *Refresh* is answered ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
