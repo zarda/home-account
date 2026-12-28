@@ -387,7 +387,8 @@ export class PendingDeleteService {
    * record marked landed when the budget is still owed, and the reader is
    * told the Undo came too late, in an error notice opened as a failed
    * delete's is, once no Undo notice is up (reportFailures). Made with the
-   * account that asked no longer signed in, nobody is told and the delete
+   * account that asked no longer signed in, by the signal or by the SDK's
+   * session as finish asks it (signedInFor), nobody is told and the delete
    * ends 'signed-out' with its record kept for that account's next start,
    * which sweeps the receipt and recalculates the budget. Failed, the row
    * still stands and is restored as ever, while the account that asked is
@@ -416,7 +417,7 @@ export class PendingDeleteService {
         record.settle('signed-out');
         return;
       }
-      if (result === 'made' && this.auth.userId() !== record.owner) {
+      if (result === 'made' && !this.signedInFor(record)) {
         record.settle('signed-out');
         return;
       }

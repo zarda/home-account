@@ -1582,6 +1582,21 @@ describe('PendingDeleteService', () => {
       expect(locks.held()).toEqual([]);
     });
 
+    it('made after another tab signed out, with the Undo pressed before and the signal not yet moved: ends signed out and keeps the record', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      notices[0].press();
+      stillSignedInAs.and.returnValue(false);
+      land();
+
+      await expectAsync(outcome).toBeResolvedTo('signed-out');
+      await settle();
+      expect(stillSignedInAs).withContext('the SDK\'s session, asked for the account the delete was asked for').toHaveBeenCalledWith('user-1');
+      expect(notificationError).withContext('an Undo that came too late, said to nobody').not.toHaveBeenCalled();
+      expect(kept().map(record => record.id)).withContext('the record, kept').toEqual(['txn-coffee']);
+      expect(locks.held()).toEqual([]);
+    });
+
     it('made after the reader signed out, with the window ended before: ends signed out and keeps the record for that account\'s next start', async () => {
       service.finishingKept('txn-coffee', made);
       const { outcome } = deferred(coffee);
