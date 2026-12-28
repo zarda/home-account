@@ -117,9 +117,10 @@ added to the sources with a gate of its own.
   name a year. None prints a date in figures. No template binds
   `localeDate:'short'`.
 - **A font size from TypeScript (#671).** `font-size:check` reads
-  stylesheets and templates. Three files write a size on a style from
-  code: `fit-text.directive.ts`, and `core/services/testing/icon-box.ts`,
-  which sizes a probe to read a token.
+  stylesheets and templates. Two files write a size on a style from
+  code, in three writes: `fit-text.directive.ts`, twice, and
+  `core/services/testing/icon-box.ts`, which sizes a probe to read a
+  token.
 - **An empty `catch` (#621).** `allowEmptyCatch` passed any empty `catch`
   and no guard pinned the option. With the option off, lint found 34 under
   `src`, all in app code.
@@ -235,10 +236,12 @@ reason. `--print-baseline` prints the map. No call site was rewritten.
 
 ### Lint holds a size written on a style, an empty `catch`, more of a render hook's focus, and one Enter hand-off
 
-- **A font size from TypeScript.** Two `no-restricted-syntax` selectors in
-  the app's list: an assignment to a member named `fontSize`, plain or
-  computed as `'fontSize'` or `'font-size'`, and a
-  `setProperty('font-size', …)`. FitTextDirective and the testing helpers
+- **A font size from TypeScript.** Three `no-restricted-syntax` selectors
+  in the app's list: an assignment to a member named `fontSize`, plain or
+  computed as `'fontSize'` or `'font-size'`, a
+  `setProperty('font-size', …)`, and a `setStyle(el, 'font-size', …)` or
+  `setStyle(el, 'fontSize', …)`, on a renderer or called bare. No file
+  calls `setStyle` with either today. FitTextDirective and the testing helpers
   each have an exemption block that restates the rest of the list and
   carries its reason.
 - **An empty `catch`.** `no-empty` is set with `allowEmptyCatch: false`,
@@ -393,7 +396,7 @@ the line squared the case fails at all four controls. No rule changed.
 | `check-icon-labels.mjs` | 611 | 619 |
 | `check-i18n.mjs` | 208 | 250 |
 | `check-dates.mjs` | 29 | 61 |
-| `check-lint-guards.mjs` | 120 | 181 |
+| `check-lint-guards.mjs` | 120 | 185 |
 | `check-colors.mjs` | 205 | 224 |
 | `check-stylesheet.mjs` | 27 | 41 |
 | `check-opacity.mjs` | 153 | 158 |
@@ -572,7 +575,8 @@ before are the must-not-hit ones.
 ### Lint
 
 - **A size** set by a `font` shorthand, `cssText`,
-  `setAttribute('style', …)`, `Object.assign` on a style, or a custom
+  `setAttribute('style', …)`, `Object.assign` on a style, a `setStyle`
+  whose property name is not a string literal, or a custom
   property set from code; and Chart.js's option objects, by decision.
 - **A reason's truth is not read**; three words pass. A `catch` holding
   only a `return` is not empty, a promise's `.catch(() => {})` is unread,
