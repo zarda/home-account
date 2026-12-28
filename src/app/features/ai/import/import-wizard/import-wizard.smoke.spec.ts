@@ -263,6 +263,22 @@ function categoryAnswerOf(row: CategorizedImportTransaction): unknown[] {
 const REPORTED_OTHER = ['other_expense', 0.9, 'reported'];
 
 /**
+ * The sentence of the amount's flag in `scope`, as a screen reader has it:
+ * what the amount button's name leads with, before the words the button had
+ * without a flag. The flag itself is a hidden mark inside the button and
+ * carries no name; where the button holds none, this is undefined.
+ */
+function amountFlagSentence(scope: Element | null | undefined): string | undefined {
+  const button = scope?.querySelector('.amount-section .inline-edit');
+  if (!button?.querySelector('.verify-flag[aria-hidden="true"]')) return undefined;
+  const t = TestBed.inject(TranslationService);
+  const own = t.t('import.editAmount', { amount: button.querySelector('.amount-text')?.textContent?.trim() ?? '' });
+  const rest = `${t.t('common.sentenceSeparator')}${own}`;
+  const name = button.getAttribute('aria-label') ?? '';
+  return name.endsWith(rest) ? name.slice(0, name.length - rest.length) : name;
+}
+
+/**
  * The sentence of the category dot in `scope`, as a screen reader has it:
  * the description of the category button the dot stands beside. The dot
  * itself is hidden and carries no name.
@@ -902,8 +918,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const flag = () => host.querySelector('.amount-section .verify-flag');
 
       expect(flag()).withContext('the amount is still flagged').not.toBeNull();
-      expect(flag()?.getAttribute('aria-label')).toBe(t.t('import.verifyAmountItemSum'));
-      expect(flag()?.getAttribute('aria-label')).not.toMatch(/[0-9%]/);
+      expect(amountFlagSentence(host)).toBe(t.t('import.verifyAmountItemSum'));
+      expect(amountFlagSentence(host)).not.toMatch(/[0-9%]/);
       expect(dot()?.classList.contains('high-confidence')).withContext('the band is the grade\'s, as before').toBeTrue();
       expect(dot()?.getAttribute('aria-hidden')).withContext('the dot, a mark beside the button that says its sentence').toBe('true');
       expect(dotSentence(host)).toBe(t.t('import.categoryFromMemory'));
@@ -916,7 +932,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       await new Promise(resolve => setTimeout(resolve, 0));
       fixture.detectChanges();
 
-      expect(dot()?.getAttribute('aria-label')).toBe(t.t('import.categoryByYou'));
+      expect(dotSentence(host)).toBe(t.t('import.categoryByYou'));
       expect(card.transactions[0].categorySource).toBe('reviewer');
       expect(card.transactions[0].fieldDoubt)
         .withContext('the mark is on the row, so its absence from the stored document below is the write\'s doing')
@@ -937,6 +953,123 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect('categorySource' in stored).withContext('the source of the grade is not written').toBeFalse();
       expect('fieldDoubt' in stored).withContext('nor is the reason for the flag').toBeFalse();
       expect('fieldConfidence' in stored).toBeFalse();
+
+      await leaveReview(fixture);
+    },
+    30000
+  );
+
+  it(
+    'takes the reason off a doubted amount the reviewer retypes, writes the typed figure with no mark of the doubt, and records two photos by a name and a count',
+    async () => {
+      const extractedRows: MultiImageExtractedTransaction[] = [
+        {
+          date: '2026-07-03',
+          description: 'Flat white',
+          amount: 10,
+          type: 'expense',
+          currency: 'USD',
+          merchant: 'Smoke Retyped Cafe',
+          imageIndex: 0,
+          confidence: 0.9,
+          receiptId: 1
+        },
+        {
+          date: '2026-07-03',
+          description: 'Scone',
+          amount: 5,
+          type: 'expense',
+          currency: 'USD',
+          merchant: 'Smoke Retyped Cafe',
+          imageIndex: 0,
+          confidence: 0.9,
+          receiptId: 1
+        }
+      ];
+      stubReceiptSeams(undefined, extractedRows);
+      spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      await TestBed.inject(CategoryMemoryService).remember('Smoke Retyped Cafe', 'food');
+
+      const photos = ['retyped-top.jpg', 'retyped-foot.jpg'].map(name => new File([new Uint8Array([1])], name, { type: 'image/jpeg' }));
+      const result = await TestBed.inject(AIImportService).importFromMultipleImages(photos);
+      expect([result.fileName, result.imageCount])
+        .withContext('two photos, named by the first and counted, in no language of their own')
+        .toEqual(['retyped-top.jpg', 2]);
+      expect(result.transactions.map(row => [row.amount, row.fieldDoubt?.amount]))
+        .withContext('one row, its amount the sum of the lines and marked so')
+        .toEqual([[15, 'itemSum']]);
+
+      history.replaceState({ importResult: result, fromCamera: true, door: 'camera', multiImage: true }, '');
+      const fixture = TestBed.createComponent(ImportWizardComponent);
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve, 100));
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const t = TestBed.inject(TranslationService);
+      const amountButton = () => host.querySelector<HTMLButtonElement>('.amount-section .inline-edit');
+      expect(amountFlagSentence(host))
+        .withContext("the amount button's name leads with the reason, its flag a hidden mark inside it")
+        .toBe(t.t('import.verifyAmountItemSum'));
+      expect(amountButton()?.hasAttribute('appopenflagtooltip'))
+        .withContext('the button opens its flag for the keyboard')
+        .toBeTrue();
+
+      amountButton()!.click();
+      fixture.detectChanges();
+      const field = host.querySelector<HTMLInputElement>('.amount-input')!;
+      expect(host.querySelector('.amount-section .verify-flag')?.getAttribute('aria-label'))
+        .withContext('beside the open field the flag is named by its reason')
+        .toBe(t.t('import.verifyAmountItemSum'));
+      field.value = '16.50';
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      fixture.detectChanges();
+
+      const [row] = fixture.componentInstance.extractedTransactions();
+      expect([row.amount, row.fieldDoubt, row.fieldConfidence?.amount])
+        .withContext('the typed figure, with the doubt and its grade gone from the row')
+        .toEqual([16.5, undefined, undefined]);
+      expect(host.querySelector('.amount-section .verify-flag')).withContext('no flag on an amount the reviewer typed').toBeNull();
+      expect(amountButton()?.getAttribute('aria-label'))
+        .withContext('the button, named by its own words alone')
+        .toBe(t.t('import.editAmount', { amount: amountButton()?.querySelector('.amount-text')?.textContent?.trim() ?? '' }));
+      const shown = amountButton()?.querySelector('.amount-text')?.textContent?.trim() ?? '';
+      expect(shown.startsWith('-\u2060')).withContext(`"${shown}": the sign, joined to the figure`).toBeTrue();
+      expect(shown).toContain('16.5');
+
+      const description = row.description;
+      host.querySelector<HTMLButtonElement>('.split-trigger')!.click();
+      fixture.detectChanges();
+      const split = host.querySelector<HTMLInputElement>('.split-input')!;
+      expect(split.getAttribute('aria-label'))
+        .withContext('the split field, named in the words its hint shows')
+        .toBe(t.t('import.splitAmountLabel', { description }));
+      split.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(host.querySelector('.notes-input')?.getAttribute('aria-label'))
+        .withContext('the notes box, which holds the lines the amount was added up from, named in the words its hint shows')
+        .toBe(t.t('import.notesBoxLabel', { description }));
+
+      const component = fixture.componentInstance;
+      const before = new Set(
+        (await getDocs(collection(firestore, `users/${uid}/transactions`))).docs.map(d => d.id)
+      );
+      await until(fixture, () => component.rechecksInFlight() === 0);
+      await component.confirmImport();
+
+      const after = await getDocs(collection(firestore, `users/${uid}/transactions`));
+      const landed = after.docs.filter(d => !before.has(d.id));
+      expect(landed.length).toBe(1);
+      const stored = landed[0].data();
+      expect(stored['amount']).withContext('the figure the reviewer typed').toBe(16.5);
+      expect('fieldDoubt' in stored).toBeFalse();
+      expect('fieldConfidence' in stored).toBeFalse();
+      const record = await recordOf([landed[0].id]);
+      expect([record?.fileName, record?.imageCount])
+        .withContext("the import's record, through the rules: the first photo's name and the count its heading words")
+        .toEqual(['retyped-top.jpg', 2]);
 
       await leaveReview(fixture);
     },
@@ -1936,7 +2069,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(fixture.componentInstance.extractedTransactions()[0].amount).toBe(120.5);
       expect(host.querySelector('.amount-section .verify-flag'))
         .withContext('the total was read past a labelled aside, under the bar').not.toBeNull();
-      expect(host.querySelector('.amount-section .verify-flag')?.getAttribute('aria-label'))
+      expect(amountFlagSentence(host))
         .toBe(TestBed.inject(TranslationService).t('import.verifyAmountOnDevice'));
 
       await leaveReview(fixture);
@@ -1957,7 +2090,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const host = fixture.nativeElement as HTMLElement;
       expect(fixture.componentInstance.stepper.selectedIndex).toBe(2);
       expect(fixture.componentInstance.extractedTransactions()[0].amount).toBe(2);
-      expect(host.querySelector('.amount-section .verify-flag')?.getAttribute('aria-label'))
+      expect(amountFlagSentence(host))
         .withContext('the total was read under a discount, under the bar')
         .toBe(TestBed.inject(TranslationService).t('import.verifyAmountOnDevice'));
 
@@ -1999,7 +2132,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       const host = fixture.nativeElement as HTMLElement;
       expect(fixture.componentInstance.stepper.selectedIndex).toBe(2);
       expect(fixture.componentInstance.extractedTransactions()[0].amount).toBe(11.73);
-      expect(host.querySelector('.amount-section .verify-flag')?.getAttribute('aria-label'))
+      expect(amountFlagSentence(host))
         .withContext('the total was read on a sum, under the bar')
         .toBe(TestBed.inject(TranslationService).t('import.verifyAmountOnDevice'));
 
