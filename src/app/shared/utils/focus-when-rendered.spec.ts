@@ -515,7 +515,9 @@ class HeldPageComponent {
         @if (failed()) {
           <button type="button" class="retry" style="display: block; height: 20px">Retry</button>
         }
-        <div style="height: 1200px"></div>
+        @if (!reading()) {
+          <div class="below" style="height: 1200px"></div>
+        }
       </div>
     </div>
   `,
@@ -523,6 +525,7 @@ class HeldPageComponent {
 })
 class HeldContainerPageComponent {
   readonly failed = signal(true);
+  readonly reading = signal(false);
   readonly context: FocusContext = {
     host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
     injector: inject(Injector),
@@ -616,6 +619,33 @@ describe('holdFocusWhenRendered', () => {
       expect(hold.standing()).withContext('once focus left the heading').toBeNull();
       find('.title').focus();
       expect(hold.standing()).withContext('with the reader back on the heading').toBeNull();
+    });
+
+    it('is let go by a pointer pressed on the heading it stands on, which moves no focus and so fires no focusout', () => {
+      const hold = pressRetry();
+      const title = find('.title');
+
+      title.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+
+      expect(document.activeElement).toBe(title);
+      expect(hold.standing()).toBeNull();
+    });
+
+    it('is let go by a pointer pressed on something inside the heading', () => {
+      const hold = pressRetry();
+      const inside = find('.title').appendChild(document.createElement('span'));
+
+      inside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+
+      expect(hold.standing()).toBeNull();
+    });
+
+    it('is not let go by a pointer pressed anywhere else', () => {
+      const hold = pressRetry();
+
+      find('.port').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+
+      expect(hold.standing()).toBe(find('.title'));
     });
 
     it('is not let go by a window that loses focus, which leaves the heading the active element', () => {
@@ -721,6 +751,17 @@ describe('holdFocusWhenRendered', () => {
       render();
 
       expect(document.activeElement).toBe(find('.title'));
+    });
+
+    it('leaves a reader who pressed a pointer on the heading the hold had already focused', () => {
+      const hold = pressRetry();
+      const title = find('.title');
+      title.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+
+      focusWhenRendered(page.context, '.near-landing', { onlyIfDropped: true, held: hold });
+      render();
+
+      expect(document.activeElement).toBe(title);
     });
 
     it('leaves a reader who went from the heading to another control', () => {
@@ -865,6 +906,25 @@ describe('holdFocusWhenRendered', () => {
       port.scrollTop += 45;
 
       expect(hold.pressInView()).toBeFalse();
+    });
+
+    it('is still in view when the page, shorter while its read is out, pulls the port up as the Retry leaves: the reader scrolled nothing', () => {
+      const retry = within('.retry');
+      port.scrollTop = retry.offsetTop - 60;
+      const pressedAt = port.scrollTop;
+      retry.focus({ preventScroll: true });
+      const hold = holdFocusWhenRendered(tall.componentInstance.context, '.title');
+      tall.componentInstance.failed.set(false);
+      tall.componentInstance.reading.set(true);
+      settle();
+      expect(port.scrollTop).withContext('the port, pulled up by a page that got shorter').toBeLessThan(pressedAt);
+
+      expect(hold.pressInView()).toBeTrue();
+
+      tall.componentInstance.reading.set(false);
+      settle();
+      port.scrollTop += 400;
+      expect(hold.pressInView()).withContext('once the reader scrolled on').toBeFalse();
     });
 
     it('is in view again for a reader who scrolled away and came back', () => {
