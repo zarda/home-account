@@ -16,6 +16,7 @@ import {
   rulesUnder,
   textLines,
   underRule,
+  needsMotion,
 } from '../../../core/services/testing';
 
 /** Real en.json dashboard.* strings — the short labels below the tablet breakpoint. */
@@ -561,6 +562,7 @@ describe('overflow guard: the period selector keeps the chosen segment inside it
   });
 
   it("with motion on, ends the last period's segment whole inside the scroller once Material's tick has finished widening it", async () => {
+    needsMotion();
     const strip = await mount(288, true, selector => selector.selectedPeriod.set('custom'));
     await onTheStrip(strip, async () => {
       makeItOverflow(strip);

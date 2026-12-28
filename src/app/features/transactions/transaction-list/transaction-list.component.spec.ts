@@ -68,6 +68,7 @@ import {
   textLines,
   tokenValue,
   withTheme,
+  needsMotion,
 } from '../../../core/services/testing';
 
 /** An account in no household: its index, as the share controls read it, is empty. */
@@ -3402,6 +3403,7 @@ describe('TransactionListComponent the row a save lands on, marked still where m
     });
 
     it(`flashes the ${view} row for two seconds where motion is not reduced, and holds no mark past the flash`, async () => {
+      needsMotion();
       await render(desktop);
       fixture.componentInstance.highlightedId.set('a');
       fixture.detectChanges();

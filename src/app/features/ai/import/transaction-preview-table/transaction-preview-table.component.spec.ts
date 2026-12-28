@@ -2729,7 +2729,11 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
 
     const card = (id: string) => fixture.nativeElement.querySelector(`[data-row-id="${id}"]`) as HTMLElement;
 
-    it('scrolls the first unfilled row into view and focuses its empty amount', async () => {
+    it('scrolls the first unfilled row into view, smoothly where motion is not reduced, and focuses its empty amount', async () => {
+      const matchMedia = window.matchMedia.bind(window);
+      spyOn(window, 'matchMedia').and.callFake((query: string) =>
+        query.includes('prefers-reduced-motion') ? ({ matches: false } as MediaQueryList) : matchMedia(query)
+      );
       const blank = makeRow({ id: 'blank', amount: 0 });
       render([makeRow({ id: 'ok' }), blank]);
       const scroll = spyOn(card('blank'), 'scrollIntoView');

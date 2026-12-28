@@ -21,6 +21,7 @@ import {
   tokenValue,
   withTheme,
 } from './painted-contrast';
+import { needsMotion } from './no-motion';
 
 /**
  * A component whose stylesheet goes through emulated encapsulation, so the
@@ -140,6 +141,7 @@ describe('painted-contrast', () => {
     });
 
     it('reads the colour a running transition will rest on', () => {
+      needsMotion();
       const el = box('background-color: #ffffff; transition: background-color 60s linear');
       expect(paintedBackground(el)).toEqual([255, 255, 255]);
       el.style.backgroundColor = '#000000';
@@ -485,6 +487,7 @@ describe('painted-contrast', () => {
     });
 
     it('reads the colour a running transition will rest on before it compares it with the token', () => {
+      needsMotion();
       const card = box('background-color: #ffffff');
       const text = box('color: #ffffff; transition: color 60s linear', card);
       text.textContent = 'Words';
@@ -561,6 +564,7 @@ describe('painted-contrast', () => {
     });
 
     it('expectToken reads a border caught mid-transition at the colour it rests on', () => {
+      needsMotion();
       for (const theme of ['light', 'dark'] as const) {
         withTheme(theme, () => {
           const rest = tokenValue('--border-primary', 'border-top-color');
@@ -584,6 +588,7 @@ describe('painted-contrast', () => {
     });
 
     it('computedAs reads a raw colour as the browser computes it, once motion settles', () => {
+      needsMotion();
       const mix = 'color-mix(in srgb, var(--color-accent) 20%, transparent)';
       const body = document.body;
       for (const theme of ['light', 'dark'] as const) {

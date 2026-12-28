@@ -29,6 +29,7 @@ import {
   styleRules,
   summarizeViolations,
   withTheme,
+  needsMotion,
 } from '../../../core/services/testing';
 import { dialogSize } from '../../../core/config/dialog.config';
 
@@ -693,6 +694,7 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
 
     for (const [name, selector, words] of TOOLTIPPED) {
       it(`keeps the tooltip of ${name} shut while the header slides back, and opens it below its button once the slide has ended, the button answering a hit test at its centre`, async () => {
+        needsMotion();
         const button = control(selector);
         expect(heldShut()).withContext('the three tooltips disabled, the header away').toEqual([true, true, true]);
 
@@ -747,6 +749,7 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     });
 
     it("stays shut for a dispatched transitionend that is not the header's own slide: one from inside the header, for transform or for opacity, or the host's for another property, while the header is away and while it slides back", async () => {
+      needsMotion();
       const button = control('.menu-button');
       const ripple = button.querySelector('.mat-mdc-button-persistent-ripple') as HTMLElement;
       const end = (target: Element, propertyName: string) =>
@@ -773,6 +776,7 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     });
 
     it('stays shut when the header leaves again before its slide back has ended, through the end of the slide that takes it away', async () => {
+      needsMotion();
       const slidesEnded: string[] = [];
       host().addEventListener('transitionend', event => {
         if (event.target === host()) slidesEnded.push(event.propertyName);
@@ -792,6 +796,7 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     });
 
     it('stays shut when the slide that took the header away ends, by a dispatched transitionend, after focus has asked for the header back and before the render that brings it back, as when the app coalesces the change detection an event starts', async () => {
+      needsMotion();
       fixture.autoDetectChanges(false);
       const button = control('.menu-button');
 
@@ -811,6 +816,7 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     });
 
     it('opens the tooltip below its button when the slide back is cancelled without ending, its transition taken off the host half-way, and no transitionend comes', async () => {
+      needsMotion();
       const heard: string[] = [];
       for (const type of ['transitionend', 'transitioncancel'] as const) {
         host().addEventListener(type, event => {
@@ -833,6 +839,7 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     });
 
     it('stays shut when a return interrupts the slide that takes the header away: the cancel of that slide is heard with the slide back already running, and rests nothing', async () => {
+      needsMotion();
       const button = control('.menu-button');
       focus(button);
       await endSlide();
@@ -864,6 +871,7 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     });
 
     it("stays shut for a dispatched transitioncancel that is not the header's own slide, with no slide for the host to report: one from inside the header, for transform or for opacity, or the host's for another property; the host's own for transform then rests it", async () => {
+      needsMotion();
       const button = control('.menu-button');
       const ripple = button.querySelector('.mat-mdc-button-persistent-ripple') as HTMLElement;
       const cancel = (target: Element, propertyName: string) =>
@@ -885,6 +893,7 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     });
 
     it('stays shut for a cancel heard while the header leaves again, the one of the slide back it interrupts and a dispatched one with no slide for the host to report', async () => {
+      needsMotion();
       const cancelled: string[] = [];
       host().addEventListener('transitioncancel', event => {
         if (event.target === host()) cancelled.push(event.propertyName);

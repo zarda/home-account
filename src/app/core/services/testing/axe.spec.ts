@@ -30,6 +30,7 @@ import {
   unexpectedViolations,
   withScheme,
 } from './axe';
+import { needsMotion } from './no-motion';
 import { keepThePageWhereFound } from './page-scroll';
 
 /**
@@ -672,6 +673,7 @@ describe('the axe harness', () => {
 
   describe('motion', () => {
     it('scores the colours a transition is heading for, not the ones it is passing through', async () => {
+      needsMotion();
       TestBed.configureTestingModule({ imports: [MovingFixtureComponent] });
       const fixture = TestBed.createComponent(MovingFixtureComponent);
       fixture.detectChanges();
@@ -691,6 +693,7 @@ describe('the axe harness', () => {
     });
 
     it('leaves an animation with no end running rather than throwing on it', async () => {
+      needsMotion();
       TestBed.configureTestingModule({ imports: [SpinnerFixtureComponent] });
       const fixture = TestBed.createComponent(SpinnerFixtureComponent);
       fixture.detectChanges();
