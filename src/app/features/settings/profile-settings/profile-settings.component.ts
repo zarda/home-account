@@ -29,6 +29,7 @@ import { WeeklyRecapSettingsComponent } from '../weekly-recap-settings/weekly-re
 import { AccessibilitySettingsComponent } from '../accessibility-settings/accessibility-settings.component';
 import { RateStatusComponent } from '../rate-status/rate-status.component';
 import { AnalyticsService } from '../../../core/services/analytics.service';
+import { NewestPick } from '../../../core/utils/newest-pick.utils';
 import { saveFailedNotice } from '../../../core/utils/save-failed.utils';
 
 /** The date every date format's worked example prints. */
@@ -78,6 +79,9 @@ export class ProfileSettingsComponent {
   private analytics = inject(AnalyticsService);
   private transactionService = inject(TransactionService);
   private changeDetector = inject(ChangeDetectorRef);
+
+  /** Which pick on each select the account alone holds is its newest. */
+  private readonly picks = new NewestPick<'currency' | 'dateFormat'>();
 
   currencies = SUPPORTED_CURRENCIES;
 
@@ -163,16 +167,21 @@ export class ProfileSettingsComponent {
    * select is set as well as the field: a refusal that arrives before the page
    * has drawn the pick leaves the binding where it began, so it writes nothing.
    * A save that lands recalculates into the currency it saved, not into the
-   * field, which the refusal of an earlier pick may have moved since.
+   * field, which the refusal of an earlier pick may have moved since. Only
+   * the newest pick puts the select back: an older one refused while a newer
+   * save is out leaves the select to that save (ADR 0305).
    */
   async onCurrencyChange(event: MatSelectChange): Promise<void> {
     const picked: string = event.value;
+    const newest = this.picks.take('currency');
     this.baseCurrency = picked;
     const saved = await this.savePreference({ baseCurrency: picked }, 'settings.currency');
     if (!saved) {
-      this.baseCurrency = baseCurrencyOf(this.authService.currentUser());
-      event.source.value = this.baseCurrency;
-      this.changeDetector.markForCheck();
+      if (newest()) {
+        this.baseCurrency = baseCurrencyOf(this.authService.currentUser());
+        event.source.value = this.baseCurrency;
+        this.changeDetector.markForCheck();
+      }
       return;
     }
 
@@ -194,11 +203,13 @@ export class ProfileSettingsComponent {
    * A save the account refuses puts the select, and the example under it, back
    * to the format the profile holds, which DateFormatService reads to write
    * and read every date. The select is set as well as the field, as the
-   * currency's is.
+   * currency's is, and by the newest pick alone.
    */
   async onDateFormatChange(event: MatSelectChange): Promise<void> {
-    this.dateFormat = event.value;
-    if (!(await this.savePreference({ dateFormat: this.dateFormat }, 'settings.dateFormat'))) {
+    const picked: typeof this.dateFormat = event.value;
+    const newest = this.picks.take('dateFormat');
+    this.dateFormat = picked;
+    if (!(await this.savePreference({ dateFormat: picked }, 'settings.dateFormat')) && newest()) {
       this.dateFormat = this.dateFormatService.preference();
       event.source.value = this.dateFormat;
       this.changeDetector.markForCheck();

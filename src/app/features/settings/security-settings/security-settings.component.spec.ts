@@ -722,6 +722,77 @@ describe('SecuritySettingsComponent', () => {
       });
     }
 
+    describe('picks made one after the other, their saves out at once', () => {
+      function holdEachSave(): { land: () => void; refuse: () => void }[] {
+        const saves: { land: () => void; refuse: () => void }[] = [];
+        authService.updateUserPreferences.and.callFake(() => new Promise<void>((resolve, reject) => {
+          saves.push({ land: resolve, refuse: () => reject(new Error('offline')) });
+        }));
+        return saves;
+      }
+
+      it('leaves the switch on the third flip, which the account then takes, when the first is refused while the third is still out', async () => {
+        const saves = holdEachSave();
+
+        lockButton().click();
+        fixture.detectChanges();
+        lockButton().click();
+        fixture.detectChanges();
+        lockButton().click();
+        fixture.detectChanges();
+        expect(saves.length).withContext('saves out').toBe(3);
+        expect(lock().checked).withContext('the switch after three flips from on').toBeFalse();
+
+        saves[0].refuse();
+        await settle();
+        expect(lock().checked).withContext('the switch once the first refusal is in').toBeFalse();
+        expect(component.enabled()).toBeFalse();
+
+        isEnabled.set(false);
+        saves[2].land();
+        await settle();
+
+        expect(lock().checked).withContext('the switch once the third save has landed').toBeFalse();
+        expect(lockButton().getAttribute('aria-checked')).toBe('false');
+        expect(component.enabled()).toBeFalse();
+        expect(notifications.error.calls.count()).withContext('error notices').toBe(1);
+      });
+
+      const ORDERS = [
+        ['while the second is still out, which then lands', 'refused-then-landed', 1],
+        ['late, after the second has landed', 'landed-then-refused', 1],
+        ['and the second is refused after it', 'both-refused', 5],
+      ] as const;
+
+      for (const [when, order, shown] of ORDERS) {
+        it(`shows ${shown === 1 ? 'the second timeout, which the account took' : "the account's timeout"} when the first is refused ${when}`, async () => {
+          currentUser.set(userWith({ enableAppLock: true, appLockTimeoutMinutes: 5 }));
+          recreate();
+          const saves = holdEachSave();
+          timeout().options.find(option => option.value === 15)!._selectViaInteraction();
+          fixture.detectChanges();
+          timeout().options.find(option => option.value === 1)!._selectViaInteraction();
+          fixture.detectChanges();
+          const land = (): void => {
+            currentUser.set(userWith({ enableAppLock: true, appLockTimeoutMinutes: 1 }));
+            saves[1].land();
+          };
+
+          if (order === 'landed-then-refused') land();
+          saves[0].refuse();
+          await settle();
+          expect(timeout().value).withContext('the select once the first refusal is in').toBe(1);
+          if (order === 'refused-then-landed') land();
+          if (order === 'both-refused') saves[1].refuse();
+          await settle();
+
+          expect(timeout().value).withContext("the select's value").toBe(shown);
+          expect(timeout().triggerValue).withContext('the words it shows').toBe(component.timeoutLabel(shown));
+          expect(component.timeoutMinutes()).toBe(shown);
+        });
+      }
+    });
+
     it('says only that the PIN is removed when the account takes the change', async () => {
       await component.removePin();
 

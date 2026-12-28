@@ -621,5 +621,75 @@ describe('ProfileSettingsComponent', () => {
 
       expect(mockTransactionService.resnapshotBaseCurrency).toHaveBeenCalledOnceWith('JPY');
     });
+
+    describe('two picks on one select, both saves out at once', () => {
+      const ORDERS = [
+        ['while the second is still out, which then lands', 'refused-then-landed'],
+        ['late, after the second has landed', 'landed-then-refused'],
+        ['and the second is refused after it', 'both-refused'],
+      ] as const;
+
+      for (const [when, order] of ORDERS) {
+        const taken = order !== 'both-refused';
+
+        it(`shows ${taken ? 'the second currency, which the account took' : "the account's currency"} when the first is refused ${when}`, async () => {
+          const first = holdSave();
+          pick('settings.currency', 'TWD');
+          await settle();
+          const second = holdSave();
+          pick('settings.currency', 'JPY');
+          await settle();
+          const land = (): void => {
+            accountHolds({ baseCurrency: 'JPY' });
+            second.land();
+          };
+
+          if (order === 'landed-then-refused') land();
+          first.refuse();
+          await settle();
+          expect(select('settings.currency').value).withContext('the select once the first refusal is in').toBe('JPY');
+          if (order === 'refused-then-landed') land();
+          if (order === 'both-refused') second.refuse();
+          await settle();
+
+          const shown = taken ? 'JPY' : 'USD';
+          expect(select('settings.currency').value).withContext("the select's value").toBe(shown);
+          expect(select('settings.currency').triggerValue).withContext('the words it shows').toContain(`(${shown})`);
+          expect(component.baseCurrency).withContext('the field behind it').toBe(shown);
+          expect(mockTransactionService.resnapshotBaseCurrency.calls.allArgs())
+            .withContext('recalculations')
+            .toEqual(taken ? [['JPY']] : []);
+          expect(notifications.error.calls.count()).withContext('error notices, one for each refused save').toBe(taken ? 1 : 2);
+        });
+
+        it(`shows ${taken ? 'the second date format, which the account took' : "the account's date format"}, and its example, when the first is refused ${when}`, async () => {
+          const first = holdSave();
+          pick('settings.dateFormat', 'DD/MM/YYYY');
+          await settle();
+          const second = holdSave();
+          pick('settings.dateFormat', 'YYYY-MM-DD');
+          await settle();
+          const land = (): void => {
+            accountHolds({ dateFormat: 'YYYY-MM-DD' });
+            second.land();
+          };
+
+          if (order === 'landed-then-refused') land();
+          first.refuse();
+          await settle();
+          expect(select('settings.dateFormat').value).withContext('the select once the first refusal is in').toBe('YYYY-MM-DD');
+          if (order === 'refused-then-landed') land();
+          if (order === 'both-refused') second.refuse();
+          await settle();
+
+          const shown = taken ? 'YYYY-MM-DD' : 'MM/DD/YYYY';
+          expect(select('settings.dateFormat').value).withContext("the select's value").toBe(shown);
+          expect(component.dateFormat).withContext('the field behind it').toBe(shown);
+          expect(field('settings.dateFormat').nativeElement.querySelector('mat-hint').textContent)
+            .withContext('the example under it')
+            .toContain(taken ? '2024-12-31' : '12/31/2024');
+        });
+      }
+    });
   });
 });
