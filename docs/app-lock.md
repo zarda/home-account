@@ -329,11 +329,15 @@ PIN” to your account.* or *Couldn't save “Lock after” to your account.*, a
 puts the control back to what the profile holds as the refusal arrives. The
 handler writes the switch or the select itself as well as the signal behind
 it, since a refusal that lands before the page has drawn the pick leaves the
-binding nothing to change. A refused *Require a PIN* opens no PIN form.
+binding nothing to change. A refused *Require a PIN* opens no PIN form, and neither does one that
+lands after the switch was turned off again: only the newest flip opens it.
 
 Only the newest pick puts its control back. Two flips of the switch, or two
-picks of the timeout, made one after the other are two saves out at once,
-and they answer in any order. Each control counts its picks (`NewestPick` in
+picks of the timeout, made one after the other are two saves out at once.
+One Firestore client acknowledges its writes in the order sent, so the
+older save answers first; the other order, a newer pick refused before the
+older one lands, would leave the control on the value from before both, and
+is a known gap of the record. Each control counts its picks (`NewestPick` in
 `core/utils/newest-pick.utils.ts`), and a refused save moves the control
 only when no pick was made on it since: an older pick refused while a newer
 save is out raises its notice and leaves the control to that save, which

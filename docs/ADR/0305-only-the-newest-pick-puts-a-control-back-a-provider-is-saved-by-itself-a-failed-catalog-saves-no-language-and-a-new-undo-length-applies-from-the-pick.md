@@ -110,7 +110,18 @@ answered, whether a pick was made on that control since.
 | refused first | then lands | the newer pick, which the account took |
 | refused late | landed already | the newer pick: the stored value read at the refusal is that pick |
 | refused | refused after it | the account's value, put back by the newer refusal |
-| lands | refused | the account's value, which is the older pick |
+| lands first | then refused | the account's value, which is the older pick |
+
+The last row is read in the order written. One Firestore client
+acknowledges its writes in the order it sent them, so the older save
+answers before the newer, and the newer refusal reads a profile that
+already holds the older pick. The rows are not a claim about any order:
+the newer save refused before the older one lands is listed under Known
+gaps.
+
+The switch's flip on, when its save lands on a device with no PIN, opens
+the PIN form only if it is still the newest flip: one that landed after
+the switch was turned off again asks for nothing.
 
 A refused save still raises its notice, newest or not, since the reader
 picked it and the account did not take it. The ticket is taken by the app
@@ -372,6 +383,13 @@ value read at the refusal is already the newer pick, and they pin that.
 
 ## Known gaps
 
+- **A newer pick refused before the older one lands leaves the control on
+  the value from before both.** The newer refusal puts the control back to
+  what the profile holds then, the older pick not yet in it; the older save
+  then lands, the account holds it, and nothing moves the control again
+  until the page is opened anew. One Firestore client answers its writes in
+  the order sent, so the app's own saves do not arrive this way; a save
+  path that answered out of order would.
 - **The single-key switch takes no ticket.** A refusal puts it back to the
   opposite of its own pick, which is the stored value only when no other
   flip landed meanwhile. The usage, reminder and weekly recap switches are

@@ -1,11 +1,16 @@
 /**
  * Which pick on a control is its newest, for a page whose control saves each
  * pick as it is made. Two picks made one after the other are two saves out at
- * once, and they answer in any order. A refused save puts its control back to
+ * once. One Firestore client acknowledges its writes in the order sent, so
+ * the older save answers first. A refused save puts its control back to
  * what the account holds (ADR 0293), which is right only for the newest pick:
  * an older one that is refused while a newer is still out would put the
  * control back under a save that may yet land, and nothing would move it
  * again when it did (ADR 0305).
+ *
+ * The count does not cover the other order. A newer pick refused before the
+ * older one lands puts the control back to the value from before both, and
+ * the older landing then moves nothing (ADR 0305, Known gaps).
  *
  * One instance serves a page; `K` names its controls.
  */
