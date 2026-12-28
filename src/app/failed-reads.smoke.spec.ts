@@ -54,6 +54,9 @@ import {
   terminate,
   collection,
   addDoc,
+  disableNetwork,
+  enableNetwork,
+  onSnapshot,
   Firestore,
   Timestamp
 } from '@angular/fire/firestore';
@@ -67,6 +70,7 @@ import { AuthService } from './core/services/auth.service';
 import { FirestoreService, QueryOptions } from './core/services/firestore.service';
 import { HouseholdService } from './core/services/household.service';
 import { PAGE_RELOAD } from './core/services/page-reload';
+import { REFRESH_BOUND_MS } from './core/services/stale-reads.service';
 import { budgetPeriodWindow, dayKey } from './core/utils/transaction-date.utils';
 import {
   MockAuthService,
@@ -324,16 +328,16 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
 
   /**
    * Stands between FirestoreService and the SDK for the collection reads
-   * `named` picks, on the service the page will use. A read not named, and a
-   * named one opened in `sdk` mode, is `subscribeToCollection` itself on the
-   * emulator. A failure is delivered inside the Angular zone, where
+   * `named` picks, on the service the page will use, whichever of
+   * `subscribeToCollection` and `subscribeToCollectionAnswers` opens them. A
+   * read not named, and a named one opened in `sdk` mode, is that read itself
+   * on the emulator. A failure is delivered inside the Angular zone, where
    * AngularFire runs a listener's callbacks, with the code a dropped
    * connection ends a listener with.
    */
   function tapReads(named: (path: string, options?: QueryOptions) => boolean, mode: TapMode): Tap {
     const reads = TestBed.inject(FirestoreService);
     const zone = TestBed.inject(NgZone);
-    const sdk = reads.subscribeToCollection.bind(reads);
     const open = new Set<() => void>();
     const waiting = new Set<() => void>();
     const tap: Tap = {
@@ -350,39 +354,44 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
         return answering.length;
       }
     };
-    spyOn(reads, 'subscribeToCollection').and.callFake(<T>(path: string, options?: QueryOptions): Observable<T[]> => {
-      if (!named(path, options)) return sdk<T>(path, options);
-      return new Observable<T[]>(subscriber => {
-        let listener = Subscription.EMPTY;
-        const listen = (): void => {
-          waiting.delete(listen);
-          tap.sdkOpens++;
-          listener = sdk<T>(path, options).subscribe({
-            next: rows => subscriber.next(rows),
-            error: (error: unknown) => subscriber.error(error),
-            complete: () => subscriber.complete()
-          });
-        };
-        const fail = (): void => {
-          open.delete(fail);
-          waiting.delete(listen);
-          listener.unsubscribe();
-          zone.run(() => subscriber.error(Object.assign(new Error('The case stopped this read'), { code: 'unavailable' })));
-        };
-        if (tap.mode === 'refuse') {
-          fail();
-          return undefined;
-        }
-        open.add(fail);
-        if (tap.mode === 'sdk') listen();
-        else waiting.add(listen);
-        return () => {
-          open.delete(fail);
-          waiting.delete(listen);
-          listener.unsubscribe();
-        };
-      });
-    });
+    const tapped = <A>(sdk: (path: string, options?: QueryOptions) => Observable<A>) =>
+      (path: string, options?: QueryOptions): Observable<A> => {
+        if (!named(path, options)) return sdk(path, options);
+        return new Observable<A>(subscriber => {
+          let listener = Subscription.EMPTY;
+          const listen = (): void => {
+            waiting.delete(listen);
+            tap.sdkOpens++;
+            listener = sdk(path, options).subscribe({
+              next: answer => subscriber.next(answer),
+              error: (error: unknown) => subscriber.error(error),
+              complete: () => subscriber.complete()
+            });
+          };
+          const fail = (): void => {
+            open.delete(fail);
+            waiting.delete(listen);
+            listener.unsubscribe();
+            zone.run(() => subscriber.error(Object.assign(new Error('The case stopped this read'), { code: 'unavailable' })));
+          };
+          if (tap.mode === 'refuse') {
+            fail();
+            return undefined;
+          }
+          open.add(fail);
+          if (tap.mode === 'sdk') listen();
+          else waiting.add(listen);
+          return () => {
+            open.delete(fail);
+            waiting.delete(listen);
+            listener.unsubscribe();
+          };
+        });
+      };
+    const rows = tapped(reads.subscribeToCollection.bind(reads));
+    const answers = tapped(reads.subscribeToCollectionAnswers.bind(reads));
+    spyOn(reads, 'subscribeToCollection').and.callFake(rows as never);
+    spyOn(reads, 'subscribeToCollectionAnswers').and.callFake(answers as never);
     return tap;
   }
 
@@ -647,6 +656,75 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       expect(budgets.sdkOpens).withContext('budgets listeners opened on the SDK once refreshed').toBe(opensBefore * 2);
       expect(staleLine(page)).withContext('the stale line once the read answered again').toEqual({ shown: false, words: '', button: null });
       expect(page.textContent).withContext('the first budget, still shown').toContain(BUDGET);
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "keeps the stale line through a Refresh that hears only the device's own copy, hides it under the offline line, says the refresh failed at the bound, and clears it when the server answers",
+    async () => {
+      const { firestore, uid } = await bringOnline('stale-cache');
+      await seed(firestore, uid);
+      const warn = quietConsole('warn', ['[Budgets]']);
+      const budgets = tapReads(path => path === `users/${uid}/budgets`, 'sdk');
+      let kept = 0;
+      const keepCached = onSnapshot(collection(firestore, `users/${uid}/budgets`), () => kept++);
+      const offlineWords = (): string =>
+        document.querySelector('.main-container > app-offline-line p.offline-line[role="status"] span')?.textContent?.trim() ?? '';
+
+      try {
+        const page = await open('/budgets', 'app-budgets app-budget-overview');
+        await waitFor("the budgets in the device's own copy, held there by a listener of the case's", () => kept > 0);
+        const opensBefore = budgets.sdkOpens;
+        expect(budgets.failOpen()).withContext('budgets listeners the case stopped').toBe(opensBefore);
+        await waitFor('the stale line', () => staleLine(page).shown);
+        expect(consoleLines(warn, '[Budgets] The budgets read stopped').length).withContext('warnings of the stop').toBe(opensBefore);
+
+        await disableNetwork(firestore);
+        const pressedAt = Date.now();
+        staleLine(page).button?.click();
+        await waitFor('the listeners the Refresh opened', () => budgets.sdkOpens === opensBefore * 2);
+        await new Promise(resolve => setTimeout(resolve, 500));
+        harness?.detectChanges();
+
+        expect(page.textContent).withContext("the budget, given again from the device's own copy").toContain(BUDGET);
+        expect(staleLine(page).shown).withContext('the stale line over rows the server has not answered for').toBeTrue();
+        expect(staleLine(page).words).withContext("the line's words while the refresh is out").toBe('shell.stale');
+        expect(staleLine(page).button?.getAttribute('aria-busy')).withContext('the Refresh, busy until the server answers').toBe('true');
+        expect(offlineWords()).withContext('the offline line, the window being online').toBe('');
+
+        window.dispatchEvent(new Event('offline'));
+        await waitFor("the shell's offline line", () => offlineWords() === 'shell.offline');
+        expect(staleLine(page)).withContext('the stale line beside the offline line').toEqual({ shown: false, words: '', button: null });
+
+        window.dispatchEvent(new Event('online'));
+        await waitFor('the offline line gone', () => offlineWords() === '');
+        await waitFor('the stale line back with the connection, its mark standing', () => staleLine(page).shown);
+
+        await waitFor(
+          'the refresh said to have failed, the server never having answered',
+          () => staleLine(page).words === 'shell.staleStill',
+          REFRESH_BOUND_MS + 5000
+        );
+        expect(Date.now() - pressedAt).withContext('milliseconds from the press to the failed sentence').toBeGreaterThanOrEqual(REFRESH_BOUND_MS);
+        expect(staleLine(page).button?.getAttribute('aria-busy')).withContext('the Refresh once the bound ran out').toBeNull();
+        expect(page.textContent).withContext('the budget, still shown').toContain(BUDGET);
+
+        await enableNetwork(firestore);
+        staleLine(page).button?.click();
+        await waitFor('the stale line gone once the server answered', () => !staleLine(page).shown);
+
+        expect(budgets.sdkOpens).withContext('budgets listeners opened on the SDK by the two presses').toBe(opensBefore * 3);
+        expect(page.textContent).withContext('the budget, shown to the end').toContain(BUDGET);
+        expect(page.querySelector('app-budgets app-load-failed')).withContext('a failed state over rows that are shown').toBeNull();
+        expect(consoleLines(warn, '[Budgets] The budgets read stopped').length)
+          .withContext('warnings by the end, none for a refresh that failed')
+          .toBe(opensBefore);
+      } finally {
+        window.dispatchEvent(new Event('online'));
+        keepCached();
+        await enableNetwork(firestore).catch(() => undefined);
+      }
     },
     CASE_TIMEOUT
   );
