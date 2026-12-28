@@ -137,14 +137,13 @@ export class SearchAnswerHistoryService {
     if (!userId) return;
 
     const fields = buildAnswerFields(query, intent, answer, this.baseCurrencyFor(answer));
-    if (!this.storable(fields)) return;
     const existing = this.findByIdentity(fields);
     if (existing) {
       await this.writeSnapshot(existing.id, answer);
       return;
     }
 
-    await this.create(userId, fields);
+    if (this.storable(fields)) await this.create(userId, fields);
   }
 
   /**
@@ -161,20 +160,21 @@ export class SearchAnswerHistoryService {
     if (!userId) return;
 
     const fields = buildFilterFields(query, filters);
-    if (!this.storable(fields)) return;
     const existing = this.findByIdentity(fields);
     if (existing) {
       await this.touch(existing.id);
       return;
     }
 
-    await this.create(userId, fields);
+    if (this.storable(fields)) await this.create(userId, fields);
   }
 
   /**
-   * Whether the rules would store the record: a scope whose category id is
+   * Whether the rules would store a new record: a scope whose category id is
    * longer than they hold one to (SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH) is
-   * refused there, so it is not sent. The question was answered all the
+   * refused there, so it is not sent. Asked only before a create: a record
+   * stored before the bound keeps its scope, which an update never writes,
+   * so the rules allow its refresh and it is refreshed as any. The question was answered all the
    * same; it only takes no slot in the history. Cutting the id instead
    * would store a scope the figures were not computed over.
    */

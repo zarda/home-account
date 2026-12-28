@@ -420,6 +420,26 @@ describe('SearchAnswerHistoryService', () => {
 
       expect(mockFirestoreService.addDocument).not.toHaveBeenCalled();
     });
+
+    it('refreshes an answer and a filter already stored with a longer category id, an update the rules allow', async () => {
+      const scope = { startDate: '2026-08-01', endDate: '2026-08-31', categoryId: PAST_IT };
+      await seed([
+        stored('a-1', 1_000, { query: 'how much on food', scope }),
+        { ...stored('f-1', 1_000, { query: 'food last month', scope }), kind: 'filter' } as never,
+      ]);
+
+      await service.recordAnswer('how much on food', { operation: 'sum', limit: 3 }, sumAnswer({
+        value: 500,
+        scope: { ...sumAnswer().scope, categoryId: PAST_IT },
+      }));
+      await service.recordFilter('food last month', { ...sumAnswer().scope, categoryId: PAST_IT });
+
+      expect(mockFirestoreService.addDocument).not.toHaveBeenCalled();
+      expect(mockFirestoreService.updateDocument.calls.allArgs()).toEqual([
+        [`${PATH}/a-1`, jasmine.objectContaining({ value: 500, computedAt: NOW, lastUsedAt: NOW })],
+        [`${PATH}/f-1`, { lastUsedAt: NOW }],
+      ]);
+    });
   });
 
   describe('recordFilter', () => {
