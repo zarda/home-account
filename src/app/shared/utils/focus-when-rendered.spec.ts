@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { FocusContext, dropRepeatsOfHeldKey, focusWhenRendered } from './focus-when-rendered';
+import { FocusContext, dropRepeatsOfHeldKey, focusWhenRendered, pageHeadingOf } from './focus-when-rendered';
 import { pressKey } from '../../core/services/testing';
 
 /**
@@ -147,6 +147,66 @@ describe('focusWhenRendered', () => {
       render();
 
       expect(document.activeElement).toBe(find('.fallback'));
+    });
+  });
+
+  describe('an element for a target', () => {
+    it('focuses an element outside its host', () => {
+      find('.pressed').focus();
+      focusWhenRendered(probe.context, elsewhere);
+      render();
+
+      expect(document.activeElement).toBe(elsewhere);
+      expect(keydown('Enter', true).defaultPrevented).withContext('a repeat, after the hand-off').toBeTrue();
+    });
+
+    it('reads a function at the render, not when the hand-off is asked for', () => {
+      let target: HTMLElement | null = null;
+      const read = jasmine.createSpy('target').and.callFake(() => target);
+      find('.pressed').focus();
+      focusWhenRendered(probe.context, read);
+      expect(read).withContext('the target, read before the render').not.toHaveBeenCalled();
+
+      target = elsewhere;
+      render();
+
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(elsewhere);
+    });
+
+    it('moves nothing, and stands no guard, when the function answers no element', () => {
+      find('.pressed').focus();
+      focusWhenRendered(probe.context, () => null);
+      render();
+
+      expect(document.activeElement).withContext('focus, where it was').toBe(find('.pressed'));
+      expect(keydown('Enter', true).defaultPrevented).withContext('a repeat, after no hand-off').toBeFalse();
+    });
+
+    it('moves nothing, and stands no guard, when the element has left the page', () => {
+      const gone = document.createElement('button');
+      find('.pressed').focus();
+      focusWhenRendered(probe.context, gone);
+      render();
+
+      expect(document.activeElement).withContext('focus, where it was').toBe(find('.pressed'));
+      expect(keydown('Enter', true).defaultPrevented).withContext('a repeat, after no hand-off').toBeFalse();
+    });
+
+    it('keeps to only-if-dropped, from and prevent-scroll as a selector does', () => {
+      const focused = spyOn(elsewhere, 'focus').and.callThrough();
+      find('.in-origin').focus();
+      focusWhenRendered(probe.context, elsewhere, { onlyIfDropped: true, from: find('.origin'), preventScroll: true });
+      render();
+
+      expect(focused).toHaveBeenCalledOnceWith({ preventScroll: true });
+      expect(document.activeElement).toBe(elsewhere);
+
+      find('.pressed').focus();
+      focusWhenRendered(probe.context, () => find('.fallback'), { onlyIfDropped: true, from: find('.origin') });
+      render();
+
+      expect(document.activeElement).withContext('focus the reader put elsewhere').toBe(find('.pressed'));
     });
   });
 
@@ -392,5 +452,91 @@ describe('focusWhenRendered', () => {
 
       expect(keydown('Enter', true).defaultPrevented).withContext('a repeat, after the component went').toBeFalse();
     });
+  });
+});
+
+describe('pageHeadingOf', () => {
+  let page: HTMLElement;
+
+  beforeEach(() => {
+    page = document.body.appendChild(document.createElement('div'));
+    page.innerHTML = `
+      <section class="one-page">
+        <header><h1 class="page-title" tabindex="-1">One page</h1></header>
+        <div class="tab-body"><div class="nested-host"></div></div>
+      </section>
+      <section class="other-page">
+        <h1 class="page-title" tabindex="-1">Another page</h1>
+        <div class="other-host"></div>
+      </section>
+      <section class="no-page">
+        <h1>Not a page heading</h1>
+        <div class="lone-host"></div>
+      </section>
+    `;
+  });
+
+  afterEach(() => page.remove());
+
+  const at = (selector: string): HTMLElement => page.querySelector<HTMLElement>(selector)!;
+
+  it('answers the heading of the page a nested host sits in', () => {
+    expect(pageHeadingOf(at('.nested-host'))).toBe(at('.one-page h1'));
+    expect(pageHeadingOf(at('.other-host'))).toBe(at('.other-page h1'));
+  });
+
+  it('answers the heading a host draws itself', () => {
+    expect(pageHeadingOf(at('.one-page'))).toBe(at('.one-page h1'));
+  });
+
+  it('answers null outside a page', () => {
+    at('.one-page').remove();
+    at('.other-page').remove();
+
+    expect(pageHeadingOf(at('.lone-host'))).toBeNull();
+  });
+
+  it('answers null for a host that is on no page at all', () => {
+    expect(pageHeadingOf(document.createElement('div'))).toBeNull();
+  });
+
+  it('does not reach from an overlay to the page behind it', () => {
+    const overlay = page.appendChild(document.createElement('div'));
+    overlay.className = 'cdk-overlay-container';
+    const inDialog = overlay.appendChild(document.createElement('div'));
+
+    expect(pageHeadingOf(inDialog)).toBeNull();
+  });
+
+  it("does not answer an overlay's page title to a host on the page beside it", () => {
+    const overlay = document.body.insertBefore(document.createElement('div'), page);
+    overlay.className = 'cdk-overlay-container';
+    overlay.innerHTML = '<div class="dialog"><h1 class="page-title" tabindex="-1">In a dialog</h1><div class="in-dialog"></div></div>';
+    at('.one-page').remove();
+    at('.other-page').remove();
+    try {
+      expect(pageHeadingOf(at('.lone-host'))).withContext('a host on the page').toBeNull();
+      expect(pageHeadingOf(overlay.querySelector<HTMLElement>('.in-dialog')!))
+        .withContext('a host in the dialog')
+        .toBe(overlay.querySelector('h1'));
+    } finally {
+      overlay.remove();
+    }
+  });
+
+  it("stops at the shell's wrapper of the routed page, and answers no page title standing outside it", () => {
+    const shell = page.appendChild(document.createElement('div'));
+    shell.innerHTML = `
+      <h1 class="page-title" tabindex="-1">Outside the routed page</h1>
+      <div class="content-wrapper"><div class="routed"><div class="routed-host"></div></div></div>
+    `;
+    at('.one-page').remove();
+    at('.other-page').remove();
+
+    expect(pageHeadingOf(at('.routed-host'))).toBeNull();
+
+    at('.routed').insertAdjacentHTML('afterbegin', '<h1 class="page-title" tabindex="-1">The routed page</h1>');
+
+    expect(pageHeadingOf(at('.routed-host'))).toBe(at('.routed h1'));
   });
 });
