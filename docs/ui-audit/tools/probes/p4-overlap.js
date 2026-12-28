@@ -3,15 +3,20 @@
  * (box, Material's touch-target span and an `::after` that reaches past it,
  * each cut to the ancestors whose overflow clips it, and a form field's
  * wrapper for its text field, text area or select, and a transaction row
- * for its `.row-activate` button), then every pair of
- * controls whose areas meet, neither inside the other nor one the other's
- * label. A pair in two layers (an overlay pane over the page, or two panes)
+ * for its `.row-activate` button), cut as P3 cuts it to every ancestor
+ * whose overflow clips the control, so a control in a strip that scrolls is
+ * read by the part the strip shows and one scrolled wholly out is left out
+ * and counted, then every pair of
+ * controls whose shown parts meet, neither inside the other nor one the other's
+ * label. A pair in two layers (an overlay pane over the page, two panes, or
+ * a fixed bar and what is under it, the bar being P3's)
  * is skipped, since the upper one takes every press there by design, and so
  * is a pair inside one form field (a field's own suffix button and its text
  * field), and a row's button with another control of its own row. Each pair left is a fail, read with the overlap's size and the
  * control `elementFromPoint` gives at the overlap's centre: the one a press
  * there reaches, the other being the one it misses, and with each control's
- * edges figure: how many of the four points 1px inside its area's edges, of
+ * whole area and its
+ * edges figure: how many of the four points 1px inside its shown part's edges, of
  * those inside the window, `elementFromPoint` gives to it, so an area read
  * larger than the browser gives the control shows as fewer than all. The
  * summary counts every control with such an edge. A dialog still opening or
@@ -111,7 +116,19 @@
     ? el.closest('.mat-mdc-form-field')?.querySelector('.mat-mdc-text-field-wrapper') ?? null
     : null);
   const rowOf = (el) => (el.matches('.row-activate') ? el.closest('.transaction-row') : null);
-  const layer = (n) => n.closest('.cdk-overlay-pane') ?? document.body;
+  const bar = (n) => {
+    const root = document.documentElement;
+    for (let a = n; a && a.nodeType === 1 && a !== document.body; a = a.parentElement) {
+      if (getComputedStyle(a).position !== 'fixed') continue;
+      const r = a.getBoundingClientRect();
+      const wide = r.width >= root.clientWidth - 1;
+      const tall = r.height >= root.clientHeight - 1;
+      if (wide && !tall && r.height * 2 < root.clientHeight) return a;
+      if (tall && !wide && r.width * 2 < root.clientWidth) return a;
+    }
+    return null;
+  };
+  const layer = (n) => n.closest('.cdk-overlay-pane') ?? bar(n) ?? document.body;
   const field = (n) => n.closest('.mat-mdc-form-field');
   const labelled = (a, b) => [...(a.labels ?? [])].some((label) => label.contains(b))
     || [...(b.labels ?? [])].some((label) => label.contains(a));
@@ -133,6 +150,7 @@
 
   const targets = [];
   let shortEdges = 0;
+  let scrolledOut = 0;
   for (const el of document.querySelectorAll(CONTROLS)) {
     if (el.closest('[aria-hidden="true"], [inert]')) continue;
     if (!el.checkVisibility({ visibilityProperty: true })) continue;
@@ -141,9 +159,11 @@
     const row = fieldWrapper(el) ? null : rowOf(el);
     const wrapper = fieldWrapper(el) ?? row;
     const area = join(join(join(box(r), touchSpans(el)), afterBox(el, r)), wrapper ? box(wrapper.getBoundingClientRect()) : null);
-    const edge = edges(el, area, wrapper);
+    const shown = clipped(area, (wrapper ?? el).parentElement);
+    if (!shown) { scrolledOut++; continue; }
+    const edge = edges(el, shown, wrapper);
     if (edge.reached < edge.asked) shortEdges++;
-    targets.push({ el, area, edges: `${edge.reached}/${edge.asked}`, layer: layer(el), field: field(el), row });
+    targets.push({ el, area, shown, edges: `${edge.reached}/${edge.asked}`, layer: layer(el), field: field(el), row });
   }
 
   let pairs = 0;
@@ -155,8 +175,8 @@
       if (a.layer !== b.layer || (a.field && a.field === b.field)) continue;
       if (a.row?.contains(b.el) || b.row?.contains(a.el)) continue;
       const overlap = {
-        left: Math.max(a.area.left, b.area.left), top: Math.max(a.area.top, b.area.top),
-        right: Math.min(a.area.right, b.area.right), bottom: Math.min(a.area.bottom, b.area.bottom),
+        left: Math.max(a.shown.left, b.shown.left), top: Math.max(a.shown.top, b.shown.top),
+        right: Math.min(a.shown.right, b.shown.right), bottom: Math.min(a.shown.bottom, b.shown.bottom),
       };
       if (overlap.right - overlap.left < 1 || overlap.bottom - overlap.top < 1) continue;
       pairs++;
@@ -174,6 +194,6 @@
     }
   }
 
-  add('(summary)', { targets: targets.length, overlapping: pairs, shortEdges, listed: Math.min(pairs, 60), width: window.innerWidth }, pairs ? 'fail' : 'pass');
+  add('(summary)', { targets: targets.length, overlapping: pairs, shortEdges, scrolledOut, listed: Math.min(pairs, 60), width: window.innerWidth }, pairs ? 'fail' : 'pass');
   return rows;
 })()

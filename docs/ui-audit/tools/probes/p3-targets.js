@@ -15,14 +15,22 @@
  * a press outside that clip never reaches them. A control whose joined area
  * is under 40px on a side fails the house floor, and under 24px WCAG 2.5.8's
  * as well; one whose own box is under 40px but whose span or `::after` holds
- * the area to it reads as information, with both sizes. Five points of the
- * area (its centre and 1px inside each edge's middle) are then asked
- * `elementFromPoint`: a point that lands on another control of the same
+ * the area to it reads as information, with both sizes. The area is then cut
+ * to every ancestor whose overflow clips the control, a strip that scrolls
+ * or a dialog's body, and the part left is what the page shows of it
+ * (`shown`): the floor is read from the whole area, the points from that
+ * part. Five points of it (its centre and 1px inside each edge's middle) are
+ * asked `elementFromPoint`: a point that lands on another control of the same
  * layer is a press the control does not get, and fails it whatever its size;
  * a point that lands on another layer (an overlay pane or its backdrop over
  * the page, or the page under a pane) is counted as under an overlay, a point
- * on another control inside the same form field as in the field, and a point
- * outside the window as unseen. A link inside a line of text is WCAG's inline
+ * on a fixed bar the control is no part of, or on the page under the bar, as
+ * under a bar, a point on another control inside the same form field as in
+ * the field, and a point outside the window as unseen. A fixed bar is a
+ * `position: fixed` box that spans the window one way and takes under half
+ * of it the other: the header and the bottom bar. A control with no part
+ * shown is asked no point, all five read as unseen, and is counted as
+ * scrolled out. A link inside a line of text is WCAG's inline
  * exception and reads as information, counted apart from the floor's. A dialog still opening or closing is
  * refused, and running animations are finished first. Rows { probe, route,
  * selector, reading, verdict }, the last one the summary.
@@ -120,7 +128,20 @@
     ? el.closest('.mat-mdc-form-field')?.querySelector('.mat-mdc-text-field-wrapper') ?? null
     : null);
   const rowOf = (el) => (el.matches('.row-activate') ? el.closest('.transaction-row') : null);
-  const layer = (n) => n.closest('.cdk-overlay-pane, .cdk-overlay-backdrop') ?? document.body;
+  const bar = (n) => {
+    const root = document.documentElement;
+    for (let a = n; a && a.nodeType === 1 && a !== document.body; a = a.parentElement) {
+      if (getComputedStyle(a).position !== 'fixed') continue;
+      const r = a.getBoundingClientRect();
+      const wide = r.width >= root.clientWidth - 1;
+      const tall = r.height >= root.clientHeight - 1;
+      if (wide && !tall && r.height * 2 < root.clientHeight) return a;
+      if (tall && !wide && r.width * 2 < root.clientWidth) return a;
+    }
+    return null;
+  };
+  const pane = (n) => n.closest('.cdk-overlay-pane, .cdk-overlay-backdrop');
+  const layer = (n) => pane(n) ?? bar(n) ?? document.body;
   const reaches = (el, hit, wrapper) => {
     if (!hit) return false;
     if (el === hit || el.contains(hit) || [...(el.labels ?? [])].some((label) => label.contains(hit))) return true;
@@ -138,6 +159,8 @@
   let heldBySpan = 0;
   let heldByRow = 0;
   let underOverlay = 0;
+  let underBar = 0;
+  let scrolledOut = 0;
   let inlineLinks = 0;
   for (const el of document.querySelectorAll(CONTROLS)) {
     if (el.closest('[aria-hidden="true"], [inert]')) continue;
@@ -155,12 +178,16 @@
     const area = join(join(join(join(box(r), span), after), field), rowBox);
     const w = area.right - area.left;
     const h = area.bottom - area.top;
-    const cx = (area.left + area.right) / 2;
-    const cy = (area.top + area.bottom) / 2;
-    const points = [[cx, cy], [area.left + 1, cy], [area.right - 1, cy], [cx, area.top + 1], [cx, area.bottom - 1]];
+    const shown = clipped(area, (wrapper ?? el).parentElement);
+    const cx = shown ? (shown.left + shown.right) / 2 : 0;
+    const cy = shown ? (shown.top + shown.bottom) / 2 : 0;
+    const points = shown
+      ? [[cx, cy], [shown.left + 1, cy], [shown.right - 1, cy], [cx, shown.top + 1], [cx, shown.bottom - 1]]
+      : [];
     let hits = 0;
-    let unseen = 0;
+    let unseen = shown ? 0 : 5;
     let overlaid = 0;
+    let barred = 0;
     let inField = 0;
     let inRow = 0;
     const others = [];
@@ -168,7 +195,10 @@
       if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) { unseen++; continue; }
       const hit = document.elementFromPoint(x, y);
       if (reaches(el, hit, wrapper)) { hits++; continue; }
-      if (hit && layer(hit) !== layer(el)) { overlaid++; continue; }
+      if (hit && layer(hit) !== layer(el)) {
+        if (pane(hit) || pane(el)) overlaid++; else barred++;
+        continue;
+      }
       const control = hit?.closest(CONTROLS);
       if (!control || control === el) continue;
       if (fieldOf?.contains(control)) { inField++; continue; }
@@ -176,6 +206,8 @@
       others.push(sel(control));
     }
     if (overlaid) underOverlay++;
+    if (barred) underBar++;
+    if (!shown) scrolledOut++;
     const small = Math.min(w, h);
     const floor = small < 24 ? 24 : small < 40 ? 40 : null;
     const held = !floor && !wrapper && Math.min(r.width, r.height) < 40;
@@ -190,15 +222,15 @@
     if (byRow) heldByRow++;
     add(sel(el), {
       name: (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40),
-      box: size(box(r)), span: size(span), after: size(after), field: size(field), row: size(rowBox), area: size(area),
+      box: size(box(r)), span: size(span), after: size(after), field: size(field), row: size(rowBox), area: size(area), shown: size(shown),
       under: floor,
       ...(held ? { note: 'box under the floor; its span or ::after holds the area' } : {}),
       ...(byRow ? { note: 'box under the floor; its row takes the press' } : {}),
-      hits: `${hits}/${points.length - unseen}`, unseen, underOverlay: overlaid, inField, inRow, takenBy: [...new Set(others)],
+      hits: `${hits}/${shown ? points.length - unseen : 0}`, unseen, underOverlay: overlaid, underBar: barred, inField, inRow, takenBy: [...new Set(others)],
       disabled: el.matches(':disabled, [aria-disabled="true"]'),
     }, (floor || others.length) && !exempt ? 'fail' : 'info');
   }
 
-  add('(summary)', { targets, under40, under24, covered, heldBySpan, heldByRow, inlineLinks, underOverlay, width: window.innerWidth }, under40 || covered ? 'fail' : 'pass');
+  add('(summary)', { targets, under40, under24, covered, heldBySpan, heldByRow, inlineLinks, underOverlay, underBar, scrolledOut, width: window.innerWidth }, under40 || covered ? 'fail' : 'pass');
   return rows;
 })()

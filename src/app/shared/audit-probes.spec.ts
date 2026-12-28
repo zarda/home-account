@@ -218,6 +218,88 @@ class ChipHost {
 class RowHost {}
 
 /**
+ * A strip that scrolls sideways, 100px of it shown round three buttons 60px
+ * wide, with a button standing flush against its end: the second button is
+ * cut by the strip at 40px and the third is wholly past it, so their own
+ * boxes lie under the button beside the strip and what a press can reach
+ * of them does not.
+ */
+@Component({
+  template: `
+    <div class="probe-stage">
+      <div class="cell">
+        <div id="probe-strip">
+          <button class="plain" id="probe-strip-a" type="button" aria-label="Week"></button>
+          <button class="plain" id="probe-strip-b" type="button" aria-label="Month"></button>
+          <button class="plain" id="probe-strip-c" type="button" aria-label="Year"></button>
+        </div>
+        <button class="plain" id="probe-strip-next" type="button" aria-label="Calendar"></button>
+      </div>
+    </div>
+  `,
+  styles: `${FIXTURE_STYLES}
+    #probe-strip {
+      display: flex;
+      flex: none;
+      width: 100px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    #probe-strip button.plain {
+      width: 60px;
+      height: 30px;
+    }
+    #probe-strip-next {
+      width: 44px;
+      height: 30px;
+    }
+  `,
+})
+class StripHost {}
+
+/**
+ * The shell's bottom bar and a control of the page that has scrolled under
+ * it: a fixed box across the window's foot, painted over a control that is
+ * no part of it.
+ */
+@Component({
+  template: `
+    <div class="probe-stage">
+      <button class="plain" id="probe-under" type="button" aria-label="Weekly shop"></button>
+      <div id="probe-bar">
+        <button class="plain" id="probe-bar-button" type="button" aria-label="Home"></button>
+      </div>
+    </div>
+  `,
+  styles: `${FIXTURE_STYLES}
+    .probe-stage #probe-under {
+      position: fixed;
+      left: 10px;
+      bottom: 10px;
+      width: 120px;
+      height: 30px;
+    }
+    #probe-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 50px;
+      z-index: 2147483001;
+      background: Canvas;
+    }
+    .probe-stage #probe-bar-button {
+      position: absolute;
+      top: 3px;
+      left: 40px;
+      width: 60px;
+      height: 44px;
+    }
+  `,
+})
+class BarHost {}
+
+/**
  * A phone row's shape, by its classes alone: a row that clips, the drawer
  * of swipe actions standing 144px past its edge until a swipe brings it in,
  * and the surface with the row's own words. With `wide`, the surface holds
@@ -335,6 +417,115 @@ describe('the audit probes P1 and P2 over a row with its swipe actions put away'
     expect(readingOf(found[0])['text']).withContext('the words lost, the drawer’s Edit and Delete not among them')
       .toBe('Airport transfer and return');
     expect(found[0]?.verdict).toBe('fail');
+  });
+});
+
+describe('the audit probes P3 and P4 over what a press can reach', () => {
+  describe('in a strip that scrolls, beside a button standing against its end', () => {
+    let fixture: ComponentFixture<StripHost>;
+
+    beforeEach(() => {
+      fixture = TestBed.createComponent(StripHost);
+      fixture.detectChanges();
+    });
+
+    it('P3 asks its points of the part the strip shows, so the button beside the strip takes none of them', () => {
+      const row = rowFor(run(p3Source), '#probe-strip-b');
+      const reading = readingOf(row);
+      expect(reading['area']).withContext('the floor is still read from the whole control').toBe('60×30');
+      expect(reading['shown']).withContext('the part inside the strip’s 100px').toBe('40×30');
+      expect(reading['hits']).toBe('5/5');
+      expect(reading['takenBy']).toEqual([]);
+      expect(reading['under']).toBe(40);
+    });
+
+    it('P3 asks no point of a control scrolled wholly out of its strip, and counts it', () => {
+      const rows = run(p3Source);
+      const reading = readingOf(rowFor(rows, '#probe-strip-c'));
+      expect(reading['shown']).toBeNull();
+      expect(reading['hits']).toBe('0/0');
+      expect(reading['unseen']).toBe(5);
+      expect(reading['takenBy']).toEqual([]);
+      const summary = readingOf(rowFor(rows, '(summary)'));
+      expect(summary['scrolledOut']).toBe(1);
+      expect(summary['covered']).toBe(0);
+    });
+
+    it('P4 pairs neither with the button beside the strip, and counts the one scrolled out', () => {
+      const rows = run(p4Source);
+      expect(rows.filter(row => row.selector.includes('#probe-strip')).map(row => row.selector)).toEqual([]);
+      expect(readingOf(rowFor(rows, '(summary)'))['scrolledOut']).toBe(1);
+    });
+
+    it('P4 still pairs a control in the strip with one standing over the part that shows, by that part', () => {
+      const box = document.getElementById('probe-strip-b')!.getBoundingClientRect();
+      const over = document.createElement('button');
+      over.id = 'probe-strip-over';
+      over.type = 'button';
+      over.setAttribute('aria-label', 'Over');
+      over.style.cssText = `position: fixed; left: ${box.left + 30}px; top: ${box.top + 4}px; `
+        + 'width: 60px; height: 6px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0;';
+      document.querySelector('.probe-stage')?.append(over);
+
+      const row = rowFor(run(p4Source), '#probe-strip-b | #probe-strip-over');
+      expect(row).withContext('the pair over the shown part').toBeDefined();
+      expect(readingOf(row)['overlap']).withContext('10px of the 60 lie inside the strip').toBe('10×6');
+    });
+  });
+
+  describe('under a fixed bar', () => {
+    let fixture: ComponentFixture<BarHost>;
+
+    beforeEach(() => {
+      fixture = TestBed.createComponent(BarHost);
+      fixture.detectChanges();
+    });
+
+    it('the bar is painted over the control', () => {
+      const box = document.getElementById('probe-under')!.getBoundingClientRect();
+      const hit = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+      expect(hit?.id).toBe('probe-bar-button');
+    });
+
+    it('P3 counts a point on the bar as under a bar, not as a press its button takes', () => {
+      const rows = run(p3Source);
+      const reading = readingOf(rowFor(rows, '#probe-under'));
+      expect(reading['underBar']).toBe(5);
+      expect(reading['takenBy']).toEqual([]);
+      const summary = readingOf(rowFor(rows, '(summary)'));
+      expect(summary['underBar']).toBe(1);
+      expect(summary['covered']).toBe(0);
+    });
+
+    it('P3 reads the bar’s own button as reached', () => {
+      const rows = run(p3Source);
+      expect(rowFor(rows, '#probe-bar-button')).withContext('44px tall and reached, so no row').toBeUndefined();
+      expect(readingOf(rowFor(rows, '(summary)'))['targets']).toBeGreaterThanOrEqual(2);
+    });
+
+    it('P4 pairs the control with nothing in the bar', () => {
+      expect(run(p4Source).filter(row => row.selector.includes('#probe-under')).map(row => row.selector)).toEqual([]);
+    });
+
+    it('P4 still pairs two controls of the bar that meet', () => {
+      const second = document.createElement('button');
+      second.id = 'probe-bar-second';
+      second.type = 'button';
+      second.setAttribute('aria-label', 'Reports');
+      second.style.cssText = 'position: absolute; left: 90px; top: 3px; width: 60px; height: 44px; '
+        + 'min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0;';
+      document.getElementById('probe-bar')?.append(second);
+      expect(rowFor(run(p4Source), '#probe-bar-button | #probe-bar-second')).toBeDefined();
+    });
+  });
+
+  it('both files carry one reading of a layer and of a clip', () => {
+    const part = (source: string, name: string): string =>
+      new RegExp(`\\n {2}const ${name} = [\\s\\S]*?\\n {2}};\\n`).exec(source)?.[0] ?? '';
+    for (const name of ['clipped', 'bar']) {
+      expect(part(p3Source, name)).withContext(`P3’s ${name}, found`).toContain('getComputedStyle');
+      expect(part(p4Source, name)).withContext(`P4’s ${name} against P3’s`).toBe(part(p3Source, name));
+    }
   });
 });
 
