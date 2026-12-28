@@ -42,6 +42,7 @@ import { PageArrivalService } from '../../../core/services/page-arrival.service'
 import { queuedReceiptLine } from '../../../core/utils/import-review.utils';
 import { sectionFromParam } from '../../../core/utils/tab-query-param.utils';
 import { landOnSection } from '../../../shared/utils/land-on-section';
+import { NewestPick } from '../../../core/utils/newest-pick.utils';
 import { saveFailedNotice } from '../../../core/utils/save-failed.utils';
 
 /** The sections a `?section=` link can land on, which the data hub's rows name. */
@@ -185,6 +186,9 @@ export class AiSettingsPageComponent implements OnInit {
    * what every unconfigured account starts from.
    */
   llmProviderPreferences: LLMProviderPreferences = { ...DEFAULT_LLM_PROVIDER_PREFERENCES };
+
+  /** Which pick on each select that saves as it is picked is its newest. */
+  private readonly picks = new NewestPick<keyof LLMProviderPreferences | 'ragInsightsLevel'>();
 
   /** Testing state for each provider */
   isTestingGemini = signal(false);
@@ -411,19 +415,21 @@ export class AiSettingsPageComponent implements OnInit {
    * select, and the hint under it, back to the level the profile holds, which
    * the dashboard's insights read. The select is set as well as the signal: a
    * refusal that arrives before the page has drawn the pick leaves `[value]`
-   * where it began, so the binding writes nothing.
+   * where it began, so the binding writes nothing. Only the newest pick puts
+   * the select back, as with the provider selects.
    */
   async onRagLevelChange(event: MatSelectChange): Promise<void> {
     const level: RagInsightsLevel = event.value;
     if (!RAG_INSIGHTS_LEVELS.includes(level)) {
       return;
     }
+    const newest = this.picks.take('ragInsightsLevel');
     this.ragInsightsLevel.set(level);
     const saved = await this.savePreference(
       { ragInsightsLevel: level, enableRagInsights: level !== 'off' },
       'aiPage.ragLevelLabel',
     );
-    if (!saved) {
+    if (!saved && newest()) {
       const stored = effectiveRagLevel(this.authService.currentUser()?.preferences);
       this.ragInsightsLevel.set(stored);
       event.source.value = stored;
@@ -757,25 +763,36 @@ export class AiSettingsPageComponent implements OnInit {
   }
 
   /**
-   * Writes the whole provider-preference map, which the selects edit in place,
-   * to the account's preferences; a refused write names the select `key`
-   * belongs to and puts that one select back to the provider the profile holds,
-   * which CloudLLMProviderService reads, leaving the other four as they show.
-   * The account is handed a copy of the map: AuthService keeps what a landed
-   * save passed it, and a later pick would otherwise write into the profile
-   * itself before anything had saved it.
+   * Writes the one provider the select `key` picked to the account, as its own
+   * field of the provider map (`preferences.llmProviderPreferences.<key>`),
+   * so a pick still out on another select, or one the account refused, is not
+   * carried along with it (ADR 0305). A refused write names the select and
+   * puts that one select back to the provider the profile holds, which
+   * CloudLLMProviderService reads, leaving the other four as they show. Only
+   * the newest pick on a select puts it back: an older one refused while a
+   * newer is out leaves the select to the newer save.
    */
   async onProviderPreferenceChange(key: keyof LLMProviderPreferences, event: MatSelectChange): Promise<void> {
-    this.llmProviderPreferences[key] = event.value;
-    const saved = await this.savePreference(
-      { llmProviderPreferences: { ...this.llmProviderPreferences } },
-      PROVIDER_PREFERENCE_LABELS[key],
-    );
-    if (!saved) {
+    const picked: LLMProvider = event.value;
+    const newest = this.picks.take(key);
+    this.llmProviderPreferences[key] = picked;
+    const saved = await this.saveProvider(key, picked);
+    if (!saved && newest()) {
       const stored = this.storedProviderPreferences()[key];
       this.llmProviderPreferences[key] = stored;
       event.source.value = stored;
       this.changeDetector.markForCheck();
+    }
+  }
+
+  /** Whether the account saved the provider picked for `key`; a failure has already been shown, naming its select. */
+  private async saveProvider(key: keyof LLMProviderPreferences, provider: LLMProvider): Promise<boolean> {
+    try {
+      await this.authService.updatePreferenceFields('llmProviderPreferences', { [key]: { set: provider } });
+      return true;
+    } catch {
+      this.reportSaveFailure(PROVIDER_PREFERENCE_LABELS[key]);
+      return false;
     }
   }
 
@@ -785,11 +802,15 @@ export class AiSettingsPageComponent implements OnInit {
       await this.authService.updateUserPreferences(pref);
       return true;
     } catch {
-      this.notifications.error(
-        saveFailedNotice(labelKey, (key, params) => this.translationService.t(key, params))
-      );
+      this.reportSaveFailure(labelKey);
       return false;
     }
+  }
+
+  private reportSaveFailure(labelKey: string): void {
+    this.notifications.error(
+      saveFailedNotice(labelKey, (key, params) => this.translationService.t(key, params))
+    );
   }
 
   /**
