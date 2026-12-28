@@ -1790,8 +1790,9 @@ What the page reports is what the press did, not how the receipts fared.
 `syncQueue()` answers `{ sent, failed, brokeOff }`: the entries handed to the
 reader, none of them read yet; the entries already out of tries, which no
 drain sends; and whether a read or a write of the queue threw and ended the
-sync part-way, with the two counts holding what it had done by then. It never
-rejects. One notice says it, an error unless *sent* stands alone, and up 2 s
+sync part-way, with the two counts holding what it had done by then. Where
+some of the entries out of tries have rows in the ledger, it adds `partly`,
+how many of `failed` those are. It never rejects. One notice says it, an error unless *sent* stands alone, and up 2 s
 more for each sentence past its first
 ([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)).
 The sentences are composed in one root service, `QueueSyncNoticeService`,
@@ -1801,11 +1802,12 @@ which has a door for each caller: `afterSyncNow` for the page and
 | The press | The notice | Up for |
 |---|---|---|
 | sent some | `aiPage.queueSent`, *Reading 3 queued receipts.*, info | 3 s |
-| found some out of tries | `aiPage.queueOutOfTries`, *2 queued receipts couldn't be imported after 3 tries. Scan them again.*, error | 7 s |
+| found some out of tries, none of their rows in the ledger | `aiPage.queueOutOfTries`, *2 queued receipts couldn't be imported after 3 tries. Scan them again.*, error | 7 s |
+| found some out of tries with rows in the ledger | `aiPage.queuePartlyOutOfTries`, *1 queued receipt was partly imported and couldn't be finished after 3 tries. Check its transactions against the receipt and add what is missing.*, error, after the row above where both kinds were found | 7 s, 11 s after the row above |
 | both | the two joined, in that order, error | 9 s |
 | broke off with neither | `aiPage.queueSyncFailed`, *Failed to sync queue.*, error | 5 s |
 | broke off after either or both | what it did, as above, then *Failed to sync queue.*, error | 7 s after sent, 9 s after out of tries, 11 s after both |
-| none of the three: a drain already running, no connection, nobody signed in, nothing queued | none | |
+| none of these: a drain already running, no connection, nobody signed in, nothing queued | none | |
 
 Turning *Auto-sync when online* on over a waiting queue runs the same method
 and says the same. The receipts are handed over as the method's last act,
@@ -1813,10 +1815,17 @@ after its last write to the queue, those marked before a sync broke off
 included, so the page's notice is up before any receipt can answer, and a
 receipt's notice takes its place, never the other way about.
 
+The two out-of-tries sentences are told apart by the `landed` count the
+queue stores on an entry (below). *Scan them again* is true only of a
+receipt of which nothing is in the ledger: a new scan is a new entry whose
+rows get ids of their own, so for a receipt that half landed it would write
+the landed rows a second time. In the table's last timed row each
+out-of-tries sentence present adds its 4 s.
+
 **A reconnect says what is out of tries, and that its sync broke off.** The
 queue's `online` handler passes what its sync answered to `afterReconnect`,
-which raises the second and third rows of the table above and never the
-first: nobody asked for the sync, and each receipt it sent speaks for itself
+which raises the out-of-tries and broke-off rows of the table above and never
+the first: nobody asked for the sync, and each receipt it sent speaks for itself
 when it is read. So a reconnect that only sent receipts says nothing, one
 that met receipts out of tries says *1 queued receipt couldn't be imported
 after 3 tries. Scan it again.* for 7 s, one that broke off says *Failed to
@@ -1966,8 +1975,15 @@ none or by throwing, is handed back as pending instead, as above
 
 **A receipt that half landed says how many of its transactions are in.** The
 drain keeps the count of the receipt's rows in the ledger as each one lands
-or is found there, the rows an earlier try wrote among them. A failure with
-that count above zero says it, in place of the two sentences above:
+or is found there, the rows an earlier try wrote among them. A try counts
+only once it reaches the ledger, so the count is also written to the queue
+entry, as `landed`, with the `failed` mark and with a hand-back made after
+rows landed; the entry keeps the larger of what it held and what it is
+handed. A try whose read threw or found nothing counts none itself and
+stands on the stored count, so a receipt whose first try landed two rows
+and whose last two failed at the read is still told of the two. A failure
+with the larger of the two counts above zero says it, in place of the two
+sentences above:
 
 | The failure | The notice |
 |---|---|
@@ -1991,7 +2007,11 @@ marked `failed`, no try is charged, nothing is said, and no rejection is
 left unhandled, though the drain is started without being awaited. The
 entry then stands as *being read* until the next launch sweeps it back,
 which does charge it one. A `failed` mark whose own write throws is logged
-the same way, and says nothing, since the entry did not move.
+the same way, and says nothing, since the entry did not move. A mark that
+was written answers true whatever follows it: the recount of the badge
+after the write is caught and logged inside `updateImageStatus`, so its
+throw is not taken for a mark that was not written and the receipt's notice
+is still raised.
 
 **A failure with no message is charged a try like any other.**
 `updateImageStatus` charges a try for every write that is handed a reason,

@@ -120,7 +120,22 @@ notice says it.** `processQueuedImage` owns a `progress` object and hands
 it to `createTransactions`, which sets `progress.landed` as each row lands
 or is found already there. The throw still carries the ledger's own error
 and nothing else, so what is filed for the attempt and stored as the
-entry's reason is unchanged. `markNotImported` takes the count:
+entry's reason is unchanged.
+
+A try counts only once it reaches the ledger, so the count is also stored.
+`QueuedImage` has an optional `landed`, written by `updateImageStatus`
+when it is handed one: with the `failed` mark, and with a hand-back made
+after rows landed. The entry keeps the larger of what it held and what it
+is handed, so the count only grows. It is a field on the record and no
+index, so the queue's database version is unchanged, and an entry an
+earlier build queued reads as none. `markNotImported` takes the larger of
+this try's count and the one the entry held when it was peeked, on every
+path to it: rows the ledger refused, a read that threw and a read that
+found nothing. Without the stored count a receipt whose first try landed
+two rows of three and whose next two tries failed at the read would be
+told *couldn't be imported after 3 tries. Scan it again*, and the new
+scan, an entry with ids of its own, would write the two rows a second
+time.
 
 | Rows in the ledger | Tries left | The notice |
 |---|---|---|
@@ -143,6 +158,13 @@ caller.** `QueueSyncNoticeService` takes over `reportSync` whole.
 `afterSyncNow` is the page's, with the three sentences 0292 decided.
 `afterReconnect` is the queue's: the out-of-tries and broke-off sentences
 only, an error notice, and nothing where a sync only sent receipts. The
+out-of-tries sentence is two for both doors. `syncQueue()` answers
+`partly`, how many of its `failed` entries hold a `landed` count above
+zero, and leaves it out when there are none; those are said in
+`aiPage.queuePartlyOutOfTries`, *1 queued receipt was partly imported and
+couldn't be finished after 3 tries. Check its transactions against the
+receipt and add what is missing.*, and only the rest in
+`aiPage.queueOutOfTries`, which ends *Scan it again*. The
 service is handed the count of tries by its caller and asks nothing of the
 queue, so the queue can hold it without the two files importing each
 other. The `online` handler now runs `syncOnReconnect`, which awaits the
@@ -156,7 +178,11 @@ The five writes are one helper. A throw in it is written to
 `console.error` with the entry's id and goes no further: no `failed` mark,
 no try, no notice, no failure filed for the attempt, no rejection. The
 `failed` mark's own write is caught the same way in `markNotImported`,
-which then says nothing, since the entry did not move.
+which then says nothing, since the entry did not move. That catch is for
+the write alone: `updateImageStatus` catches and logs a throw from the
+recount of the badge that follows its `put`, as `syncQueue`'s `finally`
+does, and answers true, so a mark that landed is never logged as not
+written and its notice is raised.
 
 **Any write handed a reason charges a try.** `updateImageStatus` tests
 `error !== undefined` and stores an empty reason as `Unknown error`. The
@@ -191,10 +217,16 @@ only its own account's entry.
   one failed, and one failed while offline, and both buttons' hold and
   description are read at each.
 - `offline-queue-processor.service.spec.ts`: *after some of its rows
-  landed*, *a hand-back that throws* and *an error that carries no
-  message*.
+  landed*, with a last try whose read throws and one whose read finds
+  nothing after an earlier try landed rows, *a hand-back that throws* and
+  *an error that carries no message*.
+- `offline-queue.service.spec.ts`: the stored count that never falls, a
+  mark that answers true when the recount after it throws, and `partly`.
+- `queue-sync-notice.service.spec.ts`: the two out-of-tries sentences
+  apart, at both doors and in all three languages.
 - `offline-queue-processor.service.smoke.spec.ts`: over the emulators, a
-  receipt of two rows whose second is refused twice and then lands, and a
+  receipt of two rows whose second is refused twice and then lands, one
+  whose first try lands a row and whose last two fail at the read, and a
   reconnect over an entry the launch's sweep took to its last try.
 
 ## What was rejected
@@ -242,10 +274,13 @@ only its own account's entry.
 - **A receipt out of tries is said on every reconnect until it is
   cleared**, as 0292 records for every *Sync Now*: the sync finds it there
   each time.
-- **A partial failure on the last try leaves an entry that the next
-  sync's notice tells the reader to scan again.** `aiPage.queueOutOfTries`
-  knows nothing of what landed. The receipt's own notice, raised first,
-  said to add what is missing.
+- **The stored count is what a try saw, not what the ledger holds now.**
+  A row the reader deleted after it landed is still counted, and an entry
+  queued by an earlier build, or one whose rows landed before this count
+  was stored, reads as none until a try reaches the ledger again.
+- **A sync's notice can run to five sentences.** Receipts sent, receipts
+  out of tries, receipts out of tries with rows in, and a sync that broke
+  off are said together, each extra sentence adding its 2 s.
 - **The count is of rows, not of what is missing.** The notice does not
   say how many rows the receipt had, or which of them are in.
 - **The page's *Sync Now* does not ask whether the account changed while
