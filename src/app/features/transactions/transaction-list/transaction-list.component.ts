@@ -1317,8 +1317,15 @@ export class TransactionListComponent {
    * the smooth scroll to a row View named (scrollToTarget): measured on
    * screen alone, that scroll was read as drift and taken back, which pulled
    * the list away from the row it was on its way to and ended the smooth
-   * scroll where it stood (#678). An appended page moves no row, so it now
-   * writes no scroll position at all.
+   * scroll where it stood (#678). An appended page that trims nothing moves
+   * no row, so it writes no scroll position at all.
+   *
+   * Where the box stood is read once the page is in and before it renders,
+   * and the drift is added to that. A page that trims more above the anchor
+   * than it adds makes the content shorter, and near the bottom the browser
+   * pulls the box up at layout to fit: read after the render, that pull was
+   * taken for the reader's own scroll and the trim was made up for twice. A
+   * drift under one pixel writes nothing.
    */
   private async runAnchored(fetch: () => Promise<number>): Promise<number> {
     const containerTop = this.scrollParent
@@ -1341,6 +1348,7 @@ export class TransactionListComponent {
     if (this.destroyRef.destroyed) return added;
     if (added === 0 || !anchorId) return added;
     const stableAnchorId = anchorId;
+    const scrolledTo = this.scrollEl.scrollTop;
 
     await new Promise<void>(resolve => {
       afterNextRender(
@@ -1350,7 +1358,7 @@ export class TransactionListComponent {
           );
           if (el) {
             const delta = el.getBoundingClientRect().top + this.scrollEl.scrollTop - anchorTop;
-            if (delta !== 0) this.scrollEl.scrollTop += delta;
+            if (Math.abs(delta) >= 1) this.scrollEl.scrollTop = scrolledTo + delta;
           }
           resolve();
         },

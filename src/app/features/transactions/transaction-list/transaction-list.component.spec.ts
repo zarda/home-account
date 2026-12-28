@@ -423,6 +423,7 @@ describe('TransactionListComponent', () => {
     }
     let scroller: HTMLElement;
     let above: HTMLElement;
+    let below: HTMLElement;
     let inside: ComponentFixture<TransactionListComponent>;
     let list: Paging;
 
@@ -437,7 +438,7 @@ describe('TransactionListComponent', () => {
       scroller.style.cssText = 'height: 300px; overflow-y: auto; position: relative;';
       above = document.createElement('div');
       above.style.height = '1000px';
-      const below = document.createElement('div');
+      below = document.createElement('div');
       below.style.height = '4000px';
       inside = TestBed.createComponent(TransactionListComponent);
       scroller.append(above, inside.nativeElement, below);
@@ -459,9 +460,14 @@ describe('TransactionListComponent', () => {
 
     /**
      * A page fetch at `edge`, held while `meanwhile` runs, then landed with one row and rendered.
-     * Gives back where the box stood as the fetch began.
+     * `asItRenders` runs once the page is in and before the render, where the window's own trim
+     * changes the rows. Gives back where the box stood as the fetch began.
      */
-    async function fetchWhile(edge: 'top' | 'bottom', meanwhile: () => void): Promise<number> {
+    async function fetchWhile(
+      edge: 'top' | 'bottom',
+      meanwhile: () => void,
+      asItRenders: () => void = () => undefined
+    ): Promise<number> {
       expect(list.scrollParent).withContext('the box the list pages in').toBe(scroller);
       windowSource.reachedEnd.set(false);
       windowSource.reachedStart.set(false);
@@ -477,6 +483,7 @@ describe('TransactionListComponent', () => {
       meanwhile();
       land(1);
       for (let turn = 0; turn < 10; turn++) await Promise.resolve();
+      asItRenders();
       TestBed.tick();
       await fetching;
       return began;
@@ -503,6 +510,28 @@ describe('TransactionListComponent', () => {
       });
 
       expect(scroller.scrollTop).withContext('the box, px: 200 scrolled and 300 pushed').toBe(began + 500);
+    });
+
+    it('keeps the anchor row in its place when an appended page trims more above it than it adds, the box near its bottom: the browser\'s own clamp is not read as a scroll', async () => {
+      scroller.style.overflowAnchor = 'none';
+      below.style.height = '100px';
+      scroller.scrollTop = scroller.scrollHeight;
+      const row = scroller.querySelector<HTMLElement>('[data-tx-id]')!;
+      const boxTop = scroller.getBoundingClientRect().top;
+      const stood = row.getBoundingClientRect().top - boxTop;
+      expect(row.getBoundingClientRect().bottom).withContext('the first row, in view as the anchor').toBeGreaterThan(boxTop);
+
+      const began = await fetchWhile(
+        'bottom',
+        () => undefined,
+        () => {
+          above.style.height = '400px';
+          below.style.height = '200px';
+        }
+      );
+
+      expect(row.getBoundingClientRect().top - boxTop).withContext('the anchor row, px from the box\'s top').toBeCloseTo(stood, 0);
+      expect(scroller.scrollTop).withContext('the box, px: the 600 trimmed above the row, once').toBe(began - 600);
     });
   });
 
