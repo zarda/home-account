@@ -442,12 +442,21 @@ to [ADR 0220](ADR/0220-a-link-to-a-section-names-it-with-section-and-the-page-br
   ([ADR 0263](ADR/0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md)).
 
 *View*'s move on the transactions page is proved beside that page's other
-emulator cases, in `transaction-overflow.smoke.spec.ts`, made as View makes
-it, the id merged into the address in place of the entry: *shows a row the
-type filter hides when View moves to it on the page: the filters cleared,
-the row listed, one notice that says so and one edit form*, and *leaves
-the transactions page for the dashboard before it on one Back after View's
-move on the page opened its one form*. A third makes the move with no
+emulator cases, in `transaction-overflow.smoke.spec.ts`. Two make the move
+as View makes it, the id merged into the address in place of the entry.
+*Shows a row the type filter hides when View moves to it on the page: the
+filters cleared, the row listed, one notice that says so and one edit
+form* seeds its row a day down the list and reads that it stands inside
+the scroller afterwards. Two save the row's own form (`saveAndPressView`)
+and press View on the notice that raises: *leaves the transactions page
+for the dashboard before it on one Back after the form's own View, pressed
+on the notice of its save, opened its one form*, which reads the options
+the router was given, and *shows a row its own save renamed out of the
+search in force when View is pressed on that save's notice*, whose row is
+seeded under a category the search does not answer to, since the search
+reads a row's category too
+([ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
+The other makes the move with no
 filter set, onto a row outside the month the page opens on: *shows a row
 dated two months back when View moves to it under the month the page opens
 on: the row listed, one notice that says all dates are shown, not that

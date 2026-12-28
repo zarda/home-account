@@ -734,6 +734,15 @@ above means an `overflow-x` up there becomes one, and paging stops with no
 error. `transaction-overflow.smoke.spec.ts` asserts the root is still
 `.main-container`.
 
+A page fetched at either edge keeps the rows on screen where they stood
+(`runAnchored`): the first row in view is measured before the fetch and
+after the render, and the root is scrolled by the drift. The drift is
+measured in the list's content, the row's place on screen plus the root's
+`scrollTop`, so a scroll made while the page was out, the reader's or the
+smooth scroll to a row *View* named, is not read as drift and undone, and
+an appended page writes no scroll position
+([ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
+
 ---
 
 ### G5 — Screen-sized boxes use `dvh` and inset by `--safe-*`

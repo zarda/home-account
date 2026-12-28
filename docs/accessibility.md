@@ -2754,9 +2754,16 @@ month the panel opens on among them, the notice says *Showing all dates to
 show {description}* instead (`transactions.datesWidenedToShow`): no reader
 chose that month, and *filters cleared* would name a filter they never
 set ([ADR 0271](ADR/0271-view-says-the-dates-were-widened-when-only-dates-were-set.md)). A row the filters let through, missing
-for another reason, is jumped to by its date, and nothing is cleared or
-said; nor is anything for a row already listed, with no filter set, or
-while the list's own read has failed. Neither notice is raised while a
+for another reason, is jumped to by its date, with a filter set or with
+none, and nothing is cleared or said; nor is anything for a row already
+listed, or while the list's own read has failed. The landing waits for a
+read of the list that is out, a save's own refresh among them, before it
+looks for the row, so no filter is cleared on rows from before the save;
+it looks again after its jump, and clears a search that leaves the row out
+once it is in the window; and a search or an amount the panel commits on
+its timer just after View no longer costs the row its form
+([ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)). The list's scroll to the row is not taken back by
+a page that arrives meanwhile. Neither notice is raised while a
 delete waits on its Undo, since a notice in the Undo's place makes the
 delete real: the sentence is announced in the live region instead, once,
 the filters are cleared and the row is opened. *This transaction no longer

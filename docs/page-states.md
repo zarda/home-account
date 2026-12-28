@@ -87,6 +87,12 @@ loading:
 | Import history | `import.loadingHistory` | *Loading history…* |
 | Household | `household.loading` | *Loading your household…* |
 
+The transaction list's spinner stands on the window's `isInitialLoading`,
+up from the page's opening. The newest read of the window lowers it as it
+ends, landed or failed, whether that is the first reset or a jump or a
+refresh that overtook it, so the spinner is not left over rows a jump drew
+or over its error ([ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
+
 Every value writes its ellipsis as the one character `…`; `npm run
 i18n:check` fails a catalog value that holds three dots
 ([i18n.md](i18n.md#how-a-string-gets-checked-260)). No spinner stands in a live

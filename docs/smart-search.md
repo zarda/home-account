@@ -151,6 +151,14 @@ purpose: a recent search replays as a substring match, which is useful for
 "starbucks" and useless for an interpreted sentence. Interpreted searches get
 their own memory instead — below.
 
+A keyword search hides rows on the device, with a typo pass that runs only
+when no row answers exactly and is read over the whole loaded window. A
+row *View* names can therefore answer the search alone and be left out
+once the window holds a row that answers exactly; *View* looks again after
+it has jumped to the row, and clears the search then
+([routes.md](routes.md#tx-action-date-and-showall),
+[ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
+
 ## The search history
 
 Every interpreted search is stored automatically as a per-user record at

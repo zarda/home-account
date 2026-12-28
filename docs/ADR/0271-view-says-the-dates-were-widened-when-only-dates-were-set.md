@@ -202,7 +202,9 @@ read: what the paragraph above lists.
 - **The other edges of *View* that 0258 lists stand**: a transaction gone
   while an Undo waits, a row past the window's edge on a tied day, a
   typo-only search match, a *View* inside the save's own refresh. *The first
-  is closed by [0284](0284-five-small-holds.md).*
+  is closed by [0284](0284-five-small-holds.md). The other three are
+  closed by
+  [0308](0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md).*
 - **A date range the reader chose is cleared with the same words as the
   page's own window.** Nothing tells the two apart, by decision.
 - **With an Undo waiting, the dates are widened with no notice**, as the
