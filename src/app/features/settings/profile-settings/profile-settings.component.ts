@@ -247,6 +247,11 @@ export class ProfileSettingsComponent {
    * overtakes a catalog in flight. A pick overtaken that way alone is saved
    * all the same, and the sync its own save sets off brings the page over.
    *
+   * The pick belongs to the account signed in when it was made
+   * (`pickedBy`). A catalog can take seconds, and an account that signed out
+   * or changed meanwhile did not choose this language: nothing is saved to
+   * it, and the select, now the other account's, is not put back.
+   *
    * A catalog that failed puts the select back to the language the service
    * ended on as well as leaving it bound: one that fails before the page has
    * drawn the pick leaves the binding where it began, so it writes nothing,
@@ -255,8 +260,9 @@ export class ProfileSettingsComponent {
   async onLanguageChange(event: MatSelectChange): Promise<void> {
     const picked: SupportedLocale = event.value;
     const newest = this.picks.take('language');
+    const pickedBy = this.authService.userId();
     const arrived = await this.translationService.setLocale(picked);
-    if (!newest()) return;
+    if (!newest() || this.authService.userId() !== pickedBy) return;
     if (!arrived) {
       event.source.value = this.language();
       this.changeDetector.markForCheck();

@@ -641,6 +641,40 @@ describe('ProfileSettingsComponent', () => {
         expect(tracked.calls.allArgs()).toEqual([[{ setting: 'language' }]]);
       });
 
+      it('saves no language to an account signed in after the pick, while its catalog was out', async () => {
+        let land: (arrived: boolean) => void = () => undefined;
+        mockTranslationService.setLocale.and.callFake((locale: SupportedLocale) => {
+          requestedLocale.set(locale);
+          return new Promise<boolean>(resolve => (land = resolve));
+        });
+        const tracked = spyOn(TestBed.inject(AnalyticsService), 'trackSettingsChange');
+
+        pick('settings.language', 'ja');
+        await settle();
+        (mockAuthService.userId as unknown as WritableSignal<string | null>).set('user-2');
+        land(true);
+        await settle();
+
+        expect(mockAuthService.updateUserPreferences).withContext("saves to the account that did not pick it").not.toHaveBeenCalled();
+        expect(tracked).withContext('changes of setting reported').not.toHaveBeenCalled();
+        expect(notifications.error).not.toHaveBeenCalled();
+      });
+
+      it('puts no select back for an account signed in after the pick, when the catalog then fails', async () => {
+        let land: (arrived: boolean) => void = () => undefined;
+        mockTranslationService.setLocale.and.callFake(() => new Promise<boolean>(resolve => (land = resolve)));
+        const event = selected('ja');
+        const source = event.source as unknown as { value?: string };
+
+        const done = component.onLanguageChange(event);
+        (mockAuthService.userId as unknown as WritableSignal<string | null>).set(null);
+        land(false);
+        await done;
+
+        expect('value' in source).withContext("the select, written to").toBeFalse();
+        expect(mockAuthService.updateUserPreferences).not.toHaveBeenCalled();
+      });
+
       it('saves only the newer of two languages picked while the first catalog is out', async () => {
         let landFirst: () => void = () => undefined;
         mockTranslationService.setLocale.and.callFake((locale: SupportedLocale) => {
