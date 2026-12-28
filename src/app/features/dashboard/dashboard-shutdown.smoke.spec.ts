@@ -44,6 +44,7 @@ import { budgetPeriodWindow, dayKey } from '../../core/utils/transaction-date.ut
 import { MockAuthService, createMockUser, provideNoMotion } from '../../core/services/testing';
 import { DEFAULT_USER_PREFERENCES } from '../../models';
 import { silenceFirebaseWarnings } from '../../core/services/testing/silence-firebase-warnings';
+import { keepTheTitleWhereFound } from '../../core/services/testing/page-title';
 import { stripProviderKeys } from '../../core/services/testing/provider-keys';
 import { unexpectedConsoleErrors } from '../../core/services/testing/firestore-transport-noise';
 import { deleteDocumentAsOwner, listDocumentIdsAsOwner } from '../../core/services/testing/emulator-admin';
@@ -51,6 +52,8 @@ silenceFirebaseWarnings();
 stripProviderKeys();
 
 describe('the dashboard when its Firestore shuts down (emulator smoke test)', () => {
+  keepTheTitleWhereFound();
+
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
   const STORAGE_HOST = '127.0.0.1';
