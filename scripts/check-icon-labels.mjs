@@ -1102,12 +1102,18 @@
  * screen reader reads the button, not what stands in it, so a focusable
  * element inside one fails axe's `nested-interactive`. Every button that
  * swapped its words for a spinner while it waited failed it, and only while
- * it waited, when no axe pass was looking. The rule: a `<mat-spinner>` or
- * `<mat-progress-spinner>` inside a `<button>`, an `<a>` or an element with a
- * literal `role="button"`, at any depth, carries `[attr.tabindex]="null"`, or
- * the same binding spelled `bind-attr.tabindex="null"`, which takes
- * Material's attribute off (readControlSpinners, scanFocusableSpinners). The
- * tags are walked as the twelfth rule walks them, over the masked template
+ * it waited, when no axe pass was looking. The rule: a `<mat-spinner>`, a
+ * `<mat-progress-spinner>` or a `<mat-progress-bar>` inside a control, at any
+ * depth, carries `[attr.tabindex]="null"`, or the same binding spelled
+ * `bind-attr.tabindex="null"`, which takes Material's attribute off
+ * (readControlSpinners, scanFocusableSpinners). A control here is one that
+ * takes what it holds as its own content (holdsNoFocus): a `<button>`, an
+ * `<a>`, a Material host that projects its content into the control it
+ * renders, `mat-button-toggle`, a chip that acts (`mat-chip-option`,
+ * `mat-chip-row` and their `mat-basic-` spellings) and
+ * `mat-expansion-panel-header` (HOLDER_TAGS), or an element with a control's
+ * literal role, `button`, `link`, `checkbox`, `switch`, `radio`, `menuitem`
+ * or `tab`, the roles CONTROL_ROLE counts (HOLDER_ROLES). The tags are walked as the twelfth rule walks them, over the masked template
  * with a stack of open elements: a control-flow block is read through, so a
  * button inside an `@if` and a spinner inside a button's `@if` are both read,
  * and inline templates are read as `.html` files are.
@@ -1115,8 +1121,10 @@
  *   - **Only that binding passes.** A literal `tabindex`, whatever its
  *     value, still leaves the attribute on, and `[tabindex]` sets the DOM
  *     property, which writes the attribute back.
- *   - **`mat-progress-bar` is not read**: Material gives it the same
- *     `tabindex="-1"`, and no control in this tree holds one.
+ *   - **`mat-progress-bar` is read as a spinner is**: Material gives it the
+ *     same `tabindex="-1"`. No control in this tree holds one.
+ *   - **A static `mat-chip`, a group and a panel's body are no control**: a
+ *     spinner there stands in nothing that is focused as one.
  *   - **`app-loading-spinner` is not read.** The shared spinner binds
  *     `[attr.tabindex]="null"` on each `mat-spinner` in its own template
  *     (src/app/shared/components/loading-spinner/loading-spinner.component.ts),
@@ -1137,6 +1145,12 @@
  *   - **A role that is bound or set by a host** is not read as a control. The
  *     tenth rule fails a bound role, in a template or on a host; a literal
  *     `role: 'button'` in host metadata is left to the component's spec.
+ *   - **A control of another kind** is not read: `role="option"` and the
+ *     other roles outside HOLDER_ROLES, a `mat-checkbox`, a
+ *     `mat-slide-toggle` or a `mat-radio-button`, whose label stands beside
+ *     the control Material renders, a `mat-option`, a `mat-tab` label, and a
+ *     Material host written as an attribute (`<span mat-chip-option>`). Bind
+ *     the attribute there all the same.
  *
  * A fourteenth rule holds a hidden flag to a control that opens it. A
  * `mat-icon` with a tooltip and a literal `aria-hidden="true"` is the shape
@@ -1151,8 +1165,9 @@
  * (src/app/shared/directives/open-flag-tooltip.directive.ts), and the control
  * read is the innermost one around the icon (readControlFlags,
  * scanUnopenedFlags). A control here is what the sixth and ninth rules count
- * as one, a tag in CONTROL_TAGS, `mat-button-toggle` among them, or a literal
- * role in CONTROL_ROLE, not the thirteenth rule's narrower three. The tags
+ * as one, a tag in CONTROL_TAGS, a field and a `mat-checkbox` among them, or a
+ * literal role in CONTROL_ROLE, not the thirteenth rule's narrower set of the
+ * controls that take what they hold. The tags
  * are walked as the thirteenth rule walks them, so an icon in the `@if` arm
  * of a control is read and inline templates are read as `.html` files are.
  *
@@ -1199,28 +1214,49 @@
  * receipt preview and `/data`'s dropzone each said their busy words twice.
  * With `[inControl]="true"` the component hides the arc from assistive
  * technology, and the drawn words alone name the control. The rule: an
- * `app-loading-spinner` inside a `<button>`, an `<a>` or an element with a
- * literal `role="button"`, at any depth, carries exactly `[inControl]="true"`
- * and a `message`, bound or literal (readControlSharedSpinners,
- * scanDoubleNamingSpinners). The controls and the walk are the thirteenth
- * rule's.
+ * `app-loading-spinner` inside a control, at any depth, carries exactly
+ * `[inControl]="true"` and a `message`, bound or literal
+ * (readControlSharedSpinners, scanDoubleNamingSpinners). The controls and the
+ * walk are the thirteenth rule's: a `<button>`, an `<a>`, a button toggle, a
+ * chip that acts, a panel header, and an element with a control's literal
+ * role.
  *
  *   - **Only that binding passes.** `false`, another expression, the literal
  *     `inControl` and `bind-inControl` are hits: the gate cannot say the arc
  *     is hidden.
  *   - **A message is needed.** With the arc hidden, the drawn `message` is
- *     all the spinner gives the control's name.
+ *     all the spinner gives the control's name. A blank literal `message` is
+ *     none, and neither is a `[message]` bound to an empty literal: `''`,
+ *     `""`, `null` or `undefined`, in any parentheses (isEmptyLiteral).
+ *   - **A control that names itself is let through** (namesItself). The rule
+ *     is about a name computed from content, and a control with a literal
+ *     `aria-label` or `aria-labelledby` that is not blank, or a bound one,
+ *     takes none from what it holds: its spinner says nothing twice with
+ *     `inControl` or without. A bound label that is an empty literal, or a
+ *     ternary with a branch that is one, names nothing in some state, and the
+ *     control is held to the rule. Only the innermost control's own label
+ *     counts.
  *   - **A spinner outside any control is not this rule's**: its arc keeps its
  *     name.
  *
  * What it cannot see, each limit with what to do about it:
  *
- *   - **A bound message that is empty when drawn** passes. Bind a catalog key
- *     through `translate`.
+ *   - **A bound message that is empty when drawn** passes: a method, a signal
+ *     or a ternary that gives an empty string. Bind a catalog key through
+ *     `translate`.
+ *   - **A bound label that is empty when drawn** lets the spinner through, as
+ *     does an `aria-labelledby` that points at an id nothing declares, which
+ *     the seventh rule fails, or at an element inside the control. Bind a
+ *     catalog key through `translate`, or give the spinner the binding all
+ *     the same.
+ *   - **A label nested deeper than one ternary** is not read for an empty
+ *     branch, as absentWhen does not read one.
  *   - **A shared spinner another component stamps** inside a control, or one
  *     in an `<ng-template>` outside the control that stamps it, is not read,
  *     as the thirteenth rule does not read one. Give it the binding where it
  *     is written, with a case in that component's spec.
+ *   - **A control of another kind, or a role bound or set by a host**, is not
+ *     read, as the thirteenth rule does not read one.
  *
  * Reference documentation lives in docs/accessibility.md.
  */
@@ -4422,23 +4458,57 @@ export function scanFileInputsInsideClick(source) {
   );
 }
 
-/** The tags Material renders as a progress spinner, each with `tabindex="-1"` on its host. */
-const SPINNER_TAGS = new Set(['mat-spinner', 'mat-progress-spinner']);
+/** The tags Material renders as a progress indicator, a spinner or a bar, each with `tabindex="-1"` on its host. */
+const SPINNER_TAGS = new Set(['mat-spinner', 'mat-progress-spinner', 'mat-progress-bar']);
 
 /** The two spellings of the binding that, given `null`, takes `tabindex` off a host. */
 const TABINDEX_BINDING = new Set(['[attr.tabindex]', 'bind-attr.tabindex']);
 
-/** Whether a tag is a control whose content a screen reader does not enter: a `<button>`, an `<a>`, or a literal `role="button"`. */
+/**
+ * The tags the thirteenth and fifteenth rules read as a control that takes
+ * its name from what it holds: a `<button>`, an `<a>`, and the Material hosts
+ * that project their content into the control they render, a button toggle,
+ * each chip that acts (CHIP_TAGS) and an expansion panel's header. A static
+ * `mat-chip`, a group and a panel's body are none.
+ */
+const HOLDER_TAGS = new Set(['button', 'a', 'mat-button-toggle', ...CHIP_TAGS, 'mat-expansion-panel-header']);
+
+/** The literal roles the same two rules read as such a control, the ones CONTROL_ROLE counts. */
+const HOLDER_ROLES = new Set(['button', 'link', 'checkbox', 'switch', 'radio', 'menuitem', 'tab']);
+
+/** Whether a tag is a control whose content a screen reader does not enter: a tag in HOLDER_TAGS, or a literal role in HOLDER_ROLES. */
 const holdsNoFocus = (name, attributes) =>
-  name === 'button' ||
-  name === 'a' ||
-  attributes.some(({ name: attr, value }) => attr.toLowerCase() === 'role' && value?.trim().toLowerCase() === 'button');
+  HOLDER_TAGS.has(name) ||
+  attributes.some(({ name: attr, value }) => attr.toLowerCase() === 'role' && HOLDER_ROLES.has(value?.trim().toLowerCase()));
+
+/** The spellings that give a control a name of its own, literal and bound, by `aria-label` or `aria-labelledby`. */
+const OWN_NAME_LITERAL = new Set(['aria-label', 'aria-labelledby']);
+const OWN_NAME_BOUND = new Set(
+  [...OWN_NAME_LITERAL].flatMap((attr) => [`[attr.${attr}]`, `[${attr}]`, `bind-attr.${attr}`, `bind-${attr}`])
+);
+
+/** Whether a bound expression is an empty literal, in any parentheses: `null`, `undefined` or an empty string (NO_NAME). */
+const isEmptyLiteral = (expression) => NO_NAME.test(unwrapParentheses(expression.trim()));
+
+/**
+ * Whether a control names itself, so that it takes no name from what it
+ * holds: a literal `aria-label` or `aria-labelledby` that is not blank, or a
+ * bound one that is no empty literal (isEmptyLiteral) and has no state in
+ * which it names nothing (absentWhen).
+ */
+const namesItself = (attributes) =>
+  attributes.some(({ name, value }) => {
+    if (value === undefined || value.trim() === '') return false;
+    if (OWN_NAME_LITERAL.has(name)) return true;
+    return OWN_NAME_BOUND.has(name) && !isEmptyLiteral(value) && absentWhen(value) === null;
+  });
 
 /**
  * The elements of one template that have a control open around them
- * (holdsNoFocus), as `{ name, attributes, line, control, at }`, `name` and
- * `line` the element's, `control` and `at` the innermost control's tag and
- * line. The tags are walked as readFileInputs walks them.
+ * (holdsNoFocus), as `{ name, attributes, line, control, at, labelled }`,
+ * `name` and `line` the element's, `control` and `at` the innermost control's
+ * tag and line, and `labelled` whether that control names itself
+ * (namesItself). The tags are walked as readFileInputs walks them.
  */
 function readInsideControls(source) {
   const masked = maskComments(source);
@@ -4463,17 +4533,20 @@ function readInsideControls(source) {
         line: lineOf(masked, match.index),
         control: control.name,
         at: lineOf(masked, control.index),
+        labelled: control.labelled,
       });
     }
     if (/\/\s*$/.test(attrs) || VOID_ELEMENTS.has(name)) continue;
-    open.push({ name, index: match.index, control: holdsNoFocus(name, attributes) });
+    const isControl = holdsNoFocus(name, attributes);
+    open.push({ name, index: match.index, control: isControl, labelled: isControl && namesItself(attributes) });
   }
   return inside;
 }
 
 /**
  * The spinners of one template that stand in a control, as the thirteenth
- * rule reads them: each `mat-spinner` or `mat-progress-spinner` with a
+ * rule reads them: each `mat-spinner`, `mat-progress-spinner` or
+ * `mat-progress-bar` (SPINNER_TAGS) with a
  * control open around it (readInsideControls), as `{ line, tag, control, at,
  * focusable }`, `focusable` true unless the spinner binds `tabindex` to
  * `null` as an attribute (TABINDEX_BINDING).
@@ -4496,19 +4569,26 @@ const SPINNER_MESSAGE = new Set(['message', '[message]']);
 /**
  * The shared spinners of one template that stand in a control, as the
  * fifteenth rule reads them: each `app-loading-spinner` with a control open
- * around it (readInsideControls), as `{ line, control, at, hidden, named }`,
- * `hidden` true when it carries exactly `[inControl]="true"` and `named` true
- * when it carries a `message` that is not empty (SPINNER_MESSAGE).
+ * around it (readInsideControls), as `{ line, control, at, hidden, named,
+ * labelled }`, `hidden` true when it carries exactly `[inControl]="true"`,
+ * `named` true when it carries a `message` that is not empty
+ * (SPINNER_MESSAGE): a literal one that is not blank, or a bound one that is
+ * no empty literal (isEmptyLiteral), and `labelled` true when the control
+ * names itself and so takes no name from the spinner.
  */
 function readControlSharedSpinners(source) {
   return readInsideControls(source)
     .filter(({ name }) => name === 'app-loading-spinner')
-    .map(({ attributes, line, control, at }) => ({
+    .map(({ attributes, line, control, at, labelled }) => ({
       line,
       control,
       at,
       hidden: attributes.some(({ name, value }) => name === '[inControl]' && value === 'true'),
-      named: attributes.some(({ name, value }) => SPINNER_MESSAGE.has(name) && Boolean(value?.trim())),
+      named: attributes.some(
+        ({ name, value }) =>
+          SPINNER_MESSAGE.has(name) && Boolean(value?.trim()) && !(name === '[message]' && isEmptyLiteral(value))
+      ),
+      labelled,
     }));
 }
 
@@ -4516,11 +4596,12 @@ function readControlSharedSpinners(source) {
  * Every shared spinner inside a control that would say the control's words
  * twice or leave it with none (readControlSharedSpinners): `{ line, control,
  * at }`, `line` the spinner's, `control` and `at` the innermost control's tag
- * and line.
+ * and line. A control that names itself takes no name from what it holds, and
+ * its spinner is no hit.
  */
 export function scanDoubleNamingSpinners(source) {
   return readControlSharedSpinners(source)
-    .filter(({ hidden, named }) => !hidden || !named)
+    .filter(({ hidden, named, labelled }) => !labelled && (!hidden || !named))
     .map(({ line, control, at }) => ({ line, control, at }));
 }
 
@@ -5126,9 +5207,12 @@ function run() {
   }
 
   let controlShared = 0;
+  let selfNamed = 0;
   let doubleNaming = 0;
   for (const template of sources) {
-    controlShared += readControlSharedSpinners(template.source).length;
+    const shared = readControlSharedSpinners(template.source);
+    controlShared += shared.length;
+    selfNamed += shared.filter(({ labelled }) => labelled).length;
     for (const hit of scanDoubleNamingSpinners(template.source)) {
       doubleNaming++;
       findings.push({
@@ -5225,12 +5309,12 @@ function run() {
       `reads its reference in a (click) or an on-click.`
   );
   console.log(
-    `Checked ${controlSpinners} spinner(s) inside a button, a link or a role="button" across ${sources.length} template(s): ` +
+    `Checked ${controlSpinners} spinner(s) and progress bar(s) inside a control that takes what it holds across ${sources.length} template(s): ` +
       `${focusableSpinners} of them take focus.`
   );
   console.log(
-    `Checked ${controlShared} shared spinner(s) inside a button, a link or a role="button" across ${sources.length} template(s): ` +
-      `${doubleNaming} of them lack [inControl]="true" or a message.`
+    `Checked ${controlShared} shared spinner(s) inside a control that takes what it holds across ${sources.length} template(s), ` +
+      `${selfNamed} of them in a control that names itself: ${doubleNaming} of the rest lack [inControl]="true" or a message.`
   );
   console.log(
     `Checked ${controlFlags} hidden tooltip icon(s) inside a control across ${sources.length} template(s): ` +
@@ -5637,15 +5721,16 @@ function run() {
     }
 
     if (spinnerFindings.length > 0) {
-      console.error(`\n${spinnerFindings.length} spinner(s) take focus inside a control:\n`);
+      console.error(`\n${spinnerFindings.length} spinner(s) or progress bar(s) take focus inside a control:\n`);
       for (const finding of spinnerFindings) {
         console.error(`  ${finding.site}  <${finding.tag}> inside <${finding.control}> at :${finding.at}`);
         console.error(`    → add [attr.tabindex]="null"\n`);
       }
       console.error(
-        `Material writes tabindex="-1" on every progress spinner, and a focusable\n` +
-          `element inside a button, a link or a role="button" fails axe's\n` +
-          `nested-interactive: a screen reader reads the control and never what\n` +
+        `Material writes tabindex="-1" on every progress spinner and progress bar,\n` +
+          `and a focusable element inside a button, a link, a button toggle, a chip\n` +
+          `that acts, a panel header or an element with a control's literal role\n` +
+          `fails axe's nested-interactive: a screen reader reads the control and never what\n` +
           `stands in it. [attr.tabindex]="null" takes the attribute off, as the\n` +
           `Save button of budget-form.component.html does; a literal tabindex, of\n` +
           `any value, does not. The shared app-loading-spinner binds it itself.\n` +
@@ -5664,7 +5749,9 @@ function run() {
           `under it, so a control holding it says them twice. [inControl]="true" hides\n` +
           `the arc from assistive technology and leaves the drawn message to name the\n` +
           `control, as data-management.component.html's import area does; without a\n` +
-          `message it would give the control no words.\n` +
+          `message, or with one bound to '', null or undefined, it would give the\n` +
+          `control no words. A control named by its own aria-label or aria-labelledby\n` +
+          `takes no name from what it holds and is let through.\n` +
           `Reference: ${DOC}.\n`
       );
     }
@@ -5708,8 +5795,8 @@ function run() {
       `group carries a name, in a template or in host metadata, every role is written literally, and every ` +
       `name of catalog keys, an aria-labelledby's read where it points, holds the catalog words its control ` +
       `shows, in en, ja and tc, or is frozen by name, and every file input stands outside the elements ` +
-      `whose click reads its reference, no spinner inside a button, a link or a role="button" takes focus, ` +
-      `every shared spinner inside one hides its arc and draws the words that name it, ` +
+      `whose click reads its reference, no spinner or progress bar inside a control that takes what it holds takes focus, ` +
+      `every shared spinner inside one hides its arc and draws the words that name it, or stands in a control that names itself, ` +
       `and every hidden tooltip icon inside a control stands in one that opens it.`
   );
 }
@@ -11110,9 +11197,20 @@ function selfTest() {
     ['4 <mat-spinner> in <button>:2', '6 <mat-spinner> in <button>:2']
   );
   check(
-    'a mat-progress-spinner is read like a mat-spinner, and a mat-progress-bar is not read, a limit',
+    'a mat-progress-spinner and a mat-progress-bar are read like a mat-spinner',
     spinnerHits(`<button><mat-progress-spinner mode="indeterminate" /></button>\n<button><mat-progress-bar /></button>`),
-    ['1 <mat-progress-spinner> in <button>:1']
+    ['1 <mat-progress-spinner> in <button>:1', '2 <mat-progress-bar> in <button>:2']
+  );
+  check(
+    'a mat-progress-bar in a control that binds [attr.tabindex]="null" passes, one outside any control is not read, and a longer tag is not one',
+    spinnerHits(
+      [
+        `<button><mat-progress-bar mode="indeterminate" [attr.tabindex]="null" aria-hidden="true"></mat-progress-bar></button>`,
+        `<div class="card"><mat-progress-bar [value]="percent()" /></div>`,
+        `<button><mat-progress-bar-legend /></button>`,
+      ].join('\n')
+    ),
+    []
   );
   check(
     'only [attr.tabindex]="null" passes: a literal tabindex, the input [tabindex], another value and the words inside another attribute are hits',
@@ -11200,6 +11298,79 @@ function selfTest() {
       { line: 2, control: 'button', focusable: false },
       { line: 3, control: 'a', focusable: true },
     ]
+  );
+
+  check(
+    'a spinner in an element with another control\'s literal role is a hit, in either quote',
+    spinnerHits(
+      [
+        `<div role="menuitem"><mat-spinner /></div>`,
+        `<div role="tab"><mat-spinner /></div>`,
+        `<span role="link"><mat-spinner /></span>`,
+        `<div role="switch"><mat-spinner /></div>`,
+        `<div role="checkbox"><mat-spinner /></div>`,
+        `<div role='radio'><mat-progress-bar /></div>`,
+      ].join('\n')
+    ),
+    [
+      '1 <mat-spinner> in <div>:1',
+      '2 <mat-spinner> in <div>:2',
+      '3 <mat-spinner> in <span>:3',
+      '4 <mat-spinner> in <div>:4',
+      '5 <mat-spinner> in <div>:5',
+      '6 <mat-progress-bar> in <div>:6',
+    ]
+  );
+  check(
+    'a spinner in a role that is no control is not read: a tabpanel, a menu, a listitem, a progressbar, a group',
+    spinnerHits(
+      [
+        `<div role="tabpanel"><mat-spinner /></div>`,
+        `<div role="menu"><mat-spinner /></div>`,
+        `<div role="listitem"><mat-spinner /></div>`,
+        `<div role="progressbar"><mat-spinner /></div>`,
+        `<div role="group"><mat-progress-bar /></div>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a spinner in a Material host whose inner control takes what it holds is a hit: a button toggle, each chip that acts and a panel header',
+    spinnerHits(
+      [
+        `<mat-button-toggle value="a"><mat-spinner /></mat-button-toggle>`,
+        `<mat-chip-option><mat-spinner /></mat-chip-option>`,
+        `<mat-chip-row><mat-spinner /></mat-chip-row>`,
+        `<mat-basic-chip-option><mat-spinner /></mat-basic-chip-option>`,
+        `<mat-basic-chip-row><mat-spinner /></mat-basic-chip-row>`,
+        `<mat-expansion-panel-header><mat-panel-title><mat-spinner /></mat-panel-title></mat-expansion-panel-header>`,
+      ].join('\n')
+    ),
+    [
+      '1 <mat-spinner> in <mat-button-toggle>:1',
+      '2 <mat-spinner> in <mat-chip-option>:2',
+      '3 <mat-spinner> in <mat-chip-row>:3',
+      '4 <mat-spinner> in <mat-basic-chip-option>:4',
+      '5 <mat-spinner> in <mat-basic-chip-row>:5',
+      '6 <mat-spinner> in <mat-expansion-panel-header>:6',
+    ]
+  );
+  check(
+    'a spinner in a Material host that is no such control is not read: a static chip, a toggle group, a chip listbox, a panel\'s body',
+    spinnerHits(
+      [
+        `<mat-chip><mat-spinner /></mat-chip>`,
+        `<mat-button-toggle-group><mat-spinner /></mat-button-toggle-group>`,
+        `<mat-chip-listbox><mat-spinner /></mat-chip-listbox>`,
+        `<mat-expansion-panel><mat-expansion-panel-header>Open</mat-expansion-panel-header><mat-spinner /></mat-expansion-panel>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'the roles this rule reads are the ones the sixth and ninth rules count as a control\'s',
+    [...HOLDER_ROLES].filter((role) => !CONTROL_ROLE.test(`role="${role}"`)),
+    []
   );
 
   /** The fifteenth rule's hits over `source`, each `line in <control>:at`, the shared spinner's line and the innermost control around it with that control's line. */
@@ -11293,6 +11464,132 @@ function selfTest() {
     [
       { line: 2, control: 'button', hidden: true, named: true },
       { line: 3, control: 'a', hidden: false, named: false },
+    ]
+  );
+
+  check(
+    'a bound message that is an empty literal is no message: an empty string in either quote, null and undefined, and a blank literal one',
+    sharedHits(
+      [
+        `<button><app-loading-spinner [inControl]="true" [message]="''" /></button>`,
+        `<button><app-loading-spinner [inControl]="true" [message]='""' /></button>`,
+        `<button><app-loading-spinner [inControl]="true" [message]="null" /></button>`,
+        `<button><app-loading-spinner [inControl]="true" [message]="undefined" /></button>`,
+        `<button><app-loading-spinner [inControl]="true" [message]=" ( null ) " /></button>`,
+        `<button><app-loading-spinner [inControl]="true" message="  " /></button>`,
+      ].join('\n')
+    ),
+    [1, 2, 3, 4, 5, 6].map((line) => `${line} in <button>:${line}`)
+  );
+  check(
+    'a message that only looks empty passes: a quoted word, a literal message that spells null, a name that begins with null',
+    sharedHits(
+      [
+        `<button><app-loading-spinner [inControl]="true" [message]="'null'" /></button>`,
+        `<button><app-loading-spinner [inControl]="true" message="null" /></button>`,
+        `<button><app-loading-spinner [inControl]="true" [message]="nullable()" /></button>`,
+        `<button><app-loading-spinner [inControl]="true" [message]="undefinedText" /></button>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a shared spinner in an element with another control\'s literal role is read',
+    sharedHits(
+      [
+        `<div role="menuitem"><app-loading-spinner ${BUSY} /></div>`,
+        `<div role="tab"><app-loading-spinner ${BUSY} /></div>`,
+        `<span role='link'><app-loading-spinner ${BUSY} /></span>`,
+        `<div role="switch"><app-loading-spinner ${BUSY} /></div>`,
+        `<div role="checkbox"><app-loading-spinner ${BUSY} /></div>`,
+        `<div role="radio"><app-loading-spinner ${BUSY} /></div>`,
+      ].join('\n')
+    ),
+    ['1 in <div>:1', '2 in <div>:2', '3 in <span>:3', '4 in <div>:4', '5 in <div>:5', '6 in <div>:6']
+  );
+  check(
+    'a shared spinner in a role that is no control is not this rule\'s: a tabpanel, a menu, a listitem, a group',
+    sharedHits(
+      [
+        `<div role="tabpanel"><app-loading-spinner ${BUSY} /></div>`,
+        `<div role="menu"><app-loading-spinner ${BUSY} /></div>`,
+        `<div role="listitem"><app-loading-spinner ${BUSY} /></div>`,
+        `<div role="group"><app-loading-spinner ${BUSY} /></div>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a shared spinner in a Material host whose inner control takes what it holds is read: a button toggle, each chip that acts and a panel header',
+    sharedHits(
+      [
+        `<mat-button-toggle value="a"><app-loading-spinner ${BUSY} /></mat-button-toggle>`,
+        `<mat-chip-option><app-loading-spinner ${BUSY} /></mat-chip-option>`,
+        `<mat-chip-row><app-loading-spinner ${BUSY} /></mat-chip-row>`,
+        `<mat-basic-chip-option><app-loading-spinner ${BUSY} /></mat-basic-chip-option>`,
+        `<mat-basic-chip-row><app-loading-spinner ${BUSY} /></mat-basic-chip-row>`,
+        `<mat-expansion-panel-header><mat-panel-title><app-loading-spinner ${BUSY} /></mat-panel-title></mat-expansion-panel-header>`,
+      ].join('\n')
+    ),
+    [
+      '1 in <mat-button-toggle>:1',
+      '2 in <mat-chip-option>:2',
+      '3 in <mat-chip-row>:3',
+      '4 in <mat-basic-chip-option>:4',
+      '5 in <mat-basic-chip-row>:5',
+      '6 in <mat-expansion-panel-header>:6',
+    ]
+  );
+  check(
+    'the same hosts pass with [inControl]="true" and a message, and a host that is no such control is not read: a static chip, a toggle group, a panel\'s body',
+    sharedHits(
+      [
+        `<mat-button-toggle value="a"><app-loading-spinner [inControl]="true" ${BUSY} /></mat-button-toggle>`,
+        `<mat-expansion-panel-header><app-loading-spinner [inControl]="true" ${BUSY} /></mat-expansion-panel-header>`,
+        `<mat-chip><app-loading-spinner ${BUSY} /></mat-chip>`,
+        `<mat-button-toggle-group><app-loading-spinner ${BUSY} /></mat-button-toggle-group>`,
+        `<mat-expansion-panel><mat-expansion-panel-header>Open</mat-expansion-panel-header><app-loading-spinner ${BUSY} /></mat-expansion-panel>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a control named by its own aria-label or aria-labelledby takes no name from what it holds, and its shared spinner is let through as it stands',
+    sharedHits(
+      [
+        `<button aria-label="Open receipt"><app-loading-spinner ${BUSY} /></button>`,
+        `<button [attr.aria-label]="'x.open' | translate"><app-loading-spinner /></button>`,
+        `<a [aria-label]="name()"><app-loading-spinner ${BUSY} /></a>`,
+        `<div role="button" aria-labelledby="zone-title"><app-loading-spinner ${BUSY} /></div>`,
+        `<div role="tab" [attr.aria-labelledby]="titleId"><app-loading-spinner ${BUSY} /></div>`,
+        `<mat-button-toggle bind-attr.aria-label="name()"><app-loading-spinner ${BUSY} /></mat-button-toggle>`,
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a label that may name nothing does not let the spinner through: an empty one, null, a ternary with an empty branch, one on an element further out, one on the spinner, and the words inside another attribute',
+    sharedHits(
+      [
+        `<button aria-label=""><app-loading-spinner ${BUSY} /></button>`,
+        `<button [attr.aria-label]="null"><app-loading-spinner ${BUSY} /></button>`,
+        `<button [attr.aria-label]="busy() ? null : ('x.open' | translate)"><app-loading-spinner ${BUSY} /></button>`,
+        `<div role="button" aria-label="Zone"><button><app-loading-spinner ${BUSY} /></button></div>`,
+        `<button><app-loading-spinner aria-label="Busy" ${BUSY} /></button>`,
+        `<button title='aria-label="Open"'><app-loading-spinner ${BUSY} /></button>`,
+        `<button data-aria-label="Open"><app-loading-spinner ${BUSY} /></button>`,
+      ].join('\n')
+    ),
+    [1, 2, 3, 4, 5, 6, 7].map((line) => `${line} in <button>:${line}`)
+  );
+  check(
+    'the reader keeps a shared spinner in a control named by its label, marked as such, for the run\'s count',
+    readControlSharedSpinners(
+      `<button aria-label="Open"><app-loading-spinner /></button>\n<mat-chip-option><app-loading-spinner [inControl]="true" message="Busy" /></mat-chip-option>`
+    ).map(({ line, control, hidden, named, labelled }) => ({ line, control, hidden, named, labelled })),
+    [
+      { line: 1, control: 'button', hidden: false, named: false, labelled: true },
+      { line: 2, control: 'mat-chip-option', hidden: true, named: true, labelled: false },
     ]
   );
 
