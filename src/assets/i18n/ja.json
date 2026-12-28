@@ -144,6 +144,7 @@
     "loadFailed": "この期間の数値を読み込めませんでした",
     "recentLoadFailed": "最近の取引を読み込めませんでした",
     "upcomingLoadFailed": "今後の予定を読み込めませんでした",
+    "previousPeriodLoadFailed": "比較する前の期間を読み込めませんでした",
     "refreshing": "ダッシュボードのデータを更新中",
     "spendingByCategory": "カテゴリ別支出",
     "noExpenses": "支出なし",

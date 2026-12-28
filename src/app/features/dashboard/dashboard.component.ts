@@ -104,6 +104,7 @@ const UPCOMING_WINDOW_DAYS = 14;
  */
 const RETRY_HEADINGS = {
   period: 'h1.page-title',
+  previous: 'h1.page-title',
   recent: 'app-recent-transactions .card-title',
   bills: 'app-upcoming-bills .card-title',
   budgets: 'app-budget-progress h2',
@@ -441,6 +442,17 @@ export class DashboardComponent implements OnInit {
   recentTransactions = signal<Transaction[]>([]);
   previousPeriodData = signal<{ income: number; expense: number } | null>(null);
   previousPeriodByCategory = signal<CategoryTotal[] | null>(null);
+
+  /**
+   * Whether the read of the period before stands failed (#675): it stopped,
+   * before it answered, on a failure (readFailed), or it was reopened over
+   * such a failure and stopped unanswered again (stoppedFailed). The totals
+   * then stand with no comparison, and a line under them says why, with a
+   * Retry, where the comparison used to leave without a word. A refusal or
+   * an abort of a first read never sets it, nor does a stop after an
+   * answer; each opening of the read clears it.
+   */
+  readonly previousPeriodFailed = signal(false);
   /** Trailing-window expenses feeding the AI anomaly baseline (window sized by tier) */
   historicalExpenses = signal<Transaction[] | null>(null);
 
@@ -758,6 +770,7 @@ export class DashboardComponent implements OnInit {
    */
   private loadData(retried = false): void {
     let answered = false;
+    const previousFailed = this.previousPeriodFailed();
     this.isLoading.set(true);
     this.periodReadFailed.set(false);
     const { start, end } = this.getPeriodDates();
@@ -787,7 +800,33 @@ export class DashboardComponent implements OnInit {
         }
       });
 
-    this.loadPreviousPeriodData();
+    this.loadPreviousPeriodData({ reopened: retried && previousFailed });
+  }
+
+  /**
+   * Reads the period before again, on a new listener, from its line's own
+   * Retry. Focus stands on the page's heading while the read is out, taken
+   * without a scroll, as for the period's.
+   */
+  retryPreviousPeriod(): void {
+    this.holdFocusOn('previous');
+    this.loadPreviousPeriodData({ retried: true, reopened: true });
+  }
+
+  /**
+   * Once the read the comparison's Retry opened has landed, focus, held on
+   * the page's heading meanwhile, goes to the Retry again if the read failed
+   * again; else, the line gone and the comparison drawn among totals that
+   * hold no control, to the chosen period in the selector, which is what the
+   * comparison is of. Focus the reader has put anywhere else stays there.
+   */
+  private focusAfterPreviousRetry(): void {
+    this.handFocusOnFrom('previous', [
+      '.previous-period-failed .load-failed-landing',
+      'app-financial-summary :is(button, a[href], [tabindex="0"]):not([disabled])',
+      'app-period-selector .mat-button-toggle-checked button',
+      'app-period-selector .picker-btn',
+    ]);
   }
 
   /**
@@ -956,7 +995,7 @@ export class DashboardComponent implements OnInit {
    */
   private holdFocusOn(read: keyof typeof RETRY_HEADINGS): void {
     this.holds[read] = holdFocusWhenRendered(this.focus, RETRY_HEADINGS[read], this.holds[read], {
-      scrollTo: read !== 'period',
+      scrollTo: read !== 'period' && read !== 'previous',
     });
   }
 
@@ -1249,9 +1288,14 @@ export class DashboardComponent implements OnInit {
    * here and is let go, and any other failure is held under the stale mark (StaleReadsService) and
    * never arrives. A stop before the first answer clears them: a period change opens a new read
    * without clearing them, so until it answers they still belong to the period left.
+   *
+   * That stop is owned up to when it is a failure (previousPeriodFailed), and, for a read
+   * `reopened` over one that stood failed, whatever it is (stoppedFailed). `retried` marks the
+   * read the line's own Retry opened, whose landing hands focus on.
    */
-  private loadPreviousPeriodData(): void {
+  private loadPreviousPeriodData({ retried = false, reopened = false } = {}): void {
     this.prevPeriodSub?.unsubscribe();
+    this.previousPeriodFailed.set(false);
 
     const prevDates = this.getPreviousPeriodDates();
     if (!prevDates) {
@@ -1265,14 +1309,18 @@ export class DashboardComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (totals) => {
+          const first = !answered;
           answered = true;
           this.previousPeriodData.set({ income: totals.income, expense: totals.expense });
           this.previousPeriodByCategory.set(totals.byCategory);
+          if (first && retried) this.focusAfterPreviousRetry();
         },
-        error: () => {
+        error: (error: unknown) => {
           if (answered) return;
           this.previousPeriodData.set(null);
           this.previousPeriodByCategory.set(null);
+          this.previousPeriodFailed.set(this.stoppedFailed(readFailed(error), reopened));
+          if (retried) this.focusAfterPreviousRetry();
         }
       });
   }

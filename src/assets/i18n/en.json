@@ -144,6 +144,7 @@
     "loadFailed": "Couldn't load this period's figures",
     "recentLoadFailed": "Couldn't load recent transactions",
     "upcomingLoadFailed": "Couldn't load upcoming bills",
+    "previousPeriodLoadFailed": "Couldn't load the period before to compare with",
     "refreshing": "Refreshing dashboard data",
     "spendingByCategory": "Spending by Category",
     "noExpenses": "No expenses yet",

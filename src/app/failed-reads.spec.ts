@@ -1995,6 +1995,127 @@ describe("A period's read that fails at its listener (#564)", () => {
       });
     });
 
+    describe('in its comparison with the period before (#675)', () => {
+      const LINE = '.previous-period-failed';
+      const RETRY = `${LINE} .load-failed-retry`;
+      const sentence = (): string | undefined => host().querySelector(`${LINE} [role="alert"]`)?.textContent?.trim();
+      const compared = (): boolean => (host().querySelector('app-financial-summary')?.textContent ?? '').includes(say('dashboard.vsPreviousPeriod'));
+      const supper = (): unknown[] => [
+        createTransaction({
+          id: 'supper',
+          amount: 40,
+          date: Timestamp.fromDate(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 15)),
+        }),
+      ];
+
+      beforeEach(() => {
+        line(thisMonth(), failingListener<unknown>(lunch()));
+      });
+
+      it('says the period before could not be loaded, under the totals it leaves standing, with a Retry', () => {
+        const before = line(lastMonth());
+        mount(DashboardComponent);
+        expect(host().querySelector(LINE)).withContext('the line, while the read is out').toBeNull();
+
+        fail(before, 'unavailable');
+
+        expect(sentence()).withContext('the sentence, as an alert').toBe(say('dashboard.previousPeriodLoadFailed'));
+        expect(host().querySelector(RETRY)?.textContent).withContext('the button').toContain(say('common.retry'));
+        expect(host().querySelector('app-financial-summary')?.textContent).withContext('the totals').toContain('$42.50');
+        expect(compared()).withContext('a comparison drawn').toBeFalse();
+        const order = host().querySelector('app-financial-summary')!.compareDocumentPosition(host().querySelector(LINE)!);
+        expect(order & Node.DOCUMENT_POSITION_FOLLOWING).withContext('the line, after the totals').toBeTruthy();
+      });
+
+      for (const code of ['aborted', 'permission-denied']) {
+        it(`says nothing when the first read of the period before stops with ${code}, which is no failure`, () => {
+          const before = line(lastMonth());
+          mount(DashboardComponent);
+
+          fail(before, code);
+
+          expect(host().querySelector(LINE)).toBeNull();
+        });
+      }
+
+      it('says nothing of a read that stops after it answered, and keeps the comparison', () => {
+        const before = line(lastMonth());
+        mount(DashboardComponent);
+        before.emit(supper());
+        settle();
+        expect(compared()).withContext('the comparison, once answered').toBeTrue();
+
+        fail(before, 'permission-denied');
+
+        expect(host().querySelector(LINE)).toBeNull();
+        expect(compared()).withContext('the comparison, after the stop').toBeTrue();
+      });
+
+      it('takes the line away while its Retry is out, and draws the comparison once that answers', async () => {
+        const second = await failedThenHeld(lastMonth());
+
+        press(RETRY);
+
+        expect(listeners(lastMonth())).withContext('reads of the period before').toBe(2);
+        expect(host().querySelector(LINE)).withContext('the line, while the read is out').toBeNull();
+
+        second.emit(supper());
+        settle();
+
+        expect(host().querySelector(LINE)).withContext('the line, once answered').toBeNull();
+        expect(compared()).withContext('the comparison').toBeTrue();
+      });
+
+      for (const code of ['unavailable', 'permission-denied']) {
+        it(`stands failed again, focus back on its Retry, when the retried read stops with ${code}`, async () => {
+          const second = await failedThenHeld(lastMonth());
+
+          press(RETRY);
+          fail(second, code);
+
+          expect(sentence()).toBe(say('dashboard.previousPeriodLoadFailed'));
+          expect(document.activeElement).withContext('focus').toBe(host().querySelector(RETRY));
+        });
+      }
+
+      it('lets the line go with the period it was of, when another period is chosen', async () => {
+        await failedThenHeld(lastMonth());
+        expect(sentence()).withContext('the line, before the change').toBeDefined();
+
+        host().querySelector<HTMLElement>('app-period-selector mat-button-toggle[value="lastMonth"] button')!.click();
+        settle();
+
+        expect(host().querySelector(LINE)).toBeNull();
+      });
+
+      it("reads the period before again on the period's own Retry, and stands failed again if that is refused", () => {
+        const period = line(thisMonth());
+        queued.set(thisMonth(), [period.stream as Observable<unknown[]>]);
+        const before = line(lastMonth());
+        mount(DashboardComponent);
+        fail(before, 'unavailable');
+        fail(period, 'unavailable');
+        expect(host().querySelector(LINE)).withContext('the line, with the totals gone').toBeNull();
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        const second = line(lastMonth());
+
+        press('.period-load-failed .load-failed-retry');
+        fail(second, 'permission-denied');
+
+        expect(listeners(lastMonth())).withContext('reads of the period before').toBe(2);
+        expect(sentence()).withContext('the line, the totals back').toBe(say('dashboard.previousPeriodLoadFailed'));
+      });
+
+      holdsFocusOnItsHeading({
+        ...onTheDashboard(() => lastMonth()),
+        retry: RETRY,
+        hold: 'h1.page-title',
+        withoutScroll: true,
+        answer: supper,
+        landing: 'app-period-selector .mat-button-toggle-checked button',
+      });
+    });
+
     it("stands focus on the page's heading without scrolling to it while the period's retried read is out", async () => {
       await failedThenHeld(thisMonth());
       const focus = spyOn(found('h1.page-title'), 'focus').and.callThrough();

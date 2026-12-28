@@ -48,6 +48,13 @@
         [previousIncome]="previousPeriodData()?.income ?? null"
         [previousExpenses]="previousPeriodData()?.expense ?? null"
       />
+      @if (previousPeriodFailed()) {
+        <app-load-failed
+          class="previous-period-failed"
+          [message]="'dashboard.previousPeriodLoadFailed' | translate"
+          (retry)="retryPreviousPeriod()"
+        />
+      }
     }
 
     @if (arrangedCards().length > 0 || periodReadFailed()) {
