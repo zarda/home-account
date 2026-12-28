@@ -1913,7 +1913,7 @@ describe("ImportHistoryComponent, a record's signed totals as the card narrows a
     }, FULL_SWEEP_TIMEOUT_MS);
   }
 
-  it('fits each currency of a side carrying two as its own figure, each on one line inside its box, the card not scrolling sideways down to the narrowest a 320px screen gives, as the card narrows', () => {
+  it('fits each currency of a side carrying two, each on one line inside its box, the card not scrolling sideways down to the narrowest a 320px screen gives, as the card narrows', () => {
     historyService.getImportHistory.and.returnValue(of([{
       ...record,
       totalsByCurrency: [
@@ -1935,6 +1935,32 @@ describe("ImportHistoryComponent, a record's signed totals as the card narrows a
       ]);
 
     holdEveryFigure('two currencies', card, figures);
+  }, FULL_SWEEP_TIMEOUT_MS);
+
+  it("reads the two currencies of a side at one size, the size its longer line needs, when only the shorter line's pass runs", () => {
+    historyService.getImportHistory.and.returnValue(of([{
+      ...record,
+      totalsByCurrency: [
+        { currency: 'USD', income: 12, expenses: 9 },
+        { currency: 'JPY', income: 123456789, expenses: 98765432 },
+      ],
+    }]));
+    const card = renderIn('en');
+    const figures = figuresOf(card);
+    let shrunkAt: number | null = null;
+
+    for (let cardWidth = WIDEST_CARD_SWEPT; cardWidth >= NARROWEST_SCREEN_CARD_PX; cardWidth -= STEP) {
+      host!.style.width = `${cardWidth}px`;
+      for (const side of ['income', 'expense'] as const) {
+        const [short, long] = figures.filter(figure => figure.name.startsWith(side)).map(figure => figure.value);
+        fit(short);
+        const sizes = [short, long].map(value => parseFloat(getComputedStyle(value).fontSize));
+        expect(sizes[0]).withContext(`${side} at ${cardWidth}px: the short line at the long line's size`).toBe(sizes[1]);
+        if (long.style.fontSize && sizes[1] > FLOOR_PX) shrunkAt ??= cardWidth;
+      }
+    }
+
+    expect(shrunkAt).withContext('a width where the long line was fitted above the floor, and the short one with it').not.toBeNull();
   }, FULL_SWEEP_TIMEOUT_MS);
 });
 

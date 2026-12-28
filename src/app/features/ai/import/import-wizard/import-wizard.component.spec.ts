@@ -6333,6 +6333,29 @@ describe('ImportWizardComponent', () => {
           expect(floorAt).withContext(`${locale}: the directive reached its floor as the card narrowed`).not.toBeNull();
         });
       }
+
+      it("reads a side's two currency lines at one size, the size its longer line needs, when only the shorter line's pass runs, in tc", () => {
+        const card = confirmIn('tc');
+        realFixture.componentInstance.extractedTransactions.set([
+          { ...mockTransactions[0], id: 'small', type: 'expense', currency: 'EUR', amount: 12 },
+          { ...mockTransactions[0], id: 'large', type: 'expense', currency: 'USD', amount: 1234567.89 },
+        ]);
+        realFixture.detectChanges();
+        const [short, long] = Array.from(card.querySelectorAll<HTMLElement>('.card-value'));
+        expect(long.textContent!.trim().length).toBeGreaterThan(short.textContent!.trim().length);
+        let shrunkAt: number | null = null;
+
+        for (let width = WIDEST_PX; width >= 2 * STEP_PX; width -= STEP_PX) {
+          card.style.width = `${width}px`;
+          fit(short);
+          const sizes = [short, long].map(value => parseFloat(getComputedStyle(value).fontSize));
+          expect(sizes[0]).withContext(`at ${width}px: the short line at the long line's size`).toBe(sizes[1]);
+          if (long.style.fontSize && sizes[1] > FLOOR_PX) shrunkAt ??= width;
+          if (sizes[1] <= FLOOR_PX) break;
+        }
+
+        expect(shrunkAt).withContext('a width where the long line was fitted above the floor, and the short one with it').not.toBeNull();
+      });
     });
 
     describe('colours, as painted', () => {
