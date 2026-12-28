@@ -864,6 +864,53 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     expect([await stored(451.11), await stored(451.22)]).withContext('the two rows in the ledger, each once').toEqual([1, 1]);
   }, 45000);
 
+  it('remembers in the queue\'s own store that a row landed, so a last try whose read throws says to check it and not to scan again, and the next sync counts the receipt as partly in', async () => {
+    const notices = noticesInEnglish();
+    const row = (amount: number, description: string) => ({
+      date: new Date(2026, 5, 15),
+      description,
+      amount,
+      type: 'income' as const,
+      currency: 'USD',
+      confidence: 0.9,
+      source: 'cloud' as const,
+      suggestedCategoryId: 'salary',
+    });
+    ai.processReceipt.and.resolveTo({
+      transactions: [row(452.11, 'Smoke remembered, first'), row(452.22, 'Smoke remembered, second')],
+      source: 'cloud',
+      confidence: 0.9,
+      processingTimeMs: 1,
+    });
+    const ledger = TestBed.inject(TransactionService);
+    const write = ledger.addTransaction.bind(ledger);
+    spyOn(ledger, 'addTransaction').and.callFake((dto, options) =>
+      dto.description === 'Smoke remembered, second' ? Promise.reject(new Error('Firestore down')) : write(dto, options),
+    );
+    const TWO_SENTENCES = { durationMs: NOTIFICATION_DURATION_MS.error + NOTICE_MS_PER_EXTRA_SENTENCE };
+    const id = await queue.queueImage(receiptFile('remembered.jpg'));
+
+    await queue.syncQueue();
+    await waitFor(() => notices.error.calls.any());
+    const first = await queue.peekQueuedImage(id);
+    expect([first?.status, first?.retryCount, first?.landed]).withContext('the stored entry after the try that landed a row').toEqual(['failed', 1, 1]);
+
+    ai.processReceipt.and.rejectWith(new Error('AI_CLOUD_UNAVAILABLE'));
+    for (let tries = 2; tries <= MAX_RETRY_COUNT; tries++) {
+      notices.error.calls.reset();
+      await queue.syncQueue();
+      await waitFor(() => notices.error.calls.any());
+    }
+
+    expect(notices.error.calls.allArgs()).withContext('the notice of the try that spent the last').toEqual([[
+      `1 transaction from a queued receipt was imported, but the receipt couldn't be finished after ${MAX_RETRY_COUNT} tries. Check it against the receipt and add what is missing.`,
+      TWO_SENTENCES,
+    ]]);
+    const last = await queue.peekQueuedImage(id);
+    expect([last?.status, last?.retryCount, last?.landed]).withContext('the stored entry out of tries').toEqual(['failed', MAX_RETRY_COUNT, 1]);
+    expect(await queue.syncQueue()).withContext('the next sync').toEqual({ sent: 0, failed: 1, brokeOff: false, partly: 1 });
+  }, 45000);
+
   it('says a receipt whose last try the launch sweep charged is out of tries when the device comes online, before the receipt handed over beside it has been read', async () => {
     autoSyncSwitch(true);
     const spent = await queue.queueImage(receiptFile('spent.jpg'));
