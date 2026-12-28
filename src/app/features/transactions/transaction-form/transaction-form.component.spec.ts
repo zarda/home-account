@@ -116,6 +116,7 @@ import {
   provideNoMotion,
   expectBusyArcSeen,
   cascadedStackLook,
+  textLines,
 } from '../../../core/services/testing';
 import { compositeOver, type Rgb } from '../../../core/utils/color-contrast.utils';
 import { ThemeService } from '../../../core/services/theme.service';
@@ -4863,7 +4864,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
 
       const lines = WAITING_AT_320[locale];
       it(`keeps the waiting words whole inside the stacked actions of a 320px dialog, on ${lines} in ${locale}: ${
-        lines === 'one line' ? "both buttons Material's 40px" : 'Close 40px, the submit grown past 40px to hold them'
+        lines === 'one line' ? "both buttons Material's 40px" : 'Close 40px, the submit as tall as its two lines and its padding'
       }`, async () => {
         TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
         online.set(false);
@@ -4883,6 +4884,17 @@ describe('TransactionFormComponent, through its own template, its note lens and 
               if (lines === 'one line') {
                 expect(submit.height).withContext(`${name}: ${submit.text}'s height`).toBeCloseTo(40, 0);
               } else {
+                const button = stacked.row.querySelectorAll<HTMLElement>('button')[1];
+                const label = button.querySelector('.mdc-button__label') as HTMLElement;
+                const drawn = getComputedStyle(button);
+                const line = parseFloat(getComputedStyle(label).lineHeight);
+                const held = label.getBoundingClientRect().height;
+                expect(textLines(label)).withContext(`${name}: the lines ${submit.text} takes`).toBe(2);
+                expect(held).withContext(`${name}: the label's height, two lines of ${line}px and under a third`).toBeGreaterThanOrEqual(2 * line);
+                expect(held).withContext(`${name}: the label's height, two lines of ${line}px and under a third`).toBeLessThan(3 * line);
+                expect(submit.height)
+                  .withContext(`${name}: ${submit.text}'s height, its two lines (${held}px) and its own padding, no more`)
+                  .toBeCloseTo(held + parseFloat(drawn.paddingTop) + parseFloat(drawn.paddingBottom) + parseFloat(drawn.borderTopWidth) + parseFloat(drawn.borderBottomWidth), 0);
                 expect(submit.height).withContext(`${name}: ${submit.text} grows to hold two lines`).toBeGreaterThan(40 + 0.5);
               }
               expectHeldWithin(stacked, name, words);
