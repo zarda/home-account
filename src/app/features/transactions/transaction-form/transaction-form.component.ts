@@ -262,6 +262,14 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
    * user then filled in by hand.
    */
   private filledByScan = false;
+  /**
+   * The category the stored row holds: the one the form opened on, then the
+   * one each update that landed left there. A save can land its update and
+   * fail its split, which leaves the form open over a row whose category is
+   * no longer the one in `data`; the next save's split is asked whether it
+   * recalculates all the update owed against this one.
+   */
+  private storedCategoryId = this.data.transaction?.categoryId;
   /** The queued image the scan ran against; discarding it clears filledByScan. */
   private scannedReceipt: { file: File; preview: string } | null = null;
   /**
@@ -1017,6 +1025,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
           return;
         }
         const queued: { shares?: Promise<boolean> } = {};
+        const categoryBefore = this.storedCategoryId;
         await this.madeOr(
           this.transactionService.updateTransaction(txId, transactionData, {
             onIssued: () => {
@@ -1027,6 +1036,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
           owed,
           () => undefined
         );
+        this.storedCategoryId = formValue.categoryId;
         this.pendingReceipts.update(list => list.filter(pending => !sent.includes(pending)));
         this.receiptsLanded.update(count => count + sent.length);
         if (!(await (queued.shares ?? this.applyShares(txId, 'share')))) {
@@ -1036,7 +1046,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
           splitting = true;
           const afterSplit = { budgets: false };
           await this.madeOr(this.transactionService.splitTransaction(txId, splitParts), afterSplit, () => []);
-          const splitCovers = formValue.type === 'expense' && formValue.categoryId === this.data.transaction.categoryId;
+          const splitCovers = formValue.type === 'expense' && formValue.categoryId === categoryBefore;
           owed.budgets = afterSplit.budgets || (owed.budgets && !splitCovers);
         }
       }

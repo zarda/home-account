@@ -1933,6 +1933,24 @@ describe('TransactionFormComponent', () => {
         expectSaidSaved('transactions.saved');
       });
 
+      it('still says so when an earlier save had moved the row and this one moves it back: the stored category, not the one the form opened on, is what the edit left', async () => {
+        const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1', categoryId: 'food' }) }).componentInstance;
+        validForm(component);
+        component.form.patchValue({ categoryId: 'travel' });
+        component.splitParts.set(parts);
+        transactionService.splitTransaction.and.rejectWith(new Error('unavailable'));
+        await component.onSubmit();
+        expect(dialogRef.close).withContext('the form, left open for the split that failed').not.toHaveBeenCalled();
+        notifications.error.calls.reset();
+
+        component.form.patchValue({ categoryId: 'food' });
+        transactionService.updateTransaction.and.rejectWith(landed('e1'));
+        transactionService.splitTransaction.and.resolveTo([]);
+        await component.onSubmit();
+
+        expectSaidSaved('transactions.saved');
+      });
+
       it('still says so when the edit made the row income, which a split recalculates no budget for', async () => {
         transactionService.updateTransaction.and.rejectWith(landed('e1'));
         const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1', categoryId: 'food' }) }).componentInstance;
