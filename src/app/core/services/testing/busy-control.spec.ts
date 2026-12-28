@@ -70,24 +70,12 @@ describe('the busy buttons', () => {
   });
 
   describe('the registry', () => {
-    it('names each control once, by its template and its words', () => {
+    it('names each control once, by the file its markup is in and its words', () => {
       const names = BUSY_BUTTONS.map(each => `${each.markup}: ${each.control}`);
       expect(new Set(names).size).toBe(names.length);
       for (const each of BUSY_BUTTONS) {
-        expect(each.markup).withContext(each.control).toMatch(/^[a-z-]+\/.+\.component\.html$/);
+        expect(each.markup).withContext(each.control).toMatch(/^src\/app\/.+\.component\.(html|ts)$/);
       }
-    });
-
-    it('holds the three filled buttons that keep their fill while busy, the ones whose arc a case reads', () => {
-      expect(BUSY_BUTTONS.filter(each => each.standing === 'filled, stays enabled').map(each => each.markup)).toEqual([
-        'about/feedback-dialog/feedback-dialog.component.html',
-        'budgets/budget-form/budget-form.component.html',
-        'transactions/transaction-form/transaction-form.component.html',
-      ]);
-    });
-
-    it('holds eighteen controls, as many as the templates bind aria-busy on', () => {
-      expect(BUSY_BUTTONS.length).toBe(18);
     });
   });
 });

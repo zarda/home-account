@@ -36,6 +36,7 @@
     "dates:check": "node scripts/check-dates.mjs --self-test && node scripts/check-dates.mjs",
     "motion:check": "node scripts/check-motion.mjs --self-test && node scripts/check-motion.mjs",
     "hover:check": "node scripts/check-hover.mjs --self-test && node scripts/check-hover.mjs",
+    "busy:check": "node scripts/check-busy-list.mjs --self-test && node scripts/check-busy-list.mjs",
     "opacity:check": "node scripts/check-opacity.mjs --self-test && node scripts/check-opacity.mjs",
     "font-size:check": "node scripts/check-font-size.mjs --self-test && node scripts/check-font-size.mjs",
     "contrast:check": "node scripts/check-contrast.mjs --self-test && node scripts/check-contrast.mjs",

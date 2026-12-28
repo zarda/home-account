@@ -226,6 +226,14 @@ jobs:
       - name: Check hover rules
         run: npm run hover:check
 
+      # The list of controls that say `aria-busy`, held to the templates. The
+      # list names the buttons that keep their fill while busy, each of which
+      # needs a case that reads its spinner's arc against the fill. Nothing
+      # else here can see a control left off it: every spec stays green, and
+      # the arc it draws is the primary colour on a primary fill.
+      - name: Check the busy controls' list
+        run: npm run busy:check
+
       # A resting fade: text drawn at part strength through `opacity` while
       # nothing is happening to it. Nothing else here can see one:
       # contrast:check scores a token at full strength, colors:check sees a

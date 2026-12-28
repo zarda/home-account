@@ -137,7 +137,7 @@ use it.
 | `actionButtonKind`; `readDialogActions` reads only an open dialog | `dialog-actions.ts` | A count of a dialog's buttons by kind, and a reading that cannot be made on a dialog already closing (#673) |
 | `inPhoneWindow`, `cascadedStackLook` | `dialog-actions.ts` | The phone rule read through the whole cascade (#673) |
 | `actionWordsUnheld`, `expectActionWordsHeld` | `dialog-actions.ts` | A dialog's actions in a catalog's own words at both shapes of the row (#673) |
-| `BUSY_BUTTONS`, `busyArcRatios`, `expectBusyArcSeen` | `busy-control.ts` | The list of busy controls by template, and the arc's contrast on a button that stays enabled (#693) |
+| `BUSY_BUTTONS`, `busyArcRatios`, `expectBusyArcSeen` | `busy-control.ts` | The list of busy controls by the file their markup is in, held to the sources by `busy:check`, and the arc's contrast on a button that stays enabled (#693) |
 | `endPast`, `gapAfter`, `insideEndPast`, `scrollToInlineEnd` | `inline-edges.ts` | A row's end edge by the row's own direction (#693) |
 | `bringEmulatorPageOnline(name, providers?, preferences?)` | `emulator-page.ts` | The set-up of `app.smoke.spec.ts`'s second and third describes and of `chart-figures.smoke.spec.ts` (#693) |
 | `firstSilencing()` | `silence-firebase-warnings.ts` | What the first silencing of the bundle saw (#621) |

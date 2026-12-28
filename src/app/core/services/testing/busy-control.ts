@@ -44,9 +44,15 @@ export async function expectBusyControl(control: Element | null, name: string, l
  */
 export type BusyStanding = 'filled, stays enabled' | 'filled, disabled' | 'not filled';
 
-/** One control of the app that says `aria-busy` and draws a spinner while it waits. */
+/**
+ * One control of the app that says `aria-busy` while it waits. Most draw a
+ * spinner then; the two OpenRouter buttons draw none.
+ */
 export interface BusyButton {
-  /** The template the control is written in, under `src/app/features/`. */
+  /**
+   * The file the control's markup is written in, from the repository's root:
+   * a template, or the component's source where the template is inline.
+   */
   markup: string;
   /** Which control of that template, in a reader's words. */
   control: string;
@@ -54,32 +60,39 @@ export interface BusyButton {
 }
 
 /**
- * Every control of the app that binds `aria-busy`, by template, so the ones
- * that keep their fill while busy are named in one place and not found by
- * reading three specs (#693, ADR 0281). A control added to a template with
+ * Every control of the app that binds `aria-busy`, by the file its markup is
+ * in, so the ones that keep their fill while busy are named in one place and
+ * not found by reading three specs (#693, ADR 0281). A control added with
  * `[attr.aria-busy]` is added here with its standing, and one that is
  * `filled, stays enabled` gets a case that calls `expectBusyArcSeen`: its arc
  * is otherwise the primary colour on a primary fill, which nobody can see.
+ *
+ * `npm run busy:check` (scripts/check-busy-list.mjs) holds the list to the
+ * sources: a binding with no row, a row with no binding and a button that
+ * keeps its fill with no arc case in the spec beside it each fail there. It
+ * reads the rows from this file's text, so each stays one object literal of
+ * `markup`, `control` and `standing`, in that order.
  */
 export const BUSY_BUTTONS: readonly BusyButton[] = [
-  { markup: 'about/feedback-dialog/feedback-dialog.component.html', control: 'Send', standing: 'filled, stays enabled' },
-  { markup: 'budgets/budget-form/budget-form.component.html', control: 'the submit', standing: 'filled, stays enabled' },
-  { markup: 'transactions/transaction-form/transaction-form.component.html', control: 'the submit', standing: 'filled, stays enabled' },
-  { markup: 'transactions/transaction-form/transaction-form.component.html', control: "a stored receipt's preview", standing: 'not filled' },
-  { markup: 'transactions/transaction-form/transaction-form.component.html', control: 'the locate button', standing: 'not filled' },
-  { markup: 'transactions/camera-capture/camera-capture.component.html', control: 'the process button', standing: 'filled, disabled' },
-  { markup: 'ai/import/import-wizard/import-wizard.component.html', control: 'Import', standing: 'filled, disabled' },
-  { markup: 'reports/export-dialog/export-dialog.component.html', control: 'Export', standing: 'filled, disabled' },
-  { markup: 'household/household-plans/household-goal-dialog/household-goal-dialog.component.html', control: 'Save', standing: 'filled, disabled' },
-  { markup: 'household/household-plans/household-budget-dialog/household-budget-dialog.component.html', control: 'Save', standing: 'filled, disabled' },
-  { markup: 'household/household-plans/household-contribution-dialog/household-contribution-dialog.component.html', control: 'Save', standing: 'filled, disabled' },
-  { markup: 'settings/ai-settings-page/ai-settings-page.component.html', control: 'OpenRouter, connect with a code', standing: 'filled, disabled' },
-  { markup: 'settings/ai-settings-page/ai-settings-page.component.html', control: 'OpenRouter, connect', standing: 'filled, disabled' },
-  { markup: 'settings/ai-settings-page/ai-settings-page.component.html', control: 'Gemini, test', standing: 'filled, disabled' },
-  { markup: 'settings/ai-settings-page/ai-settings-page.component.html', control: 'OpenAI, test', standing: 'filled, disabled' },
-  { markup: 'settings/ai-settings-page/ai-settings-page.component.html', control: 'Claude, test', standing: 'filled, disabled' },
-  { markup: 'auth/login/login.component.html', control: 'Sign in with Google', standing: 'not filled' },
-  { markup: 'data/data-management/data-management.component.html', control: 'the import dropzone', standing: 'not filled' },
+  { markup: 'src/app/features/about/feedback-dialog/feedback-dialog.component.html', control: 'Send', standing: 'filled, stays enabled' },
+  { markup: 'src/app/features/budgets/budget-form/budget-form.component.html', control: 'the submit', standing: 'filled, stays enabled' },
+  { markup: 'src/app/features/transactions/transaction-form/transaction-form.component.html', control: 'the submit', standing: 'filled, stays enabled' },
+  { markup: 'src/app/features/transactions/transaction-form/transaction-form.component.html', control: "a stored receipt's preview", standing: 'not filled' },
+  { markup: 'src/app/features/transactions/transaction-form/transaction-form.component.html', control: 'the locate button', standing: 'not filled' },
+  { markup: 'src/app/features/transactions/camera-capture/camera-capture.component.html', control: 'the process button', standing: 'filled, disabled' },
+  { markup: 'src/app/features/ai/import/import-wizard/import-wizard.component.html', control: 'Import', standing: 'filled, disabled' },
+  { markup: 'src/app/features/reports/export-dialog/export-dialog.component.html', control: 'Export', standing: 'filled, disabled' },
+  { markup: 'src/app/features/household/household-plans/household-goal-dialog/household-goal-dialog.component.html', control: 'Save', standing: 'filled, disabled' },
+  { markup: 'src/app/features/household/household-plans/household-budget-dialog/household-budget-dialog.component.html', control: 'Save', standing: 'filled, disabled' },
+  { markup: 'src/app/features/household/household-plans/household-contribution-dialog/household-contribution-dialog.component.html', control: 'Save', standing: 'filled, disabled' },
+  { markup: 'src/app/features/settings/ai-settings-page/ai-settings-page.component.html', control: 'OpenRouter, connect with a code', standing: 'filled, disabled' },
+  { markup: 'src/app/features/settings/ai-settings-page/ai-settings-page.component.html', control: 'OpenRouter, connect', standing: 'filled, disabled' },
+  { markup: 'src/app/features/settings/ai-settings-page/ai-settings-page.component.html', control: 'Gemini, test', standing: 'filled, disabled' },
+  { markup: 'src/app/features/settings/ai-settings-page/ai-settings-page.component.html', control: 'OpenAI, test', standing: 'filled, disabled' },
+  { markup: 'src/app/features/settings/ai-settings-page/ai-settings-page.component.html', control: 'Claude, test', standing: 'filled, disabled' },
+  { markup: 'src/app/features/auth/login/login.component.html', control: 'Sign in with Google', standing: 'not filled' },
+  { markup: 'src/app/features/data/data-management/data-management.component.html', control: 'the import dropzone', standing: 'not filled' },
+  { markup: 'src/app/shared/layout/stale-line/stale-line.component.ts', control: 'Refresh, or Reload', standing: 'not filled' },
 ];
 
 /**
