@@ -32,7 +32,9 @@ import {
   pressKey,
   provideNoMotion,
   ratio,
+  outranks,
   selectorsOf,
+  specificityOf,
   settleAnimations,
   styleRules,
   textLines,
@@ -2204,25 +2206,14 @@ describe('FileDropzoneComponent, through its own template', () => {
      * pseudo-class is refused rather than weighed.
      */
     function valueUnderPointer(node: Element, prop: string): string {
-      const weigh = (selector: string): number[] => {
-        if (selector.includes('(')) throw new Error(`${selector} holds a functional pseudo-class, which this count does not weigh`);
-        const ids = selector.match(/#[\w-]+/g) ?? [];
-        const classes = selector.match(/\.[\w-]+|\[[^\]]*\]|:[\w-]+/g) ?? [];
-        const types = selector.replace(/#[\w-]+|\.[\w-]+|\[[^\]]*\]|:[\w-]+/g, ' ').match(/[a-z][\w-]*/gi) ?? [];
-        return [ids.length, classes.length, types.length];
-      };
-      const outranks = (a: readonly number[], b: readonly number[]) => {
-        const at = a.findIndex((n, i) => n !== b[i]);
-        return at !== -1 && a[at] > b[at];
-      };
-      let best: { value: string; weight: number[] } | null = null;
+      let best: { value: string; weight: readonly number[] } | null = null;
       for (const { media, rule } of styleRules()) {
         if (media !== null && !matchMedia(media).matches) continue;
         const value = rule.style.getPropertyValue(prop).trim();
         if (!value) continue;
         for (const selector of selectorsOf(rule.selectorText)) {
           if (/::[\w-]+/.test(selector) || !node.matches(selector.replace(/:hover/g, ':is(*)'))) continue;
-          const weight = weigh(selector);
+          const weight = specificityOf(selector);
           if (!best || !outranks(best.weight, weight)) best = { value, weight };
         }
       }

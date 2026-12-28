@@ -35,34 +35,15 @@ import {
   expectOneRule,
   inPalette,
   keepThePageWhereFound,
+  outranks,
   pressKey,
   provideNoMotion,
   readIndicator,
   selectorsOf,
+  specificityOf,
   styleRules,
   tokenValue,
 } from './core/services/testing';
-
-/** A selector's specificity as [ids, classes, types]. */
-function specificityOf(selector: string): [number, number, number] {
-  if (selector.includes('(')) {
-    throw new Error(`focus-indicator: ${selector} holds a functional pseudo-class, which this count does not weigh`);
-  }
-  const pseudoElements = selector.match(/::[\w-]+/g) ?? [];
-  const rest = selector.replace(/::[\w-]+/g, '');
-  const ids = rest.match(/#[\w-]+/g) ?? [];
-  const classes = rest.match(/\.[\w-]+|\[[^\]]*\]|:[\w-]+/g) ?? [];
-  const types = rest.replace(/#[\w-]+|\.[\w-]+|\[[^\]]*\]|:[\w-]+/g, ' ').match(/[a-z][\w-]*/gi) ?? [];
-  return [ids.length, classes.length, types.length + pseudoElements.length];
-}
-
-/** Whether specificity `a` outranks `b`. */
-function outranks(a: readonly number[], b: readonly number[]): boolean {
-  for (let i = 0; i < 3; i++) {
-    if (a[i] !== b[i]) return a[i] > b[i];
-  }
-  return false;
-}
 
 /**
  * The rules of the document's sheets with `selector` in their list that

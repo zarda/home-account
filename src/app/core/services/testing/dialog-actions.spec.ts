@@ -12,7 +12,7 @@ import { actionRowLook, expectNotStacked, expectSharedRow, expectStacked, phoneS
 import { closeEveryDialog } from './menu-dialog';
 import { afterTwoFrames } from './frames';
 import { provideNoMotion } from './no-motion';
-import { styleRules } from './style-rules';
+import { outranks, specificityOf, styleRules } from './style-rules';
 
 @Component({
   imports: [MatButtonModule, MatDialogModule, MatIconModule],
@@ -76,21 +76,6 @@ class TwoRowsDialog {}
   template: `<mat-dialog-content><p>No row</p></mat-dialog-content>`,
 })
 class NoRowDialog {}
-
-/**
- * A selector's specificity as (ids, classes, elements), for the plain
- * selectors this spec compares: ids, classes, attribute selectors, `:root`,
- * element names and the descendant and sibling combinators.
- */
-function specificity(selector: string): [number, number, number] {
-  const ids = (selector.match(/#[\w-]+/g) ?? []).length;
-  const classes = (selector.match(/\.[\w-]+|\[[^\]]+\]|:root/g) ?? []).length;
-  const elements = (selector.replace(/\[[^\]]+\]/g, ' ').match(/(^|[\s+~>])[a-z][\w-]*/g) ?? []).length;
-  return [ids, classes, elements];
-}
-
-const outranks = (a: [number, number, number], b: [number, number, number]): boolean =>
-  a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] > b[2];
 
 describe('dialog-actions', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideNoMotion()] }));
@@ -178,7 +163,7 @@ describe('dialog-actions', () => {
       const shared = plain().filter(({ rule }) => rule.selectorText === 'mat-dialog-actions.mat-mdc-dialog-actions');
       expect(shared.length).withContext('the shared rule, one copy in the linked sheet').toBe(1);
       expect(shared[0].rule.style.cssText).toBe('padding: 16px 24px; gap: 8px; border-block-start: 1px solid var(--border-primary);');
-      expect(outranks(specificity('mat-dialog-actions.mat-mdc-dialog-actions'), specificity('.mat-mdc-dialog-actions'))).toBeTrue();
+      expect(outranks(specificityOf('mat-dialog-actions.mat-mdc-dialog-actions'), specificityOf('.mat-mdc-dialog-actions'))).toBeTrue();
     });
 
     it("removes Material's margin between neighbours by a selector that counts more than both of Material's margin rules, its [dir=rtl] one included", () => {
@@ -192,10 +177,10 @@ describe('dialog-actions', () => {
       const ltr = material.find(text => !text.includes('[dir'))!.split(',').map(part => part.trim()).find(part => part.includes('mat-mdc-button-base'))!;
       const rtl = material.find(text => text.includes('[dir'))!.split(',').map(part => part.trim()).find(part => part.includes('mat-mdc-button-base'))!;
       expect(rtl).toBe('[dir="rtl"] .mat-mdc-dialog-actions .mat-mdc-button-base + .mat-mdc-button-base');
-      expect(specificity(ours[0].rule.selectorText)).withContext('ours').toEqual([0, 4, 1]);
-      expect(specificity(ltr)).withContext("Material's").toEqual([0, 3, 0]);
-      expect(specificity(rtl)).withContext("Material's [dir=rtl]").toEqual([0, 4, 0]);
-      expect(outranks(specificity(ours[0].rule.selectorText), specificity(rtl))).toBeTrue();
+      expect(specificityOf(ours[0].rule.selectorText)).withContext('ours').toEqual([0, 4, 1]);
+      expect(specificityOf(ltr)).withContext("Material's").toEqual([0, 3, 0]);
+      expect(specificityOf(rtl)).withContext("Material's [dir=rtl]").toEqual([0, 4, 0]);
+      expect(outranks(specificityOf(ours[0].rule.selectorText), specificityOf(rtl))).toBeTrue();
     });
 
     it('holds the phone stack under 480px, the welcome left out by name', () => {
