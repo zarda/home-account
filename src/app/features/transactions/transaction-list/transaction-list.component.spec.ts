@@ -431,7 +431,7 @@ describe('TransactionListComponent', () => {
      * with room to scroll either way. The describe's own list is taken down first: the two would share
      * one window, and each answer queued for a fetch here could go to the other.
      */
-    beforeEach(() => {
+    function aListInAScrollingBox(): void {
       fixture.destroy();
       scroller = document.createElement('div');
       scroller.style.cssText = 'height: 300px; overflow-y: auto; position: relative;';
@@ -448,7 +448,9 @@ describe('TransactionListComponent', () => {
       list = inside.componentInstance as unknown as Paging;
       const first = scroller.querySelector<HTMLElement>('[data-tx-id]')!;
       scroller.scrollTop += first.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 40;
-    });
+    }
+
+    beforeEach(aListInAScrollingBox);
 
     afterEach(() => {
       inside.destroy();

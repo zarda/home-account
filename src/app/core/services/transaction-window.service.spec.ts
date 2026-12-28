@@ -693,7 +693,7 @@ describe('TransactionWindowService', () => {
       it(`is lowered by ${name} that fails while the first reset is still out, so the error is drawn and no spinner`, async () => {
         const seeded = seedTransactions(300);
         const { first, land } = firstResetHeld();
-        (mockFirestore.getPage as jasmine.Spy).and.callFake(((_path: string, _options: never) =>
+        (mockFirestore.getPage as jasmine.Spy).and.callFake((() =>
           Promise.reject(Object.assign(new Error('index'), { code: 'failed-precondition' }))) as never);
 
         await overtake(seeded[200]);
