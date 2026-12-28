@@ -81,7 +81,7 @@ describe('TransactionRowComponent', () => {
     expect(el.querySelector('.row-description')!.textContent).toContain('Weekly shop');
     expect(el.querySelector('.row-category')!.textContent).toContain('Groceries');
     const amount = el.querySelector('.amount')!;
-    expect(amount.textContent).toContain('-USD 42.00');
+    expect(amount.textContent).toContain('-\u2060USD 42.00');
     expect(amount.classList).toContain('expense');
   });
 
@@ -89,7 +89,7 @@ describe('TransactionRowComponent', () => {
     setTransaction({ type: 'income', amount: 100, currency: 'USD' });
 
     const amount = fixture.nativeElement.querySelector('.amount')!;
-    expect(amount.textContent).toContain('+USD 100.00');
+    expect(amount.textContent).toContain('+\u2060USD 100.00');
     expect(amount.classList).toContain('income');
   });
 
@@ -216,7 +216,7 @@ describe('TransactionRowComponent', () => {
     expect(button.getAttribute('aria-label')).toBe('transactions.rowLabel');
     expect(translate).toHaveBeenCalledWith('transactions.rowLabel', {
       description: 'Weekly shop',
-      amount: '-USD 42.00',
+      amount: '-\u2060USD 42.00',
       date: component.relativeDate(),
     });
   });
@@ -495,7 +495,7 @@ describe('TransactionRowComponent, read-only', () => {
     expect(head.getAttribute('aria-label')).withContext('its content is its reading').toBeNull();
     expect(head.getAttribute('aria-describedby')).toBeNull();
     expect(head.querySelector('.row-description')?.textContent).toContain('Weekly shop');
-    expect(head.querySelector('.row-amount .amount')?.textContent).toContain('-JPY 42.00');
+    expect(head.querySelector('.row-amount .amount')?.textContent).toContain('-\u2060JPY 42.00');
     expect(getComputedStyle(head).display).withContext('the head flex line kept').toBe('flex');
     expect(head.querySelector('.split-indicator')?.getAttribute('aria-label'))
       .withContext('the split badge still reads, as content now')

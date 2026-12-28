@@ -252,7 +252,7 @@ describe('overflow guard', () => {
 
     it('shows the amount in full rather than a shortened version of it', () => {
       const amount = el('.narrow', '.amount');
-      expect(amount.textContent?.trim()).toBe('-¥123,456,789');
+      expect(amount.textContent?.trim()).toBe('-\u2060¥123,456,789');
       expect(amount.getBoundingClientRect().width)
         .toBeLessThanOrEqual(el('.narrow', '.row-amount').getBoundingClientRect().width + 1);
     });

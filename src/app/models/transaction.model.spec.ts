@@ -1,3 +1,4 @@
+import { signedFigure } from '../core/utils/money-display.utils';
 import {
   firstReceiptSlot,
   receiptImageCount,
@@ -93,8 +94,14 @@ describe('firstReceiptSlot', () => {
 describe('signedAmountText', () => {
   const format = (amount: number, currency: string) => `${currency} ${amount.toFixed(2)}`;
 
-  it('signs an income with a plus and anything else with a minus, around the formatted amount', () => {
-    expect(signedAmountText({ type: 'income', amount: 5, currency: 'EUR' }, format)).toBe('+EUR 5.00');
-    expect(signedAmountText({ type: 'expense', amount: 7.5, currency: 'USD' }, format)).toBe('-USD 7.50');
+  it('signs an income with a plus and anything else with a minus, a WORD JOINER holding the sign to the formatted amount', () => {
+    expect(signedAmountText({ type: 'income', amount: 5, currency: 'EUR' }, format)).toBe('+\u2060EUR 5.00');
+    expect(signedAmountText({ type: 'expense', amount: 7.5, currency: 'USD' }, format)).toBe('-\u2060USD 7.50');
+  });
+
+  it('writes the joiner signedFigure writes, so a row and a total break alike: nowhere between sign and figure', () => {
+    const row = signedAmountText({ type: 'expense', amount: 7.5, currency: 'USD' }, format);
+
+    expect(row).toBe(signedFigure('-', 7.5, format(7.5, 'USD')));
   });
 });

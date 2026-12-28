@@ -2190,7 +2190,7 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       render(makeRow({ amount: 538, currency: 'JPY' }));
 
       expect(trigger('amount').getAttribute('aria-label'))
-        .toBe('import.editAmount:{"amount":"-JPY 538"}');
+        .toBe('import.editAmount:{"amount":"-\u2060JPY 538"}');
     });
 
     it('commits a typed amount and stops doubting the figure', () => {
@@ -2458,8 +2458,8 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
 
       const box = trigger('amount');
       expect(box.querySelector('.placeholder')).toBeNull();
-      expect(box.querySelector('.amount-text')?.textContent?.trim()).toBe('-USD 5.5');
-      expect(box.getAttribute('aria-label')).toBe('import.editAmount:{"amount":"-USD 5.5"}');
+      expect(box.querySelector('.amount-text')?.textContent?.trim()).toBe('-\u2060USD 5.5');
+      expect(box.getAttribute('aria-label')).toBe('import.editAmount:{"amount":"-\u2060USD 5.5"}');
     });
 
     it('keeps beside the amount field the sign its button showed, - on an expense row and + on an income row', () => {
@@ -2472,12 +2472,12 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
 
       for (const [id, sign, figure] of [['spent', '-', 'USD 5.5'], ['earned', '+', 'USD 3000']] as const) {
         const button = fixture.nativeElement.querySelector(`[data-row-id="${id}"] .amount-section .inline-edit`) as HTMLButtonElement;
-        expect(button.querySelector('.amount-text')?.textContent?.trim()).withContext(`the ${id} row's button`).toBe(`${sign}${figure}`);
+        expect(button.querySelector('.amount-text')?.textContent?.trim()).withContext(`the ${id} row's button`).toBe(`${sign}\u2060${figure}`);
         button.click();
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector(`[data-row-id="${id}"] .amount-sign`)?.textContent?.trim())
           .withContext(`the ${id} row's field, open, keeps the sign its button showed`)
-          .toBe(sign);
+          .toBe(`${sign}\u2060`);
       }
     });
 
@@ -2518,7 +2518,7 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
       fixture.detectChanges();
 
       expect(jpyEmitted[0][0].amount).toBe(179);
-      expect(trigger('amount').querySelector('.amount-text')?.textContent?.trim()).toBe('-JPY 179');
+      expect(trigger('amount').querySelector('.amount-text')?.textContent?.trim()).toBe('-\u2060JPY 179');
 
       render(makeRow({ amount: 179, currency: 'JPY' }));
       const unchangedEmitted = emissions();
@@ -3598,8 +3598,8 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
         ]);
 
         const shows = [
-          ['spent', '-USD 5.5', words('import.editAmount', { amount: '-USD 5.5' })],
-          ['earned', '+USD 3000', words('import.editAmount', { amount: '+USD 3000' })],
+          ['spent', '-\u2060USD 5.5', words('import.editAmount', { amount: '-\u2060USD 5.5' })],
+          ['earned', '+\u2060USD 3000', words('import.editAmount', { amount: '+\u2060USD 3000' })],
           ['unfilled', words('import.addAmount'), words('import.addAmount')],
         ] as const;
         for (const [id, shown, named] of shows) {

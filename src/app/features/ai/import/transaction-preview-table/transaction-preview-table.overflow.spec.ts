@@ -431,7 +431,7 @@ describe('overflow guard: the import review card', () => {
 
   it('shows the amount in full rather than a shortened version of it', () => {
     const amount = el('.amount-text');
-    expect(amount.textContent?.trim()).toBe('-¥1,234,567');
+    expect(amount.textContent?.trim()).toBe('-\u2060¥1,234,567');
     expect(withinWidthOf(clip, amount)).withContext('amount inside the clip').toBeTrue();
   });
 
@@ -443,7 +443,7 @@ describe('overflow guard: the import review card', () => {
       .withContext('room between the flag and the sign of the amount, or the flag reads as part of the number')
       .toBeGreaterThanOrEqual(4);
     expect(withinWidthOf(clip, flag)).withContext('flag inside the clip').toBeTrue();
-    expect(amount.textContent?.trim()).withContext('the amount is still shown in full').toBe('-¥1,234,567');
+    expect(amount.textContent?.trim()).withContext('the amount is still shown in full').toBe('-\u2060¥1,234,567');
   });
 
   it('keeps the currency chip and its fallen-back marker on the card', () => {

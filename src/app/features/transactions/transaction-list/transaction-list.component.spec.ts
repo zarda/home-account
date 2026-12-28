@@ -4429,7 +4429,7 @@ describe('TransactionListComponent select mode', () => {
       expect(accessibleName(menu!)).withContext('the row menu').toBe(t('common.moreActionsFor', { description: nameless }));
 
       enter();
-      const row = t('transactions.rowLabel', { description: nameless, amount: '-USD 5', date: 'rel' });
+      const row = t('transactions.rowLabel', { description: nameless, amount: '-\u2060USD 5', date: 'rel' });
       expect(accessibleName(boxOf('u'))).withContext('the checkbox').toBe(row);
       expect(accessibleName(rowOf('u').querySelector<HTMLElement>('.row-activate')!)).withContext('the row button').toBe(row);
     });
@@ -5065,7 +5065,7 @@ describe('TransactionListComponent select mode', () => {
 
       enter();
       expect(accessibleName(boxOf('u'))).withContext('the checkbox')
-        .toBe(t('transactions.rowLabel', { description: nameless, amount: '-USD 5', date: 'rel' }));
+        .toBe(t('transactions.rowLabel', { description: nameless, amount: '-\u2060USD 5', date: 'rel' }));
     });
 
     it("clips the select column header's words as every visually hidden label is, and keeps them its name", async () => {
