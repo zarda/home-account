@@ -287,7 +287,11 @@ reader's currency ([forecast.md](forecast.md)); Spending Analysis's are its
 days or months, headed *Date* or *Month* (`common.month`), with income,
 total expenses and, where the chart draws it, the savings rate. Each
 rebuilds from the same computed state the chart reads, so a horizon or a
-granularity change reaches both. The button's words wrap whole in a narrow
+granularity change reaches both. A point's tooltip prints the money figure
+its table cell prints, both through `CurrencyService.formatCurrency`, so a
+reader of the table and a reader of the chart are given one figure
+([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md)).
+The button's words wrap whole in a narrow
 card at Extra large, and the button grows with them.
 
 **Each series has a second cue.** Spending Analysis's income is a solid line

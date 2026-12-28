@@ -54,6 +54,14 @@ The words alone say whether it is open; the button carries no
 - **It follows the chart.** The rows are built from the same series and
   labels the chart reads (`tableRows` beside `chartData`), so a horizon
   change from 30 to 90 days, or a new period, rebuilds both.
+- **A tooltip prints the cell's figure.** A point's tooltip line is its
+  series' name and the amount through `CurrencyService.formatCurrency`,
+  the call the table's cell makes, so the two agree on the symbol, the
+  grouping and the currency's decimal places. A point with no finite value
+  prints no line, as its cell is empty. The axis keeps the short form, the
+  symbol and a grouped number
+  ([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md);
+  [locale-formatting.md](locale-formatting.md)).
 
 `forecast.component.spec.ts`, *its points as a table*, holds the disclosure
 under the chart and closed, the caption and the column heads, one row per

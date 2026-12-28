@@ -1371,10 +1371,12 @@ the two kinds of surface:
   on *Retry* when the second read fails. Under *on its Retry* each runs
   `holdsFocusOnItsHeading`, the file's one helper for a held *Retry*, which
   takes the mount, the held read, the hold and the landing and declares
-  five cases: focus on the heading while the retried read is out and on
+  four cases: focus on the heading while the retried read is out and on
   the landing after, back on *Retry* when it fails again, left where the
-  reader moved it, unmoved by a press made with focus elsewhere, and the
-  heading focused without a scroll. Goals, Recurring and the category
+  reader moved it, and unmoved by a press made with focus elsewhere; and
+  a fifth, the heading focused without a scroll, where the call passes
+  `withoutScroll: true`, as every surface but the dashboard's five does.
+  Goals, Recurring and the category
   manager are mounted for it in a host of the spec's own, under a page
   header or inside an expansion panel; Reports, its comparison, Forecast
   and the dashboard's five *Retry* buttons call the same helper
@@ -2356,6 +2358,21 @@ async function holdSlideHalfWay(): Promise<void> {
   the host's transition is 0.01ms, read as `1e-05s`, and Chrome starts it
   and ends it with a `transitionend`: a case there waits for the end the
   same way and does not assume the header rests at once.
+- **A resting pointer is answered for, not moved.** Karma moves no real
+  pointer, so nothing in a spec ever matches `:hover`. The header reads the
+  button a pointer rests on through one protected method,
+  `hoveredButton()`, apart from `restingPointer()`, which asks
+  `(hover: hover)` first. The cases under *and of the control a pointer
+  rests on, the header brought back by an upward scroll* spy
+  `hoveredButton` to name a button, or none, and stand in for
+  `window.matchMedia` on that one query; *reads the hovered button from the
+  page, which holds none under a test runner that moves no pointer* calls
+  the real method. `main-layout.component.spec.ts` pins the padding beside
+  them: *keeps the page's scroll padding at the header's height while the
+  phone header is away, since any upward scroll brings it back over a
+  landing* reads `.main-container`'s computed `scroll-padding-top` with
+  the header on screen and again with its `scrolled-away` class set
+  ([ADR 0303](ADR/0303-a-resting-pointer-gets-its-tooltip-a-wide-figure-keeps-its-button-and-the-scroll-padding-stays.md)).
 
 A pane that draws no frames holds every transition at its first frame, so
 none of this reads in a browser pane that is out of view

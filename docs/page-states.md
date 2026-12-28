@@ -737,6 +737,15 @@ names a household, ended memberships included, or whose index could not be
 read, and is then described by `settings.deleteAllHouseholdOnly`
 ([data.md](data.md#actions-with-nothing-to-act-on)).
 
+`/ai`'s **Sync Now** and **Clear Queue** are held the same way,
+`disabledInteractive` with a handler that returns first, and have no
+reason line of their own: while held, each names with `aria-describedby`
+the queue card's lines that are drawn, and **Sync Now** the page's offline
+line as well while the device is offline. A button that can be pressed
+carries no description
+([ADR 0301](ADR/0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md);
+[receipt-import.md](receipt-import.md)).
+
 ## How to add a page
 
 - [ ] **Loading.** Pass `app-loading-spinner` a message that names what is

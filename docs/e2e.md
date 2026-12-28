@@ -27163,9 +27163,9 @@ written, the eleven surfaces one after another, in the desktop browser pane
 against the auth, firestore and storage emulators, the app served on port
 4300 from this checkout with the working directory checked for the server
 and for the emulators, the bundle naming only `demo-home-account`, on both
-seeds with the audit seed's flag. The window was reported off screen
-(`on_screen: false`) and the frame probe gave 1 frame in 400 ms at the
-start, so nothing was read in view ([In a hidden pane](#in-a-hidden-pane)):
+seeds with the audit seed's flag. The window was reported off screen and
+the frame probe gave 1 frame in 400 ms at the start, so nothing was read in
+view ([In a hidden pane](#in-a-hidden-pane)):
 what is read is the DOM, where focus stands (`document.activeElement` and
 `:focus-visible`), and the outline as computed. One reading was made, and no
 application code changed after it. Every refused and held read is a
@@ -27194,10 +27194,11 @@ horizon change on Forecast; the household's switcher under a swap; and a
 retried read that another read replaces before it answers.
 
 **What stays in the specs, and why.** `failed-reads.spec.ts` holds, through
-`holdsFocusOnItsHeading`, five cases for each *Retry* over its real service:
-the heading while the read is out and the landing after it, a second
-failure, focus the reader moved, a press that held no focus, and the heading
-focused without a scroll; and Forecast's horizon change.
+`holdsFocusOnItsHeading`, five cases for each *Retry* of these surfaces,
+over its real service: the heading while the read is out and the landing
+after it, a second failure, focus the reader moved, a press that held no
+focus, and the heading focused without a scroll; and Forecast's horizon
+change.
 `household.component.spec.ts`, under *while a retry is out*, holds the
 household's own, with the switcher kept on a change of household;
 `transaction-list.component.spec.ts`, under *drawn in a page, under the
@@ -27215,10 +27216,9 @@ seed's rows, are the journey's.
 **Emulators**, as Alex in English on `/settings?panel=preferences` at 1024
 by 768; the refused saves are **diagnostic-grade**
 ([ADR 0300](ADR/0300-a-settings-control-shows-the-look-the-page-has.md),
-[accessibility.md](accessibility.md), [data.md](data.md),
-[i18n.md](i18n.md), #708). A pick of *Theme*, *Language* or *Reduce motion*
-whose save is refused stays on this device, and the next save that lands
-puts the account's look back
+[accessibility.md](accessibility.md), [i18n.md](i18n.md), #708). A pick of
+*Theme*, *Language* or *Reduce motion* whose save is refused stays on this
+device, and the next save that lands puts the account's look back
 ([journey 228](#228-a-failed-save-names-its-setting)). The page went back
 and the three controls went on showing the pick. Now each shows what the
 page shows. The stand-in is on `AuthService.writeUserFields`, the seam every

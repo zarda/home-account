@@ -4,7 +4,6 @@
 
 Reference documentation lives in
 [../accessibility.md](../accessibility.md),
-[../data.md](../data.md),
 [../i18n.md](../i18n.md) and
 [../testing.md](../testing.md).
 

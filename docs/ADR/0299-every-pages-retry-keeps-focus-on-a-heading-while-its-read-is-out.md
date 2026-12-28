@@ -209,9 +209,11 @@ household, whose wait is the same view.
   *hands focus from its heading back to Retry when the retried read fails
   again*; *leaves focus the reader moved off its heading while the retried
   read is out*; *moves no focus from a Retry pressed while the reader
-  holds focus elsewhere*; and *stands focus on its heading without
-  scrolling the page to it*, which reads the option the heading's
-  `focus()` was called with. It runs for the Budgets tab, the Recurring
+  holds focus elsewhere*; and, for a caller that passes
+  `withoutScroll: true`, *stands focus on its heading without scrolling
+  the page to it*, which reads the option the heading's `focus()` was
+  called with. Every surface of this record passes it; the dashboard's
+  five calls do not, and keep their four. It runs for the Budgets tab, the Recurring
   tab, the Goals tab, the category manager, the import history and the
   saved answers under *on its Retry*; for Reports under *on the period's
   Retry* and, in its comparison with last year, *on its own Retry*; and
@@ -295,8 +297,9 @@ household, whose wait is the same view.
 - A surface with a *Retry* and no heading of its own reads
   `pageHeadingOf` at the press, keeps what it answers, passes it as
   `from:` on the landing of that read and clears it there.
-- A spec for a new *Retry* gets the five cases from one call of
-  `holdsFocusOnItsHeading`.
+- A spec for a new *Retry* gets four cases from one call of
+  `holdsFocusOnItsHeading`, and the fifth, the hold without a scroll,
+  with `withoutScroll: true`.
 
 ## Known gaps
 
