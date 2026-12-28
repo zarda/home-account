@@ -315,6 +315,13 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    */
   private pendingOpenClearedFilters = false;
   /**
+   * The cleared set that landing handed the filters panel, as the page holds
+   * it (externalFilters): while the page still holds this very object, the
+   * panel is to take it and send an empty set, and anything else it sends
+   * first was on its way before the clear (see onFiltersChanged).
+   */
+  private pendingOpenClear: TransactionFilters | undefined;
+  /**
    * The ?tx= the page was built with, until the route's first answer has
    * carried it: that one is opened after the first window seed, and every
    * ?tx= after it is opened where the page stands (see ngOnInit).
@@ -535,9 +542,20 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    *
    * An arrival's id lands on the first set the panel sends, whatever it
    * holds. An id parked by a landing that cleared the filters lands only on
-   * a set with no filter in it, the cleared one. Any other set reaching the
-   * page first (a search committed meanwhile, an insight chip, filters handed
-   * over from another page) means the filters have been changed since: the id
+   * a set with no filter in it, the cleared one, and never on a set that
+   * holds a filter.
+   *
+   * Such a set can reach the page before the cleared one in two ways. The
+   * panel takes the cleared set at the next render, and one of its own
+   * timers can fire first: the search box and the amount boxes commit what
+   * was typed a quarter of a second after the last key, and send the old
+   * filters with it. That set is not the reader changing the filters since
+   * the clear, and the panel still takes the cleared set and sends it next,
+   * so the id stays parked for it (#678). It used to be let go there, which
+   * left the filters cleared and said and no row opened. The other way is a
+   * set handed to the panel in the cleared one's place, an insight chip or
+   * filters from another page: the page then no longer holds the cleared set
+   * it parked with (pendingOpenClear), no empty set will follow, and the id
    * is let go, so no form opens later under filters the reader chose.
    */
   onFiltersChanged(filters: TransactionFilters): void {
@@ -549,8 +567,10 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     const pending = this.pendingOpenTxId;
     if (!pending) return;
     const filtersCleared = this.pendingOpenClearedFilters;
+    if (filtersCleared && this.hasFilterSet() && this.externalFilters() === this.pendingOpenClear) return;
     this.pendingOpenTxId = null;
     this.pendingOpenClearedFilters = false;
+    this.pendingOpenClear = undefined;
     if (filtersCleared && this.hasFilterSet()) return;
     void reset
       .then(() => this.openLinkedTransaction(pending, filtersCleared))
@@ -808,6 +828,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     this.pendingOpenTxId = transaction.id;
     this.pendingOpenClearedFilters = true;
     this.applyExternalFilters({});
+    this.pendingOpenClear = this.externalFilters();
     const description = quotedTransactionName(transaction.description, t);
     this.sayForView(
       datesAlone

@@ -1351,11 +1351,11 @@ describe('TransactionsComponent', () => {
     }));
 
     for (const [label, between] of [
-      ['a search committed', { searchQuery: 'dinner' }],
-      ['a filter set that would show the row', { type: 'expense' }],
+      ['a search the panel committed on its timer', { ...hiding, searchQuery: 'dinner' }],
+      ['an amount the panel committed on its timer', { ...hiding, minAmount: 5 }],
       ['the filters that hid the row, sent again', hiding],
     ] as [string, TransactionFilters][]) {
-      it(`lets go of the landing when ${label} arrives before the cleared set, and opens nothing later`, fakeAsync(() => {
+      it(`keeps the landing when ${label} arrives before the panel has taken the cleared set, opens nothing under it, and lands on the cleared set (#678)`, fakeAsync(() => {
         resetShowsTheRowOnceUnfiltered();
         standingUnder(hiding);
         queryParams$.next({ tx: 'tx-7' });
@@ -1367,6 +1367,42 @@ describe('TransactionsComponent', () => {
 
         expect(windowSource.reset).toHaveBeenCalledOnceWith(between, 'desc');
         expect(transactionService.getTransactionOnce).withContext('under the set that is not the cleared one').not.toHaveBeenCalled();
+        expect(dialog.open).withContext('under the set that is not the cleared one').not.toHaveBeenCalled();
+
+        page.onFiltersChanged({});
+        tick();
+
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+
+        page.onFiltersChanged({ type: 'income' });
+        tick();
+        page.onFiltersChanged({});
+        tick();
+
+        expect(dialog.open).withContext('on any later set').toHaveBeenCalledTimes(1);
+        expect(page.externalFilters()).withContext('the one clear').toEqual({});
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+      }));
+    }
+
+    for (const [label, handed] of [
+      ['an insight chip', { searchQuery: 'dinner' }],
+      ['a filter set that would show the row', { type: 'expense' }],
+    ] as [string, TransactionFilters][]) {
+      it(`lets go of the landing when ${label} is handed to the panel in the place of the cleared set, and opens nothing later`, fakeAsync(() => {
+        resetShowsTheRowOnceUnfiltered();
+        standingUnder(hiding);
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+        transactionService.getTransactionOnce.calls.reset();
+
+        page.applyExternalFilters(handed);
+        page.onFiltersChanged(handed);
+        tick();
+
+        expect(windowSource.reset).toHaveBeenCalledOnceWith(handed, 'desc');
+        expect(transactionService.getTransactionOnce).withContext('under the set that is not the cleared one').not.toHaveBeenCalled();
 
         page.onFiltersChanged({});
         tick();
@@ -1376,7 +1412,6 @@ describe('TransactionsComponent', () => {
         expect(transactionService.getTransactionOnce).withContext('on any later set').not.toHaveBeenCalled();
         expect(windowSource.requestScrollTo).not.toHaveBeenCalled();
         expect(dialog.open).not.toHaveBeenCalled();
-        expect(page.externalFilters()).withContext('the one clear').toEqual({});
         expect(notifications.info).toHaveBeenCalledTimes(1);
       }));
     }
@@ -4072,6 +4107,58 @@ describe('TransactionsComponent, a link to its saved searches (real template and
       expect(windowMock.reset.calls.mostRecent().args[0]).toEqual({});
       expect(windowMock.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
     }));
+
+    for (const [label, type] of [
+      ['a search', (host: HTMLElement) => {
+        const box = host.querySelector<HTMLInputElement>('app-transaction-filters .search-input')!;
+        box.value = 'dinner';
+        box.dispatchEvent(new Event('input'));
+      }],
+      ['an amount', () => {
+        panel().filters.minAmount = 5;
+        panel().onAmountInput();
+      }],
+    ] as [string, (host: HTMLElement) => void][]) {
+      it(`still opens the row when ${label} typed just before View is committed by the panel's own timer before the panel has taken the cleared filters (#678)`, fakeAsync(() => {
+        const transactions = TestBed.inject(TransactionService) as unknown as { getTransactionOnce: jasmine.Spy };
+        const notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+        const dialog = TestBed.inject(MatDialog) as jasmine.SpyObj<MatDialog>;
+        transactions.getTransactionOnce.and.resolveTo(yearsAgo);
+        windowMock.reset.and.callFake((filters: TransactionFilters = {}) => {
+          windowMock.visibleWindow.set(Object.keys(filters).length ? [] : [yearsAgo]);
+          return Promise.resolve();
+        });
+        open({});
+        tick();
+        panel().expanded.set(true);
+        fixture.detectChanges();
+        tick();
+        fixture.detectChanges();
+        windowMock.reset.calls.reset();
+
+        type(fixture.nativeElement as HTMLElement);
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+        expect(fixture.componentInstance.externalFilters()).withContext('the cleared set, handed to the panel').toEqual({});
+        tick(250);
+
+        expect(windowMock.reset).withContext("the timer's set, sent before the cleared one").toHaveBeenCalledTimes(1);
+        expect(Object.keys(windowMock.reset.calls.mostRecent().args[0]).length).toBeGreaterThan(0);
+        expect(dialog.open).withContext("under the timer's set").not.toHaveBeenCalled();
+
+        fixture.detectChanges();
+        tick();
+        fixture.detectChanges();
+
+        expect(panel().filters).toEqual({});
+        expect(windowMock.reset.calls.mostRecent().args[0]).toEqual({});
+        expect(windowMock.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).toHaveBeenCalledOnceWith(TransactionFormComponent, jasmine.objectContaining({
+          data: { mode: 'edit', transaction: yearsAgo },
+        }));
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+      }));
+    }
 
     it('leaves the month the panel opens on alone for a row dated inside it that the window lacks', fakeAsync(() => {
       const transactions = TestBed.inject(TransactionService) as unknown as { getTransactionOnce: jasmine.Spy };
