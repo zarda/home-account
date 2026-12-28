@@ -15,24 +15,19 @@
  *
  * Runs only under the emulators: `npm run smoke`.
  */
-import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { provideHttpClient } from '@angular/common/http';
 import { Chart } from 'chart.js';
-import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
-import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
-import { getFirestore, connectFirestoreEmulator, collection, addDoc, Firestore, Timestamp } from '@angular/fire/firestore';
-import { getStorage, connectStorageEmulator, Storage } from '@angular/fire/storage';
-import { routes } from '../../app.routes';
-import { provideAppCharts } from '../../core/config/chart.config';
-import { provideAppDatepicker } from '../../core/config/datepicker.config';
-import { provideAppDialogs } from '../../core/config/dialog.config';
-import { AuthService } from '../../core/services/auth.service';
-import { MockAuthService, createMockUser, keepTheThemeWhereFound, provideNoMotion } from '../../core/services/testing';
+import { collection, addDoc, Timestamp } from '@angular/fire/firestore';
+import {
+  bringEmulatorPageOnline,
+  keepRatesCached,
+  keepTheThemeWhereFound,
+  leaveEmulatorPage,
+  waitOnPage,
+  type EmulatorPage
+} from '../../core/services/testing';
 import { silenceFirebaseWarnings } from '../../core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from '../../core/services/testing/provider-keys';
-import { DEFAULT_USER_PREFERENCES } from '../../models';
 
 silenceFirebaseWarnings();
 stripProviderKeys();
@@ -40,21 +35,15 @@ stripProviderKeys();
 describe("a chart's tooltip against its table, for a yen account (emulator smoke test)", () => {
   keepTheThemeWhereFound();
 
-  const RATES_CACHE_KEY = 'home-account.exchangeRates';
+  keepRatesCached();
+
   const DAY_MS = 24 * 60 * 60 * 1000;
 
-  let caseApp: FirebaseApp | undefined;
+  let casePage: EmulatorPage | undefined;
   let harness: RouterTestingHarness | undefined;
 
-  async function waitFor(label: string, predicate: () => boolean, timeoutMs = 15000): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-      harness?.detectChanges();
-      if (predicate()) return;
-      if (Date.now() > deadline) throw new Error(`Timed out waiting for: ${label}`);
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-  }
+  const waitFor = (label: string, predicate: () => boolean): Promise<void> =>
+    waitOnPage(label, predicate, () => harness?.detectChanges());
 
   /** One point of a drawn chart: the tooltip's lines for it, and what the table prints for it. */
   interface PointRead {
@@ -113,31 +102,12 @@ describe("a chart's tooltip against its table, for a yen account (emulator smoke
     return points;
   }
 
-  beforeAll(() => {
-    localStorage.setItem(
-      RATES_CACHE_KEY,
-      JSON.stringify({ rates: { USD: 1, EUR: 0.9, JPY: 150 }, lastUpdatedMs: Date.now() })
-    );
-  });
-
-  afterAll(() => {
-    localStorage.removeItem(RATES_CACHE_KEY);
-  });
-
   afterEach(async () => {
-    const app = caseApp;
-    const page = harness;
-    caseApp = undefined;
+    const page = casePage;
+    const routed = harness;
+    casePage = undefined;
     harness = undefined;
-    try {
-      if (page) {
-        page.fixture.destroy();
-        await new Promise(resolve => setTimeout(resolve, 300));
-      }
-    } finally {
-      if (app) await deleteApp(app).catch(() => undefined);
-      await new Promise(resolve => setTimeout(resolve));
-    }
+    await leaveEmulatorPage(page, routed);
   }, 20000);
 
   /**
@@ -146,18 +116,9 @@ describe("a chart's tooltip against its table, for a yen account (emulator smoke
    * routes up for it.
    */
   async function yenAccountOnReports(): Promise<RouterTestingHarness> {
-    const app = initializeApp(
-      { apiKey: 'fake-api-key', projectId: 'demo-home-account', storageBucket: 'demo-home-account.appspot.com' },
-      `chart-figures-smoke-${Date.now()}`
-    );
-    caseApp = app;
-    const auth = getAuth(app);
-    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-    const firestore = getFirestore(app);
-    connectFirestoreEmulator(firestore, '127.0.0.1', 8080);
-    const storage = getStorage(app);
-    connectStorageEmulator(storage, '127.0.0.1', 9199);
-    const uid = (await signInAnonymously(auth)).user.uid;
+    const page = await bringEmulatorPageOnline('chart-figures-smoke', [], { baseCurrency: 'JPY' });
+    casePage = page;
+    const { firestore, uid } = page;
 
     const stamp = Timestamp.now();
     for (const [type, categoryId, amount] of [['expense', 'food', 4584], ['expense', 'transport', 1260], ['income', 'salary', 251200]] as const) {
@@ -191,26 +152,6 @@ describe("a chart's tooltip against its table, for a yen account (emulator smoke
       isActive: true,
       createdAt: stamp,
       updatedAt: stamp
-    });
-
-    const mockAuth = new MockAuthService();
-    mockAuth.setMockUser(createMockUser(uid, {
-      preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true, baseCurrency: 'JPY' }
-    }));
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter(routes),
-        provideNoMotion(),
-        provideHttpClient(),
-        provideAppDatepicker(),
-        provideAppCharts(),
-        provideAppDialogs(),
-        { provide: Firestore, useValue: firestore },
-        { provide: Auth, useValue: auth },
-        { provide: Storage, useValue: storage },
-        { provide: AuthService, useValue: mockAuth }
-      ],
-      teardown: { destroyAfterEach: false }
     });
 
     harness = await RouterTestingHarness.create();

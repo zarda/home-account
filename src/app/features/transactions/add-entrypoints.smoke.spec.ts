@@ -38,7 +38,8 @@ import {
   runAxe,
   summarizeViolations,
   withScheme,
-  provideNoMotion
+  provideNoMotion,
+  waitOnPage
 } from '../../core/services/testing';
 import { BottomNavComponent } from '../../shared/layout/bottom-nav/bottom-nav.component';
 import { DeviceService } from '../../core/services/device.service';
@@ -76,17 +77,7 @@ describe('Add entry points (emulator smoke test)', () => {
     return Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-menu-panel button[mat-menu-item]'));
   }
 
-  async function waitFor(label: string, predicate: () => boolean, flush?: () => void, timeoutMs = 15000): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-      flush?.();
-      if (predicate()) return;
-      if (Date.now() > deadline) {
-        throw new Error(`Timed out waiting for: ${label}`);
-      }
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-  }
+  const waitFor = waitOnPage;
 
   beforeAll(async () => {
     app = initializeApp(
