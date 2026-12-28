@@ -581,6 +581,35 @@ describe('ForecastComponent, through its own template', () => {
         expect(component.horizon()).withContext('the horizon its Retry will read').toBe(30);
       });
 
+      it('brings the table back open, with its rows, when the chart left for the failed state and a Retry drew it again', () => {
+        fixture.detectChanges();
+        streams[0].next([occurrenceFor({ amount: 100 })]);
+        fixture.detectChanges();
+        const tableToggle = () => el().querySelector<HTMLButtonElement>('app-chart-data-table button');
+        const bodyRows = () => el().querySelectorAll('app-chart-data-table table tbody tr').length;
+        tableToggle()!.click();
+        fixture.detectChanges();
+        const rows = bodyRows();
+        expect(rows).withContext('rows, opened by the reader').toBeGreaterThan(0);
+
+        horizonButtons()[1].click();
+        fixture.detectChanges();
+        stop(streams[1], false);
+        stop(streams[2], true);
+
+        expect(el().querySelector('app-load-failed')).withContext('the failed state').not.toBeNull();
+        expect(tableToggle()).withContext('the table, gone with its chart').toBeNull();
+
+        el().querySelector<HTMLElement>('.load-failed-landing')?.click();
+        fixture.detectChanges();
+        streams[3].next([occurrenceFor({ amount: 100 })]);
+        fixture.detectChanges();
+
+        expect(component.horizon()).toBe(30);
+        expect(tableToggle()!.textContent?.trim()).withContext('the words of the toggle that came back').toBe('common.hideTable');
+        expect(bodyRows()).withContext('rows, with no second press').toBe(rows);
+      });
+
       it('lets go of the reopened read when another horizon is pressed while it is out', () => {
         refuseTheChange();
 
