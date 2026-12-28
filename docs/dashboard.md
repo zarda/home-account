@@ -448,6 +448,7 @@ failed again
 | After | While the read is out | First choice, once it lands | Then |
 |---|---|---|---|
 | the period's *Retry* | the page's `h1.page-title` | a control among the totals, should they hold one | the chosen period in the selector, its picker button |
+| the comparison's, under the totals | the page's `h1.page-title` | a control among the totals, should they hold one | the chosen period in the selector, its picker button |
 | Recent Transactions' | the card's `h2` | the first row | the empty state's button |
 | Upcoming Bills' | the card's `h2` | the first row, unless a waiting bill link is about to take focus to its own row | the empty state's button |
 | Budget Progress's | the card's `h2` | *Manage* | with no budget, the card gone: the next card's menu in page order, else *Customize* |
@@ -457,24 +458,29 @@ Each heading carries `tabindex="-1"`, so it takes focus from code and is no
 tab stop. Both moves go through `focusWhenRendered` with `onlyIfDropped`,
 so a press made where the reader held focus elsewhere moves none, and the second is made
 with `held:` the hold the first one made (`holdFocusWhenRendered`).
-`RETRY_HEADINGS` names the page's four, `holdFocusOn`
+`RETRY_HEADINGS` names a heading for each of the page's five retried
+reads, four headings in all, since the comparison's read stands on the
+page's `h1` as the period's does. `holdFocusOn`
 arms the first move before the read opens, since a service can answer as it
 is subscribed to, and `handFocusOnFrom` makes the second; the insights card
 does the same for its note in `retryLeftOutReads()`. Focus the reader puts
 anywhere else meanwhile stays there, another card's heading included. Focus
-the reader puts on that same heading stays too, for all five: the hold lets
+the reader puts on that same heading stays too, for all six holds, which
+share five headings: the hold lets
 go the first time focus leaves its heading, so a reader who comes back is
-not moved on. The period's landing, the selector's chosen button at the top
-of the page, is focused where it stands while the *Retry* the reader
+not moved on. The period's landing and the comparison's, the selector's
+chosen button at the top of the page, is focused where it stands while the *Retry* the reader
 pressed is still in view, and the page stays with them
 ([ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
 
-The period's heading takes that focus without a scroll (`preventScroll`).
+The period's heading takes that focus without a scroll (`preventScroll`),
+for the period's *Retry* and for the comparison's alike.
 On a phone with the weekly recap drawn the page's heading stands a screen
 or more above the failed state, and a scroll to it would take the spinner
 out of view while the read is out. A card's heading is right above its
 card and is scrolled to as any focus is. The landing after the period's
-read, the chosen period at the top of the page, is scrolled to as before.
+read or the comparison's, the chosen period at the top of the page, is
+scrolled to as before once the *Retry* pressed is out of view.
 
 **On a client that shut down** every new live read ends at once with
 `failed-precondition` (`FirestoreService.clientGone`), which `readFailed`
