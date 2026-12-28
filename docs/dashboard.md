@@ -417,7 +417,7 @@ failed again
 
 Each heading carries `tabindex="-1"`, so it takes focus from code and is no
 tab stop. Both moves go through `focusWhenRendered` with `onlyIfDropped`,
-so a press that held no focus on *Retry* moves none, and the second is made
+so a press made where the reader held focus elsewhere moves none, and the second is made
 with `held:` the hold the first one made (`holdFocusWhenRendered`).
 `RETRY_HEADINGS` names the page's four, `holdFocusOn`
 arms the first move before the read opens, since a service can answer as it

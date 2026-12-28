@@ -3331,9 +3331,11 @@ out:** the card's own, or the page's for the period, each with
 `tabindex="-1"`, so a slow read leaves the reader a place in the page. When
 the read lands, focus goes on from there. Focus the reader has put anywhere
 else stays, and so does focus they put on that same heading: the hold
-(`holdFocusWhenRendered`) lets go the first time focus leaves the heading,
-and never stood where the press held no focus, so only focus *Retry* left
-there is moved on. This holds for all five headings, the four cards' and
+(`holdFocusWhenRendered`) lets go the first time focus leaves the heading
+or a pointer is pressed on it, and never stood where the reader held focus
+elsewhere at the press, so only focus *Retry* left there is moved on. A
+screen reader's cursor taken to the heading moves no focus and cannot be
+seen, so that reader is moved on with the rest. This holds for all five headings, the four cards' and
 the page's. The page's takes focus without a scroll, since on a phone it
 can stand a screen above the figures that are being read again; a card's
 heading is right above its card
@@ -3343,7 +3345,10 @@ heading is right above its card
 **A landing out of view leaves the page with the reader.** Where the
 landing after a retried read stands outside what is in view, the scroll
 container less its `scroll-padding-top`, and the control *Retry* was
-pressed from is still in view, focus goes there with `preventScroll`. The
+pressed from is still in view, focus goes there with `preventScroll`. Once
+that control has left the page, what is asked about is the spot it stood
+on, its box at the press moved by the scroll since, and not the page left
+around it, which meets the viewport wherever the reader has gone. The
 dashboard's period selector, the Monthly tab's label and Reports' *Show as
 table* were such landings, each a screen from its *Retry*. A reader who has
 scrolled away from the press, and any landing in view, get the browser's

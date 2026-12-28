@@ -560,7 +560,7 @@ another, and focus goes to the first heading of the view that came in. After
 connection is out, and then goes to whatever replaced the notice: the page
 keeps its hold with the swap that press armed, so only that swap's landing
 moves focus on from the heading, and only focus the hold put there: a reader
-who went to the heading themselves, or came back to it, stays. A retry that
+who went to the heading by a key or a pointer, or came back to it, stays. A retry that
 ends on the notice that the household is not loaded on this device lands on
 the notice, a region named by its title with `tabindex="-1"`, and the swap
 goes on waiting for the household's own view, which takes focus when the

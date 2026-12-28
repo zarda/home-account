@@ -306,8 +306,8 @@ things the landing asks as its render settles
 
 | The hold | Answers | So the landing |
 |---|---|---|
-| `standing()` | the heading, while the focus on it is the hold's own: null where the hold never landed, once focus has left the heading, and once released | moves focus on from the heading only while the hold put it there. A reader who went to the heading themselves, or left it and came back, stays |
-| `pressInView()` | whether the control *Retry* was pressed from, or what is left around it up to the host, is still in view | focuses a landing that is out of view with `preventScroll` while the press is in view, and as any other, with the browser's scroll, once the reader has scrolled away from the press or the landing is in view |
+| `standing()` | the heading, while the focus on it is the hold's own: null where the hold never landed, once focus has left the heading, and once released | moves focus on from the heading only while the hold put it there. A reader who went to the heading by a key or a pointer, pressed a pointer on it where the hold had put focus, or left it and came back, stays. A screen reader's cursor taken to it moves no focus and fires nothing, so it is not seen |
+| `pressInView()` | whether the control *Retry* was pressed from, or, once it has left the page, the spot it stood on: its box at the press, moved by what everything around it has scrolled since the press's render, is still in view. What is left standing around a control that has gone can be the page's own container, some of which is in view wherever the reader is, so it is not what is asked about | focuses a landing that is out of view with `preventScroll` while the press is in view, and as any other, with the browser's scroll, once the reader has scrolled away from the press or the landing is in view |
 | `release()` | nothing | ends the hold as it runs, whether or not focus moved |
 
 *In view* is `inView(element)`: the element's box meets the window and
@@ -422,8 +422,12 @@ Every row moves focus only when the press held it, and makes the second
 move with `held:` the hold, or `onlyIfDropped` would leave it there.
 Focus the reader puts elsewhere meanwhile stays. So does focus the reader
 puts on that same heading: the hold lets go the first time focus leaves the
-heading, and it never stood where the press held no focus, so a reader who
-went to the heading themselves or came back to it is not moved on. The
+heading or a pointer is pressed on it, and it never stood where the reader
+held focus elsewhere at the press, so a reader who went to the heading by a
+key or a pointer, or came back to it, is not moved on. A press that left
+focus on the document, as a tap does in a browser that focuses no tapped
+button, is one the hold does stand for. A screen reader's cursor taken to
+the heading cannot be seen and is moved on with the hold's own focus. The
 category manager's panel header, a tab stop, is held the same way as the
 headings that are none.
 

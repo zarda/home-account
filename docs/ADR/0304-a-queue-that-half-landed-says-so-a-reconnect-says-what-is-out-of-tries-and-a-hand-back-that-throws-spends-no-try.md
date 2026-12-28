@@ -278,9 +278,11 @@ only its own account's entry.
   A row the reader deleted after it landed is still counted, and an entry
   queued by an earlier build, or one whose rows landed before this count
   was stored, reads as none until a try reaches the ledger again.
-- **A sync's notice can run to five sentences.** Receipts sent, receipts
-  out of tries, receipts out of tries with rows in, and a sync that broke
-  off are said together, each extra sentence adding its 2 s.
+- **A sync's notice can run to six sentences.** One for the receipts
+  read, two for those that could not be imported (the count, and *Scan*
+  them again), two for those partly imported (the count, and *Check* them),
+  and one for a sync that broke off are said together, each extra sentence
+  adding its 2 s.
 - **The count is of rows, not of what is missing.** The notice does not
   say how many rows the receipt had, or which of them are in.
 - **The page's *Sync Now* does not ask whether the account changed while

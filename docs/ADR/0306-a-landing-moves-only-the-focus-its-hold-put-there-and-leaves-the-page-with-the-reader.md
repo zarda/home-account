@@ -112,10 +112,13 @@ hold every surface made by hand, and answers a `FocusHold`:
 | `release()` | ends the hold and its watch |
 
 `standing()` is null until the hold's render has moved focus, and stays
-null where it moved none: the press held focus elsewhere, or none. A press
-made with focus already on the heading stands at once. From then the hold
+null where it moved none: where the reader held focus elsewhere at the
+press. A press that left focus on the document, as a tap does in a browser
+that focuses no tapped button, is one the hold stands for, and a press made
+with focus already on the heading stands at once. From then the hold
 watches the heading for `focusout`, and lets go the first time focus really
-leaves it; a window that loses focus leaves the heading the active element
+leaves it, and for `pointerdown`, since a click on a heading that already
+holds focus moves none and fires no `focusout`; a window that loses focus leaves the heading the active element
 and ends nothing, and neither does focus leaving something inside the
 heading. It is released by the next hold on the surface, by the landing,
 and when the component goes.
@@ -137,9 +140,18 @@ panel header, the one hold that is a tab stop, is held as the others are.
 ### A landing out of view is focused where it stands
 
 The hold records the control that held focus at the press. `pressInView()`
-asks, as the landing runs, whether that control is in view, or, once it has
-left the page, the nearest element around it that is still there, up to the
-host. A press that held no focus under the host is placed on the host.
+asks, as the landing runs, whether that control is in view. Once it has
+left the page, as a *Retry* has by then, the question is about the spot it
+stood on: its box as the press found it, moved by however far each element
+around it has scrolled since, and clipped as the nearest element still
+standing clips its content. The nearest element still standing is not asked
+about itself. On the dashboard it is the page's container and on Reports the
+page's too, and some of a page is in view wherever its reader has scrolled
+to, which would call every such press in view. The scroll is counted from
+the press's own render and not from the press: a page that is shorter while
+its read is out pulls its container up as the *Retry* leaves, and that is
+the page moving under a reader who is still looking at the same part of the
+screen. A press that held no focus under the host is placed on the host.
 
 `inView(element)` is true where the element's box meets the window and
 every ancestor that clips it, each less its `scroll-padding-top`. That is
@@ -195,7 +207,10 @@ the key that followed the link, and often still down.
 
 `focus-when-rendered.spec.ts` holds the hold, the landing that ends it, a
 landing out of view and in view, `inView` and `holdsFocus`, in a host of
-its own that scrolls under a band of scroll padding.
+its own that scrolls under a band of scroll padding. A second host draws
+its *Retry* as a direct child of a page-sized container, as the dashboard
+does, and holds both arms there: the spot in view, and the spot two screens
+behind a reader whose page still meets the port.
 
 `failed-reads.spec.ts` runs its shared helper on every surface. Beside what
 0299 listed it now holds: focus the reader held elsewhere at the press and
@@ -271,6 +286,14 @@ scroll container, takes focus there with the page not taken down to it.
 - **Forecast and the dashboard owe no landing.** A horizon change on
   Forecast, and a period change on the dashboard, that replace a retried
   read leave focus on the heading, as 0299 listed. Only Reports keeps one.
+- **A screen reader's cursor on the heading cannot be seen.** A reader who
+  takes a screen reader's own cursor to the heading the hold focused moves
+  no focus and presses no pointer, so nothing tells the hold they chose it,
+  and the landing moves them on as it moves the hold's own focus.
+- **Layout between the press's render and the landing counts as scroll.**
+  The spot a *Retry* stood on is moved by scroll alone. Content that grows
+  or shrinks above it without a scroll is not followed, and a scroll the
+  browser makes itself to keep its anchor is read as the reader's.
 - **The place of the press is the control that held focus.** A *Retry*
   pressed by a pointer that focused nothing is placed on the host, which is
   in view whenever any of the surface is.
