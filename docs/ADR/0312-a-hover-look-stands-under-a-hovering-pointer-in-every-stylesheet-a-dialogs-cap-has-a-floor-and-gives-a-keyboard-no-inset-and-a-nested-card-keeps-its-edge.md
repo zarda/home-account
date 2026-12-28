@@ -350,8 +350,8 @@ strike them:
 
 ## Consequences
 
-- On a touch screen no row, link, chip or button keeps a hovered look
-  after a tap, and a tapped tab keeps no tint. With a mouse every look is
+- On a touch screen no row, link, chip or button keeps a hover look the
+  app writes after a tap, and a tapped tab keeps no tint. With a mouse every look is
   as it was.
 - A stylesheet that adds a bare `:hover` rule fails CI's static job.
 - Under a keyboard on a phone with a home indicator a tall dialog is 34pt
@@ -374,7 +374,8 @@ strike them:
   None was reported on a device.
 - **A box panned at its whole height loses the bottom inset from the
   cap.** The service writes the height for a pan with no keyboard, and a
-  tall dialog may then reach 34pt lower.
+  tall dialog may then be 34pt taller, its bottom about 17pt lower since
+  the box is centred.
 - **The floor was read in a unit page alone,** in boxes of 60, 80, 150 and
   180px. No device shows a box that short with a keyboard up unless the
   window is split or the phone is on its side.

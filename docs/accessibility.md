@@ -3940,7 +3940,8 @@ move. Where one lingered after a tap it is taken off under
 `@media (hover: none)`: by its token where Material reads one (the upload
 area's two icon buttons and the drawer's rows set theirs to 0), and for a
 tab, whose layer is a fixed opacity that reads no token, by one rule in
-`src/styles.scss`, one class heavier than Material's, that leaves the
+`src/styles.scss`, two classes heavier than Material's (five to its
+three), that leaves the
 layer of a tab the keyboard or a script focused:
 
 ```scss
@@ -5849,7 +5850,8 @@ did not describe
 - **A dialog in a box panned at its whole height loses the bottom inset
   from its cap.** The service writes the visible height for a pan with no
   keyboard too, and the cap then takes no bottom inset off, so a tall
-  dialog may reach 34pt lower, over the home indicator's strip
+  dialog may be 34pt taller and, centred as it is, its bottom about 17pt
+  lower, towards the home indicator's strip
   ([ADR 0312](ADR/0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)).
 - **The destructive colour is held by a spec, not a gate.** `contrast:check`
   cannot read Material's tokens, so an error role that fell under 4.5:1
