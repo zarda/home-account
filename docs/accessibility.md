@@ -302,8 +302,11 @@ keeps its rows. The rows are built only while the table is open: the
 component hands the table one empty list while it is closed. A point's
 tooltip prints the money figure its table cell prints, both through
 `CurrencyService.formatCurrency`, so a reader of the table and a reader of
-the chart are given one figure; Monthly Comparison's bars print *Monthly
-Details*' figure the same way
+the chart are given one figure; Monthly Comparison's bars of this year
+print *Monthly Details*' figure the same way, and its bars of last year,
+which the table gives only as a percent of change, go through the same
+format. A table left open is open again when its chart leaves for a failed
+state and a *Retry* draws it, since the chart's component keeps the state
 ([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md);
 [ADR 0311](ADR/0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
 The button's words wrap whole in a narrow

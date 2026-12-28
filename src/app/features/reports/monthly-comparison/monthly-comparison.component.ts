@@ -187,10 +187,13 @@ export class MonthlyComparisonComponent {
           bodyFont: { family: palette.fontFamily },
           callbacks: {
             /**
-             * A bar reads as its month's cell in Monthly Details does,
-             * through `CurrencyService.formatCurrency`, so the two never
-             * disagree on the grouping or a currency's decimal places: the
-             * yen has none, the Kuwaiti dinar three.
+             * A bar of this year reads as its month's cell in Monthly
+             * Details does, through `CurrencyService.formatCurrency`, so the
+             * two never disagree on the grouping or a currency's decimal
+             * places: the yen has none, the Kuwaiti dinar three. A bar of
+             * last year has no cell to match, since the table gives last
+             * year only as a percent of change; it goes through the same
+             * format.
              */
             label: (context) => {
               const value = context.parsed.y ?? 0;

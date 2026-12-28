@@ -63,9 +63,10 @@ the axes keep their short ticks.
   a bar whose row reads *¥251,200*. 0302 moved Forecast's and Spending
   Analysis's tooltips to the table's call and looked at no other chart.
 - **Rows nobody reads.** Forecast and Spending Analysis bound
-  `[rows]="tableRows()"`, so each change detection computed the rows, up
-  to 200 for Forecast with two figures formatted in each, for a table that
-  is closed until its button is pressed.
+  `[rows]="tableRows()"`, so each change of the chart's data, its currency
+  or the language computed the rows, up to 200 for Forecast with two
+  figures formatted in each, for a table that is closed until its button
+  is pressed.
 - **The hatch.** `diagonalHatch` drew a 6px or 12px tile on a canvas of as
   many pixels. Chart.js scales its context by the window's ratio, so on a
   screen of ratio 2 the tile was stretched to twice its size, soft. The
@@ -93,8 +94,10 @@ the axes keep their short ticks.
 
 The label callback returns the series' name and
 `CurrencyService.formatCurrency(value, currency)`, the call the table's
-cells make. The axis keeps its short tick, the symbol and a grouped number,
-as 0302 kept the other two charts'.
+cells make. Only this year's bars have a cell to match: *Monthly Details*
+gives last year only as a percent of change, so last year's bars go
+through the same format with no cell beside them. The axis keeps its short
+tick, the symbol and a grouped number, as 0302 kept the other two charts'.
 
 With it, every chart's tooltip has been read. The dashboard's donut prints
 a share through `formatShare`, the call its legend rows make, and needs no
@@ -244,8 +247,13 @@ one pixel wider than that and in one eight narrower.
   words and figures needs 600px in Verdana and 537px in Arial, not the
   500px 0244 wrote, so at 500px it is a scroll region by design. The case
   reads it there, and at the width its face needs.
-- **`perf:` for the rows.** No reader sees a difference; the commit is not
-  a `fix:`.
+- **`perf:` for the rows.** The commit is not a `fix:`, and a reader sees
+  one difference. The open state moved from the table to its chart's
+  component (`tableOpen`), which outlives the table, so a table left open
+  comes back open, with its rows, when its chart leaves and returns: on
+  Forecast, after a refused horizon change whose reopened read failed and
+  a *Retry*. It used to come back closed. The behaviour is kept, and a case
+  in `forecast.component.spec.ts` holds it.
 
 ## Known gaps
 

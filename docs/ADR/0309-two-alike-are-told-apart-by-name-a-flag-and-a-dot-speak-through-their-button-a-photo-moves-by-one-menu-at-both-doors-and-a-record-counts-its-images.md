@@ -217,7 +217,9 @@ any language after it. The lines up to the fence that closes it are kept as
 written in one `<pre class="markdown-code"><code>`, escaped, so a `## `
 there is no heading in the card's outline and a tag there builds no
 element. A fence nothing closes runs to the end. A fence written on a
-bullet's own line, after its `- `, opens one too. A run of backticks with
+list item's own line opens one too, after any marker CommonMark has (`-`,
+`*`, `+`, or a number and a `.` or `)`) and whatever white space follows
+it. A run of backticks with
 another backtick later on its line opens none, as CommonMark has it: a line
 that starts with inline code in triple backticks is prose, and the lines
 after it are not code. Both cards wrap the block inside their own width.
@@ -345,9 +347,11 @@ whose longest line went grows back.
   so does a review handed over by a build before this one and confirmed
   after it.
 - **A batch that mixes photos with another kind of file is named by its
-  first file alone,** with no count. An upload of two or more images and
-  nothing else keeps its count as the camera's does, and so does a failed
-  scan of several photos (`ReceiptAttemptService`).
+  first file alone,** with no count on its own record. The record of its
+  photos' failed scan is made from the photos alone and does count them
+  (`ReceiptAttemptService`). An upload of two or more images and nothing
+  else keeps its count as the camera's does, and so does a failed scan of
+  several photos.
 - **Inline code is not read.** A `#` between single backticks was never a
   heading, since it does not start its line; `**` between them is still
   bold.

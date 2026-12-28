@@ -9046,7 +9046,8 @@ size ceiling a file meets on its way in. Each is read where it is painted.
      options.scales.y.ticks.callback(1234567)];
    ```
 
-   **Pass:** `['X: $1,234.50', '$1,234,567']`, both through `formatNumber`.
+   **Pass:** `['X: $1,234.50', '$1,234,567']`, the tooltip through
+   `CurrencyService.formatCurrency` and the tick through `formatNumber`.
    The tooltip shows exactly two decimals, where it once showed a third
    when the amount had one, and the tick shows none. The Monthly Comparison
    tab's chart builds the same pair.
