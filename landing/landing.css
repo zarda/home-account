@@ -76,6 +76,7 @@ h1 {
   font-size: 1.75rem;
   line-height: 1.25;
   font-weight: 700;
+  text-wrap: balance;
 }
 
 h2 {
@@ -257,6 +258,25 @@ section {
   background: var(--frame);
 }
 
+.use {
+  display: flex;
+  flex-direction: column;
+}
+
+.use .words {
+  order: 1;
+}
+
+.use .shot {
+  order: 2;
+}
+
+.hero .shot {
+  aspect-ratio: 780 / 1380;
+  object-fit: cover;
+  object-position: top;
+}
+
 .limits ul {
   margin-block: 16px 24px;
   padding-inline-start: 1.2em;
@@ -333,12 +353,17 @@ section {
     grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
   }
 
+  .use .words,
+  .use .shot {
+    order: 0;
+  }
+
   .use.stacked {
     display: block;
   }
 
   .use.stacked .shot {
-    max-inline-size: 520px;
+    max-inline-size: 390px;
     margin-inline: 0;
   }
 

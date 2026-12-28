@@ -14,7 +14,7 @@
   "receipt.alt": "A receipt after it was read: the shop, date, amount and category on a card, each of them editable.",
   "search.title": "Ask it a question",
   "search.body": "Type “how much did I spend on groceries last month”. The question is turned into a filter, and every number in the answer is added up on your device from your own records.",
-  "search.alt": "A question typed into the search box and the total it answered with, above the entries it counted.",
+  "search.alt": "A question that was asked and its answer: the total, how many entries were counted and the dates they fall in.",
   "budgets.title": "See where the month went",
   "budgets.body": "Set a limit for a category and watch it fill. Rent and subscriptions are entered once and come back on their day. A purchase in another currency keeps the rate of the day you paid.",
   "budgets.alt": "Two budgets, each with a bar showing how much of its limit is spent.",

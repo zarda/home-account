@@ -121,6 +121,7 @@ export function render(template, copy, language, assets, config) {
   const computed = name => {
     if (name === '@lang') return language.tag;
     if (name === '@canonical') return addressOf(language);
+    if (name === '@path') return pathOf(language);
     if (name === '@alternates') return alternateLinks();
     if (name === '@languages') return languageLinks(language);
     if (name === '@img') return `${BASE}img/${language.code}`;
@@ -264,6 +265,7 @@ function selfTest() {
 
   check('the page language is the tag, not the file code', render('[[@lang]]', {}, tc, assets, off), 'zh-Hant');
   check('English sits at the base', render('[[@canonical]]', {}, en, assets, off), `${ORIGIN}/welcome/`);
+  check('a link to the page itself stays on the host that served it', render('[[@path]]', {}, ja, assets, off), '/welcome/ja/');
   check('Japanese has its folder', render('[[@canonical]]', {}, ja, assets, off), `${ORIGIN}/welcome/ja/`);
   check('Chinese has its folder', render('[[@canonical]]', {}, tc, assets, off), `${ORIGIN}/welcome/zh-hant/`);
 
