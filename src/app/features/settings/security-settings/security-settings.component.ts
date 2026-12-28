@@ -191,6 +191,10 @@ export class SecuritySettingsComponent {
    * began, so the binding writes nothing. Only the newest flip puts it back:
    * an older one refused while a newer save is out leaves the switch to that
    * save (ADR 0305). Remove PIN's save counts as a flip of this switch.
+   *
+   * Only the newest flip opens the PIN form too. On a device with no PIN, a
+   * flip on whose save lands after the switch was turned off again would
+   * otherwise ask for a PIN for a lock the reader has just declined.
    */
   async onEnabledChange(event: MatSlideToggleChange): Promise<void> {
     const enabled = event.checked;
@@ -204,7 +208,7 @@ export class SecuritySettingsComponent {
       }
       return;
     }
-    if (enabled && !this.hasCredential()) {
+    if (enabled && newest() && !this.hasCredential()) {
       this.openPinForm();
     }
   }

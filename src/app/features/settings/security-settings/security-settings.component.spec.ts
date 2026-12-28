@@ -758,6 +758,49 @@ describe('SecuritySettingsComponent', () => {
         expect(notifications.error.calls.count()).withContext('error notices').toBe(1);
       });
 
+      it('opens no PIN form on a device with no PIN when the save of turning the lock on lands after it was turned off again', async () => {
+        isEnabled.set(false);
+        method.set('none');
+        recreate();
+        const saves = holdEachSave();
+
+        lockButton().click();
+        fixture.detectChanges();
+        lockButton().click();
+        fixture.detectChanges();
+        expect(saves.length).withContext('saves out').toBe(2);
+
+        isEnabled.set(true);
+        saves[0].land();
+        await settle();
+
+        expect(component.isSettingPin()).withContext('the PIN form, for a lock the switch no longer asks for').toBeFalse();
+        expect(pinForm()).withContext('no PIN form').toBeNull();
+        expect(lock().checked).withContext('the switch, on the newer flip').toBeFalse();
+
+        isEnabled.set(false);
+        saves[1].land();
+        await settle();
+
+        expect(pinForm()).withContext('no PIN form once the newer save has landed').toBeNull();
+        expect(lock().checked).toBeFalse();
+      });
+
+      it('opens the PIN form when the newest flip turned the lock on and its save lands', async () => {
+        isEnabled.set(false);
+        method.set('none');
+        recreate();
+        const saves = holdEachSave();
+
+        lockButton().click();
+        fixture.detectChanges();
+        isEnabled.set(true);
+        saves[0].land();
+        await settle();
+
+        expect(component.isSettingPin()).toBeTrue();
+      });
+
       const ORDERS = [
         ['while the second is still out, which then lands', 'refused-then-landed', 1],
         ['late, after the second has landed', 'landed-then-refused', 1],
