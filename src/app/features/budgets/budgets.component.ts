@@ -48,6 +48,7 @@ import {
   FocusHold,
   focusWhenRendered,
   holdFocusWhenRendered,
+  holdsFocus,
 } from '../../shared/utils/focus-when-rendered';
 import { dialogSize } from '../../core/config/dialog.config';
 
@@ -207,7 +208,7 @@ export class BudgetsComponent implements OnInit, OnDestroy {
     const strip = this.tabStrip();
     if (strip) {
       const group = this.tabStripElement()?.nativeElement ?? null;
-      const leavesBody = index !== strip.selectedIndex && !this.focusIsOnATab() && this.focusIsIn(group);
+      const leavesBody = index !== strip.selectedIndex && !this.focusIsOnATab() && holdsFocus(group);
       strip.selectedIndex = index;
       if (this.focusIsOnATab()) strip.focusTab(index);
       if (leavesBody) {
@@ -224,12 +225,6 @@ export class BudgetsComponent implements OnInit, OnDestroy {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
-  }
-
-  /** Whether focus is on `region` or inside it. */
-  private focusIsIn(region: Element | null): boolean {
-    const active = this.document.activeElement;
-    return !!region && !!active && region.contains(active);
   }
 
   /** Whether focus is on a tab of this page's strip, not on a tab of any other strip. */
