@@ -982,7 +982,7 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
     SPEC_TIMEOUT
   );
 
-  describe('a delete its page did not live to settle', () => {
+  describe('a delete finished at a later start', () => {
     /**
      * A port Chrome refuses to open (10080 is on its restricted list), so a Firestore pointed at it
      * reaches no server, whatever else runs on the machine.
@@ -1267,326 +1267,330 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
       await new Promise(resolve => setTimeout(resolve));
     }, 20000);
 
-    it(
-      'makes, at the next start, a delete a killed page kept',
-      async () => {
-        const { firestore, uid } = await bringOnline('kept-delete-killed-page');
-        accounts.add(uid);
-        const groceries = await addCategory(firestore, uid, 'Groceries', 'expense', 0);
-        const [rowId] = await seedRows(firestore, uid, [
-          { type: 'expense', categoryId: groceries, minutesAgo: 1, description: 'Corner Bakery' }
-        ]);
-        const now = Timestamp.now();
-        await setDoc(doc(firestore, `users/${uid}`), {
-          email: 'test@example.com',
-          displayName: 'Test User',
-          createdAt: now,
-          lastLoginAt: now,
-          preferences: { baseCurrency: 'USD', language: 'en' }
-        });
-        const householdId = await TestBed.inject(HouseholdService).create('Home');
-        await TestBed.inject(LedgerShareService).share([rowId], householdId);
-        const rowPath = `users/${uid}/transactions/${rowId}`;
-        const copyPath = ledgerCopyPath(householdId, uid, rowId);
-        await waitFor("the row's household copy", async () => (await getDocumentAsOwner(copyPath)) !== null);
-        const row = await TestBed.inject(FirestoreService).getDocument<Transaction>(rowPath);
-        if (!row) throw new Error('The seeded row did not read back');
-        const kept = [{ id: rowId, slots: [], type: 'expense', categoryId: groceries }];
+    describe('one its page did not live to settle', () => {
+      it(
+        'makes, at the next start, a delete a killed page kept',
+        async () => {
+          const { firestore, uid } = await bringOnline('kept-delete-killed-page');
+          accounts.add(uid);
+          const groceries = await addCategory(firestore, uid, 'Groceries', 'expense', 0);
+          const [rowId] = await seedRows(firestore, uid, [
+            { type: 'expense', categoryId: groceries, minutesAgo: 1, description: 'Corner Bakery' }
+          ]);
+          const now = Timestamp.now();
+          await setDoc(doc(firestore, `users/${uid}`), {
+            email: 'test@example.com',
+            displayName: 'Test User',
+            createdAt: now,
+            lastLoginAt: now,
+            preferences: { baseCurrency: 'USD', language: 'en' }
+          });
+          const householdId = await TestBed.inject(HouseholdService).create('Home');
+          await TestBed.inject(LedgerShareService).share([rowId], householdId);
+          const rowPath = `users/${uid}/transactions/${rowId}`;
+          const copyPath = ledgerCopyPath(householdId, uid, rowId);
+          await waitFor("the row's household copy", async () => (await getDocumentAsOwner(copyPath)) !== null);
+          const row = await TestBed.inject(FirestoreService).getDocument<Transaction>(rowPath);
+          if (!row) throw new Error('The seeded row did not read back');
+          const kept = [{ id: rowId, slots: [], type: 'expense', categoryId: groceries }];
 
-        const notices = new Notices();
-        const page = createEnvironmentInjector(
-          [PendingDeleteService, { provide: NotificationService, useValue: notices }],
-          TestBed.inject(EnvironmentInjector)
-        );
-        injectors.add(page);
-        void page.get(PendingDeleteService).defer(row);
-        notices.undo[0].hold(true);
-        const lock = pendingDeleteLockName(uid, rowId);
-        expect(keptOnDevice(uid)).withContext("the delete, kept under its account's key once confirmed").toEqual(kept);
-        await waitFor("the row's lock, held by the page that confirmed its delete", () => lockHeld(lock));
+          const notices = new Notices();
+          const page = createEnvironmentInjector(
+            [PendingDeleteService, { provide: NotificationService, useValue: notices }],
+            TestBed.inject(EnvironmentInjector)
+          );
+          injectors.add(page);
+          void page.get(PendingDeleteService).defer(row);
+          notices.undo[0].hold(true);
+          const lock = pendingDeleteLockName(uid, rowId);
+          expect(keptOnDevice(uid)).withContext("the delete, kept under its account's key once confirmed").toEqual(kept);
+          await waitFor("the row's lock, held by the page that confirmed its delete", () => lockHeld(lock));
 
-        await kill(page, caseApp!, lock);
-        expect(keptOnDevice(uid)).withContext('the kept delete, still on the device once its page is gone').toEqual(kept);
-        expect(await getDocumentAsOwner(rowPath)).withContext('the row, which its page did not live to delete').not.toBeNull();
-        expect(await getDocumentAsOwner(copyPath)).withContext('its household copy, still stored').not.toBeNull();
+          await kill(page, caseApp!, lock);
+          expect(keptOnDevice(uid)).withContext('the kept delete, still on the device once its page is gone').toEqual(kept);
+          expect(await getDocumentAsOwner(rowPath)).withContext('the row, which its page did not live to delete').not.toBeNull();
+          expect(await getDocumentAsOwner(copyPath)).withContext('its household copy, still stored').not.toBeNull();
 
-        const next = startOn(await connect(`kept-delete-next-start-${Date.now()}`, uid), uid);
-        armPendingDeleteResume(pendingDeleteResumeHooks(next), next);
-        TestBed.tick();
-        await waitFor(
-          "the kept delete, finished by the start's own arming once the browser is idle",
-          () => keptOnDevice(uid) === null,
-          () => JSON.stringify(keptOnDevice(uid)),
-          15000
-        );
+          const next = startOn(await connect(`kept-delete-next-start-${Date.now()}`, uid), uid);
+          armPendingDeleteResume(pendingDeleteResumeHooks(next), next);
+          TestBed.tick();
+          await waitFor(
+            "the kept delete, finished by the start's own arming once the browser is idle",
+            () => keptOnDevice(uid) === null,
+            () => JSON.stringify(keptOnDevice(uid)),
+            15000
+          );
 
-        expect(await getDocumentAsOwner(rowPath)).withContext('the row, once the next start has finished its delete').toBeNull();
-        expect(await getDocumentAsOwner(copyPath)).withContext('its household copy, gone in the same commit').toBeNull();
-        expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once made').toBeNull();
-      },
-      SPEC_TIMEOUT
-    );
+          expect(await getDocumentAsOwner(rowPath)).withContext('the row, once the next start has finished its delete').toBeNull();
+          expect(await getDocumentAsOwner(copyPath)).withContext('its household copy, gone in the same commit').toBeNull();
+          expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once made').toBeNull();
+        },
+        SPEC_TIMEOUT
+      );
 
-    it(
-      'sweeps the receipts and recalculates the budget of a kept delete whose commit landed',
-      async () => {
-        TestBed.configureTestingModule({ teardown: { destroyAfterEach: false } });
-        const stamp = Date.now();
-        const uid = `kept-landed-${stamp}`;
-        const client = await connect(`kept-landed-${stamp}`, uid);
-        const seeder = injectorOver(client, [{ provide: AuthService, useValue: signedInAs(uid) }]);
-        const { rowId, categoryId, budgetPath } = await seedBudgetedRow(seeder, client, uid, 2);
-        const rowPath = `users/${uid}/transactions/${rowId}`;
-        expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, counting both rows').toBe(16.5);
-        const row = await seeder.get(FirestoreService).getDocument<Transaction>(rowPath);
-        if (!row) throw new Error('The seeded row did not read back');
+      it(
+        'sweeps the receipts and recalculates the budget of a kept delete whose commit landed',
+        async () => {
+          TestBed.configureTestingModule({ teardown: { destroyAfterEach: false } });
+          const stamp = Date.now();
+          const uid = `kept-landed-${stamp}`;
+          const client = await connect(`kept-landed-${stamp}`, uid);
+          const seeder = injectorOver(client, [{ provide: AuthService, useValue: signedInAs(uid) }]);
+          const { rowId, categoryId, budgetPath } = await seedBudgetedRow(seeder, client, uid, 2);
+          const rowPath = `users/${uid}/transactions/${rowId}`;
+          expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, counting both rows').toBe(16.5);
+          const row = await seeder.get(FirestoreService).getDocument<Transaction>(rowPath);
+          if (!row) throw new Error('The seeded row did not read back');
 
-        const page = injectorOver(client, [
-          { provide: AuthService, useValue: signedInAs(uid) },
-          { provide: StorageService, useValue: { deleteReceiptSlots: () => new Promise<void>(() => undefined) } }
-        ]);
-        const deletes = page.get(PendingDeleteService);
-        void deletes.defer(row);
-        const kept = [{ id: rowId, slots: [0, 1], type: 'expense', categoryId }];
-        expect(keptOnDevice(uid)).withContext('the delete, kept with the slots that hold its receipts').toEqual(kept);
-        void deletes.flush();
-        await waitFor(
-          "the row, deleted on the server by its page's own flush, whose chain stops at the receipt sweep",
-          async () => (await getDocumentAsOwner(rowPath)) === null
-        );
-        const uploaded = seeder.get(StorageService);
-        expect(await receiptObject(uploaded, uid, rowId, 0)).withContext('its first receipt, which its page did not live to sweep').toBe('stored');
-        expect(await receiptObject(uploaded, uid, rowId, 1)).withContext('its second receipt').toBe('stored');
-        injectors.delete(seeder);
-        seeder.destroy();
+          const page = injectorOver(client, [
+            { provide: AuthService, useValue: signedInAs(uid) },
+            { provide: StorageService, useValue: { deleteReceiptSlots: () => new Promise<void>(() => undefined) } }
+          ]);
+          const deletes = page.get(PendingDeleteService);
+          void deletes.defer(row);
+          const kept = [{ id: rowId, slots: [0, 1], type: 'expense', categoryId }];
+          expect(keptOnDevice(uid)).withContext('the delete, kept with the slots that hold its receipts').toEqual(kept);
+          void deletes.flush();
+          await waitFor(
+            "the row, deleted on the server by its page's own flush, whose chain stops at the receipt sweep",
+            async () => (await getDocumentAsOwner(rowPath)) === null
+          );
+          const uploaded = seeder.get(StorageService);
+          expect(await receiptObject(uploaded, uid, rowId, 0)).withContext('its first receipt, which its page did not live to sweep').toBe('stored');
+          expect(await receiptObject(uploaded, uid, rowId, 1)).withContext('its second receipt').toBe('stored');
+          injectors.delete(seeder);
+          seeder.destroy();
 
-        await kill(page, client.app, pendingDeleteLockName(uid, rowId));
-        expect(keptOnDevice(uid)).withContext('the kept delete, still on the device once its page is gone').toEqual(kept);
-        expect(await storedNumber(budgetPath, 'spent'))
-          .withContext('the budget, still counting the row its commit took')
-          .toBe(16.5);
+          await kill(page, client.app, pendingDeleteLockName(uid, rowId));
+          expect(keptOnDevice(uid)).withContext('the kept delete, still on the device once its page is gone').toEqual(kept);
+          expect(await storedNumber(budgetPath, 'spent'))
+            .withContext('the budget, still counting the row its commit took')
+            .toBe(16.5);
 
-        const next = startOn(await connect(`kept-landed-next-${stamp}`, uid), uid);
-        const quota = next.get(ReceiptQuotaService);
-        await quota.refreshCount();
-        expect(quota.imageCount()).withContext('the receipt count the next start holds before the finish').toBe(0);
-        await next.get(PendingDeleteResume).finishKeptDeletes(uid);
+          const next = startOn(await connect(`kept-landed-next-${stamp}`, uid), uid);
+          const quota = next.get(ReceiptQuotaService);
+          await quota.refreshCount();
+          expect(quota.imageCount()).withContext('the receipt count the next start holds before the finish').toBe(0);
+          await next.get(PendingDeleteResume).finishKeptDeletes(uid);
 
-        const receipts = next.get(StorageService);
-        expect(await receiptObject(receipts, uid, rowId, 0)).withContext('its first receipt, swept').toBe('storage/object-not-found');
-        expect(await receiptObject(receipts, uid, rowId, 1)).withContext('its second receipt, swept').toBe('storage/object-not-found');
-        expect(quota.imageCount()).withContext('the cached receipt count, dropped').toBeNull();
-        expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, recalculated from the row left').toBe(4);
-        expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once finished').toBeNull();
-      },
-      SPEC_TIMEOUT
-    );
+          const receipts = next.get(StorageService);
+          expect(await receiptObject(receipts, uid, rowId, 0)).withContext('its first receipt, swept').toBe('storage/object-not-found');
+          expect(await receiptObject(receipts, uid, rowId, 1)).withContext('its second receipt, swept').toBe('storage/object-not-found');
+          expect(quota.imageCount()).withContext('the cached receipt count, dropped').toBeNull();
+          expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, recalculated from the row left').toBe(4);
+          expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once finished').toBeNull();
+        },
+        SPEC_TIMEOUT
+      );
 
-    it(
-      'finishes at the next sign-in a delete queued offline at sign-out',
-      async () => {
-        TestBed.configureTestingModule({ teardown: { destroyAfterEach: false } });
-        const stamp = Date.now();
-        const uid = `kept-offline-${stamp}`;
-        const name = `kept-offline-${stamp}`;
-        const online = await connect(name, uid, 'disk');
-        const seeder = injectorOver(online, [{ provide: AuthService, useValue: signedInAs(uid) }]);
-        const { rowId, categoryId, budgetPath } = await seedBudgetedRow(seeder, online, uid, 1);
-        const rowPath = `users/${uid}/transactions/${rowId}`;
-        expect(await seeder.get(FirestoreService).getDocument<Transaction>(rowPath))
-          .withContext('the row, read online so the disk cache holds it')
-          .not.toBeNull();
-        injectors.delete(seeder);
-        seeder.destroy();
-        apps.delete(online.app);
-        await deleteApp(online.app);
+      it(
+        'finishes at the next sign-in a delete queued offline at sign-out',
+        async () => {
+          TestBed.configureTestingModule({ teardown: { destroyAfterEach: false } });
+          const stamp = Date.now();
+          const uid = `kept-offline-${stamp}`;
+          const name = `kept-offline-${stamp}`;
+          const online = await connect(name, uid, 'disk');
+          const seeder = injectorOver(online, [{ provide: AuthService, useValue: signedInAs(uid) }]);
+          const { rowId, categoryId, budgetPath } = await seedBudgetedRow(seeder, online, uid, 1);
+          const rowPath = `users/${uid}/transactions/${rowId}`;
+          expect(await seeder.get(FirestoreService).getDocument<Transaction>(rowPath))
+            .withContext('the row, read online so the disk cache holds it')
+            .not.toBeNull();
+          injectors.delete(seeder);
+          seeder.destroy();
+          apps.delete(online.app);
+          await deleteApp(online.app);
 
-        await expectAsync(fetch(`http://127.0.0.1:${UNREACHABLE_PORT}/`, { mode: 'no-cors' }))
-          .withContext('the port the offline client is pointed at, which the browser will not open')
-          .toBeRejected();
-        const offline = await connect(name, uid, 'offline');
-        const account = signedInAs(uid);
-        const page = injectorOver(offline, [{ provide: AuthService, useValue: account }]);
-        const row = await page.get(FirestoreService).getDocument<Transaction>(rowPath);
-        if (!row) throw new Error('The row did not read back from the disk cache with no connection');
-        const deletes = page.get(PendingDeleteService);
-        const outcome = deletes.defer(row);
-        await deletes.flushBeforeSignOut();
-        expect((await getDocFromCache(doc(offline.firestore, rowPath))).exists())
-          .withContext('the row on the device, its delete queued there')
-          .toBeFalse();
-        expect(await Promise.race([outcome, Promise.resolve('still running')]))
-          .withContext('the delete, still waiting on the server when the sign-out goes ahead')
-          .toBe('still running');
-        await signOut(offline.auth);
-        await account.signOut();
+          await expectAsync(fetch(`http://127.0.0.1:${UNREACHABLE_PORT}/`, { mode: 'no-cors' }))
+            .withContext('the port the offline client is pointed at, which the browser will not open')
+            .toBeRejected();
+          const offline = await connect(name, uid, 'offline');
+          const account = signedInAs(uid);
+          const page = injectorOver(offline, [{ provide: AuthService, useValue: account }]);
+          const row = await page.get(FirestoreService).getDocument<Transaction>(rowPath);
+          if (!row) throw new Error('The row did not read back from the disk cache with no connection');
+          const deletes = page.get(PendingDeleteService);
+          const outcome = deletes.defer(row);
+          await deletes.flushBeforeSignOut();
+          expect((await getDocFromCache(doc(offline.firestore, rowPath))).exists())
+            .withContext('the row on the device, its delete queued there')
+            .toBeFalse();
+          expect(await Promise.race([outcome, Promise.resolve('still running')]))
+            .withContext('the delete, still waiting on the server when the sign-out goes ahead')
+            .toBe('still running');
+          await signOut(offline.auth);
+          await account.signOut();
 
-        await kill(page, offline.app, pendingDeleteLockName(uid, rowId));
-        expect(keptOnDevice(uid))
-          .withContext('the kept delete, still on the device once its page is gone')
-          .toEqual([{ id: rowId, slots: [0], type: 'expense', categoryId }]);
-        expect(await getDocumentAsOwner(rowPath)).withContext('the row on the server, its delete never sent').not.toBeNull();
-        expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, still counting the row').toBe(16.5);
+          await kill(page, offline.app, pendingDeleteLockName(uid, rowId));
+          expect(keptOnDevice(uid))
+            .withContext('the kept delete, still on the device once its page is gone')
+            .toEqual([{ id: rowId, slots: [0], type: 'expense', categoryId }]);
+          expect(await getDocumentAsOwner(rowPath)).withContext('the row on the server, its delete never sent').not.toBeNull();
+          expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, still counting the row').toBe(16.5);
 
-        const next = startOn(await connect(name, uid, 'disk'), uid);
-        await next.get(PendingDeleteResume).finishKeptDeletes(uid);
-        await waitFor(
-          'the delete queued at sign-out, sent once the account signed in again',
-          async () => (await getDocumentAsOwner(rowPath)) === null
-        );
-        expect(await receiptObject(next.get(StorageService), uid, rowId, 0))
-          .withContext('its receipt, swept')
-          .toBe('storage/object-not-found');
-        expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, recalculated from the row left').toBe(4);
-        expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once finished').toBeNull();
-      },
-      SPEC_TIMEOUT
-    );
+          const next = startOn(await connect(name, uid, 'disk'), uid);
+          await next.get(PendingDeleteResume).finishKeptDeletes(uid);
+          await waitFor(
+            'the delete queued at sign-out, sent once the account signed in again',
+            async () => (await getDocumentAsOwner(rowPath)) === null
+          );
+          expect(await receiptObject(next.get(StorageService), uid, rowId, 0))
+            .withContext('its receipt, swept')
+            .toBe('storage/object-not-found');
+          expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, recalculated from the row left').toBe(4);
+          expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once finished').toBeNull();
+        },
+        SPEC_TIMEOUT
+      );
 
-    it(
-      'keeps a waiting delete through a sign-out the page did not start, sends nothing, and makes it at the next sign-in',
-      async () => {
-        TestBed.configureTestingModule({ teardown: { destroyAfterEach: false } });
-        const stamp = Date.now();
-        const uid = `kept-foreign-${stamp}`;
-        const client = await connect(`kept-foreign-${stamp}`, uid);
-        const reload = jasmine.createSpy('reload');
-        const notices = new Notices();
-        const page = injectorOver(
-          client,
-          [
-            AuthService,
-            { provide: ThemeService, useValue: { init: () => undefined } },
-            { provide: AccessibilityService, useValue: { init: () => undefined } },
-            { provide: SecurityLogService, useValue: { record: async () => undefined } },
-            { provide: PwaService, useValue: { isOnline: signal(false) } },
-            { provide: PAGE_RELOAD, useValue: reload }
-          ],
-          notices
-        );
-        const account = page.get(AuthService);
-        await waitFor("the page's account, its profile loaded", () => account.userId() === uid);
-        const groceries = await addCategory(client.firestore, uid, 'Groceries', 'expense', 0);
-        const [rowId] = await seedRows(client.firestore, uid, [
-          { type: 'expense', categoryId: groceries, minutesAgo: 1, description: 'Corner Bakery' }
-        ]);
-        const rowPath = `users/${uid}/transactions/${rowId}`;
-        const row = await page.get(FirestoreService).getDocument<Transaction>(rowPath);
-        if (!row) throw new Error('The seeded row did not read back');
-        const deletes = page.get(PendingDeleteService);
-        const outcome = deletes.defer(row);
-        const lock = pendingDeleteLockName(uid, rowId);
-        await waitFor("the row's lock, held by the page that confirmed its delete", () => lockHeld(lock));
+      it(
+        'keeps a waiting delete through a sign-out the page did not start, sends nothing, and makes it at the next sign-in',
+        async () => {
+          TestBed.configureTestingModule({ teardown: { destroyAfterEach: false } });
+          const stamp = Date.now();
+          const uid = `kept-foreign-${stamp}`;
+          const client = await connect(`kept-foreign-${stamp}`, uid);
+          const reload = jasmine.createSpy('reload');
+          const notices = new Notices();
+          const page = injectorOver(
+            client,
+            [
+              AuthService,
+              { provide: ThemeService, useValue: { init: () => undefined } },
+              { provide: AccessibilityService, useValue: { init: () => undefined } },
+              { provide: SecurityLogService, useValue: { record: async () => undefined } },
+              { provide: PwaService, useValue: { isOnline: signal(false) } },
+              { provide: PAGE_RELOAD, useValue: reload }
+            ],
+            notices
+          );
+          const account = page.get(AuthService);
+          await waitFor("the page's account, its profile loaded", () => account.userId() === uid);
+          const groceries = await addCategory(client.firestore, uid, 'Groceries', 'expense', 0);
+          const [rowId] = await seedRows(client.firestore, uid, [
+            { type: 'expense', categoryId: groceries, minutesAgo: 1, description: 'Corner Bakery' }
+          ]);
+          const rowPath = `users/${uid}/transactions/${rowId}`;
+          const row = await page.get(FirestoreService).getDocument<Transaction>(rowPath);
+          if (!row) throw new Error('The seeded row did not read back');
+          const deletes = page.get(PendingDeleteService);
+          const outcome = deletes.defer(row);
+          const lock = pendingDeleteLockName(uid, rowId);
+          await waitFor("the row's lock, held by the page that confirmed its delete", () => lockHeld(lock));
 
-        await signOut(client.auth);
-        expect(reload).withContext('the reload a page asks for on a sign-out it did not start').toHaveBeenCalledTimes(1);
-        expect(account.userId()).withContext("the page's account, left as it was until the reload").toBe(uid);
-        expect(account.stillSignedInAs(uid)).withContext("the SDK's session, gone from that account").toBeFalse();
+          await signOut(client.auth);
+          expect(reload).withContext('the reload a page asks for on a sign-out it did not start').toHaveBeenCalledTimes(1);
+          expect(account.userId()).withContext("the page's account, left as it was until the reload").toBe(uid);
+          expect(account.stillSignedInAs(uid)).withContext("the SDK's session, gone from that account").toBeFalse();
 
-        await deletes.flush();
-        expect(await outcome).withContext("the waiting delete, ended by the flush of a page going away").toBe('signed-out');
-        expect(notices.errors).withContext('the error notices').toEqual([]);
-        expect(await getDocumentAsOwner(rowPath))
-          .withContext('the row, never sent for under the session that replaced its account')
-          .not.toBeNull();
-        expect(keptOnDevice(uid))
-          .withContext("the kept delete, left for the account's next sign-in")
-          .toEqual([{ id: rowId, slots: [], type: 'expense', categoryId: groceries }]);
-        await waitFor("the row's lock, let go once its delete settled", async () => !(await lockAsked(lock)));
+          await deletes.flush();
+          expect(await outcome).withContext("the waiting delete, ended by the flush of a page going away").toBe('signed-out');
+          expect(notices.errors).withContext('the error notices').toEqual([]);
+          expect(await getDocumentAsOwner(rowPath))
+            .withContext('the row, never sent for under the session that replaced its account')
+            .not.toBeNull();
+          expect(keptOnDevice(uid))
+            .withContext("the kept delete, left for the account's next sign-in")
+            .toEqual([{ id: rowId, slots: [], type: 'expense', categoryId: groceries }]);
+          await waitFor("the row's lock, let go once its delete settled", async () => !(await lockAsked(lock)));
 
-        await kill(page, client.app, lock);
-        const next = startOn(await connect(`kept-foreign-next-${stamp}`, uid), uid);
-        await next.get(PendingDeleteResume).finishKeptDeletes(uid);
+          await kill(page, client.app, lock);
+          const next = startOn(await connect(`kept-foreign-next-${stamp}`, uid), uid);
+          await next.get(PendingDeleteResume).finishKeptDeletes(uid);
 
-        expect(await getDocumentAsOwner(rowPath)).withContext('the row, deleted at the next sign-in').toBeNull();
-        expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once made').toBeNull();
-      },
-      SPEC_TIMEOUT
-    );
+          expect(await getDocumentAsOwner(rowPath)).withContext('the row, deleted at the next sign-in').toBeNull();
+          expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once made').toBeNull();
+        },
+        SPEC_TIMEOUT
+      );
 
-    it(
-      "says nothing of a delete whose budget could not be recalculated after its commit, and takes the row out of the budget at the next start",
-      async () => {
-        const { uid, rowPath, budgetPath, start } = await landWithItsBudgetOwed('delete-landed-owed');
+      it(
+        'leaves a row restored under the id of a kept delete stored, once a start that found the row gone could not recalculate its budget',
+        async () => {
+          const stamp = Date.now();
+          const uid = `kept-gone-restored-${stamp}`;
+          const client = await connect(`kept-gone-restored-${stamp}`, uid);
+          const seeder = injectorOver(client, [{ provide: AuthService, useValue: signedInAs(uid) }]);
+          const { rowId, categoryId, budgetPath } = await seedBudgetedRow(seeder, client, uid, 0);
+          const rowRef = doc(client.firestore, `users/${uid}/transactions/${rowId}`);
+          const row = (await getDoc(rowRef)).data();
+          if (!row) throw new Error('The seeded row did not read back');
+          const kept = { id: rowId, slots: [], type: 'expense', categoryId };
+          localStorage.setItem(keptDeletesKey(uid), JSON.stringify([kept]));
+          await deleteDoc(rowRef);
+          expect(await getDocumentAsOwner(rowRef.path)).withContext('the row, gone from the server').toBeNull();
+          expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, still counting the row').toBe(16.5);
 
-        await start().get(PendingDeleteResume).finishKeptDeletes(uid);
+          const start = startOn(client, uid);
+          spyOn(start.get(BudgetService), 'recalculateBudgetsForCategory').and.rejectWith(
+            new Error('The budget could not be recalculated')
+          );
+          spyOn(console, 'warn');
+          await start.get(PendingDeleteResume).finishKeptDeletes(uid);
+          expect(keptOnDevice(uid)).withContext('the delete on the device, marked landed').toEqual([{ ...kept, landed: true }]);
 
-        expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, recalculated from the row left').toBe(4);
-        expect(await getDocumentAsOwner(rowPath)).withContext('the row, still gone').toBeNull();
-        expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once its budget is right').toBeNull();
-      },
-      SPEC_TIMEOUT
-    );
+          await setDoc(rowRef, { ...row, amount: 20, amountInBaseCurrency: 20 });
+          await startOn(client, uid).get(PendingDeleteResume).finishKeptDeletes(uid);
 
-    it(
-      "finishes a landed delete from a second client of the account, another tab's on this device, which shares nothing of the page's but the record (#693)",
-      async () => {
-        const { uid, rowPath, budgetPath } = await landWithItsBudgetOwed('delete-landed-second-client');
-        const second = await connect(`delete-landed-second-client-tab-${Date.now()}`, uid);
-        expect(second.app).withContext("the second client's app, not the page's").not.toBe(caseApp!);
-        expect(second.firestore).withContext("the second client's Firestore, not the page's").not.toBe(TestBed.inject(Firestore));
-        const tab = startOn(second, uid);
-        const sweep = spyOn(tab.get(StorageService), 'deleteReceiptSlots').and.callThrough();
+          expect(await storedNumber(rowRef.path, 'amount')).withContext('the row written back, still stored').toBe(20);
+          expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, counting the row written back').toBe(24);
+          expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once its budget is right').toBeNull();
+        },
+        SPEC_TIMEOUT
+      );
+    });
 
-        await tab.get(PendingDeleteResume).finishKeptDeletes(uid);
+    describe('one whose commit landed with its budget still owed, on a page that did settle it', () => {
+      it(
+        "says nothing of a delete whose budget could not be recalculated after its commit, and takes the row out of the budget at the next start",
+        async () => {
+          const { uid, rowPath, budgetPath, start } = await landWithItsBudgetOwed('delete-landed-owed');
 
-        expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, recalculated by the second client from the row left').toBe(4);
-        expect(await getDocumentAsOwner(rowPath)).withContext('the row, still gone').toBeNull();
-        expect(sweep).withContext('receipt slots swept for a delete that had landed').not.toHaveBeenCalled();
-        expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once its budget is right').toBeNull();
-      },
-      SPEC_TIMEOUT
-    );
+          await start().get(PendingDeleteResume).finishKeptDeletes(uid);
 
-    it(
-      'leaves a row restored under the id of a landed delete stored, and counts it in the budget at the next start',
-      async () => {
-        const { uid, firestore, rowPath, budgetPath, row, start } = await landWithItsBudgetOwed('delete-landed-restored');
-        await setDoc(doc(firestore, rowPath), { ...row, amount: 20, amountInBaseCurrency: 20 });
-        expect(await storedNumber(rowPath, 'amount')).withContext('the row a backup wrote back, on the server').toBe(20);
+          expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, recalculated from the row left').toBe(4);
+          expect(await getDocumentAsOwner(rowPath)).withContext('the row, still gone').toBeNull();
+          expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once its budget is right').toBeNull();
+        },
+        SPEC_TIMEOUT
+      );
 
-        await start().get(PendingDeleteResume).finishKeptDeletes(uid);
+      it(
+        "finishes a landed delete from a second client of the account, another tab's on this device, which shares nothing of the page's but the record (#693)",
+        async () => {
+          const { uid, rowPath, budgetPath } = await landWithItsBudgetOwed('delete-landed-second-client');
+          const second = await connect(`delete-landed-second-client-tab-${Date.now()}`, uid);
+          expect(second.app).withContext("the second client's app, not the page's").not.toBe(caseApp!);
+          expect(second.firestore).withContext("the second client's Firestore, not the page's").not.toBe(TestBed.inject(Firestore));
+          const tab = startOn(second, uid);
+          const sweep = spyOn(tab.get(StorageService), 'deleteReceiptSlots').and.callThrough();
 
-        expect(await storedNumber(rowPath, 'amount')).withContext('the row written back, still stored').toBe(20);
-        expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, counting the row written back').toBe(24);
-        expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once its budget is right').toBeNull();
-      },
-      SPEC_TIMEOUT
-    );
+          await tab.get(PendingDeleteResume).finishKeptDeletes(uid);
 
-    it(
-      'leaves a row restored under the id of a kept delete stored, once a start that found the row gone could not recalculate its budget',
-      async () => {
-        const stamp = Date.now();
-        const uid = `kept-gone-restored-${stamp}`;
-        const client = await connect(`kept-gone-restored-${stamp}`, uid);
-        const seeder = injectorOver(client, [{ provide: AuthService, useValue: signedInAs(uid) }]);
-        const { rowId, categoryId, budgetPath } = await seedBudgetedRow(seeder, client, uid, 0);
-        const rowRef = doc(client.firestore, `users/${uid}/transactions/${rowId}`);
-        const row = (await getDoc(rowRef)).data();
-        if (!row) throw new Error('The seeded row did not read back');
-        const kept = { id: rowId, slots: [], type: 'expense', categoryId };
-        localStorage.setItem(keptDeletesKey(uid), JSON.stringify([kept]));
-        await deleteDoc(rowRef);
-        expect(await getDocumentAsOwner(rowRef.path)).withContext('the row, gone from the server').toBeNull();
-        expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, still counting the row').toBe(16.5);
+          expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, recalculated by the second client from the row left').toBe(4);
+          expect(await getDocumentAsOwner(rowPath)).withContext('the row, still gone').toBeNull();
+          expect(sweep).withContext('receipt slots swept for a delete that had landed').not.toHaveBeenCalled();
+          expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once its budget is right').toBeNull();
+        },
+        SPEC_TIMEOUT
+      );
 
-        const start = startOn(client, uid);
-        spyOn(start.get(BudgetService), 'recalculateBudgetsForCategory').and.rejectWith(
-          new Error('The budget could not be recalculated')
-        );
-        spyOn(console, 'warn');
-        await start.get(PendingDeleteResume).finishKeptDeletes(uid);
-        expect(keptOnDevice(uid)).withContext('the delete on the device, marked landed').toEqual([{ ...kept, landed: true }]);
+      it(
+        'leaves a row restored under the id of a landed delete stored, and counts it in the budget at the next start',
+        async () => {
+          const { uid, firestore, rowPath, budgetPath, row, start } = await landWithItsBudgetOwed('delete-landed-restored');
+          await setDoc(doc(firestore, rowPath), { ...row, amount: 20, amountInBaseCurrency: 20 });
+          expect(await storedNumber(rowPath, 'amount')).withContext('the row a backup wrote back, on the server').toBe(20);
 
-        await setDoc(rowRef, { ...row, amount: 20, amountInBaseCurrency: 20 });
-        await startOn(client, uid).get(PendingDeleteResume).finishKeptDeletes(uid);
+          await start().get(PendingDeleteResume).finishKeptDeletes(uid);
 
-        expect(await storedNumber(rowRef.path, 'amount')).withContext('the row written back, still stored').toBe(20);
-        expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, counting the row written back').toBe(24);
-        expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once its budget is right').toBeNull();
-      },
-      SPEC_TIMEOUT
-    );
+          expect(await storedNumber(rowPath, 'amount')).withContext('the row written back, still stored').toBe(20);
+          expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, counting the row written back').toBe(24);
+          expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once its budget is right').toBeNull();
+        },
+        SPEC_TIMEOUT
+      );
+    });
   });
 });
