@@ -14,11 +14,7 @@ import {
   createLocaleFormatStub,
   createTranslationStub,
   expectPainted,
-  paintedBackground,
-  paintedColor,
   provideNoMotion,
-  ratio,
-  tokenValue,
   withTheme,
 } from '../../../../core/services/testing';
 
@@ -322,14 +318,9 @@ describe('DuplicateWarningComponent, through its own template', () => {
 
     for (const theme of ['light', 'dark'] as const) {
       withTheme(theme, () => {
-        const warningText = tokenValue('--color-warning-text');
         for (const [index, kind] of (['likely', 'possible'] as const).entries()) {
           const icon = items()[index].querySelector(`mat-icon.match-${kind}`) as HTMLElement;
-          expect(icon).withContext(`${theme} ${kind} icon`).toBeTruthy();
-          expect(getComputedStyle(icon).color).withContext(`${theme} ${kind} icon`).toBe(warningText);
-          expect(ratio(paintedColor(icon), paintedBackground(icon)))
-            .withContext(`${theme} ${kind} icon on its row`)
-            .toBeGreaterThanOrEqual(3);
+          expectPainted(icon, '--color-warning-text', `${theme} ${kind} icon on its row`, 3);
         }
       });
     }

@@ -30,16 +30,13 @@ import {
   expectTapsWithin,
   headingOutline,
   holdsShownWords,
-  paintedBackground,
-  paintedColor,
   describeSavedAnswerPin,
   keepThePageWhereFound,
   pressKey,
   provideNoMotion,
-  ratio,
-  tokenValue,
   withTheme,
   expectStandsAtShellEdge,
+  expectPainted,
 } from '../../../core/services/testing';
 
 describe('SearchAnswerHistoryComponent', () => {
@@ -703,14 +700,9 @@ describe('SearchAnswerHistoryComponent', () => {
 
     for (const theme of ['light', 'dark'] as const) {
       withTheme(theme, () => {
-        const muted = tokenValue('--text-muted');
-
         for (const [row, where] of [[open, 'open'], [closed, 'closed']] as const) {
           const meta = row.querySelector('.history-meta') as HTMLElement;
-          expect(getComputedStyle(meta).color).withContext(`${theme} ${where} row's meta`).toBe(muted);
-          expect(ratio(paintedColor(meta), paintedBackground(meta)))
-            .withContext(`${theme} ${where} row's meta on what it sits on`)
-            .toBeGreaterThanOrEqual(4.5);
+          expectPainted(meta, '--text-muted', `${theme} ${where} row's meta on what it sits on`);
         }
       });
     }

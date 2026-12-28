@@ -651,12 +651,7 @@ describe('UpcomingBillsComponent', () => {
           for (const [label, selector, token] of lines) {
             const el = fixture.nativeElement.querySelector(selector) as HTMLElement;
             expect(el).withContext(label).toBeTruthy();
-            expect(ratio(paintedColor(el), paintedBackground(el)))
-              .withContext(`${theme} ${label} on the card`)
-              .toBeGreaterThanOrEqual(4.5);
-            expect(getComputedStyle(el).color)
-              .withContext(`${theme} ${label}`)
-              .toBe(tokenValue(token));
+            expectPainted(el, token, `${theme} ${label} on the card`);
           }
         });
       }

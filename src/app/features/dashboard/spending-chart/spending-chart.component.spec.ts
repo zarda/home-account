@@ -30,9 +30,9 @@ import {
   ratio,
   shownRuns,
   textLines,
-  tokenValue,
   withScheme,
   withTheme,
+  expectPainted,
 } from '../../../core/services/testing';
 
 /**
@@ -801,12 +801,7 @@ describe('SpendingChartComponent', () => {
         const title = realFixture.nativeElement.querySelector('.card-title') as HTMLElement;
         for (const theme of ['light', 'dark'] as const) {
           withTheme(theme, () => {
-            expect(ratio(paintedColor(title), paintedBackground(title)))
-              .withContext(`${theme} title on the card`)
-              .toBeGreaterThanOrEqual(4.5);
-            expect(getComputedStyle(title).color)
-              .withContext(`${theme} title`)
-              .toBe(tokenValue('--text-primary'));
+            expectPainted(title, '--text-primary', `${theme} title on the card`);
           });
         }
       });
@@ -825,12 +820,7 @@ describe('SpendingChartComponent', () => {
                 if (state === 'hovered') row.style.background = hoverValue(row, '.legend-item', 'background');
                 for (const [label, selector, token] of lines) {
                   const el = row.querySelector(selector) as HTMLElement;
-                  expect(ratio(paintedColor(el), paintedBackground(el)))
-                    .withContext(`${theme} ${label} on the row ${state}`)
-                    .toBeGreaterThanOrEqual(4.5);
-                  expect(getComputedStyle(el).color)
-                    .withContext(`${theme} ${label}`)
-                    .toBe(tokenValue(token));
+                  expectPainted(el, token, `${theme} ${label} on the row ${state}`);
                 }
               }
             } finally {

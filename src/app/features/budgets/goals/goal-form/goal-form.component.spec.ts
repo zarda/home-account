@@ -16,13 +16,9 @@ import {
   catalogTranslator,
   createTranslationStub,
   holdsShownWords,
-  paintedBackground,
-  paintedColor,
   pinToggleFace,
   provideNoMotion,
-  ratio,
   settleAnimations,
-  tokenValue,
   withTheme,
   actionRowLook,
   expectSharedRow,
@@ -32,6 +28,7 @@ import {
   textLines,
   amountRow,
   fieldOfControl,
+  expectPainted,
 } from '../../../../core/services/testing';
 
 const savedGoalFixture: Goal = {
@@ -496,11 +493,7 @@ describe('GoalFormComponent, through its own template', () => {
 
     for (const theme of ['light', 'dark'] as const) {
       withTheme(theme, () => {
-        settleAnimations(document);
-        expect(getComputedStyle(note).color).withContext(theme).toBe(tokenValue('--text-muted'));
-        expect(ratio(paintedColor(note), paintedBackground(note)))
-          .withContext(`${theme} note on the dialog`)
-          .toBeGreaterThanOrEqual(4.5);
+        expectPainted(note, '--text-muted', `${theme} note on the dialog`);
       });
     }
   });

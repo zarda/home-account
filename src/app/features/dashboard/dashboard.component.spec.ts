@@ -61,15 +61,12 @@ import {
   createTransaction,
   createCategory,
   createUser,
-  paintedBackground,
-  paintedColor,
-  ratio,
-  tokenValue,
   withTheme,
   provideNoMotion,
   createTranslationStub,
   pressKey,
   TranslationStub,
+  expectPainted,
 } from '../../core/services/testing';
 import {
   PeriodSelection,
@@ -2882,10 +2879,7 @@ describe('DashboardComponent', () => {
       const line = fixture.nativeElement.querySelector('.dashboard-empty p') as HTMLElement;
       for (const theme of ['light', 'dark'] as const) {
         withTheme(theme, () => {
-          expect(ratio(paintedColor(line), paintedBackground(line)))
-            .withContext(`${theme} empty line on the page`)
-            .toBeGreaterThanOrEqual(4.5);
-          expect(getComputedStyle(line).color).withContext(`${theme} empty line`).toBe(tokenValue('--text-muted'));
+          expectPainted(line, '--text-muted', `${theme} empty line on the page`);
         });
       }
     });

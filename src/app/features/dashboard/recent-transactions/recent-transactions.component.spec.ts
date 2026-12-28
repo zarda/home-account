@@ -332,12 +332,7 @@ describe('RecentTransactionsComponent', () => {
       const title = fixture.nativeElement.querySelector('.card-title') as HTMLElement;
       for (const theme of ['light', 'dark'] as const) {
         withTheme(theme, () => {
-          expect(ratio(paintedColor(title), paintedBackground(title)))
-            .withContext(`${theme} title on the card`)
-            .toBeGreaterThanOrEqual(4.5);
-          expect(getComputedStyle(title).color)
-            .withContext(`${theme} title`)
-            .toBe(tokenValue('--text-primary'));
+          expectPainted(title, '--text-primary', `${theme} title on the card`);
         });
       }
     });
