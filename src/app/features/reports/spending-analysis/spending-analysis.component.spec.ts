@@ -593,6 +593,7 @@ describe('SpendingAnalysisComponent', () => {
     for (const [currency, income, expense] of [
       ['USD', '$4,584.01', '$120.50'],
       ['JPY', '¥4,584', '¥121'],
+      ['KWD', 'KWD\u00a04,584.010', 'KWD\u00a0120.500'],
     ] as const) {
       it(`prints the figure its table prints for the same point, in ${currency}`, () => {
         spyOn(mockCurrencyService, 'formatCurrency').and.callFake((amount: number, code: string) =>

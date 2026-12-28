@@ -139,6 +139,7 @@ describe('ForecastComponent', () => {
     for (const [currency, amount, figure] of [
       ['USD', 4584.01, '-$4,584.01'],
       ['JPY', 4584.4, '-¥4,584'],
+      ['KWD', 4584.0105, '-KWD\u00a04,584.011'],
     ] as const) {
       it(`prints the figure its table prints, behind the series' name, in ${currency}`, () => {
         mockCurrency.formatCurrency.and.callFake((value: number, code: string) =>
