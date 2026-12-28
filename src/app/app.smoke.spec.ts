@@ -141,6 +141,10 @@ interface TitleFrame {
  */
 const FIRST_BLOCK_EXEMPT: ReadonlySet<string> = new Set(['/import/file']);
 
+/** A header's Back button, an icon button, and the title row's gap after it, px. */
+const BACK_PX = 40;
+const BACK_GAP_PX = 8;
+
 describe('App routes (emulator smoke test)', () => {
   keepTheThemeWhereFound();
 
@@ -178,6 +182,8 @@ describe('App routes (emulator smoke test)', () => {
   let themeService: ThemeService | undefined;
   /** The dashboard's title, read on the walk's first page, which every later page is held to. */
   let dashboardTitle: TitleFrame | undefined;
+  /** The pages the walk found leading their title row with a Back button. */
+  const backButtonPages = new Set<string>();
 
   async function waitForDom(label: string, predicate: () => boolean, timeoutMs = 15000): Promise<void> {
     const deadline = Date.now() + timeoutMs;
@@ -285,7 +291,10 @@ describe('App routes (emulator smoke test)', () => {
    * header starts at the content wrapper's inner edge, so the page pads
    * nothing of its own. A page whose header leads with a Back button starts
    * its row with that button, so the row's first drawn item is what is held
-   * to the dashboard's edge, not the h1 behind it. The dashboard's own title
+   * to the dashboard's edge, not the h1 behind it, and the h1 is held 48px
+   * after it: the 40px button and the row's 8px gap. The first block is the
+   * first element drawn after the header in the page's order, wherever the
+   * page nests its header, not the header's next sibling (#645). The dashboard's own title
    * is read on its first visit, the walk's first page; the walk renders one
    * scheme between its passes, so a colour read on one page is comparable
    * with the next.
@@ -315,11 +324,25 @@ describe('App routes (emulator smoke test)', () => {
     expect(frame.fontWeight).withContext(`${url}: the h1's weight, against the dashboard's`).toBe(dashboardTitle.fontWeight);
     expect(frame.color).withContext(`${url}: the h1's colour, against the dashboard's`).toBe(dashboardTitle.color);
 
+    const leading = Array.from(row.children).find(drawn);
+    if (leading && !leading.classList.contains('page-header-text')) {
+      expect(leading.matches('button, a'))
+        .withContext(`${url}: what leads the title row, a ${leading.tagName.toLowerCase()}, is the Back control`)
+        .toBeTrue();
+      expect(title.getBoundingClientRect().left - frame.start)
+        .withContext(`${url}: the h1's start past the row's, px, behind a ${BACK_PX}px Back button and the row's ${BACK_GAP_PX}px gap`)
+        .toBeCloseTo(BACK_PX + BACK_GAP_PX, 1);
+      backButtonPages.add(url);
+    } else {
+      expect(title.getBoundingClientRect().left - frame.start).withContext(`${url}: the h1's start past the row's, px`).toBeCloseTo(0, 1);
+    }
+
     if (FIRST_BLOCK_EXEMPT.has(url)) return;
     const edge = wrapper.getBoundingClientRect().left + parseFloat(getComputedStyle(wrapper).paddingLeft);
-    let block = header.nextElementSibling;
-    while (block && !drawn(block)) block = block.nextElementSibling;
-    expect(block).withContext(`${url}: a block drawn under the page header`).not.toBeNull();
+    const block = Array.from(wrapper.querySelectorAll('*')).find(
+      el => !header.contains(el) && !el.contains(header) && !!(header.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && drawn(el)
+    );
+    expect(block).withContext(`${url}: a block drawn under the page header`).toBeDefined();
     if (!block) return;
     expect(block.getBoundingClientRect().left)
       .withContext(`${url}: where ${block.tagName.toLowerCase()}, the first block under the header, starts, px, against the content wrapper's inner edge`)
@@ -1550,6 +1573,9 @@ describe('App routes (emulator smoke test)', () => {
         await expectPage('/search-history', 'aiSearch.historyPageTitle', 'aiSearch.historyEmpty', 'app-search-answer-history');
         await expectPage('/ai', 'aiPage.title', undefined, 'app-ai-settings-page');
         await expectPage('/household', 'household.title', 'household.setup.createTitle', 'app-household');
+        expect([...backButtonPages].sort())
+          .withContext('the pages whose title row was found to lead with a Back button, each held 48px before its h1')
+          .toEqual(['/ai', '/import/file', '/import/history']);
 
         await setDoc(doc(firestore, `users/${uid}`), {
           email: 'test@example.com',
