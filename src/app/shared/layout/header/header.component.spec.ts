@@ -224,18 +224,62 @@ describe('HeaderComponent', () => {
       });
     }
 
+    for (const key of ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'End', 'Home', ' ']) {
+      it(`leaves the page where a reader's own press of ${key === ' ' ? 'Space' : key} scrolled it in between`, () => {
+        const el = arriveWith();
+
+        el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+        el.scrollTop = 300;
+        TestBed.tick();
+
+        expect(el.scrollTop).toBe(300);
+      });
+    }
+
+    for (const [name, init] of [
+      ['the Enter that followed the link', { key: 'Enter' }],
+      ['a Tab', { key: 'Tab' }],
+      ['a letter', { key: 'j' }],
+      ['an arrow with Alt held, the browser\'s Back', { key: 'ArrowLeft', altKey: true }],
+      ['Home with Ctrl held', { key: 'Home', ctrlKey: true }],
+    ] as const) {
+      it(`still resets after ${name}, which scrolls nothing`, () => {
+        const el = arriveWith();
+
+        el.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true }));
+        el.scrollTop = 300;
+        TestBed.tick();
+
+        expect(el.scrollTop).toBe(0);
+      });
+    }
+
+    for (const tag of ['input', 'textarea', 'select']) {
+      it(`still resets after an arrow or a Space pressed in a ${tag}, which moves a caret or a choice and no page`, () => {
+        const el = arriveWith();
+        const field = el.appendChild(document.createElement(tag));
+
+        field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        field.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+        el.scrollTop = 300;
+        TestBed.tick();
+
+        expect(el.scrollTop).toBe(0);
+      });
+    }
+
     it("stops listening for the reader's scroll once the render has run, and when the header goes first", () => {
       const removed = spyOn(document, 'removeEventListener').and.callThrough();
       const types = (): string[] => removed.calls.allArgs().map(([type]) => type);
 
       arriveWith();
       TestBed.tick();
-      expect(types()).withContext('after the render').toEqual(jasmine.arrayContaining(['wheel', 'touchmove']));
+      expect(types()).withContext('after the render').toEqual(jasmine.arrayContaining(['wheel', 'touchmove', 'keydown']));
 
       routerEvents.next(new NavigationEnd(2, '/reports', '/reports'));
       removed.calls.reset();
       fixture.destroy();
-      expect(types()).withContext('destroyed before the render').toEqual(jasmine.arrayContaining(['wheel', 'touchmove']));
+      expect(types()).withContext('destroyed before the render').toEqual(jasmine.arrayContaining(['wheel', 'touchmove', 'keydown']));
     });
   });
 

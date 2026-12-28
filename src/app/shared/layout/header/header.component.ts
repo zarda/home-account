@@ -30,8 +30,34 @@ const SHORTCUTS_HINT_KEY = 'homeaccount.shortcuts-hint-dismissed';
  */
 const SCROLLED_AWAY = 'scrolled-away';
 
-/** The events only a reader's own scroll raises: a script's or the browser's move of the page raises neither. */
-const READER_SCROLLS = ['wheel', 'touchmove'] as const;
+/**
+ * The events only a reader's own scroll raises: a script's or the browser's move of the page raises none
+ * of them. A `keydown` counts only for a key that scrolls a page (scrollsThePage).
+ */
+const READER_SCROLLS = ['wheel', 'touchmove', 'keydown'] as const;
+
+/** The keys a browser scrolls the page by. Enter is not one: it is what followed the link that navigated. */
+const SCROLLING_KEYS: ReadonlySet<string> = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+  ' ',
+]);
+
+/**
+ * Whether an event heard between a navigation's two resets is the reader scrolling: any wheel or touch
+ * move, and a press of a scrolling key outside a field. In a field the same keys move the caret, type a
+ * space or change a choice, and with Ctrl or Alt held they are a shortcut of the browser's or the app's.
+ */
+function scrollsThePage(event: Event): boolean {
+  if (!(event instanceof KeyboardEvent)) return true;
+  if (!SCROLLING_KEYS.has(event.key) || event.ctrlKey || event.altKey) return false;
+  const target = event.target instanceof Element ? event.target : null;
+  return !target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+}
 
 /**
  * When the toolbar runs short, the wordmark gives way and never the buttons: search and the account
@@ -236,13 +262,13 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
    * Puts the page at its top once more after the arrived page has rendered. At `NavigationEnd` the page
    * has drawn nothing, so an offset the browser gives its content as it arrives comes after the first
    * reset. A page that claimed its arrival lands the reader on a section of its own, and a reader who has
-   * scrolled since chose where to be: neither is moved.
+   * scrolled since, by wheel, by touch or by a scrolling key, chose where to be: neither is moved.
    */
   private scrollToTopOnceRendered(): void {
     this.stopHearingReader();
     let readerScrolled = false;
-    const heard = (): void => {
-      readerScrolled = true;
+    const heard = (event: Event): void => {
+      if (scrollsThePage(event)) readerScrolled = true;
     };
     this.ngZone.runOutsideAngular(() =>
       READER_SCROLLS.forEach(type => document.addEventListener(type, heard, { capture: true, passive: true }))
