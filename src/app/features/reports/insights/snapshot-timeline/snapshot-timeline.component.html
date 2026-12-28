@@ -2,14 +2,15 @@
   <div class="timeline">
     <div class="chip-row" role="group" [attr.aria-label]="'insights.timelineLabel' | translate">
       @for (snapshot of snapshots(); track snapshot.monthKey) {
+        @let chosen = selectedMonth() === snapshot.monthKey;
         <button
           type="button"
           class="month-chip"
-          [class.selected]="selectedMonth() === snapshot.monthKey"
-          [attr.aria-pressed]="selectedMonth() === snapshot.monthKey"
+          [class.selected]="chosen"
+          [attr.aria-pressed]="chosen"
           (click)="select(snapshot.monthKey)"
         >
-          @if (selectedMonth() === snapshot.monthKey) {
+          @if (chosen) {
             <mat-icon>check</mat-icon>
           }
           {{ monthLabel(snapshot.monthKey) }}
