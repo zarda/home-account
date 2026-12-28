@@ -3352,6 +3352,25 @@ describe('AiSettingsPageComponent', () => {
         });
       }
 
+      it('shows the second detail level, which the account then takes, when the first is refused while the second is still out', async () => {
+        const first = holdSave();
+        pick('aiPage.ragLevelLabel', 'deep');
+        await settle();
+        const second = holdSave();
+        pick('aiPage.ragLevelLabel', 'light');
+        await settle();
+
+        first.refuse();
+        await settle();
+        expect(select('aiPage.ragLevelLabel').value).withContext('the select once the first refusal is in').toBe('light');
+        second.land();
+        await settle();
+
+        expect(select('aiPage.ragLevelLabel').value).withContext("the select's value").toBe('light');
+        expect(page.componentInstance.ragInsightsLevel()).toBe('light');
+        expect(preferences['ragInsightsLevel']).withContext('what the account holds').toBe('light');
+      });
+
       it('shows the second detail level, which the account took, when the first is refused late', async () => {
         const first = holdSave();
         pick('aiPage.ragLevelLabel', 'deep');
