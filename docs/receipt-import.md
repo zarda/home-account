@@ -2099,9 +2099,13 @@ warning beside it.
   notice replaces the one before, a failure's as well as a success's, so of
   three failures only the last may be read; the card's count is what stays. A
   drain's notice also takes the place of a waiting delete's *Undo*, which
-  makes that delete real. And a receipt that failed after some of its rows
-  landed says the same sentence as one of which nothing did
+  makes that delete real
   ([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)).
+  A receipt that failed after some of its rows landed no longer says the
+  sentence of one of which nothing did: it says how many of its
+  transactions were imported (`import.queuedReceiptPartlyImported`), and
+  out of tries it is counted apart (`aiPage.queuePartlyOutOfTries`)
+  ([ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
 - **The drain's skipped figure is a count, not a list.** The notice says how
   many rows and photos did not land, never which, and it is not replay-stable:
   a later pass cannot see a photo an earlier pass dropped, so it reports one
