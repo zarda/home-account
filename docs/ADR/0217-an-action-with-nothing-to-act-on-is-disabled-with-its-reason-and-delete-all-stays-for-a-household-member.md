@@ -53,6 +53,11 @@ reason is seen and heard. The line and the attribute are present only while
 the control is held. A press on a held control does nothing: each handler
 returns first when its own condition holds. It is the pattern the note
 translation's button already used.
+*Extended by
+[0301](0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md):
+the offline queue's *Sync Now* and *Clear Queue* are described the same way
+while held, by the lines of their card that are drawn, with no line written
+for the hold.*
 
 ### Unknown is not zero
 
