@@ -372,7 +372,7 @@ export class TransactionService {
     const userId = this.authService.userId();
     if (!userId) return of([]);
 
-    return this.staleReads.hold('Transactions', 'transactions', () =>
+    return this.staleReads.holdAnyAnswer('Transactions', 'transactions', () =>
       this.firestoreService.subscribeToCollection<Transaction>(
         this.userTransactionsPath,
         this.transactionsOptions(filters)
@@ -1768,7 +1768,7 @@ export class TransactionService {
       ]
     };
 
-    return this.staleReads.hold('Transactions', 'period totals by category', () =>
+    return this.staleReads.holdAnyAnswer('Transactions', 'period totals by category', () =>
       this.firestoreService.subscribeToCollection<Transaction>(this.userTransactionsPath, options)
     ).pipe(
       map(transactions => {
@@ -1806,7 +1806,7 @@ export class TransactionService {
     const userId = this.authService.userId();
     if (!userId) return of([]);
 
-    return this.staleReads.hold('Transactions', 'expenses in a range', () =>
+    return this.staleReads.holdAnyAnswer('Transactions', 'expenses in a range', () =>
       this.firestoreService.subscribeToCollection<Transaction>(
         this.userTransactionsPath,
         this.expensesInRangeOptions(start, end, categoryId)
@@ -1861,7 +1861,7 @@ export class TransactionService {
     const userId = this.authService.userId();
     if (!userId) return of([]);
 
-    return this.staleReads.hold('Transactions', 'transactions in a range', () =>
+    return this.staleReads.holdAnyAnswer('Transactions', 'transactions in a range', () =>
       this.firestoreService.subscribeToCollection<Transaction>(
         this.userTransactionsPath,
         this.transactionsInRangeOptions(start, end)
@@ -2016,7 +2016,7 @@ export class TransactionService {
     const userId = this.authService.userId();
     if (!userId) return of([]);
 
-    return this.staleReads.hold('Transactions', 'recent transactions', () =>
+    return this.staleReads.holdAnyAnswer('Transactions', 'recent transactions', () =>
       this.firestoreService.subscribeToCollection<Transaction>(
         this.userTransactionsPath,
         {
@@ -2034,7 +2034,7 @@ export class TransactionService {
     const userId = this.authService.userId();
     if (!userId) return of(new Map());
 
-    return this.staleReads.hold('Transactions', 'transaction dates', () =>
+    return this.staleReads.holdAnyAnswer('Transactions', 'transaction dates', () =>
       this.firestoreService.subscribeToCollection<Transaction>(
         this.userTransactionsPath,
         {

@@ -126,7 +126,7 @@ export class BudgetService {
     const userId = this.authService.userId();
     if (!userId) return of([]);
 
-    return this.staleReads.hold('Budgets', 'budgets', () =>
+    return this.staleReads.holdAnyAnswer('Budgets', 'budgets', () =>
       this.firestoreService.subscribeToCollection<Budget>(
         this.userBudgetsPath,
         { orderBy: [{ field: 'name', direction: 'asc' }] }

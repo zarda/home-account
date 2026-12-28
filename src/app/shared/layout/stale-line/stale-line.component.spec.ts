@@ -5,7 +5,7 @@ import { StaleLineComponent } from './stale-line.component';
 import { ClientGoneService } from '../../../core/services/client-gone.service';
 import { PAGE_RELOAD } from '../../../core/services/page-reload';
 import { PwaService } from '../../../core/services/pwa.service';
-import { REFRESH_BOUND_MS, StaleReadsService } from '../../../core/services/stale-reads.service';
+import { HeldAnswer, REFRESH_BOUND_MS, StaleReadsService } from '../../../core/services/stale-reads.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { type SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import {
@@ -340,15 +340,15 @@ describe('StaleLineComponent', () => {
   it('gives up on a refresh that is never answered: over the held reads themselves, the bound brings the failed sentence and a button that can be pressed', () => {
     const warnings = quietConsole('warn', ['[Shelf]']);
     create('en', { real: true });
-    const listeners: Subject<string>[] = [];
+    const listeners: Subject<HeldAnswer<string>>[] = [];
     const subscription = TestBed.inject(StaleReadsService)
       .hold<string>('Shelf', 'books', () => {
-        const listener = new Subject<string>();
+        const listener = new Subject<HeldAnswer<string>>();
         listeners.push(listener);
         return listener;
       })
       .subscribe();
-    listeners[0].next('first');
+    listeners[0].next({ value: 'first', fromServer: true });
     listeners[0].error(Object.assign(new Error('Firestore unavailable'), { code: 'unavailable' }));
     render();
     expect(consoleLines(warnings, '[Shelf] The books read stopped').length).withContext('the stop, warned of').toBe(1);
@@ -376,7 +376,23 @@ describe('StaleLineComponent', () => {
       expect(listeners[1].observed).withContext('the listener that never answered, still open').toBeFalse();
 
       pressed.click();
+      render();
       expect(listeners.length).withContext('listeners opened by a second press').toBe(3);
+      listeners[2].next({ value: 'first', fromServer: false });
+      render();
+      expect(words()).withContext('after an answer from the cache alone').toBe(WORDS.en.stale);
+      expect(pressed.getAttribute('aria-busy')).withContext('busy while the server has not answered').toBe('true');
+
+      jasmine.clock().tick(REFRESH_BOUND_MS);
+      render();
+      expect(words()).withContext('the bound, over a server that never answered').toBe(WORDS.en.still);
+      expect(pressed.getAttribute('aria-busy')).withContext('busy past the second bound').toBeNull();
+
+      pressed.click();
+      render();
+      listeners[3].next({ value: 'newer', fromServer: true });
+      render();
+      expect(words()).withContext('once the server answers').toBe('');
     } finally {
       subscription.unsubscribe();
       jasmine.clock().uninstall();

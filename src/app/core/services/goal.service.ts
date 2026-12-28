@@ -87,7 +87,7 @@ export class GoalService {
 
     this.isLoading.set(true);
     return this.staleReads
-      .hold('Goals', 'goals', () =>
+      .holdAnyAnswer('Goals', 'goals', () =>
         this.firestoreService.subscribeToCollection<Goal>(this.userGoalsPath, this.goalQueryOptions()))
       .pipe(
         catchError(error => {

@@ -135,7 +135,7 @@ export class InsightSnapshotService {
 
     this.loading.set(true);
     return this.staleReads
-      .hold('InsightSnapshot', 'snapshots', () => {
+      .holdAnyAnswer('InsightSnapshot', 'snapshots', () => {
         const signedIn = this.authService.userId();
         if (!signedIn) throw new Error('User not authenticated');
         return this.firestoreService.subscribeToCollection<InsightSnapshot>(this.path(signedIn), {

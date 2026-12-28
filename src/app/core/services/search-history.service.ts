@@ -61,7 +61,7 @@ export class SearchHistoryService {
     }
 
     return this.staleReads
-      .hold('SearchHistory', 'saved searches', () =>
+      .holdAnyAnswer('SearchHistory', 'saved searches', () =>
         this.firestoreService.subscribeToCollection<SavedSearch>(this.userSearchesPath, {
           orderBy: [{ field: 'lastUsedAt', direction: 'desc' }]
         }))

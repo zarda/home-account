@@ -1,6 +1,19 @@
 import { DestroyRef, Injectable, inject, signal, untracked } from '@angular/core';
-import { Observable, Subscription, defer } from 'rxjs';
+import { Observable, Subscription, defer, map } from 'rxjs';
 import { listenerStopped, readFailed } from '../utils/firebase-error.utils';
+
+/** One value of a held read, and where it came from. */
+export interface HeldAnswer<T> {
+  /** What the read answered. */
+  value: T;
+  /** True when the server gave the value, false when this device's own copy did. */
+  fromServer: boolean;
+  /**
+   * True when `value` is what the answer before it carried and only where it
+   * came from changed. Such an answer is not delivered again.
+   */
+  repeated?: boolean;
+}
 
 /** One held read, as `refresh` sees it. */
 interface HeldRead {
@@ -25,7 +38,8 @@ export const REFRESH_BOUND_MS = 15000;
  * read in `hold`; the shell reads `stale` to say once that what is shown may
  * be out of date, and its Refresh calls `refresh`.
  *
- * It knows nothing of Firestore: a read is whatever `open` answers, and a
+ * It knows nothing of Firestore: a read is whatever `open` answers, each
+ * value saying for itself whether the server gave it (`HeldAnswer`), and a
  * failure is judged by `readFailed` alone. Every signal is written outside
  * any reactive context, since a listener may answer or fail inside its own
  * `subscribe`, which a caller may reach from a computation.
@@ -48,7 +62,7 @@ export class StaleReadsService {
 
   /**
    * True from a `refresh` that opened something until each read it opened
-   * has answered, failed or been let go, or until `REFRESH_BOUND_MS` ran out
+   * has been answered by the server, failed or been let go, or until `REFRESH_BOUND_MS` ran out
    * on the ones still waited for.
    */
   readonly refreshing = this.out.asReadonly();
@@ -62,42 +76,49 @@ export class StaleReadsService {
 
   /**
    * A live read that outlives a late failure. Subscribing opens `open()`,
-   * and what it answers flows through.
+   * and each value it answers flows through, whether the server gave it or
+   * this device's own copy did. An answer marked `repeated` delivers nothing.
    *
    * Until the first answer the read is not held at all: an error or a
    * completion reaches the subscriber as it is, with no warning from here,
    * so a caller's failed state and its own `listenerStopped` work as before.
    *
-   * After an answer, a failure (`readFailed`) is warned of once through
-   * `listenerStopped(owner, read)`, marks the read stale and ends nothing:
-   * the subscriber hears neither an error nor a completion and keeps what it
-   * has, until `refresh` opens the read again and its answers follow on the
-   * same subscription. A refusal or an abort still reaches the subscriber as
-   * an error and leaves no mark, and so does a completion as a completion.
+   * After an answer, from the server or not, a failure (`readFailed`) is
+   * warned of once through `listenerStopped(owner, read)`, marks the read
+   * stale and ends nothing: the subscriber hears neither an error nor a
+   * completion and keeps what it has, until `refresh` opens the read again
+   * and its answers follow on the same subscription. A refusal or an abort
+   * still reaches the subscriber as an error and leaves no mark, and so does
+   * a completion as a completion.
+   *
+   * Only an answer from the server clears the mark. One from this device's
+   * own copy is no newer than the rows the page holds, so the mark stays
+   * over it; and since nothing but a failure raises a mark, a device that is
+   * offline, where every answer is its own copy, raises none by that.
    *
    * Unsubscribing closes whichever listener is open and clears the read's
    * mark.
    */
-  hold<T>(owner: string, read: string, open: () => Observable<T>): Observable<T> {
+  hold<T>(owner: string, read: string, open: () => Observable<HeldAnswer<T>>): Observable<T> {
     return new Observable<T>(subscriber => {
       const warn = listenerStopped(owner, read);
       let answered = false;
       let listener = Subscription.EMPTY;
 
       const connect = (): void => {
-        let answeredHere = false;
         const opened = new Subscription();
         listener = opened;
         opened.add(
           defer(open).subscribe({
-            next: value => {
+            next: answer => {
               if (subscriber.closed) return;
               answered = true;
-              answeredHere = true;
-              this.marks.delete(held);
-              this.awaited.delete(held);
-              this.publish();
-              subscriber.next(value);
+              if (answer.fromServer) {
+                this.marks.delete(held);
+                this.awaited.delete(held);
+                this.publish();
+              }
+              if (!answer.repeated) subscriber.next(answer.value);
             },
             error: (error: unknown) => {
               if (subscriber.closed) return;
@@ -105,10 +126,11 @@ export class StaleReadsService {
                 subscriber.error(error);
                 return;
               }
+              const markedAlready = this.marks.has(held);
               this.awaited.delete(held);
               this.marks.add(held);
-              if (answeredHere) warn(error);
-              else untracked(() => this.failedAgain.set(true));
+              if (markedAlready) untracked(() => this.failedAgain.set(true));
+              else warn(error);
               this.publish();
             },
             complete: () => {
@@ -130,15 +152,25 @@ export class StaleReadsService {
   }
 
   /**
+   * `hold` for a read that cannot say where its values came from: each is
+   * taken as the server's, so the mark clears on the first of them.
+   */
+  holdAnyAnswer<T>(owner: string, read: string, open: () => Observable<T>): Observable<T> {
+    return this.hold(owner, read, () => defer(open).pipe(map(value => ({ value, fromServer: true }))));
+  }
+
+  /**
    * Opens every marked read again, once each. A read's mark clears on its
-   * own first answer; one that fails again keeps its mark and raises
-   * `refreshFailed`, without a second warning for a stop already warned of.
+   * own first answer from the server; one that fails again keeps its mark and
+   * raises `refreshFailed`, without a second warning for a stop already
+   * warned of.
    * While a refresh is out a further call opens nothing, and with no read
    * marked there is nothing to open.
    *
    * The wait is bounded: `REFRESH_BOUND_MS` after it starts, every read
-   * still waited for has the listener this refresh opened closed and keeps
-   * its mark, `refreshFailed` rises and `refreshing` falls, so a later call
+   * still waited for, one the server has not answered whatever the device's
+   * own copy gave, has the listener this refresh opened closed and keeps its
+   * mark, `refreshFailed` rises and `refreshing` falls, so a later call
    * can open those reads again. A refresh that settles sooner drops the
    * bound.
    */
