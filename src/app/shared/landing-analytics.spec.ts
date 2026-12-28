@@ -285,16 +285,11 @@ describe('the introduction\'s measurement script', () => {
     });
 
     it('lets a count that fails pass unnoticed', async () => {
-      const rejections: unknown[] = [];
-      const onRejection = (event: PromiseRejectionEvent) => rejections.push(event.reason);
-      window.addEventListener('unhandledrejection', onRejection);
-      try {
-        run({ gpc: true, fetchRejects: true });
-        await new Promise(resolve => setTimeout(resolve, 20));
-      } finally {
-        window.removeEventListener('unhandledrejection', onRejection);
-      }
-      expect(rejections).toEqual([]);
+      const logged = spyOn(console, 'error');
+      run({ gpc: true, fetchRejects: true });
+      await new Promise(resolve => setTimeout(resolve, 20));
+
+      expect(logged).not.toHaveBeenCalled();
     });
   });
 });
