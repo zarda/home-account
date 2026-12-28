@@ -597,6 +597,12 @@ page, a navigation or keyboard focus entering it brings it back. From 600px
 it never leaves
 ([ADR 0136](ADR/0136-the-shell-paints-the-status-bar-band-and-the-header-may-leave.md)).
 
+`.main-container`'s `scroll-padding-top` stays at the header's height while
+the header is away. An upward scroll of any size brings the header back, and
+a landing placed under a smaller padding would end beneath it
+([routes.md](routes.md#section),
+[ADR 0303](ADR/0303-a-resting-pointer-gets-its-tooltip-a-wide-figure-keeps-its-button-and-the-scroll-padding-stays.md)).
+
 On each navigation's end the header puts the content's scroller and the
 document at their tops, and again once the arrived page has rendered,
 unless the page lands the reader itself or the reader has scrolled since

@@ -186,17 +186,25 @@ failed state in place of the whole tab
   just pressed leaves the page; focus dropped there is handed to *Retry*
   (`.load-failed-landing`), as after a retried read that fails again.
   `setHorizon` opens its read with `changed` set, and
-  `subscribeOccurrences` calls `focusAfterRetry()` when such a read stops
-  on a failure before it answers. Focus the reader has put anywhere else
-  stays there.
+  `subscribeOccurrences` calls `focusAfterRetry(false)` when such a read
+  stops on a failure before it answers: no *Retry* stood focus anywhere for
+  it, so it moves focus from the document alone. Focus the reader has put
+  anywhere else stays there, the page's heading included.
 - **The first read's failure moves no focus.** It follows no press of
   the reader's, so the failed state is drawn and focus stays where it
   was.
 - **A horizon change that is refused,** or aborted, before it answers
   draws no failed state, so the toggle goes back to the horizon that is
   drawn.
-- **After Retry,** focus that was dropped goes to the chosen horizon, else
-  the empty state's button, else back to the failed state.
+- **While a retried read is out,** focus stands on the heading of the page
+  the forecast is drawn in, Reports' `h1.page-title`, found by
+  `pageHeadingOf` at the press and taken without a scroll: the forecast
+  has no heading of its own. The *Retry* of a horizon change that failed
+  is the same *Retry* and holds the same way.
+- **After Retry,** focus goes on from that heading to the chosen horizon,
+  else the empty state's button, else back to the failed state. Focus the
+  reader moved meanwhile stays
+  ([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)).
 - **A failure after the read answered** changes nothing here: the rules
   read is held, the chart keeps its figures, and the shell's line says
   they may be out of date ([page-states.md](page-states.md#stale)).

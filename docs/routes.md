@@ -303,7 +303,15 @@ listed value the page claims its arrival and brings the section to the top
 of the view under the fixed header, through `landOnSection`: a smooth scroll
 unless the reader asks for reduced motion, then focus.
 `.main-container`'s `scroll-padding-top: calc(64px + var(--safe-top))` keeps
-the header off it.
+the header off it. The padding is the header's height at all times, on a
+phone too while a downward scroll has taken the header away: any upward
+scroll brings the header back, so a landing above the view, placed with a
+smaller padding, would end under it. The cost is that focus on a control in
+the top 64px of the window scrolls the page further than an absent header
+needs. `main-layout.component.spec.ts` holds the rule, *keeps the page's
+scroll padding at the header's height while the phone header is away, since
+any upward scroll brings it back over a landing*
+([ADR 0303](ADR/0303-a-resting-pointer-gets-its-tooltip-a-wide-figure-keeps-its-button-and-the-scroll-padding-stays.md)).
 
 | Link | List | Lands on |
 |---|---|---|
