@@ -108,7 +108,10 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * read that found nothing, a read that threw, or rows the ledger did not
    * take after a good read. It says the receipt stays for another try, or,
    * on the failure that spends the last of `MAX_RETRY_COUNT` (by the count
-   * the entry held when it was peeked), to scan it again. It is raised only
+   * the entry held when it was peeked), to scan it again. Where some of its
+   * rows are in the ledger by then, the notice says how many, as
+   * `markNotImported` describes; a `completed` mark that throws after every
+   * row landed reads the same way. It is raised only
    * when the `failed` mark landed, so never for an entry removed mid-read or
    * on a closed queue, and nothing is said for an entry that was never
    * peeked or that is handed back as `pending`, as one is whose owner is no
@@ -142,6 +145,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
   private async processQueuedImage(id: string): Promise<void> {
     let owner: string | undefined;
     let triesBefore: number | undefined;
+    const progress = { landed: 0 };
     try {
       const queued = await this.queue.peekQueuedImage(id);
       if (!queued) {
@@ -171,7 +175,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
         }
         if (result.transactions.length === 0) {
           attempt.failed('nothing_extracted');
-          await this.markNotImported(id, 'No transaction could be read from this receipt', owner, triesBefore);
+          await this.markNotImported(id, 'No transaction could be read from this receipt', owner, triesBefore, 0);
           return;
         }
 
@@ -179,6 +183,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
           { id, rowSeed: queued.rowSeed, owner: queued.userId },
           result.transactions,
           file,
+          progress,
         );
         if (written === null || queued.userId !== this.authService.userId()) {
           await this.handBack(id);
@@ -211,7 +216,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
         await this.handBack(id);
         return;
       }
-      await this.markNotImported(id, this.errorMessage(error), owner, triesBefore);
+      await this.markNotImported(id, this.errorMessage(error), owner, triesBefore, progress.landed);
     }
   }
 
@@ -237,7 +242,16 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * `triesBefore` the retry count it held before this try, both `undefined`
    * when it never was peeked. The owner is compared with the account signed in
    * once the mark is recorded: with another there, or none, the mark stands
-   * and nothing is said. A mark whose write throws is logged and nothing is
+   * and nothing is said.
+   *
+   * `landed` is how many of the receipt's rows are in the ledger as this try
+   * ends, the ones an earlier try wrote among them. Above zero the notice says
+   * so, in `import.queuedReceiptPartlyImported`: part of the receipt is in,
+   * and *couldn't be imported* alone would send its reader to enter rows that
+   * are already there. On the last try it says to check the rows against the
+   * receipt and add what is missing (`import.queuedReceiptPartlyGivenUp`), and
+   * not to scan it again: a new scan is a new entry with ids of its own, and
+   * would write the landed rows a second time. A mark whose write throws is logged and nothing is
    * said either, since the entry did not move.
    */
   private async markNotImported(
@@ -245,6 +259,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
     reason: string,
     owner: string | undefined,
     triesBefore: number | undefined,
+    landed: number,
   ): Promise<void> {
     let recorded: boolean;
     try {
@@ -255,9 +270,14 @@ export class OfflineQueueProcessorService implements OnDestroy {
     }
     this.warnIfDropped(id, recorded);
     if (!recorded || triesBefore === undefined || owner !== this.authService.userId()) return;
-    const message = triesBefore + 1 >= MAX_RETRY_COUNT
-      ? this.translation.t('import.queuedReceiptGivenUp', { tries: MAX_RETRY_COUNT })
-      : this.translation.t('import.queuedReceiptNotImported');
+    const lastTry = triesBefore + 1 >= MAX_RETRY_COUNT;
+    const message = landed > 0
+      ? lastTry
+        ? this.translation.t('import.queuedReceiptPartlyGivenUp', { count: landed, tries: MAX_RETRY_COUNT })
+        : this.translation.t('import.queuedReceiptPartlyImported', { count: landed })
+      : lastTry
+        ? this.translation.t('import.queuedReceiptGivenUp', { tries: MAX_RETRY_COUNT })
+        : this.translation.t('import.queuedReceiptNotImported');
     this.notifications.error(message, { durationMs: this.noticeDurationMs('error', message) });
   }
 
@@ -339,11 +359,18 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * row whose photo was refused. Once they differ the loop stops and `null`
    * is returned: nothing more is asked or written, and the caller hands the
    * entry back.
+   *
+   * `progress.landed` is the caller's, and is kept at the count of rows in
+   * the ledger as each one lands or is found there. It is how the caller
+   * knows what a pass that then throws had written, since the throw carries
+   * the ledger's own error and nothing else, and it still holds the count
+   * when a later write to the queue throws.
    */
   private async createTransactions(
     item: { id: string; rowSeed: string | undefined; owner: string },
     transactions: ProcessedTransaction[],
     file: File,
+    progress: { landed: number },
   ): Promise<{ landed: number; refused: number; receiptsSkipped: number; typesFlagged: number } | null> {
     const ownerLeft = (): boolean => item.owner !== this.authService.userId();
     const rowTxIds = await Promise.all(transactions.map((_, index) => queueRowTxId(item, index)));
@@ -388,6 +415,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
         if (ownerLeft()) return null;
         if (await this.transactionService.hasTransaction(rowTxId)) {
           landedRows.push(tx);
+          progress.landed = landedRows.length;
           continue;
         }
         if (ownerLeft()) return null;
@@ -418,6 +446,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
           receiptsSkipped++;
         }
         landedRows.push(tx);
+        progress.landed = landedRows.length;
       } catch (error) {
         if (this.errorMessage(error) === INVALID_AMOUNT_ERROR) {
           refused++;

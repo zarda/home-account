@@ -1548,6 +1548,8 @@
     "shareBackup": "{{name}} はバックアップです。ここで選んで取り込んでください",
     "queuedReceiptNotImported": "キューの領収書を取り込めませんでした。もう一度試せるよう、キューに残ります。",
     "queuedReceiptGivenUp": "キューの領収書は{{tries}}回試しても取り込めませんでした。もう一度スキャンしてください。",
+    "queuedReceiptPartlyImported": "キューの領収書は取引を{{count}}件取り込みましたが、最後まで完了できませんでした。もう一度試せるよう、キューに残ります。",
+    "queuedReceiptPartlyGivenUp": "キューの領収書は取引を{{count}}件取り込みましたが、{{tries}}回試しても最後まで完了できませんでした。領収書と見比べて、足りない取引を追加してください。",
     "errorQueueWritePartial": "一部の画像を後で処理するために保存できませんでした。保存できた画像は端末に残っており、オンラインに戻ると処理されます。",
     "errorInvalidKey": "AIのAPIキーが無効か期限切れです。設定 → AI処理 で更新してください。",
     "errorAnswerIncomplete": "レシートを読み終える前に出力の上限に達しました。もう一度、または写真の枚数を減らしてお試しください。",

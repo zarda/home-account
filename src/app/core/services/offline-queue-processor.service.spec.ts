@@ -412,8 +412,9 @@ describe('OfflineQueueProcessorService', () => {
       expect(queue.updateImageStatus).toHaveBeenCalledWith('img_6', 'failed', 'Firestore down');
       expect(notifications.success).not.toHaveBeenCalled();
       expect(notifications.error).toHaveBeenCalledOnceWith(
-        'import.queuedReceiptNotImported', { durationMs: NOTIFICATION_DURATION_MS.error },
+        'import.queuedReceiptPartlyImported', { durationMs: NOTIFICATION_DURATION_MS.error },
       );
+      expect(translation.t).toHaveBeenCalledWith('import.queuedReceiptPartlyImported', { count: 1 });
     });
 
     it('attaches the photo when the reader placed the row on no image at all', async () => {
@@ -1264,6 +1265,148 @@ describe('OfflineQueueProcessorService', () => {
         });
       }
     }
+
+    describe('after some of its rows landed', () => {
+      /** A read of `rows` rows of which the ledger takes the first `landing` and refuses the rest with a network error. */
+      function landSome(rows: number, landing: number): void {
+        ai.processReceipt.and.resolveTo(
+          processingResult(Array.from({ length: rows }, (_, index) => extracted({ description: `Row ${index}` }))),
+        );
+        let call = 0;
+        transactions.addTransaction.and.callFake(() =>
+          ++call <= landing ? Promise.resolve('new-id') : Promise.reject(new Error('Firestore down')),
+        );
+      }
+
+      it('says how many landed and that the receipt stays for another try, in the singular for one', async () => {
+        landSome(2, 1);
+
+        dispatchImage('img_70');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.allArgs()).toEqual([[
+          '1 transaction from a queued receipt was imported, but the receipt couldn\'t be finished. It stays in the queue for another try.',
+          TWO_SENTENCES,
+        ]]);
+        expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([['img_70', 'failed', 'Firestore down']]);
+        expect(notifications.success).not.toHaveBeenCalled();
+        expect(notifications.info).not.toHaveBeenCalled();
+      });
+
+      it('says several in the plural', async () => {
+        landSome(3, 2);
+
+        dispatchImage('img_71');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.allArgs()).toEqual([[
+          '2 transactions from a queued receipt were imported, but the receipt couldn\'t be finished. It stays in the queue for another try.',
+          TWO_SENTENCES,
+        ]]);
+      });
+
+      it('counts a row an earlier try wrote among those that landed', async () => {
+        landSome(3, 0);
+        transactions.hasTransaction.and.returnValues(Promise.resolve(true), Promise.resolve(true), Promise.resolve(false));
+
+        dispatchImage('img_72');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^2 transactions from a queued receipt were imported/);
+      });
+
+      it('says what to do with the rest on the failure that spends the last try, and not to scan it again, which would write the landed rows twice', async () => {
+        queue.peekQueuedImage.and.resolveTo(queuedImage({ retryCount: MAX_RETRY_COUNT - 1 }));
+        landSome(3, 2);
+
+        dispatchImage('img_73');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.allArgs()).toEqual([[
+          `2 transactions from a queued receipt were imported, but the receipt couldn't be finished after ${MAX_RETRY_COUNT} tries. Check them against the receipt and add what is missing.`,
+          TWO_SENTENCES,
+        ]]);
+      });
+
+      it('says the singular on the last try', async () => {
+        queue.peekQueuedImage.and.resolveTo(queuedImage({ retryCount: MAX_RETRY_COUNT - 1 }));
+        landSome(2, 1);
+
+        dispatchImage('img_74');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.mostRecent().args[0]).toBe(
+          `1 transaction from a queued receipt was imported, but the receipt couldn't be finished after ${MAX_RETRY_COUNT} tries. Check it against the receipt and add what is missing.`,
+        );
+      });
+
+      for (const [locale, staying, givenUp] of [
+        [
+          'ja',
+          'キューの領収書は取引を2件取り込みましたが、最後まで完了できませんでした。もう一度試せるよう、キューに残ります。',
+          'キューの領収書は取引を2件取り込みましたが、3回試しても最後まで完了できませんでした。領収書と見比べて、足りない取引を追加してください。',
+        ],
+        [
+          'tc',
+          '佇列中的收據已匯入 2 筆交易，但未能完成。它會留在佇列中，等待再試一次。',
+          '佇列中的收據已匯入 2 筆交易，但試了 3 次仍未能完成。請對照收據，補上缺少的交易。',
+        ],
+      ] as const) {
+        it(`says both sentences in ${locale}, each up for its second sentence`, async () => {
+          translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+          landSome(3, 2);
+
+          dispatchImage('img_75');
+          await waitFor(() => notifications.error.calls.count() === 1);
+          queue.peekQueuedImage.and.resolveTo(queuedImage({ retryCount: MAX_RETRY_COUNT - 1 }));
+          landSome(3, 2);
+          dispatchImage('img_76');
+          await waitFor(() => notifications.error.calls.count() === 2);
+
+          expect(notifications.error.calls.allArgs()).toEqual([[staying, TWO_SENTENCES], [givenUp, TWO_SENTENCES]]);
+        });
+      }
+
+      it('says the same when every row landed and the completed mark then throws', async () => {
+        ai.processReceipt.and.resolveTo(processingResult([extracted(), extracted({ description: 'Kiosk' })]));
+        queue.updateImageStatus.and.callFake(async (_id: string, status: string) => {
+          if (status === 'completed') throw new Error('IDB down');
+          return true;
+        });
+
+        dispatchImage('img_77');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.allArgs()).toEqual([[
+          '2 transactions from a queued receipt were imported, but the receipt couldn\'t be finished. It stays in the queue for another try.',
+          TWO_SENTENCES,
+        ]]);
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+
+      it('keeps the plain sentence when no row landed', async () => {
+        landSome(2, 0);
+
+        dispatchImage('img_78');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.allArgs()).toEqual([[NOT_IMPORTED, TWO_SENTENCES]]);
+      });
+
+      it('says nothing of the rows that landed to another account, once the owner has gone', async () => {
+        landSome(2, 1);
+        queue.updateImageStatus.and.callFake(async () => {
+          userId.set('user-b');
+          return true;
+        });
+
+        dispatchImage('img_79');
+        await waitFor(() => queue.updateImageStatus.calls.any());
+        await settle();
+
+        expect(notifications.error).not.toHaveBeenCalled();
+      });
+    });
 
     it('leaves a receipt that lands beside one that fails to raise its own notice', async () => {
       queue.peekQueuedImage.and.callFake(async (id: string) => queuedImage({ id, fileName: `${id}.jpg` }));

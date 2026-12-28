@@ -1548,6 +1548,8 @@
     "shareBackup": "{{name}} 是備份檔案，請在這裡選取以匯入",
     "queuedReceiptNotImported": "佇列中的收據無法匯入。它會留在佇列中，等待再試一次。",
     "queuedReceiptGivenUp": "佇列中的收據試了 {{tries}} 次仍無法匯入。請重新掃描。",
+    "queuedReceiptPartlyImported": "佇列中的收據已匯入 {{count}} 筆交易，但未能完成。它會留在佇列中，等待再試一次。",
+    "queuedReceiptPartlyGivenUp": "佇列中的收據已匯入 {{count}} 筆交易，但試了 {{tries}} 次仍未能完成。請對照收據，補上缺少的交易。",
     "errorQueueWritePartial": "部分圖片無法儲存以稍後處理。已成功儲存的圖片仍在裝置上，恢復連線後將自動處理。",
     "errorInvalidKey": "AI 的 API 金鑰無效或已過期。請在「設定 → AI 處理」中更新。",
     "errorAnswerIncomplete": "在讀完這張收據前就達到輸出上限。請再試一次，或減少一次上傳的相片數量。",
