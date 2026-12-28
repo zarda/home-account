@@ -214,8 +214,9 @@ answers for as long as a page that claimed its arrival is shown, the claim
 itself being spent as the arrival is handled; and when the reader has
 scrolled since the navigation ended, by a `wheel` or a `touchmove` on the
 document or by a key that scrolls a page: an arrow up or down, Page Up,
-Page Down, Home, End or Space. A key pressed in a field, or with Ctrl or
-Alt held, is not a scroll, and neither is Enter
+Page Down, Home, End or Space. A key pressed in a field, on a button, or
+on a combobox, a listbox, a menu or a tab, which keep those keys for
+themselves, or with Ctrl or Alt held, is not a scroll, and neither is Enter
 ([ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)). A hand-off to the wizard already open at `/import/file` is a
 navigation too (`onSameUrlNavigation: 'reload'`), and the wizard puts the
 scroller at its top itself once the review step has opened. The wizard

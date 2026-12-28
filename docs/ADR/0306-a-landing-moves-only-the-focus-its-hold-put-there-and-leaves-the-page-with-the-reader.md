@@ -192,7 +192,9 @@ landing.
 
 `holdsFocus(region)` is exported from the same file: whether focus is on or
 inside the region, false for none. The shared failed state, the household
-page, the insights tab and the transactions page call it.
+page, the insights tab and the transactions page call it, and so do Reports
+and Budgets, which each asked the same of their tab group when a `?tab=`
+link changes the tab.
 
 ### The second reset hears the keys that scroll
 
@@ -200,8 +202,11 @@ The header listens for `keydown` beside `wheel` and `touchmove` between a
 navigation's two resets. A key counts when it is an arrow up or down, Page
 Up, Page Down, Home, End or Space, with neither Ctrl nor Alt held, and
 pressed outside an `input`, a `textarea`, a `select` and editable content,
-where the same keys move a caret or a choice. Enter does not count: it is
-the key that followed the link, and often still down.
+where the same keys move a caret or a choice, and outside a `button` and
+anything with the role of a combobox, a listbox, a menu or one of its
+items, or a tab, where Space presses and the arrows, Home and End move a
+choice the widget keeps. Enter does not count: it is the key that followed
+the link, and often still down.
 
 ### Cases
 
@@ -238,7 +243,9 @@ loading within the press, and that a retried first page counts its reset
 only once it has landed, which is what the list's follow rests on.
 
 `header.component.spec.ts` holds each scrolling key, the keys that are no
-scroll, and the same keys pressed in a field.
+scroll, and the same keys pressed in a field, in editable content, on a
+button and on each widget role, with a heading and a link as the places
+where the key is still heard.
 
 `failed-reads.smoke.spec.ts` reads two landings over the emulators: a
 reader who leaves the budgets page's heading and comes back is still on it
@@ -304,6 +311,11 @@ scroll container, takes focus there with the page not taken down to it.
   scroll port 120px tall; the emulator case scrolls the shell's container
   and reads Reports' period alone. Neither the dashboard's nor the
   comparison's was read in a page at a phone's height.
+- **An arrow on a plain button is not heard.** A browser scrolls the page
+  for an arrow, Home or End pressed with focus on a button that keeps no
+  such key. Every button is left out, since nothing on a button says whether
+  a widget around it takes the key, so that scroll, in the one render after
+  a navigation, is undone.
 - **Keys that scroll are a list.** A key remapped by the reader's software,
   and a scroll made by a screen reader's own gesture, are not heard. Keys in
   a field and keys with Ctrl or Alt held are never a scroll here, so Ctrl
