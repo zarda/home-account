@@ -762,6 +762,11 @@ for all three.
   shown. The pointer has to leave the button and come back. The header
   leaves only under 600px. A phone has no hover there; a desktop window
   that narrow has, and this is what its mouse gets. It was not read.
+  *Closed by
+  [0303](0303-a-resting-pointer-gets-its-tooltip-a-wide-figure-keeps-its-button-and-the-scroll-padding-stays.md):
+  at rest, with no button holding keyboard focus, the button the pointer
+  rests on is handed the `mouseenter` it never got, and Material opens and
+  later closes its tooltip.*
 - **`transitioncancel` is not heard.** A slide back that was cancelled
   without ending, while the header stayed asked for, would leave the
   three tooltips disabled until the header next left and came back. That
