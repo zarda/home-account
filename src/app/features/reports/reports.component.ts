@@ -63,12 +63,10 @@ import {
   holdsFocus,
 } from '../../shared/utils/focus-when-rendered';
 import { dialogSize } from '../../core/config/dialog.config';
+import { uniqueElementId } from '../../core/utils/element-id.utils';
 
 /** The tab strip's sections, in the order the template lays them out. */
 export const REPORT_TABS = ['analysis', 'categories', 'monthly', 'insights', 'forecast'] as const;
-
-/** Numbers each page's Export reason, so its id is the only one in the document. */
-let exportHintSeq = 0;
 
 /** The heading focus stands on while the read the period's Retry opened is out. */
 const PAGE_HEADING = 'h1.page-title';
@@ -125,7 +123,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
   private readonly periodFailed = signal(false);
 
   /** The id of the line that says why Export is held, which the button names as its description. */
-  readonly exportHintId = `reports-export-hint-${++exportHintSeq}`;
+  readonly exportHintId = uniqueElementId('reports-export-hint');
 
   /**
    * Why Export has nothing to act on, as a catalog key, or null when it has: the period's read is

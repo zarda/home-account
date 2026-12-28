@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
 import { MatButtonModule } from '@angular/material/button';
 import { ScrollRegionDirective } from '../../directives/scroll-region.directive';
 import { TranslatePipe } from '../../pipes/translate.pipe';
+import { uniqueElementId } from '../../../core/utils/element-id.utils';
 
 /** One point of a chart as a table row: its header (a date or a month) and its cells, `null` where it has no value. */
 export interface ChartTableRow {
@@ -12,9 +13,6 @@ export interface ChartTableRow {
 
 /** The rows of a table nobody has open: one empty list, so handing it again changes nothing. */
 export const NO_CHART_ROWS: readonly ChartTableRow[] = [];
-
-/** Numbers the instances made, so each table's caption, scroller and scroller's name have ids of their own. */
-let made = 0;
 
 /**
  * A chart's points as a real table, behind a text button under the chart
@@ -69,10 +67,10 @@ export class ChartDataTableComponent {
    */
   readonly open = model(false);
 
-  private readonly id = made++;
-  readonly captionId = `chart-data-table-caption-${this.id}`;
-  readonly regionId = `chart-data-table-region-${this.id}`;
-  readonly regionNameId = `chart-data-table-region-name-${this.id}`;
+  /** The ids of the caption, the scroller and the scroller's name, each this instance's own. */
+  readonly captionId = uniqueElementId('chart-data-table-caption');
+  readonly regionId = uniqueElementId('chart-data-table-region');
+  readonly regionNameId = uniqueElementId('chart-data-table-region-name');
 
   toggle(): void {
     this.open.update(open => !open);

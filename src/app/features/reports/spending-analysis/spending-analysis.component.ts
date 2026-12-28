@@ -23,6 +23,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { groupExpensesByCategory } from '../../../core/utils/transaction-aggregation.utils';
 import { categoryNameOrUnknown } from '../../../core/utils/category-display.utils';
 import { dayKey, monthKey } from '../../../core/utils/transaction-date.utils';
+import { uniqueElementId } from '../../../core/utils/element-id.utils';
 
 interface MonthlyData {
   month: string;
@@ -31,9 +32,6 @@ interface MonthlyData {
   expense: number;
   balance: number;
 }
-
-/** Numbers each instance's chart's card heading, which names its canvas, so two on one page name their own. */
-let nextChartTitleId = 0;
 
 @Component({
   selector: 'app-spending-analysis',
@@ -95,7 +93,7 @@ export class SpendingAnalysisComponent {
   chartType = 'line' as const;
 
   /** The id of the chart's card heading, which names its canvas (`role="img"`, `aria-labelledby`). */
-  readonly chartTitleId = `spending-analysis-chart-title-${nextChartTitleId++}`;
+  readonly chartTitleId = uniqueElementId('spending-analysis-chart-title');
 
   /**
    * The base currency's symbol for the chart's currency axis, or its code

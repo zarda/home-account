@@ -27,6 +27,7 @@ import { LocaleNumberPipe } from '../../../shared/pipes/locale-number.pipe';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { addMonths, monthKey, parseMonthKey } from '../../../core/utils/transaction-date.utils';
 import { diagonalHatch } from '../../../core/utils/chart-pattern.utils';
+import { uniqueElementId } from '../../../core/utils/element-id.utils';
 
 interface MonthlyComparison {
   month: string;
@@ -42,9 +43,6 @@ interface MonthlyComparison {
   yoyIncomeChange: number | null;
   yoyExpenseChange: number | null;
 }
-
-/** Numbers each instance's chart's card heading, which names its canvas, so two on one page name their own. */
-let nextChartTitleId = 0;
 
 @Component({
   selector: 'app-monthly-comparison',
@@ -127,7 +125,7 @@ export class MonthlyComparisonComponent {
   chartType = 'bar' as const;
 
   /** The id of the chart's card heading, which names its canvas (`role="img"`, `aria-labelledby`). */
-  readonly chartTitleId = `monthly-comparison-chart-title-${nextChartTitleId++}`;
+  readonly chartTitleId = uniqueElementId('monthly-comparison-chart-title');
 
   /** Mobile drops the Trend column so the table fits without a 500px scroll. */
   private isMobile = toSignal(

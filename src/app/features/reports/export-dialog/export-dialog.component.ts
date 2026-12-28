@@ -18,6 +18,7 @@ import { groupExpensesByCategory } from '../../../core/utils/transaction-aggrega
 import { dayKey } from '../../../core/utils/transaction-date.utils';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { DialogHeaderComponent } from '../../../shared/components/dialog-header/dialog-header.component';
+import { uniqueElementId } from '../../../core/utils/element-id.utils';
 
 /**
  * 'summary-csv'/'summary-pdf' are per-category totals. Unrelated to
@@ -31,9 +32,6 @@ interface ExportDialogData {
   dateRange: { start: Date; end: Date };
   currency: string;
 }
-
-/** Numbers each dialog's Export reason, so its id is the only one in the document. */
-let hintSeq = 0;
 
 @Component({
   selector: 'app-export-dialog',
@@ -106,7 +104,7 @@ export class ExportDialogComponent {
   }
 
   /** The id of the line that says why Export is held, which the button names as its description. */
-  readonly hintId = `export-dialog-hint-${++hintSeq}`;
+  readonly hintId = uniqueElementId('export-dialog-hint');
 
   /**
    * The dialog was opened over no transactions, which the page's own Export refuses to do: its
