@@ -310,7 +310,7 @@
     "viewFailed": "Couldn't open that transaction. Try again.",
     "savedActionOpens": "{{action}} opens it.",
     "deleted": "Deleted {{description}}",
-    "deletedWithUndoFor": "Deleted {{description}}. {{action}} is available for {{length}}.",
+    "deletedWithUndoFor": "Deleted {{description}}. {{action}} is available for {{length}}. It ends sooner if this page is closed or leaves the screen, another transaction is deleted or another notice takes its place.",
     "deletedWithUndoUntilLeft": "Deleted {{description}}. {{action}} stays available while this page is open and on screen.",
     "deleteFailed": "Couldn't delete {{description}}",
     "restored": "Restored {{description}}",

@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { DEFAULT_UNDO_WINDOW_SECONDS, Transaction, effectiveUndoWindowMs, undoWindowLabel } from '../../models';
+import { DEFAULT_UNDO_WINDOW_SECONDS, Transaction, undoWindowLabel } from '../../models';
 import { AnnouncerService } from './announcer.service';
 import { AuthService } from './auth.service';
 import { ActionNotice, NotificationService } from './notification.service';
@@ -14,6 +14,7 @@ import {
 import { DeleteLandedError, TransactionService } from './transaction.service';
 import { TranslationService } from './translation.service';
 import { quotedTransactionName } from '../utils/transaction-display.utils';
+import { UndoWindowService } from './undo-window.service';
 
 /**
  * How long a deleted transaction's Undo is offered to an account that chose
@@ -86,7 +87,8 @@ interface Pending {
  * was left once neither holds it. The notice has no duration of its own: it
  * stays up under a dialog, and is neither shown nor announced again once
  * the dialog has gone. Its length is the one the account chose
- * (effectiveUndoWindowMs), read as each delete is asked for; a window the
+ * (effectiveUndoWindowMs), or one just picked in Settings whose save has
+ * not answered yet (UndoWindowService), read as each delete is asked for; a window the
  * account turned off runs no timer, and its delete waits for a flush,
  * another delete, or its notice leaving. A notice that leaves the screen
  * for any other reason than its Undo (another notice took its place) makes
@@ -112,6 +114,7 @@ export class PendingDeleteService {
   private transactions = inject(TransactionService);
   private notifications = inject(NotificationService);
   private auth = inject(AuthService);
+  private undoWindow = inject(UndoWindowService);
   private announcer = inject(AnnouncerService);
   private translation = inject(TranslationService);
   private zone = inject(NgZone);
@@ -178,7 +181,7 @@ export class PendingDeleteService {
     const release = this.holdLock(owner, transaction.id);
     if (owner) keepDelete(owner, transaction);
 
-    const windowMs = effectiveUndoWindowMs(this.auth.currentUser()?.preferences);
+    const windowMs = this.undoWindow.windowMs();
     const t = (key: string, params?: Record<string, string | number>) => this.translation.t(key, params);
     const name = quotedTransactionName(transaction.description, t);
     const undo = this.translation.t('common.undo');

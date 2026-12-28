@@ -301,7 +301,7 @@
     "viewFailed": "無法開啟該筆交易。請再試一次。",
     "savedActionOpens": "按「{{action}}」即可開啟。",
     "deleted": "已刪除{{description}}。",
-    "deletedWithUndoFor": "已刪除{{description}}。{{length}}內仍可按「{{action}}」取消刪除。",
+    "deletedWithUndoFor": "已刪除{{description}}。{{length}}內仍可按「{{action}}」取消刪除；若關閉此頁面或頁面不再顯示在螢幕上、刪除另一筆交易，或有其他通知取代此通知，則會提前結束。",
     "deletedWithUndoUntilLeft": "已刪除{{description}}。此頁面保持開啟並顯示在螢幕上時，仍可按「{{action}}」取消刪除。",
     "deleteFailed": "無法刪除{{description}}。",
     "restored": "已還原{{description}}。",

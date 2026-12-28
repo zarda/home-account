@@ -301,7 +301,7 @@
     "viewFailed": "その取引を開けませんでした。もう一度お試しください。",
     "savedActionOpens": "「{{action}}」で開けます。",
     "deleted": "{{description}}を削除しました。",
-    "deletedWithUndoFor": "{{description}}を削除しました。{{length}}間は「{{action}}」で削除を取り消せます。",
+    "deletedWithUndoFor": "{{description}}を削除しました。{{length}}間は「{{action}}」で削除を取り消せます。このページを閉じるか画面に表示されなくなったとき、別の取引を削除したとき、別の通知に置き換わったときは、その前に終わります。",
     "deletedWithUndoUntilLeft": "{{description}}を削除しました。このページを開いて画面に表示している間は「{{action}}」で削除を取り消せます。",
     "deleteFailed": "{{description}}を削除できませんでした。",
     "restored": "{{description}}を元に戻しました。",

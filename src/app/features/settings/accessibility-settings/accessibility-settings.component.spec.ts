@@ -30,6 +30,7 @@ import {
   tokenValue,
 } from '../../../core/services/testing';
 import { saveFailed } from '../../../core/services/testing/save-failed';
+import { UndoWindowService } from '../../../core/services/undo-window.service';
 
 
 describe('AccessibilitySettingsComponent', () => {
@@ -367,6 +368,55 @@ describe('AccessibilitySettingsComponent', () => {
       expect(analytics.trackSettingsChange)
         .withContext('no undo_window change, for a length the account did not take')
         .not.toHaveBeenCalled();
+    });
+
+    describe('for the next delete, from the pick', () => {
+      let land: () => void;
+      let refuse: () => void;
+
+      async function pickThirty(): Promise<void> {
+        const root = await renderIn('en', { undoWindowSeconds: 120 });
+        mockAuthService.updateUserPreferences.and.returnValue(new Promise<void>((resolve, reject) => {
+          land = resolve;
+          refuse = () => reject(new Error('offline'));
+        }));
+        root.querySelector<HTMLElement>('.undo-window-field .mat-mdc-select-trigger')!.click();
+        fixture.detectChanges();
+        options().find(option => option.textContent?.trim() === '30 seconds')!.click();
+        fixture.detectChanges();
+      }
+
+      async function answered(): Promise<void> {
+        await new Promise(resolve => setTimeout(resolve));
+        fixture.detectChanges();
+        await fixture.whenStable();
+      }
+
+      it("is the length picked while its save is out, the profile still holding the account's", async () => {
+        await pickThirty();
+
+        expect(TestBed.inject(UndoWindowService).windowMs()).withContext('the window a delete asked for now is given').toBe(30_000);
+        expect(currentUser()?.preferences.undoWindowSeconds).withContext("the profile's own length").toBe(120);
+      });
+
+      it('stays the length picked once its save has landed and the profile holds it', async () => {
+        await pickThirty();
+
+        currentUser.set(userWith({ undoWindowSeconds: 30 }));
+        land();
+        await answered();
+
+        expect(TestBed.inject(UndoWindowService).windowMs()).toBe(30_000);
+      });
+
+      it("is the account's length again once the save is refused", async () => {
+        await pickThirty();
+
+        refuse();
+        await answered();
+
+        expect(TestBed.inject(UndoWindowService).windowMs()).toBe(120_000);
+      });
     });
   });
 

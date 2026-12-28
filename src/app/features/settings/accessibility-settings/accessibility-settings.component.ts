@@ -18,6 +18,7 @@ import {
 } from '../../../models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { saveFailedNotice } from '../../../core/utils/save-failed.utils';
+import { UndoWindowService } from '../../../core/services/undo-window.service';
 
 /**
  * Font scale, high contrast, and reduced motion — the three preferences
@@ -53,6 +54,7 @@ export class AccessibilitySettingsComponent {
   private translation = inject(TranslationService);
   private analytics = inject(AnalyticsService);
   private keyboardShortcuts = inject(KeyboardShortcutService);
+  private undoWindow = inject(UndoWindowService);
 
   readonly fontScales = FONT_SCALES;
 
@@ -112,18 +114,23 @@ export class AccessibilitySettingsComponent {
   }
 
   /**
-   * Nothing acts on the length until the account has saved it, since
-   * PendingDeleteService reads it off the account as each delete is asked
-   * for. A save that fails puts the select back to the length the account
-   * holds and reports no change, so the select never claims a length the
-   * account did not take.
+   * The length picked is the next delete's window from the pick, before the
+   * account has answered: UndoWindowService holds it over the account's
+   * until the save answers, so a delete made while the save is out, offline
+   * for one, waits as long as the select says (ADR 0305). The profile is not
+   * moved. A save that fails drops the pick there, puts the select back to
+   * the length the account holds and reports no change, so neither the
+   * select nor a delete goes on with a length the account did not take.
    *
    * As with the single-key switch, `[value]` cannot set it back on its own:
    * the pick moved the select without moving the bound length, so change
    * detection finds it equal to the value it last wrote and skips the select.
    */
   async onUndoWindowChange(event: MatSelectChange): Promise<void> {
-    if (!(await this.persist({ undoWindowSeconds: event.value }, 'settings.undoWindow'))) {
+    const answered = this.undoWindow.hold(event.value);
+    const saved = await this.persist({ undoWindowSeconds: event.value }, 'settings.undoWindow');
+    answered();
+    if (!saved) {
       event.source.value = this.undoWindowSeconds();
       return;
     }

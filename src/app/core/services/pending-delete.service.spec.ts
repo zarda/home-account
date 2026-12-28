@@ -8,6 +8,7 @@ import { DeleteLandedError, TransactionService } from './transaction.service';
 import { AuthService } from './auth.service';
 import { AnnouncerService } from './announcer.service';
 import { TranslationService } from './translation.service';
+import { UndoWindowService } from './undo-window.service';
 import { FakeNotice, catalogTranslator, createTransaction, provideNoMotion } from './testing';
 import { quotedTransactionName } from '../utils/transaction-display.utils';
 import { KeptDelete, LOCK_MANAGER, keptDeletesKey, readKeptDeletes } from './pending-delete-store';
@@ -482,6 +483,33 @@ describe('PendingDeleteService', () => {
     expect(untimed.landed()).toBeNull();
     await service.flush();
     await expectAsync(untimed.outcome).toBeResolvedTo('deleted');
+  });
+
+  it("gives a delete the length picked in Settings while that pick's save is still out, in what is heard and in the wait, and the account's length again once the save was refused", async () => {
+    chose(10);
+    const answered = TestBed.inject(UndoWindowService).hold(120);
+
+    const picked = deferred(coffee);
+
+    expect(withAction.calls.mostRecent().args[2].announcement)
+      .withContext('what is heard, with the profile still holding ten seconds')
+      .toBe(t('transactions.deletedWithUndoFor', {
+        description: '「Coffee」',
+        action: 'common.undo',
+        length: t('settings.undoWindowMinutes', { minutes: 2 }),
+      }));
+    jasmine.clock().tick(120_000 - 1);
+    await settle();
+    expect(deleteTransaction).withContext('before two minutes have passed').not.toHaveBeenCalled();
+    jasmine.clock().tick(1);
+    expect(deleteTransaction).toHaveBeenCalledOnceWith(coffee.id);
+    await expectAsync(picked.outcome).toBeResolvedTo('deleted');
+
+    answered();
+    const stored = deferred(rent);
+    jasmine.clock().tick(UNDO_WINDOW_MS);
+    expect(deleteTransaction).withContext("after the refusal, the account's ten seconds").toHaveBeenCalledWith(rent.id);
+    await expectAsync(stored.outcome).toBeResolvedTo('deleted');
   });
 
   it('runs no timer for a window turned off when its notice is hovered or focused and let go', async () => {
@@ -1395,6 +1423,13 @@ const HEARD_LENGTHS = {
   tc: { ten: '10 秒內', thirty: '30 秒內', twoMinutes: '2 分鐘內', untilLeft: '此頁面保持開啟並顯示在螢幕上時' },
 } as const;
 
+/** What ends a timed window before its time, in the words each catalog's timed sentence should hold. */
+const HEARD_ENDS_EARLY = {
+  en: ['this page is closed or leaves the screen', 'another transaction is deleted', 'another notice takes its place'],
+  ja: ['このページを閉じるか画面に表示されなくなったとき', '別の取引を削除したとき', '別の通知に置き換わったとき'],
+  tc: ['關閉此頁面或頁面不再顯示在螢幕上', '刪除另一筆交易', '有其他通知取代此通知'],
+} as const;
+
 describe('PendingDeleteService, in each catalog', () => {
   beforeEach(() => jasmine.clock().install());
   afterEach(() => {
@@ -1427,7 +1462,7 @@ describe('PendingDeleteService, in each catalog', () => {
       expect(announcement).withContext('the spoken text says more than the shown message').not.toBe(message);
     });
 
-    it(`names the Undo and its length in what is heard, in ${locale}`, () => {
+    it(`names the Undo, its length and, for a timed window, what ends it sooner in what is heard, in ${locale}`, () => {
       const t = catalogTranslator(locale, { strict: true });
       const withAction = jasmine.createSpy('withAction').and.callFake(
         (message: string, action: string) => new FakeNotice(message, action)
@@ -1458,6 +1493,13 @@ describe('PendingDeleteService, in each catalog', () => {
         expect(sentence).withContext(`${seconds}: the spoken text names the button`).toContain(t('common.undo'));
         expect(sentence).withContext(`${seconds}: the spoken text names the row`).toContain(quotedTransactionName('Coffee', t));
         expect(sentence).withContext(`${seconds}: the spoken text says how long the Undo stays`).toContain(length);
+        for (const ending of HEARD_ENDS_EARLY[locale]) {
+          if (seconds === 0) {
+            expect(sentence).withContext('0: the untimed sentence, which has no time to end before').not.toContain(ending);
+          } else {
+            expect(sentence).withContext(`${seconds}: the timed sentence says what ends the window sooner`).toContain(ending);
+          }
+        }
       }
     });
   }
