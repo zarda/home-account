@@ -115,6 +115,8 @@ describe('the route table: the guard on every move, titles, arrivals and section
   const RATES_CACHE_KEY = 'home-account.exchangeRates';
   const CASE_TIMEOUT = 60000;
   const WALK_TIMEOUT = 180000;
+  /** Longer than Chrome runs a smooth scroll, so one begun when the keys came in has moved the page, and said so, by the time the scroll is read. */
+  const SCROLL_SETTLE_MS = 800;
 
   /** The twelve shell pages and the catalog key of each one's name. */
   const SHELL_PAGES: readonly { url: string; key: string }[] = [
@@ -1178,6 +1180,11 @@ describe('the route table: the guard on every move, titles, arrivals and section
           control.focus();
           expect(document.activeElement).withContext('focus, placed on Back by the reader').toBe(control);
         }
+        const scrolled: number[] = [];
+        const onScroll = (): void => {
+          scrolled.push(scroller.scrollTop);
+        };
+        scroller.addEventListener('scroll', onScroll);
 
         held.release();
         await waitFor(
@@ -1195,8 +1202,12 @@ describe('the route table: the guard on every move, titles, arrivals and section
 
         if (placed) {
           expect(document.activeElement).withContext(`focus, still where the reader put it: ${focused()}`).toBe(control);
+          await new Promise(resolve => setTimeout(resolve, SCROLL_SETTLE_MS));
+          scroller.removeEventListener('scroll', onScroll);
+          expect(scrolled).withContext('each place a scroll took the page to once the keys were in, a smooth one counted while it ran, px').toEqual([]);
           expect(scroller.scrollTop).withContext("the page's scroll, where it was read, px").toBe(before);
         } else {
+          scroller.removeEventListener('scroll', onScroll);
           await waitFor("focus on the section's heading", () => document.activeElement === section(), 5000, () => `focus on ${focused()}`);
           const header = document.querySelector<HTMLElement>('app-header');
           const geometry = (): { top: number; floor: number; bottom: number } => {
