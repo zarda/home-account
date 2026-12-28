@@ -439,6 +439,11 @@ export class OfflineQueueService implements OnDestroy {
    * the record is already gone (a queue drained mid-write is the normal way
    * that happens) — a caller told the status has changed, and silently doing
    * nothing about it looks identical to success.
+   *
+   * A write handed a reason charges the entry a try, whatever the reason
+   * holds: an empty one is charged like any other and stored as `Unknown
+   * error`, so a failure whose error carried no message cannot be handed over
+   * past `MAX_RETRY_COUNT`. Only a write with no reason at all charges none.
    */
   async updateImageStatus(id: string, status: QueueStatus, error?: string): Promise<boolean> {
     if (!this.db) {
@@ -453,8 +458,8 @@ export class OfflineQueueService implements OnDestroy {
     }
 
     image.status = status;
-    if (error) {
-      image.lastError = error;
+    if (error !== undefined) {
+      image.lastError = error || 'Unknown error';
       image.retryCount += 1;
     }
     await this.db.put('pending-images', image);

@@ -151,14 +151,14 @@ export class OfflineQueueProcessorService implements OnDestroy {
       owner = queued.userId;
       triesBefore = queued.retryCount;
       if (queued.userId !== this.authService.userId()) {
-        await this.queue.updateImageStatus(id, 'pending');
+        await this.handBack(id);
         return;
       }
 
       const file = queuedImageFile(queued);
 
       if (!(await this.aiStrategy.cloudProvidersReady()) || queued.userId !== this.authService.userId()) {
-        await this.queue.updateImageStatus(id, 'pending');
+        await this.handBack(id);
         return;
       }
 
@@ -166,7 +166,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
       try {
         const result = await this.aiStrategy.processReceipt(file);
         if (queued.userId !== this.authService.userId()) {
-          await this.queue.updateImageStatus(id, 'pending');
+          await this.handBack(id);
           return;
         }
         if (result.transactions.length === 0) {
@@ -181,7 +181,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
           file,
         );
         if (written === null || queued.userId !== this.authService.userId()) {
-          await this.queue.updateImageStatus(id, 'pending');
+          await this.handBack(id);
           return;
         }
         const { landed, refused, receiptsSkipped, typesFlagged } = written;
@@ -208,10 +208,26 @@ export class OfflineQueueProcessorService implements OnDestroy {
       }
     } catch (error) {
       if (owner !== undefined && owner !== this.authService.userId()) {
-        await this.queue.updateImageStatus(id, 'pending');
+        await this.handBack(id);
         return;
       }
       await this.markNotImported(id, this.errorMessage(error), owner, triesBefore);
+    }
+  }
+
+  /**
+   * Return the entry to `pending`, which spends no try. A queue write that
+   * throws here is logged and goes no further: the entry was not read, or was
+   * read for an owner who has gone, so marking it `failed` in answer would
+   * charge a try on no failure of the receipt's, and letting the throw out
+   * would leave a rejection nobody handles, since the drain is not awaited.
+   * The entry then stands as `processing` until the next launch sweeps it back.
+   */
+  private async handBack(id: string): Promise<void> {
+    try {
+      await this.queue.updateImageStatus(id, 'pending');
+    } catch (error) {
+      console.error('[OfflineQueueProcessor] The entry was not handed back', id, error);
     }
   }
 
@@ -221,7 +237,8 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * `triesBefore` the retry count it held before this try, both `undefined`
    * when it never was peeked. The owner is compared with the account signed in
    * once the mark is recorded: with another there, or none, the mark stands
-   * and nothing is said.
+   * and nothing is said. A mark whose write throws is logged and nothing is
+   * said either, since the entry did not move.
    */
   private async markNotImported(
     id: string,
@@ -229,7 +246,13 @@ export class OfflineQueueProcessorService implements OnDestroy {
     owner: string | undefined,
     triesBefore: number | undefined,
   ): Promise<void> {
-    const recorded = await this.queue.updateImageStatus(id, 'failed', reason);
+    let recorded: boolean;
+    try {
+      recorded = await this.queue.updateImageStatus(id, 'failed', reason);
+    } catch (error) {
+      console.error('[OfflineQueueProcessor] The failed mark was not written', id, error);
+      return;
+    }
     this.warnIfDropped(id, recorded);
     if (!recorded || triesBefore === undefined || owner !== this.authService.userId()) return;
     const message = triesBefore + 1 >= MAX_RETRY_COUNT
@@ -425,7 +448,12 @@ export class OfflineQueueProcessorService implements OnDestroy {
     };
   }
 
+  /**
+   * The error's message, or `Unknown error` for a thrown value that is no
+   * `Error` or whose message is empty, so the reason handed to the queue with a
+   * `failed` mark is never the empty string.
+   */
   private errorMessage(error: unknown): string {
-    return error instanceof Error ? error.message : 'Unknown error';
+    return (error instanceof Error && error.message) || 'Unknown error';
   }
 }

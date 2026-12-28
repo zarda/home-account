@@ -166,6 +166,27 @@ describe('OfflineQueueService', () => {
       expect(img?.lastError).toBe('boom');
     });
 
+    it('charges a try for a failure whose reason is empty, and stores a named one', async () => {
+      const id = await service.queueImage(imageFile());
+
+      await service.updateImageStatus(id, 'failed', '');
+
+      const [stored] = await service.getPendingImages();
+      expect(stored.retryCount).toBe(1);
+      expect(stored.lastError).toBe('Unknown error');
+    });
+
+    it('charges no try for a status written with no reason at all', async () => {
+      const id = await service.queueImage(imageFile());
+
+      await service.updateImageStatus(id, 'processing');
+      await service.updateImageStatus(id, 'pending');
+
+      const [stored] = await service.getPendingImages();
+      expect(stored.retryCount).toBe(0);
+      expect(stored.lastError).toBeUndefined();
+    });
+
     it('reports a status update for a record that is gone', async () => {
       const consoleWarnSpy = spyOn(console, 'warn');
       expect(await service.updateImageStatus('missing', 'completed')).toBeFalse();

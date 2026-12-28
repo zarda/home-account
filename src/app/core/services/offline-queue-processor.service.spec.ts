@@ -1531,6 +1531,116 @@ describe('OfflineQueueProcessorService', () => {
       });
     });
   });
+
+  describe('a hand-back that throws', () => {
+    const settle = () => new Promise((r) => setTimeout(r, 25));
+    let logged: jasmine.Spy;
+
+    beforeEach(() => {
+      logged = spyOn(console, 'error');
+    });
+
+    /**
+     * How many lines the drain itself logged. Any other line on
+     * `console.error` fails the case: it is where zone.js sends a rejection
+     * nobody caught, which the drain, never awaited, would leave.
+     */
+    function ownLines(): number {
+      const lines = logged.calls.allArgs().map((args) => String(args[0]));
+      expect(lines.filter((line) => !line.startsWith('[OfflineQueueProcessor]'))).toEqual([]);
+      return lines.length;
+    }
+
+    function refuse(status: string): void {
+      queue.updateImageStatus.and.callFake(async (_id: string, written: string) => {
+        if (written === status) throw new Error('IDB down');
+        return true;
+      });
+    }
+
+    it('spends no try and says nothing when the providers are not up and the write back to pending throws', async () => {
+      ai.cloudProvidersReady.and.resolveTo(false);
+      refuse('pending');
+
+      dispatchImage('img_60');
+      await waitFor(() => queue.updateImageStatus.calls.any());
+      await settle();
+
+      expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[])
+        .withContext('the hand-back alone, and never the failed mark that spends a try')
+        .toEqual([['img_60', 'pending']]);
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(attempts.service.begin).not.toHaveBeenCalled();
+      expect(ownLines()).toEqual(1);
+    });
+
+    it('spends no try, files no failure and says nothing when the owner is back by the time the write back throws', async () => {
+      let land!: () => void;
+      const held = new Promise<void>((resolve) => { land = resolve; });
+      ai.processReceipt.and.returnValue(held.then(() => processingResult([extracted()])));
+      queue.updateImageStatus.and.callFake(async () => {
+        userId.set('user-a');
+        throw new Error('IDB down');
+      });
+
+      dispatchImage('img_61');
+      await waitFor(() => ai.processReceipt.calls.any());
+      userId.set(null);
+      land();
+      await waitFor(() => queue.updateImageStatus.calls.any());
+      await settle();
+
+      expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([['img_61', 'pending']]);
+      expect(attempts.handle.failed).not.toHaveBeenCalled();
+      expect(transactions.addTransaction).not.toHaveBeenCalled();
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(ownLines()).toEqual(1);
+    });
+
+    it('leaves no unhandled rejection when the owner left during a read that throws and the write back throws too', async () => {
+      let land!: () => void;
+      const held = new Promise<void>((resolve) => { land = resolve; });
+      ai.processReceipt.and.returnValue(held.then(() => { throw new Error('AI unavailable'); }));
+      refuse('pending');
+
+      dispatchImage('img_62');
+      await waitFor(() => ai.processReceipt.calls.any());
+      userId.set(null);
+      land();
+      await waitFor(() => queue.updateImageStatus.calls.any());
+      await settle();
+
+      expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([['img_62', 'pending']]);
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(ownLines()).toEqual(1);
+    });
+
+    it('leaves no unhandled rejection and says nothing when the failed mark itself throws', async () => {
+      ai.processReceipt.and.rejectWith(new Error('AI unavailable'));
+      refuse('failed');
+
+      dispatchImage('img_63');
+      await waitFor(() => queue.updateImageStatus.calls.any());
+      await settle();
+
+      expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[])
+        .toEqual([['img_63', 'failed', 'AI unavailable']]);
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(ownLines()).toEqual(1);
+    });
+  });
+
+  describe('an error that carries no message', () => {
+    it('gives the failed mark a named reason, so the queue charges the try', async () => {
+      ai.processReceipt.and.rejectWith(new Error(''));
+
+      dispatchImage('img_64');
+      await waitFor(() => queue.updateImageStatus.calls.any());
+
+      expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[])
+        .toEqual([['img_64', 'failed', 'Unknown error']]);
+    });
+  });
 });
 
 describe('OfflineQueueProcessorService: a key saved while Sync Now drains', () => {
