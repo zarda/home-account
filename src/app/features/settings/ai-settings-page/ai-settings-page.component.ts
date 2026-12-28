@@ -34,13 +34,12 @@ import {
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { LLM_PROVIDERS } from '../../../core/config/llm-providers';
-import {
-  NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService,
-} from '../../../core/services/notification.service';
+import { NotificationService } from '../../../core/services/notification.service';
+import { QueueSyncNoticeService } from '../../../core/services/queue-sync-notice.service';
 import { CategoryMemoryService } from '../../../core/services/category-memory.service';
 import { TagMemoryService } from '../../../core/services/tag-memory.service';
 import { PageArrivalService } from '../../../core/services/page-arrival.service';
-import { countSentences, joinSentences, queuedReceiptLine } from '../../../core/utils/import-review.utils';
+import { queuedReceiptLine } from '../../../core/utils/import-review.utils';
 import { sectionFromParam } from '../../../core/utils/tab-query-param.utils';
 import { landOnSection } from '../../../shared/utils/land-on-section';
 
@@ -97,6 +96,7 @@ export class AiSettingsPageComponent implements OnInit {
   private strategyService = inject(AIStrategyService);
   private pwaService = inject(PwaService);
   private offlineQueue = inject(OfflineQueueService);
+  private queueSyncNotice = inject(QueueSyncNoticeService);
   private translationService = inject(TranslationService);
   private cloudLLMProvider = inject(CloudLLMProviderService);
   private authService = inject(AuthService);
@@ -863,14 +863,15 @@ export class AiSettingsPageComponent implements OnInit {
   }
 
   /**
-   * Drains the offline queue and says what it sent. Where Sync Now has nothing
+   * Drains the offline queue and says what it sent, in the notice
+   * `QueueSyncNoticeService.afterSyncNow` composes. Where Sync Now has nothing
    * to do it returns first: the held button is not the guard, since it keeps
    * focus by staying pressable, and a press on it still reaches this method.
    */
   async syncQueue(): Promise<void> {
     if (!this.canSyncNow()) return;
 
-    this.reportSync(await this.offlineQueue.syncQueue());
+    this.queueSyncNotice.afterSyncNow(await this.offlineQueue.syncQueue(), MAX_RETRY_COUNT);
   }
 
   /**
@@ -887,33 +888,6 @@ export class AiSettingsPageComponent implements OnInit {
     } catch {
       const message = this.translationService.t('aiPage.queueClearFailed');
       this.notifications.error(message);
-    }
-  }
-
-  /**
-   * One notice for what a sync did, in up to three sentences: how many receipts
-   * went to the reader, how many were already out of tries, and that the sync
-   * broke off. It is an error unless the first stands alone. A sync with none
-   * of the three raises nothing. A notice of more than one sentence stays up
-   * `NOTICE_MS_PER_EXTRA_SENTENCE` longer for each past the first.
-   */
-  private reportSync({ sent, failed, brokeOff }: { sent: number; failed: number; brokeOff: boolean }): void {
-    const t = (key: string, params?: Record<string, string | number>): string =>
-      this.translationService.t(key, params);
-    const reading = sent > 0 ? t('aiPage.queueSent', { count: sent }) : '';
-    const spent = failed > 0 ? t('aiPage.queueOutOfTries', { count: failed, tries: MAX_RETRY_COUNT }) : '';
-    const broken = brokeOff ? t('aiPage.queueSyncFailed') : '';
-    const message = joinSentences(t, joinSentences(t, reading, spent), broken);
-    if (!message) return;
-
-    const tone = failed > 0 || brokeOff ? 'error' : 'info';
-    const extra = countSentences(message) - 1;
-    if (extra > 0) {
-      this.notifications[tone](message, {
-        durationMs: NOTIFICATION_DURATION_MS[tone] + extra * NOTICE_MS_PER_EXTRA_SENTENCE,
-      });
-    } else {
-      this.notifications[tone](message);
     }
   }
 

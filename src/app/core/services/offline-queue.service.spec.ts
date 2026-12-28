@@ -3,6 +3,7 @@ import { WritableSignal, computed, signal } from '@angular/core';
 import { openDB } from 'idb';
 import {
   DB_NAME,
+  MAX_RETRY_COUNT,
   OfflineQueueService,
   QUEUE_CLOSED_FOR_UPGRADE,
   QUEUE_NOT_SIGNED_IN,
@@ -12,6 +13,7 @@ import {
 import { PwaService } from './pwa.service';
 import { AuthService } from './auth.service';
 import { AIStrategyService } from './ai-strategy.service';
+import { QueueSyncNoticeService } from './queue-sync-notice.service';
 
 async function waitFor(pred: () => boolean, timeout = 3000): Promise<void> {
   const start = Date.now();
@@ -35,6 +37,8 @@ describe('OfflineQueueService', () => {
   /** The Auto-sync switch, as the strategy service's preferences carry it. */
   let autoSync: WritableSignal<boolean>;
   let strategy: Pick<AIStrategyService, 'preferences'>;
+  /** Stands in for the notices a sync raises; the queue's cases read what it was handed. */
+  let syncNotice: jasmine.SpyObj<QueueSyncNoticeService>;
   /**
    * Armed before the service is injected: anything the constructor or the
    * database's open logged would land before `isReady()` answers, so a spy
@@ -49,6 +53,7 @@ describe('OfflineQueueService', () => {
     userId = signal<string | null>('user-a');
     autoSync = signal(true);
     strategy = { preferences: computed(() => ({ autoSync: autoSync() })) };
+    syncNotice = jasmine.createSpyObj<QueueSyncNoticeService>('QueueSyncNoticeService', ['afterReconnect', 'afterSyncNow']);
 
     TestBed.configureTestingModule({
       providers: [
@@ -56,6 +61,7 @@ describe('OfflineQueueService', () => {
         { provide: PwaService, useValue: pwa },
         { provide: AuthService, useValue: { userId } },
         { provide: AIStrategyService, useValue: strategy },
+        { provide: QueueSyncNoticeService, useValue: syncNotice },
       ],
     });
     consoleLogSpy = spyOn(console, 'log');
@@ -83,6 +89,7 @@ describe('OfflineQueueService', () => {
         { provide: PwaService, useValue: pwa },
         { provide: AuthService, useValue: { userId } },
         { provide: AIStrategyService, useValue: strategy },
+        { provide: QueueSyncNoticeService, useValue: syncNotice },
       ],
     });
     const reopened = TestBed.inject(OfflineQueueService);
@@ -366,6 +373,87 @@ describe('OfflineQueueService', () => {
       expect(order.filter(step => step === 'write').length).toBeGreaterThan(0);
       expect(order.slice(-2)).toEqual(['hand-over', 'hand-over']);
       expect(order.slice(0, -2)).not.toContain('hand-over');
+    });
+
+    describe('on a reconnect', () => {
+      async function reconnect(): Promise<void> {
+        window.dispatchEvent(new Event('online'));
+        await waitFor(() => service.isSyncing());
+        await waitFor(() => !service.isSyncing());
+        await new Promise((r) => setTimeout(r, 25));
+      }
+
+      it('hands what the sync answered to the reconnect notice, with the queue\'s count of tries', async () => {
+        await service.queueImage(imageFile('a.jpg'));
+        const spent = await service.queueImage(imageFile('b.jpg'));
+        for (let i = 0; i < MAX_RETRY_COUNT; i++) await service.updateImageStatus(spent, 'failed', 'e');
+
+        await reconnect();
+
+        expect(syncNotice.afterReconnect.calls.allArgs()).toEqual([
+          [{ sent: 1, failed: 1, brokeOff: false }, MAX_RETRY_COUNT],
+        ]);
+        expect(syncNotice.afterSyncNow).not.toHaveBeenCalled();
+      });
+
+      it('hands on a sync that broke off', async () => {
+        await service.queueImage(imageFile());
+        spyOn(console, 'error');
+        spyOn(service, 'getPendingImages').and.rejectWith(new Error('IDB down'));
+
+        await reconnect();
+
+        expect(syncNotice.afterReconnect.calls.allArgs()).toEqual([
+          [{ sent: 0, failed: 0, brokeOff: true }, MAX_RETRY_COUNT],
+        ]);
+      });
+
+      it('raises the notice before a read of the queue begun at the hand-over can answer', async () => {
+        const spent = await service.queueImage(imageFile('a.jpg'));
+        for (let i = 0; i < MAX_RETRY_COUNT; i++) await service.updateImageStatus(spent, 'failed', 'e');
+        await service.queueImage(imageFile('b.jpg'));
+        const order: string[] = [];
+        syncNotice.afterReconnect.and.callFake(() => { order.push('notice'); });
+        const listener = (e: Event) => {
+          order.push('hand-over');
+          void service.peekQueuedImage((e as CustomEvent<{ id: string }>).detail.id).then(() => order.push('read'));
+        };
+        window.addEventListener('process-queued-image', listener);
+        try {
+          window.dispatchEvent(new Event('online'));
+          await waitFor(() => order.includes('read'));
+        } finally {
+          window.removeEventListener('process-queued-image', listener);
+        }
+
+        expect(order).toEqual(['hand-over', 'notice', 'read']);
+      });
+
+      it('says nothing when the account changed while the sync ran: the counts were another account\'s', async () => {
+        const spent = await service.queueImage(imageFile());
+        for (let i = 0; i < MAX_RETRY_COUNT; i++) await service.updateImageStatus(spent, 'failed', 'e');
+        const read = service.getPendingImages.bind(service);
+        spyOn(service, 'getPendingImages').and.callFake(async () => {
+          const images = await read();
+          userId.set('user-b');
+          return images;
+        });
+
+        await reconnect();
+
+        expect(syncNotice.afterReconnect).not.toHaveBeenCalled();
+      });
+
+      it('raises nothing itself for a sync asked for by hand, which its caller reports', async () => {
+        const spent = await service.queueImage(imageFile());
+        for (let i = 0; i < MAX_RETRY_COUNT; i++) await service.updateImageStatus(spent, 'failed', 'e');
+
+        expect(await service.syncQueue()).toEqual({ sent: 0, failed: 1, brokeOff: false });
+        await new Promise((r) => setTimeout(r, 25));
+
+        expect(syncNotice.afterReconnect).not.toHaveBeenCalled();
+        expect(syncNotice.afterSyncNow).not.toHaveBeenCalled();
+      });
     });
 
     it('still hands over the receipts it had marked when a later one cannot be written', async () => {

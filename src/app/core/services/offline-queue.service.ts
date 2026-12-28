@@ -3,6 +3,7 @@ import { openDB, DBSchema, IDBPDatabase } from 'idb';
 import { PwaService } from './pwa.service';
 import { AuthService } from './auth.service';
 import { AIStrategyService } from './ai-strategy.service';
+import { QueueSyncNoticeService } from './queue-sync-notice.service';
 import { newSeed, opaqueRowId } from '../utils/opaque-id.utils';
 
 /**
@@ -130,6 +131,7 @@ export class OfflineQueueService implements OnDestroy {
   private pwaService = inject(PwaService);
   private authService = inject(AuthService);
   private aiStrategy = inject(AIStrategyService);
+  private syncNotice = inject(QueueSyncNoticeService);
 
   private db: IDBPDatabase<OfflineQueueDB> | null = null;
   private syncInProgress = false;
@@ -344,10 +346,27 @@ export class OfflineQueueService implements OnDestroy {
   private setupListeners(): void {
     this.onlineHandler = () => {
       if (this.aiStrategy.preferences().autoSync && this.pwaService.isOnline() && this.hasPendingItems()) {
-        this.syncQueue();
+        void this.syncOnReconnect();
       }
     };
     window.addEventListener('online', this.onlineHandler);
+  }
+
+  /**
+   * The sync a returning connection starts, and the notice for what it found:
+   * how many receipts are out of tries and whether it broke off, through
+   * `QueueSyncNoticeService.afterReconnect`. Nothing but the sync's own answer
+   * is awaited, so the notice is up as soon as the receipts are handed over and
+   * before any of them can be read. Where the account changed while the sync
+   * ran nothing is said: the counts were made for the account that left.
+   * `syncQueue()` itself raises nothing, since a caller that asks by hand
+   * reports for itself.
+   */
+  private async syncOnReconnect(): Promise<void> {
+    const account = this.currentUserId();
+    const outcome = await this.syncQueue();
+    if (account !== this.currentUserId()) return;
+    this.syncNotice.afterReconnect(outcome, MAX_RETRY_COUNT);
   }
 
   /**
