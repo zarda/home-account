@@ -55,7 +55,7 @@ export class ThemeService {
       inject(DestroyRef).onDestroy(() => root.classList.toggle(name, found));
     }
 
-    this.initSystemPreferenceListener();
+    this.initSystemPreferenceListener(inject(DestroyRef));
 
     effect(() => {
       this.applyTheme(this.effectiveTheme());
@@ -89,18 +89,22 @@ export class ThemeService {
   }
 
   /**
-   * Initialize listener for system color scheme preference
+   * Initialize listener for system color scheme preference. The listener is
+   * taken off as the injector goes, as AccessibilityService takes its own
+   * off: the media query outlives a test bed's module, and a listener left
+   * on it kept every service a run had built alive and set its signal on
+   * each change.
    */
-  private initSystemPreferenceListener(): void {
+  private initSystemPreferenceListener(destroyRef: DestroyRef): void {
     if (typeof window === 'undefined') return;
 
     this.mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
     this._systemPreference.set(this.mediaQuery.matches ? 'dark' : 'light');
 
-    this.mediaQuery.addEventListener('change', (event) => {
-      this._systemPreference.set(event.matches ? 'dark' : 'light');
-    });
+    const listener = (event: MediaQueryListEvent) => this._systemPreference.set(event.matches ? 'dark' : 'light');
+    this.mediaQuery.addEventListener('change', listener);
+    destroyRef.onDestroy(() => this.mediaQuery?.removeEventListener('change', listener));
   }
 
   /**
