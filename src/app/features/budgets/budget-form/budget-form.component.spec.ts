@@ -466,7 +466,7 @@ describe('BudgetFormComponent', () => {
       await component.onSubmit();
 
       const notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error.calls.allArgs()).toEqual([['budget.saveFailed']]);
       expect(console.error).toHaveBeenCalled();
       expect(mockDialogRef.close).not.toHaveBeenCalled();
       expect(component.isSubmitting()).toBeFalse();
@@ -662,9 +662,26 @@ describe('BudgetFormComponent', () => {
 
       await component.onSubmit();
 
-      expect(notifications.error).toHaveBeenCalledOnceWith('common.error');
+      expect(notifications.error).toHaveBeenCalledOnceWith(echoTranslation('budget.saveFailed', { name: 'Groceries' }));
       expect(notifications.success).not.toHaveBeenCalled();
     });
+
+    for (const [locale, words] of [
+      ['en', "Couldn't save budget Groceries."],
+      ['ja', '予算「Groceries」を保存できませんでした。'],
+      ['tc', '無法儲存預算「Groceries」。'],
+    ] as const) {
+      it(`names the budget whose save failed from the catalog, in ${locale}`, async () => {
+        await open({ mode: 'edit', budget: createMockBudget() }, locale);
+        mockBudgetService.updateBudget.and.rejectWith(new Error('permission-denied'));
+        spyOn(console, 'error');
+
+        await component.onSubmit();
+
+        expect(notifications.error.calls.allArgs()).toEqual([[words]]);
+        expect(mockDialogRef.close).not.toHaveBeenCalled();
+      });
+    }
 
     it('Cancel raises no success', async () => {
       await open({ mode: 'add' });

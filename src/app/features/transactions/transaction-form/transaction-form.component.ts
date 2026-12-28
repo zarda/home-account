@@ -1024,7 +1024,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
         this.notifications.error(this.translationService.t('transactions.splitFailed'));
       } else {
         console.error('[TransactionForm] Save failed:', error);
-        this.notifications.error(this.translationService.t('common.error'));
+        this.notifications.error(this.translationService.t('transactions.saveFailed'));
       }
     } finally {
       this.isSubmitting.set(false);
@@ -1764,7 +1764,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       this.storedReceipts.update(list => list.filter(entry => entry.slot !== stored.slot));
       this.notifications.success(this.translationService.t('receiptImages.removed'));
     } catch {
-      this.notifications.error(this.translationService.t('common.error'));
+      this.notifications.error(this.translationService.t('receiptImages.removeFailed'));
     } finally {
       this.busyStoredSlot.set(null);
     }

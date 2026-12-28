@@ -2320,7 +2320,7 @@ describe('AiSettingsPageComponent', () => {
 
       await component.clearTagMemory();
 
-      expect(notifications.error).toHaveBeenCalled();
+      expect(notifications.error.calls.allArgs()).toEqual([['aiPage.tagMemoryClearFailed']]);
       expect(component.clearingTagMemory()).toBeFalse();
     });
   });
@@ -2712,11 +2712,30 @@ describe('AiSettingsPageComponent', () => {
 
       await component.clearCategoryMemory();
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error.calls.allArgs()).toEqual([['aiPage.categoryMemoryClearFailed']]);
       expect(component.clearingCategoryMemory())
         .withContext('the flag after a rejected clear, which left raised would freeze the button for the session')
         .toBeFalse();
     });
+  });
+
+  describe('a memory clear that fails, in words that name what was not cleared', () => {
+    for (const [locale, categories, tags] of [
+      ['en', "Couldn't clear the remembered categories.", "Couldn't clear the remembered tags."],
+      ['ja', '記憶したカテゴリを消去できませんでした。', '記憶したタグを消去できませんでした。'],
+      ['tc', '無法清除記住的類別。', '無法清除記住的標籤。'],
+    ] as const) {
+      it(`says each from the catalog, in ${locale}`, async () => {
+        spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator(locale, { strict: true }));
+        categoryMemoryMock.clear.and.rejectWith(new Error('denied'));
+        tagMemoryMock.clear.and.rejectWith(new Error('denied'));
+
+        await component.clearCategoryMemory();
+        await component.clearTagMemory();
+
+        expect(notifications.error.calls.allArgs()).toEqual([[categories], [tags]]);
+      });
+    }
   });
 
   describe("the two memory clears, which show together in the same words, so each is named by its card's title for what it forgets (real template)", () => {

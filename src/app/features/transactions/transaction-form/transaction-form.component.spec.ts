@@ -593,7 +593,7 @@ describe('TransactionFormComponent', () => {
       });
     });
 
-    it('reports a generic save failure instead of swallowing it', async () => {
+    it('names the save when it fails for a reason the form has no words for, instead of swallowing it', async () => {
       transactionService.addTransaction.and.rejectWith(new Error('permission-denied'));
       spyOn(console, 'error');
       const component = build().componentInstance;
@@ -601,7 +601,7 @@ describe('TransactionFormComponent', () => {
 
       await component.onSubmit();
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error.calls.allArgs()).toEqual([['transactions.saveFailed']]);
       expect(console.error).toHaveBeenCalled();
       expect(dialogRef.close).not.toHaveBeenCalled();
       expect(component.isSubmitting()).toBeFalse();
@@ -1283,7 +1283,7 @@ describe('TransactionFormComponent', () => {
 
         expect(notifications.withAction).not.toHaveBeenCalled();
         expect(notifications.success).not.toHaveBeenCalled();
-        expect(notifications.error).toHaveBeenCalledOnceWith('common.error');
+        expect(notifications.error).toHaveBeenCalledOnceWith('transactions.saveFailed');
       });
 
       it('a refused share, which leaves the form open, raises no notice of a save', async () => {
@@ -1928,7 +1928,7 @@ describe('TransactionFormComponent', () => {
         await component.onSubmit();
 
         expect(notifications.error).toHaveBeenCalledWith('transactions.splitFailed');
-        expect(notifications.error).not.toHaveBeenCalledWith('common.error');
+        expect(notifications.error.calls.count()).withContext('error notices').toBe(1);
       });
 
       it('refuses to submit while offline and writes nothing', async () => {
@@ -2023,6 +2023,18 @@ describe('TransactionFormComponent', () => {
         { url: 'https://storage.example.com/r0.jpg', slot: 0 },
       ]);
       expect(notifications.success).toHaveBeenCalledWith('receiptImages.removed');
+    });
+
+    it('says the image could not be removed when its removal fails, keeps it, and frees its slot', async () => {
+      transactionService.removeReceiptAt.and.rejectWith(new Error('permission-denied'));
+      const component = build({ mode: 'edit', transaction: multiImageTxn() }).componentInstance;
+
+      await component.removeStoredReceipt({ url: 'https://storage.example.com/r1.jpg', slot: 1 });
+
+      expect(notifications.error.calls.allArgs()).toEqual([['receiptImages.removeFailed']]);
+      expect(notifications.success).not.toHaveBeenCalled();
+      expect(component.storedReceipts().length).withContext('the stored images').toBe(2);
+      expect(component.busyStoredSlot()).withContext('the slot held').toBeNull();
     });
 
     it('keeps the image when the confirmation is declined', async () => {

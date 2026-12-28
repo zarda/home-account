@@ -353,7 +353,7 @@ export class AiSettingsPageComponent implements OnInit {
       await this.categoryMemory.clear();
       this.notifications.success(this.translationService.t('aiPage.categoryMemoryCleared'));
     } catch {
-      this.notifications.error(this.translationService.t('common.error'));
+      this.notifications.error(this.translationService.t('aiPage.categoryMemoryClearFailed'));
     } finally {
       this.clearingCategoryMemory.set(false);
     }
@@ -366,7 +366,7 @@ export class AiSettingsPageComponent implements OnInit {
       await this.tagMemory.clear();
       this.notifications.success(this.translationService.t('aiPage.tagMemoryCleared'));
     } catch {
-      this.notifications.error(this.translationService.t('common.error'));
+      this.notifications.error(this.translationService.t('aiPage.tagMemoryClearFailed'));
     } finally {
       this.clearingTagMemory.set(false);
     }

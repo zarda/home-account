@@ -195,7 +195,9 @@ export class BudgetFormComponent implements OnInit {
       }
     } catch (error) {
       console.error('[BudgetForm] Save failed:', error);
-      this.notifications.error(this.translationService.t('common.error'));
+      this.notifications.error(
+        this.translationService.t('budget.saveFailed', { name: String(this.form.value.name ?? '').trim() })
+      );
     } finally {
       this.isSubmitting.set(false);
     }

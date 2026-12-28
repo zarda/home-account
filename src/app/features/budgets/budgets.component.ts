@@ -344,7 +344,7 @@ export class BudgetsComponent implements OnInit, OnDestroy {
           this.notifications.success(this.translationService.t('budget.deleted', { name: budget.name }));
         } catch (error) {
           console.error('[Budgets] Delete failed:', error);
-          this.notifications.error(this.translationService.t('common.error'));
+          this.notifications.error(this.translationService.t('budget.deleteFailed', { name: budget.name }));
         }
       }
     });

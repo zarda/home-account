@@ -24,6 +24,7 @@ import {
   createTransaction,
   createTranslationStub,
   createLocaleFormatStub,
+  echoTranslation,
   expectPainted,
   expectTapsWithin,
   keepThePageWhereFound,
@@ -201,6 +202,61 @@ describe('ReceiptImageManagerComponent', () => {
     expect(transactionService.removeReceiptAt).not.toHaveBeenCalled();
     expect(component.groups()[0].images.length).toBe(2);
   });
+
+  it('says the images could not be loaded when the read fails, and stops the spinner', async () => {
+    transactionService.getTransactionsWithReceiptsOnce.and.rejectWith(new Error('unavailable'));
+    const component = build();
+
+    await component.ngOnInit();
+
+    expect(notifications.error.calls.allArgs()).toEqual([['receiptImages.loadFailed']]);
+    expect(component.isLoading()).toBeFalse();
+    expect(component.groups()).toEqual([]);
+  });
+
+  it('says the image could not be removed when its removal fails, keeps it, and lets it be pressed again', async () => {
+    transactionService.removeReceiptAt.and.rejectWith(new Error('permission-denied'));
+    const component = build();
+    await component.ngOnInit();
+    const group = component.groups()[0];
+
+    await component.removeImage(group, group.images[1]);
+
+    expect(notifications.error.calls.allArgs()).toEqual([['receiptImages.removeFailed']]);
+    expect(notifications.success).not.toHaveBeenCalled();
+    expect(component.groups()[0].images.length).withContext("the group's images").toBe(2);
+    expect(component.isBusy('t1', 1)).withContext('the image, still held').toBeFalse();
+  });
+
+  it('says how many images could not be removed when removing a whole group fails, and keeps the group', async () => {
+    transactionService.removeAllReceipts.and.rejectWith(new Error('permission-denied'));
+    const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+    translation.t.and.callFake(echoTranslation);
+    const component = build();
+    await component.ngOnInit();
+
+    await component.removeAllImages(component.groups()[0]);
+
+    expect(notifications.error.calls.allArgs()).toEqual([[echoTranslation('receiptImages.removeAllFailed', { count: 2 })]]);
+    expect(notifications.success).not.toHaveBeenCalled();
+    expect(component.groups().map(g => g.transaction.id)).toEqual(['t1', 't2']);
+  });
+
+  for (const [locale, words] of [
+    ['en', ["Couldn't load your receipt images.", "Couldn't remove the receipt image.", "Couldn't remove the 2 receipt images."]],
+    ['ja', ['レシート画像を読み込めませんでした。', 'レシート画像を削除できませんでした。', 'レシート画像 2 枚を削除できませんでした。']],
+    ['tc', ['無法載入收據圖片。', '無法刪除收據圖片。', '無法刪除 2 張收據圖片。']],
+  ] as const) {
+    it(`names the read and each removal that failed in the catalog's words, in ${locale}`, () => {
+      const t = catalogTranslator(locale, { strict: true });
+
+      expect([
+        t('receiptImages.loadFailed'),
+        t('receiptImages.removeFailed'),
+        t('receiptImages.removeAllFailed', { count: 2 }),
+      ]).toEqual([...words]);
+    });
+  }
 
   it('removes a whole group at once after a count-aware confirmation', async () => {
     const component = build();

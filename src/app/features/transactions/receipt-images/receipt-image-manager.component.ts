@@ -145,7 +145,7 @@ export class ReceiptImageManagerComponent implements OnInit {
         .map(transaction => ({ transaction, images: receiptImageSlots(transaction) }))
         .sort(byDateThenId));
     } catch {
-      this.notifications.error(this.translationService.t('common.error'));
+      this.notifications.error(this.translationService.t('receiptImages.loadFailed'));
     } finally {
       this.isLoading.set(false);
     }
@@ -206,7 +206,7 @@ export class ReceiptImageManagerComponent implements OnInit {
       this.dropImage(id, image.slot);
       this.notifications.success(this.translationService.t('receiptImages.removed'));
     } catch {
-      this.notifications.error(this.translationService.t('common.error'));
+      this.notifications.error(this.translationService.t('receiptImages.removeFailed'));
     } finally {
       this.setBusy(`${id}:${image.slot}`, false);
     }
@@ -235,7 +235,7 @@ export class ReceiptImageManagerComponent implements OnInit {
         this.translationService.t('receiptImages.removedAll', { count })
       );
     } catch {
-      this.notifications.error(this.translationService.t('common.error'));
+      this.notifications.error(this.translationService.t('receiptImages.removeAllFailed', { count }));
     } finally {
       this.setBusy(`${id}:*`, false);
     }
