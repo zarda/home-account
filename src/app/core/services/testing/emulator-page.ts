@@ -10,7 +10,7 @@ import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/
 import { getFirestore, connectFirestoreEmulator, waitForPendingWrites, Firestore } from '@angular/fire/firestore';
 import { getStorage, connectStorageEmulator, Storage } from '@angular/fire/storage';
 import { routes } from '../../../app.routes';
-import { DEFAULT_USER_PREFERENCES } from '../../../models';
+import { DEFAULT_USER_PREFERENCES, type UserPreferences } from '../../../models';
 import { provideAppCharts } from '../../config/chart.config';
 import { provideAppDatepicker } from '../../config/datepicker.config';
 import { provideAppDialogs } from '../../config/dialog.config';
@@ -41,7 +41,10 @@ export interface EmulatorPage {
  * options, the client's Firestore, Auth and Storage, and a MockAuthService
  * whose user has the emulator's uid and has finished onboarding, so no
  * welcome dialog opens over the page. `providers` are the case's own, laid
- * after these, so one of them stands in place of any above. The module is
+ * after these, so one of them stands in place of any above. `preferences`
+ * are laid over that user's, for a case whose account has a switch on, or
+ * has not finished its welcome (`onboardingCompleted: undefined`); the case
+ * reaches the user itself through `AuthService`, which is the mock. The module is
  * kept between cases (`destroyAfterEach: false`), since a Firestore timer
  * firing into a torn-down injector fails with NG0205: `leaveEmulatorPage`
  * ends the case instead, and the describe calls `keepTheThemeWhereFound`.
@@ -49,7 +52,11 @@ export interface EmulatorPage {
  * one. A sign-in that fails deletes the client before it throws, since the
  * case has nothing yet to hand `leaveEmulatorPage`.
  */
-export async function bringEmulatorPageOnline(name: string, providers: Provider[] = []): Promise<EmulatorPage> {
+export async function bringEmulatorPageOnline(
+  name: string,
+  providers: Provider[] = [],
+  preferences: Partial<UserPreferences> = {}
+): Promise<EmulatorPage> {
   const app = initializeApp(
     { apiKey: 'fake-api-key', projectId: 'demo-home-account', storageBucket: 'demo-home-account.appspot.com' },
     `${name}-${Date.now()}`
@@ -70,7 +77,7 @@ export async function bringEmulatorPageOnline(name: string, providers: Provider[
 
   const mockAuth = new MockAuthService();
   mockAuth.setMockUser(createMockUser(uid, {
-    preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true }
+    preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true, ...preferences }
   }));
   TestBed.configureTestingModule({
     providers: [

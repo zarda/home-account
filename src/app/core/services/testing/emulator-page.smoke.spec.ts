@@ -55,6 +55,21 @@ describe('the emulator page helper (emulator smoke test)', () => {
     60000
   );
 
+  it("lays a case's preferences over the account's: the welcome finished unless the case says not, and a switch the case turns on", async () => {
+    page = await bringEmulatorPageOnline('emulator-page-plain');
+    const plain = TestBed.inject(AuthService).currentUser()?.preferences;
+    expect(plain?.onboardingCompleted).withContext('the welcome, with nothing asked').toBeTrue();
+    await leaveEmulatorPage(page, undefined);
+    page = undefined;
+    TestBed.resetTestingModule();
+
+    page = await bringEmulatorPageOnline('emulator-page-preferences', [], { onboardingCompleted: undefined, enableWeeklyRecap: true });
+    const asked = TestBed.inject(AuthService).currentUser()?.preferences;
+    expect(asked?.onboardingCompleted).withContext('the welcome, asked to be unfinished').toBeUndefined();
+    expect(asked?.enableWeeklyRecap).withContext('the recap, turned on by the case').toBeTrue();
+    expect(asked?.baseCurrency).withContext('a preference the case did not name').toBe(plain?.baseCurrency);
+  }, 60000);
+
   it(
     'leaves once a write still out has been acknowledged, the routed page destroyed and the client deleted',
     async () => {

@@ -43,10 +43,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { DateAdapter } from '@angular/material/core';
 import { MatDatepickerIntl } from '@angular/material/datepicker';
 import { MatSelect } from '@angular/material/select';
-import { MatDialog } from '@angular/material/dialog';
 import { provideAppCharts } from './core/config/chart.config';
 import { provideAppDatepicker } from './core/config/datepicker.config';
-import { provideAppDialogs } from './core/config/dialog.config';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
 import {
@@ -92,7 +90,7 @@ import {
   accessibleName,
   auditInView,
   catalogTranslator,
-  closeEveryDialog,
+  bringEmulatorPageOnline,
   createMockUser,
   echoTranslation,
   expectBusyControl,
@@ -101,7 +99,9 @@ import {
   expectPainted,
   headingOutline,
   inPalette,
+  keepRatesCached,
   keepTheThemeWhereFound,
+  leaveEmulatorPage,
   PALETTES,
   pinToggleFace,
   pressKey,
@@ -112,12 +112,13 @@ import {
   underRule,
   unexpectedViolations,
   withScheme,
+  waitOnPage,
   withTheme,
-  provideNoMotion
+  provideNoMotion,
+  type EmulatorPage
 } from './core/services/testing';
 import { BUDGET_TABS } from './features/budgets/budgets.component';
 import { REPORT_TABS } from './features/reports/reports.component';
-import { DEFAULT_USER_PREFERENCES } from './models';
 import { silenceFirebaseWarnings } from './core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from './core/services/testing/provider-keys';
 
@@ -1685,86 +1686,28 @@ describe('App routes (emulator smoke test)', () => {
 
 describe('the welcome, opened on arrival (emulator smoke test)', () => {
   keepTheThemeWhereFound();
+  keepRatesCached();
 
-  const RATES_CACHE_KEY = 'home-account.exchangeRates';
-  let caseApp: FirebaseApp | undefined;
+  let casePage: EmulatorPage | undefined;
   let welcomeHarness: RouterTestingHarness | undefined;
 
-  async function waitFor(label: string, predicate: () => boolean, timeoutMs = 15000): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-      welcomeHarness?.detectChanges();
-      if (predicate()) return;
-      if (Date.now() > deadline) {
-        throw new Error(`Timed out waiting for: ${label}`);
-      }
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-  }
-
-  beforeAll(() => {
-    localStorage.setItem(
-      RATES_CACHE_KEY,
-      JSON.stringify({ rates: { USD: 1, EUR: 0.9, JPY: 150 }, lastUpdatedMs: Date.now() })
-    );
-  });
-
-  afterAll(() => {
-    localStorage.removeItem(RATES_CACHE_KEY);
-  });
+  const waitFor = (label: string, predicate: () => boolean): Promise<void> =>
+    waitOnPage(label, predicate, () => welcomeHarness?.detectChanges());
 
   afterEach(async () => {
-    const client = caseApp;
-    const page = welcomeHarness;
-    caseApp = undefined;
+    const page = casePage;
+    const harness = welcomeHarness;
+    casePage = undefined;
     welcomeHarness = undefined;
-    try {
-      if (page) {
-        if (TestBed.inject(MatDialog).openDialogs.length > 0) await closeEveryDialog();
-        await TestBed.inject(CurrencyService).ensureRatesLoaded();
-        page.fixture.destroy();
-        await new Promise(resolve => setTimeout(resolve, 300));
-      }
-    } finally {
-      if (client) await deleteApp(client).catch(() => undefined);
-      await new Promise(resolve => setTimeout(resolve));
-    }
+    await leaveEmulatorPage(page, harness);
   }, 20000);
 
   it(
     "opens the welcome over the dashboard for an account that has not finished it, and its last step holds one filled button, Add a transaction, with Done stroked",
     async () => {
-      const client = initializeApp(
-        { apiKey: 'fake-api-key', projectId: 'demo-home-account', storageBucket: 'demo-home-account.appspot.com' },
-        `app-welcome-${Date.now()}`
-      );
-      caseApp = client;
-      const clientAuth = getAuth(client);
-      connectAuthEmulator(clientAuth, 'http://127.0.0.1:9099', { disableWarnings: true });
-      const clientFirestore = getFirestore(client);
-      connectFirestoreEmulator(clientFirestore, '127.0.0.1', 8080);
-      const clientStorage = getStorage(client);
-      connectStorageEmulator(clientStorage, '127.0.0.1', 9199);
-      const clientUid = (await signInAnonymously(clientAuth)).user.uid;
-
-      const newcomer = new MockAuthService();
-      newcomer.setMockUser(createMockUser(clientUid, { preferences: { ...DEFAULT_USER_PREFERENCES } }));
+      casePage = await bringEmulatorPageOnline('app-welcome', [], { onboardingCompleted: undefined });
+      const newcomer = TestBed.inject(AuthService) as unknown as MockAuthService;
       expect(newcomer.currentUser()?.preferences?.onboardingCompleted).withContext("the account's stored flag").toBeUndefined();
-      TestBed.configureTestingModule({
-        providers: [
-          provideRouter(routes),
-          provideNoMotion(),
-          provideHttpClient(),
-          provideAppDatepicker(),
-          provideAppCharts(),
-          provideAppDialogs(),
-          { provide: Firestore, useValue: clientFirestore },
-          { provide: Auth, useValue: clientAuth },
-          { provide: Storage, useValue: clientStorage },
-          { provide: AuthService, useValue: newcomer }
-        ],
-        teardown: { destroyAfterEach: false }
-      });
       welcomeHarness = await RouterTestingHarness.create();
       await welcomeHarness.navigateByUrl('/dashboard');
 
@@ -1799,23 +1742,14 @@ describe('the welcome, opened on arrival (emulator smoke test)', () => {
 
 describe('a dialog at work, a card before its first answer and a phone\'s row of filters (emulator smoke test)', () => {
   keepTheThemeWhereFound();
+  keepRatesCached();
 
-  const RATES_CACHE_KEY = 'home-account.exchangeRates';
   const CASE_TIMEOUT = 60000;
-  let caseApp: FirebaseApp | undefined;
+  let casePage: EmulatorPage | undefined;
   let harness: RouterTestingHarness | undefined;
 
-  async function waitFor(label: string, predicate: () => boolean, timeoutMs = 15000): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-      harness?.detectChanges();
-      if (predicate()) return;
-      if (Date.now() > deadline) {
-        throw new Error(`Timed out waiting for: ${label}`);
-      }
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-  }
+  const waitFor = (label: string, predicate: () => boolean): Promise<void> =>
+    waitOnPage(label, predicate, () => harness?.detectChanges());
 
   /**
    * Brings the case's client online over an account with one expense in the
@@ -1824,22 +1758,16 @@ describe('a dialog at work, a card before its first answer and a phone\'s row of
    * breakpoints the pages ask the CDK for.
    */
   async function bringOnline(name: string, windowWidth = window.innerWidth): Promise<void> {
-    const client = initializeApp(
-      { apiKey: 'fake-api-key', projectId: 'demo-home-account', storageBucket: 'demo-home-account.appspot.com' },
-      `app-states-${name}-${Date.now()}`
+    const page = await bringEmulatorPageOnline(
+      `app-states-${name}`,
+      [{ provide: MediaMatcher, useValue: new FakeMediaMatcher(new BehaviorSubject<number>(windowWidth)) }],
+      { enableWeeklyRecap: true }
     );
-    caseApp = client;
-    const clientAuth = getAuth(client);
-    connectAuthEmulator(clientAuth, 'http://127.0.0.1:9099', { disableWarnings: true });
-    const clientFirestore = getFirestore(client);
-    connectFirestoreEmulator(clientFirestore, '127.0.0.1', 8080);
-    const clientStorage = getStorage(client);
-    connectStorageEmulator(clientStorage, '127.0.0.1', 9199);
-    const clientUid = (await signInAnonymously(clientAuth)).user.uid;
+    casePage = page;
 
     const lastWeek = Timestamp.fromDate(addDays(recapWindow(new Date()).start, 2));
-    await addDoc(collection(clientFirestore, `users/${clientUid}/transactions`), {
-      userId: clientUid,
+    await addDoc(collection(page.firestore, `users/${page.uid}/transactions`), {
+      userId: page.uid,
       type: 'expense',
       categoryId: 'food',
       amount: 18,
@@ -1852,27 +1780,6 @@ describe('a dialog at work, a card before its first answer and a phone\'s row of
       updatedAt: lastWeek,
       isRecurring: false
     });
-
-    const signedIn = new MockAuthService();
-    signedIn.setMockUser(createMockUser(clientUid, {
-      preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true, enableWeeklyRecap: true }
-    }));
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter(routes),
-        provideNoMotion(),
-        provideHttpClient(),
-        provideAppDatepicker(),
-        provideAppCharts(),
-        provideAppDialogs(),
-        { provide: Firestore, useValue: clientFirestore },
-        { provide: Auth, useValue: clientAuth },
-        { provide: Storage, useValue: clientStorage },
-        { provide: AuthService, useValue: signedIn },
-        { provide: MediaMatcher, useValue: new FakeMediaMatcher(new BehaviorSubject<number>(windowWidth)) }
-      ],
-      teardown: { destroyAfterEach: false }
-    });
     harness = await RouterTestingHarness.create();
   }
 
@@ -1883,33 +1790,12 @@ describe('a dialog at work, a card before its first answer and a phone\'s row of
     return en;
   }
 
-  beforeAll(() => {
-    localStorage.setItem(
-      RATES_CACHE_KEY,
-      JSON.stringify({ rates: { USD: 1, EUR: 0.9, JPY: 150 }, lastUpdatedMs: Date.now() })
-    );
-  });
-
-  afterAll(() => {
-    localStorage.removeItem(RATES_CACHE_KEY);
-  });
-
   afterEach(async () => {
-    const client = caseApp;
-    const page = harness;
-    caseApp = undefined;
+    const page = casePage;
+    const routed = harness;
+    casePage = undefined;
     harness = undefined;
-    try {
-      if (page) {
-        if (TestBed.inject(MatDialog).openDialogs.length > 0) await closeEveryDialog();
-        await TestBed.inject(CurrencyService).ensureRatesLoaded();
-        page.fixture.destroy();
-        await new Promise(resolve => setTimeout(resolve, 300));
-      }
-    } finally {
-      if (client) await deleteApp(client).catch(() => undefined);
-      await new Promise(resolve => setTimeout(resolve));
-    }
+    await leaveEmulatorPage(page, routed);
   }, 20000);
 
   it(
