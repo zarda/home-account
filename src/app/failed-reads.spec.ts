@@ -3527,6 +3527,28 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(sentence()).withContext('the sentence').toBe(say('ai.budgetsLeftOut'));
       });
 
+      it("keeps the summary drawn and asks for no second one while a Retry of the failed budgets read is out, and once it fails again", async () => {
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(budgets, 'unavailable');
+        await landed();
+        expect(summarise.calls.count()).withContext('summaries asked for, before the Retry').toBe(1);
+        const again = line(BUDGETS);
+
+        press(NOTE_RETRY);
+        await landed();
+
+        expect(card()!.querySelector('.structured-content')?.textContent?.trim()).withContext('the summary, with the Retry out').toBe('A summary.');
+        expect(card()!.querySelector('app-loading-spinner')).withContext("the card's spinner, with the Retry out").toBeNull();
+
+        fail(again, 'unavailable');
+        await landed();
+
+        expect(summarise.calls.count()).withContext('summaries asked for').toBe(1);
+        expect(card()!.querySelector('.structured-content')?.textContent?.trim()).withContext('the summary, once the Retry failed').toBe('A summary.');
+        expect(sentence()).withContext('the sentence').toBe(say('ai.budgetsLeftOut'));
+      });
+
       it("writes one summary, with no note, once the budgets' first read is refused", async () => {
         const budgets = line(BUDGETS);
         mount(DashboardComponent);

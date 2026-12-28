@@ -267,7 +267,10 @@ export class DashboardComponent implements OnInit {
    * Whether a budgets read is out that nothing has answered yet, kept as
    * `billsFirstReadOut` is: up from the read's opening to its first answer,
    * or to its end without one, a failure, a refusal and an abort alike, and
-   * down for a read reopened over an answer. `budgetsNotRead` rises only on
+   * down for a read reopened over an answer or over a failure
+   * (`budgetsUnanswered`): a Retry of a failed read is no first read, and
+   * raising this for it would take a written summary off the card and ask
+   * for another each time the Retry failed. `budgetsNotRead` rises only on
    * a failure, so until then the recap could say that every budget is on
    * track with none read (recapBudgetsNotRead), and AI Insights wrote a
    * summary without the budgets and then a second with them.
@@ -879,16 +882,17 @@ export class DashboardComponent implements OnInit {
    * is not, and after an answer no stop arrives (StaleReadsService). A
    * reopened read that stops unanswered on one of those two stands failed
    * again (stoppedFailed). The service can answer as it is subscribed to, so
-   * `budgetsFirstReadOut` is raised before that, and every ending lowers
-   * it. `retried` marks the read Budget Progress's Retry
-   * opened, whose landing hands focus on.
+   * `budgetsFirstReadOut` is raised before that, for a read opened over
+   * neither an answer nor a failure, and every ending lowers it. `retried`
+   * marks the read Budget Progress's Retry opened, whose landing hands
+   * focus on.
    */
   private loadBudgets(retried = false): void {
     let answered = false;
     const stopped = listenerStopped('Dashboard', 'budgets');
     this.budgetsReadFailed.set(false);
     this.budgetsSub?.unsubscribe();
-    this.budgetsFirstReadOut.set(!this.budgetsAnswered());
+    this.budgetsFirstReadOut.set(!this.budgetsAnswered() && !this.budgetsUnanswered());
     this.budgetsSub = this.budgetService.getBudgets()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

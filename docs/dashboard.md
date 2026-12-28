@@ -340,7 +340,9 @@ it, and the recap reads it beside *not read*
 The budgets have the same third fact, `budgetsFirstReadOut`: up from the
 opening of the read until it answers or ends without an answer, on a
 failure, a refusal or an abort alike, and down for a read reopened over an
-answer. Budget Progress draws nothing on it, since the card is off the grid
+answer or over a failure: a *Retry* of a failed read is no first read, so a
+summary already written stays on the card while it is out and is not asked
+for again when it fails. Budget Progress draws nothing on it, since the card is off the grid
 until a budget is held. The recap and AI Insights read it, below (ADR
 0307).
 
