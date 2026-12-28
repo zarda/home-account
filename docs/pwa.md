@@ -215,6 +215,10 @@ while *Auto-sync when online* is on, as that switch is turned on with
 receipts waiting, and on **Sync Now** on the AI settings page
 ([receipt-import.md](receipt-import.md#offline-capture-and-the-queue),
 [ADR 0279](ADR/0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md)).
+The drain an `online` event starts raises one error notice where it met
+receipts already out of tries or broke off, whatever page is open, and none
+where it only handed receipts to the reader
+([ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
 
 ## Verifying it
 

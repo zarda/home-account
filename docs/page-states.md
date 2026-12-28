@@ -746,7 +746,17 @@ the queue card's lines that are drawn, and **Sync Now** the page's offline
 line as well while the device is offline. A button that can be pressed
 carries no description
 ([ADR 0301](ADR/0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md);
-[receipt-import.md](receipt-import.md)).
+[receipt-import.md](receipt-import.md)). `ai-settings-page.queue.spec.ts`
+reads both buttons over the real queue, on the browser's IndexedDB, as one
+entry is queued, handed over, marked failed and left offline; the nine
+standings of `ai-settings-page.component.spec.ts` set the counts on a
+stand-in ([ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
+
+The queue's notices are not page states: they are raised by root services,
+on whatever page is open. A drained receipt's, a failed one's and a
+half-landed one's come from `OfflineQueueProcessorService`, and a sync's,
+after **Sync Now** or a reconnect, from `QueueSyncNoticeService`
+([receipt-import.md](receipt-import.md#offline-capture-and-the-queue)).
 
 ## How to add a page
 

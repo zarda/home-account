@@ -1793,7 +1793,10 @@ drain sends; and whether a read or a write of the queue threw and ended the
 sync part-way, with the two counts holding what it had done by then. It never
 rejects. One notice says it, an error unless *sent* stands alone, and up 2 s
 more for each sentence past its first
-([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)):
+([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)).
+The sentences are composed in one root service, `QueueSyncNoticeService`,
+which has a door for each caller: `afterSyncNow` for the page and
+`afterReconnect` for the queue ([ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)):
 
 | The press | The notice | Up for |
 |---|---|---|
@@ -1805,11 +1808,24 @@ more for each sentence past its first
 | none of the three: a drain already running, no connection, nobody signed in, nothing queued | none | |
 
 Turning *Auto-sync when online* on over a waiting queue runs the same method
-and says the same. A reconnect says nothing of its own. The receipts are
-handed over as the method's last act, after its last write to the queue, those
-marked before a sync broke off included, so the page's notice is up before
-any receipt can answer, and a receipt's notice takes its place, never the
-other way about.
+and says the same. The receipts are handed over as the method's last act,
+after its last write to the queue, those marked before a sync broke off
+included, so the page's notice is up before any receipt can answer, and a
+receipt's notice takes its place, never the other way about.
+
+**A reconnect says what is out of tries, and that its sync broke off.** The
+queue's `online` handler passes what its sync answered to `afterReconnect`,
+which raises the second and third rows of the table above and never the
+first: nobody asked for the sync, and each receipt it sent speaks for itself
+when it is read. So a reconnect that only sent receipts says nothing, one
+that met receipts out of tries says *1 queued receipt couldn't be imported
+after 3 tries. Scan it again.* for 7 s, one that broke off says *Failed to
+sync queue.* for 5 s, and one that did both says the two for 9 s, each as an
+error. This is how a receipt whose last try the launch's sweep charged is
+first heard of without a press. The notice is raised once the receipts are
+handed over, on nothing but the sync's own answer, so it waits for no read.
+It is not raised where the account signed in changed while the sync ran: the
+counts were made for the account that left ([ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
 
 A date the reader doubted is resolved on the drain's own rule — the same
 `resolveImportDate` the review lanes use, run at the moment the row is written.
@@ -1947,6 +1963,42 @@ recorded, and an owner who leaves while it is being written keeps the mark
 and is told nothing. A read that ends after its owner left, with rows, with
 none or by throwing, is handed back as pending instead, as above
 ([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)).
+
+**A receipt that half landed says how many of its transactions are in.** The
+drain keeps the count of the receipt's rows in the ledger as each one lands
+or is found there, the rows an earlier try wrote among them. A failure with
+that count above zero says it, in place of the two sentences above:
+
+| The failure | The notice |
+|---|---|
+| tries are left | `import.queuedReceiptPartlyImported`, *1 transaction from a queued receipt was imported, but the receipt couldn't be finished. It stays in the queue for another try.* |
+| it spends the last try | `import.queuedReceiptPartlyGivenUp`, *2 transactions from a queued receipt were imported, but the receipt couldn't be finished after 3 tries. Check them against the receipt and add what is missing.* |
+
+Both are error notices, up 7 s, and are raised under the rules of the
+paragraph above: only when the failed mark landed, and only to the
+receipt's owner. *Couldn't be finished* covers both ways of getting here: a
+row the ledger did not take after others landed, and a `completed` mark
+that threw after every row landed. The last-try sentence does not say *Scan
+it again*, as the plain one does: a new scan is a new queue entry whose
+rows get ids of their own, so it would write the landed rows a second time.
+The next try of the same entry writes only what is missing, and its notice
+then counts every row ([ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
+
+**A hand-back that throws spends no try.** Every return of an entry to
+`pending` goes through one helper in the drain. Where that write to the
+queue throws, the throw is logged and goes no further: the entry is not
+marked `failed`, no try is charged, nothing is said, and no rejection is
+left unhandled, though the drain is started without being awaited. The
+entry then stands as *being read* until the next launch sweeps it back,
+which does charge it one. A `failed` mark whose own write throws is logged
+the same way, and says nothing, since the entry did not move.
+
+**A failure with no message is charged a try like any other.**
+`updateImageStatus` charges a try for every write that is handed a reason,
+an empty one included, and stores an empty one as `Unknown error`; the
+drain itself names an error whose message is empty before it hands it over.
+Only a write with no reason at all, a hand-over or a hand-back, charges
+none ([ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
 
 **The notice asks about a type its reader doubted.** Where a row that landed
 carries a type grade under the 0.7 bar, the imported sentence is followed by the

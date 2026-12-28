@@ -240,7 +240,7 @@ trims it:
 | a stored key emptied, by hand, by the clear button, or left as spaces alone | `aiPage.keyRemoved`, *{{provider}} API key removed* |
 | the field as it was, or differing only by a space after the key | none |
 | an empty field with no key stored | none |
-| several writes of one provider's key that overlap | one for each change of the stored key, in whatever order the writes land or are refused: a write that lands after another has is compared with what the last to land left ([ADR 0298](ADR/0298-three-small-holds.md)) |
+| several writes of one provider's key that overlap | one for each change of the stored key, in whatever order the writes land or are refused: a write that lands after another has is compared with what the last to land left ([ADR 0298](ADR/0298-three-small-holds.md)). What the last to land left is kept by account and provider, and dropped when that account has no write of the provider out, so another account's write that never settles does not keep it ([ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)) |
 | the stored keys not known, before the write or once it has landed | none: nothing shows what the write changed |
 | the write landing once the account has changed | none: the notice would tell the next account of a key that is not theirs |
 | a refused write | `aiPage.keySaveFailed` alone |
