@@ -1,6 +1,7 @@
-import { Type, WritableSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Type, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { MatExpansionModule } from '@angular/material/expansion';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Timestamp } from '@angular/fire/firestore';
 import { EMPTY, Observable, of, throwError } from 'rxjs';
@@ -73,6 +74,7 @@ import {
   SEARCH_ANSWER_SCHEMA_VERSION,
   SearchAnswerRecord,
 } from './models';
+import { PageHeaderComponent } from './shared/components/page-header/page-header.component';
 import { defaultPeriodSelection } from './shared/components/period-selector/period-selector.component';
 
 const USER = 'test-user-123';
@@ -91,8 +93,12 @@ interface Surface {
   row: { selector: string; text: string };
   /** The control focus lands on once a retried read has brought rows. */
   firstControl: string;
-  /** What focus stands on while a retried read is out, for a page that draws its own heading. */
+  /** What focus stands on while a retried read is out: the page's heading, or the header of the panel it is drawn in. */
   hold?: string;
+  /** The page a surface with no heading of its own is drawn in, which the hold's cases mount in its place. */
+  page?: Type<unknown>;
+  /** True for a hold that is a tab stop of its own. */
+  holdIsTabStop?: boolean;
   /**
    * Another door's read of the same list, for a page that shows a list its
    * service shares: the read that fills the list before the page's own fails.
@@ -104,6 +110,50 @@ interface Surface {
    */
   unrelatedRead?: () => Observable<unknown>;
 }
+
+/** The Goals tab as the Budgets page draws it, under the page's header. */
+@Component({
+  standalone: true,
+  imports: [PageHeaderComponent, GoalsComponent],
+  template: '<app-page-header titleKey="budget.title" /><div class="tab-body"><app-goals /></div>',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class GoalsOnItsPageComponent {}
+
+/** The Recurring tab as the Budgets page draws it, under the page's header. */
+@Component({
+  standalone: true,
+  imports: [PageHeaderComponent, RecurringTransactionsComponent],
+  template: '<app-page-header titleKey="budget.title" /><div class="tab-body"><app-recurring-transactions /></div>',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class RecurringOnItsPageComponent {}
+
+/** The category manager as Settings draws it, in an open panel under the page's header. */
+@Component({
+  standalone: true,
+  imports: [PageHeaderComponent, MatExpansionModule, CategoryManagerComponent],
+  template: `
+    <app-page-header titleKey="settings.title" />
+    <mat-expansion-panel [expanded]="true">
+      <mat-expansion-panel-header>
+        <mat-panel-title>Categories</mat-panel-title>
+      </mat-expansion-panel-header>
+      <app-category-manager />
+    </mat-expansion-panel>
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class CategoryManagerInItsPanelComponent {}
+
+/** The forecast as Reports draws it, in a tab's body under the page's header. */
+@Component({
+  standalone: true,
+  imports: [PageHeaderComponent, ForecastComponent],
+  template: '<app-page-header titleKey="reports.title" /><div class="tab-body"><app-forecast /></div>',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class ForecastOnItsPageComponent {}
 
 const goal: Goal = {
   id: 'g1',
@@ -178,6 +228,8 @@ const SURFACES: readonly Surface[] = [
     rows: () => [createRecurring({ id: 'rent', name: 'Monthly Rent' })],
     row: { selector: '.recurring-card .recurring-name', text: 'Monthly Rent' },
     firstControl: '.recurring-card .action-btn',
+    hold: 'h1.page-title',
+    page: RecurringOnItsPageComponent,
   },
   {
     name: 'the Goals tab',
@@ -187,6 +239,8 @@ const SURFACES: readonly Surface[] = [
     rows: () => [goal],
     row: { selector: 'app-goal-progress-card', text: 'Emergency fund' },
     firstControl: 'app-goal-progress-card button',
+    hold: 'h1.page-title',
+    page: GoalsOnItsPageComponent,
   },
   {
     name: 'the category manager',
@@ -196,6 +250,9 @@ const SURFACES: readonly Surface[] = [
     rows: () => [createCategory({ id: 'pets', userId: USER, name: 'Pets', order: -1, isDefault: false })],
     row: { selector: '.category-item .category-name', text: 'Pets' },
     firstControl: '.category-item button[aria-haspopup="menu"]',
+    hold: 'mat-expansion-panel-header',
+    page: CategoryManagerInItsPanelComponent,
+    holdIsTabStop: true,
     unrelatedRead: () => TestBed.inject(CategoryService).loadCategories(),
   },
   {
@@ -608,13 +665,17 @@ describe('A read that fails at its listener (#564)', () => {
         describe('on its Retry', () => {
           holdsFocusOnItsHeading({
             failedThenHeld: () => {
-              fail(mountPending(surface), 'unavailable');
+              const first = line(surface, failingListener<unknown>());
+              fixture = TestBed.createComponent(surface.page ?? surface.component);
+              settle();
+              fail(first, 'unavailable');
               return line(surface, failingListener<unknown>());
             },
             root: host,
             settle,
             retry: '.load-failed-retry',
             hold,
+            tabStop: surface.holdIsTabStop,
             withoutScroll: true,
             answer: surface.rows,
             landing: surface.firstControl,
@@ -1427,6 +1488,69 @@ describe("A period's read that fails at its listener (#564)", () => {
       const again = host().querySelector<HTMLElement>('.load-failed-retry');
       expect(again).withContext('the Retry, shown again').not.toBeNull();
       expect(document.activeElement).withContext('focus').toBe(again);
+    });
+
+    describe('on its Retry, drawn under the Reports header', () => {
+      const HORIZON = '.horizon-toggle .mat-button-toggle-checked button';
+
+      holdsFocusOnItsHeading({
+        failedThenHeld: () => {
+          const first = line(RULES);
+          mount(ForecastOnItsPageComponent);
+          fail(first, 'unavailable');
+          return line(RULES);
+        },
+        root: host,
+        settle,
+        retry: '.load-failed-retry',
+        hold: 'h1.page-title',
+        withoutScroll: true,
+        answer: rules,
+        landing: HORIZON,
+      });
+
+      it("stands focus on the page's heading while the retried read of a horizon change is out, and hands it on to the horizon chosen", () => {
+        line(RULES, failingListener<unknown>(rules()));
+        mount(ForecastOnItsPageComponent);
+        const next = line(RULES);
+        press('.horizon-toggle mat-button-toggle:nth-of-type(2) button');
+        fail(next, 'unavailable');
+        expect(document.activeElement).withContext('focus, once the change failed').toBe(host().querySelector('.load-failed-retry'));
+        const again = line(RULES);
+        const heading = host().querySelector<HTMLElement>('h1.page-title')!;
+        const focus = spyOn(heading, 'focus').and.callThrough();
+
+        press('.load-failed-retry');
+
+        expect(host().querySelector('.load-failed-retry')).withContext('the Retry, while the read is out').toBeNull();
+        expect(document.activeElement).withContext('focus, while the read is out').toBe(heading);
+        expect(focus.calls.allArgs()).withContext("the heading's focus").toEqual([[{ preventScroll: true }]]);
+
+        again.emit(rules());
+        settle();
+
+        const chosen = host().querySelector<HTMLElement>(HORIZON);
+        expect(chosen?.closest('mat-button-toggle')?.matches(':nth-of-type(2)')).withContext('the second horizon, chosen').toBeTrue();
+        expect(document.activeElement).withContext('focus, once the read answered').toBe(chosen);
+      });
+
+      it("leaves focus the reader put on the page's heading when, after a Retry that landed, a horizon change's read fails", () => {
+        const first = line(RULES);
+        mount(ForecastOnItsPageComponent);
+        fail(first, 'unavailable');
+        line(RULES, failingListener<unknown>(rules()));
+        press('.load-failed-retry');
+        expect(document.activeElement).withContext('focus, once the Retry landed').toBe(host().querySelector(HORIZON));
+        const next = line(RULES);
+        press('.horizon-toggle mat-button-toggle:nth-of-type(2) button');
+        const heading = host().querySelector<HTMLElement>('h1.page-title')!;
+        heading.focus();
+
+        fail(next, 'unavailable');
+
+        expect(host().querySelector('.load-failed-retry')).withContext('the Retry, shown').not.toBeNull();
+        expect(document.activeElement).withContext('focus, once the change failed').toBe(heading);
+      });
     });
   });
 
