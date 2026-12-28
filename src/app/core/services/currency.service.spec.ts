@@ -209,6 +209,64 @@ describe('CurrencyService', () => {
       const result = service.formatCurrency(0, 'USD');
       expect(result).toContain('0');
     });
+
+    describe('its number format, built once for a language and a currency', () => {
+      let locale: string;
+      let built: jasmine.Spy;
+      /**
+       * The formats the service built to write a figure, by language and
+       * currency: the ones given their digits. The one `currencyDecimalPlaces`
+       * builds to learn those digits is given none.
+       */
+      const currencyFormats = (): [string, string][] =>
+        built.calls
+          .allArgs()
+          .filter(([, options]) => (options as Intl.NumberFormatOptions | undefined)?.minimumFractionDigits !== undefined)
+          .map(([tag, options]) => [tag as string, (options as Intl.NumberFormatOptions).currency as string]);
+
+      beforeEach(() => {
+        locale = 'en-US';
+        spyOn(TestBed.inject(TranslationService), 'getIntlLocale').and.callFake(() => locale);
+        built = spyOn(Intl, 'NumberFormat').and.callThrough();
+      });
+
+      it('builds one format across calls for the same language and currency', () => {
+        const first = service.formatCurrency(1234.56, 'USD');
+        const afterFirst = built.calls.count();
+        const later = [0.5, -20].map(amount => service.formatCurrency(amount, 'USD'));
+
+        expect([first, ...later]).toEqual(['$1,234.56', '$0.50', '-$20.00']);
+        expect(currencyFormats()).toEqual([['en-US', 'USD']]);
+        expect(built.calls.count()).withContext('formats of any kind built by the later calls').toBe(afterFirst);
+      });
+
+      it('builds another for another currency, and keeps both', () => {
+        service.formatCurrency(1234.56, 'USD');
+        expect(service.formatCurrency(1234, 'JPY')).toBe('¥1,234');
+        service.formatCurrency(99, 'USD');
+        service.formatCurrency(99, 'JPY');
+
+        expect(currencyFormats()).toEqual([['en-US', 'USD'], ['en-US', 'JPY']]);
+      });
+
+      it('builds a new one after the language changes, and none on the way back', () => {
+        service.formatCurrency(1234.56, 'USD');
+        locale = 'ja-JP';
+        const japanese = service.formatCurrency(1234.56, 'USD');
+        service.formatCurrency(5, 'USD');
+        locale = 'en-US';
+        const english = service.formatCurrency(1234.56, 'USD');
+
+        expect(currencyFormats()).toEqual([['en-US', 'USD'], ['ja-JP', 'USD']]);
+        expect(japanese).toBe(new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'USD' }).format(1234.56));
+        expect(english).toBe('$1,234.56');
+      });
+
+      it('falls back to the symbol and a fixed figure for a code Intl refuses, each time it is asked', () => {
+        expect(service.formatCurrency(12.5, 'NOPE')).toBe('NOPE12.50');
+        expect(service.formatCurrency(3, 'NOPE')).toBe('NOPE3.00');
+      });
+    });
   });
 
   describe('showsCodeBesideFigure', () => {

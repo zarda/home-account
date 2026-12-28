@@ -131,6 +131,55 @@ describe('ForecastComponent', () => {
     expect(series.projectedCumulative[series.todayIndex]).toBe(0);
   });
 
+  describe("its tooltip, against the table's cell for the same point", () => {
+    type Label = (context: unknown) => string;
+
+    for (const [currency, amount, figure] of [
+      ['USD', 4584.01, '-$4,584.01'],
+      ['JPY', 4584.4, '-¥4,584'],
+    ] as const) {
+      it(`prints the figure its table prints, behind the series' name, in ${currency}`, () => {
+        mockCurrency.formatCurrency.and.callFake((value: number, code: string) =>
+          new Intl.NumberFormat('en-US', { style: 'currency', currency: code }).format(value)
+        );
+        mockCurrency.convert.and.callFake((value: number) => value);
+        component.currency = currency;
+        occurrenceStreams[0].next([occurrence({ currency, amount })]);
+        fixture.detectChanges();
+        const label = component.chartOptions()!.plugins!.tooltip!.callbacks!.label as Label;
+        const projected = component.chartData().datasets[1];
+        const last = projected.data.length - 1;
+        const cell = component.tableRows()[last].cells[1];
+
+        expect(label({ dataset: projected, parsed: { y: projected.data[last] } })).toBe(`${projected.label}: ${cell}`);
+        expect(cell).withContext("the table's own cell").toBe(figure);
+      });
+    }
+
+    it('prints the actual series the same way', () => {
+      const label = component.chartOptions()!.plugins!.tooltip!.callbacks!.label as Label;
+      const actual = component.chartData().datasets[0];
+
+      expect(label({ dataset: actual, parsed: { y: 12.5 } })).toBe('reports.forecastActualSeries: USD 12.5');
+    });
+
+    for (const [what, y] of [
+      ['no value', null],
+      ['no value at all', undefined],
+      ['not a number', NaN],
+      ['an unbounded value', Infinity],
+    ] as const) {
+      it(`prints no line, as the table leaves the cell empty, for a point that holds ${what}`, () => {
+        const label = component.chartOptions()!.plugins!.tooltip!.callbacks!.label as Label;
+        const projected = component.chartData().datasets[1];
+        mockCurrency.formatCurrency.calls.reset();
+
+        expect(label({ dataset: projected, parsed: { y } })).toBe('');
+        expect(mockCurrency.formatCurrency).withContext('no figure asked for, a zero least of all').not.toHaveBeenCalled();
+      });
+    }
+  });
+
   it('converts foreign-currency occurrences into the display currency', () => {
     occurrenceStreams[0].next([occurrence({ currency: 'EUR', amount: 50 })]);
 
