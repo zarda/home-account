@@ -295,6 +295,16 @@ origins, with pools of their own.
   `afterEach`. Deleting every app in `afterAll` keeps each case's client
   online through every later case
   ([ADR 0184](ADR/0184-the-lock-fails-closed-while-the-profile-is-unknown.md)).
+- **A second network toggle on a file's shared client.**
+  `firestore.service.smoke.spec.ts` keeps one client for the file and
+  switches its network off and on in one case. A second case that did the
+  same on that client stalled `household-ledger.service.smoke.spec.ts`, two
+  files on, every time: its owner's second write waited 45 s, with the
+  file's app long deleted, and the full run was green again with that one
+  case skipped. Which requests stayed open was not established. The case,
+  the cache-then-server one for `subscribeToCollectionAnswers`, now signs
+  in a client of its own and deletes it as it ends
+  ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
 ## A page opens first on the household its cache remembers
 

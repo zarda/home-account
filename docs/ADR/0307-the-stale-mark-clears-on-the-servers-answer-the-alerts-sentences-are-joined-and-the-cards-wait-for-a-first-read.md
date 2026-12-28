@@ -353,6 +353,13 @@ client keeps rows in memory only while a listener holds them, so the case
 keeps a listener of its own on the budgets for the rows to be in the cache
 at all; the app's persistent cache is not what answered.
 
+The read's own cache-then-server case, in `firestore.service.smoke.spec.ts`,
+runs on a client it signs in and deletes itself. On the file's shared
+client, which another case already switches off and on, it left the full
+run stalled two files later, at the household ledger's second case, where
+the lane's six connections to the emulator ran out
+([testing.md](../testing.md#six-connections-to-the-emulator)).
+
 ## What was rejected
 
 - **Reading a snapshot's metadata in the service.** It would import
