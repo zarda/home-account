@@ -2417,6 +2417,14 @@ describe('FileDropzoneComponent, through its own template', () => {
 
   describe('at a phone\'s width', () => {
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+    /**
+     * The upload area's width on a 375px page with a scrollbar beside it:
+     * the width these cases lay the list out at. A phone, which draws its
+     * scrollbar over the page, leaves 343px.
+     */
+    const LIST_ON_A_375_PAGE_PX = 335;
+    /** 32px under that: a floor the controls are still held to, narrower than any page gives. */
+    const LIST_FLOOR_PX = 303;
 
     function narrow(widthPx: number): void {
       const host = el();
@@ -2458,7 +2466,7 @@ describe('FileDropzoneComponent, through its own template', () => {
     };
 
     it('gives a multi-image row\'s name a column it reads in, and keeps the size and type inside it', () => {
-      narrow(303);
+      narrow(LIST_ON_A_375_PAGE_PX);
       fixture.detectChanges();
       dropFiles([imageFile('e2e-109-shared.png'), imageFile('image.jpg')]);
 
@@ -2495,7 +2503,7 @@ describe('FileDropzoneComponent, through its own template', () => {
     });
 
     it('lays a multi-image row\'s buttons out in the order Tab reaches them', () => {
-      narrow(303);
+      narrow(LIST_ON_A_375_PAGE_PX);
       fixture.detectChanges();
       dropFiles([imageFile('e2e-109-shared.png'), imageFile('image.jpg'), imageFile('third.png')]);
 
@@ -2530,7 +2538,7 @@ describe('FileDropzoneComponent, through its own template', () => {
     });
 
     it('leaves a lone photo\'s row on one line at a phone\'s width', () => {
-      narrow(303);
+      narrow(LIST_ON_A_375_PAGE_PX);
       fixture.detectChanges();
       dropFiles([imageFile('e2e-109-shared.png')]);
 
@@ -2540,7 +2548,7 @@ describe('FileDropzoneComponent, through its own template', () => {
     });
 
     it('starts a wrapped file name at the start of its column, as its size and type are, in either direction', () => {
-      narrow(303);
+      narrow(LIST_ON_A_375_PAGE_PX);
       fixture.detectChanges();
       const photo = 'receipt-from-the-corner-shop-on-the-high-street-photographed-twice.png';
       const sheet = 'statement-from-the-bank-on-the-high-street-for-the-whole-year.csv';
@@ -2574,7 +2582,7 @@ describe('FileDropzoneComponent, through its own template', () => {
         const words = catalogTranslationStub(locale);
         stub.t = words.t;
         stub.currentLocale.set(words.currentLocale());
-        narrow(303);
+        narrow(LIST_ON_A_375_PAGE_PX);
         fixture.detectChanges();
         dropFiles([imageFile('a.png'), imageFile('b.png')]);
         const hint = el().querySelector('.multi-image-hint span') as HTMLElement;
@@ -2598,7 +2606,7 @@ describe('FileDropzoneComponent, through its own template', () => {
     }
 
     it('lifts a dragged photo in its own two-line row, on the pointer and on the up-and-down axis', async () => {
-      narrow(303);
+      narrow(LIST_ON_A_375_PAGE_PX);
       fixture.detectChanges();
       dropFiles([imageFile('e2e-109-shared.png'), imageFile('image.jpg')]);
       const list = el().querySelector('.file-list') as HTMLElement;
@@ -2612,7 +2620,7 @@ describe('FileDropzoneComponent, through its own template', () => {
         expect(preview).withContext('the lifted row').not.toBeNull();
         if (!preview) return;
         expect(preview.parentElement).withContext('the lifted row\'s parent').toBe(list);
-        expect(getComputedStyle(preview).display).withContext('the lifted row, at a 303px list').toBe('grid');
+        expect(getComputedStyle(preview).display).withContext('the lifted row, at a 335px list').toBe('grid');
         const transitioned = getComputedStyle(preview).transitionProperty.split(',').map(part => part.trim());
         expect(transitioned).withContext('what the lifted row transitions').not.toContain('all');
         expect(transitioned).withContext('what the lifted row transitions').not.toContain('transform');
@@ -2643,8 +2651,8 @@ describe('FileDropzoneComponent, through its own template', () => {
       });
     });
 
-    it('gives the drag handle, the menu button and remove a 40px box each, tapped across it and clear of one another, at 303px and 600px', () => {
-      narrow(303);
+    it('gives the drag handle, the menu button and remove a 40px box each, tapped across it and clear of one another, at 335px, at a 303px floor under it and at 600px', () => {
+      narrow(LIST_ON_A_375_PAGE_PX);
       fixture.detectChanges();
       dropFiles([imageFile('e2e-109-shared.png'), imageFile('image.jpg'), imageFile('third.png')]);
       const span = (button: HTMLElement) =>
@@ -2655,7 +2663,7 @@ describe('FileDropzoneComponent, through its own template', () => {
        */
       const across = 39;
 
-      for (const width of [303, 600]) {
+      for (const width of [LIST_ON_A_375_PAGE_PX, LIST_FLOOR_PX, 600]) {
         narrow(width);
         for (const row of all('.file-item')) {
           const label = `${width}px, ${row.querySelector('.file-name')?.textContent?.trim()}`;
@@ -2712,7 +2720,7 @@ describe('FileDropzoneComponent, through its own template', () => {
     }
 
     it('keeps every photo and the slot off the CSV\'s row while a shorter photo is dragged onto a taller one', async () => {
-      narrow(303);
+      narrow(LIST_ON_A_375_PAGE_PX);
       fixture.detectChanges();
       const tall = 'receipt-from-the-corner-shop-on-the-high-street-photographed-twice.png';
       dropFiles([imageFile(tall), csvFile(), imageFile('b.png')]);
@@ -2739,7 +2747,7 @@ describe('FileDropzoneComponent, through its own template', () => {
     });
 
     it('keeps every photo and the slot off the CSV\'s row while a taller photo is dragged onto a shorter one', async () => {
-      narrow(303);
+      narrow(LIST_ON_A_375_PAGE_PX);
       fixture.detectChanges();
       const tall = 'receipt-from-the-corner-shop-on-the-high-street-photographed-twice.png';
       dropFiles([imageFile('b.png'), csvFile(), imageFile(tall)]);
@@ -2766,7 +2774,7 @@ describe('FileDropzoneComponent, through its own template', () => {
     });
 
     it('keeps every photo and the slot off the CSV\'s row while a photo jumps two rows in one move', async () => {
-      narrow(303);
+      narrow(LIST_ON_A_375_PAGE_PX);
       fixture.detectChanges();
       dropFiles([imageFile('a.png'), imageFile('b.png'), csvFile(), imageFile('c.png')]);
       const list = fixture.debugElement.query(By.directive(CdkDropList)).injector.get(CdkDropList);
