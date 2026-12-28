@@ -351,15 +351,21 @@ keeping one at the same offsets. Each gained the quoted-url and upper-case
   TypeScript's *expected* diagnostic the line named is where the token
   before it ends.
 
-### `hover:check` reads five more shapes, and `busy:check` holds the list of busy controls
+### `hover:check` reads six more shapes, and `busy:check` holds the list of busy controls
 
 - **`hover:check`** reads an `@apply` ended by its block's brace, a
   `[class.hover:…]` binding, a named group or peer (`group-hover/row:`),
-  an arbitrary variant (`[&:hover]:`), and an `:is()` or `:where()` list
-  that mixes `:hover` with another state. No finding in the tree.
+  an arbitrary variant (`[&:hover]:`), a hover behind a bracketed variant
+  (`data-[state=open]:hover:`, `[&_p]:hover:`, `has-[:checked]:hover:`),
+  and an `:is()` or `:where()` list that mixes `:hover` with another
+  state. An arbitrary variant whose `:hover` sits inside `:not(…)`
+  (`[&:not(:hover)]:`) is the state at rest and is passed over, as the
+  same selector is in a stylesheet. No finding in the tree.
 - **`busy:check`** (`scripts/check-busy-list.mjs`, in CI's static job)
   holds `BUSY_BUTTONS` in `src/app/core/services/testing/busy-control.ts`
-  to the 19 `[attr.aria-busy]` bindings in 13 files. A binding with no
+  to the 19 `aria-busy` bindings in 13 files, counted in four spellings
+  (`[attr.aria-busy]`, `[aria-busy]`, `[ariaBusy]` and the interpolated
+  `attr.aria-busy="{{ … }}"`; the tree writes only the first). A binding with no
   row, a row with no binding, a control listed twice, and a *filled, stays
   enabled* row whose sibling spec never calls `expectBusyArcSeen` each
   fail. The list now names the stale line's Refresh button.
@@ -394,8 +400,8 @@ the line squared the case fails at all four controls. No rule changed.
 | `check-font-size.mjs` | 148 | 153 |
 | `check-comments.mjs` | 137 | 154 |
 | `check-analytics-registry.mjs` | 40 | 53 |
-| `check-hover.mjs` | 65 | 77 |
-| `check-busy-list.mjs` | none | 19 |
+| `check-hover.mjs` | 65 | 82 |
+| `check-busy-list.mjs` | none | 27 |
 
 Each new case that holds a rule was seen to fail before the change it
 came with, or under a mutation of the line it holds; the cases that passed
@@ -640,7 +646,10 @@ before are the must-not-hit ones.
   lists: a hover look laid by script, a selector or a class name put
   together at run time, or a stylesheet outside `src`.
 - **`busy:check` compares counts by file.** Which row stands for which
-  binding, and whether a row's standing is true, stay the author's.
+  binding, and whether a row's standing is true, stay the author's. Its
+  comment mask keeps a regex literal only after an operator, an opening
+  bracket, `return`, `typeof` or `case`, and does not look inside a
+  template literal's `${ … }`.
 
 ### The focus indicator's corners
 

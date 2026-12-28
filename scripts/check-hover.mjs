@@ -30,8 +30,10 @@
  *   - `utility`: a Tailwind `hover:`, `group-hover:` or `peer-hover:` class
  *     in a template, for the same reason: as a class, as the name of a
  *     `[class.…]` binding, behind a named group or peer
- *     (`group-hover/row:`), or as an arbitrary variant that holds a
- *     `:hover` (`[&:hover]:`). No query can wrap a class, so the
+ *     (`group-hover/row:`), behind a bracketed variant
+ *     (`data-[state=open]:hover:`, `[&_p]:hover:`), or as an arbitrary
+ *     variant that holds a `:hover` outside every `:not(…)`
+ *     (`[&:hover]:`, and not `[&:not(:hover)]:`). No query can wrap a class, so the
  *     look moves to the component's stylesheet.
  *
  * What counts as the query: a `@media` whose condition holds
@@ -91,8 +93,10 @@ const HOVER_QUERY = /\(\s*hover\s*:\s*hover\s*\)/i;
 const TOUCH_QUERY = /\(\s*hover\s*:\s*none\s*\)/i;
 const NEGATION = /:not\((?:[^()]|\([^()]*\))*\)/gi;
 const HOVER = /:hover\b/i;
-const HOVER_UTILITY =
-  /(?:^|[\s"'`])((?:[a-z0-9-]+:)*(?:(?:group-|peer-)?hover(?:\/[a-z0-9_-]+)?:[a-z[!-][^\s"'`]*|\[[^\]\s"'`]*:hover[^\]\s"'`]*\]:[^\s"'`]+))/g;
+const VARIANT = '(?:[a-z0-9-]*\\[[^\\]\\s"\'`]*\\]|[a-z0-9-]+)(?:\\/[a-z0-9_-]+)?:';
+const VARIANT_CHAIN = new RegExp(`(?:^|[\\s"'\`])((?:${VARIANT})+[a-z[!-][^\\s"'\`]*)`, 'g');
+const LEADING_VARIANT = new RegExp(`^${VARIANT}`);
+const HOVER_VARIANT = /^(?:group-|peer-)?hover(?:\/[a-z0-9_-]+)?:$/;
 const CLASS_BINDING = /\[class\.([^\]\s"'`=]+)\]/g;
 const SELECTOR_LIST = /:(?:is|where)\(/gi;
 
@@ -150,7 +154,23 @@ export function selectorItems(header) {
 
 /** The Tailwind hover utilities a piece of text names, each whole (`md:hover:bg-brand`). */
 export function hoverUtilities(text) {
-  return Array.from(text.replace(CLASS_BINDING, ' $1 ').matchAll(HOVER_UTILITY), match => match[1]);
+  return Array.from(text.replace(CLASS_BINDING, ' $1 ').matchAll(VARIANT_CHAIN), match => match[1]).filter(hasHoverVariant);
+}
+
+/**
+ * Whether one of a utility's variants is a hover: `hover:`, `group-hover:`
+ * or `peer-hover:` wherever it stands in the chain, a bracketed variant
+ * before it or not, or a bracketed variant whose own text holds a `:hover`
+ * outside every `:not(…)`.
+ */
+function hasHoverVariant(utility) {
+  let rest = utility;
+  for (let variant = LEADING_VARIANT.exec(rest); variant; variant = LEADING_VARIANT.exec(rest)) {
+    if (HOVER_VARIANT.test(variant[0])) return true;
+    if (variant[0].includes('[') && HOVER.test(variant[0].replace(NEGATION, ''))) return true;
+    rest = rest.slice(variant[0].length);
+  }
+  return false;
 }
 
 /** The hover utilities of a template or of a source's strings, one hit a line. */
@@ -592,6 +612,15 @@ function selfTest() {
     ['[&:hover]:underline', 'md:[&>a:hover]:text-brand']
   );
   check('an applied arbitrary hover variant', rules('.a { @apply [&:hover]:underline; }'), ['apply']);
+  check(
+    'a bracketed variant before the hover',
+    hoverUtilities('data-[state=open]:hover:underline [&_p]:hover:underline has-[:checked]:hover:underline md:aria-[busy=true]:group-hover/row:block data-[state=open]:underline'),
+    ['data-[state=open]:hover:underline', '[&_p]:hover:underline', 'has-[:checked]:hover:underline', 'md:aria-[busy=true]:group-hover/row:block']
+  );
+  check('a :hover inside :not() of an arbitrary variant is the state at rest', hoverUtilities('[&:not(:hover)]:underline group-[:not(:hover)]:block'), []);
+  check('and beside one outside it', hoverUtilities('[&:not(.on):hover]:underline'), ['[&:not(.on):hover]:underline']);
+  check('an applied utility behind a bracketed variant', rules('.a { @apply data-[state=open]:hover:underline; }'), ['apply']);
+  check('an applied arbitrary variant at rest', rules('.a { @apply [&:not(:hover)]:underline; }'), []);
   check(
     'an :is() list that mixes a hover with another state is shared, under the query',
     rules('@media (hover: hover) { .a:is(:hover, :focus-visible) { color: red; } }'),

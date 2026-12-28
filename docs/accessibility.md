@@ -4021,9 +4021,11 @@ outside the query, and a hover utility in a template. A list shared inside
 shared rule, an `@apply` is read whether a semicolon or its block's brace
 ends it, and a utility is read as a class, as the name of a
 `[class.hover:…]` binding, behind a named group or peer
-(`group-hover/row:`) and as an arbitrary variant (`[&:hover]:`). `:hover`
-inside
-`:not(…)` is the state at rest and is passed over, and so is a rule under
+(`group-hover/row:`), behind a bracketed variant
+(`data-[state=open]:hover:`, `[&_p]:hover:`, `has-[:checked]:hover:`) and
+as an arbitrary variant (`[&:hover]:`). `:hover` inside `:not(…)` is the
+state at rest and is passed over, in a stylesheet and in an arbitrary
+variant (`[&:not(:hover)]:`) alike, and so is a rule under
 `@media (hover: none)`, which is written for the touch screen on purpose.
 `(any-hover: hover)` does not count as the query: a phone with a mouse
 paired answers it while its screen is still tapped. Its allowlist is
