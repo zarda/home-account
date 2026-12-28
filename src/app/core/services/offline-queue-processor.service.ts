@@ -10,6 +10,7 @@ import {
   INVALID_AMOUNT_ERROR,
   RECEIPT_ATTACH_FAILED,
   RECEIPT_IMAGE_LIMIT_ERROR,
+  SaveLandedError,
   TransactionService,
 } from './transaction.service';
 import {
@@ -27,7 +28,7 @@ import { imageMetadataOf, resolveImportDate, toCreateTransactionDTO } from '../u
 import { countSentences, countTypeAnswers, joinSentences } from '../utils/import-review.utils';
 import { planReceiptAttachments } from '../utils/receipt-attachment.utils';
 import { gradeCategorySuggestion } from '../utils/categorization.utils';
-import { baseCurrencyOf, ImagePositionMetadata } from '../../models';
+import { baseCurrencyOf, CreateTransactionDTO, ImagePositionMetadata } from '../../models';
 
 /**
  * Coordinates the asynchronous side of the offline queue.
@@ -355,6 +356,11 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * upload refuses costs the photo and not the transaction: the row is
    * rewritten bare and the loss is counted (#334's ruling, on this door).
    *
+   * A row whose write landed while its budget step failed
+   * (SaveLandedError) is a row written: it counts as landed and is not
+   * written again, with or without its photo. A replay would only find it
+   * in the ledger and count it the same.
+   *
    * `landed` includes the rows that were skipped: it is what the receipt
    * produced, which is what the user is told about, not a tally of this
    * particular pass's writes. `receiptsSkipped` is the exception: it counts
@@ -454,13 +460,17 @@ export class OfflineQueueProcessorService implements OnDestroy {
             { id: rowTxId },
           );
         } catch (error) {
-          const message = this.errorMessage(error);
-          const imagesOnly =
-            message === RECEIPT_IMAGE_LIMIT_ERROR || message === RECEIPT_ATTACH_FAILED;
-          if (!withPhoto || !imagesOnly) throw error;
-          if (ownerLeft()) return null;
-          await this.transactionService.addTransaction(bareDto, { id: rowTxId });
-          receiptsSkipped++;
+          if (error instanceof SaveLandedError) {
+            console.warn('[OfflineQueue] Row written, with its budgets not recalculated:', error);
+          } else {
+            const message = this.errorMessage(error);
+            const imagesOnly =
+              message === RECEIPT_IMAGE_LIMIT_ERROR || message === RECEIPT_ATTACH_FAILED;
+            if (!withPhoto || !imagesOnly) throw error;
+            if (ownerLeft()) return null;
+            await this.writeBare(bareDto, rowTxId);
+            receiptsSkipped++;
+          }
         }
         landedRows.push(tx);
         progress.landed = landedRows.length;
@@ -492,6 +502,16 @@ export class OfflineQueueProcessorService implements OnDestroy {
       receiptsSkipped,
       typesFlagged: countTypeAnswers(landedRows).typesFlagged,
     };
+  }
+
+  /** The row rewritten without its photo; a write that lands with its budget step failed is the row written. */
+  private async writeBare(dto: CreateTransactionDTO, id: string): Promise<void> {
+    try {
+      await this.transactionService.addTransaction(dto, { id });
+    } catch (error) {
+      if (!(error instanceof SaveLandedError)) throw error;
+      console.warn('[OfflineQueue] Row written, with its budgets not recalculated:', error);
+    }
   }
 
   /**

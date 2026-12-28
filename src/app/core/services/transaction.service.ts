@@ -140,6 +140,24 @@ export class DeleteLandedError extends Error {
   }
 }
 
+/**
+ * A save whose write landed while a step after it failed (`cause`): a
+ * transaction added, edited or split whose category's budgets were not
+ * recalculated, or a budget created or edited whose `spent` was not. The
+ * document named by `id` is stored as the caller asked, and a transaction's
+ * write is told (`lastMutation`), so a caller neither says it was not saved
+ * nor writes it again: a second add would be a second row. Any other
+ * rejection came before the write and left the account as it was. The
+ * delete's counterpart is DeleteLandedError.
+ */
+export class SaveLandedError extends Error {
+  override name = 'SaveLandedError';
+
+  constructor(readonly id: string, options?: ErrorOptions) {
+    super(`${id} was saved, but the figures that follow from it were not recalculated`, options);
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class TransactionService {
   private firestoreService = inject(FirestoreService);
@@ -157,6 +175,24 @@ export class TransactionService {
     const { BudgetService } = await import('./budget.service');
     const budgetService = this.injector.get(BudgetService);
     await budgetService.recalculateBudgetsForCategory(categoryId);
+  }
+
+  /**
+   * The budget step of a write that has landed: each distinct category's
+   * budgets recalculated, in the order given. A failure here is not a failed
+   * save. The write is told (`tell`) all the same, since the row is stored,
+   * and the call rejects with SaveLandedError naming `id`, as a delete does
+   * with DeleteLandedError.
+   */
+  private async budgetsAfterWrite(id: string, categoryIds: string[], tell: () => void): Promise<void> {
+    try {
+      for (const categoryId of new Set(categoryIds)) {
+        await this.updateAffectedBudgets(categoryId);
+      }
+    } catch (error) {
+      tell();
+      throw new SaveLandedError(id, { cause: error });
+    }
   }
 
   /**
@@ -564,7 +600,7 @@ export class TransactionService {
       }
 
       if (data.type === 'expense' && !options?.skipBudgetRecalc) {
-        await this.updateAffectedBudgets(data.categoryId);
+        await this.budgetsAfterWrite(id, [data.categoryId], () => this.noteMutation('add', id, transaction.date));
       }
 
       this.noteMutation('add', id, transaction.date);
@@ -781,10 +817,11 @@ export class TransactionService {
       }
 
       if (data.type === 'expense') {
-        const categoryIds = new Set([data.categoryId, ...parts.map(part => part.categoryId)]);
-        for (const categoryId of categoryIds) {
-          await this.updateAffectedBudgets(categoryId);
-        }
+        await this.budgetsAfterWrite(
+          firstId,
+          [data.categoryId, ...parts.map(part => part.categoryId)],
+          () => this.noteMutation('add', firstId, firstRow.date)
+        );
       }
 
       this.noteMutation('add', firstId, firstRow.date);
@@ -876,10 +913,11 @@ export class TransactionService {
       this.followAll(ledger, changes);
 
       if (row.type === 'expense') {
-        const categoryIds = new Set([row.categoryId, ...parts.map(part => part.categoryId)]);
-        for (const categoryId of categoryIds) {
-          await this.updateAffectedBudgets(categoryId);
-        }
+        await this.budgetsAfterWrite(
+          id,
+          [row.categoryId, ...parts.map(part => part.categoryId)],
+          () => this.noteMutation('update', id, row.date)
+        );
       }
 
       this.noteMutation('update', id, row.date);
@@ -1140,12 +1178,11 @@ export class TransactionService {
         const newCategoryId = data.categoryId ?? oldCategoryId;
 
         if (wasExpense || isExpense) {
-          if (oldCategoryId !== newCategoryId) {
-            await this.updateAffectedBudgets(oldCategoryId);
-            await this.updateAffectedBudgets(newCategoryId);
-          } else if (wasExpense || isExpense) {
-            await this.updateAffectedBudgets(oldCategoryId);
-          }
+          await this.budgetsAfterWrite(
+            id,
+            [oldCategoryId, newCategoryId],
+            () => this.noteMutation('update', id, updateData.date ?? currentTransaction.date)
+          );
         }
       }
 

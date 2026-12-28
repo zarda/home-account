@@ -5,7 +5,7 @@ import { of, firstValueFrom } from 'rxjs';
 import { BudgetService, isSpentCurrent } from './budget.service';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
-import { TransactionService } from './transaction.service';
+import { SaveLandedError, TransactionService } from './transaction.service';
 import { CurrencyService } from './currency.service';
 import { Budget, BudgetPeriod, Transaction } from '../../models';
 import { dayKey } from '../utils/transaction-date.utils';
@@ -300,6 +300,55 @@ describe('BudgetService', () => {
       const recalculate = spyOn(service, 'recalculateBudgetSpent').and.resolveTo();
 
       await service.updateBudget('budget1', { name: 'Groceries' });
+
+      expect(recalculate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a save whose write landed while its recalculation failed', () => {
+    const failure = new Error('expenses could not be read');
+    const NEW = { categoryId: 'cat1', name: 'New Budget', amount: 300, currency: 'USD', period: 'monthly' } as const;
+
+    it('says a created budget landed, by its id, with the failure as the cause', async () => {
+      mockFirestoreService.addDocument.and.resolveTo('new-budget-id');
+      spyOn(service, 'recalculateBudgetSpent').and.rejectWith(failure);
+
+      const rejection: unknown = await service.createBudget(NEW).then(() => null, error => error);
+
+      expect(rejection).toBeInstanceOf(SaveLandedError);
+      expect((rejection as SaveLandedError).id).toBe('new-budget-id');
+      expect((rejection as SaveLandedError).cause).toBe(failure);
+      expect(service.isLoading()).toBeFalse();
+    });
+
+    it('rejects with the plain error when the write of a new budget is refused', async () => {
+      const refused = new Error('Missing or insufficient permissions.');
+      mockFirestoreService.addDocument.and.rejectWith(refused);
+      const recalculate = spyOn(service, 'recalculateBudgetSpent').and.resolveTo();
+
+      await expectAsync(service.createBudget(NEW)).toBeRejectedWith(refused);
+
+      expect(recalculate).not.toHaveBeenCalled();
+    });
+
+    it('says an edited budget landed, with the failure as the cause', async () => {
+      mockFirestoreService.updateDocument.and.resolveTo();
+      spyOn(service, 'recalculateBudgetSpent').and.rejectWith(failure);
+
+      const rejection: unknown = await service.updateBudget('budget1', { currency: 'EUR' }).then(() => null, error => error);
+
+      expect(rejection).toBeInstanceOf(SaveLandedError);
+      expect((rejection as SaveLandedError).id).toBe('budget1');
+      expect((rejection as SaveLandedError).cause).toBe(failure);
+      expect(service.isLoading()).toBeFalse();
+    });
+
+    it('rejects with the plain error when the write of an edit is refused', async () => {
+      const refused = new Error('Missing or insufficient permissions.');
+      mockFirestoreService.updateDocument.and.rejectWith(refused);
+      const recalculate = spyOn(service, 'recalculateBudgetSpent').and.resolveTo();
+
+      await expectAsync(service.updateBudget('budget1', { currency: 'EUR' })).toBeRejectedWith(refused);
 
       expect(recalculate).not.toHaveBeenCalled();
     });

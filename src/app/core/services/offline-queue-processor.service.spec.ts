@@ -4,7 +4,7 @@ import { OfflineQueueProcessorService } from './offline-queue-processor.service'
 import { MAX_RETRY_COUNT, OfflineQueueService, QueuedImage, queueRowTxId } from './offline-queue.service';
 import { AuthService } from './auth.service';
 import { AIStrategyService } from './ai-strategy.service';
-import { INVALID_AMOUNT_ERROR, RECEIPT_ATTACH_FAILED, TransactionService } from './transaction.service';
+import { INVALID_AMOUNT_ERROR, RECEIPT_ATTACH_FAILED, SaveLandedError, TransactionService } from './transaction.service';
 import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from './notification.service';
 import { TranslationService } from './translation.service';
 import { ProcessedTransaction, ProcessingResult } from './ai-types';
@@ -395,6 +395,21 @@ describe('OfflineQueueProcessorService', () => {
       expect(notifications.error).toHaveBeenCalledOnceWith(
         'import.queuedReceiptNotImported', { durationMs: NOTIFICATION_DURATION_MS.error },
       );
+    });
+
+    it('counts a row whose write landed while its budget step failed as landed, and marks the image completed', async () => {
+      ai.processReceipt.and.resolveTo(processingResult([extracted()]));
+      transactions.addTransaction.and.callFake((_dto, options) =>
+        Promise.reject(new SaveLandedError(options?.id ?? 'no-id', { cause: new Error('budget recompute failed') })),
+      );
+      spyOn(console, 'warn');
+
+      dispatchImage('img_landed');
+      await waitFor(() => queue.updateImageStatus.calls.any());
+
+      expect(transactions.addTransaction).withContext('writes: the row is not written a second time').toHaveBeenCalledTimes(1);
+      expect(queue.updateImageStatus.calls.mostRecent().args.slice(0, 2)).toEqual(['img_landed', 'completed']);
+      expect(notifications.error).withContext('error notices').not.toHaveBeenCalled();
     });
 
     it('fails a partial batch on a transient failure so the queue can retry the rows that did not land', async () => {

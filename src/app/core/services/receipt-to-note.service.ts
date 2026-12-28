@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { TransactionService } from './transaction.service';
+import { SaveLandedError, TransactionService } from './transaction.service';
 import { CloudLLMProviderService } from './cloud-llm-provider.service';
 import { ReceiptImageService, RECEIPT_IMAGE_DOWNLOAD_FAILED } from './receipt-image.service';
 import { formatReceiptItemLines } from '../utils/receipt-consolidation';
@@ -33,6 +33,11 @@ export class ReceiptToNoteService {
    * Extract one receipt image's detailed content into the transaction
    * note, then remove that image. Defaults to the transaction's first live
    * image. Returns the updated note text.
+   *
+   * A note that landed while the budget step after it failed
+   * (SaveLandedError) is a note written, and the image goes as after any
+   * other: a note changes no figure a budget sums, and a conversion that
+   * stopped there would append the details a second time when run again.
    */
   async convertReceiptToNote(
     transaction: Transaction,
@@ -68,7 +73,11 @@ export class ReceiptToNoteService {
       ? `${transaction.note.trim()}\n\n${details}`
       : details;
 
-    await this.transactionService.updateTransaction(transaction.id, { note });
+    try {
+      await this.transactionService.updateTransaction(transaction.id, { note });
+    } catch (error) {
+      if (!(error instanceof SaveLandedError)) throw error;
+    }
     await this.transactionService.removeReceiptAt(transaction.id, slot);
     return note;
   }

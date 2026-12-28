@@ -8,7 +8,7 @@ import {
   ExportData,
   SUPPORTED_BACKUP_VERSIONS,
 } from './export.service';
-import { TransactionService } from './transaction.service';
+import { SaveLandedError, TransactionService } from './transaction.service';
 import { CategoryService } from './category.service';
 import { BudgetService } from './budget.service';
 import { RecurringService } from './recurring.service';
@@ -327,7 +327,12 @@ export class BackupRestoreService {
         }, { id: budget.id, isActive: budget.isActive ?? true });
         summary.budgets++;
       } catch (error) {
-        skip('budgets', budget.id, error);
+        if (error instanceof SaveLandedError) {
+          console.warn('[BackupRestore] Budget restored, with its spent amount not recalculated:', budget.id, error);
+          summary.budgets++;
+        } else {
+          skip('budgets', budget.id, error);
+        }
       }
     }
 

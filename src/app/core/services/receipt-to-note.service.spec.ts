@@ -6,7 +6,7 @@ import {
   RECEIPT_TO_NOTE_NO_DETAILS,
   RECEIPT_TO_NOTE_DOWNLOAD_FAILED,
 } from './receipt-to-note.service';
-import { TransactionService } from './transaction.service';
+import { SaveLandedError, TransactionService } from './transaction.service';
 import { CloudLLMProviderService } from './cloud-llm-provider.service';
 import { ReceiptImageService, RECEIPT_IMAGE_DOWNLOAD_FAILED } from './receipt-image.service';
 import { ParsedReceipt } from './gemini.service';
@@ -85,6 +85,24 @@ describe('ReceiptToNoteService', () => {
     expect(transactionMock.updateTransaction).toHaveBeenCalledWith('txn-1', { note });
     expect(transactionMock.removeReceiptAt).toHaveBeenCalledWith('txn-1', 0);
     expect(callOrder).toEqual(['update', 'remove']);
+  });
+
+  it('removes the image when the note landed and only the budget step after it failed', async () => {
+    const transaction = transactionWithReceipt();
+    transactionMock.updateTransaction.and.rejectWith(new SaveLandedError('txn-1', { cause: new Error('budget recompute failed') }));
+
+    const note = await service.convertReceiptToNote(transaction);
+
+    expect(note).toBe('Latte — 5.00\nBagel — 7.00\nTotal 12.00');
+    expect(transactionMock.removeReceiptAt).toHaveBeenCalledOnceWith('txn-1', 0);
+  });
+
+  it('keeps the image when the note itself is refused', async () => {
+    transactionMock.updateTransaction.and.rejectWith(new Error('permission-denied'));
+
+    await expectAsync(service.convertReceiptToNote(transactionWithReceipt())).toBeRejectedWithError('permission-denied');
+
+    expect(transactionMock.removeReceiptAt).not.toHaveBeenCalled();
   });
 
   it('appends the details after an existing note', async () => {

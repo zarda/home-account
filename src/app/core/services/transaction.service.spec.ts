@@ -4,6 +4,7 @@ import {
   TransactionService,
   CopiesNotPurgedError,
   DeleteLandedError,
+  SaveLandedError,
   RECEIPT_IMAGE_LIMIT_ERROR,
   RECEIPT_ATTACH_FAILED,
   GOAL_LINK_INVALID,
@@ -2930,7 +2931,7 @@ describe('TransactionService addSplitTransaction', () => {
         { ...dto(100, 'cat-food'), receiptFiles: [file] },
         [{ categoryId: 'cat-home', amount: 30 }]
       )
-    ).toBeRejectedWithError('budget recompute failed');
+    ).toBeRejectedWithError(SaveLandedError);
 
     expect(mockFirestore.runTransactionSpy.calls.length).toBe(1);
     expect(mockQuota.noteImagesAdded).toHaveBeenCalledWith(1);
@@ -3240,6 +3241,121 @@ describe('TransactionService addSplitTransaction', () => {
         id: 'tx-1',
         date
       }));
+    });
+  });
+
+  describe('a save whose write landed while its budget step failed', () => {
+    const failure = new Error('budget recompute failed');
+
+    function seedRow(overrides: Partial<Transaction> = {}): void {
+      mockFirestore.setMockDocument(`${TX}/tx-1`, createTransaction({
+        type: 'expense',
+        amount: 100,
+        currency: 'USD',
+        exchangeRate: 1,
+        amountInBaseCurrency: 100,
+        categoryId: 'cat-food',
+        ...overrides
+      }));
+    }
+
+    /** Fails the budget step, and keeps what `lastMutation` read as it began. */
+    function failBudgetStep(): { mutationAtStep: () => unknown } {
+      let seen: unknown = 'the budget step was never reached';
+      mockBudget.recalculateBudgetsForCategory.and.callFake(() => {
+        seen = service.lastMutation();
+        return Promise.reject(failure);
+      });
+      return { mutationAtStep: () => seen };
+    }
+
+    const rejectionOf = (write: Promise<unknown>): Promise<unknown> => write.then(() => null, error => error);
+
+    it('says an added expense landed, by its id, with the failure as the cause, and tells the add', async () => {
+      const step = failBudgetStep();
+
+      const rejection = await rejectionOf(service.addTransaction(dto(40, 'cat-food')));
+
+      expect(rejection).toBeInstanceOf(SaveLandedError);
+      const landed = rejection as SaveLandedError;
+      expect(landed.cause).toBe(failure);
+      expect(mockFirestore.addDocumentSpy.calls.length).withContext('the one write that stored the row').toBe(1);
+      expect(landed.id).withContext('the id the write answered').toMatch(/^mock-id-/);
+      expect(step.mutationAtStep()).withContext('no mutation told before the budget step has settled').toBeNull();
+      expect(service.lastMutation()).toEqual(jasmine.objectContaining({ kind: 'add', id: landed.id }));
+      expect(service.isLoading()).toBeFalse();
+    });
+
+    it('rejects with the plain error and tells no add when the write of an expense is refused', async () => {
+      const refused = Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+      spyOn(mockFirestore, 'addDocument').and.rejectWith(refused);
+
+      await expectAsync(service.addTransaction(dto(40, 'cat-food'))).toBeRejectedWith(refused);
+
+      expect(service.lastMutation()).toBeNull();
+      expect(mockBudget.recalculateBudgetsForCategory).not.toHaveBeenCalled();
+    });
+
+    it('says a split purchase landed, by the id of its first row', async () => {
+      failBudgetStep();
+
+      const rejection = await rejectionOf(
+        service.addSplitTransaction(dto(100, 'cat-food'), [{ categoryId: 'cat-home', amount: 30 }])
+      );
+
+      expect(rejection).toBeInstanceOf(SaveLandedError);
+      const landed = rejection as SaveLandedError;
+      expect(landed.cause).toBe(failure);
+      const [firstPath] = mockFirestore.txSetSpy.calls[0].args as [string];
+      expect(`${TX}/${landed.id}`).withContext('the first row written').toBe(firstPath);
+      expect(service.lastMutation()).toEqual(jasmine.objectContaining({ kind: 'add', id: landed.id }));
+    });
+
+    it('says an edit landed, and tells the update', async () => {
+      seedRow();
+      const step = failBudgetStep();
+
+      const rejection = await rejectionOf(service.updateTransaction('tx-1', { description: 'Renamed' }));
+
+      expect(rejection).toBeInstanceOf(SaveLandedError);
+      expect((rejection as SaveLandedError).id).toBe('tx-1');
+      expect((rejection as SaveLandedError).cause).toBe(failure);
+      expect((await mockFirestore.getDocument<Transaction>(`${TX}/tx-1`))?.description).withContext('the stored row').toBe('Renamed');
+      expect(step.mutationAtStep()).withContext('no mutation told before the budget step has settled').toBeNull();
+      expect(service.lastMutation()).toEqual(jasmine.objectContaining({ kind: 'update', id: 'tx-1' }));
+      expect(service.isLoading()).toBeFalse();
+    });
+
+    it('rejects with the plain error and tells no update when the write of an edit is refused', async () => {
+      seedRow();
+      const refused = Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+      spyOn(mockFirestore, 'updateDocument').and.rejectWith(refused);
+
+      await expectAsync(service.updateTransaction('tx-1', { description: 'Renamed' })).toBeRejectedWith(refused);
+
+      expect(service.lastMutation()).toBeNull();
+      expect(mockBudget.recalculateBudgetsForCategory).not.toHaveBeenCalled();
+    });
+
+    it('says the split of a stored row landed, and tells the update', async () => {
+      seedRow();
+      failBudgetStep();
+
+      const rejection = await rejectionOf(service.splitTransaction('tx-1', [{ categoryId: 'cat-home', amount: 30 }]));
+
+      expect(rejection).toBeInstanceOf(SaveLandedError);
+      expect((rejection as SaveLandedError).id).toBe('tx-1');
+      expect(mockFirestore.runTransactionSpy.calls.length).withContext('the one commit that split it').toBe(1);
+      expect(service.lastMutation()).toEqual(jasmine.objectContaining({ kind: 'update', id: 'tx-1' }));
+    });
+
+    it('keeps SPLIT_REFUSED a plain error, raised before any commit', async () => {
+      seedRow({ goalId: 'g1' });
+
+      await expectAsync(service.splitTransaction('tx-1', [{ categoryId: 'cat-home', amount: 30 }]))
+        .toBeRejectedWithError(SPLIT_REFUSED);
+
+      expect(mockBudget.recalculateBudgetsForCategory).not.toHaveBeenCalled();
     });
   });
 });
