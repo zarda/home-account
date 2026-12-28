@@ -3267,11 +3267,11 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
         const hosts = fixture.debugElement.queryAll(By.directive(MatTooltip));
         const reached = hosts.filter(debug => !(debug.nativeElement as Element).closest('[aria-hidden="true"]'));
         expect(hosts.length - reached.length)
-          .withContext('the doubted amount, the doubted date, the fallen-back currency and the doubted type, each on a hidden icon')
-          .toBe(4);
-        expect(reached.length)
-          .withContext("two keeps, the offer, the overrule and each card's category grade")
+          .withContext("the doubted amount, the doubted date, the fallen-back currency and the doubted type, each on a hidden icon, and each card's category dot, hidden beside the button that says its sentence")
           .toBe(8);
+        expect(reached.length)
+          .withContext('two keeps, the offer and the overrule')
+          .toBe(4);
         const repeated = reached
           .map(debug => {
             const host = debug.nativeElement as Element;

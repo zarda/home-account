@@ -8,6 +8,7 @@ import { CATEGORY_FALLBACK_COLOR, Category, CategorySource } from '../../../../m
 import { TranslationService } from '../../../../core/services/translation.service';
 import { LocaleFormatService } from '../../../../core/services/locale-format.service';
 import { FitTextDirective } from '../../../../shared/directives/fit-text.directive';
+import { OpenFlagTooltipDirective } from '../../../../shared/directives/open-flag-tooltip.directive';
 import { CategoryGlyphPipe } from '../../../../shared/pipes/category-glyph.pipe';
 import { CategoryRowType, categoryFitsType } from '../../../../core/utils/categorization.utils';
 import { categoryDisplayName } from '../../../../core/utils/category-display.utils';
@@ -27,6 +28,9 @@ const SOURCE_SENTENCE_KEYS: Record<Exclude<CategorySource, 'reported'>, string> 
   model: 'import.categoryFromModel',
 };
 
+/** Counts the instances, so each one's hidden sentence has an id of its own. */
+let sentenceSeq = 0;
+
 @Component({
   selector: 'app-category-suggestion',
   standalone: true,
@@ -37,6 +41,7 @@ const SOURCE_SENTENCE_KEYS: Record<Exclude<CategorySource, 'reported'>, string> 
     MatMenuModule,
     MatButtonModule,
     FitTextDirective,
+    OpenFlagTooltipDirective,
     CategoryGlyphPipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -114,7 +119,21 @@ export class CategorySuggestionComponent {
   });
 
   /**
-   * The dot's tooltip and its accessible name. It chooses on where the grade
+   * The id of the hidden copy of the dot's sentence, which describes the
+   * category button. The dot is a 10px mark beside the button with no tab
+   * stop, so a reader who came by Tab was never shown its sentence, and a
+   * screen reader met it as an image apart from the control it grades. The
+   * dot is hidden from a screen reader now; the button says the sentence
+   * after its own name, the category, and `appOpenFlagTooltip` on the pair's
+   * wrapper opens the dot's tooltip when a focus that draws an indicator
+   * reaches the button and closes it when focus leaves. A description and
+   * not the name: every row has a dot, and a name that led with its sentence
+   * would put the same words before each row's category.
+   */
+  readonly sentenceId = `category-sentence-${++sentenceSeq}`;
+
+  /**
+   * The dot's tooltip and the category button's description. It chooses on where the grade
    * came from, never on the grade's value, and quotes a percentage only for
    * a categorizer answer that carried its own number: a remembered category
    * is graded 0.95 and a reviewer's pick 1.0 by policy, and a device row's

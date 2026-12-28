@@ -262,6 +262,16 @@ function categoryAnswerOf(row: CategorizedImportTransaction): unknown[] {
 /** `categoryAnswerOf` a row the categorizer placed in `other_expense` with a number of its own, 0.9. */
 const REPORTED_OTHER = ['other_expense', 0.9, 'reported'];
 
+/**
+ * The sentence of the category dot in `scope`, as a screen reader has it:
+ * the description of the category button the dot stands beside. The dot
+ * itself is hidden and carries no name.
+ */
+function dotSentence(scope: Element | null | undefined): string | undefined {
+  const described = scope?.querySelector('.category-button')?.getAttribute('aria-describedby');
+  return described ? document.getElementById(described)?.textContent?.trim() : undefined;
+}
+
 describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   keepTheThemeWhereFound();
 
@@ -895,8 +905,9 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(flag()?.getAttribute('aria-label')).toBe(t.t('import.verifyAmountItemSum'));
       expect(flag()?.getAttribute('aria-label')).not.toMatch(/[0-9%]/);
       expect(dot()?.classList.contains('high-confidence')).withContext('the band is the grade\'s, as before').toBeTrue();
-      expect(dot()?.getAttribute('aria-label')).toBe(t.t('import.categoryFromMemory'));
-      expect(dot()?.getAttribute('aria-label')).not.toMatch(/[0-9%]/);
+      expect(dot()?.getAttribute('aria-hidden')).withContext('the dot, a mark beside the button that says its sentence').toBe('true');
+      expect(dotSentence(host)).toBe(t.t('import.categoryFromMemory'));
+      expect(dotSentence(host)).not.toMatch(/[0-9%]/);
 
       const card = fixture.debugElement.query(By.directive(TransactionPreviewTableComponent))
         .componentInstance as TransactionPreviewTableComponent;
@@ -1018,7 +1029,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           const dot = card.querySelector('.confidence-dot');
           return [
             card.querySelector('.description-text')?.textContent?.trim(),
-            [dot?.getAttribute('aria-label'), dot?.classList.contains('high-confidence')]
+            [dotSentence(card), dot?.classList.contains('high-confidence')]
           ];
         })
       );
@@ -1076,7 +1087,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         fixture.detectChanges();
         const host = fixture.nativeElement as HTMLElement;
         await until(fixture, () => host.querySelectorAll('.transaction-card').length === 1);
-        const sentence = host.querySelector('.transaction-card .confidence-dot')?.getAttribute('aria-label');
+        const sentence = dotSentence(host.querySelector('.transaction-card'));
         expect(sentence).withContext("the card's sentence").toBe(en('import.categoryFromModel'));
         expect(sentence).withContext("the card's sentence, quoting no figure").not.toMatch(/[0-9%]/);
 
@@ -2166,7 +2177,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           .withContext(`card ${index + 1}'s toggle is named by the flag first`)
           .toBeTrue();
       }
-      expect(cards()[1].querySelector('.confidence-dot')?.getAttribute('aria-label'))
+      expect(dotSentence(cards()[1]))
         .withContext("the category the device named is the scan's, by the device's own sentence")
         .toBe(TestBed.inject(TranslationService).t('import.categoryFromDevice'));
 
