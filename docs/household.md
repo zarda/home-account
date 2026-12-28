@@ -116,7 +116,8 @@ copy to exactly these fields ([below](#the-rules-and-what-they-cost)), and
   them if the profile has changed, as the rules allow. A member whose
   account gave no name is stored with an empty name, never a word, and every
   page shows them as *A member* (*a member* mid-sentence; メンバー, 成員) in
-  the reader's own language. Their own header calls them *No name set*
+  the reader's own language, with a number on the members list where two or
+  more gave none. Their own header calls them *No name set*
   ([ADR 0182](ADR/0182-a-control-reads-in-the-accounts-language-and-date-format-and-nothing-re-provides-materials-adapter-or-words.md),
   [i18n.md](i18n.md#a-person-with-no-name)).
 - **Anyone who joins later** sees every row already shared into the
@@ -579,9 +580,19 @@ user tells one row's from the next:
 
 The descriptions that only repeated the item went; *Try again* keeps the
 line that says how the purge stands. A member with no name is *A member*
-(*a member* mid-sentence) on *Remove* and *Try again*, so two such members
-read alike there, and two received invites from households of one name read
-alike on *Accept* and *Decline* ([Known gaps](#known-gaps)). The members,
+(*a member* mid-sentence) on *Remove* and *Try again*. Where two or more
+members of the list gave no name, `namelessOrdinals` numbers them by their
+order in it (the number travels as `listNumber`: `ordinal` names a Tailwind
+utility, and `stylesheet:check` fails a source file that holds the word),
+and each reads `household.unnamedMemberNumbered`, *A member (1)*
+(*a member (2)* mid-sentence; メンバー（1）, 成員（1）), on its chip, its
+buttons, its confirmation and its notice; a removal keeps the number its row
+had when it was pressed. An invite that carries its inviter's name reads
+`household.setup.acceptNamedFrom` and `declineNamedFrom`, *Accept the invite
+to {{name}} from {{inviter}}*, so two invites from households of one name
+are told apart; one with no inviter name keeps the keys above
+([Known gaps](#known-gaps);
+[ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)). The members,
 plans and setup specs read each name through the real catalogs in en, ja and
 tc, and the walkthrough reads *Revoke* and *Add contribution* as slotted keys
 ([ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md)).
@@ -1739,14 +1750,13 @@ the first sign.
   sees the copy, and a device the account never opens again never finishes
   it
   ([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
-- **Two nameless members, or two households of one name, read alike.**
-  *Remove* and *Try again* name a member by their display name, and two
-  members who gave none both read *a member*: a member carries no address to
-  tell them apart. *Accept* and *Decline* name the household alone, and an
-  account can hold invites from several households, so two from households
-  of one name read alike on both; naming the inviter too was raised and not
-  taken up
-  ([ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md)).
+- **Nameless members are numbered on the members list alone, by its
+  order.** The overview's chips, the plans' contribution rows and a shared
+  row's chip read *A member* for each, the number is stored nowhere, and a
+  nameless member who leaves renumbers those after them. Two invites from
+  households of one name whose inviters gave no name still read alike on
+  *Accept* and *Decline*
+  ([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **Delete all transactions** takes the copies out after the rows; if that
   purge fails, the page says the households still show them, and copies of
   rows that no longer exist stay until it is run again or the next full

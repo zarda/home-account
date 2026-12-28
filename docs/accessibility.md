@@ -457,8 +457,8 @@ row shows, and a control that shows words keeps them whole inside its name
 |---|---|---|
 | The review card's fields and its three buttons | the row's description, in 「」 in tc, or *an untitled row*, never quoted (`announceDescription`) | *Amount of {description}*, *Not a duplicate — import {description}*, and the location chip's remove under two names: *Remove the suggested location from {description}* for a place the import proposed, *Remove the location you added from {description}* for one the reviewer made on the card (below) |
 | The review card's type toggle, and its place and country buttons while unset | the row's description, the same way (`typeToggleLabel`, `placeNameLabel`, `countryButtonLabel`); the toggle's name opens with the type it shows, after the flag's sentence on a row the scan doubted, and a row with a place name or a country keeps *Edit place name ({name})* and *Country: {country} — change* | *Expense for {description}* (`import.typeFor`), *Add a place name to {description}* (`import.addPlaceNameTo`), *Set country for {description}* (`import.setCountryFor`) |
-| The review card's *Add location*, *Add tag* and *Notes* | the row's description, as the card's other controls; *Notes* reads its field's own label, `import.notesLabel` | *Add location to {description}*, *Add tag to {description}*, *Notes for {description}* |
-| A receipt image's controls | its number, the one its thumbnail's alt says, and, where the list holds several transactions, the transaction, its day and its amount | *Move image {index} up* in the camera, *Remove image {index} of {description} ({date}, {amount})* in the receipt manager, *Remove new image {index}* and *Remove stored image {index}* on the transaction form |
+| The review card's *Add location*, *Add tag* and *Notes* | the row's description, as the card's other controls; *Notes* reads `import.notesLabel`, and the box it opens `import.notesBoxLabel`, in its hint's words; the split field reads `import.splitAmountLabel` the same way | *Add location to {description}*, *Add tag to {description}*, *Notes for {description}*, *Items, details, or notes for {description}*, *Split amount off {description}* |
+| A receipt image's controls | its number, the one its thumbnail's alt says, and, where the list holds several transactions, the transaction, its day and its amount | *Move image {index}*, the camera tile's menu button, *Remove image {index} of {description} ({date}, {amount})* in the receipt manager, *Remove new image {index}* and *Remove stored image {index}* on the transaction form |
 | The receipt manager's thumbnails, each a button named by its image's alt | the image's number, the transaction, its day and its amount (`receiptImages.imageNumberOf`) | *Receipt image {index} of {total} for {description} ({date}, {amount})* |
 | The receipt manager's rows of one shop, day, amount and currency | each of the row's four names, and after it the row's place among the rows alike (`receiptImages.amongAlike`); a row that is alone keeps its names as they are | *Remove all images of {description} ({date}, {amount}), receipt 1 of 2* |
 | The upload area's rows | a photo's number among the photos, or a file's among the other files, and its name | *Move photo 2 (image.jpg)*, *Remove file 1 (rows.csv)* (below) |
@@ -475,7 +475,7 @@ row shows, and a control that shows words keeps them whole inside its name
 | The filter panel's suggestions | the saved search's label or else its query, and the recent query | *Remove saved search {name}*, *Remove recent search {query}* |
 | The transaction list's note and receipt buttons, and the row's swipe *Edit* and *Delete* | the transaction's display name, in 「」 in tc when it is the description (`quotedTransactionName`) | *View note for {description}*, *View receipt for {description}*, *Edit {description}*, *Delete {description}* |
 | The household overview's goal button, on one's own shared rows | the transaction's display name | *Count toward a goal: {name}* |
-| The household's members, plans and received invites | the member's name, the invitee's address, the goal's name or the household's, in a sentence that holds the word the button shows | *Remove {name}*, *Try again for {name}*, *Revoke the invite to {email}*, *Add contribution to {name}*, *Accept the invite to {name}*, *Decline the invite to {name}* |
+| The household's members, plans and received invites | the member's name, the invitee's address, the goal's name or the household's, in a sentence that holds the word the button shows | *Remove {name}*, *Try again for {name}*, *Revoke the invite to {email}*, *Add contribution to {name}*, *Accept the invite to {name} from {inviter}*, *Decline the invite to {name} from {inviter}*; a member who gave no name is *a member*, and *a member (1)* where the list holds two or more |
 
 The receipt manager lists the images of several transactions, so its
 thumbnails' alt names the transaction too, with the row's day and its
@@ -583,9 +583,11 @@ see (WCAG 2.5.3). They used to open with the reason and end in *Keep
 {date}*, or read *Use {currency} for this row* before the reason, words the
 chip never showed. The transaction form's offer was always named by its own
 text, which holds its reason. The duplicate overrule reads one key with one
-set of parameters for its name and its tooltip; the amount flag and each
-category grade's dot carry a tooltip equal to their `aria-label`; and the
-date, currency and type flags sit on hidden icons inside the controls whose
+set of parameters for its name and its tooltip; the amount flag beside an
+open amount field carries a tooltip equal to its `aria-label`; the category
+grade's dot is a hidden mark whose sentence describes the category button
+(`aria-describedby`) and is its tooltip; and the amount, date, currency and
+type flags sit on hidden icons inside the controls whose
 names carry their sentences, each opened by its control when the keyboard
 reaches it (*A control opens its hidden flag's sentence when the keyboard
 reaches it*, below). `transaction-preview-table.component.spec.ts`
@@ -839,8 +841,10 @@ list it keeps is empty:
 - a `mat-icon` with a `matTooltip`, a name and a literal
   `aria-hidden="false"` carries a literal `tabindex`, so its sentence opens
   for the keyboard: MatTooltip opens on focus, and an icon takes none by
-  itself. The form's amount and date flags and the review card's amount flag
-  carry `tabindex="0"`. An icon under an open `<ng-template>` is exempt — the
+  itself. The form's amount and date flags, and the review card's amount flag
+  beside an open amount field, carry `tabindex="0"`; at rest the card's flag
+  is a hidden icon inside the amount button
+  ([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)). An icon under an open `<ng-template>` is exempt — the
   wizard's seal icon is stamped into a step header that is already the
   `role="tab"` control and the tab stop — and so is a hidden icon inside a
   control that takes focus and names itself, as both type flags are: the
@@ -3110,7 +3114,7 @@ The camera dialog's remove works the same way. When focus stood in its
 photos (`.image-grid`) as the remove was pressed, and the render dropped it,
 focus goes to the remove of the photo that takes the place, else of the one
 before it, else to *Take Photo*. A tap that held none there moves none, and
-focus on another photo's arrow, or on the dialog's container, stays
+focus on another photo's menu button, or on the dialog's container, stays
 (`camera-capture.component.spec.ts`, *after a press that held no focus in
 the photos, as a tap on WebKit*;
 [ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)).
@@ -5149,12 +5153,14 @@ did not describe
 
 ### Names and readers
 
-- **Two members who gave no name read alike**, *Remove a member* and, after
-  a failed purge, *Try again for a member*; members carry no e-mail. **Two
-  invites from households of one name read alike** on *Accept* and
-  *Decline*, which slot the household's name and nothing else; the inviter
-  in the sentence would close it
-  ([ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md)).
+- **Nameless members are numbered on the members list alone.** There two or
+  more read *a member (1)*, *a member (2)* by their order; the overview's
+  chips, the plans' contribution rows and a shared row's chip still read *A
+  member* for each, and the number moves when the list's order does. **Two
+  invites from households of one name, sent by accounts with no name, read
+  alike** on *Accept* and *Decline*, which name the inviter only where the
+  invite carries a name
+  ([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **Two feedback entries of one category sent on one day read alike**, on
   their deletes and in the notice that says one went, *Feedback of {date}
   deleted* (ADR 0222).
@@ -5167,11 +5173,12 @@ did not describe
   stored before a card carried its merchant (ADR 0223).
 - **A proposed place the reviewer renamed reads *added*** on the review
   card, though its country may still be the import's (ADR 0223).
-- **The import card's split field and notes box are not held to their
-  placeholders.** en names the split field *Amount to split off
-  {description}* while it shows *Split amount*; ja and tc hold theirs, and
-  no language's name holds the notes box's *Items, details, or notes…*. A
-  placeholder is no shown words to the eleventh rule, so neither fails.
+- **A placeholder is no shown words to the eleventh rule.** The import
+  card's split field and notes box are named in their hints' words, *Split
+  amount off {description}* and *Items, details, or notes for
+  {description}*, and their specs hold them; the gate would not fail a name
+  that left a placeholder's words out
+  ([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **The spending chart's legend joins its runs with an ASCII comma** in ja
   and tc too
   ([F16](ui-audit/ledger-2026-11.md#f16-lists-and-dates-are-formatted-outside-the-locales-own-rules)).
@@ -5184,16 +5191,18 @@ did not describe
   their short words as a tooltip (*Remove image* on *Remove image 2 of
   {description} ({date}, {amount})*), which the CDK reads after the name as
   a description.
-- **The category dot is a 10px span with a tooltip and no tab stop**, older
-  than ADR 0206: a keyboard reaches its sentence only through the accessible
-  name, and a sighted keyboard user never opens the tooltip
-  ([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
-- **The import wizard's seal shows its sentence to no keyboard reader
-  either.** Its icon names itself, so a screen reader reads why a step is
-  sealed, and it is stamped into a step header, which is the tab stop, so its
-  tooltip opens for a pointer alone. Neither it nor the category dot is a
-  hidden icon inside a control, so `appOpenFlagTooltip` was not put to them
+- **The import wizard's seal shows its sentence to no keyboard reader.**
+  Its icon names itself, so a screen reader reads why a step is sealed, and
+  it is stamped into a step header, which is the tab stop, so its tooltip
+  opens for a pointer alone. It is no hidden icon inside a control, so
+  `appOpenFlagTooltip` was not put to it
   ([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md)).
+  The category dot, which stood beside it here, is a hidden mark now: the
+  category button is described by its sentence and opens its tooltip when
+  the keyboard reaches the button. Nobody has heard the description after
+  the button's name, and the amount's flag beside an open amount field is
+  still a 16 by 16 tab stop of its own
+  ([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **No native reader has read the new words.** The names of ADR 0199, the
   amount button's name with a signed figure in it, the legend's name and the
   twelve single-choice groups' names, beside ADR 0196's list; the undo
@@ -5210,11 +5219,13 @@ did not describe
 
 ### Headings
 
-- **An import record's heading can read in English.** A record made from
-  several images is named in English when it is written, *3 images*, with
-  the first file's name after it from the import service, and its `h2`
-  reads so under ja and tc too. A stored image count and a catalog key, with
-  a decision for the records already stored, would close it.
+- **An import record stored before 2026-12-29 can head its card in
+  English.** A record made from several images now stores their count, and
+  its `h2` words it from `import.imagesRecordName`, *3 images (first.jpg and
+  others)*, in the reader's language; one stored earlier reads the name it
+  was stored under, *3 images (first.jpg, ...)*, and a pick of several
+  photos outside the camera is still named by its first file alone
+  ([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **Two Settings panels have no heading of their own.** The Dashboard
   layout's and the Categories panel's bodies follow Security activity's `h2`
   in the outline; Material's `role="region"` on a panel body softens it.
@@ -5222,9 +5233,11 @@ did not describe
 - **The summary's Financial Tip label and the narrative's note are no
   headings**, and follow the model's `h3`s. Whether the label is one, and
   what sets the note apart from the model's text, are not decided.
-- **A `## ` line between code fences is a heading**, since `markdownToHtml`
-  reads no fences, and `holdHeadingsUnder` follows neither SVG nor MathML
-  content.
+- **`holdHeadingsUnder` follows neither SVG nor MathML content.** A `## `
+  line between code fences is code now, kept as written in one `<pre
+  class="markdown-code">`, and no heading; inline code is not read, so `**`
+  between single backticks is still bold
+  ([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **The walkthrough reads Insights only in its getting-started state**, and
   no browser has read a model's held headings or the insights titles' new
   look: neither card draws without a configured provider, and no key is
@@ -5488,7 +5501,7 @@ did not describe
   40px box
   ([ADR 0261](ADR/0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md);
   [F23](ui-audit/ledger-2026-11.md#f23-the-imports-photo-arrows-are-28px-targets)),
-  each camera photo's up, down and remove are 40px with their touch spans
+  each camera photo's menu button and remove are 40px with their touch spans
   clear of each other (the audit's row A23), and the header's shortcuts hint,
   its dismiss now a 40px button, takes the dismiss's touch target away. The
   goal card's Edit and Delete keep Material's target and stand 8px apart,
@@ -5645,21 +5658,21 @@ did not describe
   falls to the document; if it does here, the remove's hand-off comes back
   for a double-tap. The camera dialog's remove is the same: a press that
   held no focus in its photos gets no landing (ADR 0297).
-- **The camera dialog's photo tiles keep their own *Move up* and *Move
-  down* arrow buttons**, 40px each; the row menu is the upload area's
-  alone (ADR 0261).
-- **The list announces nothing.** The file list and its rows are plain
-  `div`s with no list semantics, and nothing says how many files a pick
-  listed; a pick that refuses some files shows its alert in the render that
-  moves focus to *Add more files*. A photo's name is read twice, as the
-  thumbnail's `alt` and as the text beside it, in the zone and in the
-  wizard's preview grid; the badge's number is read as a bare digit before
-  the thumbnail's `alt`; the multi-image hint names only dragging, never the
-  row's menu and its *Move up* and *Move down*, in all three catalogs; and once files
-  are listed, *Add more files* is described by no hint of the file types.
-  These came from reading the template, not from a listener, and have no
-  draft under the audit's *To file*
-  ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md)).
+- **A pick that refuses some files shows its alert in the render that
+  moves focus to *Add more files*.** The rest of what stood here is
+  answered: the file list is a `role="list"` named *Files to import* whose
+  rows are items, and a pick announces *Files listed: {count}* politely; a
+  thumbnail's `alt` is empty in the zone and in the wizard's preview grid,
+  since the name stands beside it; the badge is hidden, since every button
+  of the row says the number; the multi-image hint names the row's menu and
+  its *Move up* and *Move down* beside dragging; and *Add more files* is
+  described by a hidden copy of the file-types hint. The camera dialog's
+  tiles move by the same menu, *Move image {index}*, one 40px button where
+  two arrows stood. Two picks of one size in a row announce the same
+  sentence, which a screen reader may not repeat, and none of this has been
+  heard
+  ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md);
+  [ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **The same refusal twice is announced once.** A second refusal of a
   different file changes the banner's text, and the alert says it. Refusing
   the identical file again leaves the text as it was, so there is nothing new

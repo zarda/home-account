@@ -211,6 +211,9 @@ above the floor.
 - **The list rows keep an unjoined sign.** `signedAmountText` in
   `transaction.model.ts`, which the transaction list and the review card's
   amount trigger use, writes its sign before the figure with no joiner.
+  *Closed by
+  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  it writes the joiner `signedFigure` writes.*
 - **At the 12px floor a figure can still break.** The fit directive lets a
   figure wrap anywhere once it reaches 12px, so a figure too long for its
   card or box even then can break after its sign. In the summary's spec
@@ -220,6 +223,9 @@ above the floor.
 - **Two lines in one box can differ in size.** Each currency's line is
   fitted on its own, so a side in two currencies can read its lines at two
   sizes, 12.4px and 14.5px in tc's summary income card in the browser run.
+  *Closed by
+  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  a side's lines name one group and are fitted to its longest line.*
 - **A figure that starts with its own minus drops the caller's sign.** Only
   a legacy Import History record with a negative stored total reaches it; it
   reads its own minus, joined, on either side.

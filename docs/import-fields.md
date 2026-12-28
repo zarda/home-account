@@ -255,16 +255,27 @@ zero in the account's base currency. On both the summary and the history
 card each line is signed through `signedFigure`, `+` for income and `-` for
 expenses, joined to its figure by a word joiner so a narrow card cannot
 break after the sign, and a zero is never signed. The summary's figures
-and the history card's totals carry `appFitText` and scale down before
-they would leave their card or box
-([ADR 0230](ADR/0230-a-sides-figure-carries-its-sign-joined-and-a-zero-carries-none.md)).
+and the history card's totals carry `appFitText="lines"` and scale down
+before they would leave their card or box, a side's lines together, so two
+currencies in one box read at one size
+([ADR 0230](ADR/0230-a-sides-figure-carries-its-sign-joined-and-a-zero-carries-none.md);
+[ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
+
+A record made from two or more images stores `imageCount` beside
+`fileName`, which holds the first image's name (`namedByImages`): the camera
+capture, a hand-off's several images and a joined result write it, and the
+rules hold it to a whole number of two or more. Import History words the
+two from `import.imagesRecordName`. A record with no count reads its
+`fileName` as stored.
 
 ## What a row's grades claim, door by door
 
 A grade says what the door that produced the row can vouch for, and no more
 ([ADR 0147](ADR/0147-a-row-is-graded-by-what-its-door-can-vouch-for.md)).
 The review card colours the category chip from `categoryConfidence`, and a
-row under 0.5 wears the low-confidence dot. What the dot *says* is chosen by
+row under 0.5 wears the low-confidence dot. The dot is a hidden mark; its
+sentence describes the category button and opens as a tooltip under a
+pointer or when the keyboard reaches that button. What the dot *says* is chosen by
 where the grade came from, never by its value (see *What the chip says of its
 grade*, below). The dot on each card is the whole
 of it: the `low_confidence` warning that counted those rows for the batch was

@@ -440,6 +440,8 @@ none. Both stay under Known gaps until they happen.
 - **Adding the inviter to *Accept* and *Decline*.** The survey asked whether
   to; this wave did not take it up, so two invites from households of one name
   read alike (Known gaps).
+  *Taken up on 2026-12-29 by
+  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md).*
 - **A general stop at a nested control.** Reading a chip's remove, trailing
   icon and edit cells as no part of the chip is enough; a general stop would
   drop a link inside a checkbox's label, which Material projects into it.
@@ -738,9 +740,17 @@ them:
 - **Two members who gave no name read alike.** Both read *Remove a member*, and
   after a failed purge *Try again for a member*; members carry no e-mail. A
   word that tells two nameless members apart would close it.
+  *Closed by
+  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  where two or more members of one list gave no name, each
+  reads its place among them, *a member (1)*, on the members list.*
 - **Two invites from households of one name read alike** on *Accept* and
   *Decline*, which slot the household's name and nothing else. The inviter in
   the sentence would close it.
+  *Closed by
+  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  both name the inviter beside the household where the invite carries
+  a name.*
 - **Four fields stamped once per item are named by a bare `<mat-label>`**: the
   goal form's item rows (`goal.itemName`, `goal.itemAmount`) and the split
   parts' rows (`transactions.splitPartCategory`,
@@ -770,6 +780,10 @@ them:
   language's name holds the notes box's *Items, details, or notes...*. A
   placeholder is no shown words here, so neither fails; en *Split amount off
   {{description}}* would hold it.
+  *Closed by
+  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  en's split field takes those words, and the notes box a key of its
+  own that holds its hint in each language.*
 - **Two receipts of one shop, one day and one amount** still share their
   controls' names in the receipt manager (the audit's F29).
   *Closed by

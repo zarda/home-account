@@ -113,7 +113,9 @@ summary step, Import History's totals and the duplicate warning's rows read
 it; the summary's figures and Import History's totals carry `appFitText`,
 since a figure that cannot break after its sign must fit its box
 ([ADR 0230](ADR/0230-a-sides-figure-carries-its-sign-joined-and-a-zero-carries-none.md)).
-The list rows' `signedAmountText` still writes its sign with no joiner.
+The list rows' `signedAmountText` writes the same joiner between its sign
+and its figure, on a transaction row and on the review card's amount
+([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 
 ### Times take the locale's own clock
 

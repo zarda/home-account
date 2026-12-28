@@ -536,7 +536,14 @@ to the card
 *a doubted date, a currency not read and a doubted type each open their
 sentence when the keyboard reaches their control on the review, and Escape
 and leaving close it* walks the card's three hidden flags, and reads that
-Escape leaves focus on the control and opens nothing (ADR 0288). *says once
+Escape leaves focus on the control and opens nothing (ADR 0288). *takes the
+reason off a doubted amount the reviewer retypes, writes the typed figure
+with no mark of the doubt, and records two photos by a name and a count*
+reads the amount's flag from its button's name, retypes the amount, and
+reads the stored import record's `fileName` and `imageCount` through the
+rules
+([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
+*says once
 that shared files were lost when the sign-in navigation replaces the arrival
 that says so, held at its guard until the stash's count has answered, and
 still lists the earlier share* runs on a route of its own, whose guard holds
@@ -928,6 +935,14 @@ it asserts:
 What a missing piece looks like, since none of it names the cause:
 
 - *MatDatepicker: No provider found for DateAdapter* — no adapter at all.
+- An Escape that closes nothing. `MatDatepicker.close()` returns at once
+  while the picker's content is still arriving, about 150 ms, and the
+  picker has already prevented the key. A case that presses Escape as soon
+  as the picker holds focus passes or fails by the run's speed; wait for
+  the content to lose `mat-datepicker-content-animating` and for its
+  animations to end first, as `pickerAtRest()` does in
+  `transaction-preview-table.component.spec.ts`
+  ([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - `NG0201` *No provider found for `Auth`*, through `DateFormatService` and
   `AuthService` — the app's adapter without the helper's `AuthService` stub.
   The picker's own optional `inject(DateAdapter)` is a directive inject, and

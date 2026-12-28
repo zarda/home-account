@@ -989,6 +989,10 @@ unpressed: read in both runs and judged in neither, it is left to the owner
 - **The dot is a 10px span with a tooltip and no tab stop**, older than this
   record; a keyboard reaches its sentence only through the accessible name.
   Not drafted.
+  *Closed by
+  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  the dot is a hidden mark, the category button is described by its
+  sentence, and a keyboard focus on that button opens it.*
 - **Four emulator categorizer fakes still answer 0.9 with no mark**, a shape
   the real adapter never returns.
   *Closed by
@@ -996,6 +1000,10 @@ unpressed: read in both runs and judged in neither, it is left to the owner
   all four answer through the real `applyCategorizations`.*
 - **No emulator case retypes an amount on a row with its reason.** The card's
   and the utilities' specs hold it, and journey 131 drove it.
+  *Closed by
+  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  `import-wizard.smoke.spec.ts` retypes one and reads the row, the
+  card and the stored document.*
 - **No native reader has read the ja and tc sentences**, and no screen
   reader's own speech of the dot was heard.
 - **No real provider's answer was read in a browser**: journey 131's

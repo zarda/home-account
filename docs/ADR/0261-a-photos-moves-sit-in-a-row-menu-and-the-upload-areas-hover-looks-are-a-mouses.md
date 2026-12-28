@@ -273,8 +273,15 @@ shots show.
 - **The camera dialog's photo tiles keep their *Move up* and *Move down*
   arrow buttons.** They are 40px with their spans clear of each other
   (the audit's row A23), another component, and #586 does not name them.
+  *Closed by
+  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  a tile has one menu button holding the two moves, with the upload
+  area's focus rule.*
 - **The multi-image hint still names only dragging**, never the menu, in
   all three catalogs, as 0200 recorded of the arrows.
+  *Closed by
+  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  it names the menu and its two moves, and so does the camera's.*
 - **The held key was driven by a synthetic repeat**, in the spec. No real
   key was held in a browser.
 - **Not heard on a screen reader**, VoiceOver's reading of the button and

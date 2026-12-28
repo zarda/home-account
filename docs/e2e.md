@@ -14254,7 +14254,7 @@ read only, by emulation.
 
    **Pass:** `description`
    `['Description of e2e-115 coffee beans', 'Description of e2e-115 bus pass']`,
-   `amount` *Amount of …*, `split` *Amount to split off …*, `place` *Place
+   `amount` *Amount of …*, `split` *Split amount off …*, `place` *Place
    name for …*, `tag` *New tag for …* and `notes` *Notes for …*, each
    naming its own row, where every row's used to read the same bare words.
    `transactions` is a plain array input, not a signal. Then the triggers:
@@ -15239,9 +15239,13 @@ the dots the same way:
 ```js
 [...document.querySelectorAll('.confidence-dot')].map(dot => [
   dot.className.match(/(high|medium|low)-confidence/)[0],
-  dot.getAttribute('aria-label'),
+  dot.parentElement.querySelector('.cdk-visually-hidden').textContent.trim(),
   dot.parentElement.querySelector('.category-name').textContent.trim()]);
 ```
+
+The dot is a hidden mark with no name of its own: its sentence is the
+hidden text beside it, which describes the category button
+([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 
 1. **A category the file names, and one it does not.** A CSV with the
    detailed header and two expense rows of this month in USD: *E2E Sourced
@@ -17833,7 +17837,8 @@ device's: D4.
    [ng.getComponent(document.querySelector('app-import-wizard')).extractedTransactions()
        .map(r => [r.description, r.suggestedCategoryId, r.categoryConfidence, r.categorySource]),
      [...document.querySelectorAll('.confidence-dot')].map(dot => [
-       dot.className.match(/(high|medium|low)-confidence/)[0], dot.getAttribute('aria-label')]),
+       dot.className.match(/(high|medium|low)-confidence/)[0],
+       dot.parentElement.querySelector('.cdk-visually-hidden').textContent.trim()]),
      window.e2eProvider.requests.length];
    ```
 
@@ -17859,7 +17864,8 @@ device's: D4.
    `{ amount: 'itemSum' }`; runs the duplicate check; and writes the
    camera's hand-off into `history.state`, `door` `'camera'`, as the camera
    writes it. Reload: the wizard opens on the review of one row.
-   **Pass:** *-$15.00*, the amount's flag named *Double-check this amount —
+   **Pass:** *-$15.00*, the amount button's name opening with the flag's
+   sentence, *Double-check this amount —
    no printed total was read, so it is added up from the lines that were*,
    and the card's row holding both doubts. A real click on *Edit amount
    (currently -$15.00)*, **End**, six **Backspace**s, *16.40* typed and
