@@ -34,7 +34,7 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { NotificationService } from '../../../core/services/notification.service';
-import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
+import { FocusContext, focusWhenRendered, pageHeadingOf } from '../../../shared/utils/focus-when-rendered';
 import { dialogSize } from '../../../core/config/dialog.config';
 
 @Component({
@@ -149,22 +149,52 @@ export class CategoryManagerComponent implements OnInit {
 
   /** Runs the categories read again, on a new listener, as a first load runs. */
   retry(): void {
+    this.holdFocusOnPanelHeader();
     this.loadFailed.set(false);
     this.categoriesSub?.unsubscribe();
     this.loadCategories(true);
   }
 
   /**
-   * Once the read a Retry opened has landed, focus, dropped as the Retry
-   * left the page, goes to the first row's menu button; with no row, to the
+   * What focus was stood on as Retry was pressed, for the landing after the
+   * read to move it on from: null when Retry was not pressed, or the manager
+   * is drawn in no panel and on no page.
+   */
+  private heldOn: HTMLElement | null = null;
+
+  /**
+   * Stands focus on the header of the panel the manager is drawn in as the
+   * Retry leaves with focus on it, until the read lands and hands focus on
+   * (focusAfterRetry). The manager has no heading of its own, and the page's
+   * is a screen or more above it on Settings, while the panel's header names
+   * it and stands right over it; drawn in no panel, the page's heading
+   * stands in. Called before the read is opened: one that answers as it is
+   * subscribed to queues both landings for one render, and they run in the
+   * order they were queued. The page is not scrolled, and focus the reader
+   * holds anywhere else stays there.
+   */
+  private holdFocusOnPanelHeader(): void {
+    const { host } = this.focus;
+    const header = host.closest('mat-expansion-panel')?.querySelector<HTMLElement>('mat-expansion-panel-header');
+    this.heldOn = header ?? pageHeadingOf(host);
+    if (this.heldOn) focusWhenRendered(this.focus, this.heldOn, { onlyIfDropped: true, preventScroll: true });
+  }
+
+  /**
+   * Once the read a Retry opened has landed, focus, held on the panel's
+   * header meanwhile, goes to the first row's menu button; with no row, to the
    * empty state's Add category; and to the Retry again if the read failed
-   * again. Focus the reader has put anywhere else stays there.
+   * again. Focus the reader has put anywhere else stays there. The header
+   * held is let go as the landing is queued, so no later landing moves focus
+   * from it.
    */
   private focusAfterRetry(): void {
+    const from = this.heldOn;
+    this.heldOn = null;
     focusWhenRendered(
       this.focus,
       ['.categories-list button[aria-haspopup="menu"]', 'app-empty-state button', '.load-failed-landing'],
-      { onlyIfDropped: true }
+      { onlyIfDropped: true, from }
     );
   }
 
