@@ -481,10 +481,22 @@ it adds nothing:
 |---|---|---|
 | The client is running | *Retry* (`common.retry`, or the page's `actionLabel`); emits `retry` | the page's own |
 | Gone, on the web | *Reload page* (`common.reloadPage`), over any `actionLabel`; reloads through `PAGE_RELOAD` and emits nothing | the page's own |
-| Gone, in the native app | none: there is no page to reload | the page's own, then, on a line of its own inside the alert, `common.reopenApp`, *Close the app and open it again.* |
+| Gone, in the native app | none: there is no page to reload | the page's own, given the catalog's stop where it carries none, then, on a line of its own inside the alert, `common.reopenApp`, *Close the app and open it again.* |
 
 A state with `showAction` false is the sentence alone either way. A client
 that goes while the state is up swaps the button in place.
+
+**The two sentences are joined as `joinSentences` joins them.** Several
+pages' sentences carry no stop of their own, *Couldn't load transactions*
+among them, so the alert was read out as one run of words. `sentenceLead`
+(`core/utils/import-review.utils.ts`) answers the first sentence as
+`joinSentences` leaves it, with `common.sentenceSeparator` after it and no
+second stop where it ends with one, and the second sentence keeps its own
+element and its own line. `app-load-failed`, the transaction list's three
+failed rows and the household's notice draw it that way, in all three
+languages. The transactions page's totals are no alert, and say *Totals
+unavailable* and the reopen sentence as two parts with a dot between them
+that a screen reader is not given (ADR 0307).
 
 **`.load-failed-landing`** is where a page's focus hand-off ends. It is on
 the button while there is one. In the native app on a gone client it is on

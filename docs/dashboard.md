@@ -242,7 +242,23 @@ is held under the stale mark and never arrives. So the summary keeps its
 *vs previous period* figures and AI Insights the baseline it was grounded
 on. One that stops before its first answer clears them, since a period
 change opens a new read without clearing them and until it answers they
-belong to the period left. The period's own window read touches no figure
+belong to the period left.
+
+**A comparison that could not be read says so.** When the previous
+period's read stops on a failure before its first answer,
+`previousPeriodFailed` rises and a line stands under the totals, an
+`app-load-failed` with the class `previous-period-failed`:
+`dashboard.previousPeriodLoadFailed`, *Couldn't load the period before to
+compare with*, and a *Retry*. The totals stay, drawn without their *vs
+previous period* figures. A refusal or an abort of a first read sets
+nothing, as for every other read here, and neither does a stop after an
+answer. *Retry* (`retryPreviousPeriod()`) opens that read alone, and the
+period's own *Retry* opens it with the rest; a read reopened over a failure
+that stops unanswered, a refusal included, stands failed again
+(`stoppedFailed`). Each opening clears the flag, a period change's
+included, so the line never outlives the period it was of. The line is
+drawn with the totals, so it is absent while the period's own failed state
+stands in their place (ADR 0307). The period's own window read touches no figure
 when it fails and lowers the spinner whatever the code; a failure before
 its first answer is owned up to, as the next section says. The insight
 chips above the transactions list and Spending Patterns' window read take
@@ -321,6 +337,13 @@ ends without an answer, or is no longer wanted. The card's spinner stands on
 it, and the recap reads it beside *not read*
 ([ADR 0282](ADR/0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md)).
 
+The budgets have the same third fact, `budgetsFirstReadOut`: up from the
+opening of the read until it answers or ends without an answer, on a
+failure, a refusal or an abort alike, and down for a read reopened over an
+answer. Budget Progress draws nothing on it, since the card is off the grid
+until a budget is held. The recap and AI Insights read it, below (ADR
+0307).
+
 *Not read* stays up while a *Retry* is out. With one flag, pressing
 *Retry* would bring back *Nothing scheduled* and publish an empty widget
 until the read answered.
@@ -375,13 +398,26 @@ fingerprint of each budget the prompt reads (id, category, limit, currency
 and name) beside the goals' and the transactions'. A partial summary is
 kept under a key of its own and never served once the missing read has
 answered, even with nothing, and one written before the budgets arrived is
-not served once they have. A cache hit that arrives while a generation is
+not served once they have.
+
+**The summary waits for the budgets' first read to end, and is asked for
+once.** The card takes `budgetsFirstReadOut` and asks for nothing while it
+is up, drawing *Generating insights…* where there are rows enough for a
+summary. However the read ends, the page lowers it in the same handler that
+sets `budgetsNotRead`, so the one request that follows is made with the
+budgets, or, after a failure, without them and under the note. It is a wait
+for a read to end, never for budgets to exist: a refused read, and an
+account with no budget, are summarised as before. The refresh button is not
+held by it. The goals' read is not waited for (ADR 0307). A cache hit that arrives while a generation is
 in flight lowers *Generating insights…*, which the superseded run no longer does.
 
 **The weekly recap** takes `budgetsNotRead` and `billsNotRead` and leaves
 that line out while it is up, a held *Retry* included. The page binds the
-second to `recapBillsNotRead`, which is up through the bills' first read too
-([weekly-recap.md](weekly-recap.md)).
+second to `recapBillsNotRead`, which is up through the bills' first read
+too, and the first to `recapBudgetsNotRead`, which is up through the
+budgets' first read unless a budget is held from another page: until then
+the recap would say that every budget is on track of budgets nobody had
+read ([weekly-recap.md](weekly-recap.md), ADR 0307).
 
 **The widget is told only what was read.** The publishing effect returns
 early while `widgetHeld()` is true: the bills read has not answered, or
@@ -1146,15 +1182,23 @@ that went stale.
   page says some of it may be out of date; it does not say which card. A
   refusal or an abort still says nothing
   ([page-states.md](page-states.md#stale)).
-- **The budgets fingerprint can cost one AI generation on a cold load,**
-  when the period's rows arrive before the budgets: a summary is written,
-  and written again once they arrive.
+- **The goals fingerprint can still cost one AI generation on a cold
+  load,** when the period's rows and the budgets arrive before the goals: a
+  summary is written, and written again once they arrive. The budgets' read
+  is waited for and the goals' is not.
+- **A refused first budgets read puts the recap's line back,** saying every
+  budget is on track of budgets that were not read, by the rule that a
+  refusal on a first load is no failure.
+- **Nothing is drawn while the comparison's *Retry* is out.** The line
+  leaves and the totals stand without a comparison until the read lands;
+  focus is on the page's heading meanwhile.
 - **A refused read of the recent rows reads as an account with no
   transaction,** after a *Retry* too: the bills, the budgets and the goals
   stand failed again there, and the recent read has no such rule
   ([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)).
-- **The *vs previous period* line leaves quietly** if that read never
-  answers: it has no failed state.
+- **A previous period's read that is refused before it answers still
+  leaves the comparison out without a word,** as does one that never
+  answers at all. Only a failure draws the line.
 - **After Firestore has shut down, only a reload mends the page.** Every
   failed state offers one. Cards that still show what they had offer
   nothing until a read of theirs is asked for again (ADR 0251).

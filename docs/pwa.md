@@ -109,7 +109,12 @@ when nothing can read a receipt.
 
 `StaleLineComponent` (`shared/layout/stale-line`) is the scroller's second
 element, between the offline line and the routed page, with the same look
-and the same column. It speaks when a live read that had answered has
+and the same column. Each line's box draws a 1px edge in
+`--color-warning-text`, the colour of its words, with a pixel less padding
+each way so the box is the size it was. The fill alone reads 1.02:1 against
+the page in light and is not painted in forced colours, where a border
+still is; the edge holds 3:1 against the fill and against the page in all
+four palettes (ADR 0307). It speaks when a live read that had answered has
 stopped, *Some of what's shown may be out of date.*, with **Refresh**. It
 reads `isOnline()` too and is **empty while offline**: the offline line
 already says what is shown may be out of date, and a refresh could not
@@ -277,6 +282,12 @@ where it only handed receipts to the reader
 - **In the native app the probe only confirms.** It fetches a path relative
   to the page, which the app's bundled web server answers whatever the radio
   is doing, so there `isOnline` follows `navigator.onLine`.
+- **The household page's own notes draw no edge.** Its offline line and
+  its other notes keep the fill alone, so they no longer look quite as the
+  shell's two lines do.
+- **The edge was read in the four palettes, not in forced colours.** The
+  cases read the computed border and its contrast; no run under
+  `forced-colors: active` drew either line.
 - **The offline line reads `isOnline`, not Firestore.** A connection the
   probe reaches and Firestore cannot use shows no line, and a write can
   still be waiting after `isOnline` has turned true again.

@@ -203,7 +203,12 @@ failed state in place of the whole tab
   was.
 - **A horizon change that is refused,** or aborted, before it answers
   draws no failed state, so the toggle goes back to the horizon that is
-  drawn.
+  drawn. The read of that horizon is then opened again, once, so the figures
+  kept follow a later change to the rules: the old listener was closed as
+  the new horizon was pressed. A refusal of the reopened read opens nothing
+  more, so a refusal that repeats, as under an account signing out, cannot
+  loop; a failure of it draws the failed state with its *Retry*, focus
+  going to the *Retry* as after a horizon change that failed (ADR 0307).
 - **While a retried read is out,** focus stands on the heading of the page
   the forecast is drawn in, Reports' `h1.page-title`, found by
   `pageHeadingOf` at the press and taken without a scroll: the forecast
@@ -238,10 +243,12 @@ button the reader was on.
 
 ## Known gaps
 
-- After a refused horizon change the tab holds no live read: the old
-  horizon's listener was closed and the new one ended. It keeps its last
+- After a horizon change is refused and the read reopened for the horizon
+  drawn is refused too, the tab holds no live read. It keeps its last
   figures, which follow no later change to the rules until a horizon is
-  pressed.
+  pressed. The reopen is bounded at one.
+- A refused first read, or a refused *Retry*, opens nothing again: there
+  are no figures to keep live.
 - Amounts are taken as scheduled; variable-amount rules (a fluctuating
   utility bill) project at their configured amount.
 - Only *declared* rules project. A detected-but-unconverted subscription
