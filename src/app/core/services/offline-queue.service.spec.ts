@@ -375,6 +375,26 @@ describe('OfflineQueueService', () => {
       expect(order.slice(0, -2)).not.toContain('hand-over');
     });
 
+    it('answers before a read of the queue begun at the hand-over can, so nothing that reads the queue stands between the hand-over and the return', async () => {
+      await service.queueImage(imageFile('a.jpg'));
+      await service.queueImage(imageFile('b.jpg'));
+      const order: string[] = [];
+      const listener = (e: Event) => {
+        order.push('hand-over');
+        void service.peekQueuedImage((e as CustomEvent<{ id: string }>).detail.id).then(() => order.push('read'));
+      };
+      window.addEventListener('process-queued-image', listener);
+      try {
+        await service.syncQueue();
+        order.push('answered');
+        await waitFor(() => order.filter(step => step === 'read').length === 2);
+      } finally {
+        window.removeEventListener('process-queued-image', listener);
+      }
+
+      expect(order).toEqual(['hand-over', 'hand-over', 'answered', 'read', 'read']);
+    });
+
     describe('on a reconnect', () => {
       async function reconnect(): Promise<void> {
         window.dispatchEvent(new Event('online'));

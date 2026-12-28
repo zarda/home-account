@@ -789,6 +789,16 @@ describe('AiSettingsPageComponent', () => {
         expectNoNotice();
       });
 
+      it('says one receipt out of tries in the English singular', async () => {
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 0, failed: 1, brokeOff: false });
+
+        await renderWithQueue(3, false).componentInstance.syncQueue();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith(
+          "1 queued receipt couldn't be imported after 3 tries. Scan it again.", { durationMs: 7000 },
+        );
+      });
+
       it('says the out-of-tries sentences alone as an error, timed for both', async () => {
         offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 0, failed: 2, brokeOff: false });
 

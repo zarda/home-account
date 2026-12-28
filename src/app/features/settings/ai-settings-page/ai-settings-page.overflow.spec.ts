@@ -80,6 +80,8 @@ function pageProviders(): Provider[] {
   offlineQueueServiceMock.failedCount.and.returnValue(0);
   offlineQueueServiceMock.closedForUpgrade.and.returnValue(false);
   offlineQueueServiceMock.isSyncing.and.returnValue(false);
+  offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 0, failed: 0, brokeOff: false });
+  offlineQueueServiceMock.clearAll.and.resolveTo();
 
   const cloudLLMProviderMock = jasmine.createSpyObj('CloudLLMProviderService', [
     'isProviderAvailable',
