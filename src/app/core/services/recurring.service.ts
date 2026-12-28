@@ -171,8 +171,8 @@ export class RecurringService {
     const userId = this.authService.userId();
     if (!userId) return of([]);
 
-    return this.staleReads.holdAnyAnswer('Recurring', 'recurring rules', () =>
-      this.firestoreService.subscribeToCollection<RecurringTransaction>(
+    return this.staleReads.hold('Recurring', 'recurring rules', () =>
+      this.firestoreService.subscribeToCollectionAnswers<RecurringTransaction>(
         this.userRecurringPath,
         this.recurringQueryOptions()
       )

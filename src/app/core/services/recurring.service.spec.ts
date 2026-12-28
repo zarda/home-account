@@ -16,7 +16,7 @@ import { BudgetService } from './budget.service';
 import { CurrencyService } from './currency.service';
 import { TranslationService } from './translation.service';
 import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
-import { failingListener } from './testing/failing-listener';
+import { answeredByServer, failingListener } from './testing/failing-listener';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { findSerializationIssues } from '../utils/firestore-value.utils';
 import { addDays, dayKey, startOfDay } from '../utils/transaction-date.utils';
@@ -29,7 +29,7 @@ import {
   Transaction,
   UpcomingSchedule
 } from '../../models';
-import { expectHeldThroughALateStop } from './testing/held-read';
+import { expectHeldUntilTheServerAnswers } from './testing/held-read';
 import { StaleReadsService } from './stale-reads.service';
 
 silenceFirebaseWarnings();
@@ -181,7 +181,7 @@ describe('RecurringService', () => {
 
   beforeEach(() => {
     mockFirestoreService = jasmine.createSpyObj('FirestoreService', [
-      'subscribeToCollection',
+      'subscribeToCollectionAnswers',
       'subscribeToDocument',
       'addDocument',
       'setDocument',
@@ -216,7 +216,7 @@ describe('RecurringService', () => {
     mockBudgetService.recalculateBudgetsForCategory.and.returnValue(Promise.resolve());
     mockCurrencyService.ensureRatesLoaded.and.returnValue(Promise.resolve());
     mockCurrencyService.getExchangeRate.and.returnValue(1);
-    mockFirestoreService.subscribeToCollection.and.returnValue(of([]));
+    mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([])));
     mockFirestoreService.getCollectionFromServer.and.returnValue(Promise.resolve([]));
     mockFirestoreService.subscribeToDocument.and.returnValue(of(null));
     mockFirestoreService.addDocument.and.returnValue(Promise.resolve('new-rec-id'));
@@ -329,10 +329,10 @@ describe('RecurringService', () => {
 
     it('should query firestore with correct path and ordering', (done) => {
       const data = [createRecurring()];
-      mockFirestoreService.subscribeToCollection.and.returnValue(of(data));
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of(data)));
 
       service.getRecurring().subscribe(result => {
-        expect(mockFirestoreService.subscribeToCollection).toHaveBeenCalledWith(
+        expect(mockFirestoreService.subscribeToCollectionAnswers).toHaveBeenCalledWith(
           'users/user123/recurring',
           { orderBy: [{ field: 'nextOccurrence', direction: 'asc' }] }
         );
@@ -379,7 +379,7 @@ describe('RecurringService', () => {
         const live = code === 'unavailable'
           ? failingListener<RecurringTransaction>()
           : failingListener([createRecurring({ id: 'rent' }), createRecurring({ id: 'gym' })]);
-        mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+        mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(live.answers);
         const heard = ear();
         service.getRecurring().subscribe(heard);
         const shown = service.recurringTransactions();
@@ -406,7 +406,7 @@ describe('RecurringService', () => {
     it('ends the occurrences and the upcoming schedule read on it quietly too, when it fails before its answer', async () => {
       const forOccurrences = failingListener<RecurringTransaction>();
       const forSchedule = failingListener<RecurringTransaction>();
-      mockFirestoreService.subscribeToCollection.and.returnValues(forOccurrences.stream, forSchedule.stream);
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValues(forOccurrences.answers, forSchedule.answers);
       const occurrences = ear();
       const schedule = ear();
       service.getNextOccurrences(30).subscribe(occurrences);
@@ -438,8 +438,8 @@ describe('RecurringService', () => {
       const forSchedule = failingListener([soon('rent')]);
       const occurrencesAgain = failingListener<RecurringTransaction>();
       const scheduleAgain = failingListener<RecurringTransaction>();
-      mockFirestoreService.subscribeToCollection.and.returnValues(
-        forOccurrences.stream, forSchedule.stream, occurrencesAgain.stream, scheduleAgain.stream);
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValues(
+        forOccurrences.answers, forSchedule.answers, occurrencesAgain.answers, scheduleAgain.answers);
       const stale = TestBed.inject(StaleReadsService);
       const occurrences = ear();
       const schedule = ear();
@@ -472,7 +472,7 @@ describe('RecurringService', () => {
       occurrencesAgain.emit([soon('rent'), soon('gym')]);
       scheduleAgain.emit([soon('rent'), soon('gym')]);
 
-      expect(mockFirestoreService.subscribeToCollection).withContext('listeners opened').toHaveBeenCalledTimes(4);
+      expect(mockFirestoreService.subscribeToCollectionAnswers).withContext('listeners opened').toHaveBeenCalledTimes(4);
       expect(ruleIds(occurrences.next.calls.mostRecent().args[0])).withContext('the occurrences after the refresh').toEqual(['gym', 'rent']);
       expect(ruleIds(schedule.next.calls.mostRecent().args[0].occurrences)).withContext('the schedule after the refresh').toEqual(['gym', 'rent']);
       expect(occurrences.complete).withContext('the occurrences completed by the end').not.toHaveBeenCalled();
@@ -487,7 +487,7 @@ describe('RecurringService', () => {
         const live = failed
           ? failingListener<RecurringTransaction>()
           : failingListener([createRecurring({ id: 'rent' })]);
-        mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+        mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(live.answers);
         const read: boolean[] = [];
         service.getRecurring().subscribe({ complete: () => read.push(service.lastStopFailed) });
         const shown = service.recurringTransactions();
@@ -503,7 +503,7 @@ describe('RecurringService', () => {
     it('lets each of two callers read its own stop: the first a failure, the second an abort', () => {
       const first = failingListener<RecurringTransaction>();
       const second = failingListener([createRecurring({ id: 'rent' })]);
-      mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValues(first.answers, second.answers);
       const read: { first: boolean[]; second: boolean[] } = { first: [], second: [] };
       service.getRecurring().subscribe({ complete: () => read.first.push(service.lastStopFailed) });
       service.getRecurring().subscribe({ complete: () => read.second.push(service.lastStopFailed) });
@@ -522,7 +522,7 @@ describe('RecurringService', () => {
       const fault = new TypeError('the rules signal refused the write');
       spyOn(service.recurringTransactions, 'set').and.throwError(fault);
       const live = failingListener([createRecurring({ id: 'rent' })]);
-      mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(live.answers);
       const heard = ear();
 
       service.getRecurring().subscribe(heard);
@@ -536,7 +536,7 @@ describe('RecurringService', () => {
     it('opens a fresh listener when called again after one stopped', async () => {
       const first = failingListener([createRecurring({ id: 'rent' })]);
       const second = failingListener([createRecurring({ id: 'rent' }), createRecurring({ id: 'gym' })]);
-      mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValues(first.answers, second.answers);
       const before = ear();
       service.getRecurring().subscribe(before);
       first.fail(failure('aborted'));
@@ -546,7 +546,7 @@ describe('RecurringService', () => {
       const again = ear();
       service.getRecurring().subscribe(again);
 
-      expect(mockFirestoreService.subscribeToCollection).withContext('listeners opened').toHaveBeenCalledTimes(2);
+      expect(mockFirestoreService.subscribeToCollectionAnswers).withContext('listeners opened').toHaveBeenCalledTimes(2);
       expect(again.next).withContext('the second call emitted').toHaveBeenCalledTimes(1);
       expect(again.complete).withContext('the second stream completed').not.toHaveBeenCalled();
       expect(service.recurringTransactions().map(r => r.id))
@@ -2410,7 +2410,7 @@ describe('RecurringService', () => {
       expect(mockCurrencyService.ensureRatesLoaded).not.toHaveBeenCalled();
       expect(mockBudgetService.getBudgets).not.toHaveBeenCalled();
       expect(mockFirestoreService.getCollectionFromServer).not.toHaveBeenCalled();
-      expect(mockFirestoreService.subscribeToCollection).not.toHaveBeenCalled();
+      expect(mockFirestoreService.subscribeToCollectionAnswers).not.toHaveBeenCalled();
     });
 
     it('should load rates and fresh recurring rules before processing, without warming budgets', async () => {
@@ -2511,7 +2511,7 @@ describe('RecurringService', () => {
 
       await service.catchUpRecurringTransactions();
 
-      expect(mockFirestoreService.subscribeToCollection).not.toHaveBeenCalled();
+      expect(mockFirestoreService.subscribeToCollectionAnswers).not.toHaveBeenCalled();
       expect(service.recurringTransactions()).toBe(marker);
       expect(txSet).toHaveBeenCalledTimes(1);
     });
@@ -2538,9 +2538,9 @@ describe('RecurringService', () => {
 
   describe('getNextOccurrences', () => {
     it('should skip inactive recurring transactions', (done) => {
-      mockFirestoreService.subscribeToCollection.and.returnValue(of([
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([
         createRecurring({ isActive: false, nextOccurrence: Timestamp.fromDate(new Date()) })
-      ]));
+      ])));
 
       service.getNextOccurrences(30).subscribe(occurrences => {
         expect(occurrences).toEqual([]);
@@ -2550,13 +2550,13 @@ describe('RecurringService', () => {
 
     it('should collect repeated occurrences within the window, sorted by date', (done) => {
       const start = new Date(Date.now() + 1 * DAY);
-      mockFirestoreService.subscribeToCollection.and.returnValue(of([
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([
         createRecurring({
           id: 'daily',
           frequency: { type: 'daily', interval: 1 },
           nextOccurrence: Timestamp.fromDate(start)
         })
-      ]));
+      ])));
 
       service.getNextOccurrences(5).subscribe(occurrences => {
         expect(occurrences.length).toBeGreaterThan(1);
@@ -2569,14 +2569,14 @@ describe('RecurringService', () => {
     });
 
     it('carries the rule reminder lead time onto every occurrence', (done) => {
-      mockFirestoreService.subscribeToCollection.and.returnValue(of([
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([
         createRecurring({
           id: 'reminded',
           frequency: { type: 'daily', interval: 1 },
           nextOccurrence: Timestamp.fromDate(new Date(Date.now() + 1 * DAY)),
           remindDaysBefore: 0
         })
-      ]));
+      ])));
 
       service.getNextOccurrences(5).subscribe(occurrences => {
         expect(occurrences.length).toBeGreaterThan(0);
@@ -2588,13 +2588,13 @@ describe('RecurringService', () => {
     });
 
     it('leaves the lead time off occurrences of a rule without one', (done) => {
-      mockFirestoreService.subscribeToCollection.and.returnValue(of([
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([
         createRecurring({
           id: 'unreminded',
           frequency: { type: 'daily', interval: 1 },
           nextOccurrence: Timestamp.fromDate(new Date(Date.now() + 1 * DAY))
         })
-      ]));
+      ])));
 
       service.getNextOccurrences(5).subscribe(occurrences => {
         expect(occurrences.length).toBeGreaterThan(0);
@@ -2608,14 +2608,14 @@ describe('RecurringService', () => {
     it('should stop collecting occurrences once past the end date', (done) => {
       const start = new Date(Date.now() + 1 * DAY);
       const endDate = new Date(Date.now() + 3 * DAY);
-      mockFirestoreService.subscribeToCollection.and.returnValue(of([
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([
         createRecurring({
           id: 'capped',
           frequency: { type: 'daily', interval: 1 },
           nextOccurrence: Timestamp.fromDate(start),
           endDate: Timestamp.fromDate(endDate)
         })
-      ]));
+      ])));
 
       service.getNextOccurrences(30).subscribe(occurrences => {
         expect(occurrences.length).toBeGreaterThan(0);
@@ -2643,7 +2643,7 @@ describe('RecurringService', () => {
         try {
           jasmine.clock().mockDate(TODAY);
           const pointer = addDays(startOfDay(TODAY), -back);
-          mockFirestoreService.subscribeToCollection.and.returnValue(of([
+          mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([
             createRecurring({
               id: 'dormant',
               frequency: { type: 'daily', interval: 1 },
@@ -2651,7 +2651,7 @@ describe('RecurringService', () => {
               nextOccurrence: Timestamp.fromDate(pointer),
               ...overrides
             })
-          ]));
+          ])));
 
           let schedule: UpcomingSchedule = { occurrences: [], olderCount: -1 };
           service.getUpcomingSchedule(days).subscribe(s => (schedule = s));
@@ -2698,7 +2698,7 @@ describe('RecurringService', () => {
             nextOccurrence: Timestamp.fromDate(pointer)
           })
         ]));
-        mockFirestoreService.subscribeToCollection.calls.reset();
+        mockFirestoreService.subscribeToCollectionAnswers.calls.reset();
 
         jasmine.clock().install();
         try {
@@ -2711,7 +2711,7 @@ describe('RecurringService', () => {
           'users/user123/recurring',
           { orderBy: [{ field: 'nextOccurrence', direction: 'asc' }] }
         );
-        expect(mockFirestoreService.subscribeToCollection).not.toHaveBeenCalled();
+        expect(mockFirestoreService.subscribeToCollectionAnswers).not.toHaveBeenCalled();
       });
 
       it('getUpcomingScheduleFromServer answers empty without a user, reading nothing', async () => {
@@ -2768,7 +2768,7 @@ describe('RecurringService', () => {
     it('the schedule walker skips an unreadable rule instead of erroring the stream', (done) => {
       const warn = spyOn(console, 'warn');
       const soon = new Date(Date.now() + 1 * DAY);
-      mockFirestoreService.subscribeToCollection.and.returnValue(of([
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([
         createRecurring({
           id: 'nostart',
           startDate: undefined as unknown as Timestamp,
@@ -2784,7 +2784,7 @@ describe('RecurringService', () => {
           frequency: { type: 'daily', interval: 1 },
           nextOccurrence: Timestamp.fromDate(soon)
         })
-      ]));
+      ])));
 
       service.getNextOccurrences(14).subscribe({
         next: occurrences => {
@@ -2805,14 +2805,14 @@ describe('RecurringService', () => {
         jasmine.clock().install();
         try {
           jasmine.clock().mockDate(now);
-          mockFirestoreService.subscribeToCollection.and.returnValue(of([
+          mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([
             createRecurring({
               id: 'boundary',
               frequency: { type: 'yearly', interval: 1 },
               startDate: Timestamp.fromDate(occurrence),
               nextOccurrence: Timestamp.fromDate(occurrence)
             })
-          ]));
+          ])));
 
           let dates: Date[] = [];
           service.getNextOccurrences(days).subscribe(o => {
@@ -2879,14 +2879,14 @@ describe('RecurringService', () => {
       jasmine.clock().install();
       try {
         jasmine.clock().mockDate(today);
-        mockFirestoreService.subscribeToCollection.and.returnValue(of([
+        mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([
           createRecurring({
             id: 'anchored',
             frequency,
             startDate: Timestamp.fromDate(first),
             nextOccurrence: Timestamp.fromDate(first)
           })
-        ]));
+        ])));
 
         let keys: string[] = [];
         service.getNextOccurrences(days).subscribe(o => {
@@ -3157,8 +3157,8 @@ describe('RecurringService', () => {
 
   describe('a read held through a late stop', () => {
     it('keeps the rules, marks them stale and takes newer ones from a refresh', () => {
-      const told = expectHeldThroughALateStop<RecurringTransaction, RecurringTransaction[]>({
-        listener: mockFirestoreService.subscribeToCollection,
+      const told = expectHeldUntilTheServerAnswers<RecurringTransaction, RecurringTransaction[]>({
+        listener: mockFirestoreService.subscribeToCollectionAnswers,
         read: () => service.getRecurring(),
         first: [createRecurring({ id: 'rent' })],
         newer: [createRecurring({ id: 'rent' }), createRecurring({ id: 'gym' })],

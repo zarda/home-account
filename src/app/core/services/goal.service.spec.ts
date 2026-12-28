@@ -7,10 +7,10 @@ import { GoalService, GOAL_CONTRIBUTION_BELOW_ZERO } from './goal.service';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
 import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
-import { failingListener } from './testing/failing-listener';
+import { answeredByServer, failingListener } from './testing/failing-listener';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { Goal } from '../../models';
-import { expectHeldThroughALateStop } from './testing/held-read';
+import { expectHeldUntilTheServerAnswers } from './testing/held-read';
 
 silenceFirebaseWarnings();
 
@@ -40,7 +40,7 @@ describe('GoalService', () => {
 
   beforeEach(() => {
     mockFirestoreService = jasmine.createSpyObj('FirestoreService', [
-      'subscribeToCollection',
+      'subscribeToCollectionAnswers',
       'addDocument',
       'setDocument',
       'updateDocument',
@@ -56,7 +56,7 @@ describe('GoalService', () => {
     userId = signal<string | null>('user123');
     mockAuthService = jasmine.createSpyObj('AuthService', [], { userId });
 
-    mockFirestoreService.subscribeToCollection.and.returnValue(of(mockGoals));
+    mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of(mockGoals)));
     mockFirestoreService.addDocument.and.resolveTo('new-goal-id');
     mockFirestoreService.setDocument.and.resolveTo(undefined);
     mockFirestoreService.updateDocument.and.resolveTo(undefined);
@@ -123,7 +123,7 @@ describe('GoalService', () => {
     for (const code of STOPS) {
       it(`a listener that fails ${code === 'unavailable' ? 'before' : 'after'} its answer completes quietly: ${code}`, async () => {
         const live = code === 'unavailable' ? failingListener<Goal>() : failingListener(mockGoals);
-        mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+        mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(live.answers);
         const heard = subscribe();
         const shown = service.goals();
         expect(shown).withContext('the goals shown').toEqual(code === 'unavailable' ? [] : mockGoals);
@@ -145,7 +145,7 @@ describe('GoalService', () => {
 
       it(`isLoading falls back to false: ${code}`, async () => {
         const live = failingListener<Goal>();
-        mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+        mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(live.answers);
         subscribe();
         expect(service.isLoading()).withContext('loading before the first snapshot').toBeTrue();
 
@@ -163,7 +163,7 @@ describe('GoalService', () => {
     for (const [code, failed] of [['unavailable', true], ['aborted', false], ['permission-denied', false]] as const) {
       it(`says, inside the subscriber's own complete, whether the stop was a failure: ${code}`, () => {
         const live = failed ? failingListener<Goal>() : failingListener(mockGoals);
-        mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+        mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(live.answers);
         const read: boolean[] = [];
         service.getGoals().subscribe({ complete: () => read.push(service.lastStopFailed) });
         const shown = service.goals();
@@ -179,7 +179,7 @@ describe('GoalService', () => {
     it('lets each of two callers read its own stop: the first a failure, the second an abort', () => {
       const first = failingListener<Goal>();
       const second = failingListener(mockGoals);
-      mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValues(first.answers, second.answers);
       const read: { first: boolean[]; second: boolean[] } = { first: [], second: [] };
       service.getGoals().subscribe({ complete: () => read.first.push(service.lastStopFailed) });
       service.getGoals().subscribe({ complete: () => read.second.push(service.lastStopFailed) });
@@ -198,7 +198,7 @@ describe('GoalService', () => {
       const fault = new TypeError('the goals signal refused the write');
       spyOn(service.goals, 'set').and.throwError(fault);
       const live = failingListener(mockGoals);
-      mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(live.answers);
 
       const heard = subscribe();
       await settle();
@@ -212,14 +212,14 @@ describe('GoalService', () => {
       const renamed = [{ ...mockGoals[0], name: 'Rainy day fund' }];
       const first = failingListener(mockGoals);
       const second = failingListener<Goal>();
-      mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValues(first.answers, second.answers);
       const before = subscribe();
       first.fail(failure('aborted'));
       await settle();
       expect(before.complete).withContext('the first stream completed').toHaveBeenCalledTimes(1);
 
       const again = subscribe();
-      expect(mockFirestoreService.subscribeToCollection).withContext('listeners opened').toHaveBeenCalledTimes(2);
+      expect(mockFirestoreService.subscribeToCollectionAnswers).withContext('listeners opened').toHaveBeenCalledTimes(2);
       expect(service.isLoading()).withContext('loading again until the new listener answers').toBeTrue();
       second.emit(renamed);
 
@@ -509,8 +509,8 @@ describe('GoalService', () => {
 
   describe('a read held through a late stop', () => {
     it('keeps the goals, marks them stale and takes newer ones from a refresh', () => {
-      const told = expectHeldThroughALateStop<Goal, Goal[]>({
-        listener: mockFirestoreService.subscribeToCollection,
+      const told = expectHeldUntilTheServerAnswers<Goal, Goal[]>({
+        listener: mockFirestoreService.subscribeToCollectionAnswers,
         read: () => service.getGoals(),
         first: mockGoals,
         newer: [...mockGoals, { ...mockGoals[0], id: 'g2', name: 'Holiday' }],

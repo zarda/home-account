@@ -93,8 +93,8 @@ export class CategoryService {
     const userId = this.authService.userId();
     if (!userId) return of([]);
 
-    return this.staleReads.holdAnyAnswer('Categories', 'categories', () =>
-      this.firestoreService.subscribeToCollection<Category>(
+    return this.staleReads.hold('Categories', 'categories', () =>
+      this.firestoreService.subscribeToCollectionAnswers<Category>(
         this.userCategoriesPath,
         { orderBy: [{ field: 'order', direction: 'asc' }] }
       )
