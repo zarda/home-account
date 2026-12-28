@@ -930,14 +930,14 @@ lays nothing out inline, and reads the off-screen host's `display` as
   rules and Material's are not read. A word Tailwind reads in a shape the
   gate's search does not take for standing alone fails with no file named.
   *Narrowed by
-  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
   `styles.scss`'s own rules are held to a second record; Material's
   are not read.*
 - **Its file lister is the fast-glob tailwindcss installs**, not a declared
   dependency, so a Tailwind release without it breaks the listing; the token
   reader is pinned to Tailwind 3.4's printed forms.
   *Closed by
-  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
   the files are listed with node's own glob.*
 - **The incidental utilities ship**: `.blur`, `.filter`, `.static` and the
   rest the record holds cost bytes no template asks for.
@@ -946,7 +946,7 @@ lays nothing out inline, and reads the off-screen host's `display` as
   given without resolving links: run through a link, they print nothing and
   exit 0. `check-stylesheet.mjs` and `quiet-run.mjs` resolve both.
   *Closed by
-  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
   both resolve links now.*
 
 ### The date run
@@ -973,7 +973,7 @@ lays nothing out inline, and reads the off-screen host's `display` as
   the five others now show it, and it has no quoted-url or upper-case `URL(`
   case of its own.
   *Closed by
-  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
   it shows the address, and has both cases; `font-size:check` too.*
 - **Each copy is a copy.** A sixth gate that reads stylesheets takes the
   rule itself.

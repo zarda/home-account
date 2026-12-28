@@ -811,10 +811,8 @@ did not tell them apart
 
 **A spinner inside a control takes no focus.** Material gives the spinner's
 host `tabindex="-1"`, which makes it a focusable element inside a button,
-axe's `nested-interactive`. Each spinner drawn in a control that takes
-what it holds as its own content (a button, a link, a button toggle, a chip
-that acts, an expansion panel's header, or an element with a control's
-literal role) takes the attribute off with `[attr.tabindex]="null"`, and
+axe's `nested-interactive`. Each spinner drawn in a button, a link or an
+element with `role="button"` takes the attribute off with `[attr.tabindex]="null"`, and
 so does the one in `LoadingSpinnerComponent`, which stands in the
 transaction form's receipt preview and in `/data`'s import dropzone.
 Material gives `mat-progress-bar` the same `tabindex="-1"`, and a bar in
@@ -1189,19 +1187,16 @@ list it keeps is empty:
   on-click*
   ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md));
 - a `mat-spinner`, `mat-progress-spinner` or `mat-progress-bar` inside a
-  control that takes what it holds, at any depth, carries
-  `[attr.tabindex]="null"` or its `bind-attr.` spelling, so the control
-  holds no second focusable element (`scanFocusableSpinners`). Such a
-  control is a `<button>`, an `<a>`, a `mat-button-toggle`, a chip that acts
-  (`mat-chip-option`, `mat-chip-row` and their `mat-basic-` spellings), a
-  `mat-expansion-panel-header`, or an element with a literal role of
-  `button`, `link`, `checkbox`, `switch`, `radio`, `menuitem` or `tab`, the
-  roles the sixth and ninth rules count as a control's. A static `mat-chip`,
-  a toggle group and a panel's body are none. Nothing is frozen. The run
-  reads *Checked 15 spinner(s) and progress bar(s) inside a control that
-  takes what it holds across 107 template(s): 0 of them take focus*
+  `<button>`, an `<a>` or an element with a literal `role="button"`, at any
+  depth, carries `[attr.tabindex]="null"` or its `bind-attr.` spelling, so
+  the control holds no second focusable element (`scanFocusableSpinners`).
+  A control of another kind is not read: an element with another control's
+  literal role, a `mat-button-toggle`, a chip that acts and a
+  `mat-expansion-panel-header`. Nothing is frozen. The run reads *Checked
+  15 spinner(s) and progress bar(s) inside a button, a link or a
+  role="button" across 107 template(s): 0 of them take focus*
   ([ADR 0281](ADR/0281-a-busy-buttons-spinner-takes-no-focus.md),
-  [ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md));
+  [ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md));
 - a `mat-icon` with a tooltip, bound or literal, and a literal
   `aria-hidden="true"`, in either quote, that stands inside a control stands
   in one that carries `appOpenFlagTooltip`, the attribute of the directive
@@ -1216,8 +1211,8 @@ list it keeps is empty:
   inside a control across 107 template(s): 0 of them stand in a control that
   does not open them*
   ([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md));
-- an `app-loading-spinner` inside a control that takes what it holds, the
-  thirteenth rule's set, at any depth, carries exactly `[inControl]="true"`
+- an `app-loading-spinner` inside a `<button>`, an `<a>` or an element with
+  a literal `role="button"`, the thirteenth rule's three, at any depth, carries exactly `[inControl]="true"`
   and a `message`, bound or literal, so the control says its busy words once
   (`scanDoubleNamingSpinners`). `false`, another expression, the literal
   `inControl` and `bind-inControl` fail, and so do a blank literal `message`
@@ -1227,11 +1222,11 @@ list it keeps is empty:
   blank, or a bound one that is no empty literal and no ternary with an
   empty branch, takes no name from what it holds, so its spinner says
   nothing twice. Only the innermost control's own label counts. Nothing is
-  frozen. The run reads *Checked 2 shared spinner(s) inside a control that
-  takes what it holds across 107 template(s), 0 of them in a control that
+  frozen. The run reads *Checked 2 shared spinner(s) inside a button, a link
+  or a role="button" across 107 template(s), 0 of them in a control that
   names itself: 0 of the rest lack [inControl]="true" or a message*
   ([ADR 0295](ADR/0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md),
-  [ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md)).
+  [ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
 
 It reads the markup, so it cannot tell a useful label from a useless one, nor
 whether the control a hidden indicator sits in really announces the state;
@@ -1964,7 +1959,7 @@ component keeps its focus context in a field named `focus` and a hook reads
 `focusWhenRendered`. The rule sits in the list every block of
 `eslint.config.js` over the app's `.ts` files takes, and
 `scripts/check-lint-guards.mjs` holds it in all four, its self-test passing
-181 cases ([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md)). Upcoming Bills focuses a bill row from a render hook through a
+181 cases ([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)). Upcoming Bills focuses a bill row from a render hook through a
 method, which the rule does not read, and stays outside the helper by
 decision: the row is `tabindex="-1"`, which a held key cannot press, and
 moving it would need focus options and a callback the helper does not take
@@ -3788,7 +3783,7 @@ under every other selector. Lint does not read a `font` shorthand
 custom property set from code that a stylesheet then reads as a size.
 Chart.js sizes its canvas text from option objects (`font: { size: 12 }`),
 which are no style and stay unread by either gate
-([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md)).
+([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
 
 | File | Rule | Size | What it is |
 |---|---|---|---|
@@ -3896,7 +3891,7 @@ the same edge as well: a Sass variable that holds a `color-mix()` where
 a border or an outline reads it, found by Sass's scope, and a ring, a
 `box-shadow` layer over a `color-mix()` with no offset and no blur
 ([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md),
-[ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md)).
+[ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
 `contrast:check` cannot read a `color-mix()`, so the 3:1 is the painted
 cases'.
 
@@ -4427,7 +4422,7 @@ read as the stylesheet it is, so every rule below applies to it:
   `border*` or `outline*` declaration or an edge-named custom property
   reads it, interpolated or not, declared before or after; the same
   variable in a fill passes. Which variable a name is, is read by Sass's
-  scope and not by file ([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md)):
+  scope and not by file ([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)):
   a block's own `$c` is not a sibling block's nor the file's, and shadows
   the file's inside that block and the blocks nested in it, and nowhere
   else; `!global` in a block writes the file's; a declaration under `@if`,
@@ -4635,7 +4630,7 @@ five other gates that read stylesheets, `direction:check`, `grid:check`,
 unquoted `url(…)` the same way, each with its own copy of the step
 ([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md));
 `font-size:check` is a seventh copy and takes the same step
-([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md)). Of
+([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)). Of
 the 24 fractional `opacity` declarations the stylesheets held before the
 change, the 13 left were all exempt: four keyframe frames, three disabled
 controls and six drag states. Two of those drag states, the upload area's

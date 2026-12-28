@@ -50,7 +50,7 @@ promise's `.catch(() => {})` and `.catch(() => undefined)` are arrow
 functions, not `catch` blocks, and are not read. `ng lint` reads `src/**`
 only: `functions/` and `scripts/` are separate programs outside it
 (`functions/src` holds no empty `catch`)
-([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md)).
+([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
 
 ## What counts as JSDoc
 

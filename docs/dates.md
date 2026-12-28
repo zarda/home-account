@@ -438,7 +438,7 @@ with a count: a call in a file with no row fails, a file holding more than
 its row fails, and a row left higher than its file fails as stale, so the
 counts only go down. `node scripts/check-dates.mjs --print-baseline` prints
 the map for the current tree
-([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md)).
+([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
 
 | File | Count | What it prints |
 |---|---|---|

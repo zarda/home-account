@@ -895,14 +895,14 @@ and the calendar button still named *Select Month* with *Oct 2026* chosen
   function declared as `focusWhenRendered` is spared, whatever file it stands
   in.
   *Narrowed by
-  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
   the other hooks, a namespace call, a computed member, `.call`, a
   reference handed on and `focusVia` are read.*
 - **A hand-off made inside an Enter `keydown` lands before that press's
   `keypress`**, which then presses the landing. The review card's editors
   were the instances found (D126-1); no rule finds another.
   *Narrowed by
-  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
   a `.focus()` written in a `(keydown.enter)` binding with no
   `preventDefault()` fails lint.*
 - **Three hand-offs were read and left.** *Calculate totals* only announces,
@@ -949,7 +949,7 @@ and the calendar button still named *Select Month* with *Oct 2026* chosen
   panel clip their overflow with rounded corners, and the clip check reads
   boxes, so a first or last segment's or header's corners may be cut.
   *Closed by
-  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
   `indicatorCornersCutBy` walks the line's corner arcs against each
   rounded clip, and none is cut.*
 - **Three of the audit's controls were not read in a browser since the

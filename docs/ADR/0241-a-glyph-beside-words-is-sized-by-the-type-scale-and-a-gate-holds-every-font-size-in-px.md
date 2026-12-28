@@ -1004,7 +1004,7 @@ Settings, not written to the profile; WebKit; and a phone.
     `[ngStyle]`, or a `[style.font-size]` bound to anything but one
     quoted literal.
     *Narrowed by
-    [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+    [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
     lint fails a `fontSize` written on a style from code.*
   - A size that arrives from elsewhere: `font-size: var(--x)` under a
     name that does not say font size, a Sass variable, a mixin's

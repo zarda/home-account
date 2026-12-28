@@ -1,4 +1,4 @@
-# 314. The gates read a list joined in code, a date printed past its writers, the stylesheet's own rules, a Sass variable by its scope, a spinner in a wider set of controls and an empty catch
+# 314. The gates read a list joined in code, a date printed past its writers, the stylesheet's own rules, a Sass variable by its scope, a progress bar in a control and an empty catch
 
 **Status:** Accepted · **Date:** 2026-12-29 · **Issues:** #621, #664, #671, #685, #693, #708
 
@@ -69,10 +69,10 @@ the variable rule reads Sass's scope, and the partials under `src/theme`
 are scanned; order, `@use` and a ring through a custom property are as
 they were.
 
-Narrows two gaps of
-[0295](0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md),
-and supersedes one line of its *What was rejected*: the spinner rules read
-a wider set of controls, and an empty literal is no message.
+Narrows a gap of
+[0295](0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md):
+an empty literal is no message. Keeps its rejection of the wider set of
+controls: the spinner rules read the same three.
 
 Extends the gate of
 [0312](0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)
@@ -87,10 +87,10 @@ added to the sources with a gate of its own.
   and took any attribute value that was not blank as one, so
   `[message]="''"`, `[message]="null"` and `[message]="undefined"` passed
   and left the control with a hidden arc and no words. The thirteenth and
-  fifteenth rules shared one test for a control: a `<button>`, an `<a>`, a
-  literal `role="button"`. A spinner in a `role="tab"` or a
-  `role="menuitem"`, or in a Material host that projects its content into
-  the button it renders, was read by neither. The fifteenth held a control
+  fifteenth rules share one test for a control: a `<button>`, an `<a>`, a
+  literal `role="button"`. #708 also asked them to read a spinner in
+  another role or in a Material host that projects its content into the
+  button it renders, which 0295 had weighed and turned down. The fifteenth held a control
   named by `aria-label` to the rule though such a control takes no name
   from what it holds. The thirteenth's header said outright that
   `mat-progress-bar` was not read, though Material writes the same
@@ -184,16 +184,12 @@ added to the sources with a gate of its own.
 
 ## Decision
 
-### The two spinner rules read one wider set of controls
+### The spinner rules read a progress bar, an empty message and a control's own name
 
-- **The set.** A control, to the thirteenth and fifteenth rules, is a
-  `<button>`, an `<a>`, a `mat-button-toggle`, a chip that acts
-  (`mat-chip-option`, `mat-chip-row` and their `mat-basic-` spellings), a
-  `mat-expansion-panel-header`, or an element with a literal role of
-  `button`, `link`, `checkbox`, `switch`, `radio`, `menuitem` or `tab`.
-  The roles are the ones the script already counts as a control's for the
-  sixth, ninth and fourteenth rules, and a self-test case holds the two
-  lists together.
+- **The controls are the three they were**: a `<button>`, an `<a>` and an
+  element with a literal `role="button"`. A self-test case for each rule
+  pins a spinner in another role, a button toggle, a chip that acts and a
+  panel header as not read.
 - **`mat-progress-bar` is a spinner to the thirteenth rule**: inside a
   control it carries `[attr.tabindex]="null"`.
 - **An empty literal is no message.** A `[message]` whose expression is
@@ -388,7 +384,7 @@ the line squared the case fails at all four controls. No rule changed.
 
 | Script | Cases before | Cases after |
 |---|---|---|
-| `check-icon-labels.mjs` | 611 | 626 |
+| `check-icon-labels.mjs` | 611 | 619 |
 | `check-i18n.mjs` | 208 | 250 |
 | `check-dates.mjs` | 29 | 61 |
 | `check-lint-guards.mjs` | 120 | 181 |
@@ -407,10 +403,13 @@ before are the must-not-hit ones.
 
 ## What was rejected
 
-- **Reading every control tag for the spinner rules.** Fields,
-  `mat-select`, `mat-checkbox`, `mat-slide-toggle`, `mat-radio-button` and
-  the datepicker toggle take no projected content into the control they
-  render: a checkbox's content is its label, beside the input.
+- **The wider set of controls for the spinner rules**, which #708 asks
+  for: the other literal control roles and the Material hosts that project
+  their content into the control they render, a `mat-button-toggle`, a
+  chip that acts and a `mat-expansion-panel-header`. It stays rejected, as
+  [0295](0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md)
+  decided: the thirteenth and fifteenth rules read the same three. That
+  half of #708's line stays open for a decision.
 - **Letting any bound label through the fifteenth rule.**
   `[attr.aria-label]="busy() ? null : name"` names nothing exactly while
   the spinner shows.
@@ -467,13 +466,11 @@ before are the must-not-hit ones.
 
 ## Departures
 
-- **The spinner rules read the wider set of controls, which
+- **#708's line on the spinner rules is taken in part.** The empty
+  literal and the control that names itself are in; the wider set of
+  controls is not, since
   [0295](0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md)
-  had turned down.** Its *What was rejected* says the rule "reads the same
-  three". #708 asks for the wider set by name, and this record supersedes
-  that line. The set is still not every control tag, for the reason above,
-  and the thirteenth rule is widened with the fifteenth since the two
-  share one walk. The exemption for a control that names itself is
+  turned it down. The exemption for a control that names itself is
   narrower than the issue's "named by `aria-label`": an empty bound label
   does not count, and `aria-labelledby` counts as `aria-label` does.
 - **The joined-list rule found six uses, not seven.** #664 counted seven
@@ -518,7 +515,7 @@ before are the must-not-hit ones.
 
 ## Consequences
 
-- A new control that draws a spinner, a list joined for a reader, a date
+- A progress bar that takes focus in a button, a list joined for a reader, a date
   printed by hand, a size written from code, a `catch` left empty, a hex
   in a theme partial, a class `styles.scss` starts to style and a script
   in a folder nobody named each fail a gate in the commit that writes
@@ -536,17 +533,16 @@ before are the must-not-hit ones.
 - **A spinner in an `<ng-template>` written outside the control that
   stamps it through `ngTemplateOutlet`** is still read where it is
   written, by neither rule. That half of #693's line stays open.
-- **Controls outside the set**: `role="option"`, `mat-checkbox`,
-  `mat-slide-toggle`, `mat-radio-button`, `mat-option`, a `mat-tab` label,
-  a Material host written as an attribute, and a role bound or set by a
-  host.
+- **A control of another kind**: an element with another control's
+  literal role, a `mat-button-toggle`, a chip that acts, a
+  `mat-expansion-panel-header`, and a role bound or set by a host. That
+  half of #708's line stays open.
 - **A bound message or a bound label that is empty when drawn** passes;
   only empty literals are read. An `aria-labelledby` that points inside
   the control lets the spinner through, and `bind-message` is not read as
   a message.
-- No control in the tree holds a progress bar, stands in one of the new
-  hosts or roles with a spinner, or names itself round a shared spinner,
-  so each new shape is held by fixtures alone.
+- No control in the tree holds a progress bar or names itself round a
+  shared spinner, so each new shape is held by fixtures alone.
 
 ### `i18n:check`
 

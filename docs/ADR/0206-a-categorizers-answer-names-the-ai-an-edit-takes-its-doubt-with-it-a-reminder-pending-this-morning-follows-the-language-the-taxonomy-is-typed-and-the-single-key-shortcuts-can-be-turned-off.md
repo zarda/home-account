@@ -1062,7 +1062,7 @@ unpressed: read in both runs and judged in neither, it is left to the owner
   where a type quotes it, and a word filed under the wrong event of one
   parameter's cell passes the union.
   *Narrowed by
-  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
   a literal counts within two imports of a sender, not anywhere in
   the graph.*
 - **What the template rule cannot see**: a template kept in a constant or
@@ -1073,14 +1073,14 @@ unpressed: read in both runs and judged in neither, it is left to the owner
   expands. A parse error in the taxonomy is reported at the next token's
   line.
   *Closed by
-  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
   a hyphen makes a range, and a missing comma is reported at its own
   line.*
 - **The main section's wiring is held by the live run alone**: the
   self-test holds the pure checks, and the loader's cases run on synthetic
   files.
   *Closed by
-  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
   the main section is `run()`, and the self-test runs it.*
 - **A value cast past its type** is held only by the runtime drop.
 
