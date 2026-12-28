@@ -540,3 +540,11 @@ Kept here because it is also the anything-looks-wrong checklist:
    listed by `gcloud eventarc triggers list` in the database's location
    ([Firestore event triggers](#firestore-event-triggers)). A green job is
    not that proof either.
+7. https://home-accounter.web.app/welcome/ and its two other languages
+   answer the introduction, `/robots.txt` and `/sitemap.xml` answer their
+   own text, and a private window at the bare address lands on the
+   introduction ([landing.md](landing.md)). Once, by hand, since no deploy
+   does it: verify the site in Google Search Console and submit
+   `/sitemap.xml` there; in the Google Analytics console add the
+   event-scoped custom dimensions `placement` and `lang` and mark
+   `sign_up` as a key event ([analytics.md](analytics.md#the-introduction)).

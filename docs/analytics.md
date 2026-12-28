@@ -24,7 +24,8 @@ off is a premium entitlement.
 |---|---|---|
 | Free (no subscription record) | Always on | Shown on, disabled, with the reason |
 | Premium | The stored preference, absent meaning off | Interactive |
-| Signed out | Never | Not reachable |
+| Signed out, in the app | Never | Not reachable |
+| The introduction at `/welcome/`, which has no account | On, in the background, unless the browser sends an opt-out signal | None, and no notice on the page ([The introduction](#the-introduction)) |
 
 `enableUsageAnalytics` on the Firestore user document holds the premium choice.
 On the free tier it is **not read at all**, so a `false` left behind by a lapsed
@@ -54,6 +55,41 @@ today there is no alternative to point an EU or UK user at. Making the free tier
 opt-in for those regions — or shipping premium — is what closes this, and until
 one of them happens the exposure is real. See
 [ADR/0004](ADR/0004-tier-gated-analytics.md).
+
+## The introduction
+
+The page a signed-out visitor is shown ([landing.md](landing.md)) is
+measured by its own small script, `landing/analytics.js`, not by
+`AnalyticsService`: it is a static page with no account and no Angular.
+The decision, and the regional exposure it accepts, is
+[ADR 0305](ADR/0305-the-introduction-is-measured-in-the-background-and-a-browser-that-opts-out-is-counted-apart.md).
+
+- **What is sent.** Google's tag is appended after the page has loaded,
+  with `ad_storage`, `ad_user_data` and `ad_personalization` denied and
+  Google signals and ad personalisation off, as in the app. The page view
+  carries the page's origin and path and the `utm_` parameters of its
+  query, nothing else of it. A press of a sign-in link sends the event
+  `landing_cta`, with `placement` (one of `header`, `hero`, `closing`) and
+  `lang` (one of `en`, `ja`, `tc`).
+- **What is not in the taxonomy.** `landing_cta` is the page's event and
+  is not declared in `analytics-events.ts`, which is the app's; the lists
+  it sends from are in the script and held by `landing-analytics.spec.ts`.
+- **A browser that opts out.** With Global Privacy Control on, or Do Not
+  Track set, no tag is loaded and nothing goes to Google. One request
+  raises the day's count for the page's language in the Firestore
+  collection `landingTally`, once per tab, with no cookie, identifier or
+  referrer. The document is named for the UTC day, as `2026-12-28`
+  without leading zeros, and holds `en`, `ja` and `tc`. No client can read
+  it; read it in the Firebase console. It is a rough count: a script can
+  inflate it.
+- **Following a visitor into the app.** The page and the app share an
+  origin and a property, so the session that read the introduction is the
+  session that signs in. A new account is the app's `sign_up` event
+  ([Event registry](#event-registry)). A funnel from the page's view
+  through `landing_cta` to `sign_up` is built in the console.
+- **Console entries.** `placement` and `lang` are event-scoped custom
+  dimensions to add by hand, and `sign_up` is to be marked a key event.
+  Neither is checked by `analytics:check`, which reads the app's taxonomy.
 
 ## Privacy: what leaves the device
 
