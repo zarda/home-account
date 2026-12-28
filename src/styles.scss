@@ -387,6 +387,12 @@ button.mdc-button {
   --mat-icon-button-focus-state-layer-opacity: 0;
 }
 
+@media (hover: none) {
+  .mat-mdc-tab:hover:not(.cdk-keyboard-focused):not(.cdk-program-focused) .mdc-tab__ripple::before {
+    opacity: 0;
+  }
+}
+
 @media (forced-colors: none) {
   .mat-mdc-button-base:focus-visible,
   .mdc-evolution-chip__action:focus-visible,
