@@ -15,12 +15,12 @@
   border-style: dashed;
   --mat-button-outlined-outline-color: var(--border-strong);
   background: var(--surface-subtle);
-  @apply hover:border-brand;
   border-radius: var(--radius-md);
   transition: all 0.2s ease;
 
   @media (hover: hover) {
     &:hover {
+      @apply border-brand;
       background-color: color-mix(in srgb, var(--color-primary) 10%, var(--surface-subtle));
     }
   }
