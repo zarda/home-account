@@ -139,6 +139,21 @@ describe('markdown.utils', () => {
       expect(markdownToHtml('  - ~~~ts\n- x\n  ~~~')).toBe('<pre class="markdown-code"><code>- x</code></pre>');
     });
 
+    it('opens a fence after any list marker, a star, a plus or a number, whatever the space after it', () => {
+      const code = '<pre class="markdown-code"><code>## not a heading</code></pre><p>After</p>';
+      expect(markdownToHtml('* ```\n## not a heading\n```\nAfter')).withContext('a star').toBe(code);
+      expect(markdownToHtml('+ ~~~\n## not a heading\n~~~\nAfter')).withContext('a plus').toBe(code);
+      expect(markdownToHtml('1. ```ts\n## not a heading\n```\nAfter')).withContext('a number and a dot').toBe(code);
+      expect(markdownToHtml('2) ```\n## not a heading\n```\nAfter')).withContext('a number and a bracket').toBe(code);
+      expect(markdownToHtml('-   ```\n## not a heading\n```\nAfter')).withContext('three spaces after the dash').toBe(code);
+      expect(markdownToHtml('-\t```\n## not a heading\n```\nAfter')).withContext('a tab after the dash').toBe(code);
+    });
+
+    it('opens no fence where no space parts the marker from the backticks, or the marker is no list marker', () => {
+      expect(markdownToHtml('-```\n## Next')).toBe('<p>-```</p><h2 class="markdown-h2">Next</h2>');
+      expect(markdownToHtml('a. ```\n## Next')).toBe('<p>a. ```</p><h2 class="markdown-h2">Next</h2>');
+    });
+
     it('handles a realistic narrative', () => {
       const html = markdownToHtml(
         'Your **groceries** rose 18% over six months.\n- Netflix, monthly\n- Gym, weekly');
