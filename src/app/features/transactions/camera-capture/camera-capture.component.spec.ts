@@ -46,6 +46,7 @@ import {
   expectStacked,
   readDialogActions,
   stackedLook,
+  expectEdgeFirmInHighContrast,
 } from '../../../core/services/testing';
 
 function attemptStub() {
@@ -1045,6 +1046,34 @@ describe('CameraCaptureComponent processing overlay', () => {
             expectPainted(node, '--text-muted', `${name}: ${label}`);
           }
         });
+      }
+    });
+  });
+
+  describe("the camera screen's two outlined boxes, the install hint and a photo's tile, each drawn in Material's outline-variant (real template)", () => {
+    it('keeps each at the colour it was in light and dark, and at 3:1 on the surface under it and 1px thick in both high-contrast palettes', () => {
+      const pwaService = TestBed.inject(PwaService) as jasmine.SpyObj<PwaService>;
+      pwaService.isIOS.and.returnValue(true);
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.background = 'var(--mat-sys-surface)';
+      document.body.appendChild(host);
+      try {
+        component.capturedImages.set([]);
+        fixture.detectChanges();
+        const hint = host.querySelector<HTMLElement>('.ios-hint');
+        expect(hint).withContext('the install hint, on iOS in a browser tab').not.toBeNull();
+        if (hint) expectEdgeFirmInHighContrast(hint, 'border-top-color', "the install hint's border", '--mat-sys-outline-variant');
+
+        component.capturedImages.set([
+          { id: 'i0', file: new File(['x'], 'r.jpg', { type: 'image/jpeg' }), previewUrl: onePixelGif },
+        ]);
+        fixture.detectChanges();
+        const tile = host.querySelector<HTMLElement>('.image-item');
+        expect(tile).withContext("a photo's tile").not.toBeNull();
+        if (tile) expectEdgeFirmInHighContrast(tile, 'border-top-color', "a photo tile's border", '--mat-sys-outline-variant');
+      } finally {
+        host.remove();
       }
     });
   });

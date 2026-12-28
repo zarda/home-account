@@ -47,6 +47,9 @@ import {
   withTheme,
   expectStandsAtShellEdge,
   withAppCascade,
+  PALETTES,
+  expectEdgeFirmInHighContrast,
+  inPalette,
 } from '../../../../core/services/testing';
 
 /**
@@ -1029,6 +1032,22 @@ describe('ImportHistoryComponent, colours as painted', () => {
         expectPainted(card.querySelector('mat-card-subtitle'), '--text-muted', `${theme} date`);
       });
     }
+  });
+
+  it("draws one edge under high contrast, the card's own border, at 3:1 on the card and 1px thick, with Material's edge left off", () => {
+    const card = cards()[0];
+    withAppCascade(() => {
+      expectEdgeFirmInHighContrast(card, 'border-top-color', "a record's border", '--border-primary');
+      for (const { name, classes } of PALETTES.filter(palette => palette.classes.includes('high-contrast'))) {
+        inPalette(classes, () => {
+          const material = getComputedStyle(card, '::after');
+          expect(channels(material.borderTopColor).alpha)
+            .withContext(`${name}: Material's own edge, which the card opts out of`)
+            .toBe(0);
+          expect(getComputedStyle(card).borderTopStyle).withContext(`${name}: the border's style`).toBe('solid');
+        });
+      }
+    });
   });
 
   it("keeps each record's name in its own look on the h2 that carries it: Material's card title, on a plain card's line height beside its avatar, in --text-primary, breaking anywhere, in both themes", () => {
