@@ -111,7 +111,7 @@ function opaque(computed: string, what: string): string {
 }
 
 describe('a button in forced colours', () => {
-  it('draws a resting stroked button its border on every side, in one colour off the surface it stands on, its words off that surface too', () => {
+  it('draws a resting stroked button one line, its border on every side, in one colour off the surface it stands on, its words off that surface too', () => {
     TestBed.configureTestingModule({ imports: [ForcedColoursHostComponent], providers: [provideNoMotion()] });
     const fixture = TestBed.createComponent(ForcedColoursHostComponent);
     const host = fixture.nativeElement as HTMLElement;
@@ -128,6 +128,7 @@ describe('a button in forced colours', () => {
         return opaque(style.getPropertyValue(`border-${side}-color`), `its ${side} border`);
       });
       expect(new Set(edges).size).withContext('colours among its four sides').toBe(1);
+      expect(style.outlineStyle).withContext('an outline round the border at rest: the border is its one line').toBe('none');
       expect(edges[0]).withContext('its border against the surface it stands on').not.toBe(surface);
       expect(css(paintedBackground(button))).withContext('the colour painted under its words, the surface it stands on').toBe(surface);
       expect(opaque(style.color, 'its words')).withContext('its words against that surface').not.toBe(surface);
