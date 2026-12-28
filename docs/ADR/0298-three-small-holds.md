@@ -454,6 +454,10 @@ Japanese and Traditional Chinese.
   own last one left and not with the stored key. It takes a hung write, a
   change of account and a key changed by another path. Keeping the count
   per account would close it.
+  *Closed by
+  [0304](0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
+  the count and what the last write left are kept by account and
+  provider.*
 - **The stored key is this tab's copy.** `ProviderKeyService` reads the
   keys once a session and listens to nothing, so a key changed in another
   tab or on another device is not seen, and a write over it is compared

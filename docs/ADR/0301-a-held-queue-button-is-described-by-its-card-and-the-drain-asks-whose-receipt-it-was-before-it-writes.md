@@ -251,6 +251,9 @@ its id and skipped (0015), so nothing is written twice.
   owner stays signed in for.
 - **A hand-back that throws is taken for a failure**, as 0292 lists. There
   are now more hand-backs for it to happen to.
+  *Closed by
+  [0304](0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
+  every hand-back goes through one helper, which logs a throw and stops.*
 - **An owner who leaves while the `completed` mark is being written keeps
   the mark and is told nothing.** The rows are theirs and in their ledger;
   the notice that would have said so is not raised later.
@@ -269,6 +272,11 @@ its id and skipped (0015), so nothing is written twice.
 - **The buttons' cases run over a stand-in queue**, whose counts the case
   sets. No case holds a real queue in one of the nine standings. The
   browser run below read four of them over the page's real queue.
+  *Narrowed by
+  [0304](0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
+  `ai-settings-page.queue.spec.ts` reads both buttons over the real queue
+  in five standings; a closed queue and a running sync are still set on
+  the stand-in.*
 - **No device was used.**
 
 ## Browser run

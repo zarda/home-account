@@ -501,6 +501,11 @@ painted; a screen reader.
   imported*, though part of it is in the ledger. The next try writes only the
   rest (0015). A last write to the queue that throws after every row landed
   reads the same.
+  *Closed by
+  [0304](0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
+  the failure's notice says how many of the receipt's transactions are in
+  the ledger, and on the last try says to add what is missing and not to
+  scan again.*
 - **A try spent by the launch sweep counts among the three.** An entry found
   half read at launch is charged one (0015), so *after 3 tries* can cover
   tries that were interrupted and never answered.
@@ -510,6 +515,11 @@ painted; a screen reader.
   launch sweep charged raises no notice until *Sync Now*. The card counts it
   as failed once a sync has met it, and as waiting before. A sync that breaks
   off on a reconnect goes unsaid for the same reason.
+  *Closed by
+  [0304](0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
+  the handler passes what the sync answered to a root service, which says
+  how many are out of tries and that the sync broke off, and leaves unsaid
+  how many it sent.*
 - **An entry marked just before a recount throws waits for the next
   launch.** `updateImageStatus` recounts the queue after its write. If that
   recount throws inside the sync's loop, the entry is already marked and not
@@ -527,6 +537,10 @@ painted; a screen reader.
   returns an entry to `pending` itself fails, the drain marks the entry
   `failed` and charges it a try on no read. Its owner, if still signed in,
   is told it could not be imported; another account is told nothing.
+  *Closed by
+  [0304](0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
+  the throw is logged and goes no further, with no mark, no try and no
+  notice.*
 - **The notice of a receipt that landed asks nothing about its owner.** The
   drain's older sentence, *{n} transactions imported*, is raised as it was
   before this record: a receipt whose read ends after its owner signed out
@@ -540,6 +554,10 @@ painted; a screen reader.
 - **An error with an empty message charges no try.** `updateImageStatus`
   counts a try only when it is given a reason. On the last try such a failure
   says *Scan it again* though the entry would be handed over once more.
+  *Closed by
+  [0304](0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
+  a reason that is empty is charged like any other and stored as `Unknown
+  error`.*
 - **The three counts are not reset when the queue closes for an upgrade.**
   They keep their last values beside the note that asks for a reload, as
   `pendingCount` did.
@@ -547,6 +565,11 @@ painted; a screen reader.
   database, so an `await` that wrote nothing, put between the hand-over and
   the return, would pass it. And the English singular of
   `aiPage.queueOutOfTries` is never rendered in a case.
+  *Closed by
+  [0304](0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
+  a case starts a read of the queue at each hand-over and expects the sync
+  to answer first, and the singular is rendered through the page and the
+  notice service.*
 - **The drain still writes no success record** (0065), so what it imported is
   said in its notice and nowhere else.
 - **A held *Sync Now* or *Clear Queue* names no reason.** Each stays in the
