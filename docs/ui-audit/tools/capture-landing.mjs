@@ -38,7 +38,7 @@ const CWEBP = process.env.CWEBP_PATH ?? '/opt/homebrew/bin/cwebp';
 const VIEWPORT = { width: 390, height: 844 };
 
 /** The height of each cut, in CSS pixels of the 390-wide phone. */
-const HEIGHTS = { dashboard: 1114, receipt: 382, search: 412, budgets: 308, household: 592 };
+const HEIGHTS = { dashboard: 1114, receipt: 382, search: 399, budgets: 308, household: 592 };
 
 /**
  * The three totals and the whole of the spending card stand 1114 pixels
@@ -100,9 +100,11 @@ async function open(page, route, landmark) {
  * name's height. The app scrolls inside its shell, so the element is asked
  * to scroll itself there. The subject runs to the bottom of the last match
  * of `to`; its own height is printed, for setting HEIGHTS, and a cut that
- * would end short of it is refused.
+ * would end short of it is refused. With `hug`, the cut is also narrowed to
+ * the subject and the same lead on either side, for a card that stands
+ * inside a panel whose edges would otherwise frame it.
  */
-async function cutFrom(page, name, from, to = from, { offset = 16, lead = 10 } = {}) {
+async function cutFrom(page, name, from, to = from, { offset = 16, lead = 10, hug = false } = {}) {
   const first = page.locator(from).first();
   await first.evaluate((el, top) => {
     el.style.scrollMarginTop = `${top}px`;
@@ -119,12 +121,14 @@ async function cutFrom(page, name, from, to = from, { offset = 16, lead = 10 } =
   if (needed > height) throw new Error(`${name}: the subject is ${needed}px tall and the cut ${height}px`);
   const floor = page.viewportSize().height - BOTTOM_BAR;
   if (y + height > floor) throw new Error(`${name}: the cut runs ${y + height - floor}px into the bottom bar`);
-  return { x: 0, y, width: VIEWPORT.width, height };
+  if (!hug) return { x: 0, y, width: VIEWPORT.width, height };
+  const x = Math.max(0, Math.round(start.x - lead));
+  return { x, y, width: Math.min(VIEWPORT.width - x, Math.round(start.width + 2 * lead)), height };
 }
 
-function writeWebp(png, base) {
+function writeWebp(png, base, width) {
   execFileSync(CWEBP, ['-quiet', '-q', '82', png, '-o', `${base}-780.webp`]);
-  execFileSync(CWEBP, ['-quiet', '-q', '82', '-resize', '390', '0', png, '-o', `${base}-390.webp`]);
+  execFileSync(CWEBP, ['-quiet', '-q', '82', '-resize', String(width), '0', png, '-o', `${base}-390.webp`]);
 }
 
 /**
@@ -201,7 +205,7 @@ async function captureLocale(browser, code, session, work, fullDir) {
     const png = path.join(work, `${code}-${name}.png`);
     await page.screenshot({ path: png, clip });
     if (fullDir) await page.screenshot({ path: path.join(fullDir, `${code}-${name}-full.png`) });
-    writeWebp(png, path.join(out, name));
+    writeWebp(png, path.join(out, name), clip.width);
     console.log(`${code} ${name}: ${clip.width * 2}x${clip.height * 2}`);
     return png;
   };
@@ -222,7 +226,7 @@ async function captureLocale(browser, code, session, work, fullDir) {
   await open(page, '/search-history', '.history-open');
   await page.locator('.history-open').first().click();
   await page.waitForSelector('app-nl-answer-card .answer-value', { state: 'visible', timeout: 20000 });
-  await shoot('search', await cutFrom(page, 'search', '.history-row'));
+  await shoot('search', await cutFrom(page, 'search', '.history-row', '.history-refresh'));
 
   await open(page, '/import/file', 'app-import-wizard');
   await page.evaluate(({ build, receipt, currency }) => {
@@ -232,7 +236,7 @@ async function captureLocale(browser, code, session, work, fullDir) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('app-transaction-preview-table', { state: 'visible', timeout: 20000 });
   await settle(page, 1500);
-  await shoot('receipt', await cutFrom(page, 'receipt', '.transaction-card'));
+  await shoot('receipt', await cutFrom(page, 'receipt', '.transaction-card', '.transaction-card', { hug: true }));
   await context.close();
 
   const social = await browser.newContext({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });

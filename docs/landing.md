@@ -99,13 +99,13 @@ writes one account per language (Alex Chen in dollars, 佐藤 美咲 in yen,
 two budgets, a two-person household and a stored search answer.
 `docs/ui-audit/tools/capture-landing.mjs` photographs five subjects at a
 390px-wide phone screen, twice the density, light theme, and writes each
-at 780 and 390 pixels wide as WebP, then composes `social.png`.
+as WebP at its captured size (`-780`) and at half of it (`-390`), then composes `social.png`.
 
 | Picture | Screen | Size at 780 wide |
 |---|---|---|
 | `dashboard` | `/dashboard`: the three totals and the spending chart | 780 × 2228 (the page shows it cut under the chart) |
-| `receipt` | `/import/file` at its review step, opened by a hand-off in `history.state`, so no provider is called | 780 × 764 |
-| `search` | `/search-history`, one stored answer opened | 780 × 824 |
+| `receipt` | `/import/file` at its review step, opened by a hand-off in `history.state`, so no provider is called; cut to the card, so narrower than the rest | 712 × 764 |
+| `search` | `/search-history`, one stored answer opened | 780 × 798 |
 | `budgets` | `/budgets` | 780 × 616 |
 | `household` | `/household`, the shared entries | 780 × 1184 |
 
