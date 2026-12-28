@@ -9,6 +9,10 @@
  * owner, what the case seeded and the closed months the page wrote. Goals feed
  * no card, so none is read for them here.
  *
+ * The second case ends the account's session through the SDK under the same
+ * page, and the rules refuse every open listener (`permission-denied`): the
+ * cards keep their rows, and no notice, stale line or failed state is drawn.
+ *
  * Runs only under the emulators (`npm run smoke`, or this file alone through
  * `firebase emulators:exec --only auth,storage,firestore`).
  */
@@ -21,7 +25,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideAppDatepicker } from '../../core/config/datepicker.config';
 import { provideAppCharts } from '../../core/config/chart.config';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
-import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
+import { getAuth, connectAuthEmulator, signInAnonymously, signOut, Auth } from '@angular/fire/auth';
 import {
   getFirestore,
   connectFirestoreEmulator,
@@ -61,6 +65,9 @@ describe('the dashboard when its Firestore shuts down (emulator smoke test)', ()
 
   /** The account's collections the case seeds, and the one the page writes its closed months to. */
   const WRITTEN = ['categories', 'transactions', 'budgets', 'insightSnapshots'];
+
+  /** A notice, the shell's stale line while it is shown, or a card's failed state. */
+  const NOTICES = '.mat-mdc-snack-bar-container, app-stale-line.stale-line-shown, app-load-failed';
 
   /** What each card shows that the shutdown could take away. */
   interface Shown {
@@ -222,8 +229,32 @@ describe('the dashboard when its Firestore shuts down (emulator smoke test)', ()
     seededUid = undefined;
   });
 
-  it(
-    'keeps every card and says nothing to the global handler when its Firestore shuts down',
+  /**
+   * The two ways the page's listeners are ended under it. A shutdown errors
+   * each `aborted`. A session ended through the SDK, while the page's own
+   * signals still hold the account, as they do until another tab's sign-out
+   * reloads the page and for as long as the iOS app stays on it, has the
+   * rules refuse each (`permission-denied`).
+   */
+  const ENDINGS: readonly {
+    title: string;
+    code: string;
+    end: (client: { auth: Auth; firestore: Firestore }) => Promise<void>;
+  }[] = [
+    {
+      title: 'keeps every card and says nothing to the global handler when its Firestore shuts down',
+      code: 'aborted',
+      end: ({ firestore }) => terminate(firestore)
+    },
+    {
+      title: 'keeps every card, its rows among them, and raises no notice when the account is signed out under it (#621)',
+      code: 'permission-denied',
+      end: ({ auth }) => signOut(auth)
+    }
+  ];
+
+  for (const { title, code, end } of ENDINGS) it(
+    title,
     async () => {
       const { auth, firestore, storage, uid } = await seededClient();
       const errorHandler = jasmine.createSpyObj<ErrorHandler>('ErrorHandler', ['handleError']);
@@ -273,10 +304,28 @@ describe('the dashboard when its Firestore shuts down (emulator smoke test)', ()
         const consoleError = spyOn(console, 'error').and.callThrough();
         const consoleWarn = spyOn(console, 'warn').and.callThrough();
         const announce = spyOn(TestBed.inject(LiveAnnouncer), 'announce').and.callThrough();
-        await terminate(firestore);
-        await waitForDom('the shutdown reached the listeners', () => stoppedWith?.code === 'aborted');
-        await settle();
+        let noticeDrawn = false;
+        const notices = new MutationObserver(() => {
+          noticeDrawn ||= !!page().querySelector(NOTICES);
+        });
+        notices.observe(page().body, { childList: true, subtree: true });
+        try {
+          await end({ auth, firestore });
+          await waitForDom(`the listeners ended ${code}`, () => stoppedWith?.code === code);
+          await settle();
+        } finally {
+          notices.takeRecords();
+          notices.disconnect();
+        }
         probe();
+
+        expect(noticeDrawn).withContext('a notice, a stale line or a failed state, drawn at any moment').toBeFalse();
+        expect(page().querySelector(NOTICES))
+          .withContext('a notice, a stale line or a failed state, once things settle')
+          .toBeNull();
+        expect(page().querySelectorAll('app-recent-transactions .row-activate').length)
+          .withContext('the rows of the Recent Transactions card')
+          .toBeGreaterThan(0);
 
         expect(announce.calls.allArgs().map(args => String(args[0])))
           .withContext('what was announced').toEqual([]);
