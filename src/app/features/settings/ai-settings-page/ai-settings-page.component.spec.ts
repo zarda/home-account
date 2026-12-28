@@ -450,9 +450,13 @@ describe('AiSettingsPageComponent', () => {
         expect(expected).withContext("a plain card's title is Material's").toBe('28px');
         const titles = Array.from(host().querySelectorAll<HTMLElement>('.mat-mdc-card-title'));
         expect(titles.length).withContext('the cards titled').toBeGreaterThan(0);
-        for (const title of titles) {
-          expect(getComputedStyle(title).lineHeight).withContext(`"${title.textContent?.trim()}"`).toBe(expected);
-        }
+        withAppCascade(() => {
+          for (const title of titles) {
+            expect(getComputedStyle(title).lineHeight)
+              .withContext(`"${title.textContent?.trim()}", with the global sheet where the app has it`)
+              .toBe(expected);
+          }
+        });
       } finally {
         plain.destroy();
         slot.remove();

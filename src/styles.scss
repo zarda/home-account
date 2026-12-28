@@ -324,6 +324,10 @@ button.mdc-button {
   --text-disabled: #d1d5db;
 }
 
+.mat-mdc-card .mat-mdc-card-avatar ~ .mat-mdc-card-header-text .mat-mdc-card-title {
+  line-height: var(--mat-card-title-text-line-height, var(--mat-sys-title-large-line-height));
+}
+
 .high-contrast .mdc-linear-progress {
   outline-color: var(--border-primary);
 }

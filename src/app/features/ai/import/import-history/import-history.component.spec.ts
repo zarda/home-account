@@ -46,6 +46,7 @@ import {
   tokenValue,
   withTheme,
   expectStandsAtShellEdge,
+  withAppCascade,
 } from '../../../../core/services/testing';
 
 /**
@@ -1030,7 +1031,7 @@ describe('ImportHistoryComponent, colours as painted', () => {
     }
   });
 
-  it("keeps each record's name in its own look on the h2 that carries it: Material's card title beside an avatar, in --text-primary, breaking anywhere, in both themes", () => {
+  it("keeps each record's name in its own look on the h2 that carries it: Material's card title, on a plain card's line height beside its avatar, in --text-primary, breaking anywhere, in both themes", () => {
     const titles = cards().map(card => card.querySelector('.mat-mdc-card-title') as HTMLElement);
     expect(titles.length).withContext('a name on each of the three records').toBe(3);
     for (const theme of THEMES) {
@@ -1041,7 +1042,11 @@ describe('ImportHistoryComponent, colours as painted', () => {
           const at = `${theme} ${title.textContent?.trim()}`;
           expect(style.fontSize).withContext(`${at}: size`).toBe(tokenValue('--mat-sys-title-large-size', 'font-size'));
           expect(style.fontWeight).withContext(`${at}: weight`).toBe(tokenValue('--mat-sys-title-large-weight', 'font-weight'));
-          expect(style.lineHeight).withContext(`${at}: line height, Material's own beside an avatar`).toBe('normal');
+          withAppCascade(() => {
+            expect(getComputedStyle(title).lineHeight)
+              .withContext(`${at}: line height, a plain card's, where Material's rule beside an avatar gives normal`)
+              .toBe(tokenValue('--mat-sys-title-large-line-height', 'line-height'));
+          });
           expect(style.margin).withContext(`${at}: margin`).toBe('0px');
           expect(style.color).withContext(`${at}: colour`).toBe(tokenValue('--text-primary'));
           expect(style.overflowWrap)
