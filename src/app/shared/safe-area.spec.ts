@@ -122,14 +122,16 @@ describe('safe-area insets', () => {
     expect(style.boxSizing).toBe('border-box');
   });
 
-  it('caps a dialog at the visible height less the two insets, the dynamic viewport\'s while no keyboard has set one', () => {
+  it('caps a dialog at the visible height less the top inset, and less the bottom one only while no keyboard has set a height; with a floor under it', () => {
     const caps = styleRules()
       .filter(({ rule }) => rule.selectorText === '.cdk-overlay-pane.mat-mdc-dialog-panel')
       .map(({ rule }) => rule.style.maxHeight.replace(/\s+/g, ' '));
 
     expect(caps.length).withContext('the rule that caps a dialog').toBe(1);
-    expect(caps[0]).toMatch(/^min\(90vh, /);
-    expect(caps[0]).toContain('var(--visual-height, 100dvh) - var(--safe-top) - var(--safe-bottom) - 24px');
+    expect(caps[0]).withContext('a floor first: 120px, or the visible box under the status bar where that is shorter').toMatch(/^max\(min\(120px, var\(--visual-height, 100dvh\) - var\(--safe-top\)\), min\(90vh, /);
+    expect(caps[0])
+      .withContext('the bottom inset inside the fallback, so a written height, which a keyboard has already cut, loses none')
+      .toContain('var(--visual-height, calc(100dvh - var(--safe-bottom))) - var(--safe-top) - 24px');
   });
 
   it('sizes the Home Screen app to the whole screen, so the bottom nav sits on its edge', () => {
