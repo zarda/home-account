@@ -71,15 +71,15 @@ describe('the busy buttons', () => {
 
   describe('the registry', () => {
     it('names each control once, by its template and its words', () => {
-      const names = BUSY_BUTTONS.map(each => `${each.template}: ${each.control}`);
+      const names = BUSY_BUTTONS.map(each => `${each.markup}: ${each.control}`);
       expect(new Set(names).size).toBe(names.length);
       for (const each of BUSY_BUTTONS) {
-        expect(each.template).withContext(each.control).toMatch(/^[a-z-]+\/.+\.component\.html$/);
+        expect(each.markup).withContext(each.control).toMatch(/^[a-z-]+\/.+\.component\.html$/);
       }
     });
 
     it('holds the three filled buttons that keep their fill while busy, the ones whose arc a case reads', () => {
-      expect(BUSY_BUTTONS.filter(each => each.standing === 'filled, stays enabled').map(each => each.template)).toEqual([
+      expect(BUSY_BUTTONS.filter(each => each.standing === 'filled, stays enabled').map(each => each.markup)).toEqual([
         'about/feedback-dialog/feedback-dialog.component.html',
         'budgets/budget-form/budget-form.component.html',
         'transactions/transaction-form/transaction-form.component.html',
