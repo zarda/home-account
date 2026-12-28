@@ -117,6 +117,13 @@ picked. The switch shows that.
 - **The stand-ins.** The two overflow specs give their service doubles the
   signals now read: `requestedLocale`, `theme` and
   `reducedMotionPreference`.
+- **On the emulators.** `profile-settings.component.smoke.spec.ts`, one
+  case over the real `AuthService` and the three real services: *shows in
+  each control what its service holds once a save that lands puts the
+  account's look back, after three picks a stand-in on the profile write
+  sent to a client that has shut down*. The stand-in is on
+  `AuthService.writeUserFields`, and the refusal that comes back is the
+  SDK's own.
 
 ## What was rejected
 
@@ -162,4 +169,23 @@ picked. The switch shows that.
 
 ## Browser run
 
-To be recorded after journeys 236 to 240.
+[Journey 237](../e2e.md#237-settings-controls-after-a-refused-save), read
+on 2026-12-28 on the tree at `ee31da47`, against the emulators as Alex on
+`/settings?panel=preferences` at 1024 by 768. The window was reported off
+screen, so nothing was read in view: what was read is the DOM, the root's
+classes and `lang`, and the notices' words. The refusals were a stand-in
+on `AuthService.writeUserFields` that rejects with `permission-denied`
+before any request.
+
+With saves refused, a real Space on *Dark*, a real Down on *Language* and
+a real Space on *Reduce motion* each stayed on the page and on its
+control: `dark-theme` and *Dark*; `lang="zh-Hant"` and 繁體中文;
+`reduced-motion` and `aria-checked="true"`. Each raised its own notice,
+the second and third in Traditional Chinese. A save that then landed, a
+real Down on *Date Format*, put the page back to `light-theme`, English
+and no `reduced-motion`, and the three controls read *Light*, *English*
+and `aria-checked="false"`.
+
+Not read: a catalog that fails to load, the system's own reduced-motion
+setting, and a refusal that comes back from past the page, which the
+emulator case has.

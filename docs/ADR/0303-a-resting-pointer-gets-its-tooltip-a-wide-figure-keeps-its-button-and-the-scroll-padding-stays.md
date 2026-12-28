@@ -17,8 +17,8 @@ scroll padding, the header's height, stands whether or not the header is
 on screen, so focus on a control near the top of the window scrolls the
 page further than an absent header needs. That is kept, with its reason,
 and a case now holds it. The third line, a wide figure in a recurring row
-that sends *Track as recurring* to a line of its own, is not decided in
-this record yet (below). #671 stays open for the rest of what it lists;
+that sends *Track as recurring* to a line of its own, was read in a
+browser and the row is left as it is (below). #671 stays open for the rest of what it lists;
 these are rows of tracker #622.
 
 Closes a gap of
@@ -35,6 +35,12 @@ Keeps the scroll padding
 gave `.main-container`, at the header's height at all times. #671 lists
 under 0243 that it stands while the header is away; this record accepts
 that and says why.
+
+Narrows a gap of
+[0240](0240-a-recurring-rows-text-opens-its-payments.md): a wide figure
+in a recurring row was read at 320px and 375px and met no third line, so
+the row is left as it is and the gap stays open for a figure past about
+140px.
 
 ## Context
 
@@ -113,12 +119,26 @@ more than it needs. Nothing is hidden by it.
 
 ### A wide figure and its button
 
-**Not decided here yet.** Whether a recurring row's wide figure still
+**The row is left as it is.** Whether a recurring row's wide figure still
 sends *Track as recurring* to a line of its own
 ([0240](0240-a-recurring-rows-text-opens-its-payments.md))
-is to be read in a browser at 320px before any rule changes, and that
-reading decides whether the row changes or the line is struck. Nothing
-about the row changed with this record.
+was read in a browser before any rule changed
+([journey 240](../e2e.md#240-the-phone-headers-pointer-and-padding-and-the-recurring-row)),
+on the detected *Streaming subscription* with its figure's text swapped in
+the DOM, in English and dollars.
+
+| Window | The row | Figures swapped in, and their widths | The button |
+|---|---|---|---|
+| 375 wide | 247px | *$1,234,567.89*, *$12,345,678.90*, *$123,456,789,012.00*: 96, 107 and 145px | on the figure's line; two lines in all, the row 88px high |
+| 320 wide | 192px | *$1,234,567.89*, *$12,345,678.90*, *$123,456,789.00*: 88, 98 and 106px | on the figure's line, under a text of two lines; the row 108px high |
+| 320 wide, text size 1.3 | 192px | figures of 69, 115 and 127px | on the figure's line; the row 137px high |
+
+No third line was met. By these widths a figure past about 140px would
+make one at 320, the 192px row less the button's 40px and its 12px gap,
+which is a figure of twelve digits and more in this face. So the rule and
+the specs are unchanged. 0240's gap is narrowed to a figure past about
+140px in the row a 320px window gives now, and stays open for those, and
+for a row narrower than that one.
 
 ### Where it is held
 
@@ -186,8 +206,37 @@ about the row changed with this record.
   makes no landing.
 - **A long press on a phone, WebKit and the system's own reduced-motion
   setting** are as 0243 left them, not read.
-- **The recurring row is undecided**, as above.
+- **A recurring row's figure past about 140px at 320 was not met**, and
+  would still send *Track as recurring* to a third line, as above. The
+  reading swapped text into one row, in English and dollars; Japanese,
+  Traditional Chinese and another currency's mark were not read.
 
 ## Browser run
 
-To be recorded after journeys 236 to 240.
+[Journey 240](../e2e.md#240-the-phone-headers-pointer-and-padding-and-the-recurring-row),
+read on 2026-12-28 on the tree at `ee31da47`, against the emulators as
+Alex in English. The window was reported off screen, so nothing was read
+in view: what was read is the DOM, each box, the computed padding and the
+header's own signals.
+
+**The row** is as the table above has it.
+
+**The padding.** At 560 by 700 on `/transactions`, scrolled 600px down,
+the header carried `scrolled-away` with `isVisible` false, and
+`.main-container`'s `scroll-padding-top` was 64px, the same as with the
+header present.
+
+**The pointer.** Under 768px the pane emulates a touch phone: `(hover:
+hover)` is false, with five touch points and an Android user agent. So a
+resting pointer could not be staged there. Scrolled back up, the header
+was at rest with no tooltip open, since nothing rests under `(hover:
+none)`. With `matchMedia` and `hoveredButton` answered by hand no tooltip
+opened either: Material registers no `mouseenter` on a touch platform,
+which the emulation is. At 1024 with no emulation, where `(hover: hover)`
+is true, a `mouseenter` dispatched on *Smart Search* opened its tooltip
+and a `mouseleave` closed it, the path the header takes at rest.
+
+Not read: a real pointer resting on a control while the header returns in
+a desktop window under 600px, which wants a real narrow desktop window.
+`header.component.spec.ts` holds it through `hoveredButton`. No emulator
+case was added for this record.

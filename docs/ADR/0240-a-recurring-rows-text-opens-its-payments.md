@@ -800,6 +800,10 @@ WebKit.
   third line in a 176px row, and in en and ja one of $100,000 or more.
   It is not fixed. Only USD was read, and another currency's mark is
   another width.
+  [0303](0303-a-resting-pointer-gets-its-tooltip-a-wide-figure-keeps-its-button-and-the-scroll-padding-stays.md)
+  read the row a 320px window gives on 2026-12-28, 192px, and met no
+  third line for figures up to 127px wide at text size 1.3; there the gap
+  is a figure past about 140px, and it stays open.
 - **The 176px row is the audit's, not today's.** 176px was the row in a
   320px window on 2026-11-25, and 231px in a 375px one.
   [0212](0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md)

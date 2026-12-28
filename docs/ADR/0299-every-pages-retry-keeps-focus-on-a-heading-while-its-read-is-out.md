@@ -246,6 +246,20 @@ household, whose wait is the same view.
   when the first load fails*; and *stands focus on the ${place} row, not
   on the page's heading, while the ${edge} page its Retry asked for is
   out*, for the edge above and the edge below.
+- **On the emulators.** `failed-reads.smoke.spec.ts` gains three cases,
+  eighteen in all. Each of the three holds the read its *Retry* reopened
+  and then lets the emulator answer it: *keeps focus on the budgets page's
+  heading while the read its Retry reopened is out, and hands it to the
+  first budget's menu button once the emulator answers*; *keeps focus on
+  the household page's heading while the memberships read its Retry
+  reopened is out, and hands it to the household's first heading once the
+  emulator answers*; and *keeps focus on the transactions page's heading
+  while the first page its Retry asked for again is out, held by a
+  stand-in on getPage that failed it before, and hands it to the first
+  row's menu button once the emulator answers*. The first two hold the
+  read with `tapReads` in its `wait` mode and let it through with
+  `answerWaiting()`; the list's first page is no listener, so a stand-in
+  on `getPage` holds it.
 
 ## What was rejected
 
@@ -303,19 +317,51 @@ household, whose wait is the same view.
   Recurring and Forecast are mounted under a page header in a wrapper of
   the spec's own, the category manager inside an expansion panel of the
   spec's own, and the transaction list under a heading of the spec's own.
-  None is read from inside the Budgets, Reports, Settings or transactions
-  page as the app mounts it.
+  No spec reads one from inside the Budgets, Reports, Settings or
+  transactions page as the app mounts it; the emulator case mounts the
+  transaction list in its page, and the browser run below read all five
+  in theirs.
 - **The landing after the read still scrolls** where it stands out of
   view, as 0294 lists for the dashboard's period. Only the hold passes
-  `preventScroll`.
+  `preventScroll`. The browser run below met two such scrolls, both older
+  than this record. Monthly Comparison's landing on its tab label, 0297's
+  landing for a table that does not scroll, took the page from 498px down
+  to its top. Reports' period landing on *Show as table* took the page
+  474px down. Neither is changed here.
 - **The category manager's hold is a control.** Enter or Space on the
   panel's header while the read is out closes the panel over the spinner.
-- **The indicator was not measured on these headings.** They draw the
-  app's one `:focus-visible` outline, which 0294's cases read on the
-  dashboard's cards and nowhere here.
+- **The indicator was not measured on these headings in a spec.** They
+  draw the app's one `:focus-visible` outline, which 0294's cases read on
+  the dashboard's cards. The browser run below read it as computed on
+  Budgets' heading alone, and as painted nowhere.
 - **No screen reader was run and no device was used.** How the heading and
   the landing after it are read out, one after the other, was not heard.
 
 ## Browser run
 
-To be recorded after journeys 236 to 240.
+[Journey 236](../e2e.md#236-retry-keeps-focus-on-every-page), read on
+2026-12-28 on the tree at `ee31da47`, against the emulators as Alex in
+English at 1024 by 768. The window was reported off screen, so nothing was
+read in view: what was read is the DOM and where focus stood. Every
+refused and held read was a stand-in in the page, and every *Retry* was
+pressed with a real Enter.
+
+On eleven surfaces focus stood where the table above says while the read
+was out, matching `:focus-visible`, and went on to the usual landing once
+the read was released: Budgets, Goals, Recurring, Import history, the
+saved answers, the category manager, Reports' period, its comparison with
+last year, Forecast, the household and the transaction list. Goals and
+Recurring held on the Budgets page's `h1` and Forecast on Reports', each
+inside the page the app mounts it in. The category manager held on its
+panel's header, the panel still open and the page 12px down before and
+after. *Monthly Details*' `h2` carried `tabindex="-1"`. On Budgets'
+heading the computed outline was solid, 2px, `rgb(63, 81, 181)`. On
+Budgets a second failure put focus back on *Retry*, and a real Tab made
+while the read was out reached the tab label *Budgets* and stayed there
+once six budgets were drawn.
+
+The two scrolls after a landing are in *Known gaps*. Not read: any surface
+at 375 wide or on a screen shorter than its page; the dark theme; Japanese
+and Traditional Chinese; the outline as painted; a horizon change on
+Forecast; the household's switcher under a swap; and a retried read that
+is replaced before it answers.

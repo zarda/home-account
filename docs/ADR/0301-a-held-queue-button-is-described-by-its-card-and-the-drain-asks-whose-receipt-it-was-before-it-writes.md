@@ -192,6 +192,11 @@ its id and skipped (0015), so nothing is written twice.
   ${who} while the read was out and the read ${how}*: *marks the entry
   failed* for a read that throws, and *hands the entry back pending, its
   try unspent,* for one that finds nothing.
+- **On the emulators.** `offline-queue-processor.service.smoke.spec.ts`,
+  under *a second account signing in while a receipt is being read*:
+  *writes no row and no photo under the account that signed in on the Auth
+  emulator while the stand-in provider was answering, raises no notice,
+  and leaves the receipt pending for its owner*.
 
 ## What was rejected
 
@@ -251,9 +256,33 @@ its id and skipped (0015), so nothing is written twice.
 - **The description is long on a full card.** With every line drawn and
   the device offline, *Sync Now* names six elements.
 - **The buttons' cases run over a stand-in queue**, whose counts the case
-  sets. No case holds a real queue in one of the nine standings.
+  sets. No case holds a real queue in one of the nine standings. The
+  browser run below read four of them over the page's real queue.
 - **No device was used.**
 
 ## Browser run
 
-To be recorded after journeys 236 to 240.
+[Journey 238](../e2e.md#238-a-held-queue-buttons-reason-and-a-receipt-whose-owner-left),
+read on 2026-12-28 on the tree at `ee31da47`, against the emulators as
+Alex on `/ai` at 1024 by 768. The window was reported off screen, so
+nothing was read in view: what was read is each button's `aria-disabled`,
+the text of every element its `aria-describedby` names, and the queue's
+own database. Every id named existed in every state.
+
+With nothing waiting both buttons were held, still in the tab order, and
+described by *0* and *pending items*. With one receipt queued both could
+be pressed and neither carried a description. Offline, by an event
+dispatched by hand, *Sync Now* was held and described by *1*, *pending
+items* and the page's offline line, and *Clear Queue* could be pressed.
+Back online the drain began by itself over a read held in the page: *Sync
+Now* was held and described by *0*, *pending items* and *1 being read*,
+and the entry read `processing` with `retryCount` 0.
+
+With that read still held the account was signed out through the page's
+own `signOut()`, and the read then answered with one row. The entry read
+`pending` with `retryCount` 0, no notice was raised and nothing was
+written.
+
+Not read: the *not imported* and *closed* lines; a second account signing
+in during the read, which the emulator case has; the owner leaving between
+two rows; and how a screen reader speaks the description.

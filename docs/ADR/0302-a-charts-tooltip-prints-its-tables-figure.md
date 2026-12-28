@@ -112,6 +112,12 @@ formats.
   for the same point, in ${currency}*, for USD and JPY; *leaves the
   savings-rate line to one decimal and a percent sign, as its table cell
   is*.
+- **On the emulators.** `chart-figures.smoke.spec.ts`, one case on the
+  Reports page through the real routes, for an account whose base currency
+  is the yen: *prints in the chart's own tooltip, behind the series' name,
+  the figure the table's cell prints for the same point, on Spending
+  Analysis and on Forecast*. It asks the tooltip of the chart the page
+  drew, made active on a point.
 
 ## What was rejected
 
@@ -139,9 +145,11 @@ formats.
   callback reads `context.parsed.y ?? 0`, as it did before this record,
   where Forecast's now prints no line. Whether its series can hold such a
   point was not read.
-- **The cases call the label callback.** They hand it a point and read the
-  string beside the table's cell. No case opens a tooltip on a drawn
-  chart, so the title line and the box are Chart.js's own and unread.
+- **The unit cases call the label callback.** They hand it a point and
+  read the string beside the table's cell. The emulator case and the
+  browser run below make a point of a drawn chart active and read the
+  tooltip's body lines. The title line and the box are Chart.js's own and
+  unread, and no tooltip was read as painted.
 - **Two currencies were read**, the dollar and the yen, in English. A
   currency with three decimals, and the figure in Japanese and Traditional
   Chinese, were not.
@@ -152,4 +160,21 @@ formats.
 
 ## Browser run
 
-To be recorded after journeys 236 to 240.
+[Journey 239](../e2e.md#239-a-tooltips-figure-and-its-tables), read on
+2026-12-28 on the tree at `ee31da47`, against the emulators as Alex in
+English on `/reports` at 1024 by 768. The window was reported off screen,
+so nothing was read in view. The tooltip was the chart's own, made active
+from the console on the last two points that hold a figure, and its body
+lines were read beside the table's rows.
+
+In dollars, Spending Analysis read *Income: $6,777,218.50* and *Total
+Expenses: $850,456.60* with the same two figures in its cells, and
+Forecast *Projected change: $4,549.01* with the cell the same; *Actuals to
+date* held no figure there, its cell empty and its line empty. With the
+base currency set to the yen and the page loaded again, Spending Analysis
+read *Income: ¥988,755,379* and *Total Expenses: ¥124,130,394*, and
+Forecast *Projected change: ¥736,577*, each as its cell. The seed's
+hostile rows make the large figures.
+
+Not read: the tooltip as painted under a pointer, the rate line, Japanese
+and Traditional Chinese, and a currency `Intl` refuses.
