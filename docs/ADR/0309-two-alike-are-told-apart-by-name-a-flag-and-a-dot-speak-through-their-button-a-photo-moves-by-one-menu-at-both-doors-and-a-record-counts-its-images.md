@@ -197,8 +197,10 @@ dropped, both as 0261 chose for the upload area. `moveImageUp` and
 `namedByImages(files)` (`import-history.model.ts`) names a result by its
 first image and adds `imageCount` when there are two or more. The camera
 capture, `importFromMultipleImages` and `joinImportResults` use it, the
-wizard hands the count to `confirmImport`, and `createPendingImport` stores
-it. `firestore.rules` holds `imageCount` to a whole number of two or more.
+wizard hands the count to `confirmImport`, the capture's or its own upload's
+when that is two or more images and nothing else, and `createPendingImport`
+stores it. A failed scan's record (`ReceiptAttemptService`) is named the
+same way. `firestore.rules` holds `imageCount` to a whole number of two or more.
 Import History's `recordName(item)` words count and name from
 `import.imagesRecordName`: *3 images (first.jpg and others)*, 画像3枚
 （first.jpg ほか）, 3 張圖片（first.jpg 等）, on the `h2` and in the names of
@@ -214,8 +216,11 @@ record is not rewritten to rename it.
 any language after it. The lines up to the fence that closes it are kept as
 written in one `<pre class="markdown-code"><code>`, escaped, so a `## `
 there is no heading in the card's outline and a tag there builds no
-element. A fence nothing closes runs to the end. Both cards wrap the block
-inside their own width.
+element. A fence nothing closes runs to the end. A fence written on a
+bullet's own line, after its `- `, opens one too. A run of backticks with
+another backtick later on its line opens none, as CommonMark has it: a line
+that starts with inline code in triple backticks is prose, and the lines
+after it are not code. Both cards wrap the block inside their own width.
 
 ### A row's sign is joined, and a group of lines is fitted together
 
@@ -226,7 +231,9 @@ inside their own width.
 name the same group are measured whenever one of them is, and each is given
 the ratio of the line that overflows most, so they shrink, and at the floor
 wrap, together. The import summary's and Import History's currency lines
-name `lines`. A bare `appFitText` is fitted alone, as before.
+name `lines`. A bare `appFitText` is fitted alone, as before. When a line
+of a group is destroyed, the lines that stay are measured again, so a group
+whose longest line went grows back.
 
 ### Where it is held
 
@@ -315,20 +322,32 @@ name `lines`. A bare `appFitText` is fitted alone, as before.
   member* for each.
 - **The number moves when the list's order does.** A nameless member who
   leaves renumbers those after them.
+- **A removed member's kept number can meet another's new one.** A removal
+  keeps the number its row had when it was pressed, and the members who
+  stay are numbered again without it. While the purge runs or stands
+  failed, the removed member's *Try again* can so carry the number a
+  remaining nameless member now reads, and where two removals stand failed
+  two *Try again* buttons can read the same name.
 - **An invite whose inviter gave no name** reads as before, and two such
   from households of one name still read alike.
 - **The flag beside an open amount field is still a tab stop** of its own,
   16 by 16.
 - **A pick that refuses some files still shows its alert in the render that
   moves focus to *Add more files*.**
-- **A count announced after the list changes is one sentence.** Two picks
-  of the same size in a row announce the same words, which a screen reader
-  may not repeat.
+- **A count announced after the list changes is one sentence, and it
+  carries the list's total.** Two picks in a row therefore say different
+  words. The words repeat only when a pick follows a remove that brings the
+  total back to the last count said, or where the area takes one file and
+  each pick replaces it; a screen reader may not repeat them then. The
+  count is passed to the announcer as a state (`'replace'`), so a count
+  still waiting gives way to the next.
 - **Records stored before the count read in English** under ja and tc, and
   so does a review handed over by a build before this one and confirmed
   after it.
-- **A non-camera pick of several photos is still named by its first file
-  alone,** with no count.
+- **A batch that mixes photos with another kind of file is named by its
+  first file alone,** with no count. An upload of two or more images and
+  nothing else keeps its count as the camera's does, and so does a failed
+  scan of several photos (`ReceiptAttemptService`).
 - **Inline code is not read.** A `#` between single backticks was never a
   heading, since it does not start its line; `**` between them is still
   bold.

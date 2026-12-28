@@ -263,8 +263,10 @@ currencies in one box read at one size
 
 A record made from two or more images stores `imageCount` beside
 `fileName`, which holds the first image's name (`namedByImages`): the camera
-capture, a hand-off's several images and a joined result write it, and the
-rules hold it to a whole number of two or more. Import History words the
+capture, a hand-off's several images, a joined result, the wizard's upload of
+two or more images and nothing else, and a failed scan of several photos
+write it, and the rules hold it to a whole number of two or more. A batch
+that mixes images with another kind of file keeps no count. Import History words the
 two from `import.imagesRecordName`. A record with no count reads its
 `fileName` as stored.
 

@@ -5224,8 +5224,8 @@ did not describe
   English.** A record made from several images now stores their count, and
   its `h2` words it from `import.imagesRecordName`, *3 images (first.jpg and
   others)*, in the reader's language; one stored earlier reads the name it
-  was stored under, *3 images (first.jpg, ...)*, and a pick of several
-  photos outside the camera is still named by its first file alone
+  was stored under, *3 images (first.jpg, ...)*, and a batch that mixes
+  photos with another kind of file is still named by its first file alone
   ([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **Two Settings panels have no heading of their own.** The Dashboard
   layout's and the Categories panel's bodies follow Security activity's `h2`
@@ -5669,9 +5669,11 @@ did not describe
   its *Move up* and *Move down* beside dragging; and *Add more files* is
   described by a hidden copy of the file-types hint. The camera dialog's
   tiles move by the same menu, *Move image {index}*, one 40px button where
-  two arrows stood. Two picks of one size in a row announce the same
-  sentence, which a screen reader may not repeat, and none of this has been
-  heard
+  two arrows stood. The sentence carries the list's total and is passed as
+  a state, so two picks in a row say different words; they repeat only
+  when a pick follows a remove that brings the total back to the last count
+  said, or where the area takes one file, and a screen reader may not
+  repeat them then. None of this has been heard
   ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md);
   [ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **The same refusal twice is announced once.** A second refusal of a

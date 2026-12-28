@@ -1753,7 +1753,10 @@ the first sign.
 - **Nameless members are numbered on the members list alone, by its
   order.** The overview's chips, the plans' contribution rows and a shared
   row's chip read *A member* for each, the number is stored nowhere, and a
-  nameless member who leaves renumbers those after them. Two invites from
+  nameless member who leaves renumbers those after them. A removal keeps
+  the number its row had when it was pressed, so while its purge runs or
+  stands failed that number can match the one a remaining member now reads,
+  and two failed removals can show two *Try again* buttons of one name. Two invites from
   households of one name whose inviters gave no name still read alike on
   *Accept* and *Decline*
   ([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
