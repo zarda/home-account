@@ -405,7 +405,8 @@ describe('App routes (emulator smoke test)', () => {
    * setup state, then its member view before and after the household's own
    * budget and goal are made, and the switcher's open panel over two
    * memberships, once the walkthrough's account forms its households) and
-   * /about. Every other route is **unswept**: /lock is never visited — see
+   * /about. /lock is swept in app-lock.smoke.spec.ts, where a locked
+   * session reaches it; every other route is **unswept** — see
    * docs/emulator-blind-spots.md.
    */
   async function expectNoAxeViolations(url: string): Promise<void> {
