@@ -415,6 +415,95 @@ describe('TransactionListComponent', () => {
     });
   });
 
+  describe('the scroll anchor of a page fetch while the list scrolls under it (#678)', () => {
+    interface Paging {
+      maybeFetch(): Promise<void>;
+      isNearEdge(edge: 'top' | 'bottom'): boolean;
+      scrollParent: HTMLElement | null;
+    }
+    let scroller: HTMLElement;
+    let above: HTMLElement;
+    let inside: ComponentFixture<TransactionListComponent>;
+    let list: Paging;
+
+    /**
+     * A list of its own inside a box that scrolls, as the shell's `.main-container` holds the page's,
+     * with room to scroll either way. The describe's own list is taken down first: the two would share
+     * one window, and each answer queued for a fetch here could go to the other.
+     */
+    beforeEach(() => {
+      fixture.destroy();
+      scroller = document.createElement('div');
+      scroller.style.cssText = 'height: 300px; overflow-y: auto; position: relative;';
+      above = document.createElement('div');
+      above.style.height = '1000px';
+      const below = document.createElement('div');
+      below.style.height = '4000px';
+      inside = TestBed.createComponent(TransactionListComponent);
+      scroller.append(above, inside.nativeElement, below);
+      document.body.appendChild(scroller);
+      inside.componentRef.setInput('transactions', txns);
+      inside.detectChanges();
+      TestBed.tick();
+      list = inside.componentInstance as unknown as Paging;
+      const first = scroller.querySelector<HTMLElement>('[data-tx-id]')!;
+      scroller.scrollTop += first.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 40;
+    });
+
+    afterEach(() => {
+      inside.destroy();
+      scroller.remove();
+    });
+
+    /**
+     * A page fetch at `edge`, held while `meanwhile` runs, then landed with one row and rendered.
+     * Gives back where the box stood as the fetch began.
+     */
+    async function fetchWhile(edge: 'top' | 'bottom', meanwhile: () => void): Promise<number> {
+      expect(list.scrollParent).withContext('the box the list pages in').toBe(scroller);
+      windowSource.reachedEnd.set(false);
+      windowSource.reachedStart.set(false);
+      spyOn(list, 'isNearEdge').and.callFake(asked => asked === edge);
+      let land!: (added: number) => void;
+      (edge === 'bottom' ? windowSource.fetchNext : windowSource.fetchPrev).and.returnValues(
+        new Promise<number>(resolve => (land = resolve)),
+        Promise.resolve(0)
+      );
+      const began = scroller.scrollTop;
+
+      const fetching = list.maybeFetch();
+      meanwhile();
+      land(1);
+      for (let turn = 0; turn < 10; turn++) await Promise.resolve();
+      TestBed.tick();
+      await fetching;
+      return began;
+    }
+
+    it('leaves the list where a scroll took it while a page was appended: a row being scrolled to is not pulled back', async () => {
+      const began = await fetchWhile('bottom', () => (scroller.scrollTop += 200));
+
+      expect(scroller.scrollTop).withContext('the box, px, 200 on from where the fetch began').toBe(began + 200);
+    });
+
+    it('still moves the list by what a prepended page pushed the rows down', async () => {
+      scroller.style.overflowAnchor = 'none';
+      const began = await fetchWhile('top', () => (above.style.height = '1300px'));
+
+      expect(scroller.scrollTop).withContext('the box, px, 300 on: the rows stand where they stood').toBe(began + 300);
+    });
+
+    it('moves the list by the prepended rows alone when it also scrolled meanwhile', async () => {
+      scroller.style.overflowAnchor = 'none';
+      const began = await fetchWhile('top', () => {
+        above.style.height = '1300px';
+        scroller.scrollTop += 200;
+      });
+
+      expect(scroller.scrollTop).withContext('the box, px: 200 scrolled and 300 pushed').toBe(began + 500);
+    });
+  });
+
   describe('post-destroy render guards', () => {
     interface Internals {
       maybeFetch(): Promise<void>;

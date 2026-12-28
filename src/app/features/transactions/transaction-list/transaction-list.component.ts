@@ -1310,6 +1310,15 @@ export class TransactionListComponent {
    * head-trim (negative) and append/tail-trim (zero) uniformly, with no
    * fixed-row-height assumption. Trims always happen far outside the viewport
    * (see TRIM_THRESHOLD math), so the anchor row itself is never removed.
+   *
+   * The drift is measured in the list's own content, the row's place on
+   * screen plus how far the box is scrolled, at both ends. A page takes time
+   * to arrive and the box can scroll meanwhile, by the reader's wheel or by
+   * the smooth scroll to a row View named (scrollToTarget): measured on
+   * screen alone, that scroll was read as drift and taken back, which pulled
+   * the list away from the row it was on its way to and ended the smooth
+   * scroll where it stood (#678). An appended page moves no row, so it now
+   * writes no scroll position at all.
    */
   private async runAnchored(fetch: () => Promise<number>): Promise<number> {
     const containerTop = this.scrollParent
@@ -1323,7 +1332,7 @@ export class TransactionListComponent {
       const rect = row.getBoundingClientRect();
       if (rect.bottom > containerTop) {
         anchorId = row.dataset['txId'] ?? null;
-        anchorTop = rect.top;
+        anchorTop = rect.top + this.scrollEl.scrollTop;
         break;
       }
     }
@@ -1340,7 +1349,7 @@ export class TransactionListComponent {
             `[data-tx-id="${CSS.escape(stableAnchorId)}"]`
           );
           if (el) {
-            const delta = el.getBoundingClientRect().top - anchorTop;
+            const delta = el.getBoundingClientRect().top + this.scrollEl.scrollTop - anchorTop;
             if (delta !== 0) this.scrollEl.scrollTop += delta;
           }
           resolve();
