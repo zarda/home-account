@@ -750,6 +750,9 @@ and its glyph at 17.74:1.
   the chosen-month expression stands three times in the timeline's
   template; the 1.3 times case allows half a pixel; the chip's tick case
   reads the month by stripping the word *check* from the text.
+  *Narrowed by
+  [0311](0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md):
+  the chosen-month expression stands once, in a `@let`.*
 - **What the emulator lane reads of the four cues, and what it does
   not.** Its cases (`61707616`) read Smart Search's pinned and unpinned
   pins from the two icon fonts and a press swapping them

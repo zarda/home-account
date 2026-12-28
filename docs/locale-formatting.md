@@ -80,13 +80,21 @@ never kept: it is written with its symbol and a fixed figure each time.
 A chart's figures are formatted from inside the Chart.js callbacks. An axis
 tick keeps the short form, the currency's symbol and
 `formatNumber(Number(value))`. A tooltip's money line prints what the chart's
-table prints, through `formatCurrency(value, currency)`, on Forecast and on
-Spending Analysis alike; the savings rate keeps one decimal and a percent
-sign, and Forecast prints no line for a point with no finite value, as its
-table leaves the cell empty. The callbacks read the language when they run,
-not when the options are built, so a chart redrawn after a language switch
+table prints, through `formatCurrency(value, currency)`, on Forecast, on
+Spending Analysis and on Monthly Comparison alike, whose table is *Monthly
+Details*; the savings rate keeps one decimal and a percent sign, and
+Forecast prints no line for a point with no finite value, as its table
+leaves the cell empty. The callbacks read the language when they run, not
+when the options are built, so a chart redrawn after a language switch
 follows it
-([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md)).
+([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md);
+[ADR 0311](ADR/0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
+
+A currency's decimal places are its own in every one of them: none for the
+yen, two for the dollar, three for the Kuwaiti dinar and the Bahraini
+dinar. `currency.service.spec.ts` reads *KWD 1,234.568* and *BHD 0.500*
+through `formatCurrency` in en-US, ja-JP and zh-TW, and each chart's spec
+reads a dinar point's tooltip beside its table's cell.
 
 ### A share is a whole percent
 

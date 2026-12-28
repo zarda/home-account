@@ -279,18 +279,33 @@ it either way. The table has the
 chart's name as its caption, a `scope="col"` header per column and a
 `scope="row"` header per point, and a value the series lacks is an empty
 cell, neither a dash nor a zero. It stands in a scroller at most `20rem`
-tall that scrolls both ways, a scroll region named by the caption, which is
-a tab stop only while it overflows (*A region that scrolls takes focus, a
-name and its keys*). Forecast's rows are its points, up to 200, headed by
+tall that scrolls both ways, a scroll region which is a tab stop only while
+it overflows (*A region that scrolls takes focus, a name and its keys*).
+The region has a name of its own, the chart's name and that it is a table
+that scrolls (`common.tableScrollArea`: *Cash-flow Forecast, scrollable
+table*, *…、スクロールできる表*, *…，可捲動的表格*), held in a `hidden`
+element beside the scroller that `aria-labelledby` points at: named by the
+caption as the table is, a screen reader that entered a long table's region
+said the one name twice. The column heads stay at the top of the scroller
+while the rows scroll under them, on the card's own ground and with their
+line; the table's borders are separate ones with no spacing, since a
+collapsed border scrolls away from a cell held in place
+([ADR 0311](ADR/0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)). Forecast's rows are its points, up to 200, headed by
 the axis's own dates, with the actuals to date and the projection in the
 reader's currency ([forecast.md](forecast.md)); Spending Analysis's are its
 days or months, headed *Date* or *Month* (`common.month`), with income,
 total expenses and, where the chart draws it, the savings rate. Each
 rebuilds from the same computed state the chart reads, so a horizon or a
-granularity change reaches both. A point's tooltip prints the money figure
-its table cell prints, both through `CurrencyService.formatCurrency`, so a
-reader of the table and a reader of the chart are given one figure
-([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md)).
+granularity change reaches both, and a change of language while a table is
+open turns its button, its caption, its region's name and its heads and
+keeps its rows. The rows are built only while the table is open: the
+component hands the table one empty list while it is closed. A point's
+tooltip prints the money figure its table cell prints, both through
+`CurrencyService.formatCurrency`, so a reader of the table and a reader of
+the chart are given one figure; Monthly Comparison's bars print *Monthly
+Details*' figure the same way
+([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md);
+[ADR 0311](ADR/0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
 The button's words wrap whole in a narrow
 card at Extra large, and the button grows with them.
 
@@ -301,20 +316,28 @@ Comparison tells its four series apart by fill and by hatch: this year's
 bars are filled and last year's hollow, with a 2px edge; income is plain and
 expenses are hatched, densely over a tint this year and sparsely over
 nothing last year, by `diagonalHatch` in `core/utils/chart-pattern.utils.ts`.
-The legends follow, since Chart.js draws each swatch from its dataset's
-fill and dash.
+A hollow bar is edged on every side, the one on the axis too
+(`borderSkipped: false`). The hatch's tile is drawn in the device's pixels,
+the window's ratio when it is made, and scaled back so that it repeats
+every 6 or 12 CSS pixels at any ratio, and its lines end in square caps, so
+a stripe is whole where it crosses a tile's corner. The legends follow,
+since Chart.js draws each swatch from its dataset's fill and dash
+([ADR 0311](ADR/0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
 
 **Known gaps.** By day Spending Analysis draws no points, so there its two
 lines differ by dash alone. The donut and Monthly Comparison gain no new
 table: their text is the donut's legend rows and the *Monthly Details*
-table they already had. The hatch's tile is drawn in CSS pixels, so on a
-denser screen Chart.js scales it up a little soft rather than drawing it at
-the device's ratio.
+table they already had. The hatch is drawn for the ratio the window had
+when the chart's data was last computed: a window moved to a screen of
+another ratio keeps the old tile, at the right spacing and a little soft,
+until the data is computed again. The table's heads take the elevated
+card's ground, the one ground both tables stand on today.
 
 Held in `chart-data-table.component.spec.ts` (closed at first; a press,
 Enter and Space opening it in en, ja and tc; the caption and scopes; a
-200-row table a named tab stop and a short one not; axe in both states;
-the button's words in a narrow host at 1.3), `forecast.component.spec.ts`
+200-row table a tab stop with its region's own name in en, ja and tc, and a
+short one not; the heads at the top of a scrolled table; axe in both
+states; the button's words in a narrow host at 1.3), `forecast.component.spec.ts`
 and `spending-analysis.component.spec.ts` (each canvas's name, the table's
 rows against the chart's, a horizon or granularity change),
 `monthly-comparison.component.spec.ts` and `spending-chart.component.spec.ts`

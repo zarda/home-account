@@ -2334,7 +2334,11 @@ A width spec pins a face with the runner's metrics instead:
 few pixels of DejaVu Sans), and the same value on `--mat-sys-body-large-font`,
 `--mat-sys-body-small-font` and `--mat-sys-label-large-font`, because
 Material's fields and buttons take their face from those tokens and never
-inherit the host's. A floated outline label is laid out at up to 133% of its
+inherit the host's. A `mat-table`'s header cells read a fourth,
+`--mat-sys-title-small-font`, and its body cells `--mat-sys-body-medium-font`:
+a table case pins both and checks each cell's computed face, as
+`monthly-comparison.component.spec.ts`'s rounded-change case does
+([ADR 0311](ADR/0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)). A floated outline label is laid out at up to 133% of its
 field and drawn at 75%, so a long label makes the field's `scrollWidth`
 exceed its `clientWidth` while nothing visible overflows; measure the label's
 drawn box instead. The phone-width describe in
