@@ -172,6 +172,30 @@ describe('AuthService (emulator smoke test)', () => {
       expect(service.currentUser()!.preferences.language).toBe('en');
     });
 
+    it('answers once that it wrote the account its profile, and to that account alone', async () => {
+      await deleteDoc(userRef());
+
+      const service = await authedService();
+
+      expect(service.takeCreatedProfile('someone-else')).toBeFalse();
+      expect(service.takeCreatedProfile(uid)).toBeTrue();
+      expect(service.takeCreatedProfile(uid)).toBeFalse();
+    });
+
+    it('does not call an account new when its profile was already there', async () => {
+      await setDoc(userRef(), {
+        email: 'seeded@example.com',
+        displayName: 'Seeded Name',
+        createdAt: Timestamp.fromMillis(1_000),
+        lastLoginAt: Timestamp.fromMillis(1_000),
+        preferences: DEFAULT_USER_PREFERENCES
+      });
+
+      const service = await authedService();
+
+      expect(service.takeCreatedProfile(uid)).toBeFalse();
+    });
+
     it('returns the stored profile and bumps lastLoginAt when one exists', async () => {
       await setDoc(userRef(), {
         email: 'seeded@example.com',
