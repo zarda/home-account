@@ -792,7 +792,11 @@ any save, since on an add a second press of Save would write a second row.
 Its notice says what was saved and then what was not brought up to date:
 *Its budgets could not be updated.* (`transactions.budgetsNotUpdated`) or
 *Its spent amount could not be updated.* (`budget.spentNotUpdated`), on
-screen a sentence longer. On an edit, a split that fails after the update
+screen a sentence longer. An edit whose budget step failed and whose split
+then went through says nothing of budgets when the split read them all
+again: the row is an expense and the edit left its category alone. An edit
+that moved the row out of a category still says so, since no split reads
+the old category's budgets. On an edit, a split that fails after the update
 landed says *Couldn't split this purchase* and leaves the form open on the
 saved edit, whatever the reason
 ([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)).

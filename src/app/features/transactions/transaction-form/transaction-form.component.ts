@@ -902,7 +902,12 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
    *
    * *Couldn't save the transaction* is said only of a write that did not
    * land. A write that landed while its budget step failed closes the form
-   * as saved (`madeOr`). On an edit, a split that fails after the update has
+   * as saved (`madeOr`), and the notice says the budgets were not updated.
+   * A split that follows an edit recalculates the stored row's category and
+   * its parts', and only for an expense. So when its budget step is made,
+   * what the edit's own failed step owed is owed no longer, unless the edit
+   * moved the row out of a category, whose budgets no split reads again, or
+   * left it income. On an edit, a split that fails after the update has
    * landed is named as the split, and the form stays open on the saved edit,
    * as it does when the split is refused.
    */
@@ -1029,7 +1034,10 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
         }
         if (splitParts.length) {
           splitting = true;
-          await this.madeOr(this.transactionService.splitTransaction(txId, splitParts), owed, () => []);
+          const afterSplit = { budgets: false };
+          await this.madeOr(this.transactionService.splitTransaction(txId, splitParts), afterSplit, () => []);
+          const splitCovers = formValue.type === 'expense' && formValue.categoryId === this.data.transaction.categoryId;
+          owed.budgets = afterSplit.budgets || (owed.budgets && !splitCovers);
         }
       }
 

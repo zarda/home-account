@@ -1907,6 +1907,44 @@ describe('TransactionFormComponent', () => {
         expectSaidSaved('transactions.saved');
       });
 
+      it('says nothing of budgets when the split that followed recalculated the one category the edit owed', async () => {
+        transactionService.updateTransaction.and.rejectWith(landed('e1'));
+        const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1', categoryId: 'food' }) }).componentInstance;
+        validForm(component);
+        component.splitParts.set(parts);
+
+        await component.onSubmit();
+
+        expect(transactionService.splitTransaction).toHaveBeenCalledOnceWith('e1', parts);
+        expect(notifications.withAction.calls.allArgs().map(([message, action, options]) => [message, action, options?.durationMs]))
+          .withContext('the one notice: what was saved, and no more')
+          .toEqual([[echoTranslation('transactions.saved', { description: 'Lunch' }), 'common.view', NOTIFICATION_DURATION_MS.success]]);
+        expect(dialogRef.close).toHaveBeenCalledOnceWith(true);
+      });
+
+      it('still says the budgets were not updated when the edit moved the row to another category, whose old budgets no split recalculates', async () => {
+        transactionService.updateTransaction.and.rejectWith(landed('e1'));
+        const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1', categoryId: 'travel' }) }).componentInstance;
+        validForm(component);
+        component.splitParts.set(parts);
+
+        await component.onSubmit();
+
+        expectSaidSaved('transactions.saved');
+      });
+
+      it('still says so when the edit made the row income, which a split recalculates no budget for', async () => {
+        transactionService.updateTransaction.and.rejectWith(landed('e1'));
+        const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1', categoryId: 'food' }) }).componentInstance;
+        validForm(component);
+        component.form.patchValue({ type: 'income', categoryId: 'food' });
+        component.splitParts.set(parts);
+
+        await component.onSubmit();
+
+        expectSaidSaved('transactions.saved');
+      });
+
       it('closes on an edit as saved when the split after it landed and only its budget step failed', async () => {
         transactionService.splitTransaction.and.rejectWith(landed('e1'));
         const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1' }) }).componentInstance;
