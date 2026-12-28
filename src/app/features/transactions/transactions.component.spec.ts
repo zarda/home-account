@@ -179,6 +179,8 @@ describe('TransactionsComponent', () => {
     transactionService.lastMutation.set({ ...mutation, seq: ++mutationSeq });
   }
 
+  afterEach(() => clearKeptDeletes('user-1'));
+
   beforeEach(async () => {
     transactionService = {
       transactions: signal<Transaction[]>([]),
@@ -2196,8 +2198,6 @@ describe('TransactionsComponent', () => {
     function counted(total: number, filters: TransactionFilters = {}): void {
       land(started(), total, filters);
     }
-
-    afterEach(() => clearKeptDeletes('user-1'));
 
     beforeEach(() => {
       list = jasmine.createSpyObj('list', ['deleteFailed', 'deleteUndone']);
