@@ -223,11 +223,14 @@ const UNQUOTED_URL = /\burl\([^)'"\n]*\)/iy;
  * (`url(a\(b.png)`) leaves statements() waiting on no paren. A `url(` inside
  * a comment is comment: the comment still ends where it closes, and a `)`
  * past that end is never reached for, so a declaration between the two is
- * read. One pass decides both, so neither can blank the other's end. (Copied
- * from check-opacity.mjs, as every helper down to resolvedSelectors() is:
+ * read. One pass decides both, so neither can blank the other's end.
+ * `blankAddress: false` steps past the address the same way and keeps its
+ * bytes: scanStylesheet() cuts what it reports from that mask, at the offsets
+ * it read in this one, so a finding shows the address the source holds.
+ * (Copied from check-opacity.mjs, as every helper down to resolvedSelectors() is:
  * each gate script stays runnable on its own.)
  */
-export function maskComments(source) {
+export function maskComments(source, { blankAddress = true } = {}) {
   const out = source.split('');
   let i = 0;
   let state = 'code';
@@ -242,7 +245,7 @@ export function maskComments(source) {
         const url = UNQUOTED_URL.exec(source);
         if (url !== null) {
           const close = i + url[0].length - 1;
-          for (let k = i + 4; k < close; k += 1) out[k] = ' ';
+          if (blankAddress) for (let k = i + 4; k < close; k += 1) out[k] = ' ';
           i = close + 1;
           continue;
         }
@@ -735,9 +738,14 @@ function mapSizes(text) {
  * Every font size a stylesheet sets in an absolute unit: a declaration
  * fixedSizeOf() reads one in, an `@apply` of such a utility, or such a
  * token in an `@include`'s map. Each hit carries the rule it is recorded by.
+ * What is read comes from the mask that blanks an unquoted `url(…)`'s
+ * address; what is reported, the statement and the preludes its rule is
+ * keyed from, is cut at the same offsets from the mask that keeps it.
  */
 export function scanStylesheet(source) {
   const masked = maskComments(source);
+  const shown = maskComments(source, { blankAddress: false });
+  const written = (statement) => shown.slice(statement.start, statement.start + statement.text.length).replace(/\s+/g, ' ');
   const lineAt = lineIndex(masked);
   const parent = new Map();
   const prelude = new Map();
@@ -746,7 +754,7 @@ export function scanStylesheet(source) {
   for (const statement of statements(masked)) {
     if (statement.terminator === '{') {
       parent.set(statement.opens, statement.block);
-      prelude.set(statement.opens, statement.text.replace(/\s+/g, ' '));
+      prelude.set(statement.opens, written(statement));
       continue;
     }
     const sizes = [];
@@ -757,7 +765,7 @@ export function scanStylesheet(source) {
     } else {
       const declaration = /^([\w-]+)\s*:([\s\S]*)$/.exec(statement.text);
       if (declaration !== null && fixedSizeOf(declaration[1], declaration[2]) !== null) {
-        sizes.push(statement.text.replace(/\s+/g, ' '));
+        sizes.push(written(statement));
       }
     }
     if (sizes.length === 0) continue;
@@ -1305,6 +1313,39 @@ function selfTest() {
       (hit) => `${hit.line} ${hit.text}`
     ),
     ['2 font-size: 18px']
+  );
+  check(
+    'nor does an upper-case URL(',
+    scanStylesheet('.a { background: URL(//cdn.x.test/a.png); font-size: 17px; }\n.b { font-size: 18px; }').map(
+      (hit) => `${hit.line} ${hit.text}`
+    ),
+    ['1 font-size: 17px', '2 font-size: 18px']
+  );
+  check(
+    "a quoted url's // was never a comment, and a ) in its address ends nothing",
+    scanStylesheet(
+      '.a { background: url("//x.test/a(1).png"); font-size: 17px; }\n.b { font-size: 1rem; } // was font-size: 18px\n.c { font-size: 19px; }'
+    ).map((hit) => `${hit.line} ${hit.text}`),
+    ['1 font-size: 17px', '3 font-size: 19px']
+  );
+  check(
+    "the statement a hit reports and the rule it is recorded by keep an unquoted url()'s address, their comments still blanked",
+    scanStylesheet(
+      '@mixin glyph($src: url(//x.test/g.svg)) { /* was url(//y.test/g.svg) */\n  .a { font: 14px url(//x.test/f.woff) /* url(//z.test) */ ; }\n}'
+    ).map((hit) => `${hit.line} ${hit.rule} | ${hit.text}`),
+    ['2 @mixin glyph($src: url(//x.test/g.svg)) .a | font: 14px url(//x.test/f.woff)']
+  );
+  check(
+    'an address kept for the report is still no declaration and no comment',
+    scanStylesheet('.a { background: url(/img/font-size:18px;x.png); }\n.b { background: url(//x.test/a.png); font-size: 18px; }').map(
+      (hit) => `${hit.line} ${hit.text}`
+    ),
+    ['2 font-size: 18px']
+  );
+  check(
+    'the mask that keeps an address blanks what the other blanks, the address aside',
+    [maskComments('a url(//x/y) /* c */ b // d'), maskComments('a url(//x/y) /* c */ b // d', { blankAddress: false })],
+    ['a url(     )         b     ', 'a url(//x/y)         b     ']
   );
   check(
     'a template hit reports its line',
