@@ -40,7 +40,8 @@ export const NO_CHART_ROWS: readonly ChartTableRow[] = [];
  * the region said the one name twice. The column heads stay at the top of
  * the scroller while the rows scroll under them, on the card's own ground;
  * the table's borders are separate ones with no spacing, since a collapsed
- * border belongs to the table's grid and scrolls away from a sticky cell.
+ * border belongs to the table's grid and scrolls away from a cell held in
+ * place.
  */
 @Component({
   selector: 'app-chart-data-table',

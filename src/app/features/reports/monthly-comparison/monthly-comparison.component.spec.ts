@@ -1315,18 +1315,19 @@ describe("MonthlyComparisonComponent, the sentence for last year's figures in th
   }
 });
 
-/**
- * Monthly Details as the app prints it: the change beside a figure goes
- * through the real number format, to one decimal, and the figures through a
- * currency format. The cases above stand an echo in for `localeNumber`, which
- * prints the change as the division left it, *11.11111111111111%*, in a table
- * that needs 973px in a Mac's face and 1070px on the runner, and says nothing
- * about the app's (#671). Each case here finds what the table needs in its
- * face, starting from the 500px container the table's own least width asks
- * for, and reads the table on either side of that width, so no width is
- * written here that one face meets and a wider one misses.
- */
 describe('MonthlyComparisonComponent, Monthly Details with its change rounded as the app rounds it, in a narrowed host (#671)', () => {
+  /**
+   * The faces Monthly Details is read in as the app prints it: the change
+   * beside a figure goes through the real number format, to one decimal, and
+   * the figures through a currency format. The cases above stand an echo in
+   * for `localeNumber`, which prints the change as the division left it,
+   * *11.11111111111111%*, in a table that needs 973px in a Mac's face and
+   * 1070px on the runner, and says nothing about the app's (#671). Each case
+   * here finds what the table needs in its face, starting from the 500px
+   * container the table's own least width asks for, and reads the table on
+   * either side of that width, so no width is written here that one face
+   * meets and a wider one misses.
+   */
   const FACES = ['Verdana', 'Arial', "'DejaVu Sans'"] as const;
   const HOST_PX = 640;
 
