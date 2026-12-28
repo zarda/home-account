@@ -194,6 +194,20 @@ describe('OfflineQueueService', () => {
       expect(stored.lastError).toBeUndefined();
     });
 
+    it('keeps the count of landed rows it is handed with a mark, and never lets a later mark lower it', async () => {
+      const id = await service.queueImage(imageFile());
+      expect((await service.peekQueuedImage(id))?.landed).toBeUndefined();
+
+      await service.updateImageStatus(id, 'failed', 'boom', 2);
+      expect((await service.peekQueuedImage(id))?.landed).toBe(2);
+
+      await service.updateImageStatus(id, 'failed', 'boom');
+      await service.updateImageStatus(id, 'pending', undefined, 1);
+      const stored = await service.peekQueuedImage(id);
+      expect(stored?.landed).toBe(2);
+      expect(stored?.retryCount).toBe(2);
+    });
+
     it('reports a status update for a record that is gone', async () => {
       const consoleWarnSpy = spyOn(console, 'warn');
       expect(await service.updateImageStatus('missing', 'completed')).toBeFalse();
@@ -351,6 +365,19 @@ describe('OfflineQueueService', () => {
       for (let i = 0; i < 3; i++) await service.updateImageStatus(spent, 'failed', 'e');
 
       expect(await service.syncQueue()).toEqual({ sent: 2, failed: 1, brokeOff: false });
+    });
+
+    it('answers partly for each receipt out of tries that has rows in the ledger, and leaves it out with none', async () => {
+      const bare = await service.queueImage(imageFile('a.jpg'));
+      const half = await service.queueImage(imageFile('b.jpg'));
+      for (let i = 0; i < MAX_RETRY_COUNT; i++) await service.updateImageStatus(bare, 'failed', 'e');
+      for (let i = 0; i < MAX_RETRY_COUNT; i++) await service.updateImageStatus(half, 'failed', 'e', 2);
+
+      const outcome = await service.syncQueue();
+
+      expect(outcome).toEqual({ sent: 0, failed: 2, brokeOff: false, partly: 1 });
+      await service.removeImage(half);
+      expect('partly' in await service.syncQueue()).toBeFalse();
     });
 
     it('hands receipts over only after its last queue write, so no receipt answers before the sync does', async () => {

@@ -1606,6 +1606,7 @@
     "storageInfo": "ストレージ",
     "queueSent": "キューの領収書{{count}}件を読み取っています。",
     "queueOutOfTries": "キューの領収書{{count}}件は{{tries}}回試しても取り込めませんでした。もう一度スキャンしてください。",
+    "queuePartlyOutOfTries": "キューの領収書{{count}}件は一部の取引だけ取り込まれ、{{tries}}回試しても最後まで完了できませんでした。領収書と見比べて、足りない取引を追加してください。",
     "queueCleared": "キューがクリアされました",
     "queueSyncFailed": "キューの同期に失敗しました。",
     "queueClearFailed": "キューのクリアに失敗しました",

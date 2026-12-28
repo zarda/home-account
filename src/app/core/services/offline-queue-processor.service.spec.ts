@@ -409,7 +409,7 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage('img_6');
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      expect(queue.updateImageStatus).toHaveBeenCalledWith('img_6', 'failed', 'Firestore down');
+      expect(queue.updateImageStatus).toHaveBeenCalledWith('img_6', 'failed', 'Firestore down', 1);
       expect(notifications.success).not.toHaveBeenCalled();
       expect(notifications.error).toHaveBeenCalledOnceWith(
         'import.queuedReceiptPartlyImported', { durationMs: NOTIFICATION_DURATION_MS.error },
@@ -1288,7 +1288,7 @@ describe('OfflineQueueProcessorService', () => {
           '1 transaction from a queued receipt was imported, but the receipt couldn\'t be finished. It stays in the queue for another try.',
           TWO_SENTENCES,
         ]]);
-        expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([['img_70', 'failed', 'Firestore down']]);
+        expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([['img_70', 'failed', 'Firestore down', 1]]);
         expect(notifications.success).not.toHaveBeenCalled();
         expect(notifications.info).not.toHaveBeenCalled();
       });
@@ -1326,6 +1326,72 @@ describe('OfflineQueueProcessorService', () => {
           `2 transactions from a queued receipt were imported, but the receipt couldn't be finished after ${MAX_RETRY_COUNT} tries. Check them against the receipt and add what is missing.`,
           TWO_SENTENCES,
         ]]);
+      });
+
+      it('writes the count with the failed mark, so a later try that reads nothing still knows of the rows', async () => {
+        landSome(3, 2);
+
+        dispatchImage('img_75');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([
+          ['img_75', 'failed', 'Firestore down', 2],
+        ]);
+      });
+
+      it('on a last try whose read throws, after an earlier try landed two rows, says to check them and not to scan again', async () => {
+        queue.peekQueuedImage.and.resolveTo(queuedImage({ retryCount: MAX_RETRY_COUNT - 1, landed: 2 }));
+        ai.processReceipt.and.rejectWith(new Error('The reader is down'));
+
+        dispatchImage('img_76');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.allArgs()).toEqual([[
+          `2 transactions from a queued receipt were imported, but the receipt couldn't be finished after ${MAX_RETRY_COUNT} tries. Check them against the receipt and add what is missing.`,
+          TWO_SENTENCES,
+        ]]);
+        expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([
+          ['img_76', 'failed', 'The reader is down', 2],
+        ]);
+      });
+
+      it('on a last try whose read finds nothing, after an earlier try landed two rows, says to check them and not to scan again', async () => {
+        queue.peekQueuedImage.and.resolveTo(queuedImage({ retryCount: MAX_RETRY_COUNT - 1, landed: 2 }));
+        ai.processReceipt.and.resolveTo(processingResult([]));
+
+        dispatchImage('img_77');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.allArgs()).toEqual([[
+          `2 transactions from a queued receipt were imported, but the receipt couldn't be finished after ${MAX_RETRY_COUNT} tries. Check them against the receipt and add what is missing.`,
+          TWO_SENTENCES,
+        ]]);
+        expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([
+          ['img_77', 'failed', 'No transaction could be read from this receipt', 2],
+        ]);
+      });
+
+      it('on a middle try whose read throws, after an earlier try landed a row, still says the row is in', async () => {
+        queue.peekQueuedImage.and.resolveTo(queuedImage({ retryCount: 1, landed: 1 }));
+        ai.processReceipt.and.rejectWith(new Error('The reader is down'));
+
+        dispatchImage('img_78');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^1 transaction from a queued receipt was imported/);
+      });
+
+      it('keeps the larger count when a later try finds fewer of the rows than an earlier one recorded', async () => {
+        queue.peekQueuedImage.and.resolveTo(queuedImage({ landed: 3 }));
+        landSome(2, 1);
+
+        dispatchImage('img_79');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^3 transactions from a queued receipt were imported/);
+        expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([
+          ['img_79', 'failed', 'Firestore down', 3],
+        ]);
       });
 
       it('says the singular on the last try', async () => {
@@ -1528,10 +1594,11 @@ describe('OfflineQueueProcessorService', () => {
         ['the owner signed out', null],
       ] as const;
 
-      function expectHandedBack(): void {
-        expect(queue.updateImageStatus.calls.allArgs())
+      /** `landed` is how many rows the try had seen in the ledger when it handed back, written with the hand-back. */
+      function expectHandedBack(landed = 0): void {
+        expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[])
           .withContext('pending, which spends no try, and never failed or completed')
-          .toEqual([['img_1', 'pending']]);
+          .toEqual([landed > 0 ? ['img_1', 'pending', undefined, landed] : ['img_1', 'pending']]);
         expect(attempts.handle.succeeded).withContext('no record of a read filed under the next account').not.toHaveBeenCalled();
         expect(attempts.handle.failed).not.toHaveBeenCalled();
         expect(notifications.success).not.toHaveBeenCalled();
@@ -1564,7 +1631,7 @@ describe('OfflineQueueProcessorService', () => {
           expect(transactions.hasTransaction)
             .withContext('the next account\'s ledger, asked nothing')
             .toHaveBeenCalledTimes(1);
-          expectHandedBack();
+          expectHandedBack(1);
         });
       }
 
@@ -1613,7 +1680,7 @@ describe('OfflineQueueProcessorService', () => {
         await new Promise((r) => setTimeout(r, 25));
 
         expect(transactions.addTransaction).toHaveBeenCalledTimes(1);
-        expectHandedBack();
+        expectHandedBack(1);
       });
 
       it('raises no notice when the account changes while the completed mark is written', async () => {

@@ -1606,6 +1606,7 @@
     "storageInfo": "儲存空間",
     "queueSent": "正在讀取佇列中的 {{count}} 張收據。",
     "queueOutOfTries": "佇列中的 {{count}} 張收據試了 {{tries}} 次仍無法匯入。請重新掃描。",
+    "queuePartlyOutOfTries": "佇列中的 {{count}} 張收據只匯入了部分交易，試了 {{tries}} 次仍未能完成。請對照收據，補上缺少的交易。",
     "queueCleared": "佇列已清除",
     "queueSyncFailed": "同步佇列失敗。",
     "queueClearFailed": "清除佇列失敗",

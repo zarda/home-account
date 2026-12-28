@@ -146,6 +146,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
     let owner: string | undefined;
     let triesBefore: number | undefined;
     const progress = { landed: 0 };
+    let landedBefore = 0;
     try {
       const queued = await this.queue.peekQueuedImage(id);
       if (!queued) {
@@ -154,6 +155,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
       }
       owner = queued.userId;
       triesBefore = queued.retryCount;
+      landedBefore = queued.landed ?? 0;
       if (queued.userId !== this.authService.userId()) {
         await this.handBack(id);
         return;
@@ -175,7 +177,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
         }
         if (result.transactions.length === 0) {
           attempt.failed('nothing_extracted');
-          await this.markNotImported(id, 'No transaction could be read from this receipt', owner, triesBefore, 0);
+          await this.markNotImported(id, 'No transaction could be read from this receipt', owner, triesBefore, landedBefore);
           return;
         }
 
@@ -186,7 +188,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
           progress,
         );
         if (written === null || queued.userId !== this.authService.userId()) {
-          await this.handBack(id);
+          await this.handBack(id, progress.landed);
           return;
         }
         const { landed, refused, receiptsSkipped, typesFlagged } = written;
@@ -213,10 +215,12 @@ export class OfflineQueueProcessorService implements OnDestroy {
       }
     } catch (error) {
       if (owner !== undefined && owner !== this.authService.userId()) {
-        await this.handBack(id);
+        await this.handBack(id, progress.landed);
         return;
       }
-      await this.markNotImported(id, this.errorMessage(error), owner, triesBefore, progress.landed);
+      await this.markNotImported(
+        id, this.errorMessage(error), owner, triesBefore, Math.max(progress.landed, landedBefore),
+      );
     }
   }
 
@@ -227,10 +231,15 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * charge a try on no failure of the receipt's, and letting the throw out
    * would leave a rejection nobody handles, since the drain is not awaited.
    * The entry then stands as `processing` until the next launch sweeps it back.
+   *
+   * `landed` is how many of the receipt's rows this try saw in the ledger
+   * before the owner left; above zero it is written to the entry with the
+   * hand-back, so a later try whose read fails still knows of them.
    */
-  private async handBack(id: string): Promise<void> {
+  private async handBack(id: string, landed = 0): Promise<void> {
     try {
-      await this.queue.updateImageStatus(id, 'pending');
+      if (landed > 0) await this.queue.updateImageStatus(id, 'pending', undefined, landed);
+      else await this.queue.updateImageStatus(id, 'pending');
     } catch (error) {
       console.error('[OfflineQueueProcessor] The entry was not handed back', id, error);
     }
@@ -245,7 +254,13 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * and nothing is said.
    *
    * `landed` is how many of the receipt's rows are in the ledger as this try
-   * ends, the ones an earlier try wrote among them. Above zero the notice says
+   * ends, the ones an earlier try wrote among them: the larger of what this
+   * try counted and the `landed` count the entry held when it was peeked. A
+   * try counts only once it reaches the ledger, so one whose read threw or
+   * found nothing counts none itself and stands on the stored count; without
+   * it the last try of a receipt whose first try landed rows would say *Scan
+   * it again*. Above zero the count is written to the entry with the mark,
+   * and the notice says
    * so, in `import.queuedReceiptPartlyImported`: part of the receipt is in,
    * and *couldn't be imported* alone would send its reader to enter rows that
    * are already there. On the last try it says to check the rows against the
@@ -263,7 +278,9 @@ export class OfflineQueueProcessorService implements OnDestroy {
   ): Promise<void> {
     let recorded: boolean;
     try {
-      recorded = await this.queue.updateImageStatus(id, 'failed', reason);
+      recorded = landed > 0
+        ? await this.queue.updateImageStatus(id, 'failed', reason, landed)
+        : await this.queue.updateImageStatus(id, 'failed', reason);
     } catch (error) {
       console.error('[OfflineQueueProcessor] The failed mark was not written', id, error);
       return;

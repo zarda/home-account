@@ -12,6 +12,8 @@ export interface QueueSyncOutcome {
   sent: number;
   failed: number;
   brokeOff: boolean;
+  /** Of `failed`, how many have rows in the ledger already. Absent reads as none. */
+  partly?: number;
 }
 
 /**
@@ -35,10 +37,14 @@ export class QueueSyncNoticeService {
   private translation = inject(TranslationService);
 
   /**
-   * One notice for what *Sync Now* did, in up to three sentences: how many
-   * receipts went to the reader, how many were already out of tries, and that
-   * the sync broke off. It is an error unless the first stands alone. A sync
-   * with none of the three raises nothing. A notice of more than one sentence
+   * One notice for what *Sync Now* did, in up to four parts: how many
+   * receipts went to the reader, how many were already out of tries with
+   * nothing imported, how many were out of tries with some of their rows in
+   * the ledger, and that the sync broke off. The two out-of-tries parts are
+   * told apart because the first ends *Scan them again* and a new scan of the
+   * second would write its landed rows twice; that one says to check the
+   * rows against the receipt and add what is missing. It is an error unless
+   * the first part stands alone. A sync with none of the four raises nothing. A notice of more than one sentence
    * stays up `NOTICE_MS_PER_EXTRA_SENTENCE` longer for each past the first.
    */
   afterSyncNow(outcome: QueueSyncOutcome, tries: number): void {
@@ -46,9 +52,10 @@ export class QueueSyncNoticeService {
   }
 
   /**
-   * One notice for a sync a returning connection started, in up to two
-   * sentences: how many receipts were already out of tries, and that the sync
-   * broke off. How many went to the reader is left unsaid: nobody asked for
+   * One notice for a sync a returning connection started, in up to three
+   * parts: how many receipts were already out of tries with nothing imported,
+   * how many with some of their rows in the ledger, and that the sync broke
+   * off. How many went to the reader is left unsaid: nobody asked for
    * the sync, and each of those receipts speaks when it is read. A sync that
    * only sent receipts, or did nothing, raises nothing.
    */
@@ -56,13 +63,15 @@ export class QueueSyncNoticeService {
     this.raise(outcome, tries, false);
   }
 
-  private raise({ sent, failed, brokeOff }: QueueSyncOutcome, tries: number, sayReading: boolean): void {
+  private raise({ sent, failed, brokeOff, partly = 0 }: QueueSyncOutcome, tries: number, sayReading: boolean): void {
     const t = (key: string, params?: Record<string, string | number>): string =>
       this.translation.t(key, params);
     const reading = sayReading && sent > 0 ? t('aiPage.queueSent', { count: sent }) : '';
-    const spent = failed > 0 ? t('aiPage.queueOutOfTries', { count: failed, tries }) : '';
+    const half = Math.min(Math.max(partly, 0), failed);
+    const spent = failed > half ? t('aiPage.queueOutOfTries', { count: failed - half, tries }) : '';
+    const halfSpent = half > 0 ? t('aiPage.queuePartlyOutOfTries', { count: half, tries }) : '';
     const broken = brokeOff ? t('aiPage.queueSyncFailed') : '';
-    const message = joinSentences(t, joinSentences(t, reading, spent), broken);
+    const message = joinSentences(t, joinSentences(t, joinSentences(t, reading, spent), halfSpent), broken);
     if (!message) return;
 
     const tone = failed > 0 || brokeOff ? 'error' : 'info';

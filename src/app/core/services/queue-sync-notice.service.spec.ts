@@ -70,6 +70,26 @@ describe('QueueSyncNoticeService', () => {
       expect(notifications.info).not.toHaveBeenCalled();
     });
 
+    it('says a receipt out of tries with rows in the ledger to be checked, and never to scan it again', () => {
+      notice.afterSyncNow({ sent: 0, failed: 1, brokeOff: false, partly: 1 }, TRIES);
+
+      expect(notifications.error.calls.allArgs()).toEqual([[
+        '1 queued receipt was partly imported and couldn\'t be finished after 3 tries. Check its transactions against the receipt and add what is missing.',
+        plus('error', 1),
+      ]]);
+    });
+
+    it('says the two kinds of receipt out of tries apart, each with its own count', () => {
+      notice.afterSyncNow({ sent: 1, failed: 3, brokeOff: true, partly: 2 }, TRIES);
+
+      expect(notifications.error.calls.allArgs()).toEqual([[
+        'Reading 1 queued receipt. 1 queued receipt couldn\'t be imported after 3 tries. Scan it again. '
+        + '2 queued receipts were partly imported and couldn\'t be finished after 3 tries. Check their transactions against the receipts and add what is missing. '
+        + 'Failed to sync queue.',
+        plus('error', 5),
+      ]]);
+    });
+
     it('says a sync that broke off alone, at the usual length', () => {
       notice.afterSyncNow({ sent: 0, failed: 0, brokeOff: true }, TRIES);
 
@@ -115,6 +135,28 @@ describe('QueueSyncNoticeService', () => {
         plus('error', 2),
       ]]);
     });
+
+    it('says a receipt out of tries with rows in the ledger to be checked', () => {
+      notice.afterReconnect({ sent: 2, failed: 1, brokeOff: false, partly: 1 }, TRIES);
+
+      expect(notifications.error.calls.allArgs()).toEqual([[
+        '1 queued receipt was partly imported and couldn\'t be finished after 3 tries. Check its transactions against the receipt and add what is missing.',
+        plus('error', 1),
+      ]]);
+    });
+
+    for (const [locale, words] of [
+      ['ja', 'キューの領収書1件は一部の取引だけ取り込まれ、3回試しても最後まで完了できませんでした。領収書と見比べて、足りない取引を追加してください。'],
+      ['tc', '佇列中的 1 張收據只匯入了部分交易，試了 3 次仍未能完成。請對照收據，補上缺少的交易。'],
+    ] as const) {
+      it(`says it in ${locale}`, () => {
+        speak(locale);
+
+        notice.afterReconnect({ sent: 0, failed: 1, brokeOff: false, partly: 1 }, TRIES);
+
+        expect(notifications.error.calls.allArgs()).toEqual([[words, plus('error', 1)]]);
+      });
+    }
 
     for (const [locale, words] of [
       ['ja', 'キューの領収書1件は3回試しても取り込めませんでした。もう一度スキャンしてください。キューの同期に失敗しました。'],
