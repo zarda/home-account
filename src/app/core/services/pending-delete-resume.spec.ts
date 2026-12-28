@@ -592,7 +592,31 @@ describe('PendingDeleteResume', () => {
 
       (withAction.calls.mostRecent().returnValue as FakeNotice).press();
       await settle();
-      expect(kept()).withContext('taken back').toEqual([]);
+      expect(readKeptDeletes(UID)).withContext('Undo over a row the finish deleted: its budget still owed, the record marked').toEqual([
+        { id: groceries.id, slots: [0], type: 'expense', categoryId: 'drinks', landed: true }
+      ]);
+      expect(announce).withContext('announced as restored, the row gone').not.toHaveBeenCalled();
+    });
+
+    it('tells its page of the delete it makes, so an Undo pressed over the row it deleted says it came too late and restores nothing (#621)', async () => {
+      keepDelete(UID, groceries);
+      getDocument.and.resolveTo(groceries);
+      const ended: string[] = [];
+      deleteTransaction.and.callFake(async () => {
+        void pendingDeletes.defer(groceries).then(outcome => ended.push(outcome));
+      });
+
+      await resume.finishKeptDeletes(UID);
+      expect(pendingDeletes.holds(groceries.id)).withContext('its Undo still up').toBeTrue();
+
+      (withAction.calls.mostRecent().returnValue as FakeNotice).press();
+      await settle();
+
+      expect(ended).withContext('how the page\'s delete ended').toEqual(['deleted']);
+      expect(announce).withContext('announced as restored').not.toHaveBeenCalled();
+      expect(notificationError).toHaveBeenCalledTimes(1);
+      expect(deleteTransaction).withContext('the finish\'s delete, and no second').toHaveBeenCalledTimes(1);
+      expect(kept()).toEqual([]);
     });
 
     it('leaves unmarked the record of a row its page confirmed again while the slots of the row found gone were swept', async () => {

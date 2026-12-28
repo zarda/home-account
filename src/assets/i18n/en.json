@@ -316,6 +316,7 @@
     "deletedWithUndoUntilLeft": "Deleted {{description}}. {{action}} stays available while this page is open and on screen.",
     "deleteFailed": "Couldn't delete {{description}}",
     "restored": "Restored {{description}}",
+    "undoTooLate": "Couldn't restore {{description}}: it was already deleted",
     "deleteSplitPartMessage": "Delete this part of \"{{description}}\"? Its other parts stay.",
     "deleteUntitledSplitPartMessage": "Delete this untitled part of a split purchase? Its other parts stay.",
     "share": {

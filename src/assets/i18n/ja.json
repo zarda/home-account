@@ -307,6 +307,7 @@
     "deletedWithUndoUntilLeft": "{{description}}を削除しました。このページを開いて画面に表示している間は「{{action}}」で削除を取り消せます。",
     "deleteFailed": "{{description}}を削除できませんでした。",
     "restored": "{{description}}を元に戻しました。",
+    "undoTooLate": "{{description}}を元に戻せませんでした。すでに削除されています。",
     "deleteSplitPartMessage": "「{{description}}」のこの部分を削除しますか？他の部分はそのまま残ります。",
     "deleteUntitledSplitPartMessage": "分割した買い物のこの名前のない部分を削除しますか？他の部分はそのまま残ります。",
     "share": {

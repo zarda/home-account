@@ -1434,6 +1434,125 @@ describe('PendingDeleteService', () => {
       await other;
     });
   });
+
+  describe('a row whose kept delete the resume makes real under its Undo (#621)', () => {
+    const kept = () => readKeptDeletes('user-1');
+    const restored = t('transactions.restored', { description: '「Coffee」' });
+    const tooLate = t('transactions.undoTooLate', { description: '「Coffee」' });
+    let land: () => void;
+    let fail: (error: Error) => void;
+    let made: Promise<void>;
+
+    beforeEach(() => {
+      made = new Promise<void>((resolve, reject) => {
+        land = resolve;
+        fail = reject;
+      });
+    });
+
+    it('does not say the row was restored when Undo is pressed after that delete landed: it ends as deleted, and an error notice says the Undo came too late', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      land();
+      await settle();
+
+      notices[0].press();
+
+      await expectAsync(outcome).toBeResolvedTo('deleted');
+      await settle();
+      expect(announce).withContext('announced as restored, the row gone').not.toHaveBeenCalledWith(restored, 'polite');
+      expect(notificationError).toHaveBeenCalledOnceWith(tooLate);
+      expect(deleteTransaction).withContext('a delete of the page\'s own').not.toHaveBeenCalled();
+      expect(kept()).withContext('the record, the delete made').toEqual([]);
+      expect(locks.held()).toEqual([]);
+    });
+
+    it('waits for a delete still running when Undo is pressed, and says which way it went', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome, landed } = deferred(coffee);
+
+      notices[0].press();
+      await settle();
+
+      expect(notices[0].dismissCalls).withContext('the Undo notice, taken down at the press').toBe(1);
+      expect(landed()).withContext('settled before the resume\'s delete has').toBeNull();
+      expect(announce).not.toHaveBeenCalledWith(restored, 'polite');
+      expect(service.holds('txn-coffee')).withContext('still this page\'s to settle').toBeTrue();
+
+      land();
+      await expectAsync(outcome).toBeResolvedTo('deleted');
+      await settle();
+      expect(notificationError).toHaveBeenCalledOnceWith(tooLate);
+    });
+
+    it('restores the row, and says so, when the resume\'s delete failed: the row still stands', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      notices[0].press();
+      fail(new Error('permission-denied'));
+
+      await expectAsync(outcome).toBeResolvedTo('undone');
+      expect(announce).toHaveBeenCalledOnceWith(restored, 'polite');
+      expect(notificationError).not.toHaveBeenCalled();
+      expect(kept()).toEqual([]);
+    });
+
+    it('keeps the record marked landed when the resume\'s delete landed and left its budget owed', async () => {
+      spyOn(console, 'warn');
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      fail(new DeleteLandedError('txn-coffee', { cause: new Error('unavailable') }));
+      await settle();
+
+      notices[0].press();
+
+      await expectAsync(outcome).toBeResolvedTo('deleted');
+      expect(kept().map(record => [record.id, record.landed])).withContext('for the next start to recalculate').toEqual([['txn-coffee', true]]);
+      expect(announce).not.toHaveBeenCalledWith(restored, 'polite');
+    });
+
+    it('holds the too-late notice back while a later row\'s Undo is up, which it would take down', async () => {
+      service.finishingKept('txn-coffee', made);
+      const first = deferred(coffee);
+      notices[0].press();
+      deferred(rent);
+      land();
+      await expectAsync(first.outcome).toBeResolvedTo('deleted');
+      await settle();
+
+      expect(notificationError).withContext('over the next row\'s Undo').not.toHaveBeenCalled();
+
+      notices[1].press();
+      await settle();
+      expect(notificationError).toHaveBeenCalledOnceWith(tooLate);
+    });
+
+    it('restores as ever a row confirmed after the resume\'s delete failed, and one the resume never touched', async () => {
+      service.finishingKept('txn-coffee', made);
+      fail(new Error('unavailable'));
+      await settle();
+      const again = deferred(coffee);
+      notices[0].press();
+      await expectAsync(again.outcome).toBeResolvedTo('undone');
+
+      const other = deferred(rent);
+      notices[1].press();
+      await expectAsync(other.outcome).toBeResolvedTo('undone');
+      expect(notificationError).not.toHaveBeenCalled();
+    });
+
+    it('forgets a delete the resume made with no Undo of this page over it, so a row of that id restored and confirmed later is taken back as any', async () => {
+      service.finishingKept('txn-coffee', made);
+      land();
+      await settle();
+
+      const { outcome } = deferred(coffee);
+      notices[0].press();
+
+      await expectAsync(outcome).toBeResolvedTo('undone');
+      expect(announce).toHaveBeenCalledOnceWith(restored, 'polite');
+    });
+  });
 });
 
 describe("PendingDeleteService, under the real notices: a saved transaction's notice in the Undo's place", () => {
