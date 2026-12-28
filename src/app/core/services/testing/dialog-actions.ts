@@ -292,6 +292,65 @@ export function inPhoneWindow(root: Element, visit: (copy: PhoneWindowCopy) => v
 }
 
 /**
+ * What keeps a button of the row under `container` from holding its words,
+ * one line a finding, empty when every button does: its words drawn on one
+ * line, inside the button's box across, the button inside the row's. The
+ * words are read by a range over the button's label, so what an unbroken run
+ * carries past the label's own box is counted. Reads whichever window
+ * `container` stands in.
+ */
+function buttonWordsUnheld(container: Element, name: string): string[] {
+  const row = actionRow(container);
+  const edge = row.getBoundingClientRect();
+  const buttons = Array.from(row.querySelectorAll<HTMLElement>('button.mat-mdc-button-base, a.mat-mdc-button-base'));
+  const found: string[] = buttons.length > 0 ? [] : [`${name}: the row has no button`];
+  for (const button of buttons) {
+    const label = button.querySelector<HTMLElement>('.mdc-button__label');
+    const at = `${name}: ${(button.textContent ?? '').trim()}`;
+    if (!label || (label.textContent ?? '').trim() === '') {
+      found.push(`${at}: no words`);
+      continue;
+    }
+    const box = button.getBoundingClientRect();
+    const range = label.ownerDocument.createRange();
+    range.selectNodeContents(label);
+    const words = range.getBoundingClientRect();
+    const lines = new Set(Array.from(range.getClientRects(), rect => Math.round(rect.bottom))).size;
+    if (lines !== 1) found.push(`${at}: its words take ${lines} lines`);
+    if (words.left < box.left - ROUND || words.right > box.right + ROUND) found.push(`${at}: its words run out of the button`);
+    if (box.left < edge.left - ROUND || box.right > edge.right + ROUND) found.push(`${at}: the button runs out of the row`);
+  }
+  return found;
+}
+
+/**
+ * What keeps a dialog's actions from holding their words at either of the
+ * row's shapes, empty when they are held, for a width case run in a
+ * catalog's own words (#673): above 480px, as Karma's window lays the row
+ * out, every button on one line of the row with its words whole on one line;
+ * and in a 320px window through the cascade (`inPhoneWindow`), the row
+ * stacked when it holds two buttons or more and each button's words whole on
+ * one line there too. No face is pinned: a CJK catalog is drawn in the
+ * runner's own CJK face, which is what it is read in.
+ */
+export function actionWordsUnheld(container: Element, name: string): string[] {
+  const wide = actionRowLook(container);
+  const wrapped = wide.buttons.some(button => wide.buttons.some(other => button.top >= other.top + other.height - ROUND));
+  const found = wrapped ? [`${name}, above 480px: a button stands under another`] : [];
+  found.push(...buttonWordsUnheld(container, `${name}, above 480px`));
+  inPhoneWindow(container, ({ container: copy, look }) => {
+    if (look.buttons.length > 1 && !(look.stacks && look.flexDirection === 'column')) found.push(`${name}, in a 320px window: the row is not stacked`);
+    found.push(...buttonWordsUnheld(copy, `${name}, in a 320px window`));
+  });
+  return found;
+}
+
+/** Expects `actionWordsUnheld` to find nothing. */
+export function expectActionWordsHeld(container: Element, name: string): void {
+  expect(actionWordsUnheld(container, name)).withContext(`${name}: what keeps the actions from holding their words`).toEqual([]);
+}
+
+/**
  * The look `inPhoneWindow` reads, for a case that needs nothing else of the
  * copy. The frame has left the page by the time this returns, so the look's
  * `row` is in no document.

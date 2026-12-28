@@ -47,6 +47,7 @@ import {
   readDialogActions,
   stackedLook,
   expectEdgeFirmInHighContrast,
+  expectActionWordsHeld,
 } from '../../../core/services/testing';
 
 function attemptStub() {
@@ -1301,6 +1302,22 @@ describe('CameraCaptureComponent processing overlay', () => {
       camera.capturedImages.set([{ id: 'i0', file: new File(['x'], 'r.jpg', { type: 'image/jpeg' }), previewUrl: onePixelGif }])
     );
   });
+
+  for (const locale of ['ja', 'tc'] as const) {
+    it(`holds its stroked Cancel, alone, and its stroked ways out beside the filled Process to their words in ${locale}, in the runner's own CJK face: on one line of the row above 480px, and in a 320px window`, async () => {
+      (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(catalogTranslator(locale));
+      await readDialogActions(CameraCaptureComponent, {}, container => {
+        expect(actionRowLook(container).buttons.map(button => button.text)).toEqual([catalogTranslator(locale, { strict: true })('common.cancel')]);
+        expectActionWordsHeld(container, `the camera, no image, ${locale}`);
+      });
+      await readDialogActions(CameraCaptureComponent, {}, container => {
+        expect(actionRowLook(container).buttons.length).withContext('an image taken').toBeGreaterThan(1);
+        expectActionWordsHeld(container, `the camera, an image taken, ${locale}`);
+      }, camera =>
+        camera.capturedImages.set([{ id: 'i0', file: new File(['x'], 'r.jpg', { type: 'image/jpeg' }), previewUrl: onePixelGif }])
+      );
+    });
+  }
 
   it('holds its way out stroked: Cancel alone with no image, Retake beside the filled Process with one', async () => {
     await readDialogActions(CameraCaptureComponent, {}, container => {

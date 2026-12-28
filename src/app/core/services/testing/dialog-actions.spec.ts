@@ -18,6 +18,8 @@ import {
   readDialogActions,
   stackedLook,
   cascadedStackLook,
+  expectActionWordsHeld,
+  actionWordsUnheld,
 } from './dialog-actions';
 import { closeEveryDialog } from './menu-dialog';
 import { afterTwoFrames } from './frames';
@@ -182,6 +184,20 @@ describe('dialog-actions', () => {
       const wide = cascadedStackLook(pair, 600);
       expect(wide.stacks).withContext('a 600px window, past the phone query').toBeFalse();
       expect(wide.flexDirection).toBe('row');
+    });
+
+    it('finds a pair holding its words at both shapes, and names a button whose words run to a second line in each', async () => {
+      const pair = await open(PairDialog);
+      expectActionWordsHeld(pair, 'a pair');
+
+      const save = pair.querySelectorAll<HTMLElement>('mat-dialog-actions .mat-mdc-button-base')[1];
+      Object.assign(save.style, { width: '60px', whiteSpace: 'normal' });
+      (save.querySelector('.mdc-button__label') as HTMLElement).textContent = 'Save every row';
+
+      expect(actionWordsUnheld(pair, 'a pair')).toEqual([
+        'a pair, above 480px: Save every row: its words take 3 lines',
+        'a pair, in a 320px window: Save every row: its words take 3 lines',
+      ]);
     });
 
     it("loses the stack to a component's own row rule of more weight, which the inline reading cannot show", async () => {
