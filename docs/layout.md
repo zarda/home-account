@@ -464,7 +464,7 @@ can stand in a row under 420px includes the shared rule, `narrow`, from
 
 Inside the query, in this order of giving up width:
 
-1. each segment pads 8px a side (`narrow($padding: 8px)`) and 6px top and
+1. each segment pads 8px a side (`toggle-row.narrow`) and 6px top and
    bottom, sizes by its words (`flex: 1 1 auto`) and keeps a 40px floor; its
    button is at least Material's toggle height (`--mat-button-toggle-height`,
    40px at the app's density) and grows with wrapped words;

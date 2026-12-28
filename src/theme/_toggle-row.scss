@@ -1,4 +1,4 @@
-@mixin narrow($padding: 8px) {
+@mixin narrow {
   mat-button-toggle {
     flex: 1 1 auto;
     min-width: 40px;
@@ -14,7 +14,7 @@
 
   ::ng-deep .mat-button-toggle-label-content {
     padding-block: 6px;
-    padding-inline: $padding;
+    padding-inline: 8px;
     line-height: 1.2;
     white-space: normal;
     overflow-wrap: anywhere;
