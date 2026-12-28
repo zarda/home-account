@@ -151,8 +151,9 @@ export class MonthlyComparisonComponent {
   });
 
   /**
-   * The base currency's symbol for the chart's axis ticks and tooltips, or
-   * its code where the currency has none.
+   * The base currency's symbol for the chart's axis ticks, or its code where
+   * the currency has none. The axis keeps this short form; a tooltip prints
+   * the figure whole, as Monthly Details does.
    */
   private getCurrencySymbol(): string {
     const info = this.currencyService.getCurrencyInfo(this._currency());
@@ -170,6 +171,7 @@ export class MonthlyComparisonComponent {
   /** Chart options as computed signal to prevent re-renders */
   chartOptions = computed((): ChartConfiguration<'bar'>['options'] => {
     const symbol = this.getCurrencySymbol();
+    const currency = this._currency();
     const axis = this.chartTheme.axis();
     const palette = this.chartTheme.palette();
     return {
@@ -186,9 +188,15 @@ export class MonthlyComparisonComponent {
           titleFont: { family: palette.fontFamily },
           bodyFont: { family: palette.fontFamily },
           callbacks: {
+            /**
+             * A bar reads as its month's cell in Monthly Details does,
+             * through `CurrencyService.formatCurrency`, so the two never
+             * disagree on the grouping or a currency's decimal places: the
+             * yen has none, the Kuwaiti dinar three.
+             */
             label: (context) => {
               const value = context.parsed.y ?? 0;
-              return `${context.dataset.label}: ${symbol}${this.localeFormat.formatNumber(value, '1.2-2')}`;
+              return `${context.dataset.label}: ${this.currencyService.formatCurrency(value, currency)}`;
             },
           },
         },

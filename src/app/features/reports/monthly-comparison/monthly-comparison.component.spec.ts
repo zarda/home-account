@@ -385,12 +385,36 @@ describe('MonthlyComparisonComponent', () => {
       fixture.detectChanges();
     });
 
-    it('formats a tooltip figure through the locale formatter, to two places', () => {
+    it("prints a tooltip figure as Monthly Details prints its cell, through the currency service", () => {
       const label = component.chartOptions()!.plugins!.tooltip!.callbacks!.label as LabelCallback;
 
-      expect(label({ dataset: { label: 'Income' }, parsed: { y: 5000 } })).toBe('Income: $N(5000|1.2-2)');
-      expect(localeFormat.formatNumber).toHaveBeenCalledOnceWith(5000, '1.2-2');
+      expect(label({ dataset: { label: 'Income' }, parsed: { y: 5000 } })).toBe('Income: USD 5000.00');
+      expect(localeFormat.formatNumber).not.toHaveBeenCalled();
     });
+
+    for (const [currency, income, expense] of [
+      ['USD', '$4,584.01', '$120.50'],
+      ['JPY', '¥4,584', '¥121'],
+      ['KWD', 'KWD\u00a04,584.010', 'KWD\u00a0120.500'],
+    ] as const) {
+      it(`prints a month's bars in ${currency} with that currency's own decimals`, () => {
+        spyOn(TestBed.inject(CurrencyService), 'formatCurrency').and.callFake((amount: number, code: string) =>
+          new Intl.NumberFormat('en-US', { style: 'currency', currency: code }).format(amount)
+        );
+        component.transactions = [
+          { ...mockTransactions[0], type: 'income', amount: 4584.01, amountInBaseCurrency: 4584.01, date: Timestamp.fromDate(new Date(2024, 4, 3)) },
+          { ...mockTransactions[0], type: 'expense', amount: 120.5, amountInBaseCurrency: 120.5, date: Timestamp.fromDate(new Date(2024, 4, 3)) },
+        ];
+        component.currency = currency;
+        fixture.detectChanges();
+        const label = component.chartOptions()!.plugins!.tooltip!.callbacks!.label as LabelCallback;
+        const [incomeSet, expenseSet] = component.chartData().datasets;
+        const at = (incomeSet.data as number[]).findIndex(value => value > 0);
+
+        expect([incomeSet, expenseSet].map(dataset => label({ dataset, parsed: { y: dataset.data[at] } })))
+          .toEqual([`${incomeSet.label}: ${income}`, `${expenseSet.label}: ${expense}`]);
+      });
+    }
 
     it('formats a tick through the locale formatter', () => {
       const y = (component.chartOptions()!.scales as Record<string, { ticks?: { callback?: unknown } }>)['y'];
