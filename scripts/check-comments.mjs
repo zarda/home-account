@@ -28,8 +28,9 @@
  * walk, so a gitignored file (the production environment the deploy hashes) is never read or
  * written. populationOf() keeps `src/**` (scripts, templates, stylesheets), `functions/src/**`,
  * `scripts/**`, the `.mjs` and `.js` tool scripts under `docs/` and nothing else there, the scripts
- * at the root (the configs), `public/share-target-sw.js`, the shell scripts and the Swift sources
- * but Capacitor's generated package. Data and configuration formats, generated files and the
+ * at the root (the configs), `public/share-target-sw.js`, the introduction's template, stylesheet
+ * and script under `landing/`, the shell scripts and the Swift sources but Capacitor's generated
+ * package. Data and configuration formats, generated files and the
  * security rules stay out, each for the reason the reference doc gives.
  *
  * How each is read, never by a pattern over raw text: TypeScript's own parse for `.ts`, `.js`, `.mjs`
@@ -148,8 +149,8 @@ const DOCS_TOOL_EXTENSIONS = new Set(['.mjs', '.js']);
  * The reader a repository path is read with, 'ts', 'html', 'scss', 'swift' or 'shell', or null when
  * the rule does not reach it. In: `src/**` (scripts, templates, stylesheets), `functions/src/**`,
  * `scripts/**`, the `.mjs` and `.js` tool scripts under `docs/` and nothing else there, the scripts
- * at the root, `public/share-target-sw.js`, every shell script and every Swift source but the
- * generated package.
+ * at the root, `public/share-target-sw.js`, the template, stylesheet and script under `landing/`,
+ * every shell script and every Swift source but the generated package.
  */
 export function populationOf(path) {
   const extension = extname(path);
@@ -161,6 +162,12 @@ export function populationOf(path) {
     if (script) return 'ts';
     if (extension === '.html') return 'html';
     if (extension === '.scss') return 'scss';
+    return null;
+  }
+  if (path.startsWith('landing/')) {
+    if (script) return 'ts';
+    if (extension === '.html') return 'html';
+    if (extension === '.css') return 'scss';
     return null;
   }
   if (path.startsWith('functions/src/') || path.startsWith('scripts/')) return script ? 'ts' : null;
@@ -2368,6 +2375,11 @@ function selfTest() {
     cases.push({ name, ok: JSON.stringify(actual) === JSON.stringify(expected), actual, expected });
   }
 
+  check(
+    'reads the introduction\'s template, stylesheet and script, and not its copy or pictures',
+    ['landing/template.html', 'landing/landing.css', 'landing/analytics.js', 'landing/copy/en.json', 'landing/img/en/a.webp', 'landing/robots.txt', 'landing/sitemap.xml'].map(populationOf),
+    ['html', 'scss', 'ts', null, null, null, null],
+  );
   check('reads src/ scripts, templates and stylesheets', ['src/app/a.ts', 'src/app/a.html', 'src/styles.scss', 'src/index.html'].map(populationOf), ['ts', 'html', 'scss', 'html']);
   check(
     'reads the scripts, functions, docs tools, root configs, worker, shell and Swift',
