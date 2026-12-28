@@ -23,14 +23,14 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslationService } from './core/services/translation.service';
 import { SidebarComponent } from './shared/layout/sidebar/sidebar.component';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { of } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import { CategoryManagerComponent } from './features/settings/category-manager/category-manager.component';
 import { CategoryService } from './core/services/category.service';
 import { NotificationService } from './core/services/notification.service';
 import { AnnouncerService } from './core/services/announcer.service';
-import { createTranslationStub, provideNoMotion } from './core/services/testing';
+import { channels, createTranslationStub, paintedBackground, provideNoMotion } from './core/services/testing';
 
 /** A Material button of each kind the app holds, by its `data-case`. */
 @Component({
@@ -63,7 +63,145 @@ class ForcedColoursHostComponent {}
 })
 class ForcedColoursWarnHostComponent {}
 
+/** The two floating buttons, bare as Material draws them and sized as the transactions page sizes its own. */
+@Component({
+  selector: 'app-forced-colours-fab-host',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatButtonModule, MatIconModule],
+  template: `
+    <button mat-fab type="button" data-case="fab" aria-label="Add">
+      <mat-icon>add</mat-icon>
+    </button>
+    <button mat-mini-fab type="button" data-case="mini-fab" aria-label="Add">
+      <mat-icon>add</mat-icon>
+    </button>
+    <button mat-fab color="primary" type="button" class="add-fab !w-12 !h-12 !min-w-0" data-case="add-fab" aria-label="Add transaction">
+      <mat-icon>add</mat-icon>
+    </button>
+  `,
+})
+class ForcedColoursFabHostComponent {}
+
+/** A dialog with a body and the shared row of two buttons under it. */
+@Component({
+  selector: 'app-forced-colours-dialog',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatButtonModule, MatDialogModule],
+  template: `
+    <h2 mat-dialog-title>Delete this goal?</h2>
+    <mat-dialog-content>Its history goes with it.</mat-dialog-content>
+    <mat-dialog-actions>
+      <button mat-stroked-button type="button" mat-dialog-close>Cancel</button>
+      <button mat-flat-button color="warn" type="button">Delete</button>
+    </mat-dialog-actions>
+  `,
+})
+class ForcedColoursDialogComponent {}
+
+const SIDES = ['top', 'right', 'bottom', 'left'] as const;
+
+/** A colour as `rgb(r, g, b)`, for the text of an expectation. */
+const css = (rgb: readonly number[]): string => `rgb(${rgb.join(', ')})`;
+
+/** A computed colour that is opaque, as `rgb(r, g, b)`. */
+function opaque(computed: string, what: string): string {
+  const read = channels(computed);
+  expect(read.alpha).withContext(`${what} is opaque`).toBe(1);
+  return css(read.rgb.map(Math.round));
+}
+
 describe('a button in forced colours', () => {
+  it('draws a resting stroked button its border on every side, in one colour off the surface it stands on, its words off that surface too', () => {
+    TestBed.configureTestingModule({ imports: [ForcedColoursHostComponent], providers: [provideNoMotion()] });
+    const fixture = TestBed.createComponent(ForcedColoursHostComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    try {
+      fixture.detectChanges();
+      const button = host.querySelector<HTMLElement>('[data-case="stroked"]')!;
+      expect(document.activeElement).withContext('focus, on nothing: the button is read at rest').toBe(document.body);
+      const surface = css(paintedBackground(host));
+      const style = getComputedStyle(button);
+      const edges = SIDES.map(side => {
+        expect(style.getPropertyValue(`border-${side}-style`)).withContext(`its ${side} border`).toBe('solid');
+        expect(parseFloat(style.getPropertyValue(`border-${side}-width`))).withContext(`its ${side} border, px`).toBeGreaterThanOrEqual(1);
+        return opaque(style.getPropertyValue(`border-${side}-color`), `its ${side} border`);
+      });
+      expect(new Set(edges).size).withContext('colours among its four sides').toBe(1);
+      expect(edges[0]).withContext('its border against the surface it stands on').not.toBe(surface);
+      expect(css(paintedBackground(button))).withContext('the colour painted under its words, the surface it stands on').toBe(surface);
+      expect(opaque(style.color, 'its words')).withContext('its words against that surface').not.toBe(surface);
+    } finally {
+      host.remove();
+    }
+  });
+
+  it('draws a resting FAB and mini FAB, and the page\'s own Add, a boundary off the surface around it, the glyph off the face under it', () => {
+    TestBed.configureTestingModule({ imports: [ForcedColoursFabHostComponent], providers: [provideNoMotion()] });
+    const fixture = TestBed.createComponent(ForcedColoursFabHostComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    try {
+      fixture.detectChanges();
+      expect(document.activeElement).withContext('focus, on nothing: each is read at rest').toBe(document.body);
+      const surface = css(paintedBackground(host));
+      for (const kind of ['fab', 'mini-fab', 'add-fab']) {
+        const button = host.querySelector<HTMLElement>(`[data-case="${kind}"]`)!;
+        const drawn = [
+          { where: 'outline', style: getComputedStyle(button).outlineStyle, width: getComputedStyle(button).outlineWidth, colour: getComputedStyle(button).outlineColor },
+          { where: 'border', style: getComputedStyle(button).borderTopStyle, width: getComputedStyle(button).borderTopWidth, colour: getComputedStyle(button).borderTopColor },
+          ...SIDES.map(side => {
+            const before = getComputedStyle(button, '::before');
+            return {
+              where: `::before ${side}`,
+              style: before.getPropertyValue(`border-${side}-style`),
+              width: before.getPropertyValue(`border-${side}-width`),
+              colour: before.getPropertyValue(`border-${side}-color`),
+            };
+          }),
+        ].filter(line => line.style === 'solid' && parseFloat(line.width) >= 1);
+        expect(drawn.map(line => line.where))
+          .withContext(`the ${kind}: where a boundary is drawn, which is the transparent border Material lays over the face, on every side`)
+          .toEqual(SIDES.map(side => `::before ${side}`));
+        const boundaries = drawn.map(line => opaque(line.colour, `the ${kind}'s boundary, ${line.where}`));
+        expect(new Set(boundaries).size).withContext(`the ${kind}: colours among its boundary's sides`).toBe(1);
+        const boundary = boundaries[0];
+        expect(boundary).withContext(`the ${kind}'s boundary against the surface around it`).not.toBe(surface);
+        const before = getComputedStyle(button, '::before');
+        expect([before.content, before.position, before.top, before.left])
+          .withContext(`the ${kind}: the box that carries the boundary, laid over the whole face`)
+          .toEqual(['""', 'absolute', '0px', '0px']);
+        const face = css(paintedBackground(button));
+        const glyph = button.querySelector<HTMLElement>('mat-icon')!;
+        expect(opaque(getComputedStyle(glyph).color, `the ${kind}'s glyph`)).withContext(`the ${kind}'s glyph against the face under it`).not.toBe(face);
+        if (face === surface) {
+          expect(boundary).withContext(`the ${kind}, its face the page's own colour: the boundary is all that marks it off`).not.toBe(face);
+        }
+      }
+    } finally {
+      host.remove();
+    }
+  });
+
+  it("draws the line over a dialog's row of buttons: solid, a pixel or more, in a colour off the dialog's surface", async () => {
+    TestBed.configureTestingModule({ imports: [ForcedColoursDialogComponent], providers: [provideNoMotion()] });
+    const ref = TestBed.inject(MatDialog).open(ForcedColoursDialogComponent);
+    try {
+      await firstValueFrom(ref.afterOpened());
+      const row = document.querySelector<HTMLElement>('mat-dialog-actions')!;
+      const surface = css(paintedBackground(row));
+      const style = getComputedStyle(row);
+      expect(style.borderTopStyle).withContext("the row's top line").toBe('solid');
+      expect(parseFloat(style.borderTopWidth)).withContext("the row's top line, px").toBeGreaterThanOrEqual(1);
+      expect(opaque(style.borderTopColor, "the row's top line")).withContext("the row's top line against the dialog's surface").not.toBe(surface);
+      expect(css(paintedBackground(document.querySelector<HTMLElement>('mat-dialog-content')!)))
+        .withContext('the surface under the body above the line, the same as under the row')
+        .toBe(surface);
+    } finally {
+      ref.close();
+    }
+  });
+
   it("holds a resting filled button's boundary: Material's 1px solid outline, off its face, on a flat, a warn and a raised one", () => {
     TestBed.configureTestingModule({ imports: [ForcedColoursWarnHostComponent], providers: [provideNoMotion()] });
     const fixture = TestBed.createComponent(ForcedColoursWarnHostComponent);
