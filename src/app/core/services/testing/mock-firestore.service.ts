@@ -10,6 +10,7 @@ import {
   type CollectionWithMetadata,
   type DocumentWithMetadata
 } from '../firestore.service';
+import type { HeldAnswer } from '../stale-reads.service';
 
 /** Simple spy implementation that works without jasmine in production builds */
 interface SpyCall {
@@ -224,6 +225,7 @@ export class MockFirestoreService {
   private _txDeleteSpy = new SimpleSpy();
   private _subscribeToDocumentWithMetadataSpy = new SimpleSpy();
   private _subscribeToCollectionWithMetadataSpy = new SimpleSpy();
+  private _subscribeToCollectionAnswersSpy = new SimpleSpy();
   private _getDocumentFromServerSpy = new SimpleSpy();
   private _aggregateFromServerSpy = new SimpleSpy();
   private _commitBatchSpy = new SimpleSpy();
@@ -249,6 +251,7 @@ export class MockFirestoreService {
   get txDeleteSpy() { return this._txDeleteSpy; }
   get subscribeToDocumentWithMetadataSpy() { return this._subscribeToDocumentWithMetadataSpy; }
   get subscribeToCollectionWithMetadataSpy() { return this._subscribeToCollectionWithMetadataSpy; }
+  get subscribeToCollectionAnswersSpy() { return this._subscribeToCollectionAnswersSpy; }
   get getDocumentFromServerSpy() { return this._getDocumentFromServerSpy; }
   get aggregateFromServerSpy() { return this._aggregateFromServerSpy; }
   get commitBatchSpy() { return this._commitBatchSpy; }
@@ -336,6 +339,7 @@ export class MockFirestoreService {
     this._txDeleteSpy.reset();
     this._subscribeToDocumentWithMetadataSpy.reset();
     this._subscribeToCollectionWithMetadataSpy.reset();
+    this._subscribeToCollectionAnswersSpy.reset();
     this._getDocumentFromServerSpy.reset();
     this._aggregateFromServerSpy.reset();
     this._commitBatchSpy.reset();
@@ -519,6 +523,14 @@ export class MockFirestoreService {
     this._subscribeToCollectionWithMetadataSpy.call(collectionPath, options);
     const docs = (this.mockCollections.get(collectionPath) as T[]) ?? [];
     return of({ docs, fromCache: false, hasPendingWrites: false });
+  }
+
+  /** Answers as the server would: the seeded collection, once. */
+  subscribeToCollectionAnswers<T>(collectionPath: string, options?: unknown): Observable<HeldAnswer<T[]>> {
+    this.log('subscribeToCollectionAnswers', collectionPath);
+    this._subscribeToCollectionAnswersSpy.call(collectionPath, options);
+    const value = (this.mockCollections.get(collectionPath) as T[]) ?? [];
+    return of({ value, fromServer: true });
   }
 
   async addDocument<T>(collectionPath: string, data: T): Promise<string> {

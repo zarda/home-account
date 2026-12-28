@@ -20,6 +20,7 @@ import {
   PageQueryOptions,
   PageResult
 } from './firestore.service';
+import { HeldAnswer } from './stale-reads.service';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
@@ -535,6 +536,75 @@ describe('FirestoreService reads, writes and subscriptions (emulator smoke test)
       await new Promise(resolve => setTimeout(resolve, 150));
       expect(emissions.length).toBe(countWhenUnsubscribed);
     }, 20000);
+
+    it('subscribeToCollectionAnswers gives the rows once, says the cache gave them while the server is out of reach, and answers the server\'s confirmation as a repeat of them', async () => {
+      const probe = { field: 'categoryId', op: '==' as const, value: 'answers_probe' };
+      await setDoc(doc(firestore, `${path}/rw-answers`), legalRow(91, { categoryId: 'answers_probe' }));
+      const warm: HeldAnswer<Row[]>[] = [];
+      const warming = service.subscribeToCollectionAnswers<Row>(path, { where: [probe] }).subscribe(answer => warm.push(answer));
+      const answers: HeldAnswer<Row[]>[] = [];
+      let sub: { unsubscribe: () => void } | undefined;
+
+      try {
+        await waitFor(() => warm.some(answer => answer.fromServer), 'the server\'s first answer');
+        expect(warm[0].repeated).withContext('a listener\'s first answer is never a repeat').toBeFalse();
+        await disableNetwork(firestore);
+        await waitFor(() => !warm[warm.length - 1].fromServer, 'the listener to hear that the server is out of reach');
+        expect(warm[warm.length - 1].repeated).withContext('the move to the cache, no document changed').toBeTrue();
+
+        sub = service.subscribeToCollectionAnswers<Row>(path, { where: [probe] }).subscribe(answer => answers.push(answer));
+        await waitFor(() => answers.length === 1, 'the rows from the cache');
+        expect(answers[0]).toEqual(jasmine.objectContaining({ fromServer: false, repeated: false }));
+        expect(answers[0].value.map(row => row.id)).toEqual(['rw-answers']);
+        await new Promise(resolve => setTimeout(resolve, 150));
+        expect(answers.some(answer => answer.fromServer)).withContext('answered by the server while it is out of reach').toBeFalse();
+
+        await enableNetwork(firestore);
+        await waitFor(() => answers.some(answer => answer.fromServer), 'the server\'s answer');
+        const confirmed = answers.find(answer => answer.fromServer)!;
+        expect(confirmed.repeated).withContext('the same rows, confirmed').toBeTrue();
+        expect(confirmed.value).withContext('the rows already given').toBe(answers[0].value);
+        expect(answers.filter(answer => !answer.repeated).length).withContext('times the rows were given').toBe(1);
+
+        const beforeWrite = answers.length;
+        await setDoc(doc(firestore, `${path}/rw-answers-2`), legalRow(92, { categoryId: 'answers_probe' }));
+        await waitFor(() => answers.slice(beforeWrite).some(answer => answer.repeated), 'the write, confirmed by the server');
+        const heard = answers.slice(beforeWrite);
+        expect(heard.filter(answer => !answer.repeated).length).withContext('times the written row was given').toBe(1);
+        expect(heard[0].value.map(row => row.id).sort()).toEqual(['rw-answers', 'rw-answers-2']);
+      } finally {
+        await enableNetwork(firestore);
+        warming.unsubscribe();
+        sub?.unsubscribe();
+        await deleteDoc(doc(firestore, `${path}/rw-answers`));
+        await deleteDoc(doc(firestore, `${path}/rw-answers-2`));
+      }
+    }, 20000);
+
+    it('subscribeToCollectionAnswers answers an empty collection once, not as a repeat', async () => {
+      const answers: HeldAnswer<Row[]>[] = [];
+      const sub = service
+        .subscribeToCollectionAnswers<Row>(path, { where: [{ field: 'categoryId', op: '==', value: 'answers_none' }] })
+        .subscribe(answer => answers.push(answer));
+
+      try {
+        await waitFor(() => answers.some(answer => answer.fromServer), 'the server\'s answer');
+        expect(answers[0]).toEqual(jasmine.objectContaining({ value: [], repeated: false }));
+        expect(answers.filter(answer => !answer.repeated).length).withContext('times the empty rows were given').toBe(1);
+      } finally {
+        sub.unsubscribe();
+      }
+    });
+
+    it('subscribeToCollectionAnswers forwards a rules denial as an error', async () => {
+      const errors: { code?: string }[] = [];
+      const sub = service.subscribeToCollectionAnswers('users/somebody-else/transactions')
+        .subscribe({ error: e => errors.push(e) });
+
+      await waitFor(() => errors.length === 1, 'the permission error');
+      expect(errors[0].code).toBe('permission-denied');
+      sub.unsubscribe();
+    });
 
     it('subscribeToCollectionWithMetadata forwards a rules denial as an error', async () => {
       const errors: { code?: string }[] = [];

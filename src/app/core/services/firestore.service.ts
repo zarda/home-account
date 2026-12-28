@@ -41,6 +41,7 @@ import {
 import { Observable, Subscriber } from 'rxjs';
 import { errorCode } from '../utils/firebase-error.utils';
 import { ClientGoneService } from './client-gone.service';
+import type { HeldAnswer } from './stale-reads.service';
 
 export interface QueryOptions {
   where?: { field: string; op: WhereFilterOp; value: unknown }[];
@@ -500,6 +501,39 @@ export class FirestoreService {
             fromCache: snapshot.metadata.fromCache,
             hasPendingWrites: snapshot.metadata.hasPendingWrites
           });
+        },
+        stopped
+      );
+    });
+  }
+
+  /**
+   * subscribeToCollection for a read held under the stale mark: the same
+   * rows at the same moments, each saying whether the server gave it.
+   * `fromServer` is the snapshot's fromCache turned round, so it is true of
+   * a listener in sync with the server even while a local write is pending.
+   * The listener hears metadata changes, and a snapshot in which no document
+   * was added, changed or removed since the one before is answered
+   * `repeated`, carrying the rows already given: the move from the cache to
+   * the server is heard, and nothing downstream is handed the same rows
+   * twice. A listener's first snapshot is never `repeated`, empty or not.
+   */
+  subscribeToCollectionAnswers<T>(
+    collectionPath: string,
+    options?: QueryOptions
+  ): Observable<HeldAnswer<T[]>> {
+    return this.listener<HeldAnswer<T[]>>((subscriber, stopped) => {
+      const q = query(collection(this.firestore, collectionPath), ...this.buildQueryConstraints(options));
+      let given: T[] | undefined;
+
+      return onSnapshot(
+        q,
+        { includeMetadataChanges: true },
+        (snapshot: QuerySnapshot) => {
+          const repeated = given !== undefined && snapshot.docChanges().length === 0;
+          const value = repeated && given ? given : (snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as T[]);
+          given = value;
+          subscriber.next({ value, fromServer: !snapshot.metadata.fromCache, repeated });
         },
         stopped
       );
