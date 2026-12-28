@@ -512,9 +512,12 @@ mat-dialog-actions.mat-mdc-dialog-actions {
 
 .cdk-overlay-pane.mat-mdc-dialog-panel {
   max-height: 90vh;
-  max-height: min(
-    90vh,
-    calc(var(--visual-height, 100dvh) - var(--safe-top) - var(--safe-bottom) - 24px)
+  max-height: max(
+    min(120px, calc(var(--visual-height, 100dvh) - var(--safe-top))),
+    min(
+      90vh,
+      calc(var(--visual-height, calc(100dvh - var(--safe-bottom))) - var(--safe-top) - 24px)
+    )
   );
 }
 
