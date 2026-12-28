@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { effectiveUndoWindowMs } from '../../models';
 import { AuthService } from './auth.service';
 
@@ -16,7 +16,8 @@ import { AuthService } from './auth.service';
  * the profile by then, and a refused one leaves the account's length, which
  * is what the select goes back to (ADR 0305).
  *
- * Nothing else reads the pick. The profile is not moved before its write,
+ * The select in Settings reads the same length, so the select and the
+ * window agree while a save is out. The profile is not moved before its write,
  * so what a refused save puts a control back to, and what the preferences
  * sync applies, are the stored values as before (ADRs 0293 and 0300).
  */
@@ -25,22 +26,25 @@ export class UndoWindowService {
   private readonly auth = inject(AuthService);
 
   /** The length picked and not yet answered for, and the account it was picked on. */
-  private picked: { owner: string | null; seconds: number } | null = null;
+  private readonly picked = signal<{ owner: string | null; seconds: number } | null>(null);
 
   private picks = 0;
 
   /**
    * The window in milliseconds, 0 when it is turned off: the length picked
    * while its save is out, on the account it was picked on, and the
-   * account's own otherwise.
+   * account's own otherwise. A signal, so the select in Settings shows the
+   * length a delete is given, on a panel opened again while a save is still
+   * out as on the one the pick was made on.
    */
-  windowMs(): number {
+  readonly windowMs = computed(() => {
     const account = this.auth.currentUser();
-    if (this.picked && this.picked.owner === (account?.id ?? null)) {
-      return effectiveUndoWindowMs({ undoWindowSeconds: this.picked.seconds });
+    const picked = this.picked();
+    if (picked && picked.owner === (account?.id ?? null)) {
+      return effectiveUndoWindowMs({ undoWindowSeconds: picked.seconds });
     }
     return effectiveUndoWindowMs(account?.preferences);
-  }
+  });
 
   /**
    * Holds `seconds` as the window from now, and answers what to call once
@@ -50,9 +54,9 @@ export class UndoWindowService {
    */
   hold(seconds: number): () => void {
     const pick = ++this.picks;
-    this.picked = { owner: this.auth.currentUser()?.id ?? null, seconds };
+    this.picked.set({ owner: this.auth.currentUser()?.id ?? null, seconds });
     return () => {
-      if (this.picks === pick) this.picked = null;
+      if (this.picks === pick) this.picked.set(null);
     };
   }
 }

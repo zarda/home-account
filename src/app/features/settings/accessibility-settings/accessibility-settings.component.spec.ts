@@ -415,6 +415,58 @@ describe('AccessibilitySettingsComponent', () => {
           .toBe(10_000);
       });
 
+      describe('on a panel opened again while the save is still out', () => {
+        const shown = (): string | undefined =>
+          (fixture.nativeElement as HTMLElement).querySelector('.undo-window-field .mat-mdc-select-value')?.textContent?.trim();
+
+        async function reopen(): Promise<void> {
+          fixture.destroy();
+          (fixture.nativeElement as HTMLElement).remove();
+          fixture = TestBed.createComponent(AccessibilitySettingsComponent);
+          fixture.detectChanges();
+          await fixture.whenStable();
+          fixture.detectChanges();
+        }
+
+        it('shows the length picked, which is the length a delete is given, not the one the profile still holds', async () => {
+          await pickThirty();
+
+          await reopen();
+
+          expect(shown()).withContext('the select').toBe('30 seconds');
+          expect(TestBed.inject(UndoWindowService).windowMs()).withContext('the window a delete is given').toBe(30_000);
+          expect(currentUser()?.preferences.undoWindowSeconds).withContext("the profile's own length").toBe(120);
+        });
+
+        it('saves the length the profile holds when it is chosen there, since the select does not already show it', async () => {
+          await pickThirty();
+          await reopen();
+          mockAuthService.updateUserPreferences.calls.reset();
+          mockAuthService.updateUserPreferences.and.resolveTo();
+
+          (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.undo-window-field .mat-mdc-select-trigger')!.click();
+          fixture.detectChanges();
+          options().find(option => option.textContent?.trim() === '2 minutes')!.click();
+          fixture.detectChanges();
+          await answered();
+
+          expect(mockAuthService.updateUserPreferences).toHaveBeenCalledOnceWith({ undoWindowSeconds: 120 });
+          expect(TestBed.inject(UndoWindowService).windowMs()).toBe(120_000);
+        });
+
+        it("shows the account's length once the save that was out is refused", async () => {
+          await pickThirty();
+          await reopen();
+          spyOn(console, 'error');
+
+          refuse();
+          await answered();
+          fixture.detectChanges();
+
+          expect(shown()).toBe('2 minutes');
+        });
+      });
+
       it("is the account's length again once the save is refused", async () => {
         await pickThirty();
 

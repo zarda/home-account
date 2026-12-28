@@ -13,7 +13,6 @@ import { TranslationService } from '../../../core/services/translation.service';
 import {
   FONT_SCALES,
   UNDO_WINDOW_SECONDS,
-  effectiveUndoWindowMs,
   undoWindowLabel,
 } from '../../../models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
@@ -68,10 +67,15 @@ export class AccessibilitySettingsComponent {
 
   readonly undoWindowOptions = UNDO_WINDOW_SECONDS;
 
-  /** The account's time to undo a delete, in seconds: one never chosen, or off the list, reads as the default. */
-  readonly undoWindowSeconds = computed(() =>
-    effectiveUndoWindowMs(this.authService.currentUser()?.preferences) / 1000
-  );
+  /**
+   * The time to undo a delete, in seconds, as UndoWindowService gives it to
+   * the next delete: the length picked while its save is out, and the
+   * account's otherwise, where one never chosen, or off the list, reads as
+   * the default. Read from the service and not from the profile, so a panel
+   * opened again while a save is out shows the length a delete is given, and
+   * choosing the length the profile still holds there is a pick.
+   */
+  readonly undoWindowSeconds = computed(() => this.undoWindow.windowMs() / 1000);
 
   async onFontScaleChange(scale: number): Promise<void> {
     this.accessibility.setFontScale(scale);
@@ -118,13 +122,15 @@ export class AccessibilitySettingsComponent {
    * account has answered: UndoWindowService holds it over the account's
    * until the save answers, so a delete made while the save is out, offline
    * for one, waits as long as the select says (ADR 0305). The profile is not
-   * moved. A save that fails drops the pick there, puts the select back to
-   * the length the account holds and reports no change, so neither the
-   * select nor a delete goes on with a length the account did not take.
+   * moved. A save that fails drops the pick there, which puts the select
+   * back to the length the service then answers, the account's or a newer
+   * pick's still out, and reports no change, so neither the select nor a
+   * delete goes on with a length the account did not take.
    *
-   * As with the single-key switch, `[value]` cannot set it back on its own:
-   * the pick moved the select without moving the bound length, so change
-   * detection finds it equal to the value it last wrote and skips the select.
+   * As with the single-key switch, `[value]` cannot always set it back on
+   * its own: a refusal that arrives before the page has drawn the pick
+   * leaves the bound length where it began, so change detection finds it
+   * equal to the value it last wrote and skips the select.
    */
   async onUndoWindowChange(event: MatSelectChange): Promise<void> {
     const answered = this.undoWindow.hold(event.value);
