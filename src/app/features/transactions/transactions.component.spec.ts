@@ -1117,19 +1117,26 @@ describe('TransactionsComponent', () => {
         expect(notifications.info).not.toHaveBeenCalled();
       }));
 
-      it('does not clear a second time on the pass after a clear', fakeAsync(() => {
+      it('does not clear a second time on the pass after a clear, when the search is typed again during that pass\'s jump', fakeAsync(() => {
         jumpBringsItUnlisted();
         standingUnder({ searchQuery: 'lunxh' });
         queryParams$.next({ tx: 'tx-7' });
         tick();
         const cleared = page.externalFilters();
+        windowSource.jumpTo.calls.reset();
+        windowSource.jumpTo.and.callFake(() => {
+          page.onFiltersChanged({ searchQuery: 'lunxh' });
+          windowSource.window.set([exact, lunch]);
+          return Promise.resolve();
+        });
 
         page.onFiltersChanged({ searchQuery: '' });
         tick();
 
+        expect(windowSource.jumpTo).withContext('the jump of the pass after the clear').toHaveBeenCalledTimes(1);
         expect(page.externalFilters()).withContext('the one clear').toBe(cleared);
         expect(notifications.info).toHaveBeenCalledTimes(1);
-        expect(dialog.open).toHaveBeenCalledTimes(1);
+        expect(dialog.open).withContext('a form under the search the reader typed since').not.toHaveBeenCalled();
       }));
     });
 
