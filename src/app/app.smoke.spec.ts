@@ -71,6 +71,7 @@ import { CurrencyService } from './core/services/currency.service';
 import { HouseholdService } from './core/services/household.service';
 import { HouseholdPlansService } from './core/services/household-plans.service';
 import { LedgerShareService } from './core/services/ledger-share.service';
+import { BudgetService } from './core/services/budget.service';
 import { RecurringService } from './core/services/recurring.service';
 import { ThemeService } from './core/services/theme.service';
 import { TransactionService } from './core/services/transaction.service';
@@ -2030,6 +2031,37 @@ describe('a dialog at work, a card before its first answer and a phone\'s row of
       expect(card()!.querySelector('.bill-row .bill-name')?.textContent?.trim()).withContext('the first row').toBe('Smoke rent');
       expect(card()!.querySelector('[role="progressbar"]')).withContext('the spinner, once answered').toBeNull();
       expect(recap()?.querySelector('.recap-bills')).withContext("the recap's bills line, once answered").toBeTruthy();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "draws no budgets line in the weekly recap until the budgets' first read answers, so nothing says every budget is on track before one was read",
+    async () => {
+      await bringOnline('budgets-first-read');
+      const en = inEnglishWords();
+      const budgets = TestBed.inject(BudgetService);
+      const answer = new Subject<void>();
+      const read = budgets.getBudgets.bind(budgets);
+      const opened = spyOn(budgets, 'getBudgets').and.callFake(() => answer.pipe(take(1), switchMap(() => read())));
+
+      await harness!.navigateByUrl('/dashboard');
+      const recap = (): HTMLElement | null => document.querySelector<HTMLElement>('app-weekly-recap .recap-card');
+      await waitFor('the recap and the recent row, read while the budgets are not', () => {
+        if (recap()?.textContent?.includes(en('recap.budgetsOnTrack'))) {
+          throw new Error('the recap said every budget is on track before the budgets had answered');
+        }
+        return !!recap() && !!document.querySelector('app-recent-transactions app-transaction-row');
+      });
+
+      expect(opened).withContext('the read of the budgets, opened once and held').toHaveBeenCalledTimes(1);
+      expect(recap()!.querySelector('.recap-budgets')).withContext("the recap's budgets line before the answer").toBeNull();
+
+      answer.next();
+      await waitFor("the recap's budgets line", () => !!recap()?.querySelector('.recap-budgets'));
+      expect(recap()!.querySelector('.recap-budgets')?.textContent?.trim())
+        .withContext('the line, once the account was read to hold no budget over its limit')
+        .toBe(en('recap.budgetsOnTrack'));
     },
     CASE_TIMEOUT
   );
