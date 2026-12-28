@@ -263,6 +263,17 @@ export class DashboardComponent implements OnInit {
   private budgetsAnswered = signal(false);
 
   /**
+   * Whether a budgets read is out that nothing has answered yet, kept as
+   * `billsFirstReadOut` is: up from the read's opening to its first answer,
+   * or to its end without one, a failure, a refusal and an abort alike, and
+   * down for a read reopened over an answer. `budgetsNotRead` rises only on
+   * a failure, so until then the recap could say that every budget is on
+   * track with none read (recapBudgetsNotRead), and AI Insights wrote a
+   * summary without the budgets and then a second with them.
+   */
+  readonly budgetsFirstReadOut = signal(false);
+
+  /**
    * Whether the budgets are not read: their read failed before it answered,
    * nothing has answered since, and no budget is held from another page.
    * It stays up while a Retry is out; an answer lowers it. Budget Progress
@@ -296,6 +307,15 @@ export class DashboardComponent implements OnInit {
   );
   /** The weekly recap leaves its bills line out: the first answer is awaited, or the read failed before one. */
   readonly recapBillsNotRead = computed(() => this.billsFirstReadOut() || this.billsNotRead());
+  /**
+   * The weekly recap leaves its budgets line out, by the bills' rule: the
+   * first answer is awaited, or the read failed before one. Budgets held
+   * from another page are read ones, so the line stays over them, as
+   * `budgetsNotRead` already lets it.
+   */
+  readonly recapBudgetsNotRead = computed(
+    () => (this.budgetsFirstReadOut() && this.budgetService.budgets().length === 0) || this.budgetsNotRead()
+  );
   /** Budget Progress draws its failed state: not read, and the read stands failed. */
   readonly budgetsLoadFailed = computed(() => this.budgetsNotRead() && this.budgetsReadFailed());
   /** Budget Progress draws its spinner: not read, with a Retry out. */
@@ -819,7 +839,9 @@ export class DashboardComponent implements OnInit {
    * owned up to (budgetsReadFailed, budgetsNotRead), a refusal or an abort
    * is not, and after an answer no stop arrives (StaleReadsService). A
    * reopened read that stops unanswered on one of those two stands failed
-   * again (stoppedFailed). `retried` marks the read Budget Progress's Retry
+   * again (stoppedFailed). The service can answer as it is subscribed to, so
+   * `budgetsFirstReadOut` is raised before that, and every ending lowers
+   * it. `retried` marks the read Budget Progress's Retry
    * opened, whose landing hands focus on.
    */
   private loadBudgets(retried = false): void {
@@ -827,6 +849,7 @@ export class DashboardComponent implements OnInit {
     const stopped = listenerStopped('Dashboard', 'budgets');
     this.budgetsReadFailed.set(false);
     this.budgetsSub?.unsubscribe();
+    this.budgetsFirstReadOut.set(!this.budgetsAnswered());
     this.budgetsSub = this.budgetService.getBudgets()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -835,10 +858,13 @@ export class DashboardComponent implements OnInit {
           answered = true;
           this.budgetsUnanswered.set(false);
           this.budgetsAnswered.set(true);
+          this.budgetsFirstReadOut.set(false);
           if (first && retried) this.focusAfterBudgetsRetry();
         },
+        complete: () => this.budgetsFirstReadOut.set(false),
         error: (error: unknown) => {
           stopped(error);
+          this.budgetsFirstReadOut.set(false);
           if (answered || !this.stoppedFailed(readFailed(error), this.budgetsUnanswered())) return;
           this.budgetsReadFailed.set(true);
           this.budgetsUnanswered.set(true);

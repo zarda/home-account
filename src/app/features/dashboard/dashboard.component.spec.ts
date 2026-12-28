@@ -57,6 +57,7 @@ import {
 } from '../../models';
 import {
   catalogTranslator,
+  createBudget,
   createTransaction,
   createCategory,
   createUser,
@@ -3771,6 +3772,131 @@ describe('DashboardComponent', () => {
       fixture.detectChanges();
 
       expect(rows()).withContext('rows, once it answered').toEqual(['Rent', 'Gym']);
+    });
+
+    describe("the budgets' first read (#693, #675)", () => {
+      const stopped = (code: string): Error => Object.assign(new Error(`Firestore ${code}`), { code });
+      const recapBudgets = (): HTMLElement | null => page().querySelector<HTMLElement>('app-weekly-recap .recap-budgets');
+      const held = createBudget({ id: 'b1', isActive: true });
+
+      function open(): Subject<unknown>[] {
+        const read = trackSubjects(budgetService.getBudgets);
+        render();
+        return read;
+      }
+
+      it('leaves the budgets line out of the recap from the opening of the read to its first answer, so nothing says every budget is on track before one was read', () => {
+        const read = open();
+
+        expect(fixture.componentInstance.recapBudgetsNotRead()).withContext('not read, while the read is out').toBeTrue();
+        expect(recapBudgets()).withContext("the recap's budgets line, while the read is out").toBeNull();
+
+        read[0].next([]);
+        fixture.detectChanges();
+
+        expect(recapBudgets()?.textContent?.trim()).withContext("the recap's budgets line, once answered").toBe('recap.budgetsOnTrack');
+      });
+
+      it('leaves the line out once the read failed before any answer, and while its Retry is out', () => {
+        const read = open();
+
+        read[0].error(stopped('unavailable'));
+        fixture.detectChanges();
+        expect(recapBudgets()).withContext("the recap's budgets line, once failed").toBeNull();
+
+        fixture.componentInstance.retryBudgets();
+        fixture.detectChanges();
+
+        expect(read.length).withContext('reads opened').toBe(2);
+        expect(recapBudgets()).withContext("the recap's budgets line, with the Retry out").toBeNull();
+
+        read[1].next([]);
+        fixture.detectChanges();
+        expect(recapBudgets()).withContext("the recap's budgets line, once the Retry answered").not.toBeNull();
+      });
+
+      for (const code of ['permission-denied', 'aborted']) {
+        it(`puts the line back when the first read ends on ${code}, which is no failure`, () => {
+          const read = open();
+
+          read[0].error(stopped(code));
+          fixture.detectChanges();
+
+          expect(fixture.componentInstance.budgetsFirstReadOut()).withContext('the first read, out').toBeFalse();
+          expect(recapBudgets()).withContext("the recap's budgets line").not.toBeNull();
+        });
+      }
+
+      it('puts the line back when the read ends with no answer and no error', () => {
+        const read = open();
+
+        read[0].complete();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.budgetsFirstReadOut()).toBeFalse();
+        expect(recapBudgets()).not.toBeNull();
+      });
+
+      it('keeps the line while the read is out over budgets held from another page', () => {
+        budgetService.budgets.set([held]);
+        open();
+
+        expect(fixture.componentInstance.budgetsFirstReadOut()).withContext('the first read, out').toBeTrue();
+        expect(recapBudgets()).withContext("the recap's budgets line, over held budgets").not.toBeNull();
+      });
+
+      it('leaves no line out when the read answers as it is opened', () => {
+        render();
+
+        expect(fixture.componentInstance.budgetsFirstReadOut()).toBeFalse();
+        expect(recapBudgets()).not.toBeNull();
+      });
+
+      it('does not raise it again for a read reopened over an answer', () => {
+        const read = open();
+        read[0].next([]);
+        fixture.detectChanges();
+
+        fixture.componentInstance.retryPeriod();
+        fixture.componentInstance.retryBudgets();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.budgetsFirstReadOut()).toBeFalse();
+        expect(recapBudgets()).not.toBeNull();
+      });
+
+      describe('as AI Insights is told of it', () => {
+        const told = (): unknown =>
+          (page().querySelector('app-ai-summary') as unknown as { budgetsFirstReadOut?: boolean } | null)?.budgetsFirstReadOut;
+
+        for (const [name, end] of [
+          ['answers', (read: Subject<unknown>) => read.next([])],
+          ['fails', (read: Subject<unknown>) => read.error(stopped('unavailable'))],
+          ['is refused', (read: Subject<unknown>) => read.error(stopped('permission-denied'))],
+        ] as const) {
+          it(`holds the summary while the read is out, and lets it go once the read ${name}`, () => {
+            const read = open();
+            expect(page().querySelector('app-ai-summary')).withContext('the insights card').not.toBeNull();
+            expect(told()).withContext('while the read is out').toBeTrue();
+
+            end(read[0]);
+            fixture.detectChanges();
+
+            expect(told()).withContext(`once the read ${name}`).toBeFalse();
+          });
+        }
+
+        it('says with the same render whether a failed read leaves the budgets out', () => {
+          const read = open();
+
+          read[0].error(stopped('unavailable'));
+          fixture.detectChanges();
+
+          const summary = page().querySelector('app-ai-summary') as unknown as { budgetsNotRead?: boolean };
+          expect(summary.budgetsNotRead).toBeTrue();
+          expect(told()).toBeFalse();
+        });
+      });
     });
   });
 

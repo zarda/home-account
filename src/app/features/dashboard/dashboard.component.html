@@ -18,7 +18,7 @@
     [upcoming]="upcomingOccurrences()"
     [baseCurrency]="baseCurrency()"
     [categories]="categoriesMap()"
-    [budgetsNotRead]="budgetsNotRead()"
+    [budgetsNotRead]="recapBudgetsNotRead()"
     [billsNotRead]="recapBillsNotRead()"
   />
 
@@ -67,6 +67,7 @@
                 [goals]="activeGoals()"
                 [goalsNotRead]="goalsNotRead()"
                 [budgetsNotRead]="budgetsNotRead()"
+                [budgetsFirstReadOut]="budgetsFirstReadOut()"
                 [canRetryLeftOut]="insightsCanRetry()"
                 (retryLeftOut)="retryInsights()"
               >
