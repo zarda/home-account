@@ -82,6 +82,7 @@ function createMockWindowSource() {
     reset: jasmine.createSpy('reset').and.resolveTo(undefined),
     refresh: jasmine.createSpy('refresh').and.resolveTo(undefined),
     jumpTo: jasmine.createSpy('jumpTo').and.resolveTo(undefined),
+    settled: jasmine.createSpy('settled').and.resolveTo(undefined),
     isInLoadedRange: jasmine.createSpy('isInLoadedRange').and.returnValue(true),
     requestScrollTo: jasmine.createSpy('requestScrollTo'),
   };
@@ -1056,6 +1057,92 @@ describe('TransactionsComponent', () => {
       expect(page.externalFilters()).toBeUndefined();
       expect(notifications.info).not.toHaveBeenCalled();
     }));
+
+    describe('with another read of the window out (#678)', () => {
+      it("waits for the refresh a save started before it looks at the window, and reads no second time when that refresh brought the row", fakeAsync(() => {
+        standingUnder(hiding);
+        let land: () => void = () => undefined;
+        windowSource.settled.and.returnValue(new Promise<void>(resolve => (land = resolve)));
+        windowSource.isInLoadedRange.calls.reset();
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.isInLoadedRange).withContext('the window, read while the save\'s refresh is out').not.toHaveBeenCalled();
+        expect(windowSource.refresh).withContext('a refresh that would replace the save\'s').not.toHaveBeenCalled();
+        expect(page.externalFilters()).withContext('filters cleared on the stale window').toBeUndefined();
+        expect(notifications.info).not.toHaveBeenCalled();
+
+        windowSource.visibleWindow.set([lunch]);
+        windowSource.settled.and.resolveTo(undefined);
+        land();
+        tick();
+
+        expect(windowSource.refresh).withContext('reads of its own, the row listed').not.toHaveBeenCalled();
+        expect(windowSource.jumpTo).not.toHaveBeenCalled();
+        expect(page.externalFilters()).toBeUndefined();
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+
+      for (const [label, read] of [['refresh', 'refresh'], ['jump', 'jumpTo']] as const) {
+        it(`waits again when a newer read replaced its own ${label} unanswered, and decides on what that one drew`, fakeAsync(() => {
+          standingUnder(hiding);
+          windowSource.isInLoadedRange.and.returnValue(read === 'refresh');
+          let land: () => void = () => undefined;
+          windowSource[read].and.callFake(() => {
+            windowSource.settled.and.returnValue(new Promise<void>(resolve => (land = resolve)));
+            return Promise.resolve();
+          });
+
+          queryParams$.next({ tx: 'tx-7' });
+          tick();
+
+          expect(windowSource[read]).toHaveBeenCalledTimes(1);
+          expect(page.externalFilters()).withContext('filters cleared while the newer read is out').toBeUndefined();
+          expect(dialog.open).not.toHaveBeenCalled();
+
+          windowSource.visibleWindow.set([lunch]);
+          windowSource.settled.and.resolveTo(undefined);
+          land();
+          tick();
+
+          expect(page.externalFilters()).toBeUndefined();
+          expect(notifications.info).not.toHaveBeenCalled();
+          expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+          expect(dialog.open).toHaveBeenCalledTimes(1);
+        }));
+      }
+
+      it('does nothing once the page has been left while it waited', fakeAsync(() => {
+        standingUnder(hiding);
+        let land: () => void = () => undefined;
+        windowSource.settled.and.returnValue(new Promise<void>(resolve => (land = resolve)));
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+        standing.destroy();
+        land();
+        tick();
+
+        expect(windowSource.refresh).not.toHaveBeenCalled();
+        expect(page.externalFilters()).toBeUndefined();
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(dialog.open).not.toHaveBeenCalled();
+      }));
+
+      it('says at once that a transaction is gone, without waiting for the window', fakeAsync(() => {
+        standingUnder({});
+        transactionService.getTransactionOnce.and.resolveTo(null);
+        windowSource.settled.and.returnValue(new Promise<void>(() => undefined));
+
+        queryParams$.next({ tx: 'tx-gone' });
+        tick();
+
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+      }));
+    });
 
     it('clears once: a row still not shown after the reset is asked for and opened, with no second clear or notice', fakeAsync(() => {
       standingUnder(hiding);

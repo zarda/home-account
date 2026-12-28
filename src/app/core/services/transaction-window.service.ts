@@ -79,6 +79,12 @@ export class TransactionWindowService {
    */
   private currentOp: symbol | null = null;
 
+  /**
+   * The newest reset, refresh or jump while it is out, and null once it has
+   * ended (track). A scroll page is not one: it replaces no rows.
+   */
+  private newestRead: Promise<void> | null = null;
+
   /** Backoff base for fetch retries; tests shrink this to keep specs fast. */
   retryBaseDelayMs = 1000;
 
@@ -172,10 +178,14 @@ export class TransactionWindowService {
    * query's behavior on filter changes); scroll fetches are blocked meanwhile
    * by the operation lock, so stale cursors are never used with new filters.
    */
-  async reset(
+  reset(
     filters: TransactionFilters = {},
     sort: WindowSortDirection = 'desc'
   ): Promise<void> {
+    return this.track(this.readFirstPage(filters, sort));
+  }
+
+  private async readFirstPage(filters: TransactionFilters, sort: WindowSortDirection): Promise<void> {
     if (!this.authService.userId()) return;
 
     const op = this.takeLock();
@@ -285,7 +295,11 @@ export class TransactionWindowService {
   }
 
   /** Re-fetch the current view after a mutation, without blanking the list. */
-  async refresh(): Promise<void> {
+  refresh(): Promise<void> {
+    return this.track(this.readAgain());
+  }
+
+  private async readAgain(): Promise<void> {
     if (!this.authService.userId()) return;
 
     const op = this.takeLock();
@@ -339,7 +353,11 @@ export class TransactionWindowService {
    * first row, not from a date value, so the two pages meet exactly even where
    * rows share a date.
    */
-  async jumpTo(date: Timestamp): Promise<void> {
+  jumpTo(date: Timestamp): Promise<void> {
+    return this.track(this.readAround(date));
+  }
+
+  private async readAround(date: Timestamp): Promise<void> {
     if (!this.authService.userId()) return;
 
     const op = this.takeLock();
@@ -467,6 +485,29 @@ export class TransactionWindowService {
       })
       .catch(() => null)
       .then(total => ({ seq, filters, total }));
+  }
+
+  /** Holds `read` as the newest reset, refresh or jump until it ends, however it ends. */
+  private track(read: Promise<void>): Promise<void> {
+    this.newestRead = read;
+    const ended = (): void => {
+      if (this.newestRead === read) this.newestRead = null;
+    };
+    read.then(ended, ended);
+    return read;
+  }
+
+  /**
+   * Resolves once no reset, refresh or jump is out, landed or failed: the one
+   * out now, and any that replaces it meanwhile. A caller that is about to
+   * decide something from the window waits on it first, since a read that is
+   * out will replace the rows it would have read (#678), and waits on it again
+   * after a read of its own, which a newer one may have replaced unanswered.
+   */
+  async settled(): Promise<void> {
+    while (this.newestRead) {
+      await this.newestRead.catch(() => undefined);
+    }
   }
 
   private takeLock(): symbol {

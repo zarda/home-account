@@ -725,6 +725,14 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * confirm one after View was pressed, so it is looked for after the first
    * read and again before the form opens, and no filter is cleared for it.
    *
+   * The window is never read while another read of it is out (#678). A save
+   * refreshes the window as it lands, and View can be pressed inside that
+   * refresh: read then, the window is the one from before the save, and the
+   * landing's own refresh and the save's would cross, the later replacing
+   * the earlier unanswered. So the landing waits for the window to settle
+   * before its first look, and again after each read of its own (landed).
+   * A transaction that is gone is said so before any of that.
+   *
    * A page left while any of those reads was out does none of this: it clears
    * nothing, says nothing and opens nothing over the page the reader went to.
    * So every wait here ends in a look at whether the page still stands.
@@ -743,11 +751,13 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       sayGone();
       return;
     }
+    await this.windowSource.settled();
+    if (this.destroyRef.destroyed) return;
     const inRange = this.windowSource.isInLoadedRange(transaction.date);
     if (!inRange) {
-      await this.windowSource.jumpTo(transaction.date);
+      await this.landed(this.windowSource.jumpTo(transaction.date));
     } else if (!this.isListed(id)) {
-      await this.windowSource.refresh();
+      await this.landed(this.windowSource.refresh());
     }
     if (this.destroyRef.destroyed) return;
     const mayClear = !filtersCleared && !this.hidden().has(id);
@@ -767,7 +777,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
         return;
       }
       if (inRange) {
-        await this.windowSource.jumpTo(transaction.date);
+        await this.landed(this.windowSource.jumpTo(transaction.date));
         if (this.destroyRef.destroyed) return;
       }
     }
@@ -778,6 +788,16 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     this.windowSource.requestScrollTo(id);
     if (this.transactionFormIsOpen()) return;
     this.openEditDialog(transaction);
+  }
+
+  /**
+   * Waits for a read of the window View asked for, and then for the window
+   * to settle: a newer read, a save's refresh or a changed sort, replaces
+   * this one unanswered, and the rows to decide on are the ones it draws.
+   */
+  private async landed(read: Promise<void>): Promise<void> {
+    await read;
+    await this.windowSource.settled();
   }
 
   /**

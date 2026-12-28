@@ -725,6 +725,84 @@ describe('TransactionWindowService', () => {
     });
   });
 
+  describe('settled, which a caller waits on before it reads the window (#678)', () => {
+    /** Every page read held until `land` is called. */
+    function pagesHeld(): () => void {
+      const realGetPage = mockFirestore.getPage.bind(mockFirestore);
+      let land!: () => void;
+      const gate = new Promise<void>(resolve => (land = resolve));
+      spyOn(mockFirestore, 'getPage').and.callFake(((path: string, options: never) =>
+        gate.then(() => realGetPage(path, options))) as never);
+      return land;
+    }
+
+    /** Whether `wait` has resolved, read after the microtasks queued so far have run. */
+    async function resolved(wait: Promise<void>): Promise<boolean> {
+      let done = false;
+      void wait.then(() => (done = true));
+      for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+      return done;
+    }
+
+    it('resolves at once with no read out', async () => {
+      seedTransactions(10);
+      await service.reset();
+
+      expect(await resolved(service.settled())).toBeTrue();
+    });
+
+    for (const [name, start] of [
+      ['a reset', () => service.reset()],
+      ['a refresh', () => service.refresh()],
+      ['a jump', () => service.jumpTo(Timestamp.fromMillis(new Date(2026, 5, 20).getTime()))],
+    ] as [string, () => Promise<void>][]) {
+      it(`waits for ${name} that is out, and resolves once it has drawn its rows`, async () => {
+        seedTransactions(300);
+        const land = pagesHeld();
+        const read = start();
+
+        const wait = service.settled();
+        expect(await resolved(wait)).withContext('while the read is out').toBeFalse();
+        expect(service.window().length).toBe(0);
+
+        land();
+        await wait;
+        expect(service.window().length).withContext('rows drawn by the time it resolves').toBeGreaterThan(0);
+        await read;
+      });
+    }
+
+    it('waits on for a read that replaced the one it began on', async () => {
+      const seeded = seedTransactions(300);
+      const realGetPage = mockFirestore.getPage.bind(mockFirestore);
+      const lands: (() => void)[] = [];
+      spyOn(mockFirestore, 'getPage').and.callFake(((path: string, options: never) =>
+        new Promise<void>(resolve => lands.push(resolve)).then(() => realGetPage(path, options))) as never);
+      const first = service.refresh();
+      const wait = service.settled();
+      const second = service.jumpTo(seeded[200].date);
+
+      lands[0]();
+      await first;
+      expect(await resolved(wait)).withContext('once the replaced read has ended, the newer still out').toBeFalse();
+
+      while (!(await resolved(wait))) lands.splice(1).forEach(land => land());
+      await second;
+      expect(service.window().map(row => row.id)).withContext('the newer read, drawn').toContain(seeded[200].id);
+    });
+
+    it('resolves after a read that failed', async () => {
+      seedTransactions(10);
+      spyOn(mockFirestore, 'getPage').and.rejectWith(Object.assign(new Error('index'), { code: 'failed-precondition' }));
+      const read = service.refresh();
+
+      await service.settled();
+
+      expect(service.loadError()).toBe('initial');
+      await read;
+    });
+  });
+
   describe('isInLoadedRange', () => {
     it('classifies dates against the loaded range and reached edges', async () => {
       const seeded = seedTransactions(300);
