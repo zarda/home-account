@@ -21,9 +21,9 @@ import { ClientGoneService } from './client-gone.service';
 import { PAGE_RELOAD } from './page-reload';
 import { PwaService } from './pwa.service';
 import { TranslationService } from './translation.service';
-import { answeredByServer } from './testing/failing-listener';
+import { answeredByServer, fromCache } from './testing/failing-listener';
 import { MockFirestoreService } from './testing/mock-firestore.service';
-import { StaleReadsService } from './stale-reads.service';
+import { HeldAnswer, StaleReadsService } from './stale-reads.service';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { createTranslationStub } from './testing/translation-stub';
 import { createTransaction } from './testing/test-data';
@@ -57,6 +57,8 @@ type EntryData = Omit<HouseholdIndexEntry, 'since' | 'joinedAt' | 'endedAt'> & {
 const confirmed = (data: HouseholdMember | null): OwnMember => ({ data, fromCache: false, hasPendingWrites: false });
 /** The own member document as the local cache answered it. */
 const cached = (data: HouseholdMember | null): OwnMember => ({ data, fromCache: true, hasPendingWrites: false });
+/** A held collection read every answer of which this device's own copy gave. */
+const answeredByCache = <T>(rows: Observable<T>): Observable<HeldAnswer<T>> => rows.pipe(map(fromCache));
 /** Any document as the server confirmed it. */
 const fromServer = <T>(data: T | null): DocumentWithMetadata<T> => ({ data, fromCache: false, hasPendingWrites: false });
 
@@ -651,6 +653,34 @@ describe('HouseholdService', () => {
       expect(service.lostAccess()).toBeFalse();
       expect(stale.stale()).withContext('the stale mark').toBeTrue();
       expect(serviceWarnings()).toEqual([[heldLine('membership'), failure]]);
+
+      own$ = new Subject();
+      stale.refresh();
+
+      expect(own$.observed).withContext('the own member listener the Refresh opened').toBeTrue();
+      own$.next(cached(member({ displayName: 'Me' })));
+      expect(stale.stale()).withContext("the mark over the device's own copy").toBeTrue();
+      expect(service.status()).toBe('member');
+      own$.next(confirmed(member({ displayName: 'Me again' })));
+      expect(stale.stale()).withContext('the mark once the server answered').toBeFalse();
+      expect(service.status()).toBe('member');
+      expect(membersWhere.length).withContext('members listeners opened in all').toBe(1);
+      expect(serviceWarnings().length).withContext('no second warning').toBe(1);
+    });
+
+    it('drops the stale mark with the account it stood over, when another account signs in', () => {
+      goLive();
+      index$.error(firebaseError('internal'));
+      members$.error(firebaseError('internal'));
+      expect(stale.stale()).withContext('after the stops').toBeTrue();
+
+      user.set(userFixture({ id: OTHER }));
+      TestBed.tick();
+
+      expect(stale.stale()).withContext('after the switch').toBeFalse();
+      otherIndex$.next([]);
+      expect(service.status()).toBe('none');
+      expect(stale.stale()).toBeFalse();
     });
 
     it('drops the stale mark with the listeners it stood over: on a disconnect, and on a move to another household', () => {
@@ -678,12 +708,16 @@ describe('HouseholdService', () => {
       expect(serviceWarnings().length).withContext('one warning for each stop').toBe(2);
     });
 
-    it('raises no stale mark over a household read from the cache alone, as every read is offline', () => {
+    it('raises no stale mark over a household whose four reads the cache alone answered, as every read is offline', () => {
+      const indexCache$ = new Subject<EntryData[]>();
+      const membersCache$ = new Subject<HouseholdMember[]>();
+      (firestore.subscribeToCollectionAnswers as jasmine.Spy).and.callFake(((path: string) =>
+        (path === INDEX ? answeredByCache(indexCache$) : answeredByCache(membersCache$))) as never);
       service.connect();
-      index$.next([entry()]);
+      indexCache$.next([entry()]);
       own$.next(cached(member()));
       householdCache$.next({ data: householdDoc(), fromCache: true, hasPendingWrites: false });
-      members$.next([member()]);
+      membersCache$.next([member()]);
 
       expect(service.status()).toBe('member');
       expect(stale.stale()).toBeFalse();
