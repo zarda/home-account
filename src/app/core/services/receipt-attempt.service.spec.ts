@@ -336,6 +336,23 @@ describe('ReceiptAttemptService', () => {
       expect('fellBackFrom' in history.saveImportHistory.calls.mostRecent().args[0]).toBeFalse();
     });
 
+    it('keeps the count of the photos on a failed record of several, and none on a record of one', async () => {
+      service.begin('camera', 'receipt_image', files).failed('no_provider');
+      await Promise.resolve();
+
+      expect(files.length).toBeGreaterThan(1);
+      expect(history.saveImportHistory.calls.mostRecent().args[0]).toEqual(
+        jasmine.objectContaining({ fileName: files[0].name, imageCount: files.length })
+      );
+
+      service.begin('camera', 'receipt_image', [files[0]]).failed('no_provider');
+      await Promise.resolve();
+
+      const single = history.saveImportHistory.calls.mostRecent().args[0];
+      expect(single.fileName).toBe(files[0].name);
+      expect('imageCount' in single).toBeFalse();
+    });
+
     it('records a reason with no engine slots at all', async () => {
       service.begin('camera', 'receipt_image', files).failed('no_provider');
       await Promise.resolve();
