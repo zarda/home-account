@@ -35,6 +35,7 @@ import {
   provideNoMotion,
   stringField,
 } from './testing';
+import { saveFailedKeyed } from './testing/save-failed';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
@@ -379,7 +380,7 @@ describe('Analytics opt-in (emulator smoke test)', () => {
       fixture.detectChanges();
 
       expect(control.getAttribute('aria-checked')).withContext('the switch, back at the stored choice').toBe('true');
-      expect(notifications.error.calls.allArgs()).withContext('the error notices').toEqual([['settings.saveFailed:{"setting":"analytics.enable"}']]);
+      expect(notifications.error.calls.allArgs()).withContext('the error notices').toEqual([[saveFailedKeyed('analytics.enable')]]);
       const stored = await getDocumentAsOwner(`users/${uid}`);
       expect(stored?.['preferences'])
         .withContext("the choice on the server, which the failed save left as it was")

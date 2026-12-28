@@ -22,8 +22,8 @@ import {
   summarizeViolations,
   tokenValue,
 } from '../../../core/services/testing';
+import { saveFailed } from '../../../core/services/testing/save-failed';
 
-const saveFailed = (setting: string): string => `Couldn't save “${setting}” to your account.`;
 
 describe('WeeklyRecapSettingsComponent', () => {
   let fixture: ComponentFixture<WeeklyRecapSettingsComponent>;

@@ -24,8 +24,8 @@ import { catalogTranslator, accessibleName, headingOutline, provideNoMotion, tok
 import en from '../../../../assets/i18n/en.json';
 import ja from '../../../../assets/i18n/ja.json';
 import tc from '../../../../assets/i18n/tc.json';
+import { saveFailed } from '../../../core/services/testing/save-failed';
 
-const saveFailed = (setting: string): string => `Couldn't save “${setting}” to your account.`;
 
 const selected = (value: string): MatSelectChange => ({ value, source: {} }) as MatSelectChange;
 

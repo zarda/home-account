@@ -8,6 +8,7 @@ import { ReminderService } from '../../../core/services/reminder.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { WeeklyRecapService } from '../../../core/services/weekly-recap.service';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { saveFailedNotice } from '../../../core/utils/save-failed.utils';
 
 /**
  * The weekly recap — the opt-in for last week's card, and for the Monday
@@ -62,7 +63,7 @@ export class WeeklyRecapSettingsComponent {
       return true;
     } catch {
       this.notifications.error(
-        this.translation.t('settings.saveFailed', { setting: this.translation.t('settings.weeklyRecapEnable') })
+        saveFailedNotice('settings.weeklyRecapEnable', (key, params) => this.translation.t(key, params))
       );
       this.revert(event);
       return false;

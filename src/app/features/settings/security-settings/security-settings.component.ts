@@ -22,6 +22,7 @@ import { PIN_LENGTH, isValidPin } from '../../../core/utils/pin-hash.utils';
 import { APP_LOCK_TIMEOUT_MINUTES, effectiveAppLockTimeoutMinutes } from '../../../models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
+import { saveFailedNotice } from '../../../core/utils/save-failed.utils';
 
 @Component({
   selector: 'app-security-settings',
@@ -232,7 +233,7 @@ export class SecuritySettingsComponent {
       await this.authService.updateUserPreferences(patch);
       return true;
     } catch {
-      report(this.translation.t('settings.saveFailed', { setting: this.translation.t(labelKey) }));
+      report(saveFailedNotice(labelKey, (key, params) => this.translation.t(key, params)));
       return false;
     }
   }

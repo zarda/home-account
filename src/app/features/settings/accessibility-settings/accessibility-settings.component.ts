@@ -17,6 +17,7 @@ import {
   undoWindowLabel,
 } from '../../../models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { saveFailedNotice } from '../../../core/utils/save-failed.utils';
 
 /**
  * Font scale, high contrast, and reduced motion — the three preferences
@@ -136,7 +137,7 @@ export class AccessibilitySettingsComponent {
       return true;
     } catch {
       this.notifications.error(
-        this.translation.t('settings.saveFailed', { setting: this.translation.t(labelKey) })
+        saveFailedNotice(labelKey, (key, params) => this.translation.t(key, params))
       );
       return false;
     }

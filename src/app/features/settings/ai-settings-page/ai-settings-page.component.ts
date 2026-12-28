@@ -42,6 +42,7 @@ import { PageArrivalService } from '../../../core/services/page-arrival.service'
 import { queuedReceiptLine } from '../../../core/utils/import-review.utils';
 import { sectionFromParam } from '../../../core/utils/tab-query-param.utils';
 import { landOnSection } from '../../../shared/utils/land-on-section';
+import { saveFailedNotice } from '../../../core/utils/save-failed.utils';
 
 /** The sections a `?section=` link can land on, which the data hub's rows name. */
 export const AI_SECTIONS = ['category-memory', 'tag-memory', 'api-keys'] as const;
@@ -785,7 +786,7 @@ export class AiSettingsPageComponent implements OnInit {
       return true;
     } catch {
       this.notifications.error(
-        this.translationService.t('settings.saveFailed', { setting: this.translationService.t(labelKey) })
+        saveFailedNotice(labelKey, (key, params) => this.translationService.t(key, params))
       );
       return false;
     }

@@ -29,6 +29,7 @@ import { WeeklyRecapSettingsComponent } from '../weekly-recap-settings/weekly-re
 import { AccessibilitySettingsComponent } from '../accessibility-settings/accessibility-settings.component';
 import { RateStatusComponent } from '../rate-status/rate-status.component';
 import { AnalyticsService } from '../../../core/services/analytics.service';
+import { saveFailedNotice } from '../../../core/utils/save-failed.utils';
 
 /** The date every date format's worked example prints. */
 const EXAMPLE_DATE = new Date(2024, 11, 31);
@@ -250,7 +251,7 @@ export class ProfileSettingsComponent {
 
   private reportSaveFailure(labelKey: string): void {
     this.notifications.error(
-      this.translationService.t('settings.saveFailed', { setting: this.translationService.t(labelKey) })
+      saveFailedNotice(labelKey, (key, params) => this.translationService.t(key, params))
     );
   }
 }

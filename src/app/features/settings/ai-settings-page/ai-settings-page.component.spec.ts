@@ -48,6 +48,7 @@ import { LLM_PROVIDERS } from '../../../core/config/llm-providers';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { OpenRouterConnectService } from '../../../core/services/openrouter-connect.service';
 import { PageArrivalService } from '../../../core/services/page-arrival.service';
+import { saveFailed } from '../../../core/services/testing/save-failed';
 
 @Component({
   standalone: true,
@@ -56,7 +57,6 @@ import { PageArrivalService } from '../../../core/services/page-arrival.service'
 })
 class PlainCardHostComponent {}
 
-const saveFailed = (setting: string): string => `Couldn't save “${setting}” to your account.`;
 
 describe('AiSettingsPageComponent', () => {
   let component: AiSettingsPageComponent;
