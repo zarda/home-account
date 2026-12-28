@@ -77,6 +77,10 @@
   min-width: 0;
 }
 
+.household-not-loaded app-empty-state {
+  display: block;
+}
+
 .member-view {
   display: flex;
   flex-direction: column;

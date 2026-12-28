@@ -88,6 +88,9 @@
     @case ('notLoaded') {
       <div class="household-not-loaded">
         <app-empty-state
+          tabindex="-1"
+          role="region"
+          [attr.aria-label]="'household.notLoadedTitle' | translate"
           icon="cloud_off"
           [headingLevel]="2"
           [title]="'household.notLoadedTitle' | translate"
