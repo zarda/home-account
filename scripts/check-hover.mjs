@@ -17,16 +17,21 @@
  *     it: `.row { &:hover { … } }` is bare, `.row { @media (hover: hover) {
  *     &:hover { … } } }` is not.
  *   - `shared`: a bare rule whose list also holds a selector with no
- *     `:hover` (`&:hover, &:focus-visible`). Wrapping it whole would take
- *     the other state's look off a phone, so the advice is to split it.
+ *     `:hover` (`&:hover, &:focus-visible`), or whose selector holds an
+ *     `:is(…)` or `:where(…)` list that does (`:is(:hover,
+ *     :focus-visible)`). Wrapping it whole would take the other state's
+ *     look off a phone, so the advice is to split it.
  *   - `shared-under-media`: the same list already under the query, where
  *     the selector with no `:hover` is lost on a touch device today.
  *   - `apply`: an `@apply` of a Tailwind `hover:` utility outside the
- *     query. Tailwind writes it as a bare `:hover` rule: this build does not
+ *     query, ended by a semicolon or by its block's brace. Tailwind writes it as a bare `:hover` rule: this build does not
  *     set `hoverOnlyWhenSupported`, and the stylesheet's own text holds no
  *     `:hover` for the first three shapes to find.
  *   - `utility`: a Tailwind `hover:`, `group-hover:` or `peer-hover:` class
- *     in a template, for the same reason. No query can wrap a class, so the
+ *     in a template, for the same reason: as a class, as the name of a
+ *     `[class.…]` binding, behind a named group or peer
+ *     (`group-hover/row:`), or as an arbitrary variant that holds a
+ *     `:hover` (`[&:hover]:`). No query can wrap a class, so the
  *     look moves to the component's stylesheet.
  *
  * What counts as the query: a `@media` whose condition holds
@@ -86,7 +91,10 @@ const HOVER_QUERY = /\(\s*hover\s*:\s*hover\s*\)/i;
 const TOUCH_QUERY = /\(\s*hover\s*:\s*none\s*\)/i;
 const NEGATION = /:not\((?:[^()]|\([^()]*\))*\)/gi;
 const HOVER = /:hover\b/i;
-const HOVER_UTILITY = /(?:^|[\s"'`])((?:[a-z0-9-]+:)*(?:group-|peer-)?hover:[a-z[!-][^\s"'`]*)/g;
+const HOVER_UTILITY =
+  /(?:^|[\s"'`])((?:[a-z0-9-]+:)*(?:(?:group-|peer-)?hover(?:\/[a-z0-9_-]+)?:[a-z[!-][^\s"'`]*|\[[^\]\s"'`]*:hover[^\]\s"'`]*\]:[^\s"'`]+))/g;
+const CLASS_BINDING = /\[class\.([^\]\s"'`=]+)\]/g;
+const SELECTOR_LIST = /:(?:is|where)\(/gi;
 
 /**
  * Blanks comments while preserving every byte offset, so a line number taken
@@ -142,7 +150,7 @@ export function selectorItems(header) {
 
 /** The Tailwind hover utilities a piece of text names, each whole (`md:hover:bg-brand`). */
 export function hoverUtilities(text) {
-  return Array.from(text.matchAll(HOVER_UTILITY), match => match[1]);
+  return Array.from(text.replace(CLASS_BINDING, ' $1 ').matchAll(HOVER_UTILITY), match => match[1]);
 }
 
 /** The hover utilities of a template or of a source's strings, one hit a line. */
@@ -159,6 +167,29 @@ export function scanUtilities(source, { strings = false } = {}) {
 /** Whether a selector styles a hovered thing: a `:hover` that stands outside every `:not(…)`. */
 export function isHoverSelector(selector) {
   return HOVER.test(selector.replace(NEGATION, ''));
+}
+
+/**
+ * Whether an `:is(…)` or `:where(…)` list of a selector, at any depth, holds
+ * both an item that hovers and one that does not: the second is another
+ * state sharing the hover's rule, just as a second selector in the rule's
+ * own list would be.
+ */
+export function mixesHover(selector) {
+  for (const match of selector.matchAll(SELECTOR_LIST)) {
+    const start = match.index + match[0].length;
+    let depth = 1;
+    let end = start;
+    while (end < selector.length && depth > 0) {
+      if (selector[end] === '(') depth += 1;
+      if (selector[end] === ')') depth -= 1;
+      end += 1;
+    }
+    const items = selectorItems(selector.slice(start, end - 1));
+    const hovering = items.filter(isHoverSelector).length;
+    if (hovering > 0 && hovering < items.length) return true;
+  }
+  return false;
 }
 
 function isQuery(header, feature) {
@@ -188,6 +219,14 @@ export function scanStyles(source) {
   const stack = [];
   let headerStart = 0;
   let i = 0;
+  const readApply = end => {
+    const raw = masked.slice(headerStart, end);
+    const declaration = raw.replace(/\s+/g, ' ').trim();
+    if (!/^@apply\b/.test(declaration) || hoverUtilities(declaration).length === 0) return;
+    if (stack.some(block => block.query || block.touch)) return;
+    const lead = raw.length - raw.trimStart().length;
+    hits.push({ line: masked.slice(0, headerStart + lead).split('\n').length, text: declaration, rule: 'apply' });
+  };
   while (i < masked.length) {
     const c = masked[i];
     if ((c === '#' || c === '$') && masked[i + 1] === '{') {
@@ -201,14 +240,10 @@ export function scanStyles(source) {
       continue;
     }
     if (c === ';') {
-      const raw = masked.slice(headerStart, i);
-      const declaration = raw.replace(/\s+/g, ' ').trim();
-      if (/^@apply\b/.test(declaration) && hoverUtilities(declaration).length > 0 && !stack.some(block => block.query || block.touch)) {
-        const lead = raw.length - raw.trimStart().length;
-        hits.push({ line: masked.slice(0, headerStart + lead).split('\n').length, text: declaration, rule: 'apply' });
-      }
+      readApply(i);
       headerStart = i + 1;
     } else if (c === '}') {
+      readApply(i);
       stack.pop();
       headerStart = i + 1;
     } else if (c === '{') {
@@ -222,7 +257,7 @@ export function scanStyles(source) {
         const items = selectorItems(header);
         const hovering = items.filter(isHoverSelector);
         if (hovering.length > 0) {
-          const shared = hovering.length < items.length;
+          const shared = hovering.length < items.length || hovering.some(mixesHover);
           const rule = underQuery ? (shared ? 'shared-under-media' : null) : shared ? 'shared' : 'bare';
           if (rule !== null) {
             const lead = raw.length - raw.trimStart().length;
@@ -534,6 +569,43 @@ function selfTest() {
     findingsFor(['src/t.component.html', 'src/t.component.ts'], file => (file.endsWith('.html') ? '<a class="hover:underline">a</a>' : "host: { class: 'peer-hover:block' }"), []).offences.map(hit => `${hit.file}:${hit.line} ${hit.rule}`),
     ['src/t.component.html:1 utility', 'src/t.component.ts:1 utility']
   );
+
+  check(
+    'an applied hover utility with no semicolon before the brace',
+    lines('.a {\n  color: blue;\n  @apply hover:border-brand\n}\n.b { @apply px-2 }'),
+    ['3 apply @apply hover:border-brand']
+  );
+  check('and under the query it passes', rules('@media (hover: hover) { .a { @apply hover:border-brand } }'), []);
+  check(
+    'a hover utility bound by [class.…]',
+    scanUtilities('<a [class.hover:underline]="on" [class.md:group-hover:bg-brand]="on" [class.hovered]="on">a</a>'),
+    [{ line: 1, text: 'hover:underline md:group-hover:bg-brand', rule: 'utility' }]
+  );
+  check(
+    'a named group or peer',
+    hoverUtilities('group-hover/row:block peer-hover/field:text-brand md:group-hover/row:underline group/row'),
+    ['group-hover/row:block', 'peer-hover/field:text-brand', 'md:group-hover/row:underline']
+  );
+  check(
+    'an arbitrary variant that holds a :hover',
+    hoverUtilities('[&:hover]:underline md:[&>a:hover]:text-brand [&:focus]:underline [&_p]:mt-2'),
+    ['[&:hover]:underline', 'md:[&>a:hover]:text-brand']
+  );
+  check('an applied arbitrary hover variant', rules('.a { @apply [&:hover]:underline; }'), ['apply']);
+  check(
+    'an :is() list that mixes a hover with another state is shared, under the query',
+    rules('@media (hover: hover) { .a:is(:hover, :focus-visible) { color: red; } }'),
+    ['shared-under-media']
+  );
+  check('and outside it', rules('.a:is(:hover, :focus-visible) { color: red; }'), ['shared']);
+  check('a :where() list does the same', rules('@media (hover: hover) { .b :where(.a:hover, .a.on) .c { color: red; } }'), ['shared-under-media']);
+  check('a list nested in another is read', rules('@media (hover: hover) { .a:is(.b:where(:hover, :active), .c:hover) { color: red; } }'), ['shared-under-media']);
+  check(
+    'an :is() list of hovers alone, or of none, is not shared',
+    rules('@media (hover: hover) { .a:is(.b:hover, .c:hover) { color: red; } .a:is(.b, .c):hover { color: red; } }'),
+    []
+  );
+  check('a negation in an :is() list beside a hover is another state', rules('@media (hover: hover) { .a:is(:hover, :not(:hover).on) { color: red; } }'), ['shared-under-media']);
 
   let failed = 0;
   for (const result of results) {

@@ -3962,7 +3962,13 @@ in a component, and every template. It fails a `:hover` rule outside the
 query (nesting counted as Sass reads it), a rule that shares its selector
 list with a selector that has no `:hover`, such a selector inside the
 query, where a touch device would lose it, an `@apply` of a hover utility
-outside the query, and a hover utility in a template. `:hover` inside
+outside the query, and a hover utility in a template. A list shared inside
+`:is(…)` or `:where(…)` (`:is(:hover, :focus-visible)`) is read as a
+shared rule, an `@apply` is read whether a semicolon or its block's brace
+ends it, and a utility is read as a class, as the name of a
+`[class.hover:…]` binding, behind a named group or peer
+(`group-hover/row:`) and as an arbitrary variant (`[&:hover]:`). `:hover`
+inside
 `:not(…)` is the state at rest and is passed over, and so is a rule under
 `@media (hover: none)`, which is written for the touch screen on purpose.
 `(any-hover: hover)` does not count as the query: a phone with a mouse

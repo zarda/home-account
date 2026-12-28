@@ -166,16 +166,16 @@ keyboard or by script.
 ### `hover:check` holds both
 
 `scripts/check-hover.mjs` runs in the static job after its `--self-test`
-(65 fixtures). It reads every stylesheet under `src`, each inline style
+(77 fixtures). It reads every stylesheet under `src`, each inline style
 of a component, and every template, and fails:
 
 | Shape | What it is |
 | --- | --- |
 | `bare` | a `:hover` rule no enclosing `@media (hover: hover)` wraps |
-| `shared` | a bare rule whose list also holds a selector with no `:hover` |
+| `shared` | a bare rule whose list also holds a selector with no `:hover`, or whose `:is(…)` or `:where(…)` list does |
 | `shared-under-media` | that list inside the query, where a touch device loses the other selector |
-| `apply` | an `@apply` of a Tailwind hover utility outside the query |
-| `utility` | a Tailwind `hover:`, `group-hover:` or `peer-hover:` class in a template or a component's strings |
+| `apply` | an `@apply` of a Tailwind hover utility outside the query, ended by a semicolon or by its block's brace |
+| `utility` | a Tailwind `hover:`, `group-hover:` or `peer-hover:` class in a template or a component's strings, a `[class.hover:…]` binding, a named group or peer (`group-hover/row:`) or an arbitrary variant (`[&:hover]:`) |
 
 The query is a `@media` whose condition holds `(hover: hover)` with no
 `not` and no comma. `(any-hover: hover)` does not count. `:hover` inside
