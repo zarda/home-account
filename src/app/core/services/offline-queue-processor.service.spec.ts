@@ -1233,14 +1233,19 @@ describe('OfflineQueueProcessorService', () => {
       ['its owner signed out', null],
       ['another account signed in', 'user-b'],
     ];
-    const unread: readonly [string, () => ProcessingResult][] = [
-      ['throws', () => { throw new Error('AI unavailable'); }],
-      ['finds nothing', () => processingResult([])],
+    const unread: readonly [string, string, () => ProcessingResult, unknown[]][] = [
+      [
+        'marks the entry failed',
+        'throws',
+        () => { throw new Error('AI unavailable'); },
+        ['img_49', 'failed', jasmine.any(String)],
+      ],
+      ['hands the entry back pending, its try unspent,', 'finds nothing', () => processingResult([]), ['img_49', 'pending']],
     ];
 
     for (const [who, account] of gone) {
-      for (const [how, answer] of unread) {
-        it(`marks the entry failed and says nothing when ${who} while the read was out and the read ${how}`, async () => {
+      for (const [outcome, how, answer, write] of unread) {
+        it(`${outcome} and says nothing when ${who} while the read was out and the read ${how}`, async () => {
           let land!: () => void;
           const held = new Promise<void>((resolve) => { land = resolve; });
           ai.processReceipt.and.returnValue(held.then(answer));
@@ -1252,7 +1257,7 @@ describe('OfflineQueueProcessorService', () => {
           await waitFor(() => queue.updateImageStatus.calls.any());
           await settle();
 
-          expect(queue.updateImageStatus).toHaveBeenCalledOnceWith('img_49', 'failed', jasmine.any(String));
+          expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([write]);
           expect(notifications.error).not.toHaveBeenCalled();
           expect(notifications.info).not.toHaveBeenCalled();
           expect(notifications.success).not.toHaveBeenCalled();

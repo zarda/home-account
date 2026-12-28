@@ -116,6 +116,25 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * a switch of account while the read was out: the entry is marked `failed`
    * all the same, and the notice would tell whoever is on the page of a
    * receipt that is not theirs.
+   *
+   * The owner is asked for at every step that would otherwise act for
+   * whoever is signed in: when the entry is peeked, after the wait for the
+   * providers, once the read has answered, inside `createTransactions` before
+   * each row's check, each row's write and the bare rewrite of a row whose
+   * photo was refused, then before the `completed` mark and before the
+   * notice. The ledger writes under whoever is signed in at that moment, so a
+   * drain that outlasted its owner's session would otherwise put the rows and
+   * the photo into the next account and tell it they were imported, or, with
+   * nobody signed in, throw and spend a try. An entry whose owner has gone
+   * before the `completed` mark is handed back as `pending`: no further row,
+   * no photo, no notice and no try spent, and its attempt is left unsettled,
+   * since there is nobody to record it for. The receipt is read again on its
+   * owner's next drain, where the rows that landed before the owner left are
+   * found by their ids and skipped. An owner who leaves while the `completed`
+   * mark is written keeps the mark and is told nothing. A read that throws
+   * after its owner left is still marked `failed`, as above, but its attempt
+   * is not settled either: a failure record is filed under the account signed
+   * in, which is no longer the receipt's.
    */
   private async processQueuedImage(id: string): Promise<void> {
     let owner: string | undefined;
@@ -143,19 +162,29 @@ export class OfflineQueueProcessorService implements OnDestroy {
       const attempt = this.receiptAttempts.begin('queue', 'receipt_image', [file]);
       try {
         const result = await this.aiStrategy.processReceipt(file);
+        if (queued.userId !== this.authService.userId()) {
+          await this.queue.updateImageStatus(id, 'pending');
+          return;
+        }
         if (result.transactions.length === 0) {
           attempt.failed('nothing_extracted');
           await this.markNotImported(id, 'No transaction could be read from this receipt', owner, triesBefore);
           return;
         }
 
-        const { landed, refused, receiptsSkipped, typesFlagged } = await this.createTransactions(
-          { id, rowSeed: queued.rowSeed },
+        const written = await this.createTransactions(
+          { id, rowSeed: queued.rowSeed, owner: queued.userId },
           result.transactions,
           file,
         );
+        if (written === null || queued.userId !== this.authService.userId()) {
+          await this.queue.updateImageStatus(id, 'pending');
+          return;
+        }
+        const { landed, refused, receiptsSkipped, typesFlagged } = written;
         attempt.succeeded(result);
         this.warnIfDropped(id, await this.queue.updateImageStatus(id, 'completed'));
+        if (queued.userId !== this.authService.userId()) return;
         const skipped = refused + receiptsSkipped;
         const t = (key: string, params?: Record<string, string | number>): string =>
           this.translation.t(key, params);
@@ -171,7 +200,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
           this.notifications.success(imported);
         }
       } catch (error) {
-        attempt.failed(error);
+        if (queued.userId === this.authService.userId()) attempt.failed(error);
         throw error;
       }
     } catch (error) {
@@ -272,12 +301,21 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * counted again on a replay, because the grade is read off what the reader
    * answered this pass and the ledger keeps none, and a refused row is never
    * counted, since there is nothing in the ledger to look at.
+   *
+   * `item.owner` is the account that queued the receipt. The ledger answers
+   * and writes for whoever is signed in when it is called, so the owner is
+   * compared with that account before each row's check, before each row's
+   * write, which is also its photo's upload, and before the bare rewrite of a
+   * row whose photo was refused. Once they differ the loop stops and `null`
+   * is returned: nothing more is asked or written, and the caller hands the
+   * entry back.
    */
   private async createTransactions(
-    item: { id: string; rowSeed: string | undefined },
+    item: { id: string; rowSeed: string | undefined; owner: string },
     transactions: ProcessedTransaction[],
     file: File,
-  ): Promise<{ landed: number; refused: number; receiptsSkipped: number; typesFlagged: number }> {
+  ): Promise<{ landed: number; refused: number; receiptsSkipped: number; typesFlagged: number } | null> {
+    const ownerLeft = (): boolean => item.owner !== this.authService.userId();
     const rowTxIds = await Promise.all(transactions.map((_, index) => queueRowTxId(item, index)));
     const metas = transactions.map((tx): ImagePositionMetadata => imageMetadataOf(tx) ?? {
       imageIndex: 0,
@@ -317,10 +355,12 @@ export class OfflineQueueProcessorService implements OnDestroy {
         }
       }
       try {
+        if (ownerLeft()) return null;
         if (await this.transactionService.hasTransaction(rowTxId)) {
           landedRows.push(tx);
           continue;
         }
+        if (ownerLeft()) return null;
 
         const resolved = resolveImportDate(tx.date, tx.fieldConfidence?.date);
         const { suggestedCategoryId } =
@@ -343,6 +383,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
           const imagesOnly =
             message === RECEIPT_IMAGE_LIMIT_ERROR || message === RECEIPT_ATTACH_FAILED;
           if (!withPhoto || !imagesOnly) throw error;
+          if (ownerLeft()) return null;
           await this.transactionService.addTransaction(bareDto, { id: rowTxId });
           receiptsSkipped++;
         }
@@ -359,6 +400,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
       }
     }
 
+    if (ownerLeft()) return null;
     if (anyFailed) {
       throw firstError instanceof Error ? firstError : new Error(this.errorMessage(firstError));
     }
