@@ -730,7 +730,9 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * window's edge falling inside it: its date is jumped to, and nothing is
    * cleared or said. That jump is made with a filter set and with none, and
    * on the pass after a clear as on the first (#678); a date already jumped
-   * to is not jumped to twice. After that jump the row is looked for once
+   * to is not jumped to twice, unless that jump was replaced before it
+   * landed, by a flipped date sort say, and the window that settled does not
+   * hold the date: it is then jumped to once more. After that jump the row is looked for once
    * more, and the filters are cleared if it came in unlisted: a row that
    * answers the search by its typo pass alone is let through while the
    * window lacks it, and is left out once the jump brings it in beside a row
@@ -798,7 +800,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     const mayClear = !filtersCleared && !this.hidden().has(id);
     if (this.stillToFind(id)) {
       if (mayClear && this.clearedFiltersFor(transaction)) return;
-      if (inRange) {
+      if (inRange || !this.windowSource.isInLoadedRange(transaction.date)) {
         await this.landed(this.windowSource.jumpTo(transaction.date));
         if (this.destroyRef.destroyed) return;
         if (mayClear && this.stillToFind(id) && this.clearedFiltersFor(transaction)) return;

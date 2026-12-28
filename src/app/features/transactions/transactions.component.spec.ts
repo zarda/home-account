@@ -981,6 +981,10 @@ describe('TransactionsComponent', () => {
     it('jumps once to a date the window does not hold and clears nothing when the filters let the row through', fakeAsync(() => {
       transactionService.getTransactionOnce.and.resolveTo(inJune);
       windowSource.isInLoadedRange.and.returnValue(false);
+      windowSource.jumpTo.and.callFake(() => {
+        windowSource.isInLoadedRange.and.returnValue(true);
+        return Promise.resolve();
+      });
       standingUnder({ ...june, type: 'expense', searchQuery: 'lun' });
 
       queryParams$.next({ tx: 'tx-7' });
@@ -1273,6 +1277,10 @@ describe('TransactionsComponent', () => {
 
       it('does not jump a second time to a date the window did not hold', fakeAsync(() => {
         windowSource.isInLoadedRange.and.returnValue(false);
+        windowSource.jumpTo.and.callFake(() => {
+          windowSource.isInLoadedRange.and.returnValue(true);
+          return Promise.resolve();
+        });
         standingUnder({});
 
         queryParams$.next({ tx: 'tx-7' });
@@ -1280,6 +1288,28 @@ describe('TransactionsComponent', () => {
 
         expect(windowSource.jumpTo).toHaveBeenCalledTimes(1);
         expect(windowSource.refresh).not.toHaveBeenCalled();
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+
+      it('jumps again when its own jump was replaced, the sort flipped before it landed, and the window that settled does not hold the date', fakeAsync(() => {
+        windowSource.isInLoadedRange.and.returnValue(false);
+        windowSource.jumpTo.and.callFake(() => {
+          windowSource.jumpTo.and.callFake(() => {
+            windowSource.isInLoadedRange.and.returnValue(true);
+            windowSource.visibleWindow.set([lunch]);
+            return Promise.resolve();
+          });
+          page.onDateSortChange('asc');
+          return Promise.resolve();
+        });
+        standingUnder({});
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.jumpTo).withContext('the jump the sort replaced, and the one after it').toHaveBeenCalledTimes(2);
+        expect(windowSource.refresh).not.toHaveBeenCalled();
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
         expect(dialog.open).toHaveBeenCalledTimes(1);
       }));
 
