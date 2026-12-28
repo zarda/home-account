@@ -19,6 +19,7 @@ import {
   accessibleName,
   catalogTranslationStub,
   catalogTranslator,
+  createTranslationStub,
   expectPainted,
   headingOutline,
   provideNoMotion,
@@ -928,6 +929,70 @@ describe('SpendingAnalysisComponent', () => {
       toggle.click();
       renderFixture.detectChanges();
       expect(rowHeads().length).withContext('opened again').toBe(3);
+    });
+
+    it('follows a change of language while the table is open: its button, its caption, its region and its heads turn to the new words, and its rows stay', async () => {
+      const locale = signal<SupportedLocale>('en');
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [SpendingAnalysisComponent],
+        providers: [
+          provideAppCharts(),
+          { provide: CurrencyService, useValue: mockCurrencyService },
+          {
+            provide: TranslationService,
+            useValue: {
+              ...createTranslationStub({
+                t: (key, params) => catalogTranslator(locale())(key, params),
+                currentLocale: locale,
+              }),
+              getIntlLocale: () => INTL_LOCALES[locale()],
+            },
+          },
+          provideNoMotion()
+        ]
+      }).compileComponents();
+      renderFixture = TestBed.createComponent(SpendingAnalysisComponent);
+      instance = renderFixture.componentInstance;
+      instance.transactions = monthTransactions();
+      instance.categories = mockCategories;
+      instance.dateRange = monthRange;
+      document.body.appendChild(host());
+      try {
+        renderFixture.detectChanges();
+        const toggle = host().querySelector('app-chart-data-table button') as HTMLButtonElement;
+        toggle.click();
+        renderFixture.detectChanges();
+        const opened = table();
+        const figures = bodyRows();
+        const seen: string[][] = [];
+
+        for (const next of ['en', 'ja', 'tc'] as const) {
+          locale.set(next);
+          renderFixture.detectChanges();
+          const t = catalogTranslator(next, { strict: true });
+          const caption = t('reports.incomeVsExpensesTrend');
+
+          expect(table()).withContext(`${next}: the table stays open, the one that was opened`).toBe(opened);
+          expect(toggle.textContent?.trim()).withContext(`${next}: the button`).toBe(t('common.hideTable'));
+          expect(table().caption?.textContent?.trim()).withContext(`${next}: the caption`).toBe(caption);
+          expect(host().querySelector('app-chart-data-table [hidden]')?.textContent?.trim())
+            .withContext(`${next}: the region's name`)
+            .toBe(t('common.tableScrollArea', { name: caption }));
+          expect(heads())
+            .withContext(`${next}: the column heads`)
+            .toEqual([t('common.month'), t('common.income'), t('common.totalExpenses'), t('reports.savingsRate')]);
+          expect(rowHeads()).withContext(`${next}: the row heads, the axis's own labels`).toEqual(instance.chartData().labels as string[]);
+          expect(bodyRows()).withContext(`${next}: the figures`).toEqual(figures);
+          seen.push([toggle.textContent!.trim(), ...heads().map(head => head ?? ''), ...rowHeads().map(head => head ?? '')]);
+        }
+
+        expect(seen[1]).withContext('ja reads apart from en').not.toEqual(seen[0]);
+        expect(seen[2]).withContext('tc reads apart from ja').not.toEqual(seen[1]);
+        expect(seen[1].slice(5)).withContext("the months' labels follow the language too").not.toEqual(seen[0].slice(5));
+      } finally {
+        host().remove();
+      }
     });
 
     it('has a row for each month at month granularity, headed Month, with the savings-rate column the chart draws', async () => {
