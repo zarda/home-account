@@ -331,6 +331,17 @@ handler writes the switch or the select itself as well as the signal behind
 it, since a refusal that lands before the page has drawn the pick leaves the
 binding nothing to change. A refused *Require a PIN* opens no PIN form.
 
+Only the newest pick puts its control back. Two flips of the switch, or two
+picks of the timeout, made one after the other are two saves out at once,
+and they answer in any order. Each control counts its picks (`NewestPick` in
+`core/utils/newest-pick.utils.ts`), and a refused save moves the control
+only when no pick was made on it since: an older pick refused while a newer
+save is out raises its notice and leaves the control to that save, which
+either lands, and the control already shows it, or is refused and puts the
+control back itself. *Remove PIN*'s save counts as a flip of the switch.
+Held under *picks made one after the other, their saves out at once*
+([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)).
+
 *Remove PIN* clears the device first, so the PIN is gone whatever the account
 answers. When the account refuses to turn the lock off, one error notice says
 both, *PIN removed. Couldn't save “Require a PIN” to your account.*, up for
@@ -423,11 +434,10 @@ the account can be reached.
 - **Settings shows the fallback's switch.** On a degraded session *Require a
   PIN* reads off even while the lock is engaged, as every other control on
   the page shows the fallback's value.
-- **Two overlapping picks on one control can leave it on the older value.**
-  When an earlier pick is refused while a later one is still out, *Require a
-  PIN* or *Lock after* goes back to the stored value, and nothing moves it
-  when the later save lands, until the page is opened again
-  ([ADR 0293](ADR/0293-a-failed-save-names-its-setting-and-a-control-only-the-account-holds-goes-back.md)).
+- **A new *Lock after* applies once the profile write is acknowledged**,
+  and offline only at the reconnect, since `AppLockService` reads the delay
+  off the profile. The time to undo a delete had the same wait and no longer
+  has ([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)); the lock's delay was left as it is.
 - **A lock screen whose PIN was removed in another tab stays.** *Remove PIN*
   in an unlocked tab clears the record, and a tab sitting on `/lock` hears
   it: its lock falls, but nothing navigates, and its PIN field can no longer

@@ -265,6 +265,16 @@ since it is a string from the account document. The date pickers read the
 same preference (below), so an input shows a date the way the row it edits
 does.
 
+**A format the account refuses is not shown.** Settings' *Date Format*
+select saves the pick as it is made. A refused save puts the select, and the
+worked example under it, back to `DateFormatService.preference()`, which is
+what every date is written and read by ([ADR 0293](ADR/0293-a-failed-save-names-its-setting-and-a-control-only-the-account-holds-goes-back.md)). Only the newest pick does
+so: with two picks out at once, an older one that is refused leaves the
+select to the newer save ([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)). On the emulators,
+`profile-settings.component.smoke.spec.ts` picks `YYYY-MM-DD` on a profile
+the rules refuse an update to and reads the select back on `auto` and its
+example unchanged.
+
 ### A range, and a date with its time
 
 `DateFormatService.formatRange(start, end)` writes each end by `formatDate`

@@ -2657,8 +2657,8 @@ raises a notice, and the notice is its one voice
 | What | The notice | A failure |
 |---|---|---|
 | A transaction added or edited | *Added {description}* or *Saved {description}* (`transactions.added`, `transactions.saved`), beside one action, **View** | the form's own error, as before |
-| A budget created or edited | *Budget {name} created*, *Budget {name} saved* (`budget.created`, `budget.saved`) | `common.error` |
-| A budget deleted | *Budget {name} deleted* (`budget.deleted`) | `common.error` |
+| A budget created or edited | *Budget {name} created*, *Budget {name} saved* (`budget.created`, `budget.saved`) | *Couldn't save budget {name}.* (`budget.saveFailed`) |
+| A budget deleted | *Budget {name} deleted* (`budget.deleted`) | *Couldn't delete budget {name}.* (`budget.deleteFailed`) |
 | A feedback entry deleted | *Feedback of {date} deleted*, or *Feedback deleted* for an entry not yet stamped (`about.feedback.deleted`, `deletedUndated`) | *Couldn't delete your feedback* (`about.feedback.deleteFailed`) |
 | A saved answer deleted, in the search history or the search dialog | *Deleted {query}* (`aiSearch.historyDeleted`) | *Couldn't delete {query}* (`aiSearch.historyDeleteFailed`) |
 | A typed AI key saved or removed, on each of `/ai`'s three cards that take one | *{provider} API key saved*, *{provider} API key removed* (`aiPage.keySaved`, `aiPage.keyRemoved`) | *Could not save the API key. Try again.* (`aiPage.keySaveFailed`), as before |
@@ -2793,9 +2793,11 @@ Material's snack bar would read the action's label out with the message in
 its own live region, so that region is off for this notice
 (`withAction` opens it with `politeness: 'off'`), and the notice is
 announced once, politely, through the queue, in words that name the action
-and the window: *Deleted {description}. Undo is available for 10 seconds.*
+and the window: *Deleted {description}. Undo is available for 10 seconds.
+It ends sooner if this page is closed or leaves the screen, another
+transaction is deleted or another notice takes its place.*
 (`transactions.deletedWithUndoFor`, the setting's own label in its
-`{{length}}` slot), or, with the window off, *Deleted {description}. Undo
+`{{length}}` slot; the second sentence since [ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)), or, with the window off, *Deleted {description}. Undo
 stays available while this page is open and on screen.*
 (`transactions.deletedWithUndoUntilLeft`). Both carry the translated
 `common.undo` in their `{{action}}` slot, so every language names the button
@@ -3439,7 +3441,7 @@ document root the way `ThemeService` carries the theme (see [ADR 0070](ADR/0070-
 | High contrast | `highContrast?: boolean` | Adds `.high-contrast` to `<html>` |
 | Reduce motion | `reducedMotion?: boolean` | Adds `.reduced-motion` to `<html>`, and zeroes the animations CSS cannot reach |
 | Single-key shortcuts | `characterShortcuts?: boolean`, absent meaning on | Off, `n` and `?` reach the page instead of adding a transaction and showing the shortcuts ([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)) |
-| Time to undo a delete | `undoWindowSeconds?: number` — one of `10`, `30`, `120`, `0` | How long a deleted transaction's Undo is offered, `0` until the page is left; anything else reads as ten seconds (`effectiveUndoWindowMs`, [ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)) |
+| Time to undo a delete | `undoWindowSeconds?: number` — one of `10`, `30`, `120`, `0` | How long a deleted transaction's Undo is offered, `0` until the page is left; anything else reads as ten seconds; a length just picked applies from the pick, before its save has answered (`effectiveUndoWindowMs`, `UndoWindowService`, [ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)) |
 
 The three switches are named by the words their own label shows and
 described by the hint under them (*Accessible names come from the catalog*);
@@ -5503,18 +5505,21 @@ did not describe
   word until that notice goes. Heard at once, shown late, or both, is a
   decision not yet taken; *waits as long as that Undo has no window, an hour
   on included, and names the failed row once its notice goes* pins the wait.
-- **A new length applies once the profile write is acknowledged**, and
-  offline only at the reconnect, since the preference reaches the account
-  after the write; the app lock's delay behaves the same. An optimistic
-  merge in `AuthService` would close it.
+- **A length picked and reloaded on before its save answered is the
+  account's again.** A new length applies from the pick: `UndoWindowService`
+  holds it over the account's until the save answers, for the delete's
+  reader alone ([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)). It holds it in memory, so a reload drops the pick and
+  the window is whatever the profile's read then gives. The app lock's
+  delay still applies only once its write is
+  acknowledged.
 - **A notice opened from inside a dialog takes the Undo notice's place**,
   and the delete is made though the dialog is open, timed or off; *still
   makes the delete when a notice opened from inside the dialog takes the
   Undo notice's place, the window timed or off* pins it.
 - **Every window ends early** when the page is hidden, when another notice
   takes its place, a saved transaction's among them, or when another row is
-  deleted. The hint and the untimed sentence say the first; the timed
-  sentences say none of them, and the save's notice says nothing of the
+  deleted. The hint and the untimed sentence say the first and the timed
+  sentence says all three (ADR 0305); the save's notice says nothing of the
   delete it made final (ADR 0222).
 - **View stays three seconds.** Hover or focus holds a saved transaction's
   notice, and the three seconds are counted from its own open, but a

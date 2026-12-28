@@ -193,6 +193,28 @@ it. A blob stored before OpenRouter existed has no `openrouterModel`, and the
 merge over the defaults gives it the default one.
 `ai-strategy.service.spec.ts` pins the write.
 
+**The provider order is the account's, one field a feature.** The five
+selects of *AI Processing* (receipt scanning, categorization, insights,
+search, translation) each write their own field,
+`preferences.llmProviderPreferences.<feature>`, through
+`AuthService.updatePreferenceFields`, and `CloudLLMProviderService` reads
+the map laid over the defaults, so a map that holds one field is a whole
+answer. The map used to be written whole: a pick on a second select, made
+while the first one's save was out, carried the first pick with it, and an
+account that refused the first and took the second held a provider its
+select had gone back from. A refused pick names its select and puts that
+one select back to the provider the profile holds; with two picks out on
+one select, only the newest puts it back. The insights detail level follows
+the same rule. `ai-settings-page.component.spec.ts` holds it under *a
+refused save, on the select itself*
+([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)).
+
+The page's two memory clears, *Forget all* under *Remembered categories*
+and under *Remembered tags*, say *Couldn't clear the remembered
+categories.* and *Couldn't clear the remembered tags.* when the clear
+fails (`aiPage.categoryMemoryClearFailed`, `aiPage.tagMemoryClearFailed`),
+where both said *Error*.
+
 `autoSync` is the one of the six that names no model. The offline queue
 reads it as the connection comes back and drains only while it is on, and
 turning it on with receipts waiting drains them at once and says what

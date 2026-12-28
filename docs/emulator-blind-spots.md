@@ -1354,9 +1354,16 @@ the failure happens
   (`security-settings.component.smoke.spec.ts`). The real client refuses the
   write, and the choice on the server is read back unchanged. The translator
   and `NotificationService` are stood in for, so the notice is read as its key
-  and the setting's key. A save the server itself refuses, and the other
-  controls that go back, are in the component specs, over doubles
+  and the setting's key. The other controls that go back are in the
+  component specs, over doubles
   ([ADR 0293](ADR/0293-a-failed-save-names-its-setting-and-a-control-only-the-account-holds-goes-back.md)).
+  A save the server itself refuses has one case since: the rules hold no
+  preference's value, so `profile-settings.component.smoke.spec.ts` patches
+  the profile past them into one they accept no update to, picks a date
+  format, and reads `permission-denied` come back and the select go back.
+  Two saves of one control out at once, the first refused, are staged over
+  doubles only
+  ([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)).
 - **A categorizer's 72.** The emulators hold no provider. A stand-in gives
   the answer, and its row is then really stored
   (`import-wizard.smoke.spec.ts`).
@@ -1709,7 +1716,7 @@ close:
 | A real reconnect draining the offline queue | the `online` event dispatched by hand, with the switch off and on | `offline-queue-processor.service.smoke.spec.ts`, above |
 | A drained receipt's notice on screen | the words and the time asked for, with the reader's answer and the notification service stood in for; the snackbar's text in three languages in a driven journey (diagnostic-grade); two receipts drained together in no browser run | `offline-queue-processor.service.smoke.spec.ts`, [e2e.md](e2e.md) journey 225, above |
 | A drained receipt that fails | a stand-in reader that refuses, over the queue's real store: the notice's words on each of three tries, the counts, and one receipt landing beside one that fails; *Sync Now* and the card in the unit specs | `offline-queue-processor.service.smoke.spec.ts`, `ai-settings-page.component.spec.ts`, above |
-| A settings save the server refuses | the case's own client shut down under the switch, the choice read back from the server; a refusal over doubles | `analytics.service.smoke.spec.ts`, `security-settings.component.smoke.spec.ts`, the settings panels' component specs, above |
+| A settings save the server refuses | the case's own client shut down under the switch, the choice read back from the server; the rules' own refusal of a profile patched past them; overlapping saves over doubles | `analytics.service.smoke.spec.ts`, `security-settings.component.smoke.spec.ts`, `profile-settings.component.smoke.spec.ts`, the settings panels' component specs, above |
 | Focus when a control leaves by itself | `document.activeElement` in a headless browser, after a real shutdown or a memberships listener stopped by a stand-in; a device's landing in the unit specs; what is heard in no run | `failed-reads.smoke.spec.ts`, above |
 | A `?panel=` that changes under the open page | the router's own move and the test bed's Back; a pressed link and the browser's history in neither | `routes-arrival.smoke.spec.ts`, above |
 | What Vision reads from a photo | the text handed to the lane by every case and browser journey, one of them the euro refund slip's as a device returned it; the texts of four receipts and the cards made of them read in the native build on the simulator; a camera's photo, a phone and the on-device model in no run | `native-receipt.service.smoke.spec.ts`, `import-wizard.smoke.spec.ts`, `receipt-text-parser.spec.ts`, [e2e.md](e2e.md) D7 and D8, above |

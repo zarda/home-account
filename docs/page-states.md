@@ -690,6 +690,60 @@ was told would land did not. A save that lands while the waiting form is
 still open closes it and says what was saved, and nothing of waiting
 ([ADR 0222](ADR/0222-a-save-or-a-delete-that-lands-says-so-and-one-that-fails-says-that.md)).
 
+**A save that fails says which.** The transaction form says *Couldn't save
+the transaction.* (`transactions.saveFailed`) where it has no nearer
+sentence, the split's, the goal link's and the attachment's coming first,
+and the budget form *Couldn't save budget {name}.* (`budget.saveFailed`);
+a budget's delete says *Couldn't delete budget {name}.*
+(`budget.deleteFailed`). The receipt images dialog says *Couldn't load your
+receipt images.*, *Couldn't remove the receipt image.* and *Couldn't remove
+the {count} receipt images.* (`receiptImages.loadFailed`, `removeFailed`,
+`removeAllFailed`), the second also for a stored image removed in the
+transaction form, and the AI page's two memory clears say *Couldn't clear
+the remembered categories.* and *Couldn't clear the remembered tags.* Each
+was *Error* before ([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md); [i18n.md](i18n.md) lists the keys).
+
+### A setting that saves as it is picked
+
+A control in Settings saves each pick as it is made and closes nothing, so
+what a refusal leaves is the control itself:
+
+- **The notice names the setting**, *Couldn't save “Date Format” to your
+  account.* (`settings.saveFailed`, built by `saveFailedNotice`).
+- **A control whose value only the account holds goes back** to what the
+  profile holds as the refusal arrives: the app lock's switch and timeout,
+  the base currency, the date format, the five provider selects, the
+  insights detail and the time to undo a delete. A look this device already
+  shows stays as picked: the theme, the language, the text size, high
+  contrast and reduced motion ([ADR 0293](ADR/0293-a-failed-save-names-its-setting-and-a-control-only-the-account-holds-goes-back.md)).
+- **Only the newest pick puts a control back.** Two picks on one control
+  are two saves out at once, answering in any order. Each of the first ten
+  controls above counts its picks (`NewestPick`,
+  `core/utils/newest-pick.utils.ts`); an older pick that is refused raises
+  its notice and leaves the control to the newer save, which shows already
+  if it lands and puts the control back itself if it is refused. Before, the
+  older refusal put the control back and nothing moved it when the newer
+  save landed.
+- **A provider select writes its own field**,
+  `preferences.llmProviderPreferences.<feature>`, through
+  `AuthService.updatePreferenceFields`, so a pick on one select carries no
+  other select's pick to the account with it.
+- **A language is saved once the page is drawn in it**; a catalog that
+  failed saves nothing ([i18n.md](i18n.md)).
+- **A new time to undo a delete applies from the pick**:
+  `UndoWindowService` holds it over the account's until the save answers,
+  for `PendingDeleteService` alone, and a refusal drops it. The profile is
+  not moved before its write, so every put-back above still reads the
+  stored value.
+
+The unit specs of the four panels hold the orders two saves can answer in,
+under *two picks on one select, both saves out at once* and *picks made one
+after the other, their saves out at once*.
+`profile-settings.component.smoke.spec.ts` has the emulator's own rules
+refuse a date format, on a profile the rules no longer accept an update to,
+and reads the select and its example back at the account's and the server
+unchanged ([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)).
+
 ## Nothing to act on
 
 An action whose subject is known to count 0 is disabled, stays reachable,
