@@ -500,6 +500,60 @@ describe('appConfig', () => {
     expect(asked).toContain(VisualViewportService);
   });
 
+  it('hands the kept deletes\' finish, the ledger sweep and the notification taps to the app: its initializers arm each for the account signed in (#621)', async () => {
+    const finisher = jasmine.createSpyObj<KeptDeleteFinisher>('KeptDeleteFinisher', ['finishKeptDeletes']);
+    finisher.finishKeptDeletes.and.resolveTo();
+    const sweeper = jasmine.createSpyObj<LedgerSweeper>('LedgerSweeper', ['reconcileAll']);
+    sweeper.reconcileAll.and.resolveTo();
+    const taps = jasmine.createSpyObj<NotificationTapArmer>('NotificationTapArmer', ['arm']);
+    taps.arm.and.resolveTo();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: { userId: signal('u1') } },
+        { provide: PwaService, useValue: { isOnline: signal(true) } },
+        { provide: PendingDeleteResume, useValue: finisher },
+        { provide: LedgerShareService, useValue: sweeper },
+        { provide: NotificationTapService, useValue: taps },
+      ],
+    });
+    const app = TestBed.inject(Injector);
+    const refused: unknown[] = [];
+    const onlyTheInjector = {
+      get: (token: unknown): unknown => {
+        if (token === Injector) return app;
+        refused.push(token);
+        throw new Error('this case builds no service of the app');
+      },
+    } as unknown as Injector;
+    const idle: (() => void)[] = [];
+    spyOn(window, 'requestIdleCallback').and.callFake(task => idle.push(() => task({} as IdleDeadline)));
+    spyOn(Capacitor, 'isNativePlatform').and.returnValue(false);
+    const initializers = providedRecords(appConfig.providers)
+      .filter(record => record.provide === APP_INITIALIZER)
+      .map(record => record.useValue as () => unknown);
+
+    let ran = 0;
+    for (const initializer of initializers) {
+      try {
+        runInInjectionContext(onlyTheInjector, initializer);
+        ran += 1;
+      } catch {
+        continue;
+      }
+    }
+    TestBed.tick();
+    for (const task of idle.splice(0)) task();
+    for (let turn = 0; turn < 50 && !(finisher.finishKeptDeletes.calls.any() && sweeper.reconcileAll.calls.any() && taps.arm.calls.any()); turn++) {
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+
+    expect(ran).withContext('the initializers that ask for the injector alone: the three armings').toBe(3);
+    expect(refused.length).withContext('precondition: the other initializers were met and refused').toBeGreaterThan(5);
+    expect(finisher.finishKeptDeletes).withContext('armPendingDeleteResume').toHaveBeenCalledOnceWith('u1');
+    expect(sweeper.reconcileAll).withContext('armLedgerSweep').toHaveBeenCalledOnceWith('start');
+    expect(taps.arm).withContext('armNotificationTaps').toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the locale id Angular reads at bootstrap (pin)', () => {
     expect(providedTokens(appConfig.providers)).toContain(LOCALE_ID);
   });
