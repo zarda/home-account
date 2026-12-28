@@ -16,7 +16,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { ClientGoneService } from '../../../core/services/client-gone.service';
 import { TranslatePipe } from '../../pipes/translate.pipe';
-import { FocusContext, focusWhenRendered } from '../../utils/focus-when-rendered';
+import { FocusContext, focusWhenRendered, holdsFocus } from '../../utils/focus-when-rendered';
 
 /** Counts the instances made, so each sentence has an id of its own. */
 let made = 0;
@@ -150,9 +150,7 @@ export class LoadFailedComponent {
    * takes the button away: focus anywhere else, or nowhere, stays.
    */
   private focusSentenceInPlaceOfButton(): void {
-    const { host } = this.focus;
-    const active = host.ownerDocument.activeElement;
-    if (!active || active !== host.querySelector('button')) return;
+    if (!holdsFocus(this.focus.host.querySelector('button'))) return;
     focusWhenRendered(this.focus, '.load-failed-landing', { onlyIfDropped: true });
   }
 }

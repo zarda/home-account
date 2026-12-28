@@ -48,7 +48,7 @@ import { QuickAddService } from '../../core/services/quick-add.service';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner/loading-spinner.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
-import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-rendered';
+import { FocusContext, focusWhenRendered, holdsFocus } from '../../shared/utils/focus-when-rendered';
 import { TranslationService } from '../../core/services/translation.service';
 import {
   NOTICE_MS_PER_EXTRA_SENTENCE,
@@ -587,7 +587,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * says and moves nothing.
    */
   private async followTotals(sweep: () => Promise<boolean>): Promise<void> {
-    const held = !!this.totalsGroup()?.contains(this.focus.host.ownerDocument.activeElement);
+    const held = holdsFocus(this.totalsGroup());
     if (held) focusWhenRendered(this.focus, TOTALS_GROUP, { onlyIfDropped: true });
     if (!(await sweep()) || this.destroyRef.destroyed) return;
     this.announcer.announce(this.totalsAnnouncementText(), 'polite', 'replace');
@@ -611,9 +611,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * drawn at a time, so the button found is the one that held focus.
    */
   private focusInPlaceOfRetryTotals(): void {
-    const { host } = this.focus;
-    const active = host.ownerDocument.activeElement;
-    if (!active || active !== host.querySelector(TOTALS_RETRY)) return;
+    if (!holdsFocus(this.focus.host.querySelector(TOTALS_RETRY))) return;
     focusWhenRendered(this.focus, [TOTALS_RETRY, TOTALS_GROUP], { onlyIfDropped: true });
   }
 
