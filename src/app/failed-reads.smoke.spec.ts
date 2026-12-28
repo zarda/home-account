@@ -320,8 +320,11 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     mode: TapMode;
     /** How many of the named reads opened a listener on the SDK. */
     sdkOpens: number;
-    /** Fails every named read that stands open with `unavailable`, closing its SDK listener, and says how many. */
-    failOpen: () => number;
+    /**
+     * Fails every named read that stands open, closing its SDK listener, and
+     * says how many: with `unavailable` unless the case names another code.
+     */
+    failOpen: (code?: string) => number;
     /** Opens the SDK's own listener under every named read that `wait` left silent, and says how many. */
     answerWaiting: () => number;
   }
@@ -338,14 +341,14 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
   function tapReads(named: (path: string, options?: QueryOptions) => boolean, mode: TapMode): Tap {
     const reads = TestBed.inject(FirestoreService);
     const zone = TestBed.inject(NgZone);
-    const open = new Set<() => void>();
+    const open = new Set<(code?: string) => void>();
     const waiting = new Set<() => void>();
     const tap: Tap = {
       mode,
       sdkOpens: 0,
-      failOpen: () => {
+      failOpen: (code?: string) => {
         const failing = [...open];
-        for (const fail of failing) fail();
+        for (const fail of failing) fail(code);
         return failing.length;
       },
       answerWaiting: () => {
@@ -368,11 +371,11 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
               complete: () => subscriber.complete()
             });
           };
-          const fail = (): void => {
+          const fail = (code = 'unavailable'): void => {
             open.delete(fail);
             waiting.delete(listen);
             listener.unsubscribe();
-            zone.run(() => subscriber.error(Object.assign(new Error('The case stopped this read'), { code: 'unavailable' })));
+            zone.run(() => subscriber.error(Object.assign(new Error('The case stopped this read'), { code })));
           };
           if (tap.mode === 'refuse') {
             fail();
@@ -982,27 +985,65 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
   );
 
   it(
-    "hands focus from the member view's email field to the notice's Retry when a stand-in stops the memberships listener of a running client",
+    "hands focus from the member view's email field to the notice's Retry when a stand-in refuses the memberships listener of a running client whose account is still signed in",
     async () => {
       /**
        * The rules never refuse an owner their own index and the emulator ends
-       * no one listener of a healthy client, so the failure is `tapReads`'s
-       * over a listener that had answered from the emulator.
+       * no one listener of a healthy client, so the refusal is `tapReads`'s
+       * over a listener that had answered from the emulator. A refusal is
+       * not held under the stale mark, so it reaches the page's own notice.
        */
       const { uid } = await bringOnline('household-focus-retry');
       await TestBed.inject(HouseholdService).create(HOUSEHOLD);
-      quietConsole('warn', ['[HouseholdService]']);
       const memberships = tapReads(path => path === `users/${uid}/households`, 'sdk');
       const page = await focusInMemberView();
       expect(memberships.sdkOpens).withContext('memberships listeners the page opened on the SDK').toBeGreaterThan(0);
 
-      expect(memberships.failOpen()).withContext('memberships listeners the case stopped').toBeGreaterThan(0);
-      await waitFor('the notice once the listener stopped', () => !!page.querySelector('.household-unavailable'));
+      expect(memberships.failOpen('permission-denied')).withContext('memberships listeners the case refused').toBeGreaterThan(0);
+      await waitFor('the notice once the listener was refused', () => !!page.querySelector('.household-unavailable'));
 
       const button = expectMembershipsUnavailable(page, 'common.retry');
       expect(await focusRestsOn('common.retry')).withContext(`focus on Retry, and it is on ${focused()}`).toBeTrue();
       expect(document.activeElement).withContext("the focused button, the notice's own").toBe(button);
       expect(TestBed.inject(FirestoreService).clientGone()).withContext('clientGone on a client that runs').toBeFalse();
+      expect(staleLine(page).shown).withContext('the stale line beside the notice').toBeFalse();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "keeps the household on show and focus in its email field when a stand-in stops the memberships listener after it answered, says so in the shell's stale line with no notice of the page's own, and a Refresh clears the line",
+    async () => {
+      const { uid } = await bringOnline('household-held');
+      await TestBed.inject(HouseholdService).create(HOUSEHOLD);
+      const warn = quietConsole('warn', ['[HouseholdService]']);
+      const memberships = tapReads(path => path === `users/${uid}/households`, 'sdk');
+      const page = await focusInMemberView();
+      const field = document.activeElement;
+      const opensBefore = memberships.sdkOpens;
+      expect(opensBefore).withContext('memberships listeners the page opened on the SDK').toBeGreaterThan(0);
+      expect(staleLine(page).shown).withContext('the stale line while the listener runs').toBeFalse();
+
+      expect(memberships.failOpen()).withContext('memberships listeners the case stopped').toBe(opensBefore);
+      await waitFor('the stale line', () => staleLine(page).shown);
+
+      expect(staleLine(page).words).withContext("the line's words").toBe('shell.stale');
+      expect(page.querySelector('.household-unavailable')).withContext("the page's own notice").toBeNull();
+      expect(page.querySelector('.household-lost')).withContext('the lost-access notice').toBeNull();
+      expect(page.querySelector('.household-offline')).withContext('the offline notice').toBeNull();
+      expect(page.querySelector('.member-view .invite-form input')).withContext('the member view, still on show').toBe(field);
+      expect(document.activeElement).withContext('focus, where the reader had it').toBe(field);
+      expect(page.textContent).withContext("the household's name, kept").toContain(HOUSEHOLD);
+      expect(consoleLines(warn, '[HouseholdService] The memberships read stopped').length)
+        .withContext('warnings of the stop, one for each listener stopped')
+        .toBe(opensBefore);
+
+      staleLine(page).button?.click();
+      await waitFor('the stale line gone once the reopened read answered', () => !staleLine(page).shown);
+
+      expect(memberships.sdkOpens).withContext('memberships listeners opened on the SDK once refreshed').toBe(opensBefore * 2);
+      expect(page.querySelector('.member-view .invite-form input')).withContext('the member view, the same one').toBe(field);
+      expect(page.querySelector('.household-unavailable')).withContext("the page's own notice, to the end").toBeNull();
     },
     CASE_TIMEOUT
   );
