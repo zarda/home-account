@@ -210,6 +210,38 @@ describe('AppLockComponent', () => {
     });
   });
 
+  describe('the screen\'s edges on a device with a notch and a home indicator (real styles, #621)', () => {
+    const screen = (): HTMLElement => (fixture.nativeElement as HTMLElement).querySelector('.app-lock') as HTMLElement;
+    const padding = (side: 'Top' | 'Right' | 'Bottom' | 'Left'): number =>
+      parseFloat(getComputedStyle(screen())[`padding${side}` as 'paddingTop']);
+
+    it('pads each edge by the larger of its 24px gutter and that edge\'s inset, never their sum', () => {
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.setProperty('--safe-top', '59px');
+      host.style.setProperty('--safe-bottom', '34px');
+      host.style.setProperty('--safe-left', '8px');
+      host.style.setProperty('--safe-right', '0px');
+
+      expect(padding('Top')).withContext('under a 59px notch').toBeCloseTo(59, 0);
+      expect(padding('Bottom')).withContext('over a 34px home indicator').toBeCloseTo(34, 0);
+      expect(padding('Left')).withContext('an 8px inset, inside the gutter').toBeCloseTo(24, 0);
+      expect(padding('Right')).withContext('no inset').toBeCloseTo(24, 0);
+    });
+
+    it('keeps its card clear of the insets: the card\'s top stands below the notch', () => {
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.setProperty('--safe-top', '400px');
+      host.style.setProperty('--safe-bottom', '0px');
+      host.style.setProperty('--safe-left', '0px');
+      host.style.setProperty('--safe-right', '0px');
+
+      const card = host.querySelector('.lock-card') as HTMLElement;
+      expect(card.getBoundingClientRect().top - screen().getBoundingClientRect().top)
+        .withContext('the card\'s top, px below the screen\'s, under a 400px inset')
+        .toBeGreaterThanOrEqual(400);
+    });
+  });
+
   it('blocks submission while throttled', () => {
     appLock.blockedForMs.and.returnValue(8_000);
     component.pin.set('123456');
