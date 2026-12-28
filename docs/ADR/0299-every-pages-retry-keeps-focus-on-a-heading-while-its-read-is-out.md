@@ -330,14 +330,25 @@ household, whose wait is the same view.
   Tab, is let go when focus first leaves it, so one who comes back to it
   stays; one who held focus elsewhere at the press and then moves to the
   header for the first time is still moved on.
+  *Closed by
+  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  every hold is let go when focus leaves it, and stands only where it
+  moved focus itself.*
 - **A retried read that is replaced before it answers leaves focus on the
   heading.** A period change on Reports, for one, opens a read that no
   *Retry* asked for, the retried one is let go, and no landing runs. Focus stays where the hold put it, on a heading that is still on
   the page. Read in the code; no case stages it.
+  *Narrowed by
+  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  Reports keeps the landing for the read that answers, and four cases
+  stage it. Forecast and the dashboard do not.*
 - **A household retry that ends on *not loaded on this device* has no
   landing.** That view announces itself and is no landing of a swap, so
   focus stays on the page's heading and the swap goes on waiting for the
   household's own view.
+  *Closed by
+  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  the retry's own swap lands on the notice, and goes on waiting.*
 - **The nested surfaces were read in hosts built for the spec.** Goals,
   Recurring and Forecast are mounted under a page header in a wrapper of
   the spec's own, the category manager inside an expansion panel of the
@@ -353,12 +364,18 @@ household, whose wait is the same view.
   landing for a table that does not scroll, took the page from 498px down
   to its top. Reports' period landing on *Show as table* took the page
   474px down. Neither is changed here.
+  *Closed by
+  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  both are focused where they stand while the press is in view.*
 - **The category manager's hold is a control.** Enter or Space on the
   panel's header while the read is out closes the panel over the spinner.
 - **The indicator was not measured on these headings in a spec.** They
   draw the app's one `:focus-visible` outline, which 0294's cases read on
   the dashboard's cards. The browser run below read it as computed on
   Budgets' heading alone, and as painted nowhere.
+  *Closed by
+  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  the shared helper reads it, as computed, on every surface's heading.*
 - **No screen reader was run and no device was used.** How the heading and
   the landing after it are read out, one after the other, was not heard.
 

@@ -427,6 +427,9 @@ household; and the set-up view.
   case that holds a first load starts with focus on the body, which the test
   of where focus stands would let by alone. That such a failure moves nothing
   with focus on a control in the header is read from the code.
+  *Closed by
+  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  a case fails the first load with focus on the page's heading.*
 - **Writes, and one-shot reads other than the page read and the count, are
   still not guarded on a gone client** (0251).
 - **Not driven on a device, and no screen reader was heard.** The native

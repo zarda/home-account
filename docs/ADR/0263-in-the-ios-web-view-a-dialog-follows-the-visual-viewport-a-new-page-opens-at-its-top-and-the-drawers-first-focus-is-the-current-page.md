@@ -342,6 +342,9 @@ no tint, focus on the `nav` with no outline, Tab reaching *Dashboard*; on
 
 - **A scroll by a key in the one render after a navigation is undone.**
   Only `wheel` and `touchmove` are heard.
+  *Closed by
+  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  the keys that scroll a page are heard too, outside a field.*
 - **The smoke case does not tell the two resets apart,** the one at
   `NavigationEnd` from the one after the render; the document's half was
   never seen red; and the two skips are held by the header's spec alone.
