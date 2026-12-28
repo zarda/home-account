@@ -1312,7 +1312,6 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     held: string;
     landing: string;
     shows: string;
-    expand?: string;
   }[] = [
     {
       name: 'the goals tab',
@@ -1356,7 +1355,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       sentence: 'settings.categoriesLoadFailed',
       held: 'mat-expansion-panel.categories-panel mat-expansion-panel-header',
       landing: 'app-category-manager .categories-list button[aria-haspopup="menu"]',
-      shows: 'settings.categories'
+      shows: 'categoryNames.food'
     }
   ];
 

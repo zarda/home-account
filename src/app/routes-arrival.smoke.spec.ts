@@ -1152,7 +1152,7 @@ describe('the route table: the guard on every move, titles, arrivals and section
     it(
       placed
         ? "leaves focus on the control a reader reached, and the page where it was read, when /ai?section=api-keys's stored keys answer after a read held open (#678)"
-        : "lands /ai?section=api-keys on the section's heading, under the header's room, only once a stored keys read held open has answered, focus resting on the page's heading meanwhile (#678)",
+        : "lands /ai?section=api-keys on the section's heading, under the header's room, only once a stored keys read held open has answered, nothing holding focus meanwhile (#678)",
       async () => {
         const client = await bringOnline(`ai-section-held-${placed ? 'placed' : 'untouched'}`);
         await storeStandInKey(client.firestore, client.uid);
@@ -1169,7 +1169,9 @@ describe('the route table: the guard on every move, titles, arrivals and section
         harness.detectChanges();
         TestBed.tick();
 
-        expect(document.activeElement === section()).withContext(`focus on the section's heading while the keys are out: ${focused()}`).toBeFalse();
+        const connect = (): HTMLButtonElement | null => page.querySelector<HTMLButtonElement>('button[aria-describedby="openrouter-connect-hint"]');
+        expect(connect()?.disabled).withContext('OpenRouter\'s connect, held disabled while the keys are out').toBeTrue();
+        expect(document.activeElement).withContext(`focus while the keys are out, held by nothing: ${focused()}`).toBe(document.body);
         const before = scroller.scrollTop;
         const control = page.querySelector<HTMLElement>('app-page-header button[header-leading]')!;
         if (placed) {
@@ -1178,8 +1180,17 @@ describe('the route table: the guard on every move, titles, arrivals and section
         }
 
         held.release();
-        await new Promise(resolve => setTimeout(resolve, 600));
-        harness.detectChanges();
+        await waitFor(
+          "the stored keys in: OpenRouter's connect no longer held disabled",
+          () => {
+            harness!.detectChanges();
+            return connect()?.disabled === false;
+          },
+          15000,
+          () => `connect ${connect() ? (connect()!.disabled ? 'disabled' : 'enabled') : 'not drawn'}`
+        );
+        TestBed.tick();
+        await new Promise(resolve => setTimeout(resolve));
         TestBed.tick();
 
         if (placed) {
@@ -1256,35 +1267,41 @@ describe('the route table: the guard on every move, titles, arrivals and section
         .withContext('the form, filled from the first receipt')
         .toBe('Harbour Supplies');
 
-      const carried: string[][] = [];
-      const laid = router.events.subscribe(event => {
-        if (!(event instanceof NavigationStart) || event.url !== '/import/file') return;
-        const state = router.currentNavigation()?.extras.state ?? {};
-        carried.push(Object.keys(state).sort());
-        history.replaceState(state, '');
-      });
-      offer()!.click();
-      await waitFor('the review, on /import/file', () => router.url === '/import/file' && !document.querySelector('mat-dialog-container'), 30000, () =>
-        `router at ${router.url}, ${sentIds()}`
-      );
-      const page = harness!.routeNativeElement!;
-      const rows = (): string[] =>
-        Array.from(page.querySelectorAll<HTMLElement>('app-transaction-preview-table [data-row-id]')).map(row => squeezed(row));
-      await waitFor('the review step with its rows', () => rows().length > 0, 20000, sentIds);
-      expect(rows().map(row => ['Harbour Supplies', 'Quay Bakery'].find(name => row.includes(name))))
-        .withContext(`the review's rows, one for each receipt the provider read: ${rows().join(' | ')}`)
-        .toEqual(['Harbour Supplies', 'Quay Bakery']);
-      expect(standIn.sentFor('multiImageReceipts').map(sent => sent.images.length))
-        .withContext('the second read, of the one photo, sent once')
-        .toEqual([1]);
-      laid.unsubscribe();
-      expect(carried).withContext('what each move to /import/file carried').toEqual([['door', 'fromCamera', 'importResult', 'multiImage']]);
-      expect((router.lastSuccessfulNavigation()?.extras.state as { door?: string } | undefined)?.door)
-        .withContext("the door the hand-off names, the form's")
-        .toBe('form');
-      history.replaceState({}, '');
-      expect(scroller.scrollTop).withContext("the page's own scroller, at its top").toBe(0);
-      expect(standIn.unanswered).withContext('prompts the app sent that no answer was staged for').toEqual([]);
+      let laid: { unsubscribe(): void } | undefined;
+      try {
+        scroller.scrollTop = 160;
+        expect(scroller.scrollTop).withContext("the page's own scroller, scrolled down before the offer is taken, px").toBeGreaterThan(0);
+        const carried: string[][] = [];
+        laid = router.events.subscribe(event => {
+          if (!(event instanceof NavigationStart) || event.url !== '/import/file') return;
+          const state = router.currentNavigation()?.extras.state ?? {};
+          carried.push(Object.keys(state).sort());
+          history.replaceState(state, '');
+        });
+        offer()!.click();
+        await waitFor('the review, on /import/file', () => router.url === '/import/file' && !document.querySelector('mat-dialog-container'), 30000, () =>
+          `router at ${router.url}, ${sentIds()}`
+        );
+        const page = harness!.routeNativeElement!;
+        const rows = (): string[] =>
+          Array.from(page.querySelectorAll<HTMLElement>('app-transaction-preview-table [data-row-id]')).map(row => squeezed(row));
+        await waitFor('the review step with its rows', () => rows().length > 0, 20000, sentIds);
+        expect(rows().map(row => ['Harbour Supplies', 'Quay Bakery'].find(name => row.includes(name))))
+          .withContext(`the review's rows, one for each receipt the provider read: ${rows().join(' | ')}`)
+          .toEqual(['Harbour Supplies', 'Quay Bakery']);
+        expect(standIn.sentFor('multiImageReceipts').map(sent => sent.images.length))
+          .withContext('the second read, of the one photo, sent once')
+          .toEqual([1]);
+        expect(carried).withContext('what each move to /import/file carried').toEqual([['door', 'fromCamera', 'importResult', 'multiImage']]);
+        expect((router.lastSuccessfulNavigation()?.extras.state as { door?: string } | undefined)?.door)
+          .withContext("the door the hand-off names, the form's")
+          .toBe('form');
+        expect(scroller.scrollTop).withContext("the page's own scroller, back at its top from where it was scrolled").toBe(0);
+        expect(standIn.unanswered).withContext('prompts the app sent that no answer was staged for').toEqual([]);
+      } finally {
+        laid?.unsubscribe();
+        history.replaceState({}, '');
+      }
     },
     CASE_TIMEOUT
   );

@@ -51,7 +51,7 @@ own scan unread for want of a provider.
 - **Readings written out more than once.** The budget form and the goal
   form each read their amount row's stacking in their own way (#645). The
   saved answers page and Smart Search's list each wrote out the pin's
-  eight cases (#673). Three specs each found, by hand, the spinner arc of a
+  six cases (#673). Three specs each found, by hand, the spinner arc of a
   filled button that stays enabled while busy, and nothing listed which
   buttons those are (#693). Thirteen colour, token and ratio reads were
   taken by hand beside `expectPainted` and `expectToken` (#621, a Known
@@ -199,17 +199,22 @@ All three are cases of `routes-arrival.smoke.spec.ts`, on the real routes.
   `/transactions`, the list down to the rows the filters keep, focus on
   the page's heading and its name said once.
 - **A section link over a held key read (#678).** `/ai?section=api-keys`
-  is opened with `holdKeyRead()` in front of the stored keys. Untouched,
-  focus reaches the section's heading only after the release, in view
-  below the header. With focus placed on Back meanwhile, it stays there
+  is opened with `holdKeyRead()` in front of the stored keys. While the
+  read is out OpenRouter's connect button is disabled and nothing holds
+  focus; the case waits for that button to be enabled, the sign the keys
+  are in, where it paused 600 ms before. Untouched, focus reaches the
+  section's heading only after the release, in view below the header. With focus placed on Back meanwhile, it stays there
   and the page does not scroll. Turning `onlyIfDropped` off fails the
   second.
 - **The form's own scan (#680).** A photo is picked through the add
   form's own file input. The stand-in answers `receiptParse` with two
   receipts counted, the form fills from the first and offers the
   separate review; taken, `multiImageReceipts` and
-  `categorizeTransactions` are answered and the review opens at its top
-  with a row for each receipt, the hand-off carrying the door `form`.
+  `categorizeTransactions` are answered and the review opens at its top,
+  the page scrolled down 160px before the offer is taken so the top is a
+  move, with a row for each receipt, the hand-off carrying the door
+  `form`. The state the case lays in the window's history is taken back
+  in a `finally`, pass or fail.
 
 ### The audit seed takes three more flags
 
