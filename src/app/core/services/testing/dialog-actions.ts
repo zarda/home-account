@@ -1,7 +1,7 @@
 /// <reference types="jasmine" />
 import { EnvironmentInjector, createEnvironmentInjector, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
+import { MatDialog, MatDialogState, type MatDialogConfig } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 
 import { dialogSize } from '../../config/dialog.config';
@@ -79,7 +79,12 @@ const KINDS: readonly (readonly [string, ActionButtonKind])[] = [
   ['mat-mdc-button', 'text'],
 ];
 
-function kindOf(button: HTMLElement): ActionButtonKind {
+/**
+ * Which kind of Material button `button` is, by the host class Material
+ * gives its appearance. It throws for an element that is none, so a spec
+ * that sorts a dialog's buttons by kind cannot count a plain element as one.
+ */
+export function actionButtonKind(button: HTMLElement): ActionButtonKind {
   const found = KINDS.find(([name]) => button.classList.contains(name));
   if (!found) throw new Error(`a dialog action that is not a Material button: ${button.className}`);
   return found[1];
@@ -137,7 +142,7 @@ function read(row: HTMLElement): ActionRowLook {
   const buttons = Array.from(
     row.querySelectorAll<HTMLElement>('button.mat-mdc-button-base, a.mat-mdc-button-base'),
     button => ({
-      kind: kindOf(button),
+      kind: actionButtonKind(button),
       text: (button.textContent ?? '').trim(),
       margin: sides(getComputedStyle(button), 'margin'),
       ...place(button),
@@ -268,7 +273,10 @@ export function expectNotStacked(look: StackedLook, name: string): void {
  * change detection pass and two frames go by. `read` then runs inside
  * `withAppCascade`, with the dialog's container to read the row under. The
  * dialog is closed and its injector destroyed after, whether the case
- * passed, failed or threw.
+ * passed, failed or threw. A dialog the case closed itself is asked for its
+ * state and not waited for: its `afterClosed` has already completed, and
+ * waiting on it would end the case on an empty stream in place of whatever
+ * the case failed on.
  */
 export async function readDialogActions<T>(
   component: Type<T>,
@@ -289,10 +297,12 @@ export async function readDialogActions<T>(
     if (!container) throw new Error('the dialog container is not in the page');
     withAppCascade(() => read(container));
   } finally {
-    const closed = firstValueFrom(ref.afterClosed());
-    ref.close();
-    TestBed.tick();
-    await closed;
+    if (ref.getState() !== MatDialogState.CLOSED) {
+      const closed = firstValueFrom(ref.afterClosed());
+      ref.close();
+      TestBed.tick();
+      await closed;
+    }
     injector.destroy();
     cut.destroy();
   }

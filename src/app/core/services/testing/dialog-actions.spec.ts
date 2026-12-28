@@ -1,14 +1,23 @@
-import { Component, Type } from '@angular/core';
+import { Component, Type, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Direction } from '@angular/cdk/bidi';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { firstValueFrom } from 'rxjs';
 
 import { dialogSize } from '../../config/dialog.config';
 import { withAppCascade } from './app-cascade';
-import { actionRowLook, expectNotStacked, expectSharedRow, expectStacked, phoneStackRule, stackedLook } from './dialog-actions';
+import {
+  actionButtonKind,
+  actionRowLook,
+  expectNotStacked,
+  expectSharedRow,
+  expectStacked,
+  phoneStackRule,
+  readDialogActions,
+  stackedLook,
+} from './dialog-actions';
 import { closeEveryDialog } from './menu-dialog';
 import { afterTwoFrames } from './frames';
 import { provideNoMotion } from './no-motion';
@@ -76,6 +85,14 @@ class TwoRowsDialog {}
   template: `<mat-dialog-content><p>No row</p></mat-dialog-content>`,
 })
 class NoRowDialog {}
+
+@Component({
+  imports: [MatButtonModule, MatDialogModule],
+  template: `<mat-dialog-actions><button mat-button>Cancel</button><button mat-flat-button>Save</button></mat-dialog-actions>`,
+})
+class SelfClosingDialog {
+  readonly ref = inject<MatDialogRef<SelfClosingDialog>>(MatDialogRef);
+}
 
 describe('dialog-actions', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideNoMotion()] }));
@@ -189,6 +206,45 @@ describe('dialog-actions', () => {
         'mat-dialog-actions.mat-mdc-dialog-actions:not(.onboarding-actions):has(.mat-mdc-button-base ~ .mat-mdc-button-base)'
       );
       expect(rule?.style.cssText).toBe('flex-direction: column; align-items: stretch; padding: 12px 16px;');
+    });
+  });
+
+  describe('readDialogActions', () => {
+    it("hands the read the open dialog's container, and leaves no dialog open after it", async () => {
+      let kinds: string[] = [];
+      await readDialogActions(PairDialog, {}, container => {
+        kinds = actionRowLook(container).buttons.map(button => button.kind);
+      });
+
+      expect(kinds.length).withContext('buttons read in the row').toBe(2);
+      expect(document.querySelector('mat-dialog-container')).withContext('a dialog, after the read').toBeNull();
+    });
+
+    it('ends on the failure of the case, not on a close it waited for in vain, when the case itself closed the dialog', async () => {
+      let read = false;
+
+      await expectAsync(
+        readDialogActions(
+          SelfClosingDialog,
+          {},
+          () => (read = true),
+          async instance => {
+            const closed = firstValueFrom(instance.ref.afterClosed());
+            instance.ref.close();
+            TestBed.tick();
+            await closed;
+          }
+        )
+      ).toBeRejectedWithError('the dialog container is not in the page');
+      expect(read).withContext('the read, with no container to hand it').toBeFalse();
+    });
+
+    it('tells the kind of one button by itself, and refuses an element that is no Material button', async () => {
+      const container = await open(EveryKindDialog);
+      const buttons = Array.from(container.querySelectorAll<HTMLElement>('mat-dialog-actions > *'));
+
+      expect(buttons.map(actionButtonKind)).toEqual(['text', 'filled', 'stroked', 'raised', 'tonal', 'icon']);
+      expect(() => actionButtonKind(document.createElement('button'))).toThrowError(/not a Material button/);
     });
   });
 });
