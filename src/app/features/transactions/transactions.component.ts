@@ -761,6 +761,13 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * before its first look, and again after each read of its own (landed).
    * A transaction that is gone is said so before any of that.
    *
+   * The pass after a clear opens nothing under a filter. The cleared set lets
+   * the parked id go as that pass begins (onFiltersChanged), so a search the
+   * reader commits while it still reads the window is applied with nothing
+   * parked to stop on it: the pass looks once its last wait is over, and with
+   * a filter set it scrolls to nothing and opens nothing, as a set that
+   * reaches the page before the pass does (#678). The clear was already said.
+   *
    * A page left while any of those reads was out does none of this: it clears
    * nothing, says nothing and opens nothing over the page the reader went to.
    * So every wait here ends in a look at whether the page still stands.
@@ -801,6 +808,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       sayGone();
       return;
     }
+    if (filtersCleared && this.hasFilterSet()) return;
     this.windowSource.requestScrollTo(id);
     if (this.transactionFormIsOpen()) return;
     this.openEditDialog(transaction);

@@ -1416,6 +1416,29 @@ describe('TransactionsComponent', () => {
       }));
     }
 
+    it("opens no form when the reader's own search is committed while the pass after the clear still reads the window", fakeAsync(() => {
+      resetShowsTheRowOnceUnfiltered();
+      standingUnder(hiding);
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      let land: () => void = () => undefined;
+      windowSource.settled.and.returnValue(new Promise<void>(resolve => (land = resolve)));
+
+      page.onFiltersChanged({});
+      tick();
+      expect(windowSource.settled).withContext('the pass after the clear, waiting on the window').toHaveBeenCalled();
+      expect(dialog.open).not.toHaveBeenCalled();
+
+      page.onFiltersChanged({ searchQuery: 'dinner' });
+      windowSource.settled.and.resolveTo(undefined);
+      land();
+      tick();
+
+      expect(windowSource.requestScrollTo).withContext('a row the reader\'s search leaves out').not.toHaveBeenCalled();
+      expect(dialog.open).withContext('a form over a list without its row').not.toHaveBeenCalled();
+      expect(notifications.info).withContext('the one notice, of the clear').toHaveBeenCalledTimes(1);
+    }));
+
     it('takes a set whose keys hold nothing as the cleared set', fakeAsync(() => {
       resetShowsTheRowOnceUnfiltered();
       standingUnder(hiding);
