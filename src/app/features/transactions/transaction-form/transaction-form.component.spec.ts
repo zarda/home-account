@@ -114,6 +114,7 @@ import {
   withAppCascade,
   withTheme,
   provideNoMotion,
+  expectBusyArcSeen,
 } from '../../../core/services/testing';
 import { compositeOver, type Rgb } from '../../../core/utils/color-contrast.utils';
 import { ThemeService } from '../../../core/services/theme.service';
@@ -4390,20 +4391,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     component.isSubmitting.set(true);
     fixture.detectChanges();
 
-    for (const scheme of AUDIT_SCHEMES) {
-      withScheme(TestBed.inject(ThemeService), scheme, () => {
-        fixture.detectChanges();
-        expect(submit().disabled).withContext(`${scheme} disabled`).toBeFalse();
-        const fill = paintedBackground(submit());
-        const arcs = Array.from(submit().querySelectorAll('mat-spinner circle'));
-        expect(arcs.length).withContext(`${scheme} arcs`).toBeGreaterThan(0);
-        for (const arc of arcs) {
-          expect(ratio(channels(getComputedStyle(arc).stroke).rgb, fill))
-            .withContext(`${scheme} arc on the button's fill`)
-            .toBeGreaterThanOrEqual(3);
-        }
-      });
-    }
+    expectBusyArcSeen(TestBed.inject(ThemeService), submit(), () => fixture.detectChanges(), 'the transaction form submit');
   });
 
   describe('the scanning veil over a white receipt photo', () => {

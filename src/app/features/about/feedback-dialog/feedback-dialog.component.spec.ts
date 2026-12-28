@@ -14,11 +14,6 @@ import {
   BUSY_CONTROL_TIMEOUT_MS,
   expectBusyControl,
   accessibleName,
-  AUDIT_SCHEMES,
-  channels,
-  paintedBackground,
-  ratio,
-  withScheme,
   atExtraLarge,
   catalogTranslationStub,
   expectGlyphInIconSlot,
@@ -28,6 +23,7 @@ import {
   expectStacked,
   readDialogActions,
   stackedLook,
+  expectBusyArcSeen,
 } from '../../../core/services/testing';
 
 describe('FeedbackDialogComponent', () => {
@@ -190,20 +186,7 @@ describe('FeedbackDialogComponent', () => {
       fixture.detectChanges();
       const button = send() as HTMLButtonElement;
 
-      for (const scheme of AUDIT_SCHEMES) {
-        withScheme(TestBed.inject(ThemeService), scheme, () => {
-          fixture.detectChanges();
-          expect(button.disabled).withContext(`${scheme} disabled`).toBeFalse();
-          const fill = paintedBackground(button);
-          const arcs = Array.from(button.querySelectorAll('mat-spinner circle'));
-          expect(arcs.length).withContext(`${scheme} arcs`).toBeGreaterThan(0);
-          for (const arc of arcs) {
-            expect(ratio(channels(getComputedStyle(arc).stroke).rgb, fill))
-              .withContext(`${scheme} arc on the button's fill`)
-              .toBeGreaterThanOrEqual(3);
-          }
-        });
-      }
+      expectBusyArcSeen(TestBed.inject(ThemeService), button, () => fixture.detectChanges(), 'Send');
     });
   });
 });
