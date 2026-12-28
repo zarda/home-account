@@ -119,6 +119,72 @@ describe('VisualViewportService', () => {
     expect(written()).toEqual(NOTHING);
   });
 
+  describe('what it writes to the root, counted', () => {
+    let set: jasmine.Spy;
+    let removed: jasmine.Spy;
+    const ours = (spy: jasmine.Spy): string[] =>
+      spy.calls.allArgs().map(([name]) => name as string).filter(name => name === VISUAL_TOP || name === VISUAL_HEIGHT);
+
+    beforeEach(() => {
+      set = spyOn(root.style, 'setProperty').and.callThrough();
+      removed = spyOn(root.style, 'removeProperty').and.callThrough();
+    });
+
+    it('writes nothing again for a scroll or a resize that moves neither figure', () => {
+      const viewport = new StandInViewport();
+      start(viewport);
+      viewport.move('resize', { height: underKeyboard(), offsetTop: 180 });
+      expect(ours(set)).withContext('the keyboard coming up').toEqual([VISUAL_TOP, VISUAL_HEIGHT]);
+      set.calls.reset();
+
+      viewport.move('scroll', {});
+      viewport.move('scroll', {});
+      viewport.move('resize', {});
+
+      expect(ours(set)).withContext('three events, nothing moved').toEqual([]);
+      expect(written()).toEqual({ top: '180px', height: `${underKeyboard()}px` });
+    });
+
+    it('writes only the figure that moved', () => {
+      const viewport = new StandInViewport();
+      start(viewport);
+      viewport.move('resize', { height: underKeyboard() });
+      set.calls.reset();
+
+      viewport.move('scroll', { offsetTop: 96.5 });
+      expect(ours(set)).withContext('a pan').toEqual([VISUAL_TOP]);
+      set.calls.reset();
+
+      viewport.move('resize', { height: underKeyboard() - 40 });
+      expect(ours(set)).withContext('a taller keyboard').toEqual([VISUAL_HEIGHT]);
+      expect(written()).toEqual({ top: '96.5px', height: `${underKeyboard() - 40}px` });
+    });
+
+    it('takes nothing away while nothing is written, however many events come with the window whole', () => {
+      const viewport = new StandInViewport();
+      start(viewport);
+
+      viewport.move('scroll', {});
+      viewport.move('resize', {});
+
+      expect(ours(removed)).toEqual([]);
+    });
+
+    it('takes both away once as the keyboard goes, and writes both again when it comes back to the same box', () => {
+      const viewport = new StandInViewport();
+      start(viewport);
+      viewport.move('resize', { height: underKeyboard() });
+
+      viewport.move('resize', { height: window.innerHeight });
+      viewport.move('scroll', {});
+      expect(ours(removed)).withContext('the keyboard gone, and an event after').toEqual([VISUAL_TOP, VISUAL_HEIGHT]);
+      set.calls.reset();
+
+      viewport.move('resize', { height: underKeyboard() });
+      expect(ours(set)).withContext('the same box again, after a forget').toEqual([VISUAL_TOP, VISUAL_HEIGHT]);
+    });
+  });
+
   it('hears the viewport outside the zone', () => {
     const viewport = new StandInViewport();
     const zones: boolean[] = [];

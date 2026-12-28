@@ -36,11 +36,17 @@ const UNZOOMED_WITHIN = 0.01;
  * to what it was. A zoomed reader moves the visual viewport on purpose, and a dialog that followed would
  * be a dialog that cannot be panned across. The viewport's events are heard outside the zone: they fire
  * through a scroll, and nothing they change is drawn by a template.
+ *
+ * A property is written only when its figure has moved since the last write, and taken away only while
+ * it is there: a scroll event comes with every frame of a pan, and a write to the root's style, changed
+ * or not, asks the page for a style pass.
  */
 @Injectable({ providedIn: 'root' })
 export class VisualViewportService {
   private readonly viewport = inject(VISUAL_VIEWPORT);
   private readonly document = inject(DOCUMENT);
+  /** The two figures as last written to the root, or null while neither is there. */
+  private written: { top: string; height: string } | null = null;
 
   constructor() {
     const viewport = this.viewport;
@@ -67,11 +73,16 @@ export class VisualViewportService {
       return;
     }
     const root = this.document.documentElement.style;
-    root.setProperty(VISUAL_TOP, `${viewport.offsetTop}px`);
-    root.setProperty(VISUAL_HEIGHT, `${viewport.height}px`);
+    const top = `${viewport.offsetTop}px`;
+    const height = `${viewport.height}px`;
+    if (top !== this.written?.top) root.setProperty(VISUAL_TOP, top);
+    if (height !== this.written?.height) root.setProperty(VISUAL_HEIGHT, height);
+    this.written = { top, height };
   }
 
   private forget(): void {
+    if (!this.written) return;
+    this.written = null;
     const root = this.document.documentElement.style;
     root.removeProperty(VISUAL_TOP);
     root.removeProperty(VISUAL_HEIGHT);
