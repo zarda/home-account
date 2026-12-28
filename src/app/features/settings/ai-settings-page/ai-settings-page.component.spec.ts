@@ -422,6 +422,20 @@ describe('AiSettingsPageComponent', () => {
       expect(subtitle.getBoundingClientRect().left).toBeCloseTo(title.getBoundingClientRect().left, 0);
     });
 
+    it('sets its first card and every section straight under the page, with no wrapper of no class between them and the header', () => {
+      const page = host().querySelector<HTMLElement>('.ai-settings-page');
+      const header = page?.querySelector(':scope > app-page-header');
+      expect(header).withContext('the page header, a child of the page').not.toBeNull();
+      expect(header?.nextElementSibling?.classList.contains('status-card'))
+        .withContext('the status card, the block after the header')
+        .toBeTrue();
+      const bare = Array.from(page?.children ?? []).filter(child => child.tagName === 'DIV' && child.classList.length === 0);
+      expect(bare.length).withContext('children of the page that are a div of no class').toBe(0);
+      expect(page?.querySelectorAll(':scope > section.settings-section').length)
+        .withContext('the sections, children of the page')
+        .toBeGreaterThan(0);
+    });
+
     it("computes a card title's line height as a plain card's does", () => {
       const slot = document.createElement('div');
       document.body.appendChild(slot);

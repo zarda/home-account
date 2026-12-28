@@ -5,612 +5,610 @@
     </button>
   </app-page-header>
 
-  <div>
-    <mat-card class="status-card" [class.ready]="canUseCloud() || canUseNative()" [class.not-ready]="!canUseCloud() && !canUseNative()" appearance="outlined">
-      <mat-card-content>
-        <div class="status-content">
-          <div class="status-icon-container" [class.ready]="canUseCloud() || canUseNative()">
-            @if (useNativeOCR() && canUseAppleIntelligence()) {
-              <mat-icon>auto_awesome</mat-icon>
-            } @else if (useNativeOCR()) {
-              <mat-icon>smartphone</mat-icon>
-            } @else if (canUseCloud()) {
-              <mat-icon>check_circle</mat-icon>
-            } @else {
-              <mat-icon>info</mat-icon>
-            }
-          </div>
-          <div class="status-text">
-            <span class="status-title">{{ aiStatusText() }}</span>
-            @if (!canUseCloud() && !canUseNative()) {
-              <span class="status-hint">{{ 'aiPage.addApiKeyHint' | translate }}</span>
-            }
-          </div>
+  <mat-card class="status-card" [class.ready]="canUseCloud() || canUseNative()" [class.not-ready]="!canUseCloud() && !canUseNative()" appearance="outlined">
+    <mat-card-content>
+      <div class="status-content">
+        <div class="status-icon-container" [class.ready]="canUseCloud() || canUseNative()">
+          @if (useNativeOCR() && canUseAppleIntelligence()) {
+            <mat-icon>auto_awesome</mat-icon>
+          } @else if (useNativeOCR()) {
+            <mat-icon>smartphone</mat-icon>
+          } @else if (canUseCloud()) {
+            <mat-icon>check_circle</mat-icon>
+          } @else {
+            <mat-icon>info</mat-icon>
+          }
         </div>
-      </mat-card-content>
-    </mat-card>
-
-    <section class="settings-section">
-      <div class="section-header">
-        <mat-icon class="section-icon">cloud</mat-icon>
-        <div>
-          <h2 id="cloud-ai-providers-title" tabindex="-1">{{ 'settings.cloudAiProviders' | translate }}</h2>
-          <p class="section-description">{{ 'settings.cloudAiProvidersHint' | translate }}</p>
+        <div class="status-text">
+          <span class="status-title">{{ aiStatusText() }}</span>
+          @if (!canUseCloud() && !canUseNative()) {
+            <span class="status-hint">{{ 'aiPage.addApiKeyHint' | translate }}</span>
+          }
         </div>
       </div>
+    </mat-card-content>
+  </mat-card>
 
-      <div class="provider-cards">
-        <mat-card class="provider-card openrouter-card" [class.configured]="isProviderAvailable('openrouter')" appearance="outlined">
-          <mat-card-header>
-            <div mat-card-avatar class="provider-avatar openrouter">
-              <mat-icon>hub</mat-icon>
-            </div>
-            <h3 mat-card-title>OpenRouter</h3>
-            <mat-card-subtitle>
-              @if (isProviderAvailable('openrouter')) {
-                <span class="status-configured">
-                  <mat-icon>check_circle</mat-icon>
-                  {{ 'aiPage.openrouterConnectedStatus' | translate }}
-                </span>
-              } @else {
-                {{ 'aiPage.openrouterNotConnected' | translate }}
-              }
-            </mat-card-subtitle>
-            @if (!isProviderAvailable('openrouter')) {
-              <span class="recommended-chip">{{ 'aiPage.recommended' | translate }}</span>
-            }
-          </mat-card-header>
-
-          <mat-card-content>
-            @if (openrouterConnected()) {
-              <p class="connect-hint">{{ 'aiPage.openrouterConnectedHint' | translate }}</p>
-            } @else {
-              <p class="connect-hint" id="openrouter-connect-hint">{{ 'aiPage.openrouterConnectHint' | translate }}</p>
-            }
-
-            @if (openrouterAwaitingCode() && !openrouterConnected()) {
-              <p class="connect-hint">{{ 'aiPage.openrouterCodeHint' | translate }}</p>
-              <mat-form-field appearance="outline" class="api-key-field">
-                <mat-label>{{ 'aiPage.openrouterCodeLabel' | translate }}</mat-label>
-                <input matInput
-                       type="text"
-                       autocomplete="off"
-                       autocapitalize="off"
-                       spellcheck="false"
-                       [(ngModel)]="openrouterCode">
-              </mat-form-field>
-            }
-
-            @if (isProviderAvailable('openrouter')) {
-              <mat-form-field appearance="outline" class="model-field">
-                <mat-label>{{ 'settings.modelFor' | translate: { provider: providerName('openrouter') } }}</mat-label>
-                <mat-select [value]="selectedOpenrouterModel()" (selectionChange)="onOpenrouterModelChange($event.value)">
-                  @for (model of openrouterModels; track model.id) {
-                    <mat-option [value]="model.id">{{ model.name }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-            }
-          </mat-card-content>
-
-          <mat-card-actions align="end">
-            @if (openrouterConnected()) {
-              <button mat-button
-                      [disabled]="isConnectingOpenrouter()"
-                      (click)="disconnectOpenrouter()"
-                      type="button">
-                <mat-icon>link_off</mat-icon>
-                {{ 'aiPage.openrouterDisconnect' | translate }}
-              </button>
-            } @else if (openrouterAwaitingCode()) {
-              <button mat-flat-button
-                      color="primary"
-                      [disabled]="!openrouterCode().trim() || isConnectingOpenrouter()"
-                      [attr.aria-busy]="isConnectingOpenrouter()"
-                      (click)="finishOpenrouterConnect(openrouterCode())"
-                      type="button">
-                {{ 'aiPage.openrouterFinish' | translate }}
-              </button>
-            } @else {
-              <button mat-flat-button
-                      color="primary"
-                      aria-describedby="openrouter-connect-hint"
-                      [disabled]="!keysLoaded() || isConnectingOpenrouter()"
-                      [attr.aria-busy]="isConnectingOpenrouter()"
-                      (click)="connectOpenrouter()"
-                      type="button">
-                <mat-icon>link</mat-icon>
-                {{ 'aiPage.openrouterConnect' | translate }}
-              </button>
-            }
-          </mat-card-actions>
-        </mat-card>
-
-        <mat-card class="provider-card" [class.configured]="isProviderAvailable('gemini')" appearance="outlined">
-          <mat-card-header>
-            <div mat-card-avatar class="provider-avatar gemini">
-              <mat-icon>auto_awesome</mat-icon>
-            </div>
-            <h3 mat-card-title>Google Gemini</h3>
-            <mat-card-subtitle>
-              @if (isProviderAvailable('gemini')) {
-                <span class="status-configured">
-                  <mat-icon>check_circle</mat-icon>
-                  {{ 'settings.configured' | translate }}
-                </span>
-              } @else {
-                {{ 'settings.notConfigured' | translate }}
-              }
-            </mat-card-subtitle>
-          </mat-card-header>
-
-          <mat-card-content>
-            <mat-form-field appearance="outline" class="api-key-field">
-              <mat-label>{{ 'settings.apiKeyFor' | translate: { provider: providerName('gemini') } }}</mat-label>
-              <input matInput
-                     type="password"
-                     [(ngModel)]="geminiApiKey"
-                     (blur)="onGeminiApiKeyChange()"
-                     placeholder="AIza...">
-              @if (geminiApiKey()) {
-                <button mat-icon-button matSuffix (click)="clearGeminiApiKey()" type="button" [attr.aria-label]="'settings.removeApiKey' | translate: { provider: providerName('gemini') }">
-                  <mat-icon>close</mat-icon>
-                </button>
-              }
-            </mat-form-field>
-
-            @if (geminiTestResult()) {
-              <div class="test-result" [class.success]="geminiTestResult() === 'success'" [class.error]="geminiTestResult() === 'error'">
-                <mat-icon>{{ geminiTestResult() === 'success' ? 'check_circle' : 'error' }}</mat-icon>
-                {{ geminiTestResult() === 'success' ? ('settings.apiKeyValid' | translate) : ('settings.apiKeyInvalid' | translate) }}
-              </div>
-            }
-
-            @if (isProviderAvailable('gemini')) {
-              <div class="model-selection">
-                <mat-form-field appearance="outline" class="model-field">
-                  <mat-label>{{ 'settings.textModelLabel' | translate }}</mat-label>
-                  <mat-select [value]="selectedTextModel()" (selectionChange)="onTextModelChange($event.value)">
-                    @for (model of textModels; track model.id) {
-                      <mat-option [value]="model.id">{{ model.name }}</mat-option>
-                    }
-                  </mat-select>
-                </mat-form-field>
-
-                <mat-form-field appearance="outline" class="model-field">
-                  <mat-label>{{ 'settings.visionModelLabel' | translate }}</mat-label>
-                  <mat-select [value]="selectedVisionModel()" (selectionChange)="onVisionModelChange($event.value)">
-                    @for (model of visionModels; track model.id) {
-                      <mat-option [value]="model.id">{{ model.name }}</mat-option>
-                    }
-                  </mat-select>
-                </mat-form-field>
-              </div>
-            }
-          </mat-card-content>
-
-          <mat-card-actions align="end">
-            <a mat-button
-               href="https://aistudio.google.com/app/apikey"
-               [attr.aria-label]="'settings.getApiKeyFor' | translate: { provider: providerName('gemini') }"
-               target="_blank"
-               rel="noopener">
-              <mat-icon>open_in_new</mat-icon>
-              {{ 'settings.getApiKey' | translate }}
-            </a>
-            <button mat-flat-button
-                    color="primary"
-                    [disabled]="!geminiApiKey() || isTestingGemini()"
-                    [attr.aria-busy]="isTestingGemini()"
-                    [attr.aria-label]="'settings.testApiKeyFor' | translate: { provider: providerName('gemini') }"
-                    (click)="testGeminiApiKey()"
-                    type="button">
-              @if (isTestingGemini()) {
-                <mat-spinner diameter="18" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
-              } @else {
-                {{ 'settings.testApiKey' | translate }}
-              }
-            </button>
-          </mat-card-actions>
-        </mat-card>
-
-        <mat-card class="provider-card" [class.configured]="isProviderAvailable('openai')" appearance="outlined">
-          <mat-card-header>
-            <div mat-card-avatar class="provider-avatar openai">
-              <mat-icon>smart_toy</mat-icon>
-            </div>
-            <h3 mat-card-title>OpenAI (ChatGPT)</h3>
-            <mat-card-subtitle>
-              @if (isProviderAvailable('openai')) {
-                <span class="status-configured">
-                  <mat-icon>check_circle</mat-icon>
-                  {{ 'settings.configured' | translate }}
-                </span>
-              } @else {
-                {{ 'settings.notConfigured' | translate }}
-              }
-            </mat-card-subtitle>
-          </mat-card-header>
-
-          <mat-card-content>
-            <mat-form-field appearance="outline" class="api-key-field">
-              <mat-label>{{ 'settings.apiKeyFor' | translate: { provider: providerName('openai') } }}</mat-label>
-              <input matInput
-                     type="password"
-                     [(ngModel)]="openaiApiKey"
-                     (blur)="onOpenaiApiKeyChange()"
-                     placeholder="sk-...">
-              @if (openaiApiKey()) {
-                <button mat-icon-button matSuffix (click)="clearOpenaiApiKey()" type="button" [attr.aria-label]="'settings.removeApiKey' | translate: { provider: providerName('openai') }">
-                  <mat-icon>close</mat-icon>
-                </button>
-              }
-            </mat-form-field>
-
-            @if (openaiTestResult()) {
-              <div class="test-result" [class.success]="openaiTestResult() === 'success'" [class.error]="openaiTestResult() === 'error'">
-                <mat-icon>{{ openaiTestResult() === 'success' ? 'check_circle' : 'error' }}</mat-icon>
-                {{ openaiTestResult() === 'success' ? ('settings.apiKeyValid' | translate) : ('settings.apiKeyInvalid' | translate) }}
-              </div>
-            }
-
-            @if (isProviderAvailable('openai')) {
-              <mat-form-field appearance="outline" class="model-field">
-                <mat-label>{{ 'settings.modelFor' | translate: { provider: providerName('openai') } }}</mat-label>
-                <mat-select [value]="selectedOpenaiModel()" (selectionChange)="onOpenaiModelChange($event.value)">
-                  @for (model of openaiModels; track model.id) {
-                    <mat-option [value]="model.id">{{ model.name }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-            }
-          </mat-card-content>
-
-          <mat-card-actions align="end">
-            <a mat-button
-               href="https://platform.openai.com/api-keys"
-               [attr.aria-label]="'settings.getApiKeyFor' | translate: { provider: providerName('openai') }"
-               target="_blank"
-               rel="noopener">
-              <mat-icon>open_in_new</mat-icon>
-              {{ 'settings.getApiKey' | translate }}
-            </a>
-            <button mat-flat-button
-                    color="primary"
-                    [disabled]="!openaiApiKey() || isTestingOpenai()"
-                    [attr.aria-busy]="isTestingOpenai()"
-                    [attr.aria-label]="'settings.testApiKeyFor' | translate: { provider: providerName('openai') }"
-                    (click)="testOpenaiApiKey()"
-                    type="button">
-              @if (isTestingOpenai()) {
-                <mat-spinner diameter="18" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
-              } @else {
-                {{ 'settings.testApiKey' | translate }}
-              }
-            </button>
-          </mat-card-actions>
-        </mat-card>
-
-        <mat-card class="provider-card" [class.configured]="isProviderAvailable('claude')" appearance="outlined">
-          <mat-card-header>
-            <div mat-card-avatar class="provider-avatar claude">
-              <mat-icon>psychology</mat-icon>
-            </div>
-            <h3 mat-card-title>Anthropic Claude</h3>
-            <mat-card-subtitle>
-              @if (isProviderAvailable('claude')) {
-                <span class="status-configured">
-                  <mat-icon>check_circle</mat-icon>
-                  {{ 'settings.configured' | translate }}
-                </span>
-              } @else {
-                {{ 'settings.notConfigured' | translate }}
-              }
-            </mat-card-subtitle>
-          </mat-card-header>
-
-          <mat-card-content>
-            <mat-form-field appearance="outline" class="api-key-field">
-              <mat-label>{{ 'settings.apiKeyFor' | translate: { provider: providerName('claude') } }}</mat-label>
-              <input matInput
-                     type="password"
-                     [(ngModel)]="claudeApiKey"
-                     (blur)="onClaudeApiKeyChange()"
-                     placeholder="sk-ant-...">
-              @if (claudeApiKey()) {
-                <button mat-icon-button matSuffix (click)="clearClaudeApiKey()" type="button" [attr.aria-label]="'settings.removeApiKey' | translate: { provider: providerName('claude') }">
-                  <mat-icon>close</mat-icon>
-                </button>
-              }
-            </mat-form-field>
-
-            @if (claudeTestResult()) {
-              <div class="test-result" [class.success]="claudeTestResult() === 'success'" [class.error]="claudeTestResult() === 'error'">
-                <mat-icon>{{ claudeTestResult() === 'success' ? 'check_circle' : 'error' }}</mat-icon>
-                {{ claudeTestResult() === 'success' ? ('settings.apiKeyValid' | translate) : ('settings.apiKeyInvalid' | translate) }}
-              </div>
-            }
-
-            @if (isProviderAvailable('claude')) {
-              <mat-form-field appearance="outline" class="model-field">
-                <mat-label>{{ 'settings.modelFor' | translate: { provider: providerName('claude') } }}</mat-label>
-                <mat-select [value]="selectedClaudeModel()" (selectionChange)="onClaudeModelChange($event.value)">
-                  @for (model of claudeModels; track model.id) {
-                    <mat-option [value]="model.id">{{ model.name }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-            }
-          </mat-card-content>
-
-          <mat-card-actions align="end">
-            <a mat-button
-               href="https://console.anthropic.com/settings/keys"
-               [attr.aria-label]="'settings.getApiKeyFor' | translate: { provider: providerName('claude') }"
-               target="_blank"
-               rel="noopener">
-              <mat-icon>open_in_new</mat-icon>
-              {{ 'settings.getApiKey' | translate }}
-            </a>
-            <button mat-flat-button
-                    color="primary"
-                    [disabled]="!claudeApiKey() || isTestingClaude()"
-                    [attr.aria-busy]="isTestingClaude()"
-                    [attr.aria-label]="'settings.testApiKeyFor' | translate: { provider: providerName('claude') }"
-                    (click)="testClaudeApiKey()"
-                    type="button">
-              @if (isTestingClaude()) {
-                <mat-spinner diameter="18" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
-              } @else {
-                {{ 'settings.testApiKey' | translate }}
-              }
-            </button>
-          </mat-card-actions>
-        </mat-card>
+  <section class="settings-section">
+    <div class="section-header">
+      <mat-icon class="section-icon">cloud</mat-icon>
+      <div>
+        <h2 id="cloud-ai-providers-title" tabindex="-1">{{ 'settings.cloudAiProviders' | translate }}</h2>
+        <p class="section-description">{{ 'settings.cloudAiProvidersHint' | translate }}</p>
       </div>
+    </div>
 
-      @if (!isOnline()) {
-        <div class="offline-warning" role="status">
-          <mat-icon>wifi_off</mat-icon>
-          <span [id]="queueLineIds.offline">{{ offlineWarning() }}</span>
-        </div>
-      }
-    </section>
-
-    @if (configuredProviderCount() > 1) {
-      <section class="settings-section">
-        <mat-card appearance="outlined">
-          <mat-card-header>
-            <mat-icon mat-card-avatar class="preferences-icon">tune</mat-icon>
-            <h2 mat-card-title>{{ 'settings.providerPreferences' | translate }}</h2>
-            <mat-card-subtitle>{{ 'settings.providerPreferencesHint' | translate }}</mat-card-subtitle>
-          </mat-card-header>
-
-          <mat-card-content>
-            <div class="provider-preferences-grid">
-              <mat-form-field appearance="outline">
-                <mat-label>{{ 'settings.receiptScanningProvider' | translate }}</mat-label>
-                <mat-select [(ngModel)]="llmProviderPreferences.receiptScanning" (selectionChange)="onProviderPreferenceChange('receiptScanning', $event)">
-                  @for (provider of allProviders; track provider.value) {
-                    <mat-option [value]="provider.value" [disabled]="!isProviderAvailable(provider.value)">
-                      {{ provider.label }}
-                      @if (isProviderAvailable(provider.value)) {
-                        <mat-icon class="option-status">check_circle</mat-icon>
-                      }
-                    </mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-
-              <mat-form-field appearance="outline">
-                <mat-label>{{ 'settings.categorizationProvider' | translate }}</mat-label>
-                <mat-select [(ngModel)]="llmProviderPreferences.categorization" (selectionChange)="onProviderPreferenceChange('categorization', $event)">
-                  @for (provider of allProviders; track provider.value) {
-                    <mat-option [value]="provider.value" [disabled]="!isProviderAvailable(provider.value)">
-                      {{ provider.label }}
-                      @if (isProviderAvailable(provider.value)) {
-                        <mat-icon class="option-status">check_circle</mat-icon>
-                      }
-                    </mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-
-              <mat-form-field appearance="outline">
-                <mat-label>{{ 'settings.insightsProvider' | translate }}</mat-label>
-                <mat-select [(ngModel)]="llmProviderPreferences.insights" (selectionChange)="onProviderPreferenceChange('insights', $event)">
-                  @for (provider of allProviders; track provider.value) {
-                    <mat-option [value]="provider.value" [disabled]="!isProviderAvailable(provider.value)">
-                      {{ provider.label }}
-                      @if (isProviderAvailable(provider.value)) {
-                        <mat-icon class="option-status">check_circle</mat-icon>
-                      }
-                    </mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-
-              <mat-form-field appearance="outline">
-                <mat-label>{{ 'settings.searchProvider' | translate }}</mat-label>
-                <mat-select [(ngModel)]="llmProviderPreferences.search" (selectionChange)="onProviderPreferenceChange('search', $event)">
-                  @for (provider of allProviders; track provider.value) {
-                    <mat-option [value]="provider.value" [disabled]="!isProviderAvailable(provider.value)">
-                      {{ provider.label }}
-                      @if (isProviderAvailable(provider.value)) {
-                        <mat-icon class="option-status">check_circle</mat-icon>
-                      }
-                    </mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-
-              <mat-form-field appearance="outline">
-                <mat-label>{{ 'settings.translationProvider' | translate }}</mat-label>
-                <mat-select [(ngModel)]="llmProviderPreferences.translation" (selectionChange)="onProviderPreferenceChange('translation', $event)">
-                  @for (provider of allProviders; track provider.value) {
-                    <mat-option [value]="provider.value" [disabled]="!isProviderAvailable(provider.value)">
-                      {{ provider.label }}
-                      @if (isProviderAvailable(provider.value)) {
-                        <mat-icon class="option-status">check_circle</mat-icon>
-                      }
-                    </mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-            </div>
-          </mat-card-content>
-        </mat-card>
-      </section>
-    }
-
-    <section class="settings-section">
-      <mat-card appearance="outlined">
+    <div class="provider-cards">
+      <mat-card class="provider-card openrouter-card" [class.configured]="isProviderAvailable('openrouter')" appearance="outlined">
         <mat-card-header>
-          <mat-icon mat-card-avatar class="insights-icon">insights</mat-icon>
-          <h2 mat-card-title>{{ 'aiPage.insightsSettings' | translate }}</h2>
-          <mat-card-subtitle>{{ 'aiPage.insightsSettingsHint' | translate }}</mat-card-subtitle>
+          <div mat-card-avatar class="provider-avatar openrouter">
+            <mat-icon>hub</mat-icon>
+          </div>
+          <h3 mat-card-title>OpenRouter</h3>
+          <mat-card-subtitle>
+            @if (isProviderAvailable('openrouter')) {
+              <span class="status-configured">
+                <mat-icon>check_circle</mat-icon>
+                {{ 'aiPage.openrouterConnectedStatus' | translate }}
+              </span>
+            } @else {
+              {{ 'aiPage.openrouterNotConnected' | translate }}
+            }
+          </mat-card-subtitle>
+          @if (!isProviderAvailable('openrouter')) {
+            <span class="recommended-chip">{{ 'aiPage.recommended' | translate }}</span>
+          }
         </mat-card-header>
+
         <mat-card-content>
-          <div class="rag-setting">
-            <span class="rag-setting-name">{{ 'aiPage.ragInsights' | translate }}</span>
-            <p class="rag-setting-description">{{ 'aiPage.ragInsightsDescription' | translate }}</p>
-            <mat-form-field appearance="outline" class="rag-level-field" subscriptSizing="dynamic">
-              <mat-label>{{ 'aiPage.ragLevelLabel' | translate }}</mat-label>
-              <mat-select [value]="ragInsightsLevel()" (selectionChange)="onRagLevelChange($event)">
-                @for (level of ragLevels; track level) {
-                  <mat-option [value]="level">{{ 'aiPage.ragLevel_' + level | translate }}</mat-option>
+          @if (openrouterConnected()) {
+            <p class="connect-hint">{{ 'aiPage.openrouterConnectedHint' | translate }}</p>
+          } @else {
+            <p class="connect-hint" id="openrouter-connect-hint">{{ 'aiPage.openrouterConnectHint' | translate }}</p>
+          }
+
+          @if (openrouterAwaitingCode() && !openrouterConnected()) {
+            <p class="connect-hint">{{ 'aiPage.openrouterCodeHint' | translate }}</p>
+            <mat-form-field appearance="outline" class="api-key-field">
+              <mat-label>{{ 'aiPage.openrouterCodeLabel' | translate }}</mat-label>
+              <input matInput
+                     type="text"
+                     autocomplete="off"
+                     autocapitalize="off"
+                     spellcheck="false"
+                     [(ngModel)]="openrouterCode">
+            </mat-form-field>
+          }
+
+          @if (isProviderAvailable('openrouter')) {
+            <mat-form-field appearance="outline" class="model-field">
+              <mat-label>{{ 'settings.modelFor' | translate: { provider: providerName('openrouter') } }}</mat-label>
+              <mat-select [value]="selectedOpenrouterModel()" (selectionChange)="onOpenrouterModelChange($event.value)">
+                @for (model of openrouterModels; track model.id) {
+                  <mat-option [value]="model.id">{{ model.name }}</mat-option>
                 }
               </mat-select>
             </mat-form-field>
-            <p class="rag-level-hint">{{ 'aiPage.ragLevelDescription_' + ragInsightsLevel() | translate }}</p>
+          }
+        </mat-card-content>
+
+        <mat-card-actions align="end">
+          @if (openrouterConnected()) {
+            <button mat-button
+                    [disabled]="isConnectingOpenrouter()"
+                    (click)="disconnectOpenrouter()"
+                    type="button">
+              <mat-icon>link_off</mat-icon>
+              {{ 'aiPage.openrouterDisconnect' | translate }}
+            </button>
+          } @else if (openrouterAwaitingCode()) {
+            <button mat-flat-button
+                    color="primary"
+                    [disabled]="!openrouterCode().trim() || isConnectingOpenrouter()"
+                    [attr.aria-busy]="isConnectingOpenrouter()"
+                    (click)="finishOpenrouterConnect(openrouterCode())"
+                    type="button">
+              {{ 'aiPage.openrouterFinish' | translate }}
+            </button>
+          } @else {
+            <button mat-flat-button
+                    color="primary"
+                    aria-describedby="openrouter-connect-hint"
+                    [disabled]="!keysLoaded() || isConnectingOpenrouter()"
+                    [attr.aria-busy]="isConnectingOpenrouter()"
+                    (click)="connectOpenrouter()"
+                    type="button">
+              <mat-icon>link</mat-icon>
+              {{ 'aiPage.openrouterConnect' | translate }}
+            </button>
+          }
+        </mat-card-actions>
+      </mat-card>
+
+      <mat-card class="provider-card" [class.configured]="isProviderAvailable('gemini')" appearance="outlined">
+        <mat-card-header>
+          <div mat-card-avatar class="provider-avatar gemini">
+            <mat-icon>auto_awesome</mat-icon>
+          </div>
+          <h3 mat-card-title>Google Gemini</h3>
+          <mat-card-subtitle>
+            @if (isProviderAvailable('gemini')) {
+              <span class="status-configured">
+                <mat-icon>check_circle</mat-icon>
+                {{ 'settings.configured' | translate }}
+              </span>
+            } @else {
+              {{ 'settings.notConfigured' | translate }}
+            }
+          </mat-card-subtitle>
+        </mat-card-header>
+
+        <mat-card-content>
+          <mat-form-field appearance="outline" class="api-key-field">
+            <mat-label>{{ 'settings.apiKeyFor' | translate: { provider: providerName('gemini') } }}</mat-label>
+            <input matInput
+                   type="password"
+                   [(ngModel)]="geminiApiKey"
+                   (blur)="onGeminiApiKeyChange()"
+                   placeholder="AIza...">
+            @if (geminiApiKey()) {
+              <button mat-icon-button matSuffix (click)="clearGeminiApiKey()" type="button" [attr.aria-label]="'settings.removeApiKey' | translate: { provider: providerName('gemini') }">
+                <mat-icon>close</mat-icon>
+              </button>
+            }
+          </mat-form-field>
+
+          @if (geminiTestResult()) {
+            <div class="test-result" [class.success]="geminiTestResult() === 'success'" [class.error]="geminiTestResult() === 'error'">
+              <mat-icon>{{ geminiTestResult() === 'success' ? 'check_circle' : 'error' }}</mat-icon>
+              {{ geminiTestResult() === 'success' ? ('settings.apiKeyValid' | translate) : ('settings.apiKeyInvalid' | translate) }}
+            </div>
+          }
+
+          @if (isProviderAvailable('gemini')) {
+            <div class="model-selection">
+              <mat-form-field appearance="outline" class="model-field">
+                <mat-label>{{ 'settings.textModelLabel' | translate }}</mat-label>
+                <mat-select [value]="selectedTextModel()" (selectionChange)="onTextModelChange($event.value)">
+                  @for (model of textModels; track model.id) {
+                    <mat-option [value]="model.id">{{ model.name }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="model-field">
+                <mat-label>{{ 'settings.visionModelLabel' | translate }}</mat-label>
+                <mat-select [value]="selectedVisionModel()" (selectionChange)="onVisionModelChange($event.value)">
+                  @for (model of visionModels; track model.id) {
+                    <mat-option [value]="model.id">{{ model.name }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            </div>
+          }
+        </mat-card-content>
+
+        <mat-card-actions align="end">
+          <a mat-button
+             href="https://aistudio.google.com/app/apikey"
+             [attr.aria-label]="'settings.getApiKeyFor' | translate: { provider: providerName('gemini') }"
+             target="_blank"
+             rel="noopener">
+            <mat-icon>open_in_new</mat-icon>
+            {{ 'settings.getApiKey' | translate }}
+          </a>
+          <button mat-flat-button
+                  color="primary"
+                  [disabled]="!geminiApiKey() || isTestingGemini()"
+                  [attr.aria-busy]="isTestingGemini()"
+                  [attr.aria-label]="'settings.testApiKeyFor' | translate: { provider: providerName('gemini') }"
+                  (click)="testGeminiApiKey()"
+                  type="button">
+            @if (isTestingGemini()) {
+              <mat-spinner diameter="18" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
+            } @else {
+              {{ 'settings.testApiKey' | translate }}
+            }
+          </button>
+        </mat-card-actions>
+      </mat-card>
+
+      <mat-card class="provider-card" [class.configured]="isProviderAvailable('openai')" appearance="outlined">
+        <mat-card-header>
+          <div mat-card-avatar class="provider-avatar openai">
+            <mat-icon>smart_toy</mat-icon>
+          </div>
+          <h3 mat-card-title>OpenAI (ChatGPT)</h3>
+          <mat-card-subtitle>
+            @if (isProviderAvailable('openai')) {
+              <span class="status-configured">
+                <mat-icon>check_circle</mat-icon>
+                {{ 'settings.configured' | translate }}
+              </span>
+            } @else {
+              {{ 'settings.notConfigured' | translate }}
+            }
+          </mat-card-subtitle>
+        </mat-card-header>
+
+        <mat-card-content>
+          <mat-form-field appearance="outline" class="api-key-field">
+            <mat-label>{{ 'settings.apiKeyFor' | translate: { provider: providerName('openai') } }}</mat-label>
+            <input matInput
+                   type="password"
+                   [(ngModel)]="openaiApiKey"
+                   (blur)="onOpenaiApiKeyChange()"
+                   placeholder="sk-...">
+            @if (openaiApiKey()) {
+              <button mat-icon-button matSuffix (click)="clearOpenaiApiKey()" type="button" [attr.aria-label]="'settings.removeApiKey' | translate: { provider: providerName('openai') }">
+                <mat-icon>close</mat-icon>
+              </button>
+            }
+          </mat-form-field>
+
+          @if (openaiTestResult()) {
+            <div class="test-result" [class.success]="openaiTestResult() === 'success'" [class.error]="openaiTestResult() === 'error'">
+              <mat-icon>{{ openaiTestResult() === 'success' ? 'check_circle' : 'error' }}</mat-icon>
+              {{ openaiTestResult() === 'success' ? ('settings.apiKeyValid' | translate) : ('settings.apiKeyInvalid' | translate) }}
+            </div>
+          }
+
+          @if (isProviderAvailable('openai')) {
+            <mat-form-field appearance="outline" class="model-field">
+              <mat-label>{{ 'settings.modelFor' | translate: { provider: providerName('openai') } }}</mat-label>
+              <mat-select [value]="selectedOpenaiModel()" (selectionChange)="onOpenaiModelChange($event.value)">
+                @for (model of openaiModels; track model.id) {
+                  <mat-option [value]="model.id">{{ model.name }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          }
+        </mat-card-content>
+
+        <mat-card-actions align="end">
+          <a mat-button
+             href="https://platform.openai.com/api-keys"
+             [attr.aria-label]="'settings.getApiKeyFor' | translate: { provider: providerName('openai') }"
+             target="_blank"
+             rel="noopener">
+            <mat-icon>open_in_new</mat-icon>
+            {{ 'settings.getApiKey' | translate }}
+          </a>
+          <button mat-flat-button
+                  color="primary"
+                  [disabled]="!openaiApiKey() || isTestingOpenai()"
+                  [attr.aria-busy]="isTestingOpenai()"
+                  [attr.aria-label]="'settings.testApiKeyFor' | translate: { provider: providerName('openai') }"
+                  (click)="testOpenaiApiKey()"
+                  type="button">
+            @if (isTestingOpenai()) {
+              <mat-spinner diameter="18" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
+            } @else {
+              {{ 'settings.testApiKey' | translate }}
+            }
+          </button>
+        </mat-card-actions>
+      </mat-card>
+
+      <mat-card class="provider-card" [class.configured]="isProviderAvailable('claude')" appearance="outlined">
+        <mat-card-header>
+          <div mat-card-avatar class="provider-avatar claude">
+            <mat-icon>psychology</mat-icon>
+          </div>
+          <h3 mat-card-title>Anthropic Claude</h3>
+          <mat-card-subtitle>
+            @if (isProviderAvailable('claude')) {
+              <span class="status-configured">
+                <mat-icon>check_circle</mat-icon>
+                {{ 'settings.configured' | translate }}
+              </span>
+            } @else {
+              {{ 'settings.notConfigured' | translate }}
+            }
+          </mat-card-subtitle>
+        </mat-card-header>
+
+        <mat-card-content>
+          <mat-form-field appearance="outline" class="api-key-field">
+            <mat-label>{{ 'settings.apiKeyFor' | translate: { provider: providerName('claude') } }}</mat-label>
+            <input matInput
+                   type="password"
+                   [(ngModel)]="claudeApiKey"
+                   (blur)="onClaudeApiKeyChange()"
+                   placeholder="sk-ant-...">
+            @if (claudeApiKey()) {
+              <button mat-icon-button matSuffix (click)="clearClaudeApiKey()" type="button" [attr.aria-label]="'settings.removeApiKey' | translate: { provider: providerName('claude') }">
+                <mat-icon>close</mat-icon>
+              </button>
+            }
+          </mat-form-field>
+
+          @if (claudeTestResult()) {
+            <div class="test-result" [class.success]="claudeTestResult() === 'success'" [class.error]="claudeTestResult() === 'error'">
+              <mat-icon>{{ claudeTestResult() === 'success' ? 'check_circle' : 'error' }}</mat-icon>
+              {{ claudeTestResult() === 'success' ? ('settings.apiKeyValid' | translate) : ('settings.apiKeyInvalid' | translate) }}
+            </div>
+          }
+
+          @if (isProviderAvailable('claude')) {
+            <mat-form-field appearance="outline" class="model-field">
+              <mat-label>{{ 'settings.modelFor' | translate: { provider: providerName('claude') } }}</mat-label>
+              <mat-select [value]="selectedClaudeModel()" (selectionChange)="onClaudeModelChange($event.value)">
+                @for (model of claudeModels; track model.id) {
+                  <mat-option [value]="model.id">{{ model.name }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          }
+        </mat-card-content>
+
+        <mat-card-actions align="end">
+          <a mat-button
+             href="https://console.anthropic.com/settings/keys"
+             [attr.aria-label]="'settings.getApiKeyFor' | translate: { provider: providerName('claude') }"
+             target="_blank"
+             rel="noopener">
+            <mat-icon>open_in_new</mat-icon>
+            {{ 'settings.getApiKey' | translate }}
+          </a>
+          <button mat-flat-button
+                  color="primary"
+                  [disabled]="!claudeApiKey() || isTestingClaude()"
+                  [attr.aria-busy]="isTestingClaude()"
+                  [attr.aria-label]="'settings.testApiKeyFor' | translate: { provider: providerName('claude') }"
+                  (click)="testClaudeApiKey()"
+                  type="button">
+            @if (isTestingClaude()) {
+              <mat-spinner diameter="18" [attr.tabindex]="null" aria-hidden="true"></mat-spinner>
+            } @else {
+              {{ 'settings.testApiKey' | translate }}
+            }
+          </button>
+        </mat-card-actions>
+      </mat-card>
+    </div>
+
+    @if (!isOnline()) {
+      <div class="offline-warning" role="status">
+        <mat-icon>wifi_off</mat-icon>
+        <span [id]="queueLineIds.offline">{{ offlineWarning() }}</span>
+      </div>
+    }
+  </section>
+
+  @if (configuredProviderCount() > 1) {
+    <section class="settings-section">
+      <mat-card appearance="outlined">
+        <mat-card-header>
+          <mat-icon mat-card-avatar class="preferences-icon">tune</mat-icon>
+          <h2 mat-card-title>{{ 'settings.providerPreferences' | translate }}</h2>
+          <mat-card-subtitle>{{ 'settings.providerPreferencesHint' | translate }}</mat-card-subtitle>
+        </mat-card-header>
+
+        <mat-card-content>
+          <div class="provider-preferences-grid">
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'settings.receiptScanningProvider' | translate }}</mat-label>
+              <mat-select [(ngModel)]="llmProviderPreferences.receiptScanning" (selectionChange)="onProviderPreferenceChange('receiptScanning', $event)">
+                @for (provider of allProviders; track provider.value) {
+                  <mat-option [value]="provider.value" [disabled]="!isProviderAvailable(provider.value)">
+                    {{ provider.label }}
+                    @if (isProviderAvailable(provider.value)) {
+                      <mat-icon class="option-status">check_circle</mat-icon>
+                    }
+                  </mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'settings.categorizationProvider' | translate }}</mat-label>
+              <mat-select [(ngModel)]="llmProviderPreferences.categorization" (selectionChange)="onProviderPreferenceChange('categorization', $event)">
+                @for (provider of allProviders; track provider.value) {
+                  <mat-option [value]="provider.value" [disabled]="!isProviderAvailable(provider.value)">
+                    {{ provider.label }}
+                    @if (isProviderAvailable(provider.value)) {
+                      <mat-icon class="option-status">check_circle</mat-icon>
+                    }
+                  </mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'settings.insightsProvider' | translate }}</mat-label>
+              <mat-select [(ngModel)]="llmProviderPreferences.insights" (selectionChange)="onProviderPreferenceChange('insights', $event)">
+                @for (provider of allProviders; track provider.value) {
+                  <mat-option [value]="provider.value" [disabled]="!isProviderAvailable(provider.value)">
+                    {{ provider.label }}
+                    @if (isProviderAvailable(provider.value)) {
+                      <mat-icon class="option-status">check_circle</mat-icon>
+                    }
+                  </mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'settings.searchProvider' | translate }}</mat-label>
+              <mat-select [(ngModel)]="llmProviderPreferences.search" (selectionChange)="onProviderPreferenceChange('search', $event)">
+                @for (provider of allProviders; track provider.value) {
+                  <mat-option [value]="provider.value" [disabled]="!isProviderAvailable(provider.value)">
+                    {{ provider.label }}
+                    @if (isProviderAvailable(provider.value)) {
+                      <mat-icon class="option-status">check_circle</mat-icon>
+                    }
+                  </mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>{{ 'settings.translationProvider' | translate }}</mat-label>
+              <mat-select [(ngModel)]="llmProviderPreferences.translation" (selectionChange)="onProviderPreferenceChange('translation', $event)">
+                @for (provider of allProviders; track provider.value) {
+                  <mat-option [value]="provider.value" [disabled]="!isProviderAvailable(provider.value)">
+                    {{ provider.label }}
+                    @if (isProviderAvailable(provider.value)) {
+                      <mat-icon class="option-status">check_circle</mat-icon>
+                    }
+                  </mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
           </div>
         </mat-card-content>
       </mat-card>
     </section>
+  }
 
-    <section class="settings-section">
-      <div class="info-cards-grid">
-        <mat-card appearance="outlined">
-          <mat-card-header>
-            <mat-icon mat-card-avatar class="queue-icon">cloud_sync</mat-icon>
-            <h2 mat-card-title>{{ 'aiPage.offlineQueue' | translate }}</h2>
-          </mat-card-header>
+  <section class="settings-section">
+    <mat-card appearance="outlined">
+      <mat-card-header>
+        <mat-icon mat-card-avatar class="insights-icon">insights</mat-icon>
+        <h2 mat-card-title>{{ 'aiPage.insightsSettings' | translate }}</h2>
+        <mat-card-subtitle>{{ 'aiPage.insightsSettingsHint' | translate }}</mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="rag-setting">
+          <span class="rag-setting-name">{{ 'aiPage.ragInsights' | translate }}</span>
+          <p class="rag-setting-description">{{ 'aiPage.ragInsightsDescription' | translate }}</p>
+          <mat-form-field appearance="outline" class="rag-level-field" subscriptSizing="dynamic">
+            <mat-label>{{ 'aiPage.ragLevelLabel' | translate }}</mat-label>
+            <mat-select [value]="ragInsightsLevel()" (selectionChange)="onRagLevelChange($event)">
+              @for (level of ragLevels; track level) {
+                <mat-option [value]="level">{{ 'aiPage.ragLevel_' + level | translate }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <p class="rag-level-hint">{{ 'aiPage.ragLevelDescription_' + ragInsightsLevel() | translate }}</p>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </section>
 
-          <mat-card-content>
-            <div class="queue-display">
-              <span class="queue-count" [id]="queueLineIds.count">{{ waitingCount() }}</span>
-              <span class="queue-label" [id]="queueLineIds.label">{{ 'aiPage.pendingItems' | translate }}</span>
-              @if (readingCount() > 0) {
-                <p class="queue-state" [id]="queueLineIds.reading">{{ 'aiPage.queueBeingRead' | translate: { count: readingCount() } }}</p>
-              }
-              @if (failedCount() > 0) {
-                <p class="queue-state" [id]="queueLineIds.failed">{{ 'aiPage.queueNotImported' | translate: { count: failedCount() } }}</p>
-              }
-            </div>
-            @if (queueClosed()) {
-              <p class="queue-note" [id]="queueLineIds.closed">{{ 'aiPage.queueClosedReload' | translate }}</p>
+  <section class="settings-section">
+    <div class="info-cards-grid">
+      <mat-card appearance="outlined">
+        <mat-card-header>
+          <mat-icon mat-card-avatar class="queue-icon">cloud_sync</mat-icon>
+          <h2 mat-card-title>{{ 'aiPage.offlineQueue' | translate }}</h2>
+        </mat-card-header>
+
+        <mat-card-content>
+          <div class="queue-display">
+            <span class="queue-count" [id]="queueLineIds.count">{{ waitingCount() }}</span>
+            <span class="queue-label" [id]="queueLineIds.label">{{ 'aiPage.pendingItems' | translate }}</span>
+            @if (readingCount() > 0) {
+              <p class="queue-state" [id]="queueLineIds.reading">{{ 'aiPage.queueBeingRead' | translate: { count: readingCount() } }}</p>
             }
+            @if (failedCount() > 0) {
+              <p class="queue-state" [id]="queueLineIds.failed">{{ 'aiPage.queueNotImported' | translate: { count: failedCount() } }}</p>
+            }
+          </div>
+          @if (queueClosed()) {
+            <p class="queue-note" [id]="queueLineIds.closed">{{ 'aiPage.queueClosedReload' | translate }}</p>
+          }
 
-            <div class="auto-sync-row">
-              <span id="auto-sync-label">{{ 'aiPage.autoSync' | translate }}</span>
-              <mat-slide-toggle
-                [checked]="autoSync()"
-                (change)="onAutoSyncChange($event.checked)"
-                aria-labelledby="auto-sync-label"
-                color="primary">
-              </mat-slide-toggle>
-            </div>
-          </mat-card-content>
+          <div class="auto-sync-row">
+            <span id="auto-sync-label">{{ 'aiPage.autoSync' | translate }}</span>
+            <mat-slide-toggle
+              [checked]="autoSync()"
+              (change)="onAutoSyncChange($event.checked)"
+              aria-labelledby="auto-sync-label"
+              color="primary">
+            </mat-slide-toggle>
+          </div>
+        </mat-card-content>
 
-          <mat-card-actions class="queue-actions">
-            <button mat-button
-                    (click)="syncQueue()"
-                    [disabled]="!canSyncNow()"
-                    disabledInteractive
-                    [attr.aria-describedby]="syncHeldBy()">
-              <mat-icon>sync</mat-icon>
-              {{ 'aiPage.syncNow' | translate }}
-            </button>
-            <button mat-button
-                    color="warn"
-                    (click)="clearQueue()"
-                    [disabled]="clearHeld()"
-                    disabledInteractive
-                    [attr.aria-describedby]="clearHeldBy()">
-              <mat-icon>delete_sweep</mat-icon>
-              {{ 'aiPage.clearQueue' | translate }}
-            </button>
-          </mat-card-actions>
-        </mat-card>
+        <mat-card-actions class="queue-actions">
+          <button mat-button
+                  (click)="syncQueue()"
+                  [disabled]="!canSyncNow()"
+                  disabledInteractive
+                  [attr.aria-describedby]="syncHeldBy()">
+            <mat-icon>sync</mat-icon>
+            {{ 'aiPage.syncNow' | translate }}
+          </button>
+          <button mat-button
+                  color="warn"
+                  (click)="clearQueue()"
+                  [disabled]="clearHeld()"
+                  disabledInteractive
+                  [attr.aria-describedby]="clearHeldBy()">
+            <mat-icon>delete_sweep</mat-icon>
+            {{ 'aiPage.clearQueue' | translate }}
+          </button>
+        </mat-card-actions>
+      </mat-card>
 
-        <mat-card appearance="outlined">
-          <mat-card-header>
-            <mat-icon mat-card-avatar class="storage-icon">bookmark</mat-icon>
-            <h2 mat-card-title id="category-memory-title" tabindex="-1">{{ 'aiPage.categoryMemoryTitle' | translate }}</h2>
-            <mat-card-subtitle>{{ 'aiPage.categoryMemoryHint' | translate }}</mat-card-subtitle>
-          </mat-card-header>
+      <mat-card appearance="outlined">
+        <mat-card-header>
+          <mat-icon mat-card-avatar class="storage-icon">bookmark</mat-icon>
+          <h2 mat-card-title id="category-memory-title" tabindex="-1">{{ 'aiPage.categoryMemoryTitle' | translate }}</h2>
+          <mat-card-subtitle>{{ 'aiPage.categoryMemoryHint' | translate }}</mat-card-subtitle>
+        </mat-card-header>
 
-          <mat-card-content>
-            <div class="info-row">
-              <span class="info-label">{{ 'aiPage.categoryMemoryCount' | translate }}</span>
-              <span class="info-value">{{ rememberedCategoryCount() }}</span>
-            </div>
-          </mat-card-content>
+        <mat-card-content>
+          <div class="info-row">
+            <span class="info-label">{{ 'aiPage.categoryMemoryCount' | translate }}</span>
+            <span class="info-value">{{ rememberedCategoryCount() }}</span>
+          </div>
+        </mat-card-content>
 
-          <mat-card-actions>
-            <button
-              mat-stroked-button
-              [disabled]="rememberedCategoryCount() === 0 || clearingCategoryMemory()"
-              [attr.aria-label]="'aiPage.categoryMemoryClearLabel' | translate"
-              (click)="clearCategoryMemory()"
-            >
-              <mat-icon>delete_sweep</mat-icon>
-              {{ 'aiPage.categoryMemoryClear' | translate }}
-            </button>
-          </mat-card-actions>
-        </mat-card>
+        <mat-card-actions>
+          <button
+            mat-stroked-button
+            [disabled]="rememberedCategoryCount() === 0 || clearingCategoryMemory()"
+            [attr.aria-label]="'aiPage.categoryMemoryClearLabel' | translate"
+            (click)="clearCategoryMemory()"
+          >
+            <mat-icon>delete_sweep</mat-icon>
+            {{ 'aiPage.categoryMemoryClear' | translate }}
+          </button>
+        </mat-card-actions>
+      </mat-card>
 
-        <mat-card appearance="outlined">
-          <mat-card-header>
-            <mat-icon mat-card-avatar class="storage-icon">label</mat-icon>
-            <h2 mat-card-title id="tag-memory-title" tabindex="-1">{{ 'aiPage.tagMemoryTitle' | translate }}</h2>
-            <mat-card-subtitle>{{ 'aiPage.tagMemoryHint' | translate }}</mat-card-subtitle>
-          </mat-card-header>
+      <mat-card appearance="outlined">
+        <mat-card-header>
+          <mat-icon mat-card-avatar class="storage-icon">label</mat-icon>
+          <h2 mat-card-title id="tag-memory-title" tabindex="-1">{{ 'aiPage.tagMemoryTitle' | translate }}</h2>
+          <mat-card-subtitle>{{ 'aiPage.tagMemoryHint' | translate }}</mat-card-subtitle>
+        </mat-card-header>
 
-          <mat-card-content>
-            <div class="info-row">
-              <span class="info-label">{{ 'aiPage.tagMemoryCount' | translate }}</span>
-              <span class="info-value">{{ rememberedTagCount() }}</span>
-            </div>
-          </mat-card-content>
+        <mat-card-content>
+          <div class="info-row">
+            <span class="info-label">{{ 'aiPage.tagMemoryCount' | translate }}</span>
+            <span class="info-value">{{ rememberedTagCount() }}</span>
+          </div>
+        </mat-card-content>
 
-          <mat-card-actions>
-            <button
-              mat-stroked-button
-              [disabled]="rememberedTagCount() === 0 || clearingTagMemory()"
-              [attr.aria-label]="'aiPage.tagMemoryClearLabel' | translate"
-              (click)="clearTagMemory()"
-            >
-              <mat-icon>delete_sweep</mat-icon>
-              {{ 'aiPage.tagMemoryClear' | translate }}
-            </button>
-          </mat-card-actions>
-        </mat-card>
+        <mat-card-actions>
+          <button
+            mat-stroked-button
+            [disabled]="rememberedTagCount() === 0 || clearingTagMemory()"
+            [attr.aria-label]="'aiPage.tagMemoryClearLabel' | translate"
+            (click)="clearTagMemory()"
+          >
+            <mat-icon>delete_sweep</mat-icon>
+            {{ 'aiPage.tagMemoryClear' | translate }}
+          </button>
+        </mat-card-actions>
+      </mat-card>
 
-        <mat-card appearance="outlined">
-          <mat-card-header>
-            <mat-icon mat-card-avatar class="storage-icon">storage</mat-icon>
-            <h2 mat-card-title>{{ 'aiPage.storageInfo' | translate }}</h2>
-          </mat-card-header>
+      <mat-card appearance="outlined">
+        <mat-card-header>
+          <mat-icon mat-card-avatar class="storage-icon">storage</mat-icon>
+          <h2 mat-card-title>{{ 'aiPage.storageInfo' | translate }}</h2>
+        </mat-card-header>
 
-          <mat-card-content>
-            <div class="info-row">
-              <span class="info-label">{{ 'aiPage.platform' | translate }}</span>
-              <span class="info-value platform-badge">{{ platform() }}</span>
-            </div>
-          </mat-card-content>
-        </mat-card>
-      </div>
-    </section>
-  </div>
+        <mat-card-content>
+          <div class="info-row">
+            <span class="info-label">{{ 'aiPage.platform' | translate }}</span>
+            <span class="info-value platform-badge">{{ platform() }}</span>
+          </div>
+        </mat-card-content>
+      </mat-card>
+    </div>
+  </section>
 </div>
