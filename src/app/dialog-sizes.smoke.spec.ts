@@ -35,15 +35,9 @@
 import { TestBed } from '@angular/core/testing';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { MatDialog } from '@angular/material/dialog';
-import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
-import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
+import { Auth } from '@angular/fire/auth';
 import {
-  getFirestore,
-  connectFirestoreEmulator,
   collection,
   addDoc,
   doc,
@@ -51,19 +45,12 @@ import {
   Firestore,
   Timestamp
 } from '@angular/fire/firestore';
-import { getStorage, connectStorageEmulator, Storage } from '@angular/fire/storage';
-import { routes } from './app.routes';
-import { provideAppCharts } from './core/config/chart.config';
-import { provideAppDatepicker } from './core/config/datepicker.config';
-import { DialogSize, provideAppDialogs } from './core/config/dialog.config';
-import { AuthService } from './core/services/auth.service';
-import { CurrencyService } from './core/services/currency.service';
+import { DialogSize } from './core/config/dialog.config';
 import { HouseholdPlansService } from './core/services/household-plans.service';
 import { HouseholdService } from './core/services/household.service';
 import { TranslationService } from './core/services/translation.service';
 import { addDays } from './core/utils/transaction-date.utils';
 import {
-  MockAuthService,
   PALETTES,
   type Translator,
   accessibleName,
@@ -72,7 +59,6 @@ import {
   axeOptions,
   catalogTranslator,
   closeEveryDialog,
-  createMockUser,
   expectGlyphInIconSlot,
   expectOneRule,
   expectPainted,
@@ -84,16 +70,19 @@ import {
   listDocumentIdsAsOwner,
   pinToggleFace,
   pressMenuEntry,
-  provideNoMotion,
   rulesUnder,
   runRefusingSkips,
   stackedLook,
   summarizeViolations,
   tokenValue,
   underRule,
-  withAppCascade
+  withAppCascade,
+  EmulatorPage,
+  bringEmulatorPageOnline,
+  keepRatesCached,
+  leaveEmulatorPage,
+  waitOnPage
 } from './core/services/testing';
-import { DEFAULT_USER_PREFERENCES } from './models';
 import { silenceFirebaseWarnings } from './core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from './core/services/testing/provider-keys';
 
@@ -112,26 +101,17 @@ const SIZE_CAPS: Readonly<Record<DialogSize, number>> = {
 
 describe('dialog sizes, through the doors of #567 (emulator smoke test)', () => {
   keepTheThemeWhereFound();
+  keepRatesCached();
 
-  const AUTH_URL = 'http://127.0.0.1:9099';
-  const RATES_CACHE_KEY = 'home-account.exchangeRates';
   const CASE_TIMEOUT = 60000;
 
   /** The case's own client, deleted after it whether it passed or not. */
-  let caseApp: FirebaseApp | undefined;
+  let caseClient: EmulatorPage | undefined;
   /** The case's routed page, destroyed after it whether it passed or not. */
   let harness: RouterTestingHarness | undefined;
 
-  async function waitFor(label: string, predicate: () => boolean, timeoutMs = 15000): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-      harness?.detectChanges();
-      if (predicate()) return;
-      if (Date.now() > deadline) {
-        throw new Error(`Timed out waiting for: ${label}`);
-      }
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
+  function waitFor(label: string, predicate: () => boolean, timeoutMs = 15000): Promise<void> {
+    return waitOnPage(label, predicate, () => harness?.detectChanges(), timeoutMs);
   }
 
   /**
@@ -142,39 +122,8 @@ describe('dialog sizes, through the doors of #567 (emulator smoke test)', () => 
    * no welcome dialog opens over the page.
    */
   async function bringOnline(name: string): Promise<{ firestore: Firestore; uid: string }> {
-    const app = initializeApp(
-      { apiKey: 'fake-api-key', projectId: 'demo-home-account', storageBucket: 'demo-home-account.appspot.com' },
-      `dialog-sizes-${name}-${Date.now()}`
-    );
-    caseApp = app;
-    const auth = getAuth(app);
-    connectAuthEmulator(auth, AUTH_URL, { disableWarnings: true });
-    const firestore = getFirestore(app);
-    connectFirestoreEmulator(firestore, '127.0.0.1', 8080);
-    const storage = getStorage(app);
-    connectStorageEmulator(storage, '127.0.0.1', 9199);
-    const uid = (await signInAnonymously(auth)).user.uid;
-
-    const mockAuth = new MockAuthService();
-    mockAuth.setMockUser(createMockUser(uid, {
-      preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true }
-    }));
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter(routes),
-        provideNoMotion(),
-        provideHttpClient(),
-        provideAppDatepicker(),
-        provideAppCharts(),
-        provideAppDialogs(),
-        { provide: Firestore, useValue: firestore },
-        { provide: Auth, useValue: auth },
-        { provide: Storage, useValue: storage },
-        { provide: AuthService, useValue: mockAuth }
-      ],
-      teardown: { destroyAfterEach: false }
-    });
-    return { firestore, uid };
+    caseClient = await bringEmulatorPageOnline(`dialog-sizes-${name}`);
+    return caseClient;
   }
 
   async function open(url: string, ready: string): Promise<HTMLElement> {
@@ -315,33 +264,12 @@ describe('dialog sizes, through the doors of #567 (emulator smoke test)', () => 
     return buttons;
   }
 
-  beforeAll(() => {
-    localStorage.setItem(
-      RATES_CACHE_KEY,
-      JSON.stringify({ rates: { USD: 1, EUR: 0.9, JPY: 150 }, lastUpdatedMs: Date.now() })
-    );
-  });
-
-  afterAll(() => {
-    localStorage.removeItem(RATES_CACHE_KEY);
-  });
-
   afterEach(async () => {
-    const app = caseApp;
+    const client = caseClient;
     const page = harness;
-    caseApp = undefined;
+    caseClient = undefined;
     harness = undefined;
-    try {
-      if (page) {
-        if (TestBed.inject(MatDialog).openDialogs.length > 0) await closeEveryDialog();
-        await TestBed.inject(CurrencyService).ensureRatesLoaded();
-        page.fixture.destroy();
-        await new Promise(resolve => setTimeout(resolve, 300));
-      }
-    } finally {
-      if (app) await deleteApp(app).catch(() => undefined);
-      await new Promise(resolve => setTimeout(resolve));
-    }
+    await leaveEmulatorPage(client, page);
   }, 20000);
 
   it(

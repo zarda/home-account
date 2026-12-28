@@ -37,3 +37,4 @@ export * from './dialog-actions';
 export * from './button-glyph';
 export * from './component-sheet';
 export * from './spinner-while-out';
+export * from './emulator-page';
