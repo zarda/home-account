@@ -1,3 +1,4 @@
+import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
@@ -538,8 +539,24 @@ describe('FirestoreService reads, writes and subscriptions (emulator smoke test)
     }, 20000);
 
     it('subscribeToCollectionAnswers gives the rows once, says the cache gave them while the server is out of reach, and answers the server\'s confirmation as a repeat of them', async () => {
+      const ownApp = initializeApp(
+        { apiKey: 'fake-api-key', projectId: 'demo-home-account' },
+        `firestore-answers-smoke-${Date.now()}`
+      );
+      const ownAuth = getAuth(ownApp);
+      connectAuthEmulator(ownAuth, AUTH_URL, { disableWarnings: true });
+      const firestore = getFirestore(ownApp);
+      connectFirestoreEmulator(firestore, FIRESTORE_HOST, FIRESTORE_PORT);
+      const ownUid = (await signInAnonymously(ownAuth)).user.uid;
+      const path = `users/${ownUid}/transactions`;
+      const own = createEnvironmentInjector(
+        [FirestoreService, { provide: Firestore, useValue: firestore }],
+        TestBed.inject(EnvironmentInjector)
+      );
+      const service = own.get(FirestoreService);
+
       const probe = { field: 'categoryId', op: '==' as const, value: 'answers_probe' };
-      await setDoc(doc(firestore, `${path}/rw-answers`), legalRow(91, { categoryId: 'answers_probe' }));
+      await setDoc(doc(firestore, `${path}/rw-answers`), legalRow(91, { categoryId: 'answers_probe', userId: ownUid }));
       const warm: HeldAnswer<Row[]>[] = [];
       const warming = service.subscribeToCollectionAnswers<Row>(path, { where: [probe] }).subscribe(answer => warm.push(answer));
       const answers: HeldAnswer<Row[]>[] = [];
@@ -567,17 +584,16 @@ describe('FirestoreService reads, writes and subscriptions (emulator smoke test)
         expect(answers.filter(answer => !answer.repeated).length).withContext('times the rows were given').toBe(1);
 
         const beforeWrite = answers.length;
-        await setDoc(doc(firestore, `${path}/rw-answers-2`), legalRow(92, { categoryId: 'answers_probe' }));
+        await setDoc(doc(firestore, `${path}/rw-answers-2`), legalRow(92, { categoryId: 'answers_probe', userId: ownUid }));
         await waitFor(() => answers.slice(beforeWrite).some(answer => answer.repeated), 'the write, confirmed by the server');
         const heard = answers.slice(beforeWrite);
         expect(heard.filter(answer => !answer.repeated).length).withContext('times the written row was given').toBe(1);
         expect(heard[0].value.map(row => row.id).sort()).toEqual(['rw-answers', 'rw-answers-2']);
       } finally {
-        await enableNetwork(firestore);
         warming.unsubscribe();
         sub?.unsubscribe();
-        await deleteDoc(doc(firestore, `${path}/rw-answers`));
-        await deleteDoc(doc(firestore, `${path}/rw-answers-2`));
+        own.destroy();
+        await deleteApp(ownApp).catch(() => undefined);
       }
     }, 20000);
 
