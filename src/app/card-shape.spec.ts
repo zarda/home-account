@@ -162,6 +162,7 @@ const DRAWN_CARDS: readonly (readonly [Type<unknown>, string])[] = [
   [DataManagementComponent, 'danger-zone'],
   [ReportsComponent, 'reports-tabs'],
   [TransactionListComponent, 'desktop-view'],
+  [TransactionListComponent, 'mobile-list'],
   [TransactionFiltersComponent, 'filters-container'],
   [AppLockComponent, 'lock-card'],
   [ImportWizardComponent, 'summary-card'],
