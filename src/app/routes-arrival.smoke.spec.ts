@@ -1004,6 +1004,66 @@ describe('the route table: the guard on every move, titles, arrivals and section
   );
 
   it(
+    "lands focus under the room the phone header takes, with the header off screen after a scroll of /data to its end, so the header the landing's own upward scroll brings back covers none of what was focused (#710)",
+    async () => {
+      configure(await bringOnline('phone-header-landing'), { phone: true });
+      const page = await open('/data', 'a.kind-link');
+      harness!.fixture.autoDetectChanges();
+      const header = document.querySelector<HTMLElement>('app-header')!;
+      const scroller = document.querySelector<HTMLElement>('.main-container')!;
+      const padding = parseFloat(getComputedStyle(scroller).scrollPaddingTop);
+      expect(padding).withContext("the page's scroll padding with the header on screen: its 64px and the safe area, px").toBeGreaterThanOrEqual(64);
+      expect(header.getBoundingClientRect().bottom).withContext("the header's foot at rest, px, which the padding clears").toBeLessThanOrEqual(padding + 0.5);
+
+      for (let down = 120; down < scroller.scrollHeight - scroller.clientHeight; down += 120) {
+        scroller.scrollTop = down;
+        await new Promise(resolve => requestAnimationFrame(() => resolve(undefined)));
+      }
+      scroller.scrollTop = scroller.scrollHeight;
+      await waitFor(
+        'the header off screen, its slide ended',
+        () => header.classList.contains('scrolled-away') && header.getBoundingClientRect().bottom <= 0,
+        15000,
+        () => `header ${header.getBoundingClientRect().top} to ${header.getBoundingClientRect().bottom}, class ${header.className}, page scrolled ${scroller.scrollTop}`
+      );
+      expect(parseFloat(getComputedStyle(scroller).scrollPaddingTop))
+        .withContext("the page's scroll padding with the header really away, px")
+        .toBe(padding);
+
+      const edge = scroller.getBoundingClientRect().top;
+      const above = Array.from(page.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')).filter(each => {
+        const box = each.getBoundingClientRect();
+        return box.height > 0 && box.bottom < edge;
+      });
+      expect(above.length).withContext('the links and buttons the scroll left above the window').toBeGreaterThan(0);
+      const landing = above[above.length - 1];
+      const scrolled = scroller.scrollTop;
+
+      landing.focus();
+
+      expect(document.activeElement).withContext('focus, on the landing').toBe(landing);
+      expect(scroller.scrollTop).withContext('the page, scrolled up to the landing and not to its top, px').toBeGreaterThan(0);
+      expect(scroller.scrollTop).withContext('the page, scrolled up, px').toBeLessThan(scrolled);
+      expect(landing.getBoundingClientRect().top - edge)
+        .withContext("the landing's top below the window's, px, against the scroll padding")
+        .toBeGreaterThanOrEqual(padding - 1);
+      await waitFor(
+        'the header back at rest, brought by the upward scroll',
+        () => !header.classList.contains('scrolled-away') && header.getBoundingClientRect().top === 0,
+        15000,
+        () => `header ${header.getBoundingClientRect().top} to ${header.getBoundingClientRect().bottom}, class ${header.className}, page scrolled ${scroller.scrollTop}`
+      );
+      expect(landing.getBoundingClientRect().top)
+        .withContext("the landing's top, at or below the returned header's foot, px")
+        .toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 0.5);
+      const box = landing.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + Math.min(box.height / 2, 8));
+      expect(!!hit && landing.contains(hit)).withContext(`a hit test near the landing's top, which finds ${hit?.tagName.toLowerCase()}.${hit?.className}`).toBeTrue();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
     "opens a doubted type's sentence in the add form, opened from its page and filled by a scan, when the keyboard reaches the checked segment, and closes it on Escape with the form still open",
     async () => {
       configure(await bringOnline('form-type-flag'), { catalogs: true });
