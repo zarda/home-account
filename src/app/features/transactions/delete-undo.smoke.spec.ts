@@ -66,6 +66,7 @@ import { ThemeService } from '../../core/services/theme.service';
 import { TransactionService } from '../../core/services/transaction.service';
 import { BATCH_SIZE, MAX_WINDOW, TransactionWindowService } from '../../core/services/transaction-window.service';
 import { TranslationService } from '../../core/services/translation.service';
+import { UndoWindowService } from '../../core/services/undo-window.service';
 import { matchesTransactionWhere } from '../../core/utils/transaction-query.utils';
 import { Transaction, UNDO_WINDOW_SECONDS, effectiveUndoWindowMs } from '../../models';
 import { ledgerCopyPath } from '../../models/household-ledger.model';
@@ -1071,6 +1072,7 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
         [
           PendingDeleteResume,
           PendingDeleteService,
+          UndoWindowService,
           TransactionService,
           FirestoreService,
           StorageService,
