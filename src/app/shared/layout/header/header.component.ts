@@ -48,15 +48,33 @@ const SCROLLING_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Where a scrolling key is the control's own and scrolls no page: a field, where it moves the caret,
+ * types a space or changes a choice; a button, which Space presses; and the widgets whose arrows, Home
+ * and End move a choice, an option, an item or a tab. A press on one of them, or on anything inside it,
+ * is not the reader scrolling.
+ */
+const KEEPS_ITS_KEYS = [
+  'input',
+  'textarea',
+  'select',
+  '[contenteditable]:not([contenteditable="false"])',
+  'button',
+  '[role="combobox"]',
+  '[role="listbox"]',
+  '[role^="menu"]',
+  '[role="tab"]',
+].join(', ');
+
+/**
  * Whether an event heard between a navigation's two resets is the reader scrolling: any wheel or touch
- * move, and a press of a scrolling key outside a field. In a field the same keys move the caret, type a
- * space or change a choice, and with Ctrl or Alt held they are a shortcut of the browser's or the app's.
+ * move, and a press of a scrolling key outside a control that keeps the key for itself (KEEPS_ITS_KEYS).
+ * With Ctrl or Alt held the key is a shortcut of the browser's or the app's.
  */
 function scrollsThePage(event: Event): boolean {
   if (!(event instanceof KeyboardEvent)) return true;
   if (!SCROLLING_KEYS.has(event.key) || event.ctrlKey || event.altKey) return false;
   const target = event.target instanceof Element ? event.target : null;
-  return !target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+  return !target?.closest(KEEPS_ITS_KEYS);
 }
 
 /**

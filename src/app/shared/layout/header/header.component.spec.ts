@@ -240,7 +240,8 @@ describe('HeaderComponent', () => {
       ['the Enter that followed the link', { key: 'Enter' }],
       ['a Tab', { key: 'Tab' }],
       ['a letter', { key: 'j' }],
-      ['an arrow with Alt held, the browser\'s Back', { key: 'ArrowLeft', altKey: true }],
+      ['an arrow down with Alt held, which opens a choice and scrolls no page', { key: 'ArrowDown', altKey: true }],
+      ['Home with Alt held, the browser\'s own', { key: 'Home', altKey: true }],
       ['Home with Ctrl held', { key: 'Home', ctrlKey: true }],
     ] as const) {
       it(`still resets after ${name}, which scrolls nothing`, () => {
@@ -265,6 +266,70 @@ describe('HeaderComponent', () => {
         TestBed.tick();
 
         expect(el.scrollTop).toBe(0);
+      });
+    }
+
+    it('still resets after an arrow or a Space pressed in editable content, which moves a caret there', () => {
+      const el = arriveWith();
+      const editable = el.appendChild(document.createElement('div'));
+      editable.setAttribute('contenteditable', 'true');
+      const inside = editable.appendChild(document.createElement('span'));
+
+      inside.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      inside.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+      el.scrollTop = 300;
+      TestBed.tick();
+
+      expect(el.scrollTop).toBe(0);
+    });
+
+    it('hears a scrolling key in content that is marked as not editable', () => {
+      const el = arriveWith();
+      const fixed = el.appendChild(document.createElement('div'));
+      fixed.setAttribute('contenteditable', 'false');
+
+      fixed.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }));
+      el.scrollTop = 300;
+      TestBed.tick();
+
+      expect(el.scrollTop).toBe(300);
+    });
+
+    for (const [name, tag, role] of [
+      ['a button, which Space presses', 'button', null],
+      ['a combobox, whose arrows change its choice', 'div', 'combobox'],
+      ['a listbox, whose arrows move its option', 'div', 'listbox'],
+      ['a menu, whose arrows move its item', 'div', 'menu'],
+      ['a menu item', 'div', 'menuitem'],
+      ['a checked menu item', 'div', 'menuitemradio'],
+      ['a tab, whose arrows change the tab', 'div', 'tab'],
+    ] as const) {
+      it(`still resets after an arrow, an End or a Space pressed on ${name}`, () => {
+        const el = arriveWith();
+        const widget = el.appendChild(document.createElement(tag));
+        if (role) widget.setAttribute('role', role);
+        const inside = widget.appendChild(document.createElement('span'));
+
+        widget.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        inside.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+        inside.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+        el.scrollTop = 300;
+        TestBed.tick();
+
+        expect(el.scrollTop).toBe(0);
+      });
+    }
+
+    for (const [name, tag] of [['a heading that took the arrival\'s focus', 'h1'], ['a link', 'a']] as const) {
+      it(`hears a scrolling key pressed on ${name}`, () => {
+        const el = arriveWith();
+        const plain = el.appendChild(document.createElement(tag));
+
+        plain.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        el.scrollTop = 300;
+        TestBed.tick();
+
+        expect(el.scrollTop).toBe(300);
       });
     }
 
