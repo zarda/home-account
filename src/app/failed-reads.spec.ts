@@ -38,6 +38,7 @@ import { TranslationService } from './core/services/translation.service';
 import { WeeklyRecapService } from './core/services/weekly-recap.service';
 import { WidgetSnapshotService } from './core/services/widget-snapshot.service';
 import { APP_BREAKPOINTS } from './core/layout/breakpoints';
+import { joinSentences } from './core/utils/import-review.utils';
 import { addMonths, monthWindow } from './core/utils/transaction-date.utils';
 import {
   FailingListener,
@@ -779,7 +780,7 @@ describe('A read that fails at its listener (#564)', () => {
         expect(host().querySelector('app-load-failed button')).withContext('a button that could do nothing').toBeNull();
         expect(alert?.textContent?.replace(/\s+/g, ' ').trim())
           .withContext('the alert')
-          .toBe(`${say(surface.sentence)} ${say('common.reopenApp')}`);
+          .toBe(joinSentences(say, say(surface.sentence), say('common.reopenApp')));
         expect(document.activeElement).withContext('focus').toBe(alert);
         expect(reload).not.toHaveBeenCalled();
       });
@@ -2820,7 +2821,7 @@ describe("A period's read that fails at its listener (#564)", () => {
       it('leaves the budgets line out while the budgets read is not read, a held Retry included, and brings it back once it answers', () => {
         const first = line(BUDGETS);
         mount(DashboardComponent);
-        expect(recapLine('.recap-budgets')).withContext('the budgets line, before the stop').not.toBeNull();
+        expect(recapLine('.recap-budgets')).withContext('the budgets line, while the first read is out').toBeNull();
 
         fail(first, 'unavailable');
 
@@ -3360,13 +3361,53 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(summarise.calls.count()).withContext('summaries asked for').toBe(requests + 1);
       });
 
-      it('writes the summary again when the budgets arrive after it was written', async () => {
+      it("writes no summary while the budgets' first read is out, and one, with the budgets, once it answers", async () => {
         const budgets = line(BUDGETS);
         mount(DashboardComponent);
         await landed();
+        expect(summarise.calls.count()).withContext('summaries asked for, before the budgets').toBe(0);
+        expect(card()?.querySelector('app-loading-spinner')).withContext("the card's spinner, meanwhile").not.toBeNull();
+
+        budgets.emit(books());
+        await landed();
+
+        expect(summarise.calls.count()).withContext('summaries asked for').toBe(1);
+        expect(budgetsSummarised().length).withContext('budgets summarised').toBe(1);
+        expect(note()).withContext('the note').toBeNull();
+      });
+
+      it("writes one summary, with its note, once the budgets' first read fails", async () => {
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+        await landed();
+        expect(summarise.calls.count()).withContext('summaries asked for, before the stop').toBe(0);
+
+        fail(budgets, 'unavailable');
+        await landed();
+
+        expect(summarise.calls.count()).withContext('summaries asked for').toBe(1);
+        expect(sentence()).withContext('the sentence').toBe(say('ai.budgetsLeftOut'));
+      });
+
+      it("writes one summary, with no note, once the budgets' first read is refused", async () => {
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+        await landed();
+
+        fail(budgets, 'permission-denied');
+        await landed();
+
+        expect(summarise.calls.count()).withContext('summaries asked for').toBe(1);
+        expect(note()).withContext('the note').toBeNull();
+      });
+
+      it('writes the summary again when a budget is added after it was written', async () => {
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+        budgets.emit([]);
+        await landed();
         const requests = summarise.calls.count();
-        expect(requests).withContext('summaries asked for, before the budgets').toBeGreaterThan(0);
-        expect(budgetsSummarised().length).withContext('budgets summarised, before they arrive').toBe(0);
+        expect(requests).withContext('summaries asked for, with no budget').toBe(1);
 
         budgets.emit(books());
         await landed();
