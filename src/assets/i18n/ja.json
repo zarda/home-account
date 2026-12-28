@@ -2020,6 +2020,8 @@
     },
     "unnamedMember": "メンバー",
     "unnamedMemberInline": "メンバー",
+    "unnamedMemberNumbered": "メンバー（{{n}}）",
+    "unnamedMemberInlineNumbered": "メンバー（{{n}}）",
     "setup": {
       "createTitle": "世帯を作成",
       "createDescription": "あなたがオーナーになり、一緒に暮らす人をメールで招待できます。",

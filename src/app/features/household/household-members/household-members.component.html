@@ -8,7 +8,7 @@
     @for (view of memberViews(); track view.member.uid) {
       <li class="member" [class.is-owner]="view.owner">
         <div class="member-details">
-          <app-member-chip [member]="view.member" />
+          <app-member-chip [member]="view.member" [ordinal]="view.ordinal" />
           <span class="member-tags">
             <span class="member-role">
               @if (view.owner) {

@@ -271,6 +271,57 @@ describe('HouseholdMembersComponent', () => {
       }
     });
 
+    it('tells two members who gave no name apart by their order in the list, on each chip and each Remove, and numbers a lone one not at all', () => {
+      const numbered = (key: string, n: number): string => `${key}:${JSON.stringify({ n })}`;
+      members.set([alex, member('kai', '  '), sam, member('lee', '')]);
+      render();
+
+      const removes = Array.from(element().querySelectorAll<HTMLButtonElement>('button.member-remove'));
+      expect(removes.map(remove => remove.getAttribute('aria-label'))).toEqual([
+        `household.members.removeNamed:${JSON.stringify({ name: numbered('household.unnamedMemberInlineNumbered', 1) })}`,
+        `household.members.removeNamed:${JSON.stringify({ name: 'Sam Ito' })}`,
+        `household.members.removeNamed:${JSON.stringify({ name: numbered('household.unnamedMemberInlineNumbered', 2) })}`
+      ]);
+      expect(memberRows().map(row => row.querySelector('.member-name')?.textContent?.trim())).toEqual([
+        'Alex Lin',
+        numbered('household.unnamedMemberNumbered', 1),
+        'Sam Ito',
+        numbered('household.unnamedMemberNumbered', 2)
+      ]);
+
+      members.set([alex, member('kai', '  '), sam]);
+      render();
+
+      expect(memberRows().map(row => row.querySelector('.member-name')?.textContent?.trim()))
+        .withContext('one nameless member')
+        .toEqual(['Alex Lin', 'household.unnamedMember', 'Sam Ito']);
+    });
+
+    it("keeps the number a nameless member was removed under in the confirm, the purge line, Try again's name and the notice, whatever the one left reads", async () => {
+      const numbered = (key: string, n: number): string => `${key}:${JSON.stringify({ n })}`;
+      const START = JSON.stringify({ name: numbered('household.unnamedMemberNumbered', 2) });
+      const INLINE = JSON.stringify({ name: numbered('household.unnamedMemberInlineNumbered', 2) });
+      members.set([alex, member('kai', '  '), member('lee', '')]);
+      render();
+      service.remove.and.callFake((async () => {
+        members.set([alex, member('kai', '  ')]);
+        throw new HouseholdPurgeError('household.errors.purge');
+      }) as never);
+
+      await click(element().querySelectorAll<HTMLButtonElement>('button.member-remove')[1]);
+      await drain();
+      render();
+
+      expect(dialogData().title).toBe(`household.members.removeTitle:${INLINE}`);
+      expect(notification.error).toHaveBeenCalledOnceWith(`household.members.purgeFailed:${START}`);
+      expect(element().querySelector('.member-purge p')?.textContent).toContain(`household.members.purgeFailed:${START}`);
+      expect(element().querySelector('button.member-purge-retry')?.getAttribute('aria-label'))
+        .toBe(`household.members.purgeRetryNamed:${INLINE}`);
+      expect(element().querySelector('button.member-remove')?.getAttribute('aria-label'))
+        .withContext('the one left')
+        .toBe(`household.members.removeNamed:${JSON.stringify({ name: 'household.unnamedMemberInline' })}`);
+    });
+
     describe('removing one', () => {
       const remove = () => click(memberRow('Sam Ito')?.querySelector<HTMLButtonElement>('button.member-remove'));
 
@@ -1533,6 +1584,18 @@ describe('HouseholdMembersComponent', () => {
           strict('household.members.removeNamed', { name: 'Sam Ito' }),
           strict('household.members.removeNamed', { name: nameless })
         ]);
+      });
+
+      it(`gives two members with no name a Remove each that no other shares, in ${l}`, () => {
+        members.set([alex, member('kai', '  '), member('lee', '')]);
+        renderIn(l);
+        const strict = catalogTranslator(l, { strict: true });
+
+        const names = Array.from(element().querySelectorAll<HTMLButtonElement>('button.member-remove')).map(accessibleName);
+
+        expect(names).toEqual([1, 2].map(n =>
+          strict('household.members.removeNamed', { name: strict('household.unnamedMemberInlineNumbered', { n }) })));
+        expect(new Set(names).size).withContext(names.join(' | ')).toBe(2);
       });
 
       it(`names Try again by its member and the words it shows, still described by the line it retries, in ${l}`, async () => {

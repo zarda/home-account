@@ -2203,6 +2203,8 @@
     },
     "unnamedMember": "A member",
     "unnamedMemberInline": "a member",
+    "unnamedMemberNumbered": "A member ({{n}})",
+    "unnamedMemberInlineNumbered": "a member ({{n}})",
     "setup": {
       "createTitle": "Start a household",
       "createDescription": "You'll be its owner, and can invite the people you live with by email.",

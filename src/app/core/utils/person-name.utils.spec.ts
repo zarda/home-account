@@ -181,10 +181,29 @@ describe('person-name.utils', () => {
       }
     });
 
+    it('numbers a member who gave no name when it is given their place among the nameless, and never one who gave a name', () => {
+      expect(memberDisplayName('  ', echoTranslation, 'start', 2)).toBe(`household.unnamedMemberNumbered:${JSON.stringify({ n: 2 })}`);
+      expect(memberDisplayName(null, echoTranslation, 'inline', 1))
+        .toBe(`household.unnamedMemberInlineNumbered:${JSON.stringify({ n: 1 })}`);
+      expect(memberDisplayName('Alex', echoTranslation, 'inline', 1)).toBe('Alex');
+    });
+
     describe('against the real catalogs', () => {
       for (const locale of LOCALES) {
         describe(locale, () => {
           const t = catalogTranslator(locale, { strict: true });
+
+          it('tells two members who gave no name apart by a number after the same word, in both forms', () => {
+            for (const form of ['start', 'inline'] as const) {
+              const [first, second] = [1, 2].map(n => memberDisplayName('', t, form, n));
+
+              expect(first).withContext(form).not.toBe(second);
+              expect(first).withContext(form).toContain(memberDisplayName('', t, form));
+              expect(first).withContext(form).toContain('1');
+              expect(second).withContext(form).toContain('2');
+              expect(first).withContext(form).not.toContain('{{');
+            }
+          });
 
           it('gives both forms as words that carry no punctuation or edge space of their own', () => {
             for (const form of ['start', 'inline'] as const) {

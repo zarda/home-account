@@ -2020,6 +2020,8 @@
     },
     "unnamedMember": "成員",
     "unnamedMemberInline": "成員",
+    "unnamedMemberNumbered": "成員（{{n}}）",
+    "unnamedMemberInlineNumbered": "成員（{{n}}）",
     "setup": {
       "createTitle": "建立家庭",
       "createDescription": "你將成為擁有者，並可用電子郵件邀請同住的人。",

@@ -43,7 +43,7 @@ import { NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/ser
 import { PwaService } from '../../../core/services/pwa.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AnalyticsEventParams } from '../../../core/config/analytics-events';
-import { memberDisplayName } from '../../../core/utils/person-name.utils';
+import { memberDisplayName, namelessOrdinals } from '../../../core/utils/person-name.utils';
 import {
   ConfirmDialogComponent,
   ConfirmDialogData
@@ -102,6 +102,12 @@ interface Removal {
    * a language switch says that word anew.
    */
   displayName: string;
+  /**
+   * The number a member who gave no name was listed under when they were
+   * removed, kept so every later line names the one the confirm named,
+   * however the members left are numbered by then.
+   */
+  ordinal: number | undefined;
   state: 'running' | 'failed' | 'retrying';
   /** Copies purged, of those listed; 0 of 0 until they are. */
   done: number;
@@ -115,8 +121,7 @@ interface RemovalView extends Removal {
   name: string;
   /**
    * The same where a sentence carries it mid-way: the purge running, and Try
-   * again's name, which reads alike for two members who gave no name, as
-   * their Remove does.
+   * again's name.
    */
   nameInline: string;
   /** The line that says how the purge stands, which Try again is described by. */
@@ -135,10 +140,15 @@ interface MemberView {
   member: HouseholdMember;
   /**
    * The member as a sentence carries them mid-way (memberDisplayName's inline
-   * form), which names their Remove. Two members who gave no name read alike:
-   * a member carries no address to tell them apart.
+   * form), which names their Remove. Two members who gave no name are told
+   * apart by `ordinal`.
    */
   name: string;
+  /**
+   * The member's place among those of the list who gave no name, when two
+   * or more gave none (`namelessOrdinals`); undefined otherwise.
+   */
+  ordinal: number | undefined;
   /** The DOM id of their Remove, where focus goes when a neighbour's row is removed. */
   removeId: string;
   owner: boolean;
@@ -298,14 +308,14 @@ export class HouseholdMembersComponent {
    */
   readonly purges = computed<RemovalView[]>(() => {
     const shown = this.household.household();
-    const translate = (key: string) => this.t(key);
+    const translate = (key: string, params?: Record<string, string | number>) => this.t(key, params);
     return [...this.removals()]
       .filter(([, removal]) => sameShownHousehold(removal.household, shown))
       .map(([key, removal]) => ({
         ...removal,
         key,
-        name: memberDisplayName(removal.displayName, translate),
-        nameInline: memberDisplayName(removal.displayName, translate, 'inline'),
+        name: memberDisplayName(removal.displayName, translate, 'start', removal.ordinal),
+        nameInline: memberDisplayName(removal.displayName, translate, 'inline', removal.ordinal),
         statusId: `household-member-purge-${removal.uid}`,
         percent: removal.total > 0 ? Math.round((100 * removal.done) / removal.total) : null
       }));
@@ -319,10 +329,13 @@ export class HouseholdMembersComponent {
   readonly memberViews = computed<MemberView[]>(() => {
     const me = this.household.ownMember()?.uid;
     const owner = this.isOwner();
-    const translate = (key: string) => this.t(key);
-    return this.household.members().map(member => ({
+    const translate = (key: string, params?: Record<string, string | number>) => this.t(key, params);
+    const members = this.household.members();
+    const ordinals = namelessOrdinals(members);
+    return members.map(member => ({
       member,
-      name: memberDisplayName(member.displayName, translate, 'inline'),
+      name: memberDisplayName(member.displayName, translate, 'inline', ordinals.get(member.uid)),
+      ordinal: ordinals.get(member.uid),
       removeId: `household-member-remove-${member.uid}`,
       owner: member.role === 'owner',
       self: member.uid === me,
@@ -505,9 +518,10 @@ export class HouseholdMembersComponent {
   async remove(view: MemberView): Promise<void> {
     if (this.pending() || this.refusedOffline()) return;
     const opened = this.household.household();
-    const translate = (key: string) => this.t(key);
-    const name = memberDisplayName(view.member.displayName, translate);
-    const inline = memberDisplayName(view.member.displayName, translate, 'inline');
+    const translate = (key: string, params?: Record<string, string | number>) => this.t(key, params);
+    const { ordinal } = view;
+    const name = memberDisplayName(view.member.displayName, translate, 'start', ordinal);
+    const inline = memberDisplayName(view.member.displayName, translate, 'inline', ordinal);
     const confirmed = await this.confirm({
       title: this.t('household.members.removeTitle', { name: inline }),
       message: this.t('household.members.removeMessage', { name: inline }),
@@ -529,7 +543,7 @@ export class HouseholdMembersComponent {
       this.departing.set({ key: `member:${uid}`, landings: [...landings, '#household-members-title'] });
       const earlier = this.removals().get(key);
       const { displayName } = view.member;
-      this.setRemoval(key, { household: opened, uid, displayName, state: 'running', done: 0, total: 0 });
+      this.setRemoval(key, { household: opened, uid, displayName, ordinal, state: 'running', done: 0, total: 0 });
       try {
         await this.household.remove(uid, opened, this.purgeProgress(key));
       } catch (error) {
@@ -555,7 +569,7 @@ export class HouseholdMembersComponent {
     const removal = this.removals().get(key);
     const shown = this.purges().some(view => view.key === key);
     if (!removal || !shown || removal.state !== 'failed' || this.pending() || this.refusedOffline()) return;
-    const { household, uid, displayName } = removal;
+    const { household, uid, displayName, ordinal } = removal;
     await this.hold(async () => {
       this.setRemoval(key, { ...removal, state: 'retrying', done: 0, total: 0 });
       try {
@@ -566,7 +580,9 @@ export class HouseholdMembersComponent {
       }
       this.setRemoval(key, undefined);
       this.notification.success(
-        this.t('household.members.purged', { name: memberDisplayName(displayName, key => this.t(key), 'inline') })
+        this.t('household.members.purged', {
+          name: memberDisplayName(displayName, (key, params) => this.t(key, params), 'inline', ordinal)
+        })
       );
       focusWhenRendered(this.focus, '#household-members-title', { onlyIfDropped: true });
     });
@@ -694,7 +710,9 @@ export class HouseholdMembersComponent {
     this.setRemoval(key, { ...removal, state: 'failed' });
     this.notification.error(
       error instanceof HouseholdPurgeError
-        ? this.t('household.members.purgeFailed', { name: memberDisplayName(removal.displayName, key => this.t(key)) })
+        ? this.t('household.members.purgeFailed', {
+          name: memberDisplayName(removal.displayName, (key, params) => this.t(key, params), 'start', removal.ordinal)
+        })
         : writeFailureMessage(error, key => this.t(key))
     );
   }
