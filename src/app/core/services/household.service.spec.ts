@@ -21,7 +21,9 @@ import { ClientGoneService } from './client-gone.service';
 import { PAGE_RELOAD } from './page-reload';
 import { PwaService } from './pwa.service';
 import { TranslationService } from './translation.service';
+import { answeredByServer } from './testing/failing-listener';
 import { MockFirestoreService } from './testing/mock-firestore.service';
+import { StaleReadsService } from './stale-reads.service';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { createTranslationStub } from './testing/translation-stub';
 import { createTransaction } from './testing/test-data';
@@ -148,6 +150,7 @@ describe('HouseholdService', () => {
    */
   let timeline: string[];
 
+  let stale: StaleReadsService;
   let index$: Subject<EntryData[]>;
   /** The household document as the server answers it. */
   let household$: Subject<Household | null>;
@@ -261,6 +264,7 @@ describe('HouseholdService', () => {
     });
     firestore = TestBed.inject(FirestoreService) as unknown as MockFirestoreService;
     service = TestBed.inject(HouseholdService);
+    stale = TestBed.inject(StaleReadsService);
 
     index$ = new Subject();
     household$ = new Subject();
@@ -290,10 +294,19 @@ describe('HouseholdService', () => {
     };
     spyOn(firestore, 'subscribeToDocumentWithMetadata')
       .and.callFake(metadataListener as MockFirestoreService['subscribeToDocumentWithMetadata']);
+    spyOn(firestore, 'subscribeToCollectionAnswers').and.callFake(((path: string, options?: { where?: Where }) => {
+      const where = options?.where;
+      if (path === INDEX && !where) return answeredByServer(index$);
+      if (path === `users/${OTHER}/households` && !where) return answeredByServer(otherIndex$);
+      if (path === `households/${HID}/members`) {
+        membersWhere.push(where);
+        return answeredByServer(members$);
+      }
+      if (path === `households/${HID2}/members`) return answeredByServer(members2$);
+      throw new Error(`unexpected held collection listener: ${path}`);
+    }) as never);
     spyOn(firestore, 'subscribeToCollection').and.callFake(((path: string, options?: { where?: Where }) => {
       const where = options?.where;
-      if (path === INDEX && !where) return index$;
-      if (path === `users/${OTHER}/households` && !where) return otherIndex$;
       if (path === 'householdInvites' && where?.[0]?.field === 'inviteeUid' && where[0].value === ME) {
         return received$;
       }
@@ -303,11 +316,6 @@ describe('HouseholdService', () => {
       if (path === 'householdInvites' && where?.[0]?.field === 'inviterUid' && where[0].value === ME) {
         return sent$;
       }
-      if (path === `households/${HID}/members`) {
-        membersWhere.push(where);
-        return members$;
-      }
-      if (path === `households/${HID2}/members`) return members2$;
       throw new Error(`unexpected collection listener: ${path}`);
     }) as never);
 
@@ -422,6 +430,10 @@ describe('HouseholdService', () => {
   const serviceWarnings = () =>
     consoleWarn.calls.allArgs().filter(args => String(args[0]).startsWith('[HouseholdService]'));
 
+  /** The line a held read's stop after its answer is warned of with. */
+  const heldLine = (read: string): string =>
+    `[HouseholdService] The ${read} read stopped; the page keeps what it last showed:`;
+
   /**
    * The service logs only through `[HouseholdService]` lines. Other warnings
    * are not its own: @angular/fire prints a one-time advisory to whichever
@@ -437,14 +449,15 @@ describe('HouseholdService', () => {
     it('opens nothing until connect(), and only the last disconnect() closes everything', () => {
       expect(firestore.subscribeToDocument).not.toHaveBeenCalled();
       expect(firestore.subscribeToCollection).not.toHaveBeenCalled();
+      expect(firestore.subscribeToCollectionAnswers).not.toHaveBeenCalled();
       expect(firestore.subscribeToDocumentWithMetadata).not.toHaveBeenCalled();
       expect(service.status()).toBe('idle');
 
       goLive('owner');
       service.connect();
 
-      expect(firestore.subscribeToCollection).toHaveBeenCalledWith(INDEX);
-      expect((firestore.subscribeToCollection as jasmine.Spy).calls.allArgs()
+      expect(firestore.subscribeToCollectionAnswers).toHaveBeenCalledWith(INDEX);
+      expect((firestore.subscribeToCollectionAnswers as jasmine.Spy).calls.allArgs()
         .filter(([path]) => path === INDEX).length).toBe(1);
       expect(service.status()).toBe('member');
 
@@ -580,7 +593,7 @@ describe('HouseholdService', () => {
       expectNoConsoleNoise();
     });
 
-    it('keeps the last view through a household listener failure that is not a refusal, and attaches again on the next own emission', () => {
+    it('keeps the view and the other listeners through a household listener failure that follows an answer, under the stale mark, and a Refresh opens that read again', () => {
       goLive();
       const failure = firebaseError('internal');
       household$.error(failure);
@@ -588,31 +601,93 @@ describe('HouseholdService', () => {
       expect(service.status()).toBe('member');
       expect(service.household()?.name).toBe('Home');
       expect(service.members().length).toBe(2);
-      expect(members$.observed).toBeFalse();
+      expect(members$.observed).withContext('the members listener').toBeTrue();
+      expect(own$.observed).withContext('the own member listener').toBeTrue();
       expect(service.lostAccess()).toBeFalse();
-      expect(serviceWarnings()).toEqual([[jasmine.stringMatching(/^\[HouseholdService\]/), failure]]);
+      expect(stale.stale()).withContext('the stale mark').toBeTrue();
+      expect(serviceWarnings()).toEqual([[heldLine('household'), failure]]);
 
       household$ = new Subject();
-      members$ = new Subject();
-      own$.next(cached(member()));
+      stale.refresh();
 
-      expect(household$.observed).toBeTrue();
-      expect(members$.observed).toBeTrue();
-      expect(membersWhere.length).toBe(2);
+      expect(household$.observed).withContext('the household listener the Refresh opened').toBeTrue();
+      householdCache$.next({ data: householdDoc({ name: 'Home' }), fromCache: true, hasPendingWrites: false });
+      expect(stale.stale()).withContext("the mark over the device's own copy").toBeTrue();
       household$.next(householdDoc({ name: 'Flat' }));
-      members$.next([member()]);
+      expect(stale.stale()).withContext("the mark once the server answered").toBeFalse();
       expect(service.status()).toBe('member');
       expect(service.household()?.name).toBe('Flat');
+      expect(membersWhere.length).withContext('members listeners opened in all').toBe(1);
     });
 
-    it('keeps the last view through a members listener failure that is not a refusal', () => {
+    it('keeps the view and the other listeners through a members listener failure that follows an answer, under the stale mark', () => {
       goLive();
-      members$.error(firebaseError('resource-exhausted'));
+      const failure = firebaseError('resource-exhausted');
+      members$.error(failure);
 
       expect(service.status()).toBe('member');
       expect(service.members().length).toBe(2);
-      expect(household$.observed).toBeFalse();
-      expect(serviceWarnings().length).toBe(1);
+      expect(household$.observed).withContext('the household listener').toBeTrue();
+      expect(stale.stale()).withContext('the stale mark').toBeTrue();
+      expect(serviceWarnings()).toEqual([[heldLine('members'), failure]]);
+
+      members$ = new Subject();
+      stale.refresh();
+      members$.next([member()]);
+
+      expect(stale.stale()).withContext("the mark once the server answered").toBeFalse();
+      expect(service.members().length).toBe(1);
+    });
+
+    it('keeps the view through an own member listener failure that follows an answer, under the stale mark, where it used to read as no household', () => {
+      goLive();
+      const failure = firebaseError('unavailable');
+      own$.error(failure);
+
+      expect(service.status()).toBe('member');
+      expect(service.household()?.name).toBe('Home');
+      expect(household$.observed).withContext('the household listener').toBeTrue();
+      expect(members$.observed).withContext('the members listener').toBeTrue();
+      expect(service.lostAccess()).toBeFalse();
+      expect(stale.stale()).withContext('the stale mark').toBeTrue();
+      expect(serviceWarnings()).toEqual([[heldLine('membership'), failure]]);
+    });
+
+    it('drops the stale mark with the listeners it stood over: on a disconnect, and on a move to another household', () => {
+      service.connect();
+      index$.next(twoEntries());
+      own$.next(confirmed(member()));
+      household$.next(householdDoc());
+      members$.next([member()]);
+      household$.error(firebaseError('internal'));
+      expect(stale.stale()).withContext('after the stop').toBeTrue();
+
+      service.select(HID2);
+
+      expect(stale.stale()).withContext('after the move').toBeFalse();
+
+      own2$.next(confirmed(member()));
+      household2$.next(householdDoc({ id: HID2 }));
+      members2$.next([member()]);
+      members2$.error(firebaseError('internal'));
+      expect(stale.stale()).withContext('after a stop in the second household').toBeTrue();
+
+      service.disconnect();
+
+      expect(stale.stale()).withContext('after the disconnect').toBeFalse();
+      expect(serviceWarnings().length).withContext('one warning for each stop').toBe(2);
+    });
+
+    it('raises no stale mark over a household read from the cache alone, as every read is offline', () => {
+      service.connect();
+      index$.next([entry()]);
+      own$.next(cached(member()));
+      householdCache$.next({ data: householdDoc(), fromCache: true, hasPendingWrites: false });
+      members$.next([member()]);
+
+      expect(service.status()).toBe('member');
+      expect(stale.stale()).toBeFalse();
+      expectNoConsoleNoise();
     });
 
     it('reads as unavailable, not none, when a listener fails before the member view was ever heard', () => {
@@ -653,29 +728,38 @@ describe('HouseholdService', () => {
       expect(serviceWarnings()).toEqual([[jasmine.stringMatching(/^\[HouseholdService\]/), failure]]);
     });
 
-    it('keeps the answered memberships, closes the household it followed and reads as unavailable when the index listener fails after an answer', () => {
+    it('keeps the household on show, its listeners open, under the stale mark when the index listener fails after an answer, and a Refresh opens the memberships read again', () => {
       goLive();
       const failure = firebaseError('internal');
       index$.error(failure);
 
-      expect(service.status()).toBe('unavailable');
-      expect(service.membershipsFailed()).toBeTrue();
+      expect(service.status()).toBe('member');
+      expect(service.membershipsFailed()).toBeFalse();
       expect(service.memberships().map(m => m.householdId)).toEqual([HID]);
       expect(service.selectedHouseholdId()).toBe(HID);
-      expect(service.household()).toBeNull();
-      expect(service.members()).toEqual([]);
-      for (const subject of [own$, household$, members$]) {
-        expect(subject.observed).withContext("the followed household's listeners").toBeFalse();
+      expect(service.household()?.name).toBe('Home');
+      expect(service.members().length).toBe(2);
+      for (const subject of [own$, household$, members$, received$]) {
+        expect(subject.observed).withContext("the other listeners").toBeTrue();
       }
-      expect(received$.observed).withContext('the invites read is its own').toBeTrue();
       expect(service.lostAccess()).toBeFalse();
-      expect(serviceWarnings()).toEqual([[jasmine.stringMatching(/^\[HouseholdService\]/), failure]]);
+      expect(stale.stale()).withContext('the stale mark').toBeTrue();
+      expect(serviceWarnings()).toEqual([[heldLine('memberships'), failure]]);
+
+      index$ = new Subject();
+      stale.refresh();
+
+      expect(index$.observed).withContext('the memberships listener the Refresh opened').toBeTrue();
+      index$.next([entry()]);
+      expect(stale.stale()).withContext('the mark once the server answered').toBeFalse();
+      expect(service.status()).toBe('member');
+      expect(listenedTo(`households/${HID}/members/${ME}`)).withContext('own member listeners opened in all').toBe(1);
     });
 
     it('opens no household listener for a selection made while the index read stands failed', () => {
       service.connect();
       index$.next(twoEntries());
-      index$.error(firebaseError('unavailable'));
+      index$.error(firebaseError('permission-denied'));
       const opened = listenedTo(`households/${HID2}/members/${ME}`);
 
       service.select(HID2);
@@ -818,7 +902,7 @@ describe('HouseholdService', () => {
     });
 
     it('starts clean on a retry after a failed index read: the wait, then the household', () => {
-      goLive();
+      service.connect();
       index$.error(firebaseError('unavailable'));
       expect(service.status()).toBe('unavailable');
 
@@ -842,7 +926,7 @@ describe('HouseholdService', () => {
     });
 
     it('starts clean for the next account after a failed index read', () => {
-      goLive();
+      service.connect();
       index$.error(firebaseError('unavailable'));
       expect(service.status()).toBe('unavailable');
 
@@ -1031,7 +1115,7 @@ describe('HouseholdService', () => {
       user.set(userFixture({ id: OTHER }));
       TestBed.tick();
 
-      expect(firestore.subscribeToCollection).toHaveBeenCalledWith(`users/${OTHER}/households`);
+      expect(firestore.subscribeToCollectionAnswers).toHaveBeenCalledWith(`users/${OTHER}/households`);
       expect(firestore.subscribeToCollection).toHaveBeenCalledWith('householdInvites', {
         where: [{ field: 'inviteeUid', op: '==', value: OTHER }]
       });
@@ -1056,6 +1140,7 @@ describe('HouseholdService', () => {
 
       expect(firestore.subscribeToDocument).not.toHaveBeenCalled();
       expect(firestore.subscribeToCollection).not.toHaveBeenCalled();
+      expect(firestore.subscribeToCollectionAnswers).not.toHaveBeenCalled();
       expect(service.status()).toBe('idle');
     });
   });
@@ -3065,6 +3150,7 @@ describe('HouseholdService', () => {
 
       expect(firestore.subscribeToDocument).not.toHaveBeenCalled();
       expect(firestore.subscribeToCollection).not.toHaveBeenCalled();
+      expect(firestore.subscribeToCollectionAnswers).not.toHaveBeenCalled();
       expect(service.status()).toBe('none');
     });
   });
