@@ -73,6 +73,7 @@ import {
   createMockUser,
   consoleLines,
   keepTheThemeWhereFound,
+  pressAndReadTheHold,
   provideNoMotion,
   quietConsole,
   setDocumentAsOwner,
@@ -405,29 +406,6 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     await new Promise(resolve => setTimeout(resolve, 200));
     harness?.detectChanges();
     return holds();
-  }
-
-  /**
-   * Presses `retry` with focus on it, as a reader at the keyboard does, and
-   * reads where focus stands while the read it reopened is still out: the
-   * application is ticked, since the harness's own render runs no hook a
-   * hold waits on, until focus has left the document's body or two seconds
-   * have passed, and once more after a pause, so a hold that moves on before
-   * the read answers is seen.
-   */
-  async function pressAndReadTheHold(retry: HTMLButtonElement | null): Promise<Element | null> {
-    retry?.focus();
-    expect(document.activeElement).withContext('focus on the Retry before the press').toBe(retry);
-    retry?.click();
-    const held = (): boolean => {
-      TestBed.tick();
-      return document.activeElement !== document.body && document.activeElement !== retry;
-    };
-    await waitFor('focus stood somewhere once the Retry left', held, 2000).catch(() => undefined);
-    await new Promise(resolve => setTimeout(resolve, 200));
-    harness?.detectChanges();
-    TestBed.tick();
-    return document.activeElement;
   }
 
   /** Waits, ticking the application, until focus stands on what `landing` finds, and answers whether it did. */
@@ -994,7 +972,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       expect(heading).withContext("the page's heading").not.toBeNull();
 
       budgets.mode = 'wait';
-      const held = await pressAndReadTheHold(retry);
+      const held = await pressAndReadTheHold(retry, () => harness?.detectChanges());
 
       expect(budgets.sdkOpens).withContext('budgets listeners opened on the SDK while the read is held').toBe(0);
       expect(retry?.isConnected).withContext('the Retry, gone with the failed state').toBeFalse();
@@ -1026,7 +1004,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       expect(heading).withContext("the page's heading").not.toBeNull();
 
       memberships.mode = 'wait';
-      const held = await pressAndReadTheHold(retry);
+      const held = await pressAndReadTheHold(retry, () => harness?.detectChanges());
 
       expect(memberships.sdkOpens).withContext('memberships listeners opened on the SDK while the read is held').toBe(0);
       expect(retry?.isConnected).withContext('the Retry, gone with the notice').toBeFalse();
@@ -1071,7 +1049,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       expect(heading).withContext("the page's heading").not.toBeNull();
 
       failing = false;
-      const held = await pressAndReadTheHold(retry);
+      const held = await pressAndReadTheHold(retry, () => harness?.detectChanges());
 
       expect(heldPages).withContext('pages the Retry asked for, held by the stand-in').toBeGreaterThan(0);
       expect(retry?.isConnected).withContext('the Retry, gone with the failed row').toBeFalse();
