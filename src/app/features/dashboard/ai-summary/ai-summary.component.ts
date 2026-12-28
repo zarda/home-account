@@ -126,6 +126,17 @@ export class AiSummaryComponent {
   /** The same of the budgets. */
   budgetsNotRead = input(false);
   /**
+   * The page's budgets read is out and nothing has answered it yet (#675).
+   * No summary is asked for meanwhile: the budgets are in the prompt and in
+   * the cache key, so one written from the period's rows alone was written
+   * again a moment later, once the budgets arrived. The page lowers this
+   * however the read ends, with an answer, a failure or a refusal, and the
+   * summary is then asked for once, with `budgetsNotRead` saying whether it
+   * leaves the budgets out. It is a wait for a read to end and never for
+   * budgets to exist: a summary without them is still written.
+   */
+  budgetsFirstReadOut = input(false);
+  /**
    * Whether a read the summary leaves out stands failed, so the note's Retry
    * has something to reopen; false while the retried read is out.
    */
@@ -237,12 +248,19 @@ export class AiSummaryComponent {
    */
   private categoriesReady = computed(() => this.categoryService.categories().length > 0);
 
+  /**
+   * The card draws its spinner: a summary is being written, or there are
+   * rows enough for one and it waits for the budgets' first read to end
+   * (budgetsFirstReadOut), so the card is not blank for that moment.
+   */
+  readonly writing = computed(() => this.isLoading() || (this.hasEnoughData() && this.budgetsFirstReadOut()));
+
   constructor() {
     effect(() => {
       const txns = this.transactions();
       const period = this.period();
       const key = this.cacheKey();
-      const ready = this.isAvailable() && this.categoriesReady();
+      const ready = this.isAvailable() && this.categoriesReady() && !this.budgetsFirstReadOut();
 
       untracked(() => {
         if (txns.length >= 3 && ready) {

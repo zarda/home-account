@@ -9,7 +9,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { CategoryService } from '../../../core/services/category.service';
 import { RagContextService } from '../../../core/services/rag-context.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
-import { Category, Goal, RAG_TIER_CONFIGS, Transaction, User } from '../../../models';
+import { Budget, Category, Goal, RAG_TIER_CONFIGS, Transaction, User } from '../../../models';
 import {
   channels, consoleLines, createBudget, createCategory, createTimestamp, createTransaction, createUser,
   createTranslationStub, expectEveryHeldLineRead, expectToken, headingOutline, hoverValue, paintedBackground,
@@ -845,6 +845,99 @@ describe('AiSummaryComponent, through its own template', () => {
     (el().querySelector('.refresh-btn') as HTMLButtonElement).click();
 
     expect(refreshed).toHaveBeenCalled();
+  });
+
+  describe("while the budgets' first read is out (#675)", () => {
+    const budget = createBudget({ id: 'b1' });
+
+    /** The card as the page first draws it: the period's rows in, the budgets' first read still out. */
+    function renderHeld(): void {
+      fixture = TestBed.createComponent(AiSummaryComponent);
+      fixture.componentRef.setInput('transactions', rows(5));
+      fixture.componentRef.setInput('budgetsFirstReadOut', true);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    }
+
+    /** The read ends, with what the page then passes down, all in one render as the page's handler sets them. */
+    async function end(inputs: { budgets?: Budget[]; budgetsNotRead?: boolean }): Promise<void> {
+      fixture.componentRef.setInput('budgets', inputs.budgets ?? []);
+      fixture.componentRef.setInput('budgetsNotRead', inputs.budgetsNotRead ?? false);
+      fixture.componentRef.setInput('budgetsFirstReadOut', false);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    it('asks for no summary, and says one is on its way', async () => {
+      renderHeld();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(llm.generateSpendingSummary).not.toHaveBeenCalled();
+      expect(el().querySelector('app-loading-spinner')).withContext('the spinner').not.toBeNull();
+      expect(el().querySelector('app-empty-state')).withContext('no empty state').toBeNull();
+    });
+
+    it('asks once, with the budgets, when the read answers', async () => {
+      renderHeld();
+      await end({ budgets: [budget] });
+
+      expect(llm.generateSpendingSummary).toHaveBeenCalledTimes(1);
+      expect(llm.generateSpendingSummary.calls.mostRecent().args[4]).withContext("the budgets the prompt is given").toEqual([budget]);
+      expect(el().querySelector('.left-out-note')).toBeNull();
+      expect(text('.structured-content')).toBe('Summary text');
+    });
+
+    it('asks once, and says it leaves budgets out, when the read fails', async () => {
+      renderHeld();
+      await end({ budgetsNotRead: true });
+
+      expect(llm.generateSpendingSummary).toHaveBeenCalledTimes(1);
+      expect(el().querySelector('.left-out-note [role="alert"]')?.textContent?.trim()).toBe('ai.budgetsLeftOut');
+      expect(text('.structured-content')).toBe('Summary text');
+    });
+
+    it('asks once, with no budgets and no note, when the read is refused', async () => {
+      renderHeld();
+      await end({});
+
+      expect(llm.generateSpendingSummary).toHaveBeenCalledTimes(1);
+      expect(el().querySelector('.left-out-note')).toBeNull();
+      expect(text('.structured-content')).toBe('Summary text');
+    });
+
+    it('writes one summary and not two on a cold load whose rows arrive before the budgets', async () => {
+      fixture = TestBed.createComponent(AiSummaryComponent);
+      fixture.componentRef.setInput('budgetsFirstReadOut', true);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      fixture.componentRef.setInput('transactions', rows(5));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      await end({ budgets: [budget] });
+
+      expect(llm.generateSpendingSummary).toHaveBeenCalledTimes(1);
+    });
+
+    it('says there is too little to summarise under three rows, read or not', () => {
+      fixture = TestBed.createComponent(AiSummaryComponent);
+      fixture.componentRef.setInput('transactions', rows(2));
+      fixture.componentRef.setInput('budgetsFirstReadOut', true);
+      fixture.detectChanges();
+
+      expect(el().querySelector('app-loading-spinner')).toBeNull();
+      expect(text('app-empty-state')).toContain('ai.noInsights');
+    });
+
+    it('still writes one when the reader presses refresh while the read is out', async () => {
+      renderHeld();
+
+      await component.refresh();
+
+      expect(llm.generateSpendingSummary).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('what the summary leaves out (#637)', () => {
