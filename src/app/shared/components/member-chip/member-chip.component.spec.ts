@@ -125,7 +125,7 @@ describe('MemberChipComponent', () => {
 
   it('numbers a member who gave no name when the list gives their place among the nameless, and leaves a given name as it is', () => {
     show({ uid: 'anon', displayName: '  ' });
-    fixture.componentRef.setInput('ordinal', 2);
+    fixture.componentRef.setInput('listNumber', 2);
     fixture.detectChanges();
 
     expect(spoken()).toBe(`household.unnamedMemberNumbered:${JSON.stringify({ n: 2 })}`);

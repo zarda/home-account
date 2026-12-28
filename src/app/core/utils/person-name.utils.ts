@@ -31,7 +31,7 @@ export function accountDisplayName(name: string | null | undefined, t: Translate
  * was removed" against "Remove a member?"); a language that does not tell
  * them apart gives both keys the same words.
  *
- * `ordinal` is the member's place among those of one list who gave no name,
+ * `listNumber` is the member's place among those of one list who gave no name,
  * counted from 1 (`namelessOrdinals`). With it the word is followed by that
  * number, "a member (2)", so two such members are told apart: a member
  * carries no address to do it by. It is ignored for a member who gave a
@@ -41,16 +41,16 @@ export function memberDisplayName(
   name: string | null | undefined,
   t: Translate,
   form: 'start' | 'inline' = 'start',
-  ordinal?: number
+  listNumber?: number
 ): string {
   const given = givenName(name);
   if (given) return given;
-  if (ordinal === undefined) {
+  if (listNumber === undefined) {
     return form === 'inline' ? t('household.unnamedMemberInline') : t('household.unnamedMember');
   }
   return form === 'inline'
-    ? t('household.unnamedMemberInlineNumbered', { n: ordinal })
-    : t('household.unnamedMemberNumbered', { n: ordinal });
+    ? t('household.unnamedMemberInlineNumbered', { n: listNumber })
+    : t('household.unnamedMemberNumbered', { n: listNumber });
 }
 
 /**

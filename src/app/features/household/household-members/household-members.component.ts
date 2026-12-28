@@ -107,7 +107,7 @@ interface Removal {
    * removed, kept so every later line names the one the confirm named,
    * however the members left are numbered by then.
    */
-  ordinal: number | undefined;
+  listNumber: number | undefined;
   state: 'running' | 'failed' | 'retrying';
   /** Copies purged, of those listed; 0 of 0 until they are. */
   done: number;
@@ -141,14 +141,14 @@ interface MemberView {
   /**
    * The member as a sentence carries them mid-way (memberDisplayName's inline
    * form), which names their Remove. Two members who gave no name are told
-   * apart by `ordinal`.
+   * apart by `listNumber`.
    */
   name: string;
   /**
    * The member's place among those of the list who gave no name, when two
    * or more gave none (`namelessOrdinals`); undefined otherwise.
    */
-  ordinal: number | undefined;
+  listNumber: number | undefined;
   /** The DOM id of their Remove, where focus goes when a neighbour's row is removed. */
   removeId: string;
   owner: boolean;
@@ -314,8 +314,8 @@ export class HouseholdMembersComponent {
       .map(([key, removal]) => ({
         ...removal,
         key,
-        name: memberDisplayName(removal.displayName, translate, 'start', removal.ordinal),
-        nameInline: memberDisplayName(removal.displayName, translate, 'inline', removal.ordinal),
+        name: memberDisplayName(removal.displayName, translate, 'start', removal.listNumber),
+        nameInline: memberDisplayName(removal.displayName, translate, 'inline', removal.listNumber),
         statusId: `household-member-purge-${removal.uid}`,
         percent: removal.total > 0 ? Math.round((100 * removal.done) / removal.total) : null
       }));
@@ -335,7 +335,7 @@ export class HouseholdMembersComponent {
     return members.map(member => ({
       member,
       name: memberDisplayName(member.displayName, translate, 'inline', ordinals.get(member.uid)),
-      ordinal: ordinals.get(member.uid),
+      listNumber: ordinals.get(member.uid),
       removeId: `household-member-remove-${member.uid}`,
       owner: member.role === 'owner',
       self: member.uid === me,
@@ -519,9 +519,9 @@ export class HouseholdMembersComponent {
     if (this.pending() || this.refusedOffline()) return;
     const opened = this.household.household();
     const translate = (key: string, params?: Record<string, string | number>) => this.t(key, params);
-    const { ordinal } = view;
-    const name = memberDisplayName(view.member.displayName, translate, 'start', ordinal);
-    const inline = memberDisplayName(view.member.displayName, translate, 'inline', ordinal);
+    const { listNumber } = view;
+    const name = memberDisplayName(view.member.displayName, translate, 'start', listNumber);
+    const inline = memberDisplayName(view.member.displayName, translate, 'inline', listNumber);
     const confirmed = await this.confirm({
       title: this.t('household.members.removeTitle', { name: inline }),
       message: this.t('household.members.removeMessage', { name: inline }),
@@ -543,7 +543,7 @@ export class HouseholdMembersComponent {
       this.departing.set({ key: `member:${uid}`, landings: [...landings, '#household-members-title'] });
       const earlier = this.removals().get(key);
       const { displayName } = view.member;
-      this.setRemoval(key, { household: opened, uid, displayName, ordinal, state: 'running', done: 0, total: 0 });
+      this.setRemoval(key, { household: opened, uid, displayName, listNumber, state: 'running', done: 0, total: 0 });
       try {
         await this.household.remove(uid, opened, this.purgeProgress(key));
       } catch (error) {
@@ -569,7 +569,7 @@ export class HouseholdMembersComponent {
     const removal = this.removals().get(key);
     const shown = this.purges().some(view => view.key === key);
     if (!removal || !shown || removal.state !== 'failed' || this.pending() || this.refusedOffline()) return;
-    const { household, uid, displayName, ordinal } = removal;
+    const { household, uid, displayName, listNumber } = removal;
     await this.hold(async () => {
       this.setRemoval(key, { ...removal, state: 'retrying', done: 0, total: 0 });
       try {
@@ -581,7 +581,7 @@ export class HouseholdMembersComponent {
       this.setRemoval(key, undefined);
       this.notification.success(
         this.t('household.members.purged', {
-          name: memberDisplayName(displayName, (key, params) => this.t(key, params), 'inline', ordinal)
+          name: memberDisplayName(displayName, (key, params) => this.t(key, params), 'inline', listNumber)
         })
       );
       focusWhenRendered(this.focus, '#household-members-title', { onlyIfDropped: true });
@@ -711,7 +711,7 @@ export class HouseholdMembersComponent {
     this.notification.error(
       error instanceof HouseholdPurgeError
         ? this.t('household.members.purgeFailed', {
-          name: memberDisplayName(removal.displayName, (key, params) => this.t(key, params), 'start', removal.ordinal)
+          name: memberDisplayName(removal.displayName, (key, params) => this.t(key, params), 'start', removal.listNumber)
         })
         : writeFailureMessage(error, key => this.t(key))
     );

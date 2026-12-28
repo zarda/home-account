@@ -39,7 +39,7 @@ export class MemberChipComponent {
    * (`namelessOrdinals`), where the list tells them apart; with none the
    * word for a nameless member stands alone.
    */
-  ordinal = input<number | undefined>(undefined);
+  listNumber = input<number | undefined>(undefined);
 
   /**
    * Resets whenever the picture's address changes, so a failure never
@@ -60,7 +60,7 @@ export class MemberChipComponent {
 
   /** What the chip says: the name, or the word for a member who gave none. */
   protected readonly name = computed(() =>
-    memberDisplayName(this.member().displayName, (key, params) => this.translation.t(key, params), 'start', this.ordinal()));
+    memberDisplayName(this.member().displayName, (key, params) => this.translation.t(key, params), 'start', this.listNumber()));
 
   /**
    * By code point, so a name that opens with a character outside the Basic
