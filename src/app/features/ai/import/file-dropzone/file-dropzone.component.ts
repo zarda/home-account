@@ -294,7 +294,7 @@ export class FileDropzoneComponent implements OnDestroy {
 
     if (validFiles.length === 0) return [];
     this.listFiles(validFiles);
-    this.announcer.announce(this.translationService.t('import.filesListed', { count: this.selectedFiles().length }), 'polite');
+    this.announcer.announce(this.translationService.t('import.filesListed', { count: this.selectedFiles().length }), 'polite', 'replace');
     return this.multiple ? validFiles : this.selectedFiles();
   }
 
@@ -303,7 +303,8 @@ export class FileDropzoneComponent implements OnDestroy {
    * items, and a pick or a drop that listed a file is followed by one polite
    * sentence saying how many files are listed now: the rows arrive in place
    * of the empty zone, or under rows already there, and nothing else tells a
-   * screen reader that the pick took. A remove says nothing, since its
+   * screen reader that the pick took. The count is the list's state, so it
+   * replaces a count still waiting to be said. A remove says nothing, since its
    * landing reads the row that took the removed one's place.
    */
   private listFiles(validFiles: File[]): void {

@@ -883,16 +883,16 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(all('.file-list > :not([role="listitem"])').length).withContext('nothing in the list but its items').toBe(0);
   });
 
-  it('says how many files are listed after each pick or drop that listed one, and nothing after one refused whole', () => {
+  it('says how many files are listed after each pick or drop that listed one, as a state that replaces the last count, and nothing after one refused whole', () => {
     const announce = spyOn(TestBed.inject(AnnouncerService), 'announce');
     fixture.detectChanges();
 
     dropFiles([imageFile('first.png'), imageFile('second.png')]);
-    expect(announce.calls.allArgs()).toEqual([[`import.filesListed:${JSON.stringify({ count: 2 })}`, 'polite']]);
+    expect(announce.calls.allArgs()).toEqual([[`import.filesListed:${JSON.stringify({ count: 2 })}`, 'polite', 'replace']]);
 
     dropFiles([csvFile()]);
     expect(announce.calls.mostRecent().args).withContext('the whole list, not the pick').toEqual([
-      `import.filesListed:${JSON.stringify({ count: 3 })}`, 'polite'
+      `import.filesListed:${JSON.stringify({ count: 3 })}`, 'polite', 'replace'
     ]);
 
     dropFiles([new File(['x'], 'notes.txt', { type: 'text/plain' })]);
